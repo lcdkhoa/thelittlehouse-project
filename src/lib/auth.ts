@@ -39,6 +39,7 @@ export type Action = "read" | "create" | "update" | "delete";
 export type Resource =
   | "learning"
   | "course"
+  | "class"
   | "series"
   | "module"
   | "section"

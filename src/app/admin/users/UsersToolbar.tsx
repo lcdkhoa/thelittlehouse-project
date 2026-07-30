@@ -7,30 +7,34 @@ import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
- * Search + role/status filters for the user list. Drives the URL search params
- * (the server page reads them); changing any control resets to page 1.
+ * Search + role/status/seat filters for the user list. Drives the URL search
+ * params (the server page reads them); changing any control resets to page 1.
  */
 export default function UsersToolbar({
   initialQuery,
   initialRole,
   initialStatus,
+  initialFilter = "",
 }: {
   initialQuery: string;
   initialRole: string;
   initialStatus: string;
+  initialFilter?: string;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const [q, setQ] = useState(initialQuery);
 
-  const push = (next: { q?: string; role?: string; status?: string }) => {
+  const push = (next: { q?: string; role?: string; status?: string; filter?: string }) => {
     const params = new URLSearchParams();
     const query = next.q ?? q;
     const role = next.role ?? initialRole;
     const status = next.status ?? initialStatus;
+    const filter = next.filter ?? initialFilter;
     if (query.trim()) params.set("q", query.trim());
     if (role) params.set("role", role);
     if (status) params.set("status", status);
+    if (filter) params.set("filter", filter);
     const qs = params.toString();
     router.push(qs ? `/admin/users?${qs}` : "/admin/users");
   };
@@ -76,6 +80,17 @@ export default function UsersToolbar({
         <MenuItem value="">{t("admin.users.allStatus")}</MenuItem>
         <MenuItem value="active">{t("admin.users.active")}</MenuItem>
         <MenuItem value="banned">{t("admin.users.banned")}</MenuItem>
+      </ModernTextField>
+      <ModernTextField
+        select
+        label={t("admin.users.filterLabel")}
+        value={initialFilter}
+        onChange={(e) => push({ filter: e.target.value })}
+        size="small"
+        sx={{ minWidth: 180 }}
+      >
+        <MenuItem value="">{t("admin.users.allFilters")}</MenuItem>
+        <MenuItem value="overSeats">{t("admin.users.overSeats")}</MenuItem>
       </ModernTextField>
     </Stack>
   );

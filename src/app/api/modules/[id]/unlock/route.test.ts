@@ -58,6 +58,7 @@ function armAccessible() {
     ownerId: "u-owner",
     isOwnerOrAdmin: false,
     canView: true,
+    canViewContent: true,
   } as never);
 }
 
@@ -112,6 +113,7 @@ describe("POST /api/modules/[id]/unlock", () => {
       ownerId: "u-owner",
       isOwnerOrAdmin: false,
       canView: true,
+      canViewContent: true,
     } as never);
 
     const res = await POST(makeReq({ password: "x" }), params);

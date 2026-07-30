@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders, screen, userEvent } from "../../../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import AdmitByEmailField from "./AdmitByEmailField";
+
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return {
+    ...actual,
+    useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: {
+          admitted: ["u1"],
+          skipped: [],
+          invited: ["new@x.com"],
+          rejected: [{ email: "t@x.com", reason: "TEACHER_ACCOUNT" }],
+        },
+      }),
+    }),
+  );
+});
+
+describe("AdmitByEmailField", () => {
+  it("renders nothing when classId is null", () => {
+    const { container } = renderWithProviders(
+      <SnackbarProvider>
+        <AdmitByEmailField classId={null} />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("commits draft on blur before POST and surfaces rejected teachers", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <AdmitByEmailField classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    const input = screen.getByLabelText(/email@example.com/i);
+    await user.type(input, "new@x.com");
+    await user.tab(); // blur → commit chip
+    await user.click(screen.getByRole("button", { name: /^Send$/i }));
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/classes/cls-m/members",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ emails: ["new@x.com"] }),
+      }),
+    );
+    expect(await screen.findByText(/Teacher accounts cannot be admitted/i)).toBeInTheDocument();
+    expect(screen.getByText(/Invited 1/i)).toBeInTheDocument();
+  });
+});

@@ -27,10 +27,10 @@ một lớp 40 em.
 ngày (`src/lib/usage-metering.ts:36`, `ACTIVE_WINDOW_DAYS = 30`). Nhưng **độ dài khóa học
 không cố định**:
 
-| Khóa | Cửa sổ 30 ngày gây ra |
-|---|---|
-| APTIS 4 tháng | Học viên nghỉ ôn thi 5 tuần → biến mất khỏi số đếm dù vẫn là học sinh của lớp. Số ghế nhảy loạn, giáo viên không giải thích được |
-| Cấp tốc 1 tuần | Học 7 ngày nhưng chiếm ghế 30 ngày → đếm dư ~4 lần |
+| Khóa           | Cửa sổ 30 ngày gây ra                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| APTIS 4 tháng  | Học viên nghỉ ôn thi 5 tuần → biến mất khỏi số đếm dù vẫn là học sinh của lớp. Số ghế nhảy loạn, giáo viên không giải thích được |
+| Cấp tốc 1 tuần | Học 7 ngày nhưng chiếm ghế 30 ngày → đếm dư ~4 lần                                                                               |
 
 Không có con số nào (30/45/60) đúng cho cả hai. **Tham số thời gian là sai lầm gốc** — thứ
 quyết định "em này còn là học sinh của tôi không" là **giáo viên**, không phải đồng hồ.
@@ -74,21 +74,21 @@ MOOC/Coursera. Sản phẩm thực tế đã đi hướng này từ lâu — `Ro
 
 ### Các quyết định nền
 
-| # | Quyết định |
-|---|---|
-| Đ1 | `Course` = **giáo trình**. Thêm đối tượng `Class` = **lớp** (roster riêng, lịch riêng, sổ điểm riêng). Một giáo trình → nhiều lớp |
-| Đ2 | Mỗi khóa **luôn** có đúng một lớp `OPEN` (học tự do) sinh tự động, cộng 0..n lớp `MANAGED` do giáo viên tạo. Mọi `Enrollment` thuộc đúng một lớp |
-| Đ3 | **Tiền gắn với DỊCH VỤ, không gắn với VISIBILITY.** Học viên tự học không tốn ghế; học viên trong lớp quản lý tốn 1 ghế. Công khai hay riêng tư là chuyện nội dung, không liên quan tính phí |
-| Đ4 | **Bỏ mọi tham số thời gian khỏi công thức tính ghế.** Ghế = số học viên trong các lớp MANAGED đang mở |
-| Đ5 | Trần **chặn** theo ghế đồng thời; **thêm** một chỉ số lượt cộng dồn chỉ để **hiển thị**, không chặn (phương án (c)) |
-| Đ6 | Lịch: **S3** — giáo trình mang **độ lệch ngày**, lớp mang **ngày khai giảng**, cho phép ghi đè từng mốc ở pha sau |
-| Đ7 | `Class.scheduleAnchor = CLASS_START \| ENROLLMENT` có ngay từ đầu (mở đường cho lớp ghi danh cuốn chiếu) |
-| Đ8 | Kết thúc lớp mặc định = **cho xem lại** (chuyển về lớp OPEN), có tuỳ chọn gỡ hẳn |
-| Đ9 | Học viên tự do **nộp được bài dạng chữ để tự đối chiếu đáp án mẫu**; không tải file, không vào hàng chờ chấm, không có giáo viên chấm |
-| Đ10 | **Khoá module theo lịch chỉ áp dụng cho lớp MANAGED.** Muốn nhỏ giọt nội dung cho cả người tự học thì phải để khóa PRIVATE và mở lớp. Không đảo lại được ở pha sau |
-| Đ11 | Học lại kỳ sau: thêm hành động **"Đặt lại tiến độ"**, tách riêng khỏi **"đặt lại mốc lịch"** — hai công tắc độc lập |
-| Đ12 | Kỳ tính lượt cộng dồn = **kỳ thanh toán của gói** (không dùng lại kỳ theo tháng của băng thông) |
-| Đ13 | Ngày ship: tài khoản vượt trần **bị chặn ngay** (không ân hạn tự động), bù lại có **cơ chế admin cấp thêm ghế có hạn** |
+| #   | Quyết định                                                                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đ1  | `Course` = **giáo trình**. Thêm đối tượng `Class` = **lớp** (roster riêng, lịch riêng, sổ điểm riêng). Một giáo trình → nhiều lớp                                                            |
+| Đ2  | Mỗi khóa **luôn** có đúng một lớp `OPEN` (học tự do) sinh tự động, cộng 0..n lớp `MANAGED` do giáo viên tạo. Mọi `Enrollment` thuộc đúng một lớp                                             |
+| Đ3  | **Tiền gắn với DỊCH VỤ, không gắn với VISIBILITY.** Học viên tự học không tốn ghế; học viên trong lớp quản lý tốn 1 ghế. Công khai hay riêng tư là chuyện nội dung, không liên quan tính phí |
+| Đ4  | **Bỏ mọi tham số thời gian khỏi công thức tính ghế.** Ghế = số học viên trong các lớp MANAGED đang mở                                                                                        |
+| Đ5  | Trần **chặn** theo ghế đồng thời; **thêm** một chỉ số lượt cộng dồn chỉ để **hiển thị**, không chặn (phương án (c))                                                                          |
+| Đ6  | Lịch: **S3** — giáo trình mang **độ lệch ngày**, lớp mang **ngày khai giảng**, cho phép ghi đè từng mốc ở pha sau                                                                            |
+| Đ7  | `Class.scheduleAnchor = CLASS_START \| ENROLLMENT` có ngay từ đầu (mở đường cho lớp ghi danh cuốn chiếu)                                                                                     |
+| Đ8  | Kết thúc lớp mặc định = **cho xem lại** (chuyển về lớp OPEN), có tuỳ chọn gỡ hẳn                                                                                                             |
+| Đ9  | Học viên tự do **nộp được bài dạng chữ để tự đối chiếu đáp án mẫu**; không tải file, không vào hàng chờ chấm, không có giáo viên chấm                                                        |
+| Đ10 | **Khoá module theo lịch chỉ áp dụng cho lớp MANAGED.** Muốn nhỏ giọt nội dung cho cả người tự học thì phải để khóa PRIVATE và mở lớp. Không đảo lại được ở pha sau                           |
+| Đ11 | Học lại kỳ sau: thêm hành động **"Đặt lại tiến độ"**, tách riêng khỏi **"đặt lại mốc lịch"** — hai công tắc độc lập                                                                          |
+| Đ12 | Kỳ tính lượt cộng dồn = **kỳ thanh toán của gói** (không dùng lại kỳ theo tháng của băng thông)                                                                                              |
+| Đ13 | Ngày ship: tài khoản vượt trần **bị chặn ngay** (không ân hạn tự động), bù lại có **cơ chế admin cấp thêm ghế có hạn**                                                                       |
 
 ---
 
@@ -183,10 +183,10 @@ Nếu để cascade, xoá lớp là xoá luôn lịch sử tính tiền ⇒ bộ
 
 **Phân vai rõ ràng:**
 
-| Bảng | Dùng cho |
-|---|---|
+| Bảng                 | Dùng cho                                          |
+| -------------------- | ------------------------------------------------- |
 | `Enrollment.classId` | **gating + đếm ghế** (ai đang ở đâu ngay lúc này) |
-| `ClassMembership` | **roster, sổ điểm, tính lượt** (ai đã từng ở đâu) |
+| `ClassMembership`    | **roster, sổ điểm, tính lượt** (ai đã từng ở đâu) |
 
 Roster và sổ điểm **luôn** lấy danh sách từ `ClassMembership`, **không bao giờ** từ
 `Enrollment.classId` — nếu không, lớp đã kết thúc (học viên đã chuyển sang OPEN) sẽ có sổ
@@ -213,7 +213,7 @@ LiveSession.classId     String?   // THÊM; giữ nguyên courseId
 một module có `offsetFromDays` mới nhưng còn `availableUntil` cũ đã qua sẽ **khoá vĩnh viễn**
 mà không lỗi nào bắn ra. `ABSOLUTE` là mặc định ⇒ mọi khóa đang chạy **không đổi hành vi**.
 
-`LiveSession` **giữ `courseId`** và chỉ *thêm* `classId` nullable. Đổi tên cột sẽ đẩy mọi
+`LiveSession` **giữ `courseId`** và chỉ _thêm_ `classId` nullable. Đổi tên cột sẽ đẩy mọi
 buổi live đang có vào lớp OPEN — mà lớp OPEN theo thiết kế không hiển thị buổi live ⇒ dữ liệu
 **im lặng biến mất khỏi giao diện**. `classId = null` nghĩa là "buổi học của cả khóa" (dữ liệu
 cũ vẫn hiện).
@@ -257,10 +257,10 @@ Cộng vào **cả hai** trần (mỗi lớp và tài khoản) cùng một số 
 
 ### 3.7 Feature key — giữ tên, đổi nghĩa
 
-| Key | Nghĩa cũ | Nghĩa mới |
-|---|---|---|
-| `max_students_per_course` | ghi danh tích luỹ 1 khóa | **ghế trong 1 lớp MANAGED** |
-| `max_active_students` | distinct hoạt động 30 ngày, toàn tài khoản | **tổng ghế trong mọi lớp MANAGED đang mở** |
+| Key                       | Nghĩa cũ                                   | Nghĩa mới                                  |
+| ------------------------- | ------------------------------------------ | ------------------------------------------ |
+| `max_students_per_course` | ghi danh tích luỹ 1 khóa                   | **ghế trong 1 lớp MANAGED**                |
+| `max_active_students`     | distinct hoạt động 30 ngày, toàn tài khoản | **tổng ghế trong mọi lớp MANAGED đang mở** |
 
 Giữ nguyên key ⇒ **không migration cho `Feature`/`PlanFeature`, không đụng seed**
 (`npm run db:seed` đã được ghi nhận là mìn), `scripts/check-feature-sync.ts` vẫn xanh. Chỉ
@@ -347,7 +347,7 @@ expand/contract 4 bước cho **mỗi** cột vì migration không nguyên tử 
 
 Thay vào đó: **các helper dùng chung ngừng trả ngày thô.** `getLessonGate`,
 `get-course-player.ts`, `get-course.ts` chỉ trả cặp ngày **đã quy đổi**. Chỗ nào cần bản thô
-phải chủ động tự query — và chỉ còn hai nơi *đúng* là phải thấy bản thô: màn soạn bài
+phải chủ động tự query — và chỉ còn hai nơi _đúng_ là phải thấy bản thô: màn soạn bài
 (`CourseEditor`) và backup. Cưỡng chế bằng "dữ liệu không tới nơi" thay vì "đổi tên cho gãy":
 vẫn là lỗi biên dịch ở nơi tiêu thụ, mà không migration, không đụng backup.
 
@@ -366,12 +366,12 @@ thật của pha 3.
 
 Ghế bị tiêu ở **đúng hai chỗ mới**:
 
-| Hành động | Endpoint | Tiêu ghế |
-|---|---|---|
-| Giáo viên nhận học viên vào lớp | `POST /api/classes/[id]/members` | ✅ |
-| Học viên chấp nhận lời mời vào lớp | `POST /api/class-invites/[id]/accept` | ✅ |
-| Ghi danh tự do | `POST /api/courses/[id]/enroll` | ❌ |
-| Guest Mode | — | ❌ |
+| Hành động                          | Endpoint                              | Tiêu ghế |
+| ---------------------------------- | ------------------------------------- | -------- |
+| Giáo viên nhận học viên vào lớp    | `POST /api/classes/[id]/members`      | ✅       |
+| Học viên chấp nhận lời mời vào lớp | `POST /api/class-invites/[id]/accept` | ✅       |
+| Ghi danh tự do                     | `POST /api/courses/[id]/enroll`       | ❌       |
+| Guest Mode                         | —                                     | ❌       |
 
 Cả hai chỗ tiêu ghế đếm + tạo trong **một transaction `Serializable`**, đúng khuôn đang dùng.
 
@@ -393,8 +393,7 @@ mà cả hai đều chỉ nhắm lớp MANAGED. Ghi danh tự do không đi qua 
 Trần hiệu dụng:
 
 ```ts
-effectiveSeatLimit = getLimitForTier(ownerTier, key)
-                   + (bonusSeatsExpiresAt > now ? bonusSeats : 0)
+effectiveSeatLimit = getLimitForTier(ownerTier, key) + (bonusSeatsExpiresAt > now ? bonusSeats : 0);
 ```
 
 **Xoá hẳn:** `countActiveStudents`, `claimActiveStudentWarning`, `ACTIVE_WINDOW_DAYS`, và khối
@@ -408,10 +407,10 @@ trong **kỳ thanh toán hiện tại của chủ khóa** — suy từ đơn `Or
 
 ### 5.3 Hai lỗi khác nhau cho cùng một luật — cố ý
 
-| Ai chạm trần | Trả về | Vì sao |
-|---|---|---|
-| **Học viên** chấp nhận mời | `403` trơn, không upsell | Học viên không sửa được gói của giáo viên (giữ tinh thần `enroll/route.ts:95,113`) |
-| **Giáo viên** thêm học viên | `FEATURE_LOCKED` + `limit`/`current` qua `requireWithin` | Giáo viên sửa được — hiện CTA nâng gói tại chỗ |
+| Ai chạm trần                | Trả về                                                   | Vì sao                                                                             |
+| --------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **Học viên** chấp nhận mời  | `403` trơn, không upsell                                 | Học viên không sửa được gói của giáo viên (giữ tinh thần `enroll/route.ts:95,113`) |
+| **Giáo viên** thêm học viên | `FEATURE_LOCKED` + `limit`/`current` qua `requireWithin` | Giáo viên sửa được — hiện CTA nâng gói tại chỗ                                     |
 
 ### 5.4 Giáo viên thêm học viên
 
@@ -433,8 +432,8 @@ rời được) — khớp thực tế dạy học VN, giáo viên cầm sẵn d
 Tách quyền xem làm hai mức:
 
 ```ts
-canViewOverview  // trang giới thiệu khóa: hero, mô tả, giảng viên
-canViewContent   // bài học thật
+canViewOverview; // trang giới thiệu khóa: hero, mô tả, giảng viên
+canViewContent; // bài học thật
 ```
 
 `PRIVATE`: `canViewOverview` = được mời **hoặc** đã ghi danh; `canViewContent` = **chỉ khi đã
@@ -465,11 +464,11 @@ Idempotent: gọi lại trên lớp đã `ENDED` trả `409`, không side-effect
 
 ### 5.7 Nhận vào lớp ≠ chuyển lớp
 
-| Hành động | `classJoinedAt` | Tiến độ |
-|---|---|---|
-| **Nhận vào lớp** (mới) | `= now` | giữ nguyên |
-| **Chuyển lớp** (đang học dở) | **giữ nguyên** mốc cũ | giữ nguyên |
-| **Đặt lại tiến độ** (học lại) | (công tắc riêng) | xem phạm vi bên dưới |
+| Hành động                     | `classJoinedAt`       | Tiến độ              |
+| ----------------------------- | --------------------- | -------------------- |
+| **Nhận vào lớp** (mới)        | `= now`               | giữ nguyên           |
+| **Chuyển lớp** (đang học dở)  | **giữ nguyên** mốc cũ | giữ nguyên           |
+| **Đặt lại tiến độ** (học lại) | (công tắc riêng)      | xem phạm vi bên dưới |
 
 **"Đặt lại tiến độ" xoá chính xác những gì** (phải nói rõ, nếu không sẽ có nhánh xử lý mâu
 thuẫn): `LessonProgress`, `QuizAttempt`, `ModuleUnlock`, và `Enrollment.completedAt = null`,
@@ -487,33 +486,33 @@ module đã học** (với `anchor = ENROLLMENT`, lịch chạy lại từ ngày
 Thêm `"class"` vào union `Resource` trong `src/lib/auth.ts`; mọi thao tác ghi đi qua
 `requirePermission`.
 
-| Thao tác | Chủ khóa | Trợ giảng (ACCEPTED) | Admin |
-|---|---|---|---|
-| Tạo / sửa / kết thúc lớp | ✅ | ✅ | ✅ |
-| Thêm / gỡ / chuyển học viên | ✅ | ✅ | ✅ |
-| Đặt lại tiến độ học viên | ✅ | ✅ | ✅ |
-| Xin duyệt khóa cộng đồng | ✅ | ❌ | ✅ |
-| Duyệt khóa cộng đồng | ❌ | ❌ | ✅ |
-| Cấp thêm ghế | ❌ | ❌ | ✅ |
+| Thao tác                    | Chủ khóa | Trợ giảng (ACCEPTED) | Admin |
+| --------------------------- | -------- | -------------------- | ----- |
+| Tạo / sửa / kết thúc lớp    | ✅       | ✅                   | ✅    |
+| Thêm / gỡ / chuyển học viên | ✅       | ✅                   | ✅    |
+| Đặt lại tiến độ học viên    | ✅       | ✅                   | ✅    |
+| Xin duyệt khóa cộng đồng    | ✅       | ❌                   | ✅    |
+| Duyệt khóa cộng đồng        | ❌       | ❌                   | ✅    |
+| Cấp thêm ghế                | ❌       | ❌                   | ✅    |
 
 Trần luôn giải trên tier **chủ khóa** (`requireFeatureForTier`) kể cả khi trợ giảng là người
 bấm — đúng luật D-203/D-219.
 
 ### 5.9 Học viên tự do được gì
 
-| | Tự học (OPEN) | Trong lớp (MANAGED) |
-|---|---|---|
-| Xem bài, video, tài liệu | ✅ | ✅ |
-| Trắc nghiệm tự chấm, tiến độ, ghi chú, highlight | ✅ | ✅ |
-| Khoá module theo lịch / mật khẩu | ❌ (mở hết) | ✅ |
-| Hạn nộp bài | ❌ (chỉ hiển thị) | ✅ |
-| Nộp bài **dạng chữ để tự đối chiếu đáp án mẫu** | ✅ | ✅ |
-| Tải file đính kèm khi nộp | ❌ | ✅ |
-| Vào hàng chờ chấm, được giáo viên chấm + nhận xét | ❌ | ✅ |
-| Dòng trong sổ điểm / roster | ❌ | ✅ |
-| Thông báo của lớp, buổi live | ❌ | ✅ |
-| Chứng chỉ | ❌ | ✅ |
-| **Tốn ghế** | **0** | **1** |
+|                                                   | Tự học (OPEN)     | Trong lớp (MANAGED) |
+| ------------------------------------------------- | ----------------- | ------------------- |
+| Xem bài, video, tài liệu                          | ✅                | ✅                  |
+| Trắc nghiệm tự chấm, tiến độ, ghi chú, highlight  | ✅                | ✅                  |
+| Khoá module theo lịch / mật khẩu                  | ❌ (mở hết)       | ✅                  |
+| Hạn nộp bài                                       | ❌ (chỉ hiển thị) | ✅                  |
+| Nộp bài **dạng chữ để tự đối chiếu đáp án mẫu**   | ✅                | ✅                  |
+| Tải file đính kèm khi nộp                         | ❌                | ✅                  |
+| Vào hàng chờ chấm, được giáo viên chấm + nhận xét | ❌                | ✅                  |
+| Dòng trong sổ điểm / roster                       | ❌                | ✅                  |
+| Thông báo của lớp, buổi live                      | ❌                | ✅                  |
+| Chứng chỉ                                         | ❌                | ✅                  |
+| **Tốn ghế**                                       | **0**             | **1**               |
 
 Lằn ranh này **tự cưỡng chế**: muốn né phí thì phải bỏ roster + sổ điểm + chấm bài — đúng
 những thứ khiến giáo viên dùng nền tảng thay vì Google Drive.
@@ -522,36 +521,36 @@ những thứ khiến giáo viên dùng nền tảng thay vì Google Drive.
 
 ## 6. Ảnh hưởng lên bề mặt hiện có
 
-| Vùng | Thay đổi |
-|---|---|
-| `buildGradebook` / `getCourseProgress` / `getCourseLessonStats` | thêm phạm vi lớp, lấy danh sách từ `ClassMembership` |
-| Roster `/teach/classroom/[courseId]/*` | bộ chọn lớp qua `?class=<id>`; ẩn khi khóa chỉ có 1 lớp. **Không** thêm segment `[classId]` (D-283 vừa dọn route xong) |
-| `Notification` | thêm `classId String?`. `null` = **dữ liệu cũ**; thông báo mới **bắt buộc** có `classId` (chặn ở zod). Người học tự do không nhận thông báo lớp |
-| `checkAndIssueCert` | chỉ cấp cho học viên trong lớp MANAGED |
-| `owner-transfer-core.ts:165` | `enrollmentCount` thô → kiểm **hai** thứ: mỗi lớp ≤ trần-mỗi-lớp của người nhận, **và** tổng ghế sau chuyển ≤ trần tài khoản của họ |
-| `course-backup-*` | mang `scheduleMode` + offset (**nội dung soạn thảo**); **không** mang `Class`/roster (nguyên tắc D-155 "no learner data"). Restore gọi `getOrCreateOpenClass` |
-| `get-course-player` / `get-course` / `PlayerRail` / `LessonPane` | nhận cặp ngày **đã quy đổi** |
-| `CourseEditor` module | công tắc `ABSOLUTE/RELATIVE` + ô nhập offset; gate bằng **`useOwnerFeature`** (D-219), **không** phải `useFeature` |
-| `submissions/route.ts` | hạn nộp quy đổi theo lớp **trước khi từ chối bài muộn** ⚠️ chỗ nguy hiểm nhất |
-| `/teach/usage` | bỏ dòng "học sinh hoạt động 30 ngày"; hiện **cả hai** trần (ghế tài khoản + trần mỗi lớp) + dòng lượt trong kỳ + ngoại lệ đang có |
-| `EnrollCta.tsx:154` | nhánh xử lý 403 sức chứa thành **code chết** — phải sửa, nếu không hiện thông điệp sai |
-| `AttentionPanel` / `GradingQueue` / `FallingBehindPanel` | gộp **liên lớp**, không chỉ liên khoá (D-283) |
-| `/my-learning` | hiện tên lớp |
-| `enroll/route.ts` | **xoá** khối sức chứa `:61-113` |
-| `usage-metering.ts` | xoá `countActiveStudents`, `claimActiveStudentWarning` |
-| `/admin/users` | thêm bộ lọc "đang vượt trần" (phục vụ ngày ship pha 2) |
+| Vùng                                                             | Thay đổi                                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildGradebook` / `getCourseProgress` / `getCourseLessonStats`  | thêm phạm vi lớp, lấy danh sách từ `ClassMembership`                                                                                                          |
+| Roster `/teach/classroom/[courseId]/*`                           | bộ chọn lớp qua `?class=<id>`; ẩn khi khóa chỉ có 1 lớp. **Không** thêm segment `[classId]` (D-283 vừa dọn route xong)                                        |
+| `Notification`                                                   | thêm `classId String?`. `null` = **dữ liệu cũ**; thông báo mới **bắt buộc** có `classId` (chặn ở zod). Người học tự do không nhận thông báo lớp               |
+| `checkAndIssueCert`                                              | chỉ cấp cho học viên trong lớp MANAGED                                                                                                                        |
+| `owner-transfer-core.ts:165`                                     | `enrollmentCount` thô → kiểm **hai** thứ: mỗi lớp ≤ trần-mỗi-lớp của người nhận, **và** tổng ghế sau chuyển ≤ trần tài khoản của họ                           |
+| `course-backup-*`                                                | mang `scheduleMode` + offset (**nội dung soạn thảo**); **không** mang `Class`/roster (nguyên tắc D-155 "no learner data"). Restore gọi `getOrCreateOpenClass` |
+| `get-course-player` / `get-course` / `PlayerRail` / `LessonPane` | nhận cặp ngày **đã quy đổi**                                                                                                                                  |
+| `CourseEditor` module                                            | công tắc `ABSOLUTE/RELATIVE` + ô nhập offset; gate bằng **`useOwnerFeature`** (D-219), **không** phải `useFeature`                                            |
+| `submissions/route.ts`                                           | hạn nộp quy đổi theo lớp **trước khi từ chối bài muộn** ⚠️ chỗ nguy hiểm nhất                                                                                 |
+| `/teach/usage`                                                   | bỏ dòng "học sinh hoạt động 30 ngày"; hiện **cả hai** trần (ghế tài khoản + trần mỗi lớp) + dòng lượt trong kỳ + ngoại lệ đang có                             |
+| `EnrollCta.tsx:154`                                              | nhánh xử lý 403 sức chứa thành **code chết** — phải sửa, nếu không hiện thông điệp sai                                                                        |
+| `AttentionPanel` / `GradingQueue` / `FallingBehindPanel`         | gộp **liên lớp**, không chỉ liên khoá (D-283)                                                                                                                 |
+| `/my-learning`                                                   | hiện tên lớp                                                                                                                                                  |
+| `enroll/route.ts`                                                | **xoá** khối sức chứa `:61-113`                                                                                                                               |
+| `usage-metering.ts`                                              | xoá `countActiveStudents`, `claimActiveStudentWarning`                                                                                                        |
+| `/admin/users`                                                   | thêm bộ lọc "đang vượt trần" (phục vụ ngày ship pha 2)                                                                                                        |
 
 ---
 
 ## 7. Chia pha
 
-| Pha | Nội dung | Ship độc lập |
-|---|---|---|
-| **1. Nền tảng** | Schema + migration 3 PR; backfill; `getOrCreateOpenClass` nối vào create / **backup-restore** / seed | ✅ **Hành vi người dùng không đổi.** Mục đích: kiểm chứng migration trên production trước khi xây tiếp |
-| **2. Vòng đời lớp + ghế** | **Tối đa 1 lớp MANAGED/khóa**; kết thúc lớp; thêm/gỡ/chuyển; đặt lại tiến độ; `ClassInvite`; công thức ghế mới; vá 1.4 + chuyển `CourseInvite`; roster/sổ điểm theo `ClassMembership`; usage 2 con số; **cấp thêm ghế + bộ lọc "đang vượt trần" ở `/admin/users`** (bắt buộc có sẵn ngày ship, xem 8.1) | ✅ Giải bài toán tính phí + tái sử dụng khóa theo kỳ |
-| **3. Nhiều lớp + lịch tương đối** | Gỡ giới hạn 1 lớp **cùng lúc** với `scheduleMode`/offset/`anchor`/resolver/múi giờ + `submissions` theo lớp + UI soạn bài | ✅ Chấm dứt việc phải clone khóa |
-| **4. Khóa cộng đồng + chống rác** | `communityStatus` + admin duyệt + miễn trừ băng thông; ngưỡng nội dung tối thiểu để đặt PUBLIC; trần số khóa PUBLIC cho tài khoản chưa trả phí; nút báo cáo | ✅ Bảo vệ lời hứa "học miễn phí" |
-| **5. Sau** | `ClassScheduleOverride` (S3 đầy đủ), thảo luận theo lớp, course rating | — |
+| Pha                               | Nội dung                                                                                                                                                                                                                                                                                                | Ship độc lập                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **1. Nền tảng**                   | Schema + migration 3 PR; backfill; `getOrCreateOpenClass` nối vào create / **backup-restore** / seed                                                                                                                                                                                                    | ✅ **Hành vi người dùng không đổi.** Mục đích: kiểm chứng migration trên production trước khi xây tiếp |
+| **2. Vòng đời lớp + ghế**         | **Tối đa 1 lớp MANAGED/khóa**; kết thúc lớp; thêm/gỡ/chuyển; đặt lại tiến độ; `ClassInvite`; công thức ghế mới; vá 1.4 + chuyển `CourseInvite`; roster/sổ điểm theo `ClassMembership`; usage 2 con số; **cấp thêm ghế + bộ lọc "đang vượt trần" ở `/admin/users`** (bắt buộc có sẵn ngày ship, xem 8.1) | ✅ Giải bài toán tính phí + tái sử dụng khóa theo kỳ                                                   |
+| **3. Nhiều lớp + lịch tương đối** | Gỡ giới hạn 1 lớp **cùng lúc** với `scheduleMode`/offset/`anchor`/resolver/múi giờ + `submissions` theo lớp + UI soạn bài                                                                                                                                                                               | ✅ Chấm dứt việc phải clone khóa                                                                       |
+| **4. Khóa cộng đồng + chống rác** | `communityStatus` + admin duyệt + miễn trừ băng thông; ngưỡng nội dung tối thiểu để đặt PUBLIC; trần số khóa PUBLIC cho tài khoản chưa trả phí; nút báo cáo                                                                                                                                             | ✅ Bảo vệ lời hứa "học miễn phí"                                                                       |
+| **5. Sau**                        | `ClassScheduleOverride` (S3 đầy đủ), thảo luận theo lớp, course rating                                                                                                                                                                                                                                  | —                                                                                                      |
 
 **Vì sao "nhiều lớp" phải đi cùng "lịch tương đối" (pha 3, không tách):** hạn nộp là **đường
 ghi** — nó từ chối bài của học sinh. Cho phép 2 lớp MANAGED khi ngày vẫn tuyệt đối nghĩa là
@@ -593,11 +592,11 @@ rỗng ⇒ viết tay SQL dưới `prisma/migrations/<timestamp>_<name>/migratio
 **Merge vào `master` là Vercel tự deploy.** Nên "expand → deploy → contract" **không phải 3
 bước trong một PR** — nó là **3 PR merge tuần tự**, có chạy migration thủ công xen giữa:
 
-| PR | Nội dung | Migration chạy khi nào |
-|---|---|---|
-| **1** | `Class`, `ClassMembership`, `Course.openClassId`; `Enrollment.classId` **nullable**, `classJoinedAt` nullable, `completedAt` | **trước** khi merge PR 1 |
-| **2** | Code đọc/ghi `classId`, `getOrCreateOpenClass`, script backfill; chạy backfill | backfill chạy **sau** khi deploy PR 2 |
-| **3** | `SET NOT NULL` cho `classId`, `classJoinedAt` | **sau** khi xác nhận backfill sạch |
+| PR    | Nội dung                                                                                                                     | Migration chạy khi nào                |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **1** | `Class`, `ClassMembership`, `Course.openClassId`; `Enrollment.classId` **nullable**, `classJoinedAt` nullable, `completedAt` | **trước** khi merge PR 1              |
+| **2** | Code đọc/ghi `classId`, `getOrCreateOpenClass`, script backfill; chạy backfill                                               | backfill chạy **sau** khi deploy PR 2 |
+| **3** | `SET NOT NULL` cho `classId`, `classJoinedAt`                                                                                | **sau** khi xác nhận backfill sạch    |
 
 Gộp làm một = production 500 trong khoảng giữa. Repo chưa từng làm quy trình này — phải theo
 checklist, không làm tắt.
@@ -621,16 +620,16 @@ cho dữ liệu lệch và cho các đường tạo khóa **sau này**, nhưng k
 
 ## 9. Lỗi
 
-| Tình huống | Mã |
-|---|---|
-| Lớp đầy, **học viên** chấp nhận mời | `403` trơn |
-| Hết ghế (lớp hoặc tài khoản), **giáo viên** thêm | `FEATURE_LOCKED` + `limit`/`current` |
-| Thêm người vào lớp đã `ENDED` | `409` |
-| Sửa / xoá / kết thúc lớp **OPEN** | `403` |
-| Xoá lớp MANAGED đã có lịch sử | `409` |
-| Kết thúc lớp đã `ENDED` | `409` |
-| Tạo lớp `CLASS_START` thiếu `startsAt` khi khóa có module `RELATIVE` | `400` (zod) |
-| Cấp thêm ghế thiếu `days` hoặc `reason` | `400` (zod) |
+| Tình huống                                                           | Mã                                   |
+| -------------------------------------------------------------------- | ------------------------------------ |
+| Lớp đầy, **học viên** chấp nhận mời                                  | `403` trơn                           |
+| Hết ghế (lớp hoặc tài khoản), **giáo viên** thêm                     | `FEATURE_LOCKED` + `limit`/`current` |
+| Thêm người vào lớp đã `ENDED`                                        | `409`                                |
+| Sửa / xoá / kết thúc lớp **OPEN**                                    | `403`                                |
+| Xoá lớp MANAGED đã có lịch sử                                        | `409`                                |
+| Kết thúc lớp đã `ENDED`                                              | `409`                                |
+| Tạo lớp `CLASS_START` thiếu `startsAt` khi khóa có module `RELATIVE` | `400` (zod)                          |
+| Cấp thêm ghế thiếu `days` hoặc `reason`                              | `400` (zod)                          |
 
 Tất cả đi qua `handleApiError` — không thêm cơ chế lỗi mới.
 
@@ -678,16 +677,16 @@ Không phải sửa vá — viết lại: `enroll/route.test.ts` (~15 test bám 
 
 ## 11. Rủi ro & nợ có ý thức
 
-| # | Nội dung |
-|---|---|
-| R1 | Tên `max_students_per_course` nói dối (đếm theo lớp). Đổi tên để tránh rủi ro migration seed |
-| R2 | Hằng số múi giờ `+07:00` cứng, gãy nếu phục vụ nước có DST |
-| R3 | Đếm ghế là join 3 bảng trong transaction `Serializable`, chạy ở mỗi lần nhận học viên. Ổn ở quy mô 200; theo dõi nếu lớn lên |
-| R4 | Ngày ship pha 2 gây sốc cho tài khoản vượt trần (Đ13) — là việc **vận hành**, không phải code |
-| R5 | Cấp thêm ghế có thể thành lối mòn bán hàng. Hàng rào: `reason` bắt buộc + audit + màn lọc `seat_grant` ở `/admin/audits` |
-| R6 | Roster `/teach/classroom/[courseId]/students` hiện **không phân trang** (`page.tsx:20-36` nạp toàn bộ enrollment + sổ điểm + thống kê). Tích luỹ nhiều kỳ sẽ ì |
-| R7 | Chọn lớp bằng `?class=` thay vì segment `[classId]`. Nếu dùng thật thấy vướng thì nâng ở pha sau |
-| R8 | `getLessonGate` vốn đã là truy vấn lồng nhiều tầng; thêm `class` làm nó nặng hơn |
+| #   | Nội dung                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Tên `max_students_per_course` nói dối (đếm theo lớp). Đổi tên để tránh rủi ro migration seed                                                                   |
+| R2  | Hằng số múi giờ `+07:00` cứng, gãy nếu phục vụ nước có DST                                                                                                     |
+| R3  | Đếm ghế là join 3 bảng trong transaction `Serializable`, chạy ở mỗi lần nhận học viên. Ổn ở quy mô 200; theo dõi nếu lớn lên                                   |
+| R4  | Ngày ship pha 2 gây sốc cho tài khoản vượt trần (Đ13) — là việc **vận hành**, không phải code                                                                  |
+| R5  | Cấp thêm ghế có thể thành lối mòn bán hàng. Hàng rào: `reason` bắt buộc + audit + màn lọc `seat_grant` ở `/admin/audits`                                       |
+| R6  | Roster `/teach/classroom/[courseId]/students` hiện **không phân trang** (`page.tsx:20-36` nạp toàn bộ enrollment + sổ điểm + thống kê). Tích luỹ nhiều kỳ sẽ ì |
+| R7  | Chọn lớp bằng `?class=` thay vì segment `[classId]`. Nếu dùng thật thấy vướng thì nâng ở pha sau                                                               |
+| R8  | `getLessonGate` vốn đã là truy vấn lồng nhiều tầng; thêm `class` làm nó nặng hơn                                                                               |
 
 ---
 
@@ -701,3 +700,234 @@ Không phải sửa vá — viết lại: `enroll/route.test.ts` (~15 test bám 
 - **Tiến độ theo lớp** — `LessonProgress` giữ khoá `(userId, lessonId)`. Học lại kỳ sau xử lý
   bằng "Đặt lại tiến độ" (Đ11), không đổi khoá
 - **Thảo luận theo lớp** — pha 5; tới đó thảo luận vẫn phạm vi khóa như hiện nay
+
+---
+
+## 13. Pha 2 — quyết định chi tiết (2026-07-30)
+
+Phần này chốt những gì §§1–12 để mở, và **ghi đè** §§5–10 ở đúng các điểm nói dưới đây. Viết sau
+khi đo dữ liệu production thật, không suy đoán.
+
+### 13.1 Dữ liệu production đo được (2026-07-30)
+
+| Sự thật                                          | Số                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------- |
+| Chủ khóa thật                                    | 3, **tất cả `ultra`** (trần 200/lớp, 400/tài khoản)              |
+| Lớp MANAGED lớn nhất                             | **7** học viên (7 / 4 / 1 / 1)                                   |
+| Ghi danh                                         | 13/13 trong lớp MANAGED/ACTIVE; 13 `ClassMembership`; 0 `leftAt` |
+| Lớp MANAGED mỗi khóa                             | đúng 1 ở mọi khóa                                                |
+| **`CourseInvite`**                               | **0 hàng**                                                       |
+| Trợ giảng ACCEPTED                               | 9                                                                |
+| `Submission`                                     | 3, **0 hàng** của người ngoài lớp MANAGED                        |
+| `QuizAttempt` / `Certificate` / thông báo COURSE | 53 / 4 / 3                                                       |
+| **Dân số**                                       | **15 `teacher` / 7 `student` / 1 `admin`**                       |
+| `LessonProgress` không có `Enrollment`           | **21 hàng, 3 tài khoản role `teacher`** (khóa PUBLIC)            |
+| `LiveSession`                                    | 0                                                                |
+
+Hai hệ quả trực tiếp:
+
+- **`CourseInvite` rỗng ⇒ chuyển đổi §5.5 là no-op.** Không migration dữ liệu, không ai mất quyền.
+- **Không tài khoản nào gần trần** (7 so với 200) ⇒ cú sốc ngày ship của Đ13 **không tồn tại trong
+  dữ liệu hiện tại**. Owner vẫn chốt **làm trọn** cấp-thêm-ghế + bộ lọc "đang vượt trần" (hàng rào
+  cho khách Free/Premium tương lai).
+
+### 13.2 Phạm vi pha 2 (đã chốt với owner)
+
+Trọn §7 pha 2, **cộng** hai thứ, **trừ** không thứ nào:
+
+1. **Panel "Học tự do"** — bổ sung vào §5.4. Trang roster có một khối liệt kê người đang ở lớp OPEN
+   của khóa, checkbox chọn nhiều, một nút "Nhận vào lớp", hiện `còn N ghế`; kiểm trần **một lần cho
+   cả lô**, thiếu ghế thì **không nhận ai** (`FEATURE_LOCKED`). Lý do: §5.4 chỉ có ô nhập email, mà
+   bắt giáo viên gõ tay email của những em **đã tự ghi danh sẵn trong hệ thống** là vô lý — và sau
+   pha 2, người tự ghi danh **không còn xuất hiện trong roster/sổ điểm** cho tới khi được nhận vào lớp.
+2. **Đ9 / §5.9 (lằn ranh học viên tự do) kéo vào pha 2** dù §7 không liệt kê. Bắt buộc: khi hàng chờ
+   chấm lọc theo thành viên MANAGED, bài nộp của học viên tự do **biến khỏi mắt giáo viên** mà em đó
+   vẫn thấy "đã nộp, chờ chấm" — hố dữ liệu im lặng. Nên phải làm trọn lằn ranh cùng lúc: nộp **chữ**
+   ✅ (đáp án mẫu tự mở sau khi nộp — `assignment-questions.ts` đã đúng, không sửa), **tải file** ❌
+   403, hàng chờ chấm ❌, thông báo cho giáo viên ❌, dòng sổ điểm ❌, chứng chỉ ❌, và UI nói thẳng
+   "bài này bạn tự đối chiếu đáp án mẫu, không có giáo viên chấm".
+
+### 13.3 `CourseInvite` KHÔNG bị `ClassInvite` thay thế — **ghi đè §5.5**
+
+`CourseInvite` không phải danh sách lớp: nó là cơ chế của **`ShareCourseDialog`** ("chia sẻ khóa
+riêng tư với email này"). Sau khi vá lỗ 1.4 nó vẫn còn việc chính đáng, và luồng chia sẻ **không mất**:
+
+```
+được mời → thấy trang giới thiệu → bấm Ghi danh → vào lớp OPEN → xem nội dung, TỐN 0 GHẾ
+```
+
+Giữ nguyên bảng `course_invites`, giữ nguyên `ShareCourseDialog`, giữ nguyên hook signup
+(`auth-server.ts:177`). `ClassInvite` là **bảng riêng cho việc riêng**: xếp một email vào một lớp,
+chấp nhận thì **tiêu ghế**. Hai khái niệm, hai bảng.
+
+### 13.4 Lát cắt: **1 migration + 1 PR** — **ghi đè §8.2** cho pha 2
+
+Pha 1 cần 3 PR vì `SET NOT NULL` trên cột đang có dữ liệu. Pha 2 **không đổi ràng buộc nào của bảng
+cũ** — toàn bộ là bảng/cột thêm mới, nullable hoặc có `DEFAULT` ⇒ code đang chạy trên production
+không nhìn thấy gì, không có khoảng 500 nào.
+
+```
+1. Áp migration lên production TRƯỚC (an toàn một mình: không ai đọc cột mới)
+2. Một nhánh feat/class-lifecycle-phase2 → merge MỘT lần sau khi rà tay
+```
+
+```sql
+-- enum ClassInviteStatus { PENDING ACCEPTED DECLINED }
+CREATE TABLE littlehouse.class_invites (...)  -- FK → classes ON DELETE CASCADE, @@unique([classId, email])
+ALTER TABLE littlehouse.users ADD bonus_seats int NOT NULL DEFAULT 0, ADD bonus_seats_expires_at timestamptz;
+ALTER TABLE littlehouse.notifications ADD class_id text NULL;  -- FK → classes CASCADE
+```
+
+`ClassInvite` **có** FK (khác `ClassMembership`): lời mời vào lớp đã xoá là vô nghĩa; lịch sử tính
+tiền thì không được xoá.
+
+**Không cắt nhỏ hơn là có chủ ý** — mọi lát cắt trung gian để lại trạng thái nguy hiểm: công thức
+ghế mới mà chưa có nút "Kết thúc lớp" thì giáo viên chạm trần không có đường thoát (§8.1); roster đọc
+`ClassMembership` mà chưa có panel "Học tự do" thì không có cách nào đưa học viên vào lớp.
+
+### 13.5 Module mới
+
+| File                          | Việc                                                                                                               | Thuần? |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ |
+| `src/lib/class-seats-core.ts` | `effectiveSeatLimit(planLimit, bonusSeats, expiresAt, now)`, `billingPeriodRange(...)`                             | ✅     |
+| `src/lib/class-seats.ts`      | `countOwnerSeats`, `countClassSeats`, `getSeatStatus`, `assertSeatsAvailable`                                      | server |
+| `src/lib/class-lifecycle.ts`  | `createManagedClass`, `updateClass`, `endClass`, `deleteClass`, `admitToClass`, `removeFromClass`, `resetProgress` | server |
+| `src/lib/class-roster.ts`     | `listClasses`, `getClassMemberIds`, `getOpenLearners`, `hasManagedMembership`                                      | server |
+
+`assertSeatsAvailable` là **chỗ duy nhất** biết luật §5.3: `asStudent: true` ⇒ `AuthError(403)` trơn;
+`false` ⇒ `FeatureError` (→ `FEATURE_LOCKED` + `limit`/`current`). Không dùng được
+`requireWithinForTier` vì nó không cộng `bonusSeats`, nhưng ném **cùng** `FeatureError` nên
+`handleApiError` không đổi.
+
+`requirePermission` **không dùng** tham số `_resource` (`auth.ts:161`, có gạch dưới) ⇒ thêm `"class"`
+vào union `Resource` là một dòng, không hành vi. Sở hữu giải bằng `{ courseId }` (team-aware ⇒ trợ
+giảng ACCEPTED làm được, đúng §5.8), **không** `requireOwner`.
+
+### 13.6 Endpoint (13 endpoint trên 11 file route)
+
+```
+GET/POST   /api/courses/[id]/classes            liệt kê / tạo lớp MANAGED
+PATCH      /api/classes/[id]                    sửa, hoặc { status:"ENDED", mode:"review"|"remove" }
+DELETE     /api/classes/[id]                    xoá lớp chưa có ClassMembership
+POST       /api/classes/[id]/members            { userIds?, emails? }  ⇒ TIÊU GHẾ
+DELETE     /api/classes/[id]/members/[userId]   gỡ khỏi lớp → về lớp OPEN
+POST       /api/classes/[id]/reset-progress     { userId }
+GET/POST   /api/classes/[id]/invites            lời mời của lớp
+DELETE     /api/class-invites/[id]              thu hồi (giáo viên)
+GET        /api/class-invites                   lời mời đang chờ của CHÍNH tôi
+POST       /api/class-invites/[id]/accept       ⇒ TIÊU GHẾ
+POST       /api/class-invites/[id]/decline
+PATCH      /api/admin/users/[id]/seats          { seats, days, reason } ⇒ audit resource="seat_grant"
+```
+
+**`POST members` — cả lô ăn hoặc cả lô bỏ:**
+
+```
+ngoài tx: tra class + course + ownerTier + bonusSeats
+email → tách: có tài khoản ⇒ nhập userIds; chưa có ⇒ ClassInvite PENDING (0 ghế)
+tx Serializable:
+  đọc lại class: status≠ACTIVE ⇒ 409 | kind≠MANAGED ⇒ 403
+  phân loại userIds: đã trong lớp (bỏ qua) / lớp khác (chuyển) / chưa ghi danh (tạo)
+  đếm ghế lớp + ghế tài khoản NGAY TRONG tx
+  current + toAdd > trần hiệu dụng ⇒ throw ⇒ rollback cả lô
+  Enrollment upsert { classId, classJoinedAt: now }; ClassMembership.createMany; đóng leftAt lớp cũ
+sau tx: thông báo từng em (best-effort, không được làm hỏng việc nhận lớp)
+```
+
+**Landmine pha 1 tái xuất:** `getOrCreateOpenClass` **tự mở transaction riêng** ⇒ ở `endClass` và
+`removeFromClass` phải gọi **trước** khi vào `$transaction`, đúng như `enroll/route.ts:53` đã phải làm.
+
+`endClass` toàn bộ là cập nhật **theo lô** (lớp 200 người): `status=ENDED` →
+`enrollment.updateMany(classId → openClassId)` hoặc `deleteMany` →
+`classMembership.updateMany(leftAt: now where leftAt: null)`.
+
+**"Tối đa 1 lớp MANAGED" = tối đa 1 lớp MANAGED đang `ACTIVE`.** Lớp `ENDED` không tính — nếu tính
+thì kỳ hai không mở được lớp nào, mà đó chính là bài toán epic này đi giải. Vượt ⇒ `409`.
+
+**Hai hành động khác nhau, UI phải nói rõ:**
+
+| Nút                                               | Kết quả                          | Còn xem bài? | Ghế    |
+| ------------------------------------------------- | -------------------------------- | ------------ | ------ |
+| **Gỡ khỏi lớp** (mới)                             | `classId → OPEN`, `leftAt = now` | ✅           | trả về |
+| **Hủy ghi danh** (`RemoveStudentButton`, đang có) | xoá hẳn `Enrollment`             | ❌           | trả về |
+
+### 13.7 Tám luật bắt buộc (rút ra từ đợt phản biện — vi phạm là bug)
+
+| #      | Luật                                                                                                                                                            | Vì sao                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S1** | `canViewContent = enrolled OR (invited AND role không ghi danh được)` — tức `teacher`/`admin` được mời **vẫn xem nội dung**                                     | `assertLearner` (`auth.ts:206`) ném 403 cho role `teacher` ở route ghi danh ⇒ nếu chỉ cho `enrolled`, giáo viên được mời vào khóa PRIVATE **không xem được và không tự cứu được**; đường vòng duy nhất là trợ giảng, mà `co_teachers_per_course` của free = **0**. Dân số nền tảng là **15 teacher / 7 student** và đã có 3 tài khoản teacher học khóa họ không sở hữu ⇒ hành vi này là thật. Lỗ hổng thật là **`student`** xem nội dung mà không ghi danh — chỉ họ mới chiếm ghế/roster; teacher-role invitee vĩnh viễn 0 ghế, 0 dòng roster, 0 chứng chỉ |
+| **S2** | Roster/sổ điểm **phải dedupe theo `userId`** khi đọc `ClassMembership`; ghi thì skip theo membership **đang mở**                                                | Bảng append-only, **không unique**, và chu trình hợp lệ nhận → gỡ → nhận lại tạo 2 hàng cùng `(classId,userId)`. Prisma không khai được partial unique (§3.1) ⇒ **không có hàng rào DB**. Map 1-1 ⇒ một em hiện 2 dòng, `totalStudents` phình                                                                                                                                                                                                                                                                                                              |
+| **S3** | Bắt `P2034` (serialization failure): thử lại **một** lần, còn thất bại ⇒ `409` "thử lại"                                                                        | `handleApiError` chỉ map `P2025`/`P2002` ⇒ hôm nay P2034 thành **HTTP 500**. Hai lượt admit đồng thời ở **hai khóa khác nhau của cùng chủ khóa** đều đọc-ghi `enrollments` ⇒ SSI abort một cái. R3 chỉ lo hiệu năng của join này, không lo lỗi của nó                                                                                                                                                                                                                                                                                                      |
+| **S4** | Mọi entry point nhận `classId` phải **giải `courseId` TỪ `classId`** rồi mới authorize; trang 404 khi `class.courseId !== params.courseId`                      | Authorize theo `params.courseId` mà đọc theo `classId` client truyền ⇒ IDOR: giáo viên khóa A đọc roster + sổ điểm lớp của khóa B. Áp cả cho `?class=` trên 4 trang                                                                                                                                                                                                                                                                                                                                                                                        |
+| **S5** | Pha 2 **không sửa `computeModuleLock` một dòng nào**. Học viên tự do **VẪN bị khoá module theo lịch**                                                           | Nhánh "lớp OPEN ⇒ không khoá" nằm trong `resolveModuleWindow`, là **pha 3**. Dòng "Khoá module theo lịch ❌" của bảng §5.9 **chưa đúng cho tới pha 3** — phải ghi ra kẻo người rà tay báo bug sai. Mặt tốt: pha 2 nhờ vậy không có footgun "nhận em vào lớp giữa kỳ xong khoá mất module em đã học"                                                                                                                                                                                                                                                        |
+| **S6** | (a) Khóa chưa có lớp MANAGED ⇒ UI soạn thông báo **khoá lại + giải thích**, không cho bấm Gửi. (b) Lọc `classId` trong `getInbox` **chỉ áp cho nhánh học viên** | (a) `classId` bắt buộc ⇒ gửi cho **0 người**, im lặng. (b) `getVisibleCourseIds` (`notifications.ts:71-86`) gộp enrolled + owned + coTaught; lọc cả ba ⇒ giáo viên **mất lịch sử thông báo của chính mình** trên chuông                                                                                                                                                                                                                                                                                                                                    |
+| **S7** | `ClassInvite.accept`: **phải** `assertLearner`; **không** đi qua `getCourseViewAccess.canView`; `POST members` với email role `teacher` trả lỗi gọn             | Thiếu (1) ⇒ teacher accept tạo `Enrollment` mà D-150 cấm. Có (2) ⇒ người được mời vào lớp của khóa PRIVATE chưa có `CourseInvite` bị **404** — chính lời mời là giấy phép, không phải điều kiện                                                                                                                                                                                                                                                                                                                                                            |
+| **S8** | Trần ghế **luôn** giải trên tier **chủ khóa**; **admin KHÔNG vượt trần**                                                                                        | D-196 ("admin bypass mọi thứ") là về **quyền**, không phải về trần của người khác. `getLimitForTier(tier, key)` không có cờ admin còn `resolveValue` thì có ⇒ lỡ dùng nhánh `isAdmin` là trần thành vô hạn                                                                                                                                                                                                                                                                                                                                                 |
+
+### 13.8 Bảy luật vừa
+
+1. **Mặc định `?class=`: MANAGED ACTIVE → MANAGED vừa `ENDED` gần nhất → OPEN.** Nếu mặc định rơi
+   về OPEN ngay sau khi bấm "Kết thúc lớp" thì sổ điểm **rỗng** và giáo viên tưởng mất sạch điểm cả kỳ.
+2. `getCourseLessonStats`: `missing = enrolled − submissions` phải scope **cả hai vế** theo thành
+   viên lớp; scope một vế thì số sai và bị `Math.max(0, …)` che.
+3. Sổ điểm của học viên tự do **rỗng theo thiết kế** ⇒ UI phải nói lý do, không hiện bảng trống.
+4. `bonusSeats` là **gán tuyệt đối** (`seats: 0` = thu hồi), **không** cộng dồn — cộng dồn thì không
+   có cách rút lại.
+5. Bộ lọc "đang vượt trần" tính ghế cho **toàn bộ** chủ khóa **rồi mới phân trang**.
+6. Khóa mồ côi (`ownerId = null`, do `onDelete: SetNull`): trần rơi về `free`/15 — nhánh **có chú
+   thích**, không phải crash. Xác minh `effectiveTier(undefined, …)` trả `"free"`.
+7. **Gỡ khỏi lớp / kết thúc lớp KHÔNG thu hồi chứng chỉ đã cấp** (chỉ chặn cấp _mới_). Vì
+   `hasManagedMembership` đọc cả hàng đã `leftAt`, **từng vào lớp là vĩnh viễn đủ điều kiện nhận chứng
+   chỉ** — sai về phía an toàn, cố ý.
+
+### 13.9 Bề mặt đọc phải đổi (đã grep, không suy đoán)
+
+| Chỗ                                                      | Đổi thành                                                                                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `buildGradebook` (`gradebook.ts:101-108`)                | thêm `{ classId }`; ACTIVE ⇒ `leftAt IS NULL`, ENDED ⇒ **mọi** hàng                                                             |
+| `getCourseProgress`, `getCourseLessonStats`              | phạm vi lớp                                                                                                                     |
+| `teacher-hub.ts:65,119,138,257,270,283`                  | hàng chờ chấm + `enrolled − submissions` lọc theo thành viên MANAGED                                                            |
+| `checkAndIssueCert`                                      | chỉ cấp khi `hasManagedMembership(userId, courseId)`                                                                            |
+| `getVisibleCourseIds`/`getInbox` (`notifications.ts:71`) | thông báo có `classId` ⇒ phải là thành viên lớp đó (**trừ** nhánh owner/co-teacher, S6b)                                        |
+| `createCourseAnnouncement`                               | `classId` bắt buộc (zod); `null` chỉ còn nghĩa "dữ liệu cũ"                                                                     |
+| `owner-transfer-core.ts:165`                             | kiểm **hai** thứ: mỗi lớp ≤ trần-mỗi-lớp, và tổng ghế sau chuyển ≤ trần tài khoản người nhận                                    |
+| `students/page.tsx:24` + `RosterTable`                   | roster theo lớp, không `prisma.enrollment.findMany`                                                                             |
+| `enroll/route.ts:55-129`                                 | **xoá** khối sức chứa (ghi danh tự do không kiểm gì)                                                                            |
+| `usage-metering.ts`                                      | xoá `countActiveStudents`, `claimActiveStudentWarning`, `ACTIVE_WINDOW_DAYS`; `OwnerUsage.activeNotifiedPct` giữ cột, ngừng ghi |
+| `EnrollCta.tsx:157`                                      | nhánh `403 → classFull` thành code chết, phải sửa                                                                               |
+
+**Cái giá của "không FK" mà §3.3 chưa nói:** `ClassMembership` không có quan hệ ⇒ **không
+`include: { user }` được**. `buildGradebook` hiện lấy học viên qua `Enrollment.user` +
+`orderBy: { user: { name } }` + `skip/take` trong **một** truy vấn ⇒ phải tách hai bước:
+memberships → `userIds` → `prisma.user.findMany` (sắp xếp + phân trang chuyển sang truy vấn `user`).
+Đây là refactor thật, không phải đổi `where`.
+
+### 13.10 Ba chỗ cố ý lệch §§5–10
+
+1. **§5.7 "chuyển lớp giữ `classJoinedAt`" không làm ở pha 2.** Tối đa 1 lớp MANAGED ⇒ không tồn tại
+   đường lớp→lớp; `admitToClass` **luôn** đặt `classJoinedAt = now`. §10.2 xếp test này vào pha 2 —
+   nó **không test được** cho tới khi pha 3 mở nhiều lớp. Pha 3 phải nhận lại việc này.
+2. **§5.5 `CourseInvite` không bị thay thế** (xem 13.3).
+3. **§8.2 ba PR không áp cho pha 2** (xem 13.4).
+
+### 13.11 Kiểm thử
+
+Ngưỡng ~70% trên code mới (D-234). **D-213 bắt buộc** đủ 4 vai.
+
+- **Thuần, `it.each`:** `class-seats-core` (bonus hết hạn / còn hạn / 0 / trần 0), `billingPeriodRange`
+  (có đơn PAID + `PlanPrice.term` / không đơn nào ⇒ fallback năm dương lịch).
+- **Lõi đếm ghế:** lớp `ENDED` không tính, lớp `OPEN` không tính, khóa người khác không tính, cả-lô-
+  ăn-hoặc-cả-lô-bỏ, **admin không vượt trần chủ khóa** (S8).
+- **`endClass`:** `review` vs `remove`; gọi lại ⇒ 409 không side-effect; lớp OPEN ⇒ 403; **assert
+  `updateMany` chạy theo `classId` chứ không lặp từng người**; sổ điểm lớp ENDED **vẫn đầy đủ**.
+- **Đua ghế:** hai `accept` đồng thời ở ghế cuối, đúng một thắng; P2034 ⇒ 409 chứ không 500 (S3).
+- **Dedupe roster** (S2): nhận → gỡ → nhận lại ⇒ **một** dòng sổ điểm.
+- **Lỗ 1.4:** `student` được mời khóa PRIVATE ⇒ trang giới thiệu ✅, nội dung ❌, ghi danh được ✅;
+  **`teacher` được mời ⇒ nội dung ✅** (S1 — test này bảo vệ chống chính mình vá quá tay).
+- **IDOR** (S4): `classId` của khóa khác ⇒ 404 ở cả route và trang.
+- **11 file route × 4 vai** (student / owner / co-teacher ACCEPTED / admin).
+- **Viết lại 8 bộ:** `enroll/route.test.ts`, `course-access.test.ts`, `usage-metering.test.ts`,
+  `owner-transfer{,-core}.test.ts`, `cert-service.test.ts`, `gradebook.test.ts`,
+  `notifications.test.ts`, `teacher-hub.test.ts`.
+- **Mốc đỏ có sẵn:** chạy lại 4 file đỏ trên `master` ngay đầu nhánh để tách đỏ-mới khỏi đỏ-cũ
+  (`TeachNav` 1, `PricingTable` 3, `entitlements` 2, `course-backup-export` 1).

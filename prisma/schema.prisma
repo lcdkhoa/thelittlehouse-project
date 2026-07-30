@@ -55,6 +55,14 @@ model User {
   tierExpiresAt          DateTime? // when the paid tier expires; null = free / never
   tierStartedAt          DateTime? // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
   expiryReminderFor      DateTime? // expiry date a 7-day reminder was already sent for (dedupe)
+  // Ngoại lệ ghế do admin cấp: cộng vào CẢ trần mỗi lớp và trần tài khoản, cùng
+  // một số (hai giá trị gốc vốn bằng nhau nên cộng cùng số giữ chúng bằng nhau).
+  // GÁN TUYỆT ĐỐI — `seats: 0` là thu hồi, không cộng dồn, nếu không thì không có
+  // cách nào rút lại. Hết hạn KHÔNG đuổi ai: trần chỉ được kiểm lúc nhận thêm
+  // người. KHÔNG vào FEATURE_REGISTRY / Plan / PlanFeature — đây là ngoại lệ, chứ
+  // không phải giá trị của gói.
+  bonusSeats             Int                     @default(0)
+  bonusSeatsExpiresAt    DateTime?
   banned                 Boolean?                @default(false)
   banReason              String?
   banExpires             DateTime?
@@ -165,21 +173,21 @@ model PlanFeature {
 // Source of truth for purchasable prices, per plan per interval. Free plan has no rows.
 // Checkout amount and the canonical daily-rate are read from here (see payment spec §3,§6).
 model PlanPrice {
-  id        String   @id @default(cuid())
-  planId    String
-  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
-  interval  String // "MONTH" | "QUARTER" | "YEAR" (validation.ts BILLING_INTERVALS)
-  amount    Int // VND
-  currency  String   @default("VND")
-  isActive  Boolean  @default(true)
+  id         String   @id @default(cuid())
+  planId     String
+  plan       Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  interval   String // "MONTH" | "QUARTER" | "YEAR" (validation.ts BILLING_INTERVALS)
+  amount     Int // VND
+  currency   String   @default("VND")
+  isActive   Boolean  @default(true)
   // Headline "save X%" badge on /pricing for this term (D-284). null = derive it
   // from this plan's MONTH price (amount vs monthly × months in term); a number
   // pins it regardless of the real arithmetic. Ignored when showSaving is off or
   // interval is MONTH (nothing to save against).
   savingPct  Int?
-  showSaving Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  showSaving Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([planId, interval])
   @@map("plan_prices")
@@ -1119,6 +1127,8 @@ model Class {
   anchor        ScheduleAnchor @default(CLASS_START)
   createdById   String?
   enrollments   Enrollment[]
+  invites       ClassInvite[]
+  notifications Notification[]
   // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
   // "đúng một lớp OPEN mỗi khóa" ở mức DB.
   openForCourse Course?        @relation("CourseOpenClass")
@@ -1148,6 +1158,30 @@ model ClassMembership {
   @@index([classId, userId])
   @@index([ownerId, joinedAt])
   @@map("class_memberships")
+  @@schema("littlehouse")
+}
+
+/// Lời mời một EMAIL vào một LỚP. Khác `CourseInvite` — đó là cơ chế của
+/// ShareCourseDialog, chỉ mở quyền xem khóa PRIVATE và tốn 0 ghế; còn chấp nhận
+/// một ClassInvite là TIÊU MỘT GHẾ của chủ khóa.
+///
+/// CÓ quan hệ FK (khác `ClassMembership`, cố ý): lời mời vào một lớp đã xoá là vô
+/// nghĩa, còn lịch sử tham gia thì không được phép xoá theo lớp.
+model ClassInvite {
+  id          String            @id @default(cuid())
+  classId     String
+  class       Class             @relation(fields: [classId], references: [id], onDelete: Cascade)
+  courseId    String
+  email       String
+  status      ClassInviteStatus @default(PENDING)
+  invitedById String?
+  respondedAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([classId, email])
+  @@index([email, status])
+  @@map("class_invites")
   @@schema("littlehouse")
 }
 
@@ -1345,6 +1379,13 @@ model Notification {
   // reminders); null otherwise. Visible to enrolled learners + owner/co-teachers.
   courseId  String?
   course    Course?               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Lớp nhận thông báo. `null` = DỮ LIỆU CŨ (trước pha 2); thông báo mới BẮT BUỘC
+  // có classId (chặn ở zod). Quyền xem đọc theo `ClassMembership`, KỂ CẢ hàng đã
+  // `leftAt` — đọc theo `Enrollment.classId` thì lớp kết thúc là học viên mất sạch
+  // lịch sử thông báo của kỳ vừa học. Nhóm giảng dạy (chủ khóa/trợ giảng) được
+  // MIỄN phép lọc này, nếu không họ mất lịch sử thông báo của chính mình.
+  classId   String?
+  class     Class?                @relation(fields: [classId], references: [id], onDelete: Cascade)
   title     String
   body      String
   // Deep-link target. Internal path only (validated server-side) to avoid
@@ -1364,6 +1405,7 @@ model Notification {
   @@index([userId, publishAt])
   @@index([audience, publishAt])
   @@index([courseId, publishAt])
+  @@index([classId])
   @@map("notifications")
   @@schema("littlehouse")
 }
@@ -1426,6 +1468,14 @@ enum ClassStatus {
 enum ScheduleAnchor {
   CLASS_START
   ENROLLMENT
+
+  @@schema("littlehouse")
+}
+
+enum ClassInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 
   @@schema("littlehouse")
 }

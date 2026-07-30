@@ -38,8 +38,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     if (!mod) return jsonError(404, "Module not found");
 
+    // Mở khoá module là bước để VÀO nội dung ⇒ gác bằng `canViewContent` (§1.4).
     const access = await getCourseViewAccess(mod.courseId, user);
-    if (!access?.canView) return jsonError(404, "Module not found");
+    if (!access?.canViewContent) return jsonError(404, "Module not found");
     if (mod.passwordHash == null) return jsonError(400, "Module is not password protected");
 
     const { password } = moduleUnlockSchema.parse(await req.json());

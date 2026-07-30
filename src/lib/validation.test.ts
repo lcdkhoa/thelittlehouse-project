@@ -159,8 +159,9 @@ describe("update schemas inject no defaults", () => {
     const lesson = lessonCreateSchema.parse({ title: "L" });
     expect(lesson.type).toBe("READING");
     expect(lesson.optional).toBe(false);
-    expect(liveSessionSchema.parse({ title: "S", url: "https://x.com", startsAt: "2026-08-01" }))
-      .toHaveProperty("durationMinutes", 60);
+    expect(
+      liveSessionSchema.parse({ title: "S", url: "https://x.com", startsAt: "2026-08-01" }),
+    ).toHaveProperty("durationMinutes", 60);
   });
 });
 
@@ -588,8 +589,11 @@ describe("notification schemas", () => {
 });
 
 describe("courseAnnouncementSchema / co-teacher / live session", () => {
-  it("announcement defaults sendEmail false", () => {
-    expect(courseAnnouncementSchema.parse({ title: "T", body: "B" }).sendEmail).toBe(false);
+  it("announcement defaults sendEmail false and requires classId (S6a)", () => {
+    expect(
+      courseAnnouncementSchema.parse({ title: "T", body: "B", classId: "cls1" }).sendEmail,
+    ).toBe(false);
+    expect(() => courseAnnouncementSchema.parse({ title: "T", body: "B" })).toThrow();
   });
   it("co-teacher invite lowercases the email", () => {
     expect(coTeacherInviteSchema.parse({ email: "A@B.COM" }).email).toBe("a@b.com");

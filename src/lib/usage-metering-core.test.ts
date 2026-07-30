@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACTIVE_WINDOW_DAYS,
   BYTES_PER_GB,
   USAGE_WARN_LEVELS,
-  activeSince,
   bitrateBpsForHeight,
   bytesToGb,
   estimatePlayBytes,
@@ -58,17 +56,13 @@ describe("estimatePlayBytes", () => {
   });
 });
 
-describe("periodKey / activeSince", () => {
+// `activeSince` / `ACTIVE_WINDOW_DAYS` đã bị xoá cùng cửa sổ hoạt động 30 ngày
+// (pha 2 epic Lớp học): học viên không còn được đo bằng "có học gần đây" nữa.
+// `periodKey` vẫn sống vì băng thông vẫn tính theo tháng dương lịch.
+describe("periodKey", () => {
   it("buckets by UTC calendar month, zero-padded", () => {
     expect(periodKey(new Date("2026-07-28T23:59:59Z"))).toBe("2026-07");
     expect(periodKey(new Date("2026-01-01T00:00:00Z"))).toBe("2026-01");
-  });
-
-  it("opens the activity window ACTIVE_WINDOW_DAYS back", () => {
-    const now = new Date("2026-07-28T00:00:00Z");
-    expect(activeSince(now).toISOString()).toBe("2026-06-28T00:00:00.000Z");
-    expect(ACTIVE_WINDOW_DAYS).toBe(30);
-    expect(activeSince(now, 1).toISOString()).toBe("2026-07-27T00:00:00.000Z");
   });
 });
 

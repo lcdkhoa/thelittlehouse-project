@@ -12,6 +12,11 @@
 export const ADMIN_AUDIT_ACTIONS = [
   "cert.revoke",
   "cert.revoke.reject",
+  // Giáo viên/trợ giảng đặt lại tiến độ một học viên trong một lớp. KHÁC
+  // "course.progress.reset" (admin-only, chỉ xoá LessonProgress, có scope theo
+  // lessonId) — cái này xoá thêm QuizAttempt + ModuleUnlock + dấu tốt nghiệp, nên
+  // phải phân biệt được trên /admin/audits.
+  "class.progress.reset",
   "course.progress.reset",
   "course.share.disable",
   "course.share.enable",
@@ -42,6 +47,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "sessions.revoke",
   "user.ban",
   "user.delete",
+  "user.seats",
   "user.tier",
   "user.unban",
   "user.update",
@@ -51,16 +57,18 @@ export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
 
 /** Canonical `resource` discriminator values for `AdminAuditLog` (D-156). */
 export const ADMIN_AUDIT_RESOURCES = [
-  "user",
-  "plan",
-  "feature",
-  "discount",
-  "order",
   "certificate",
-  "plan_feature",
+  "class",
   "course",
   "course_backup",
+  "discount",
+  "feature",
   "media_asset",
+  "order",
+  "plan",
+  "plan_feature",
+  "seat_grant",
+  "user",
 ] as const;
 
 export type AdminAuditResource = (typeof ADMIN_AUDIT_RESOURCES)[number];

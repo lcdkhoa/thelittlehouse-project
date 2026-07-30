@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
  *   anon   → PUBLIC only
  *   user   → PUBLIC, owned (any visibility), enrolled (unless DRAFT), or
  *            PRIVATE-and-invited
- * DRAFT is owner/admin-only per canViewCourse — an enrollment or invite from
+ * DRAFT is owner/admin-only per canViewOverview — an enrollment or invite from
  * before the course was drafted must not keep surfacing it in listings.
  */
 export function courseListWhere(

@@ -3,9 +3,6 @@
  * so it stays trivially testable and importable from anywhere.
  */
 
-/** Rolling window that defines an "active" student. */
-export const ACTIVE_WINDOW_DAYS = 30;
-
 /** Warning thresholds (percent of limit) an owner is notified at, ascending. */
 export const USAGE_WARN_LEVELS = [80, 100] as const;
 
@@ -45,11 +42,6 @@ export function periodKey(now: Date): string {
   const y = now.getUTCFullYear();
   const m = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
-}
-
-/** Inclusive start of the rolling activity window. */
-export function activeSince(now: Date, days: number = ACTIVE_WINDOW_DAYS): Date {
-  return new Date(now.getTime() - days * 86_400_000);
 }
 
 /**

@@ -33,13 +33,16 @@ export interface Inbox {
 /**
  * Visibility predicate for a given user: published, unexpired, and either
  * addressed to them (USER), an ALL broadcast they're eligible to see, or a
- * COURSE announcement for a course they belong to (`courseIds`). MARKETING
- * broadcasts require opt-in; SYSTEM is always visible.
+ * COURSE announcement under the S6 scope rules (team / enrolled-legacy / class).
  */
 function visibilityWhere(
   userId: string,
   optIn: boolean,
-  courseIds: string[],
+  scope: {
+    teamCourseIds: string[];
+    enrolledCourseIds: string[];
+    memberClassIds: string[];
+  },
   now: Date,
 ): Prisma.NotificationWhereInput {
   const broadcastTypes = optIn ? ["MARKETING", "SYSTEM"] : ["SYSTEM"];
@@ -47,7 +50,19 @@ function visibilityWhere(
     { audience: "USER", userId },
     { audience: "ALL", type: { in: broadcastTypes as ("MARKETING" | "SYSTEM")[] } },
   ];
-  if (courseIds.length > 0) or.push({ audience: "COURSE", courseId: { in: courseIds } });
+  if (scope.teamCourseIds.length > 0) {
+    or.push({ audience: "COURSE", courseId: { in: scope.teamCourseIds } });
+  }
+  if (scope.enrolledCourseIds.length > 0) {
+    or.push({
+      audience: "COURSE",
+      courseId: { in: scope.enrolledCourseIds },
+      classId: null,
+    });
+  }
+  if (scope.memberClassIds.length > 0) {
+    or.push({ audience: "COURSE", classId: { in: scope.memberClassIds } });
+  }
   return {
     publishAt: { lte: now },
     OR: or,
@@ -64,26 +79,30 @@ async function getOptIn(userId: string): Promise<boolean> {
 }
 
 /**
- * Course ids whose COURSE-audience announcements this user may see: courses they
- * own, are an accepted co-teacher of, or are enrolled in. Powers the bell's
- * COURSE branch. Deduped.
+ * Nguồn hiển thị cho nhánh COURSE của chuông. Trả BA nhóm vì luật khác nhau (S6b):
+ *   `teamCourseIds` — khóa mình sở hữu / phụ giảng: thấy MỌI thông báo của khóa.
+ *   `enrolledCourseIds` — khóa mình học: chỉ thấy thông báo KHÔNG có classId (cũ).
+ *   `memberClassIds` — lớp mình đang/đã ở (kể cả leftAt): thấy thông báo classId đó.
  */
-async function getVisibleCourseIds(userId: string): Promise<string[]> {
-  const [enrollments, owned, coTaught] = await Promise.all([
+async function getNotificationScope(userId: string): Promise<{
+  teamCourseIds: string[];
+  enrolledCourseIds: string[];
+  memberClassIds: string[];
+}> {
+  const [enrollments, owned, coTaught, memberships] = await Promise.all([
     prisma.enrollment.findMany({ where: { userId }, select: { courseId: true } }),
     prisma.course.findMany({ where: { ownerId: userId }, select: { id: true } }),
     prisma.courseTeacher.findMany({
       where: { userId, status: "ACCEPTED" },
       select: { courseId: true },
     }),
+    prisma.classMembership.findMany({ where: { userId }, select: { classId: true } }),
   ]);
-  return [
-    ...new Set([
-      ...enrollments.map((e) => e.courseId),
-      ...owned.map((c) => c.id),
-      ...coTaught.map((t) => t.courseId),
-    ]),
-  ];
+  return {
+    teamCourseIds: [...new Set([...owned.map((c) => c.id), ...coTaught.map((t) => t.courseId)])],
+    enrolledCourseIds: [...new Set(enrollments.map((e) => e.courseId))],
+    memberClassIds: [...new Set(memberships.map((m) => m.classId))],
+  };
 }
 
 /** The signed-in user's inbox: visible (non-dismissed) items + unread count. */
@@ -92,8 +111,8 @@ export async function getInbox(
   opts: { cursor?: string; limit: number; unreadOnly?: boolean },
 ): Promise<Inbox> {
   const now = new Date();
-  const [optIn, courseIds] = await Promise.all([getOptIn(userId), getVisibleCourseIds(userId)]);
-  const visible = visibilityWhere(userId, optIn, courseIds, now);
+  const [optIn, scope] = await Promise.all([getOptIn(userId), getNotificationScope(userId)]);
+  const visible = visibilityWhere(userId, optIn, scope, now);
 
   // Exclude dismissed. (Receipts are unique per (notification, user), so "no
   // dismissed receipt" == this user hasn't dismissed it.)
@@ -174,8 +193,8 @@ export async function dismiss(userId: string, notificationId: string): Promise<v
 /** Mark every currently-unread visible notification as read. */
 export async function markAllRead(userId: string): Promise<void> {
   const now = new Date();
-  const [optIn, courseIds] = await Promise.all([getOptIn(userId), getVisibleCourseIds(userId)]);
-  const visible = visibilityWhere(userId, optIn, courseIds, now);
+  const [optIn, scope] = await Promise.all([getOptIn(userId), getNotificationScope(userId)]);
+  const visible = visibilityWhere(userId, optIn, scope, now);
   const unread: Prisma.NotificationWhereInput = {
     receipts: { none: { userId, OR: [{ readAt: { not: null } }, { dismissedAt: { not: null } }] } },
   };
@@ -228,9 +247,15 @@ export async function createTransactionalNotification(input: {
  * read to the course's enrolled learners + owner/co-teachers (see
  * getVisibleCourseIds). Always TRANSACTIONAL (course comms aren't marketing — no
  * consent gate). `publishAt` lets a teacher schedule it. Returns the row id.
+ *
+ * `classId` is required for teacher-authored class announcements (S6 / Task 13).
+ * Pass `null` for course-wide system notices (e.g. owner-transfer) — inbox still
+ * shows `classId: null` rows to every enrolled learner.
  */
 export async function createCourseAnnouncement(input: {
   courseId: string;
+  /** Class-scoped announce; `null` = course-wide (legacy / system). */
+  classId: string | null;
   title: string;
   body: string;
   ctaUrl?: string | null;
@@ -244,6 +269,7 @@ export async function createCourseAnnouncement(input: {
       type: "TRANSACTIONAL",
       audience: "COURSE",
       courseId: input.courseId,
+      classId: input.classId,
       title: input.title,
       body: input.body,
       ctaUrl: input.ctaUrl ?? null,
@@ -260,7 +286,7 @@ export async function createCourseAnnouncement(input: {
 /** A course's announcement history (COURSE-audience rows), newest first. */
 export async function listCourseAnnouncements(
   courseId: string,
-  limit = 50,
+  opts: { limit?: number; classId?: string } = {},
 ): Promise<
   {
     id: string;
@@ -270,10 +296,16 @@ export async function listCourseAnnouncements(
     publishAt: Date;
     createdAt: Date;
     data: Prisma.JsonValue;
+    classId: string | null;
   }[]
 > {
+  const limit = opts.limit ?? 50;
   return prisma.notification.findMany({
-    where: { audience: "COURSE", courseId },
+    where: {
+      audience: "COURSE",
+      courseId,
+      ...(opts.classId ? { classId: opts.classId } : {}),
+    },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: {
@@ -284,6 +316,7 @@ export async function listCourseAnnouncements(
       publishAt: true,
       createdAt: true,
       data: true,
+      classId: true,
     },
   });
 }

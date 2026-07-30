@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -45,6 +45,45 @@ const ANN = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
+const CLS_ACTIVE = {
+  id: "cls1",
+  kind: "MANAGED" as const,
+  status: "ACTIVE" as const,
+  title: "Morning class",
+  seatCount: 3,
+};
+
+const CLS_ENDED = {
+  id: "cls2",
+  kind: "MANAGED" as const,
+  status: "ENDED" as const,
+  title: "Ended class",
+  seatCount: 0,
+};
+
+const CLS_OPEN = {
+  id: "cls-open",
+  kind: "OPEN" as const,
+  status: "ACTIVE" as const,
+  title: "Self-paced",
+  seatCount: 0,
+};
+
+function payload(
+  overrides: Partial<{
+    items: (typeof ANN)[];
+    canAnnounce: boolean;
+    classes: Array<typeof CLS_ACTIVE | typeof CLS_ENDED | typeof CLS_OPEN>;
+  }> = {},
+) {
+  return {
+    items: [ANN],
+    canAnnounce: true,
+    classes: [CLS_ACTIVE],
+    ...overrides,
+  };
+}
+
 function renderPanel() {
   return renderWithProviders(
     <SnackbarProvider>
@@ -57,7 +96,7 @@ function renderPanel() {
 beforeEach(() => {
   flags.emailAllowed = true;
   apiClientMock.mockReset();
-  apiClientMock.mockResolvedValue([ANN]);
+  apiClientMock.mockResolvedValue(payload());
 });
 
 afterEach(() => {
@@ -72,7 +111,7 @@ describe("AnnouncementsManager", () => {
   });
 
   it("shows an empty state when there is no history", async () => {
-    apiClientMock.mockResolvedValueOnce([]);
+    apiClientMock.mockResolvedValueOnce(payload({ items: [] }));
     renderPanel();
     expect(await screen.findByText("No announcements yet.")).toBeInTheDocument();
   });
@@ -140,7 +179,7 @@ describe("AnnouncementsManager", () => {
   });
 
   it("shows a request-failed error when posting fails", async () => {
-    apiClientMock.mockResolvedValueOnce([]); // initial load
+    apiClientMock.mockResolvedValueOnce(payload({ items: [] }));
     apiClientMock.mockRejectedValueOnce(new Error(""));
     const user = userEvent.setup();
     renderPanel();
@@ -149,5 +188,66 @@ describe("AnnouncementsManager", () => {
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "B" } });
     await user.click(screen.getByRole("button", { name: "Post announcement" }));
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  // --- C1: new API contract (items/canAnnounce/classes + classId on POST) ---
+
+  it("still shows announcement title in history after load (no crash on new payload shape)", async () => {
+    renderPanel();
+    expect(await screen.findByText("Welcome!")).toBeInTheDocument();
+    expect(screen.getByText("Glad to have you.")).toBeInTheDocument();
+  });
+
+  it("includes classId in the POST body when posting", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Welcome!");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "B" } });
+    await user.click(screen.getByRole("button", { name: "Post announcement" }));
+
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/courses/c1/announcements",
+        "POST",
+        expect.objectContaining({ classId: "cls1" }),
+      );
+    });
+  });
+
+  it("disables Post and shows noManagedClass when canAnnounce is false", async () => {
+    apiClientMock.mockResolvedValueOnce(payload({ items: [], canAnnounce: false, classes: [] }));
+    renderPanel();
+    expect(
+      await screen.findByText(
+        "This course has no class yet. Self-paced learners don't receive class announcements — create a class first.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "T" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "B" } });
+    expect(screen.getByRole("button", { name: "Post announcement" })).toBeDisabled();
+  });
+
+  it("lists only MANAGED classes and defaults to the ACTIVE one", async () => {
+    const user = userEvent.setup();
+    apiClientMock.mockResolvedValueOnce(
+      payload({
+        classes: [CLS_ENDED, CLS_OPEN, CLS_ACTIVE],
+      }),
+    );
+    renderPanel();
+    await screen.findByText("Welcome!");
+
+    // Open the class Select and assert options.
+    const select = screen.getByLabelText("Send to class");
+    await user.click(select);
+
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).getByText("Morning class")).toBeInTheDocument();
+    expect(within(listbox).getByText(/Ended class/)).toBeInTheDocument();
+    expect(within(listbox).queryByText("Self-paced")).not.toBeInTheDocument();
+
+    // Default selection is the ACTIVE managed class.
+    expect(select).toHaveTextContent("Morning class");
   });
 });

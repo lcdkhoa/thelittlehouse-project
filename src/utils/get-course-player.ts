@@ -1,7 +1,7 @@
 import "server-only";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
-import { canViewCourse } from "@/lib/course-access";
+import { canViewContent } from "@/lib/course-access";
 import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
@@ -149,10 +149,12 @@ export async function getCoursePlayerData(
   // Co-teachers/owner/admin bypass visibility gating (they may preview drafts);
   // a valid share guest bypasses it too; everyone else is subject to the normal
   // PUBLIC / invited / enrolled rules.
+  // Đây là PLAYER, tức nội dung bài học ⇒ `canViewContent` (§1.4): với khóa PRIVATE
+  // một lời mời không còn đủ, phải đã ghi danh (trừ vai không ghi danh được — S1).
   if (
     !isOwnerOrAdmin &&
     !isGuest &&
-    !canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })
+    !canViewContent(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
     return null;
   }

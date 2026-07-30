@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { FEATURES } from "@/configs/features";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { getClassMemberIds, listClasses, resolveClassForCourse } from "@/lib/class-roster";
 import { getCourseOwner } from "@/lib/course-access";
 import { sendEmail } from "@/lib/email";
 import { requireFeatureForTier } from "@/lib/entitlements";
@@ -17,9 +18,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 // ─── GET /api/courses/[id]/announcements ──────────────────────────────────────
-// A teacher's sent-announcement history for a course. Owner/co-teacher/admin only
-// (gated as a course write so students don't read the compose history — they see
-// each announcement on their bell instead).
+// Teacher history + canAnnounce (S6a). Optional ?class= filters by class.
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -27,17 +26,29 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!owner) return jsonError(404, "Course not found");
 
     await requirePermission(req, "update", "course", { courseId: id });
-    const items = await listCourseAnnouncements(id);
-    return jsonOk(items);
+
+    const classFilter = req.nextUrl.searchParams.get("class") ?? undefined;
+    if (classFilter) {
+      const resolved = await resolveClassForCourse(classFilter, id);
+      if (!resolved) return jsonError(404, "Class not found");
+    }
+
+    const [items, classes] = await Promise.all([
+      listCourseAnnouncements(id, { classId: classFilter }),
+      listClasses(id),
+    ]);
+    // No MANAGED class ⇒ nobody to announce to (free learners never get class
+    // announcements, §5.9). UI must lock Send with an explanation (S6a).
+    const canAnnounce = classes.some((c) => c.kind === "MANAGED");
+    return jsonOk({ items, canAnnounce, classes });
   } catch (error) {
     return handleApiError(error, "GET /api/courses/[id]/announcements");
   }
 }
 
 // ─── POST /api/courses/[id]/announcements ─────────────────────────────────────
-// Compose a course announcement (owner/co-teacher/admin). Creates a single
-// COURSE-audience notification fanned out to enrolled learners + the teaching
-// team. Optionally emails enrolled students (Ultra-gated on the OWNER's tier).
+// Compose a class-scoped announcement. classId required (S6a); S4 via
+// resolveClassForCourse. Ultra email goes only to class members.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -45,7 +56,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!owner) return jsonError(404, "Course not found");
 
     const ctx = await requirePermission(req, "create", "course", { courseId: id });
-    // Bell-spam brake: cap announcements per course (not per user — co-teachers share it).
     await enforceRateLimit(`announce:${id}`, { name: "announce", limit: 10, windowSec: 3600 });
 
     const {
@@ -54,15 +64,17 @@ export async function POST(req: NextRequest, { params }: Params) {
       ctaUrl,
       publishAt,
       sendEmail: alsoEmail,
+      classId,
     } = courseAnnouncementSchema.parse(await req.json());
+
+    const resolved = await resolveClassForCourse(classId, id);
+    if (!resolved) return jsonError(404, "Class not found");
 
     const course = await prisma.course.findUnique({
       where: { id },
       select: { title: true, owner: { select: { tier: true, tierExpiresAt: true } } },
     });
 
-    // Emailing enrolled students is an Ultra add-on resolved on the OWNER's tier.
-    // Admin requesters bypass, matching the other owner-tier gates.
     if (alsoEmail && ctx.user!.role !== "admin") {
       const ownerTier = effectiveTier(
         course?.owner?.tier,
@@ -74,6 +86,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const notificationId = await createCourseAnnouncement({
       courseId: id,
+      classId,
       title,
       body,
       ctaUrl: ctaUrl ?? null,
@@ -82,15 +95,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     if (alsoEmail) {
-      const students = await prisma.enrollment.findMany({
-        where: { courseId: id },
-        select: { user: { select: { email: true } } },
-      });
+      const memberIds = await getClassMemberIds(classId);
+      const students = memberIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: memberIds } },
+            select: { email: true },
+          })
+        : [];
       const subject = `[${course?.title ?? "Khóa học"}] ${title}`;
       const html = `<p>${escapeHtml(body)}</p>`;
       await Promise.allSettled(
         students
-          .map((s) => s.user?.email)
+          .map((s) => s.email)
           .filter((e): e is string => !!e)
           .map((to) => sendEmail({ to, subject, html, text: body })),
       );

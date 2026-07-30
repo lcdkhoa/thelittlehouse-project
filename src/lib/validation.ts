@@ -144,6 +144,56 @@ export const courseInviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("a valid email is required"),
 });
 
+// ─── Lớp học (Class, pha 2) ─────────────────────────────────────────────────
+export const SCHEDULE_ANCHORS = ["CLASS_START", "ENROLLMENT"] as const;
+
+export const classCreateSchema = z.object({
+  title: z.string().trim().min(1, "title is required").max(120),
+  note: z.string().trim().max(2000).nullable().optional(),
+  startsAt: z.coerce.date().nullable().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
+  anchor: z.enum(SCHEDULE_ANCHORS).optional(),
+});
+
+// PATCH: chỉ field thực sự gửi lên mới được ghi. KHÔNG có `status` ở đây — kết
+// thúc lớp đi qua `classEndSchema` vì nó kéo theo chuyển ghi danh + đóng lịch sử.
+export const classUpdateSchema = classCreateSchema.partial();
+
+export const classEndSchema = z.object({
+  status: z.literal("ENDED"),
+  mode: z.enum(["review", "remove"]).default("review"),
+});
+
+// Nhận học viên vào lớp: userIds (từ panel "Học tự do") và/hoặc emails (ô nhập).
+// Phải có ít nhất một trong hai, và tổng không quá 200 mỗi lượt.
+export const classMembersSchema = z
+  .object({
+    userIds: z.array(z.string().min(1)).max(200).optional(),
+    emails: z.array(z.string().trim().toLowerCase().email()).max(200).optional(),
+  })
+  .refine((v) => (v.userIds?.length ?? 0) + (v.emails?.length ?? 0) > 0, {
+    message: "userIds or emails is required",
+  });
+
+export const classResetProgressSchema = z.object({
+  userId: z.string().min(1),
+});
+
+export const classInviteCreateSchema = z.object({
+  emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(200),
+});
+
+// Cấp thêm ghế (§3.6) — NGOẠI LỆ của admin, KHÔNG phải giá trị gói: không vào
+// FEATURE_REGISTRY, không vào Plan/PlanFeature, không lên /admin/plans.
+// `days` BẮT BUỘC: không có giá trị vĩnh viễn, đúng lý do D-184 tồn tại.
+// `seats` là GÁN TUYỆT ĐỐI (0 = thu hồi), không cộng dồn — cộng dồn thì không có
+// cách nào rút lại.
+export const adminGrantSeatsSchema = z.object({
+  seats: z.number().int().min(0).max(10000),
+  days: z.number().int().min(1).max(3650),
+  reason: z.string().trim().min(1, "reason is required").max(500),
+});
+
 // Module write. `courseId` comes from the route, not the body. `password` is
 // plaintext (hashed server-side → passwordHash); null clears the gate, undefined
 // leaves it unchanged. Dates null = no schedule bound.
@@ -1171,6 +1221,8 @@ export const courseAnnouncementSchema = z.object({
   ctaUrl: internalPath.nullable().optional(),
   publishAt: z.coerce.date().optional(),
   sendEmail: z.boolean().optional().default(false),
+  // Required in pha 2 (S6a): announcements target a class, not free learners.
+  classId: z.string().min(1, "classId is required"),
 });
 
 // Co-teacher invite by email (13b) — must resolve to an existing teacher-role user.

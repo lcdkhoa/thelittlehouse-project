@@ -93,23 +93,36 @@ describe("EnrollCta states", () => {
 
 describe("EnrollCta enroll flow", () => {
   it("enrolls and navigates into the player on success", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, status: 200 })),
+    );
     render();
     fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/courses/algebra/learn"));
   });
 
-  it("shows a capacity message on a 403", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
+  // 403 KHÔNG còn nghĩa "hết chỗ": pha 2 bỏ hẳn phép kiểm sức chứa ở đường ghi
+  // danh tự do, nên lý do duy nhất còn lại là vai trò không được ghi danh
+  // (D-150). Nói "lớp đã đủ sĩ số" ở đây là chỉ sai chỗ cho người dùng.
+  it("shows a role-blocked message on a 403, not a capacity message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 403 })),
+    );
     render();
     fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
-    expect(await screen.findByText(/reached its capacity/i)).toBeInTheDocument();
+    expect(await screen.findByText(/cannot enroll in courses/i)).toBeInTheDocument();
+    expect(screen.queryByText(/reached its capacity/i)).not.toBeInTheDocument();
   });
 
   it("shows a generic failure when the request throws", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new Error("network");
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network");
+      }),
+    );
     render();
     fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
     expect(await screen.findByText(/could not enroll/i)).toBeInTheDocument();

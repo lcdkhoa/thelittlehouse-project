@@ -151,10 +151,13 @@ export default function EnrollCta({
         router.push(learnHref);
         return;
       }
-      // Capacity cap (max_students_per_course) surfaces as a 403 from the
-      // enroll route; anything else gets the generic failure toast.
+      // 403 ở đây chỉ còn nghĩa "vai trò không được ghi danh" (giáo viên soạn
+      // bài, không học — D-150). Sức chứa KHÔNG còn chặn ghi danh tự do: ghế
+      // chỉ bị tiêu khi được nhận vào lớp MANAGED (§5.1).
       snackbar.error(
-        res.status === 403 ? t("courses.overview.classFull") : t("courses.overview.enrollFailed"),
+        res.status === 403
+          ? t("courses.overview.enrollRoleBlocked")
+          : t("courses.overview.enrollFailed"),
       );
       setPending(false);
     } catch {

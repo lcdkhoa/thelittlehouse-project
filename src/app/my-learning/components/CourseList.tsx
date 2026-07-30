@@ -25,6 +25,7 @@ import {
   UserMinusIcon,
 } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -107,6 +108,37 @@ export default function CourseList({
                   <Typography variant="h6" sx={{ fontSize: "1rem", fontWeight: 700, mb: 1 }}>
                     {e.course.title}
                   </Typography>
+                  {e.class ? (
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{ mb: 1, flexWrap: "wrap", gap: 0.75 }}
+                    >
+                      <ModernChip
+                        size="small"
+                        tone={e.class.kind === "MANAGED" ? "brand" : "neutral"}
+                        label={
+                          e.class.kind === "MANAGED" ? e.class.title : t("myLearning.selfPaced")
+                        }
+                      />
+                      {e.class.status === "ENDED" ? (
+                        <ModernChip
+                          size="small"
+                          tone="warning"
+                          label={t("myLearning.classEnded")}
+                        />
+                      ) : null}
+                    </Stack>
+                  ) : null}
+                  {e.class?.kind === "OPEN" ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: "block", mb: 1 }}
+                    >
+                      {t("myLearning.selfPacedNoCert")}
+                    </Typography>
+                  ) : null}
                   {done ? (
                     <Stack
                       direction="row"

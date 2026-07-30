@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
+import { renderWithProviders, screen, userEvent } from "../../../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import ClassBar, { type ClassBarClass } from "./ClassBar";
+
+const replace = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+const searchParamsRef = vi.hoisted(() => ({ current: new URLSearchParams() }));
+const apiClientMock = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace,
+    refresh,
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: vi.fn(() => "/teach/classroom/c1"),
+  useSearchParams: () => searchParamsRef.current,
+}));
+
+vi.mock("@/utils/api-client", () => ({
+  apiClient: (...args: unknown[]) => apiClientMock(...args),
+}));
+
+vi.mock("@/components/ModernDateTimePicker", () => ({
+  default: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label?: string;
+    value?: Date | null;
+    onChange?: (v: Date | null) => void;
+    disabled?: boolean;
+  }) => (
+    <input
+      aria-label={typeof label === "string" ? label : "date"}
+      disabled={disabled}
+      value={value && !Number.isNaN(value.getTime()) ? value.toISOString() : ""}
+      onChange={(e) => {
+        const d = e.target.value ? new Date(e.target.value) : null;
+        onChange?.(d && !Number.isNaN(d.getTime()) ? d : null);
+      }}
+    />
+  ),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  searchParamsRef.current = new URLSearchParams();
+  apiClientMock.mockResolvedValue({});
+});
+
+const managedActive: ClassBarClass = {
+  id: "cls-m",
+  kind: "MANAGED",
+  status: "ACTIVE",
+  title: "Term 1",
+  note: null,
+  anchor: "CLASS_START",
+  startsAt: null,
+  endsAt: null,
+  seatCount: 3,
+};
+
+const open: ClassBarClass = {
+  id: "cls-o",
+  kind: "OPEN",
+  status: "ACTIVE",
+  title: null,
+  note: null,
+  anchor: "CLASS_START",
+  startsAt: null,
+  endsAt: null,
+  seatCount: 9,
+};
+
+function renderBar(classes: ClassBarClass[], search = "") {
+  searchParamsRef.current = new URLSearchParams(search);
+  return renderWithProviders(
+    <SnackbarProvider>
+      <ClassBar courseId="c1" classes={classes} canManage />
+    </SnackbarProvider>,
+    { locale: "en" },
+  );
+}
+
+describe("ClassBar", () => {
+  it("hides Create when a MANAGED ACTIVE class already exists", () => {
+    renderBar([managedActive, open]);
+    expect(screen.queryByRole("button", { name: /Create class/i })).not.toBeInTheDocument();
+  });
+
+  it("shows Create when there is no MANAGED ACTIVE class", () => {
+    renderBar([open]);
+    expect(screen.getByRole("button", { name: /Create class/i })).toBeInTheDocument();
+  });
+
+  it("calls router.replace with ?class= when selecting a class", async () => {
+    const user = userEvent.setup();
+    renderBar([managedActive, open]);
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: /Self-paced learners/i }));
+    expect(replace).toHaveBeenCalledWith("?class=cls-o");
+  });
+
+  it("hides Edit / End / Delete for the OPEN class", () => {
+    renderBar([managedActive, open], "class=cls-o");
+    expect(screen.queryByRole("button", { name: /^Edit class$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^End class$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete class$/i })).not.toBeInTheDocument();
+  });
+
+  it("defaults EndClassDialog to review mode", async () => {
+    const user = userEvent.setup();
+    renderBar([managedActive, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^End class$/i }));
+    const review = screen.getByRole("radio", { name: /Keep review access/i });
+    expect(review).toBeChecked();
+  });
+
+  it("edit dialog seeds note and anchor from the active class and PATCHes them unchanged", async () => {
+    const user = userEvent.setup();
+    const withNote: ClassBarClass = {
+      ...managedActive,
+      note: "ghi chú cũ",
+      anchor: "ENROLLMENT",
+    };
+    renderBar([withNote, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+
+    expect(screen.getByDisplayValue("ghi chú cũ")).toBeInTheDocument();
+    // Anchor Select shows the ENROLLMENT option label.
+    expect(screen.getByText(/From each learner's enrollment date/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/classes/cls-m",
+        "PATCH",
+        expect.objectContaining({
+          note: "ghi chú cũ",
+          anchor: "ENROLLMENT",
+        }),
+      );
+    });
+  });
+
+  it("maps CLASS_HAS_HISTORY to errorHasHistory, not the generic requestFailed", async () => {
+    const user = userEvent.setup();
+    apiClientMock.mockRejectedValueOnce(new Error("CLASS_HAS_HISTORY"));
+    renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    // Confirm dialog has another Delete class button.
+    const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(
+      await screen.findByText(/This class already has member history and cannot be deleted/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/That didn't work/i)).not.toBeInTheDocument();
+  });
+});

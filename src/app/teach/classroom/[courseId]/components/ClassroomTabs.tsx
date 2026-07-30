@@ -2,7 +2,7 @@
 
 import { Box, Stack, type SxProps, type Theme } from "@mui/material";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 
@@ -10,6 +10,9 @@ import { tokens } from "@/styles/color";
  * Bốn tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `SectionNav`
  * (gạch chân 2px, chữ pine khi đang mở) — đây là nav cấp dưới nó, không phải một
  * kiểu tab thứ hai.
+ *
+ * Giữ `?class=` khi đổi tab — nếu không, sổ điểm / roster nhảy về lớp mặc định
+ * dù ClassBar vẫn đang chọn lớp khác.
  */
 export default function ClassroomTabs({
   courseId,
@@ -22,8 +25,11 @@ export default function ClassroomTabs({
   sx?: SxProps<Theme>;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { t } = useTranslation();
   const base = `/teach/classroom/${courseId}`;
+  const classId = searchParams.get("class");
+  const classQuery = classId ? `?class=${encodeURIComponent(classId)}` : "";
 
   const items = [
     { href: base, label: t("teach.hub.tabs.overview"), badge: 0 },
@@ -53,7 +59,7 @@ export default function ClassroomTabs({
             <Box
               key={it.href}
               component={Link}
-              href={it.href}
+              href={`${it.href}${classQuery}`}
               sx={{
                 display: "inline-flex",
                 alignItems: "center",

@@ -11,14 +11,27 @@ export interface CourseViewer {
 }
 
 /**
- * Whether `viewer` may VIEW a course, given its visibility + the viewer's
- * relationship to it. Single source of truth for course-level access; the
- * listing query in `courseListWhere` (get-course.ts) mirrors this rule.
+ * Ai được ghi danh, theo VAI TRÒ. `assertLearner` (`auth.ts:206`) ném 403 cho role
+ * `teacher` — giáo viên soạn bài, không học (D-150). Khách chưa đăng nhập cũng
+ * không ghi danh được.
+ */
+export function canEnrollByRole(viewer: { role: string } | null): boolean {
+  return !!viewer && viewer.role !== "teacher";
+}
+
+/**
+ * Whether `viewer` may see a course's OVERVIEW (hero, description, instructor) —
+ * this is the historical `canViewCourse` rule, renamed. The listing query in
+ * `courseListWhere` (get-course.ts) mirrors it.
  *   PUBLIC  → anyone
  *   DRAFT   → owner/admin only
  *   PRIVATE → owner/admin, an invited email, or an enrolled learner
+ *
+ * Dùng cho: trang giới thiệu, danh sách khóa, favorite, và **route ghi danh** —
+ * người được mời PHẢI ghi danh được, nếu không thì tính năng chia sẻ khóa PRIVATE
+ * (`ShareCourseDialog`) chết hẳn.
  */
-export function canViewCourse(
+export function canViewOverview(
   course: { visibility: Visibility; ownerId: string | null },
   viewer: CourseViewer | null,
   rel: { invited: boolean; enrolled: boolean },
@@ -28,6 +41,38 @@ export function canViewCourse(
   if (course.visibility === "PUBLIC") return true;
   if (course.visibility === "PRIVATE") return rel.invited || rel.enrolled;
   return false; // DRAFT
+}
+
+/**
+ * Whether `viewer` may read the actual LESSON CONTENT.
+ *
+ * Đây là chỗ vá lỗ §1.4: trước đây một lời mời cho xem trọn khóa PRIVATE mà **không
+ * cần ghi danh** ⇒ mời 200 email = 200 người học, chiếm **0 ghế**, mọi hàng rào sức
+ * chứa lách được hoàn toàn bằng lời mời.
+ *
+ * PRIVATE ⇒ phải **đã ghi danh**… TRỪ người mà hệ thống **không cho ghi danh** (role
+ * `teacher`; luật S1). Lý do: `assertLearner` ném 403 cho họ ở route ghi danh, nên
+ * nếu chỉ nhận `enrolled` thì giáo viên được mời xem khóa của đồng nghiệp **không
+ * xem được và không có cách nào tự cứu** — đường vòng duy nhất là thêm làm trợ giảng,
+ * mà `co_teachers_per_course` của gói free = 0 suất. Và họ chưa từng là đường lách:
+ * một tài khoản không ghi danh được thì vĩnh viễn 0 ghế, 0 dòng roster, 0 chứng chỉ.
+ * Lỗ hổng thật là **học viên** xem nội dung mà không ghi danh.
+ *
+ * Đo trên production 2026-07-30: nền tảng có 15 tài khoản `teacher` / 7 `student`, và
+ * 3 tài khoản `teacher` đã có `LessonProgress` trên khóa họ không sở hữu ⇒ hành vi
+ * "giáo viên xem khóa của đồng nghiệp" là thật, không phải giả thuyết.
+ */
+export function canViewContent(
+  course: { visibility: Visibility; ownerId: string | null },
+  viewer: CourseViewer | null,
+  rel: { invited: boolean; enrolled: boolean },
+): boolean {
+  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  if (isOwnerOrAdmin) return true;
+  if (course.visibility === "PUBLIC") return true;
+  if (course.visibility !== "PRIVATE") return false; // DRAFT
+  if (rel.enrolled) return true;
+  return rel.invited && !!viewer && !canEnrollByRole(viewer);
 }
 
 /**
@@ -171,7 +216,10 @@ export async function getCourseViewAccess(
   visibility: Visibility;
   ownerId: string | null;
   isOwnerOrAdmin: boolean;
+  /** Quyền xem TRANG GIỚI THIỆU (được mời là đủ). Nghĩa cũ của `canView`. */
   canView: boolean;
+  /** Quyền xem NỘI DUNG BÀI HỌC — chặt hơn: PRIVATE cần đã ghi danh (§1.4, S1). */
+  canViewContent: boolean;
 } | null> {
   const course = await prisma.course.findUnique({
     where: { id: courseId },
@@ -191,13 +239,17 @@ export async function getCourseViewAccess(
   const isOwnerOrAdmin =
     (!!viewer && (viewer.role === "admin" || viewer.id === course.ownerId)) ||
     course.teachers.length > 0;
-  const canView =
-    isOwnerOrAdmin ||
-    canViewCourse(course, viewer, {
-      invited: course.invites.length > 0,
-      enrolled: course.enrollments.length > 0,
-    });
-  return { visibility: course.visibility, ownerId: course.ownerId, isOwnerOrAdmin, canView };
+  const rel = {
+    invited: course.invites.length > 0,
+    enrolled: course.enrollments.length > 0,
+  };
+  return {
+    visibility: course.visibility,
+    ownerId: course.ownerId,
+    isOwnerOrAdmin,
+    canView: isOwnerOrAdmin || canViewOverview(course, viewer, rel),
+    canViewContent: isOwnerOrAdmin || canViewContent(course, viewer, rel),
+  };
 }
 
 /**
@@ -253,9 +305,12 @@ export async function getLessonGate(
   const isOwnerOrAdmin =
     (!!user && (user.role === "admin" || user.id === mod.course.ownerId)) ||
     mod.course.teachers.length > 0;
+  // `canView` ở đây mang nghĩa NỘI DUNG (§1.4): mọi người gọi `getLessonGate` đều
+  // đang phục vụ nội dung bài — đọc bài, ghi tiến độ, nộp bài, làm quiz, ghi chú,
+  // thảo luận. Một lời mời không còn đủ cho khóa PRIVATE.
   const canView =
     isOwnerOrAdmin ||
-    canViewCourse(mod.course, user, {
+    canViewContent(mod.course, user, {
       invited: mod.course.invites.length > 0,
       enrolled: mod.course.enrollments.length > 0,
     });

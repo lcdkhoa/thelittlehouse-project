@@ -31,7 +31,7 @@ export async function getMyLearning(): Promise<{
       select: { courseId: true },
     }),
     prisma.enrollment.findMany({
-      // A course drafted after enrollment is owner/admin-only (canViewCourse) —
+      // A course drafted after enrollment is owner/admin-only (canViewOverview) —
       // exclude it here too, since every card here links into /learn and would
       // otherwise 404 on click. Owner/admin bypass, matching courseListWhere.
       where: {
@@ -44,6 +44,9 @@ export async function getMyLearning(): Promise<{
       orderBy: { updatedAt: "desc" },
       select: {
         lastLessonId: true,
+        class: {
+          select: { title: true, kind: true, status: true },
+        },
         course: {
           select: {
             id: true,
@@ -92,6 +95,11 @@ export interface SerializedEnrollment {
   lastLessonId: string | null;
   /** Server-computed: the course is not yet completed, so unenroll is allowed (D-151). */
   canUnenroll: boolean;
+  class: {
+    title: string;
+    kind: "OPEN" | "MANAGED";
+    status: "ACTIVE" | "ENDED";
+  } | null;
   course: {
     id: string;
     slug: string;

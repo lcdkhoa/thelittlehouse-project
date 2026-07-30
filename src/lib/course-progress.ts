@@ -1,4 +1,5 @@
 import "server-only";
+import { getClassMemberIds } from "./class-roster";
 import { prisma } from "./prisma";
 
 /**
@@ -42,11 +43,22 @@ export interface CourseProgress {
  * hoặc một em duy nhất). Khi thu hẹp, `byModule.completedUsers` chỉ đếm trong tập
  * đó — đúng cho trang chi tiết một học sinh, nhưng đừng dùng con số ấy làm thống
  * kê toàn lớp.
+ *
+ * `classId` (pha 2): lấy thành viên lớp qua ClassMembership rồi lọc. Tham số thứ
+ * hai vẫn nhận `string[]` cũ để tương thích ngược với caller hiện có.
  */
 export async function getCourseProgress(
   courseId: string,
-  userIds?: string[],
+  userIdsOrOpts?: string[] | { classId?: string; userIds?: string[] },
 ): Promise<CourseProgress> {
+  const opts = Array.isArray(userIdsOrOpts) ? { userIds: userIdsOrOpts } : (userIdsOrOpts ?? {});
+
+  let userIds = opts.userIds;
+  if (opts.classId) {
+    const memberIds = await getClassMemberIds(opts.classId);
+    userIds = opts.userIds ? memberIds.filter((id) => opts.userIds!.includes(id)) : memberIds;
+  }
+
   const modules = await prisma.module.findMany({
     where: { courseId },
     orderBy: { sortOrder: "asc" },

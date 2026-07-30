@@ -102,7 +102,7 @@ Localizable text fields may be plain strings **or** `{ en, vi }` (`LocalizedStri
 
 Route handlers live in `src/app/api/**/route.ts`:
 
-Top-level route groups: `account`, `admin`, `auth`, `bank`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
+Top-level route groups: `account`, `admin`, `auth`, `bank`, `classes`, `class-invites`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
 
 - **`/api/courses`** (+ `/[id]`, `/[id]/enroll`, `/[id]/settings`, …) — course CRUD, enrollment, per-course settings.
 - **`/api/modules`**, **`/api/sections`**, **`/api/lessons`** (+ `/[id]/quiz`, `/[id]/submit`, …) — the Course → Module → Section → Lesson tree and quiz/progress writes.
@@ -199,10 +199,21 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
   âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
   (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
   im lặng cho qua là vi phạm quy tắc này.
+- **LUÔN thi hành plan bằng Inline Execution — KHÔNG dùng subagent.** Khi một plan đã viết xong và
+  tới lúc làm, dùng `superpowers:executing-plans` (làm tuần tự trong phiên, dừng ở checkpoint để
+  owner xem). **Không** dùng `superpowers:subagent-driven-development`, và **đừng hỏi lại "chọn cách
+  nào"** — mặc định là Inline. Lý do: subagent bắt đầu từ ngữ cảnh trắng nên phải suy lại những thứ
+  phiên này đã **xác minh tận mắt**; nó không biết chứng cứ nào đã đọc, nên đúng cái nó dễ làm nhất
+  là **bịa code** và bỏ sót nhánh vai trò — hai thứ hai quy tắc trên tồn tại để chặn.
+- **Hai quy tắc trên áp cho TỪNG TASK khi thi hành, không phải chỉ khi viết plan.** Mỗi task xong,
+  trước khi commit: tự soi hành vi **ẩn** + **edge case** + **đủ 4 vai** (student / teacher-owner /
+  co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
+  cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
+  trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
-- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
+- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
 

@@ -27,6 +27,11 @@ vi.mock("@/lib/auth", () => {
 
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
+vi.mock("@/lib/class-roster", () => ({
+  hasManagedMembership: vi.fn(),
+  getManagedMemberIds: vi.fn(),
+}));
+vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/utils/submission-content", () => ({
   readSubmissionContent: vi.fn(),
   writeSubmissionContent: vi.fn(),
@@ -35,8 +40,10 @@ vi.mock("@/utils/submission-content", () => ({
 
 import { GET, POST } from "./route";
 import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
+import { getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { createTransactionalNotification } from "@/lib/notifications";
 import {
   getSubmissionFileUrl,
   readSubmissionContent,
@@ -50,6 +57,9 @@ const mockedCert = vi.mocked(checkAndIssueCert);
 const mockedRead = vi.mocked(readSubmissionContent);
 const mockedWrite = vi.mocked(writeSubmissionContent);
 const mockedFileUrl = vi.mocked(getSubmissionFileUrl);
+const mockedHasMembership = vi.mocked(hasManagedMembership);
+const mockedManagedIds = vi.mocked(getManagedMemberIds);
+const mockedNotify = vi.mocked(createTransactionalNotification);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -88,6 +98,10 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRead.mockResolvedValue(null as never);
+  // Default: managed-class member — preserves pre-Đ9 happy paths.
+  mockedHasMembership.mockResolvedValue(true);
+  mockedManagedIds.mockResolvedValue(["u1"]);
+  mockedNotify.mockResolvedValue(undefined);
 });
 
 describe("GET /api/lessons/[id]/submissions", () => {
@@ -95,14 +109,46 @@ describe("GET /api/lessons/[id]/submissions", () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
     mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
     prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedManagedIds.mockResolvedValue(["u1"]);
     prismaMock.submission.findMany.mockResolvedValue([{ id: "s1" }]);
 
     const res = await GET(makeReq(), params);
-    const body = await res.json();
-
     expect(res.status).toBe(200);
-    expect(body.data.role).toBe("teacher");
-    expect(body.data.submissions).toEqual([{ id: "s1" }]);
+    expect(prismaMock.submission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { assignmentId: "a1", userId: { in: ["u1"] } },
+      }),
+    );
+  });
+
+  it("Đ9: teacher list empty when course has no MANAGED members", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedManagedIds.mockResolvedValue([]);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.submissions).toEqual([]);
+    expect(prismaMock.submission.findMany).not.toHaveBeenCalled();
+  });
+
+  it("Đ9: free learner GET has selfCheckOnly: true", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      role: "student",
+      email: "s@x.com",
+    } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedHasMembership.mockResolvedValue(false);
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.selfCheckOnly).toBe(true);
   });
 
   it("returns 404 when the lesson is not viewable", async () => {
@@ -236,7 +282,7 @@ describe("POST /api/lessons/[id]/submissions", () => {
     const body = await res.json();
 
     expect(res.status).toBe(201);
-    expect(body).toEqual({ success: true, data: { ok: true } });
+    expect(body).toEqual({ success: true, data: { ok: true, selfCheckOnly: false } });
     expect(mockedWrite).toHaveBeenCalledOnce();
     expect(prismaMock.submission.upsert).toHaveBeenCalledOnce();
     expect(prismaMock.lessonProgress.upsert).toHaveBeenCalledOnce();
@@ -479,7 +525,10 @@ describe("POST /api/lessons/[id]/submissions", () => {
     prismaMock.assignment.findUnique.mockResolvedValue(assignment());
 
     const res = await POST(
-      makeReq({ content: { type: "doc", content: [{ type: "text", text: "   " }] }, attachments: [] }),
+      makeReq({
+        content: { type: "doc", content: [{ type: "text", text: "   " }] },
+        attachments: [],
+      }),
       params,
     );
     expect(res.status).toBe(400);
@@ -527,5 +576,64 @@ describe("POST /api/lessons/[id]/submissions", () => {
       params,
     );
     expect(res.status).toBe(201);
+  });
+
+  it("Đ9: free learner text submit ⇒ 201, no teacher notification", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate({ ownerId: "own1" }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    mockedHasMembership.mockResolvedValue(false);
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.data.selfCheckOnly).toBe(true);
+    expect(mockedNotify).not.toHaveBeenCalled();
+  });
+
+  it("Đ9: free learner with attachments ⇒ 403 FREE_LEARNER_NO_ATTACHMENTS", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedHasMembership.mockResolvedValue(false);
+
+    const res = await POST(
+      makeReq({
+        content: textDoc,
+        attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }],
+      }),
+      params,
+    );
+    const body = await res.json();
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("FREE_LEARNER_NO_ATTACHMENTS");
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it("Đ9: managed member with attachments ⇒ 201 + notifies teachers", async () => {
+    mockedRequireAuth.mockResolvedValue({ ...student, email: "s@x.com" } as never);
+    mockedGate.mockResolvedValue(gate({ ownerId: "own1" }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài 1" });
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    mockedHasMembership.mockResolvedValue(true);
+
+    const res = await POST(
+      makeReq({
+        content: textDoc,
+        attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }],
+      }),
+      params,
+    );
+    expect(res.status).toBe(201);
+    expect(mockedNotify).toHaveBeenCalled();
   });
 });

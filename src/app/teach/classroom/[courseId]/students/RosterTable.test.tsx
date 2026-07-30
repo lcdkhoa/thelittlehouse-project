@@ -1,10 +1,12 @@
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderWithProviders, screen } from "../../../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
 const push = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 
 beforeEach(() => {
@@ -25,17 +27,21 @@ const row = (over: Partial<RosterRow> = {}): RosterRow => ({
   ...over,
 });
 
+function renderRoster(ui: ReactElement) {
+  return renderWithProviders(<SnackbarProvider>{ui}</SnackbarProvider>, { locale: "en" });
+}
+
 describe("RosterTable", () => {
   it("filters by name or email (case-insensitive)", () => {
-    renderWithProviders(
+    renderRoster(
       <RosterTable
         courseId="c1"
-        rows={[
-          row(),
-          row({ userId: "u2", name: "Bob", email: "bob@x.com", currentLesson: null }),
-        ]}
+        courseTitle="Algebra"
+        classId="cls-m"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
+        rows={[row(), row({ userId: "u2", name: "Bob", email: "bob@x.com", currentLesson: null })]}
       />,
-      { locale: "en" },
     );
 
     expect(screen.getByText("Ann Lee")).toBeInTheDocument();
@@ -47,15 +53,59 @@ describe("RosterTable", () => {
   });
 
   it("shows Not started when currentLesson is null; navigates on row open", () => {
-    renderWithProviders(
+    renderRoster(
       <RosterTable
         courseId="c1"
+        courseTitle="Algebra"
+        classId="cls-m"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
         rows={[row({ currentLesson: null, avgPercent: null, missing: 0 })]}
       />,
-      { locale: "en" },
     );
     expect(screen.getByText("Not started")).toBeInTheDocument();
-    // null avg → em-dash path
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("hides row action menu for OPEN and ENDED classes", () => {
+    const { rerender } = renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Algebra"
+        classId="cls-o"
+        classKind="OPEN"
+        classStatus="ACTIVE"
+        rows={[row()]}
+      />,
+    );
+    expect(screen.queryByLabelText(/Learner actions/i)).not.toBeInTheDocument();
+
+    rerender(
+      <SnackbarProvider>
+        <RosterTable
+          courseId="c1"
+          courseTitle="Algebra"
+          classId="cls-m"
+          classKind="MANAGED"
+          classStatus="ENDED"
+          rows={[row()]}
+        />
+      </SnackbarProvider>,
+    );
+    expect(screen.queryByLabelText(/Learner actions/i)).not.toBeInTheDocument();
+  });
+
+  it("shows row actions for MANAGED ACTIVE", () => {
+    renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Algebra"
+        classId="cls-m"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
+        rows={[row()]}
+      />,
+    );
+    expect(screen.getByLabelText(/Learner actions/i)).toBeInTheDocument();
   });
 });

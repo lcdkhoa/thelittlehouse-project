@@ -3,6 +3,7 @@ import { getBrand } from "@/brands/registry";
 import { FEATURES } from "@/configs/features";
 import { generateCertCode } from "./cert-code";
 import { renderCertificate, type CertAnchor, type CertRenderData } from "./cert-generator";
+import { hasManagedMembership } from "./class-roster";
 import { hasFeatureForTier } from "./entitlements";
 import { createTransactionalNotification } from "./notifications";
 import { prisma } from "./prisma";
@@ -34,6 +35,20 @@ export async function isCourseComplete(userId: string, courseId: string): Promis
     where: { userId, status: "COMPLETED", lesson: { optional: false, module: { courseId } } },
   });
   return completedCount >= requiredTotal;
+}
+
+/**
+ * Đủ điều kiện NHẬN chứng chỉ: phải đã từng ở một lớp MANAGED của khóa (§5.9).
+ * Học viên tự học không nhận chứng chỉ — đó là một trong những thứ nằm sau lằn
+ * ranh trả phí, và lằn ranh này tự cưỡng chế: muốn né phí thì phải bỏ roster + sổ
+ * điểm + chấm bài + chứng chỉ.
+ *
+ * Đọc `ClassMembership` kể cả hàng đã `leftAt` ⇒ **từng vào lớp là vĩnh viễn đủ
+ * điều kiện** (§13.8 luật 7): học xong kỳ, lớp kết thúc, chuyển sang lớp OPEN —
+ * không được vì thế mà mất chứng chỉ. Sai về phía an toàn, cố ý.
+ */
+export async function isEligibleForCertificate(userId: string, courseId: string): Promise<boolean> {
+  return hasManagedMembership(userId, courseId);
 }
 
 /** Fetch remote asset bytes (branding logo/signature) for rendering, or null. */
@@ -70,6 +85,9 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
     if (!course) return;
     const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
     if (!(await hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE))) return;
+
+    // Free learners (OPEN-only) never get a certificate (§5.9).
+    if (!(await isEligibleForCertificate(userId, courseId))) return;
 
     // 4. 100% complete?
     if (!(await isCourseComplete(userId, courseId))) return;

@@ -23,7 +23,7 @@ export default async function MyLearningNotesPage() {
 
   const notes = user
     ? await prisma.lessonNote.findMany({
-        // DRAFT is owner/admin-only (canViewCourse) — a course drafted after the
+        // DRAFT is owner/admin-only (canViewOverview) — a course drafted after the
         // note was taken must not keep surfacing it here.
         where: {
           userId: user.id,

@@ -7,6 +7,7 @@ import {
   normalizeCourseSettings,
 } from "@/lib/course-settings";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
+import { countOwnerSeats } from "@/lib/class-seats";
 import {
   evaluateTransfer,
   INTERACTIVE_CLASSIFICATION_TYPES,
@@ -132,6 +133,7 @@ export async function collectFacts(
 
   const [
     enrollmentCount,
+    managedActiveClasses,
     coTeacherCount,
     mediaAgg,
     moduleLockCount,
@@ -140,8 +142,13 @@ export async function collectFacts(
     recipientPrivateCount,
     recipientUsedAgg,
     recipientCoTeacherRow,
+    recipientCurrentSeats,
   ] = await Promise.all([
     db.enrollment.count({ where: { courseId } }),
+    db.class.findMany({
+      where: { courseId, kind: "MANAGED", status: "ACTIVE" },
+      select: { _count: { select: { enrollments: true } } },
+    }),
     db.courseTeacher.count({
       where: { courseId, status: { in: ["PENDING", "ACCEPTED"] }, userId: { not: recipient.id } },
     }),
@@ -174,13 +181,17 @@ export async function collectFacts(
       where: { courseId_userId: { courseId, userId: recipient.id } },
       select: { id: true },
     }),
+    countOwnerSeats(recipient.id, db),
   ]);
+
+  const classSeats = managedActiveClasses.map((c) => c._count.enrollments);
 
   const tier = effectiveTier(recipient.tier, recipient.tierExpiresAt, new Date());
   const [
     maxPrivateCourses,
     storageMaxMb,
     maxStudentsPerCourse,
+    maxActiveStudents,
     coTeachersPerCourse,
     courseCertificate,
     customizeAppearance,
@@ -194,6 +205,7 @@ export async function collectFacts(
     getLimitForTier(tier, FEATURES.MAX_PRIVATE_COURSES),
     getLimitForTier(tier, FEATURES.STORAGE_MAX_MB),
     getLimitForTier(tier, FEATURES.MAX_STUDENTS_PER_COURSE),
+    getLimitForTier(tier, FEATURES.MAX_ACTIVE_STUDENTS),
     getLimitForTier(tier, FEATURES.CO_TEACHERS_PER_COURSE),
     hasFeatureForTier(tier, FEATURES.COURSE_CERTIFICATE),
     hasFeatureForTier(tier, FEATURES.CUSTOMIZE_APPEARANCE),
@@ -209,6 +221,7 @@ export async function collectFacts(
     course: {
       visibility: course.visibility,
       enrollmentCount,
+      classSeats,
       coTeacherCount,
       mediaBytes: mediaAgg._sum.sizeBytes ?? 0,
       inSeries: course.seriesId != null,
@@ -233,7 +246,14 @@ export async function collectFacts(
       usedBytes: recipientUsedAgg._sum.sizeBytes ?? 0,
       themePreset: recipient.themePreset,
       isCoTeacher: recipientCoTeacherRow != null,
-      limits: { maxPrivateCourses, storageMaxMb, maxStudentsPerCourse, coTeachersPerCourse },
+      currentSeats: recipientCurrentSeats,
+      limits: {
+        maxPrivateCourses,
+        storageMaxMb,
+        maxStudentsPerCourse,
+        maxActiveStudents,
+        coTeachersPerCourse,
+      },
       flags: {
         courseCertificate,
         customizeAppearance,

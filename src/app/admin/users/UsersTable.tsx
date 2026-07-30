@@ -36,6 +36,7 @@ export default function UsersTable({
   q,
   role,
   status,
+  filter = "",
 }: {
   users: Row[];
   page: number;
@@ -44,6 +45,7 @@ export default function UsersTable({
   q: string;
   role: string;
   status: string;
+  filter?: string;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -59,6 +61,7 @@ export default function UsersTable({
     ...(q ? { q } : {}),
     ...(role ? { role } : {}),
     ...(status ? { status } : {}),
+    ...(filter ? { filter } : {}),
   };
 
   const columns: ModernTableColumn<Row>[] = [

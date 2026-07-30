@@ -57,6 +57,7 @@ export default function GradebookView({
   cellLinkBase,
   embedded = false,
   basePath,
+  paginationParams,
 }: {
   courseId: string;
   courseTitle: string;
@@ -82,9 +83,11 @@ export default function GradebookView({
    * Pagination base path. BẮT BUỘC từ D-283: mặc định cũ trỏ về
    * `/teach/courses/[id]/gradebook`, nay chỉ còn là trang chuyển hướng — một
    * caller quên truyền sẽ tạo link phân trang đi vòng qua redirect và rụng mất
-   * `?page=`. Bắt buộc khai để trình biên dịch chặn thay vì để nó hỏng âm thầm.
+   * `?page=`. Bắt buộc khai để trình biên dịch chặn chứ không để nó hỏng âm thầm.
    */
   basePath: string;
+  /** Extra query params preserved on pagination links (e.g. `{ class: activeClassId }`). */
+  paginationParams?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
@@ -286,7 +289,11 @@ export default function GradebookView({
           {...(canExport
             ? {
                 component: "a",
-                href: `/api/courses/${courseId}/gradebook/export`,
+                href: `/api/courses/${courseId}/gradebook/export${
+                  paginationParams && Object.keys(paginationParams).length > 0
+                    ? `?${new URLSearchParams(paginationParams).toString()}`
+                    : ""
+                }`,
                 startIcon: <DownloadIcon size={18} />,
               }
             : {
@@ -308,6 +315,7 @@ export default function GradebookView({
           pageSize={pageSize}
           total={total}
           basePath={basePath}
+          params={paginationParams}
           emptyMessage={t("teach.gradebook.empty")}
           stickyHeader
         />

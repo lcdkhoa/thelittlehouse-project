@@ -20,6 +20,7 @@ function enrollment(over: Partial<SerializedEnrollment> = {}): SerializedEnrollm
   return {
     lastLessonId: null,
     canUnenroll: true,
+    class: { title: "Kỳ 1", kind: "MANAGED", status: "ACTIVE" },
     course: {
       id: "c1",
       slug: "toan-6",
@@ -185,5 +186,72 @@ describe("CourseList — unenroll affordance", () => {
 
     expect(screen.getByRole("menuitem", { name: "Unenroll" })).toBeInTheDocument();
     expect(screen.queryByTestId("unenroll-dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("CourseList — class chips", () => {
+  it("shows managed class title", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[enrollment()]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByText("Kỳ 1")).toBeInTheDocument();
+  });
+
+  it("shows Self-paced for OPEN and Class ended when ENDED", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[
+          enrollment({
+            class: { title: "Open", kind: "OPEN", status: "ENDED" },
+          }),
+        ]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByText("Self-paced")).toBeInTheDocument();
+    expect(screen.getByText("Class ended")).toBeInTheDocument();
+  });
+
+  it("shows selfPacedNoCert caption when class.kind is OPEN", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[
+          enrollment({
+            class: { title: null, kind: "OPEN", status: "ACTIVE" },
+          }),
+        ]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(
+      screen.getByText(/You're learning self-paced — no certificate is issued for self-study/),
+    ).toBeInTheDocument();
+  });
+
+  it("does not show selfPacedNoCert when class.kind is MANAGED", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[enrollment()]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(
+      screen.queryByText(/You're learning self-paced — no certificate is issued for self-study/),
+    ).not.toBeInTheDocument();
   });
 });

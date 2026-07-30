@@ -26,16 +26,21 @@ const CLASS_QUEUE_PREVIEW = 3;
  */
 export default async function ClassroomOverviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ class?: string }>;
 }) {
   const { courseId } = await params;
-  const { user } = await requireClassroomAccess(courseId);
+  const { class: classId } = await searchParams;
+  const { user, activeClass } = await requireClassroomAccess(courseId, classId);
   const t = await getT();
 
+  const classOpts = activeClass ? { classId: activeClass.id } : {};
+
   const [progress, gb, queue, counts, lessons] = await Promise.all([
-    getCourseProgress(courseId),
-    buildGradebook(courseId),
+    getCourseProgress(courseId, classOpts),
+    buildGradebook(courseId, classOpts),
     getGradingQueue(user, { courseId, take: CLASS_QUEUE_PREVIEW }),
     getGradingQueueCounts(user, courseId),
     prisma.lesson.findMany({

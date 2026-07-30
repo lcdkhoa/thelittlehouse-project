@@ -8,12 +8,17 @@ vi.mock("@/lib/entitlements", () => ({
   hasFeatureForTier: vi.fn(async () => true),
 }));
 
+vi.mock("@/lib/class-seats", () => ({
+  countOwnerSeats: vi.fn(async () => 0),
+}));
+
 vi.mock("@/lib/subscription-core", () => ({
   effectiveTier: vi.fn(() => "premium"),
 }));
 
 import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
+import { countOwnerSeats } from "@/lib/class-seats";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
 import {
   acceptOwnerTransfer,
@@ -155,6 +160,7 @@ describe("evaluateForCourse / collectAdvancedContent (C-10b)", () => {
       certConfig: null,
     });
     prismaMock.enrollment.count.mockResolvedValue(0);
+    prismaMock.class.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.count.mockResolvedValue(0);
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
     prismaMock.module.count.mockResolvedValue(0);
@@ -222,11 +228,12 @@ function stubCollectFactsBasics(over?: {
         : null,
   });
   prismaMock.enrollment.count.mockResolvedValue(over?.enrollmentCount ?? 0);
+  prismaMock.class.findMany.mockResolvedValue([]);
+  vi.mocked(countOwnerSeats).mockResolvedValue(0);
   prismaMock.courseTeacher.count.mockResolvedValue(0);
   prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
   prismaMock.module.count.mockResolvedValue(0);
-  const settings =
-    over?.ownerSettings === undefined ? null : over.ownerSettings;
+  const settings = over?.ownerSettings === undefined ? null : over.ownerSettings;
   prismaMock.courseSetting.findUnique.mockResolvedValue(settings);
   prismaMock.course.count.mockResolvedValue(0);
   prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
@@ -456,9 +463,7 @@ describe("acceptOwnerTransfer", () => {
       create: { userId: "t2", courseId: "c1", ...appearance },
       update: appearance,
     });
-    expect(prismaMock.courseSetting.upsert.mock.calls[0][0].create).not.toHaveProperty(
-      "focusMode",
-    );
+    expect(prismaMock.courseSetting.upsert.mock.calls[0][0].create).not.toHaveProperty("focusMode");
   });
 
   it("clears cert issuer and disables when recipient lacks course_certificate", async () => {

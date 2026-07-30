@@ -5,6 +5,7 @@ import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { computeCourseProgress } from "@/utils/course-progress";
+import ClassInvitesPanel from "./components/ClassInvitesPanel";
 import CourseList from "./components/CourseList";
 import MomentumPanel from "./components/MomentumPanel";
 import ResumeHero from "./components/ResumeHero";
@@ -36,6 +37,7 @@ export default async function MyLearningInProgressPage() {
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("myLearning.tabs.inProgress")} subtitle={t("myLearning.subtitle")} />
+      <ClassInvitesPanel />
       <MomentumPanel
         input={{
           completedAtISO: completedAt,

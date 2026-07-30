@@ -23,21 +23,8 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
-vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ isCourseComplete: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
-vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "free") }));
-// Account-level active-student gate (D-272), added to this route after these
-// tests were written. Stubbed here so the PER-COURSE cap is what the older
-// tests exercise: the real `countActiveStudents` queries `lessonProgress
-// .findMany`, which the bare prisma mock resolves to `undefined` → `.length`
-// threw → every first-time-enrol case 500'd. Defaults put the account well
-// under its cap; the gate itself has its own describe block below (the metering
-// functions are unit-tested in src/lib/usage-metering.test.ts).
-vi.mock("@/lib/usage-metering", () => ({
-  countActiveStudents: vi.fn(async () => 0),
-  claimActiveStudentWarning: vi.fn(async () => null),
-}));
 // Lớp OPEN của khóa (epic Class/Cohort pha 1). Mọi ghi danh tự do phải mang
 // classId của nó — cột này NOT NULL sau migration contract.
 vi.mock("@/lib/class-service", () => ({ getOrCreateOpenClass: vi.fn(async () => "cls-open") }));
@@ -45,26 +32,20 @@ vi.mock("@/lib/class-service", () => ({ getOrCreateOpenClass: vi.fn(async () => 
 import { DELETE, POST } from "./route";
 import { AuthError, assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { getLimitForTier } from "@/lib/entitlements";
 import { isCourseComplete } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
 import { getOrCreateOpenClass } from "@/lib/class-service";
-import { effectiveTier } from "@/lib/subscription-core";
-import { FEATURES } from "@/configs/features";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetAccess = vi.mocked(getCourseViewAccess);
-const mockedGetLimitForTier = vi.mocked(getLimitForTier);
 const mockedIsCourseComplete = vi.mocked(isCourseComplete);
 const mockedNotify = vi.mocked(createTransactionalNotification);
-const mockedCountActive = vi.mocked(countActiveStudents);
-const mockedClaimWarning = vi.mocked(claimActiveStudentWarning);
-const mockedEffectiveTier = vi.mocked(effectiveTier);
+const mockedOpenClass = vi.mocked(getOrCreateOpenClass);
 
 const student = { id: "u-student", role: "student", email: "s@x.com" };
+const admin = { id: "u-admin", role: "admin", email: "a@x.com" };
 
 function makeReq(url = "http://test/api/courses/c1/enroll"): NextRequest {
   return { headers: new Headers(), url, json: async () => ({}) } as unknown as NextRequest;
@@ -75,325 +56,153 @@ const params = { params: Promise.resolve({ id: "c1" }) };
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mockedOpenClass.mockResolvedValue("cls-open");
+  prismaMock.enrollment.upsert.mockResolvedValue({ id: "e1", courseId: "c1" });
 });
 
+// ── POST — ghi danh tự do (§5.1) ─────────────────────────────────────────────
+// Pha 2 bỏ HẲN mọi phép kiểm sức chứa ở đây. Tiền gắn với DỊCH VỤ (roster, sổ
+// điểm, chấm bài), không gắn với việc có bao nhiêu người xem khóa (Đ3): ghế chỉ
+// bị tiêu khi giáo viên NHẬN học viên vào một lớp MANAGED, hoặc khi học viên
+// chấp nhận `ClassInvite`.
 describe("POST /api/courses/[id]/enroll", () => {
-  it("enrolls a first-time student under the class cap and returns 201", async () => {
+  it("ghi danh tự do KHÔNG kiểm sức chứa — lớp OPEN không có trần", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null); // not already enrolled
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    mockedGetLimitForTier.mockResolvedValue(50);
-    prismaMock.enrollment.count.mockResolvedValue(0);
-    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
+    // Khóa đã có 10000 người học tự do: vẫn nhận thêm.
+    prismaMock.enrollment.count.mockResolvedValue(10000);
 
     const res = await POST(makeReq(), params);
-    const body = await res.json();
 
     expect(res.status).toBe(201);
-    expect(body).toEqual({ success: true, data: { id: "e1", courseId: "c1" } });
-    expect(prismaMock.enrollment.create).toHaveBeenCalledOnce();
-  });
-
-  it("returns 403 when the course owner's class has reached capacity", async () => {
-    mockedRequireAuth.mockResolvedValue(student as never);
-    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    mockedGetLimitForTier.mockResolvedValue(2);
-    prismaMock.enrollment.count.mockResolvedValue(2); // count >= limit
-
-    const res = await POST(makeReq(), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.success).toBe(false);
-    expect(prismaMock.enrollment.create).not.toHaveBeenCalled();
-  });
-
-  it("upserts idempotently for the owner (no cap gate)", async () => {
-    const owner = { id: "u-owner", role: "teacher", email: "o@x.com" };
-    mockedRequireAuth.mockResolvedValue(owner as never);
-    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    prismaMock.enrollment.upsert.mockResolvedValue({ id: "e2", courseId: "c1" });
-
-    const res = await POST(makeReq(), params);
-    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ success: true, data: { id: "e1", courseId: "c1" } });
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
-    expect(mockedGetLimitForTier).not.toHaveBeenCalled();
-    expect(mockedCountActive).not.toHaveBeenCalled();
   });
 
-  it("gán học viên tự do vào lớp OPEN của khóa (student, đường có trần sĩ số)", async () => {
+  it("không còn đọc tier / trần của chủ khóa trên đường ghi danh", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    mockedGetLimitForTier.mockResolvedValue(50);
-    prismaMock.enrollment.count.mockResolvedValue(0);
-    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
 
     await POST(makeReq(), params);
 
-    expect(prismaMock.enrollment.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ classId: "cls-open", classJoinedAt: expect.any(Date) }),
-      }),
-    );
+    // Không còn khối sức chứa ⇒ không còn lượt đọc Course để lấy owner.tier,
+    // và không còn transaction Serializable đếm-rồi-ghi.
+    expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
-  it("gán lớp OPEN cả trên đường upsert (owner / admin / ghi danh lại)", async () => {
-    const owner = { id: "u-owner", role: "teacher", email: "o@x.com" };
-    mockedRequireAuth.mockResolvedValue(owner as never);
-    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    prismaMock.enrollment.upsert.mockResolvedValue({ id: "e2", courseId: "c1" });
+  it("ghi danh tự do luôn rơi vào lớp OPEN của khóa", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
 
     await POST(makeReq(), params);
 
+    expect(mockedOpenClass).toHaveBeenCalledWith("c1");
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        create: expect.objectContaining({ classId: "cls-open", classJoinedAt: expect.any(Date) }),
+        create: expect.objectContaining({
+          userId: "u-student",
+          courseId: "c1",
+          classId: "cls-open",
+          classJoinedAt: expect.any(Date),
+        }),
       }),
     );
   });
 
-  it("ghi danh lại KHÔNG đá học viên ra khỏi lớp đang học (update rỗng)", async () => {
+  it("ghi danh lại KHÔNG đá học viên ra khỏi lớp MANAGED (update rỗng)", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e-cu" }); // đã ghi danh
     prismaMock.enrollment.upsert.mockResolvedValue({ id: "e-cu", courseId: "c1" });
 
-    await POST(makeReq(), params);
+    const res = await POST(makeReq(), params);
 
+    expect(res.status).toBe(201);
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: {} }),
     );
   });
 
-  it("giải quyết lớp OPEN TRƯỚC khi vào transaction Serializable", async () => {
-    // getOrCreateOpenClass tự mở transaction; gọi lồng bên trong sẽ không chạy.
+  it("không còn thông báo cảnh báo 80%/100% cho chủ khóa", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    mockedGetLimitForTier.mockResolvedValue(50);
-    prismaMock.enrollment.count.mockResolvedValue(0);
-
-    const order: string[] = [];
-    vi.mocked(getOrCreateOpenClass).mockImplementationOnce(async () => {
-      order.push("open-class");
-      return "cls-open";
-    });
-    prismaMock.$transaction.mockImplementationOnce(async (fn: (c: unknown) => unknown) => {
-      order.push("txn");
-      return fn(prismaMock);
-    });
-    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
 
     await POST(makeReq(), params);
 
-    expect(order).toEqual(["open-class", "txn"]);
+    expect(mockedNotify).not.toHaveBeenCalled();
   });
 
-  it("returns 404 when the viewer cannot see the course", async () => {
+  // ── 4 vai (D-213) ──────────────────────────────────────────────────────────
+  it("HỌC VIÊN ghi danh được", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
-    mockedGetAccess.mockResolvedValue(null as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
 
-    const res = await POST(makeReq(), params);
-    expect(res.status).toBe(404);
+    expect((await POST(makeReq(), params)).status).toBe(201);
   });
 
-  it("maps an AuthError from requireAuth to 401", async () => {
-    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
-
-    const res = await POST(makeReq(), params);
-    const body = await res.json();
-    expect(res.status).toBe(401);
-    expect(body).toEqual({ success: false, error: "Authentication required" });
-  });
-
-  it("denies a teacher (assertLearner → 403)", async () => {
+  it("GIÁO VIÊN (chủ khóa hoặc trợ giảng) ⇒ 403 — assertLearner, D-150", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
     mockedAssertLearner.mockImplementationOnce(() => {
       throw new AuthError(403, "Teachers cannot participate in courses as learners");
     });
 
     const res = await POST(makeReq(), params);
+
     expect(res.status).toBe(403);
+    expect(prismaMock.enrollment.upsert).not.toHaveBeenCalled();
   });
 
-  it("re-enrolls idempotently when already enrolled (skips the cap gate)", async () => {
-    mockedRequireAuth.mockResolvedValue(student as never);
-    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e-existing" }); // already enrolled
-    prismaMock.enrollment.upsert.mockResolvedValue({ id: "e-existing", courseId: "c1" });
-
-    const res = await POST(makeReq(), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(201);
-    expect(body.data.id).toBe("e-existing");
-    expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
-    expect(mockedGetLimitForTier).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
-  });
-
-  it("lets an admin enroll into someone else's course without the cap gate", async () => {
-    const admin = { id: "u-admin", role: "admin", email: "a@x.com" };
+  it("ADMIN ghi danh được vào khóa của người khác", async () => {
     mockedRequireAuth.mockResolvedValue(admin as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null); // first time
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
     prismaMock.enrollment.upsert.mockResolvedValue({ id: "e-admin", courseId: "c1" });
 
     const res = await POST(makeReq(), params);
 
     expect(res.status).toBe(201);
-    expect(mockedGetLimitForTier).not.toHaveBeenCalled();
-    expect(mockedCountActive).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
+    expect((await res.json()).data.id).toBe("e-admin");
   });
-});
 
-// ── Account-level active-student cap (D-272) ─────────────────────────────────
-// The pricing axis: distinct students active across ALL of the owner's courses
-// in the last 30 days. Resolved on the COURSE OWNER's tier, never the actor's
-// (D-203) — the student can't fix the teacher's plan, so it's a plain 403, not
-// an upsell. Runs BEFORE the per-course transaction.
-describe("POST /api/courses/[id]/enroll — account-level student cap", () => {
-  /** A free owner allows 15 active students; a premium owner 100. */
-  function tieredLimits() {
-    mockedGetLimitForTier.mockImplementation(async (tier: string, key: string) => {
-      if (key === FEATURES.MAX_ACTIVE_STUDENTS) return tier === "premium" ? 100 : 15;
-      return 50; // generous per-course cap, so only the account gate can bite
-    });
-  }
-
-  function firstTimeStudentOn(ownerTier: string, tierExpiresAt: Date | null = null) {
+  // ── Quyền xem: ghi danh bám mức OVERVIEW, không phải CONTENT (Task 7) ──────
+  it("khóa PRIVATE: người được MỜI ghi danh ĐƯỢC dù chưa xem được nội dung", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
-    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
-    prismaMock.enrollment.findUnique.mockResolvedValue(null);
-    prismaMock.course.findUnique.mockResolvedValue({
-      ownerId: "u-owner",
-      owner: { tier: ownerTier, tierExpiresAt },
-    });
-    prismaMock.enrollment.count.mockResolvedValue(0);
-    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
-    tieredLimits();
-  }
+    // Đúng hình dạng sau khi tách canView (overview) / canViewContent: được mời
+    // thì xem được trang giới thiệu nhưng CHƯA xem được bài — và ghi danh chính
+    // là đường để họ tự cứu. Bám nhầm canViewContent ở đây là khoá chết tính
+    // năng chia sẻ khóa PRIVATE.
+    mockedGetAccess.mockResolvedValue({
+      canView: true,
+      canViewContent: false,
+      isOwnerOrAdmin: false,
+    } as never);
 
-  it("refuses a new student once the owner's account is full", async () => {
-    firstTimeStudentOn("free");
-    mockedCountActive.mockResolvedValue(15); // at the free allowance
-
-    const res = await POST(makeReq(), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(body.success).toBe(false);
-    expect(prismaMock.enrollment.create).not.toHaveBeenCalled();
-    // Rejected without opening the Serializable per-course transaction.
-    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect((await POST(makeReq(), params)).status).toBe(201);
   });
 
-  it("admits the student while the owner still has room", async () => {
-    firstTimeStudentOn("free");
-    mockedCountActive.mockResolvedValue(14);
+  it("khóa DRAFT / người ngoài ⇒ 404", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: false, isOwnerOrAdmin: false } as never);
 
     const res = await POST(makeReq(), params);
 
-    expect(res.status).toBe(201);
-    expect(prismaMock.enrollment.create).toHaveBeenCalledOnce();
+    expect(res.status).toBe(404);
+    expect(prismaMock.enrollment.upsert).not.toHaveBeenCalled();
   });
 
-  // Same actor, same headcount — only the OWNER's plan differs. This is the
-  // actor-vs-owner rule: were the gate read off the student's own tier, both
-  // cases would answer alike.
-  it("is resolved on the owner's tier, not the enrolling student's", async () => {
-    firstTimeStudentOn("premium", new Date("2099-01-01"));
-    mockedEffectiveTier.mockReturnValueOnce("premium");
-    mockedCountActive.mockResolvedValue(50);
+  it("khóa không tồn tại ⇒ 404", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue(null as never);
 
-    const res = await POST(makeReq(), params);
-
-    expect(res.status).toBe(201);
-    expect(mockedCountActive).toHaveBeenCalledWith("u-owner");
+    expect((await POST(makeReq(), params)).status).toBe(404);
   });
 
-  // An expired paid tier buys no headroom.
-  it("falls back to the free allowance when the owner's plan has lapsed", async () => {
-    firstTimeStudentOn("premium", new Date("2020-01-01"));
-    mockedEffectiveTier.mockReturnValueOnce("free");
-    mockedCountActive.mockResolvedValue(50);
+  it("chưa đăng nhập ⇒ 401", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
 
     const res = await POST(makeReq(), params);
 
-    expect(res.status).toBe(403);
-    expect(prismaMock.enrollment.create).not.toHaveBeenCalled();
-  });
-
-  it("warns the OWNER — not the enrolling student — when a threshold is crossed", async () => {
-    firstTimeStudentOn("free");
-    mockedCountActive.mockResolvedValue(12);
-    mockedClaimWarning.mockResolvedValue(80);
-
-    const res = await POST(makeReq(), params);
-
-    expect(res.status).toBe(201);
-    expect(mockedNotify).toHaveBeenCalledOnce();
-    const notification = mockedNotify.mock.calls[0][0];
-    expect(notification.userId).toBe("u-owner");
-    expect(notification.ctaUrl).toBe("/teach/usage");
-    expect(notification.body).toContain("12/15");
-  });
-
-  it("sends nothing when no new threshold was crossed", async () => {
-    firstTimeStudentOn("free");
-    mockedCountActive.mockResolvedValue(3);
-    mockedClaimWarning.mockResolvedValue(null);
-
-    const res = await POST(makeReq(), params);
-
-    expect(res.status).toBe(201);
-    expect(mockedNotify).not.toHaveBeenCalled();
-  });
-
-  // Best-effort: a failed warning must never cost a student their place.
-  it("still enrolls when the warning path throws", async () => {
-    firstTimeStudentOn("free");
-    mockedCountActive.mockResolvedValue(12);
-    mockedClaimWarning.mockRejectedValue(new Error("usage row locked"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const res = await POST(makeReq(), params);
-
-    expect(res.status).toBe(201);
-    expect(prismaMock.enrollment.create).toHaveBeenCalledOnce();
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ success: false, error: "Authentication required" });
   });
 });
 
@@ -403,7 +212,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "C",
       ownerId: "u-owner",
@@ -416,7 +226,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { removed: true } });
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("refuses (409) to unenroll from a completed course", async () => {
@@ -426,7 +236,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(409);
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("lets staff remove another learner (requirePermission gate)", async () => {
@@ -456,7 +266,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({ title: "C", ownerId: null, teachers: [] });
     prismaMock.user.findUnique.mockResolvedValue({ name: "Stu" });
 
@@ -467,7 +278,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRequirePermission).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("returns removed:false for staff removal when the learner wasn't enrolled", async () => {
@@ -521,7 +332,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { removed: false } });
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("does not block unenroll on a revoked certificate (falls through to isCourseComplete)", async () => {
@@ -529,13 +340,14 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue({ revoked: true });
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue(null);
 
     const res = await DELETE(makeReq(), params);
 
     expect(res.status).toBe(200);
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("refuses (409) when isCourseComplete is true even with no certificate row", async () => {
@@ -546,7 +358,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(409);
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("skips the teacher-team notification when the course is gone", async () => {
@@ -554,7 +366,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue(null);
 
     const res = await DELETE(makeReq(), params);
@@ -568,7 +381,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "C",
       ownerId: "u-owner",
@@ -585,5 +399,42 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     expect(body).toEqual({ success: true, data: { removed: true } });
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+
+  // H1: roster reads ClassMembership (leftAt: null). Unenroll must close membership
+  // or the learner stays as a "ghost" on the roster forever.
+  it("staff gỡ học viên khỏi khóa ⇒ đóng leftAt của MỌI ClassMembership đang mở của em đó trong khóa", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.course.findUnique.mockResolvedValue({ title: "C" });
+
+    const res = await DELETE(makeReq("http://test/api/courses/c1/enroll?userId=u-ghost"), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.classMembership.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "u-ghost", leftAt: null },
+      data: { leftAt: expect.any(Date) },
+    });
+  });
+
+  it("học viên tự huỷ ghi danh ⇒ cũng đóng leftAt", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.certificate.findUnique.mockResolvedValue(null);
+    mockedIsCourseComplete.mockResolvedValue(false);
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.course.findUnique.mockResolvedValue({ title: "C", ownerId: null, teachers: [] });
+    prismaMock.user.findUnique.mockResolvedValue({ name: "Stu" });
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.classMembership.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "u-student", leftAt: null },
+      data: { leftAt: expect.any(Date) },
+    });
   });
 });

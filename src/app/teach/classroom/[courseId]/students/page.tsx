@@ -1,50 +1,108 @@
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
+import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
+import { getSeatStatus } from "@/lib/class-seats";
 import { getCourseLessonStats } from "@/lib/teacher-hub";
 import { prisma } from "@/lib/prisma";
 import { requireClassroomAccess } from "../access";
+import AdmitByEmailField from "./AdmitByEmailField";
+import OpenLearnersPanel from "./OpenLearnersPanel";
+import PendingInvitesList from "./PendingInvitesList";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Tab Học sinh — roster của riêng lớp này, mỗi dòng bấm được. */
+/** Tab Học sinh — roster theo lớp đang chọn (+ panel Học tự do khi MANAGED ACTIVE). */
 export default async function ClassroomStudentsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ class?: string }>;
 }) {
   const { courseId } = await params;
-  await requireClassroomAccess(courseId);
+  const { class: requestedClassId } = await searchParams;
+  const { course, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
 
-  const [progress, gb, stats, enrollments, lessons] = await Promise.all([
-    getCourseProgress(courseId),
-    buildGradebook(courseId),
-    getCourseLessonStats(courseId),
-    prisma.enrollment.findMany({
-      where: { courseId },
-      select: {
-        userId: true,
-        lastLessonId: true,
-        user: { select: { name: true, email: true, image: true } },
-      },
-    }),
+  const classKind = activeClass?.kind ?? "OPEN";
+  const classStatus = activeClass?.status ?? "ACTIVE";
+  const managedActive =
+    activeClass?.kind === "MANAGED" && activeClass.status === "ACTIVE" ? activeClass : null;
+  const classOpts = activeClass ? { classId: activeClass.id } : {};
+
+  // Orphan courses (ownerId SetNull) have no seat account — treat as 0 remaining.
+  const seatsPromise = course.ownerId
+    ? getSeatStatus(course.ownerId)
+    : Promise.resolve({
+        accountUsed: 0,
+        accountLimit: 0,
+        perClassLimit: 0,
+        bonusSeats: 0,
+        bonusExpiresAt: null,
+        periodLearners: 0,
+        periodFrom: new Date(0),
+        periodTo: new Date(0),
+      });
+  const openLearnersPromise = managedActive ? getOpenLearners(courseId) : Promise.resolve([]);
+
+  let memberIds: string[] = [];
+  let rosterUsers: {
+    id: string;
+    name: string | null;
+    email: string;
+    image: string | null;
+  }[] = [];
+
+  if (activeClass?.kind === "MANAGED") {
+    memberIds = await getClassMemberIds(activeClass.id);
+    rosterUsers =
+      memberIds.length > 0
+        ? await prisma.user.findMany({
+            where: { id: { in: memberIds } },
+            select: { id: true, name: true, email: true, image: true },
+          })
+        : [];
+  } else {
+    const open = await getOpenLearners(courseId);
+    memberIds = open.map((o) => o.id);
+    rosterUsers = open.map((o) => ({
+      id: o.id,
+      name: o.name,
+      email: o.email,
+      image: o.image,
+    }));
+  }
+
+  const [progress, gb, stats, enrollments, lessons, seats, openLearners] = await Promise.all([
+    getCourseProgress(courseId, classOpts),
+    buildGradebook(courseId, classOpts),
+    getCourseLessonStats(courseId, classOpts),
+    memberIds.length > 0
+      ? prisma.enrollment.findMany({
+          where: { courseId, userId: { in: memberIds } },
+          select: { userId: true, lastLessonId: true },
+        })
+      : Promise.resolve([] as { userId: string; lastLessonId: string | null }[]),
     prisma.lesson.findMany({
       where: { module: { courseId } },
       select: { id: true, title: true },
     }),
+    seatsPromise,
+    openLearnersPromise,
   ]);
 
   const titleById = new Map(lessons.map((l) => [l.id, l.title]));
+  const lastByUser = new Map(enrollments.map((e) => [e.userId, e.lastLessonId]));
   const cellsByUser = new Map(gb.students.map((s) => [s.user.id, s.cells]));
-  // Hạn nộp đã qua ⇒ không có bài nộp là "chưa nộp"; chưa tới hạn thì không tính.
   const overdueItems = stats.filter((s) => s.dueAt != null && s.dueAt.getTime() < Date.now());
 
-  const rows: RosterRow[] = enrollments
-    .map((e) => {
-      const p = progress.byUser.get(e.userId);
+  const rows: RosterRow[] = rosterUsers
+    .map((u) => {
+      const p = progress.byUser.get(u.id);
       const completed = p?.completed ?? 0;
-      const cells = cellsByUser.get(e.userId) ?? {};
+      const cells = cellsByUser.get(u.id) ?? {};
+      const lastLessonId = lastByUser.get(u.id) ?? null;
 
       const pcts = gb.items
         .map((i) => {
@@ -59,11 +117,11 @@ export default async function ClassroomStudentsPage({
       }).length;
 
       return {
-        userId: e.userId,
-        name: e.user.name?.trim() || e.user.email,
-        email: e.user.email,
-        image: e.user.image,
-        currentLesson: e.lastLessonId ? (titleById.get(e.lastLessonId) ?? null) : null,
+        userId: u.id,
+        name: u.name?.trim() || u.email,
+        email: u.email,
+        image: u.image,
+        currentLesson: lastLessonId ? (titleById.get(lastLessonId) ?? null) : null,
         completed,
         total: progress.totalLessons,
         percent:
@@ -72,8 +130,34 @@ export default async function ClassroomStudentsPage({
         missing,
       };
     })
-    // Tiến độ thấp trước — em cần chú ý nhất nằm ngay dòng đầu.
     .sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name));
 
-  return <RosterTable courseId={courseId} rows={rows} />;
+  const accountRem = Math.max(0, seats.accountLimit - seats.accountUsed);
+  const classRem = managedActive ? Math.max(0, seats.perClassLimit - managedActive.seatCount) : 0;
+  const seatsRemaining = managedActive ? Math.min(accountRem, classRem) : 0;
+
+  return (
+    <>
+      <OpenLearnersPanel
+        classId={managedActive?.id ?? null}
+        learners={openLearners.map((l) => ({
+          id: l.id,
+          name: l.name,
+          email: l.email,
+          image: l.image,
+        }))}
+        seatsRemaining={seatsRemaining}
+      />
+      <AdmitByEmailField classId={managedActive?.id ?? null} />
+      <PendingInvitesList classId={managedActive?.id ?? null} />
+      <RosterTable
+        courseId={courseId}
+        courseTitle={course.title}
+        rows={rows}
+        classId={activeClass?.id ?? null}
+        classKind={classKind}
+        classStatus={classStatus}
+      />
+    </>
+  );
 }

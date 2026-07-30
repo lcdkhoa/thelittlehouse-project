@@ -29,6 +29,7 @@ describe("getInbox", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
     prismaMock.course.findMany.mockResolvedValue([{ id: "c2" }]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([{ courseId: "c1" }]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([
       {
         id: "n1",
@@ -64,21 +65,80 @@ describe("getInbox", () => {
     expect(inbox.nextCursor).toBeNull();
   });
 
-  it("dedupes course ids across enrollment/owned/co-taught", async () => {
+  it("S6b: team courses see ALL course announcements; enrolled only see classId=null", async () => {
     prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
     prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
     prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([{ courseId: "c1" }, { courseId: "c3" }]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([]);
     prismaMock.notification.count.mockResolvedValue(0);
 
     await getInbox("u1", { limit: 5 });
 
     const where = prismaMock.notification.findMany.mock.calls[0][0].where;
-    const courseClause = where.AND[0].OR.find(
+    const courseClauses = where.AND[0].OR.filter(
       (c: { audience?: string }) => c.audience === "COURSE",
     );
-    expect(courseClause.courseId.in.sort()).toEqual(["c1", "c3"]);
+    const team = courseClauses.find((c: { classId?: unknown }) => c.classId === undefined);
+    const legacy = courseClauses.find((c: { classId?: unknown }) => c.classId === null);
+    expect(team.courseId.in.sort()).toEqual(["c1", "c3"]);
+    expect(legacy.courseId.in).toEqual(["c1"]);
+  });
+
+  it("HỌC VIÊN chỉ thấy thông báo của lớp mình đang/đã ở", async () => {
+    prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
+    prismaMock.course.findMany.mockResolvedValue([]);
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([{ classId: "cls1" }]);
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    prismaMock.notification.count.mockResolvedValue(0);
+
+    await getInbox("u1", { limit: 5 });
+
+    const where = prismaMock.notification.findMany.mock.calls[0][0].where;
+    const classClause = where.AND[0].OR.find(
+      (c: { classId?: { in?: string[] } }) => c.classId && "in" in c.classId,
+    );
+    expect(classClause.classId.in).toEqual(["cls1"]);
+  });
+
+  it("HỌC VIÊN TỰ DO (chỉ ở lớp OPEN) KHÔNG nhận thông báo lớp", async () => {
+    prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
+    prismaMock.course.findMany.mockResolvedValue([]);
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    prismaMock.notification.count.mockResolvedValue(0);
+
+    await getInbox("u1", { limit: 5 });
+
+    const where = prismaMock.notification.findMany.mock.calls[0][0].where;
+    const courseClauses = where.AND[0].OR.filter(
+      (c: { audience?: string }) => c.audience === "COURSE",
+    );
+    expect(courseClauses.every((c: { classId?: unknown }) => c.classId === null)).toBe(true);
+  });
+
+  it("S6b: CHỦ KHÓA vẫn thấy thông báo lớp dù không phải thành viên", async () => {
+    prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }]);
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    prismaMock.notification.count.mockResolvedValue(0);
+
+    await getInbox("u1", { limit: 5 });
+
+    const where = prismaMock.notification.findMany.mock.calls[0][0].where;
+    const team = where.AND[0].OR.find(
+      (c: { audience?: string; classId?: unknown }) =>
+        c.audience === "COURSE" && c.classId === undefined,
+    );
+    expect(team.courseId.in).toEqual(["c1"]);
   });
 
   it("sets nextCursor and trims to limit when hasMore", async () => {
@@ -86,6 +146,7 @@ describe("getInbox", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([]);
     prismaMock.course.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     const rows = Array.from({ length: 3 }, (_, i) => ({
       id: `n${i}`,
       type: "SYSTEM",
@@ -111,6 +172,7 @@ describe("getInbox", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([]);
     prismaMock.course.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([]);
     prismaMock.notification.count.mockResolvedValue(0);
 
@@ -125,6 +187,7 @@ describe("getInbox", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([]);
     prismaMock.course.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([]);
     prismaMock.notification.count.mockResolvedValue(0);
 
@@ -160,6 +223,7 @@ describe("markRead / dismiss / markAllRead", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([]);
     prismaMock.course.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([]);
 
     await markAllRead("u1");
@@ -172,6 +236,7 @@ describe("markRead / dismiss / markAllRead", () => {
     prismaMock.enrollment.findMany.mockResolvedValue([]);
     prismaMock.course.findMany.mockResolvedValue([]);
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([]);
     prismaMock.notification.findMany.mockResolvedValue([{ id: "n1" }, { id: "n2" }]);
     prismaMock.notificationReceipt.upsert.mockResolvedValue({});
 
@@ -211,19 +276,31 @@ describe("createTransactionalNotification / createCourseAnnouncement", () => {
 
   it("creates a COURSE-audience announcement and returns its id", async () => {
     prismaMock.notification.create.mockResolvedValue({ id: "n1" });
-    const id = await createCourseAnnouncement({ courseId: "c1", title: "t", body: "b" });
+    const id = await createCourseAnnouncement({
+      courseId: "c1",
+      classId: "cls1",
+      title: "t",
+      body: "b",
+    });
     expect(id).toBe("n1");
     expect(prismaMock.notification.create.mock.calls[0][0].data).toMatchObject({
       type: "TRANSACTIONAL",
       audience: "COURSE",
       courseId: "c1",
+      classId: "cls1",
     });
   });
 
   it("includes publishAt when given", async () => {
     prismaMock.notification.create.mockResolvedValue({ id: "n1" });
     const publishAt = new Date("2026-02-01");
-    await createCourseAnnouncement({ courseId: "c1", title: "t", body: "b", publishAt });
+    await createCourseAnnouncement({
+      courseId: "c1",
+      classId: "cls1",
+      title: "t",
+      body: "b",
+      publishAt,
+    });
     expect(prismaMock.notification.create.mock.calls[0][0].data.publishAt).toBe(publishAt);
   });
 });
@@ -231,7 +308,7 @@ describe("createTransactionalNotification / createCourseAnnouncement", () => {
 describe("listCourseAnnouncements", () => {
   it("queries COURSE rows for the course, newest first, limited", async () => {
     prismaMock.notification.findMany.mockResolvedValue([]);
-    await listCourseAnnouncements("c1", 10);
+    await listCourseAnnouncements("c1", { limit: 10 });
     expect(prismaMock.notification.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { audience: "COURSE", courseId: "c1" },
@@ -245,6 +322,16 @@ describe("listCourseAnnouncements", () => {
     prismaMock.notification.findMany.mockResolvedValue([]);
     await listCourseAnnouncements("c1");
     expect(prismaMock.notification.findMany.mock.calls[0][0].take).toBe(50);
+  });
+
+  it("filters by classId when provided", async () => {
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    await listCourseAnnouncements("c1", { classId: "cls1" });
+    expect(prismaMock.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { audience: "COURSE", courseId: "c1", classId: "cls1" },
+      }),
+    );
   });
 });
 

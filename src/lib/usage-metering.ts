@@ -1,10 +1,10 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { getSeatStatus } from "@/lib/class-seats";
 import { getLimitForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { effectiveTier } from "@/lib/subscription-core";
 import {
-  activeSince,
   bytesToGb,
   estimatePlayBytes,
   nextWarnLevel,
@@ -14,37 +14,17 @@ import {
 } from "@/lib/usage-metering-core";
 
 /**
- * Server metering for the two D-272 pricing axes: ACTIVE STUDENTS (the pricing
- * axis) and VIDEO BANDWIDTH (the largest variable cost). Both are attributed to
- * the course OWNER, never the actor — a co-teacher's or a student's action
- * spends the owner's allowance, exactly like every other owner-tier gate.
- */
-
-/**
- * Distinct students with at least one learning activity in the rolling window,
- * across every course this owner owns.
+ * Server metering for the owner-facing usage dashboard: GHẾ (số học viên đang
+ * ở trong các lớp MANAGED đang mở) và VIDEO BANDWIDTH (chi phí biến đổi lớn
+ * nhất). Cả hai quy về CHỦ KHÓA, không bao giờ về người thao tác — hành động của
+ * trợ giảng hay học viên tiêu hạn mức của chủ khóa, đúng như mọi gate theo tier
+ * chủ khóa khác.
  *
- * "Activity" = a LessonProgress row touched inside the window. That single
- * signal is used on purpose: progress is written by lesson completion AND by
- * quiz grading, so it covers the ways a learner actually consumes a course,
- * while an enrolment that never started writes nothing — which is the whole
- * point of charging for ACTIVE rather than enrolled students (D-269).
- *
- * The owner themself is excluded: a teacher previewing their own course must
- * not consume a seat.
+ * Số học viên KHÔNG còn đo bằng cửa sổ hoạt động 30 ngày (D-272): cách đó tính
+ * tiền theo VISIBILITY (ai xem khóa cũng thành tiền) trong khi mô hình đã chốt
+ * là tính theo DỊCH VỤ (roster, sổ điểm, chấm bài). Nguồn duy nhất giờ là
+ * `getSeatStatus` (`class-seats.ts`), và ghi danh tự do tiêu 0 ghế.
  */
-export async function countActiveStudents(ownerId: string, now: Date = new Date()): Promise<number> {
-  const rows = await prisma.lessonProgress.findMany({
-    where: {
-      updatedAt: { gte: activeSince(now) },
-      userId: { not: ownerId },
-      lesson: { module: { course: { ownerId } } },
-    },
-    select: { userId: true },
-    distinct: ["userId"],
-  });
-  return rows.length;
-}
 
 /** Estimated bytes attributed to an owner in the current calendar month. */
 export async function getMonthlyBandwidthBytes(
@@ -67,7 +47,14 @@ export interface UsageLine {
 }
 
 export interface UsageSummary {
-  activeStudents: UsageLine;
+  /** Ghế đang dùng = học viên trong các lớp MANAGED đang mở (Đ4). */
+  seats: UsageLine;
+  /** Trần cho MỘT lớp (đã cộng ghế ngoại lệ nếu còn hạn). */
+  perClassLimit: number;
+  /** Lượt học viên trong kỳ thanh toán — CHỈ HIỂN THỊ, không chặn (Đ5). */
+  periodLearners: number;
+  bonusSeats: number;
+  bonusExpiresAt: Date | null;
   /** Bandwidth in GB (fractional), for the current calendar month. */
   bandwidthGb: UsageLine;
   storageMb: UsageLine;
@@ -77,6 +64,10 @@ export interface UsageSummary {
 /**
  * Everything the teacher usage dashboard shows, resolved on the owner's own
  * effective tier. Read-only: never gates, never writes.
+ *
+ * `getSeatStatus` đọc lại hàng `User` của chủ khóa (nó cần cả `bonusSeats`) nên
+ * ở đây có đúng một lượt đọc trùng. Cố ý đánh đổi: đây là màn hình báo cáo, một
+ * truy vấn thừa rẻ hơn việc để hai chỗ cùng biết cách suy trần ghế.
  */
 export async function getUsageSummary(
   ownerId: string,
@@ -88,25 +79,27 @@ export async function getUsageSummary(
   });
   const tier = effectiveTier(owner?.tier, owner?.tierExpiresAt, now);
 
-  const [activeUsed, bandwidthBytes, storageAgg, activeLimit, bandwidthLimitGb, storageLimitMb] =
-    await Promise.all([
-      countActiveStudents(ownerId, now),
-      getMonthlyBandwidthBytes(ownerId, now),
-      prisma.mediaAsset.aggregate({ where: { ownerId }, _sum: { sizeBytes: true } }),
-      getLimitForTier(tier, FEATURES.MAX_ACTIVE_STUDENTS),
-      getLimitForTier(tier, FEATURES.BANDWIDTH_GB_PER_MONTH),
-      getLimitForTier(tier, FEATURES.STORAGE_MAX_MB),
-    ]);
+  const [seats, bandwidthBytes, storageAgg, bandwidthLimitGb, storageLimitMb] = await Promise.all([
+    getSeatStatus(ownerId, now),
+    getMonthlyBandwidthBytes(ownerId, now),
+    prisma.mediaAsset.aggregate({ where: { ownerId }, _sum: { sizeBytes: true } }),
+    getLimitForTier(tier, FEATURES.BANDWIDTH_GB_PER_MONTH),
+    getLimitForTier(tier, FEATURES.STORAGE_MAX_MB),
+  ]);
 
   const usedGb = bytesToGb(bandwidthBytes);
   const usedMb = (storageAgg._sum.sizeBytes ?? 0) / (1024 * 1024);
 
   return {
-    activeStudents: {
-      used: activeUsed,
-      limit: activeLimit,
-      pct: usagePct(activeUsed, activeLimit),
+    seats: {
+      used: seats.accountUsed,
+      limit: seats.accountLimit,
+      pct: usagePct(seats.accountUsed, seats.accountLimit),
     },
+    perClassLimit: seats.perClassLimit,
+    periodLearners: seats.periodLearners,
+    bonusSeats: seats.bonusSeats,
+    bonusExpiresAt: seats.bonusExpiresAt,
     bandwidthGb: {
       used: Math.round(usedGb * 100) / 100,
       limit: bandwidthLimitGb,
@@ -177,38 +170,4 @@ export async function recordVideoPlay(opts: {
   }
 
   return { crossedPct: crossed, limitGb, usedGb };
-}
-
-/**
- * Claim the next active-student warning threshold for this owner, if the given
- * usage has newly crossed one. Returns the level to announce, or null.
- *
- * Split from "count" on purpose: the count is a live query run on every enrol
- * attempt, while the WATERMARK is persisted, so the owner hears about 80% once
- * a month rather than on every enrolment after the 80th percent.
- */
-export async function claimActiveStudentWarning(
-  ownerId: string,
-  used: number,
-  limit: number,
-  now: Date = new Date(),
-): Promise<number | null> {
-  const pct = usagePct(used, limit);
-  const period = periodKey(now);
-
-  const row = await prisma.ownerUsage.upsert({
-    where: { ownerId_period: { ownerId, period } },
-    create: { ownerId, period },
-    update: {},
-    select: { activeNotifiedPct: true },
-  });
-
-  const crossed = nextWarnLevel(pct, row.activeNotifiedPct);
-  if (crossed == null) return null;
-
-  const claimed = await prisma.ownerUsage.updateMany({
-    where: { ownerId, period, activeNotifiedPct: { lt: crossed } },
-    data: { activeNotifiedPct: crossed },
-  });
-  return claimed.count > 0 ? crossed : null;
 }

@@ -1,0 +1,185 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { requirePermission } from "@/lib/auth";
+import { admitToClass } from "@/lib/class-lifecycle";
+import { resolveClassCourse } from "@/lib/class-route-guard";
+import { createTransactionalNotification } from "@/lib/notifications";
+import { prisma } from "@/lib/prisma";
+import { classMembersSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── POST /api/classes/[id]/members ───────────────────────────────────────────
+// Nhận học viên vào lớp — MỘT trong hai chỗ TIÊU GHẾ (§5.1).
+//
+// Tự rẽ theo email (§5.4):
+//   đã có tài khoản (role student/admin) → nhận vào lớp ngay, TIÊU GHẾ
+//   là tài khoản giáo viên               → rejected (S7: assertLearner cấm họ học)
+//   chưa có tài khoản                    → ClassInvite PENDING, CHƯA tiêu ghế
+//
+// Ghế chỉ bị tiêu khi CHẤP NHẬN, không phải khi MỜI — nếu không, giáo viên "giữ
+// chỗ" bằng 200 lời mời không ai nhận và trần thành vô nghĩa.
+//
+// F2 (owner chốt b): lô invite-only (userIds rỗng) early-return TRƯỚC
+// assertSeatsAvailable — cố ý. Ghế chỉ đếm lúc accept (§5.1); tạo ClassInvite
+// khi hết ghế không phải lỗi. Comment cũ ("không để lại lời mời rác") chỉ đúng
+// khi lô còn ≥1 người được admit (lúc đó assertSeats chặn cả lô trước khi tạo
+// invite).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id: classId } = await params;
+    const { courseId } = await resolveClassCourse(classId);
+    const ctx = await requirePermission(req, "create", "class", { courseId });
+    const body = classMembersSchema.parse(await req.json().catch(() => ({})));
+
+    const emails = body.emails ?? [];
+    const requestedIds = body.userIds ?? [];
+
+    const known = emails.length
+      ? await prisma.user.findMany({
+          where: { email: { in: emails } },
+          select: { id: true, email: true, role: true },
+        })
+      : [];
+
+    type Reject = { email: string; userId?: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
+    const rejected: Reject[] = known
+      .filter((u) => u.role === "teacher")
+      .map((u) => ({ email: u.email, reason: "TEACHER_ACCOUNT" as const }));
+    const fromEmails = known.filter((u) => u.role !== "teacher").map((u) => u.id);
+    const knownEmails = new Set(known.map((u) => u.email));
+    const unknownEmails = emails.filter((e) => !knownEmails.has(e));
+
+    // F1 (D-289 / D-150): userIds is an API surface, not a UI trust boundary.
+    // Only accept ids that (1) are not role=teacher and (2) already have an
+    // Enrollment on this course — the sole legitimate UI source is the
+    // "open learners" panel (getOpenLearners → Task 17).
+    const fromUserIds: string[] = [];
+    if (requestedIds.length > 0) {
+      const byId = new Map(
+        (
+          await prisma.user.findMany({
+            where: { id: { in: requestedIds } },
+            select: { id: true, email: true, role: true },
+          })
+        ).map((u) => [u.id, u]),
+      );
+      const enrolled = new Set(
+        (
+          await prisma.enrollment.findMany({
+            where: { courseId, userId: { in: requestedIds } },
+            select: { userId: true },
+          })
+        ).map((e) => e.userId),
+      );
+
+      for (const id of requestedIds) {
+        const u = byId.get(id);
+        if (!u) {
+          rejected.push({ email: "", userId: id, reason: "NOT_ENROLLED" });
+          continue;
+        }
+        if (u.role === "teacher") {
+          rejected.push({ email: u.email, reason: "TEACHER_ACCOUNT" });
+          continue;
+        }
+        if (!enrolled.has(id)) {
+          rejected.push({ email: u.email, reason: "NOT_ENROLLED" });
+          continue;
+        }
+        fromUserIds.push(id);
+      }
+    }
+
+    const result = await admitToClass({
+      classId,
+      userIds: [...fromUserIds, ...fromEmails],
+      actorId: ctx.user?.id as string,
+    });
+
+    // ClassInvite for unknown emails — all-or-nothing (F3). Seats are NOT
+    // re-checked here for invite-only batches (F2/b); see header comment.
+    if (unknownEmails.length > 0) {
+      const invitedById = ctx.user?.id ?? null;
+      await prisma.$transaction(async (tx) => {
+        await tx.classInvite.updateMany({
+          where: { classId, email: { in: unknownEmails } },
+          data: { status: "PENDING", respondedAt: null, invitedById },
+        });
+        await tx.classInvite.createMany({
+          data: unknownEmails.map((email) => ({
+            classId,
+            courseId,
+            email,
+            invitedById,
+          })),
+          skipDuplicates: true,
+        });
+      });
+
+      // Same delivery path as POST …/invites. unknownEmails have no account
+      // yet, so this loop is empty today — keep the shape so both routes stay
+      // aligned when a later signup-matching flow needs it.
+      const invitees = await prisma.user.findMany({
+        where: { email: { in: unknownEmails } },
+        select: { id: true },
+      });
+      const courseForInvite = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { title: true },
+      });
+      for (const u of invitees) {
+        try {
+          await createTransactionalNotification({
+            userId: u.id,
+            title: "Bạn được mời vào một lớp",
+            body: `Bạn được mời vào một lớp của khóa "${courseForInvite?.title ?? ""}".`,
+            ctaUrl: "/my-learning",
+            icon: "GroupsOutlined",
+            data: { courseId, classId },
+            createdBy: ctx.user?.id ?? null,
+          });
+        } catch (err) {
+          console.error("[class:invites] invite notification failed:", err);
+        }
+      }
+    }
+
+    // One createMany for all admits. Best-effort: notification failure must not
+    // undo a committed admit (F3).
+    // Notification body is intentionally hard-coded Vietnamese: the text is
+    // persisted in DB and rendered later without t(), so i18n-at-render would
+    // need a whole notification i18n system (out of scope; same precedent as
+    // DELETE /api/courses/[id]/enroll staff-removal copy).
+    if (result.admitted.length > 0) {
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { title: true, slug: true },
+      });
+      try {
+        await prisma.notification.createMany({
+          data: result.admitted.map((userId) => ({
+            type: "TRANSACTIONAL" as const,
+            audience: "USER" as const,
+            userId,
+            title: "Bạn đã được thêm vào lớp",
+            body: `Bạn đã được thêm vào một lớp của khóa "${course?.title ?? ""}".`,
+            ctaUrl: course ? `/courses/${course.slug}/learn` : "/my-learning",
+            icon: "GroupsOutlined",
+            data: { courseId, classId },
+            createdBy: ctx.user?.id ?? null,
+          })),
+        });
+      } catch (err) {
+        console.error("[class:members] student notification failed:", err);
+      }
+    }
+
+    return jsonOk({ ...result, invited: unknownEmails, rejected });
+  } catch (error) {
+    return handleApiError(error, "POST /api/classes/[id]/members");
+  }
+}

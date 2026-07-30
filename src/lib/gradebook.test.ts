@@ -3,7 +3,11 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
+vi.mock("./class-roster", () => ({
+  getClassMemberIds: vi.fn(),
+}));
 
+import { getClassMemberIds } from "./class-roster";
 import { buildGradebook, Gradebook, getGradebookItems, gradebookToCsv } from "./gradebook";
 
 beforeEach(() => {
@@ -452,6 +456,65 @@ describe("buildGradebook — audio listen aggregate", () => {
     const gb = await buildGradebook("c1");
     expect(gb.students[0].cells["l-quiz"].audio?.exhausted).toBe(1);
     expect(gb.students[1].cells["l-quiz"].audio?.exhausted).toBe(0);
+  });
+});
+
+describe("buildGradebook — phạm vi lớp (ClassMembership)", () => {
+  it("classId ⇒ học viên lấy từ ClassMembership, KHÔNG từ Enrollment", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+      { id: "u2", name: "Bình", email: "b@x", image: null },
+    ]);
+
+    await buildGradebook("c1", { classId: "cls1" });
+
+    expect(prismaMock.enrollment.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["u1", "u2"] } },
+        orderBy: { name: "asc" },
+      }),
+    );
+  });
+
+  it("totalStudents = số thành viên lớp, không phải số ghi danh khóa", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2", "u3"]);
+    prismaMock.user.findMany.mockResolvedValue([]);
+    const gb = await buildGradebook("c1", { classId: "cls1", take: 2 });
+    expect(gb.totalStudents).toBe(3);
+    expect(prismaMock.enrollment.count).not.toHaveBeenCalled();
+  });
+
+  it("S2: membership trùng (nhận→gỡ→nhận lại) chỉ ra MỘT dòng học viên", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+    ]);
+    const gb = await buildGradebook("c1", { classId: "cls1" });
+    expect(gb.students).toHaveLength(1);
+  });
+
+  it("phân trang (skip/take) áp trên truy vấn user, không trên membership", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2", "u3"]);
+    prismaMock.user.findMany.mockResolvedValue([]);
+    await buildGradebook("c1", { classId: "cls1", skip: 1, take: 1 });
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 1, take: 1 }),
+    );
+  });
+
+  it("KHÔNG có classId ⇒ giữ nguyên đường cũ (đọc Enrollment) — tương thích ngược", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.enrollment.count.mockResolvedValue(2);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+    await buildGradebook("c1");
+    expect(prismaMock.enrollment.findMany).toHaveBeenCalled();
+    expect(getClassMemberIds).not.toHaveBeenCalled();
   });
 });
 
