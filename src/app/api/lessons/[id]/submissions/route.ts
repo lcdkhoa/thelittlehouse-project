@@ -12,6 +12,8 @@ import {
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { DomainError } from "@/lib/domain-error";
+import { getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
@@ -44,23 +46,35 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
 
     if (gate.isOwnerOrAdmin) {
-      const submissions = await prisma.submission.findMany({
-        where: { assignmentId: assignment.id },
-        include: { user: { select: { id: true, name: true, email: true, image: true } } },
-        orderBy: { submittedAt: "asc" },
-      });
+      // Đ9/§5.9 — free-learner submissions stay out of the grading queue. Without
+      // this filter a teacher sees a row they cannot grade (no gradebook cell)
+      // while the learner sees "submitted, awaiting grade" forever.
+      const memberIds = await getManagedMemberIds(gate.courseId);
+      const submissions = memberIds.length
+        ? await prisma.submission.findMany({
+            where: { assignmentId: assignment.id, userId: { in: memberIds } },
+            include: { user: { select: { id: true, name: true, email: true, image: true } } },
+            orderBy: { submittedAt: "asc" },
+          })
+        : [];
       return jsonOk({ role: "teacher", assignment, submissions });
     }
 
     // The learner-facing config must never carry the answer key (D-256).
     const questions = parseQuestions(assignment.questions);
     const publicAssignment = { ...assignment, questions: stripQuestionHints(questions) };
+    const selfCheckOnly = !(await hasManagedMembership(user.id, gate.courseId));
 
     const submission = await prisma.submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
     });
     if (!submission)
-      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
+      return jsonOk({
+        role: "student",
+        assignment: publicAssignment,
+        submission: null,
+        selfCheckOnly,
+      });
 
     const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
     const { legacyDoc, answers } = readAnswers(content);
@@ -78,6 +92,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         orphanAnswers: orphanAnswerIds(questions, answers),
         attachments,
       },
+      selfCheckOnly,
     });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/submissions");
@@ -114,6 +129,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     const allowsText = assignment.submissionTypes.includes("TEXT");
     const allowsFile = assignment.submissionTypes.includes("FILE");
     const attachments = allowsFile ? data.attachments : [];
+
+    // Đ9/§5.9 — free learners may submit TEXT (self-check against sample answers)
+    // but MUST NOT attach files: attachments cost the owner's storage and only
+    // make sense when someone will grade them.
+    //
+    // NỢ CÓ Ý THỨC: đường UPLOAD lên R2 vẫn mở cho học viên tự do (hành vi hiện
+    // tại, không thuộc pha này) ⇒ họ vẫn tiêu được dung lượng của chủ khóa dù
+    // không đính kèm được. Chặn ở đây là chặn chỗ bài nộp NHẬN file.
+    const isMember = await hasManagedMembership(user.id, gate.courseId);
+    if (!isMember && (attachments?.length ?? 0) > 0) {
+      throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);
+    }
+
     if (attachments.length > assignment.maxFiles) {
       return jsonError(400, `At most ${assignment.maxFiles} file(s) allowed`);
     }
@@ -193,40 +221,39 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await checkAndIssueCert(user.id, gate.courseId);
 
-    // Ping the teaching team's bell. Without this the grading queue only works
-    // when a teacher thinks to go look — exactly the gap that made written
-    // assignments (D-256) a bottleneck. Best-effort and OUTSIDE the transaction:
-    // a notification failure must never undo a student's submission. Server-side
-    // copy is a Vietnamese literal, as elsewhere (cert-service, quiz submit).
-    try {
-      const [lesson, coTeachers] = await Promise.all([
-        prisma.lesson.findUnique({ where: { id }, select: { title: true } }),
-        prisma.courseTeacher.findMany({
-          where: { courseId: gate.courseId, status: "ACCEPTED" },
-          select: { userId: true },
-        }),
-      ]);
-      const recipients = [...new Set([gate.ownerId, ...coTeachers.map((c) => c.userId)])].filter(
-        (uid): uid is string => !!uid,
-      );
-      // `AuthUser` chỉ mang email — giống thông báo bên quiz submit.
-      await Promise.all(
-        recipients.map((userId) =>
-          createTransactionalNotification({
-            userId,
-            title: "Có bài nộp mới cần chấm",
-            body: `${user.email} vừa nộp bài "${lesson?.title ?? ""}".`,
-            ctaUrl: `/teach/classroom/${gate.courseId}/lessons/${id}`,
-            icon: "Assignment",
-            data: { courseId: gate.courseId, lessonId: id, userId: user.id },
+    // Ping the teaching team's bell — only for managed-class members (Đ9). A
+    // free-learner text submit is self-check only; no grading queue entry.
+    if (isMember) {
+      try {
+        const [lesson, coTeachers] = await Promise.all([
+          prisma.lesson.findUnique({ where: { id }, select: { title: true } }),
+          prisma.courseTeacher.findMany({
+            where: { courseId: gate.courseId, status: "ACCEPTED" },
+            select: { userId: true },
           }),
-        ),
-      );
-    } catch {
-      // swallowed — see above
+        ]);
+        const recipients = [...new Set([gate.ownerId, ...coTeachers.map((c) => c.userId)])].filter(
+          (uid): uid is string => !!uid,
+        );
+        // `AuthUser` chỉ mang email — giống thông báo bên quiz submit.
+        await Promise.all(
+          recipients.map((userId) =>
+            createTransactionalNotification({
+              userId,
+              title: "Có bài nộp mới cần chấm",
+              body: `${user.email} vừa nộp bài "${lesson?.title ?? ""}".`,
+              ctaUrl: `/teach/classroom/${gate.courseId}/lessons/${id}`,
+              icon: "Assignment",
+              data: { courseId: gate.courseId, lessonId: id, userId: user.id },
+            }),
+          ),
+        );
+      } catch {
+        // swallowed — see above
+      }
     }
 
-    return jsonOk({ ok: true }, 201);
+    return jsonOk({ ok: true, selfCheckOnly: !isMember }, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/submissions");
   }
