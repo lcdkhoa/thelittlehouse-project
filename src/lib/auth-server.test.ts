@@ -501,6 +501,63 @@ describe("auth-server config sanity", () => {
   });
 });
 
+/**
+ * Production regression: Better Auth answered every POST from
+ * `www.ngoinhanho.com.vn` with 403 `Invalid origin` (sign-in AND
+ * request-password-reset), because `trustedOrigins` was built only from
+ * `BRANDS[*].hostnames` — and the default brand deliberately carries none, so
+ * the sole trusted origin was the apex `baseURL`. Both spellings of a host
+ * resolve in DNS, so both must be trusted, whichever one `BETTER_AUTH_URL` names.
+ */
+describe("trustedOrigins — www ↔ apex counterpart", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  async function originsForBaseUrl(baseUrl: string) {
+    vi.resetModules();
+    vi.stubEnv("BETTER_AUTH_URL", baseUrl);
+    const mod = await import("./auth-server");
+    const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
+    return options.trustedOrigins as string[];
+  }
+
+  it("trusts www.<apex> when the base URL is the apex domain", async () => {
+    const origins = await originsForBaseUrl("https://ngoinhanho.com.vn");
+    expect(origins).toEqual(
+      expect.arrayContaining(["https://ngoinhanho.com.vn", "https://www.ngoinhanho.com.vn"]),
+    );
+  });
+
+  it("trusts the apex when the base URL carries the www prefix", async () => {
+    const origins = await originsForBaseUrl("https://www.ngoinhanho.com.vn");
+    expect(origins).toEqual(
+      expect.arrayContaining(["https://www.ngoinhanho.com.vn", "https://ngoinhanho.com.vn"]),
+    );
+  });
+
+  it("trusts the www counterpart of every brand hostname, port preserved", async () => {
+    const origins = await originsForBaseUrl("https://ngoinhanho.com.vn");
+    for (const brand of Object.values(BRANDS)) {
+      for (const host of brand.hostnames) {
+        expect(origins).toEqual(
+          expect.arrayContaining([
+            `https://www.${host}`,
+            `http://www.${host}`,
+            `http://www.${host}:3000`,
+          ]),
+        );
+      }
+    }
+  });
+
+  it("does not stack a second www prefix onto an already-www host", async () => {
+    const origins = await originsForBaseUrl("https://www.ngoinhanho.com.vn");
+    expect(origins.some((o) => o.includes("www.www."))).toBe(false);
+  });
+});
+
 describe("env-driven optional providers (Upstash + social)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

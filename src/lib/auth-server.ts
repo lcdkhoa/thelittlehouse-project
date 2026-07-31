@@ -43,6 +43,36 @@ const brandOrigins = Object.values(BRANDS)
   .flatMap((b) => b.hostnames)
   .flatMap((h) => [`https://${h}`, `http://${h}`, `http://${h}:3000`]);
 
+/**
+ * Adds the `www.` ↔ apex counterpart of every origin. DNS resolves both
+ * spellings of the site, but Better Auth 403s any POST whose Origin isn't
+ * listed — production `www.ngoinhanho.com.vn` could neither sign in nor request
+ * a password reset while the apex worked, because the default brand carries no
+ * `hostnames` and only the apex `baseURL` was trusted. Deriving both directions
+ * keeps that true no matter which spelling `BETTER_AUTH_URL` names. Port and
+ * protocol are preserved; a non-URL string is passed through untouched.
+ */
+function withWwwCounterparts(origins: string[]): string[] {
+  const out = new Set<string>();
+  for (const origin of origins) {
+    out.add(origin);
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      continue;
+    }
+    url.hostname = url.hostname.startsWith("www.")
+      ? url.hostname.slice("www.".length)
+      : `www.${url.hostname}`;
+    // `URL` appends a trailing slash to an empty path; origins carry no path.
+    out.add(url.origin);
+  }
+  return [...out];
+}
+
+const trustedOrigins = withWwwCounterparts([appUrl, ...brandOrigins]);
+
 /** Brand for the auth email being sent: the validated request host's brand,
  *  with the email's links rewritten onto that brand's origin (the app serves
  *  every brand domain, so tokens verify there and the session cookie lands on
@@ -84,7 +114,7 @@ if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
 
 export const auth = betterAuth({
   baseURL: appUrl,
-  trustedOrigins: brandOrigins,
+  trustedOrigins,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
