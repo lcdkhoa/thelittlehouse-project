@@ -1470,11 +1470,9 @@ export const adminOrdersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
   q: z.string().trim().optional(),
-  status: z.preprocess(
-    emptyToUndef,
-    z.enum(["PENDING", "PAID", "CANCELED", "EXPIRED", "FAILED"]).optional(),
-  ),
-  plan: z.string().trim().optional(),
+  status: csvEnum(["PENDING", "PAID", "CANCELED", "EXPIRED", "FAILED"] as const),
+  plan: csvString(),
+  provider: csvEnum(["MOMO", "VNPAY", "VIETQR"] as const),
   from: z.string().optional(),
   to: z.string().optional(),
 });
