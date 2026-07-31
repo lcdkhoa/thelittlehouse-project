@@ -86,7 +86,7 @@ export default function UsersToolbar({
   const navigate = (nextQuery: string, nextFilters: FilterValues) => {
     const params = new URLSearchParams();
     if (nextQuery.trim()) params.set("q", nextQuery.trim());
-    for (const [key, val] of Object.entries(serializeFilters(nextFilters))) {
+    for (const [key, val] of Object.entries(serializeFilters(nextFilters, config))) {
       params.set(key, val);
     }
     const qs = params.toString();

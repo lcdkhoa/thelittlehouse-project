@@ -51,12 +51,34 @@ export function buildUsersWhere({
   if (statuses.length === 1 && statuses[0] === "banned") {
     conditions.push({ banned: true });
   }
+  // `User.tier` là `String?` và bảng render `u.tier ?? "free"` (page.tsx), nên một
+  // dòng tier NULL hiển thị là "Miễn phí". Lọc "Miễn phí" mà chỉ `{ in: ["free"] }`
+  // thì `WHERE tier IN ('free')` bỏ qua NULL ⇒ dòng đó hiện là Miễn phí trong bảng
+  // nhưng biến mất khi lọc Miễn phí. Cùng ca với `banned` ở trên. Đi qua
+  // `conditions` vì nó sinh khoá `OR`, đặt thẳng vào object literal sẽ đè mất `OR`
+  // của ô tìm kiếm.
+  if (tiers.length) {
+    conditions.push(
+      tiers.includes("free")
+        ? { OR: [{ tier: { in: tiers } }, { tier: null }] }
+        : { tier: { in: tiers } },
+    );
+  }
 
   return {
     ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
     // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
     ...(roles.length ? { role: { in: roles } } : {}),
-    ...(tiers.length ? { tier: { in: tiers } } : {}),
     ...(conditions.length ? { AND: conditions } : {}),
   };
+}
+
+/**
+ * `?filter=` (bộ lọc ghế) là nhóm **single**: `parseFilters` cắt CSV còn giá trị
+ * ĐẦU, nên `?filter=overSeats,linhTinh` vẫn làm chip "Vượt ghế" sáng và badge
+ * đếm. Nếu server so khớp cả chuỗi thì chip sáng mà bộ lọc không chạy — hiển thị
+ * và kết quả nói hai điều khác nhau. Đọc đúng như popup đọc.
+ */
+export function isOverSeatsFilter(filter: string): boolean {
+  return csv(filter)[0] === "overSeats";
 }

@@ -8,7 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
-import { buildUsersWhere } from "./build-where";
+import { buildUsersWhere, isOverSeatsFilter } from "./build-where";
 import { parsePageSize } from "@/components/ModernTable/constants";
 
 export const runtime = "nodejs";
@@ -40,7 +40,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   const pageSize = parsePageSize(sp.pageSize);
 
   // §13.8 luật 5: overSeats must be computed for ALL owners BEFORE paging.
-  const overSeatIds = filter === "overSeats" ? await listOverSeatOwnerIds() : null;
+  const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
 
   const where = buildUsersWhere({ q, role, status, tier, overSeatIds });
 
