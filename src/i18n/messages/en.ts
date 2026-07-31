@@ -487,6 +487,7 @@ export const en: Messages = {
       actorPlaceholder: "Search by actor email",
       actionFilter: "Action",
       allActions: "All",
+      resourceFilter: "Resource",
       dateFilter: "Date",
       datePresets: {
         all: "All time",

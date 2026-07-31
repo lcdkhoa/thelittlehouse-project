@@ -480,6 +480,7 @@ export const vi = {
       actorPlaceholder: "Tìm theo email quản trị viên",
       actionFilter: "Hành động",
       allActions: "Tất cả",
+      resourceFilter: "Đối tượng",
       dateFilter: "Thời gian",
       datePresets: {
         all: "Tất cả",
