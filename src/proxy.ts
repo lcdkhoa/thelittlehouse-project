@@ -37,11 +37,48 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-// Middleware: logs visitors, optimistically gates protected routes, and exposes
-// the current path to Server Components (consumed by <AuthGuard>).
+/**
+ * One canonical host (D-299). `www.` and the apex both resolve in DNS and both
+ * served the app, but the session cookie is scoped to the host that set it — so
+ * signing in on one spelling looked signed out on the other. Strip the `www.`
+ * prefix and send the browser to the apex.
+ *
+ * Built from the forwarded Host header rather than `nextUrl` because on Vercel
+ * `nextUrl` can carry the internal deployment host, not the domain the user
+ * typed. 308 (not 301) so a browser can't downgrade a POST to GET and drop its
+ * body — page-level Server Actions POST through this middleware. `/api/*` is
+ * outside the matcher, so auth POSTs from a stale `www.` tab are never
+ * redirected; they keep working because `www.` is a trusted origin (D-298).
+ *
+ * NOTE: this assumes the apex serves the app for every host we answer on. If a
+ * future white-label domain is reachable ONLY at `www.`, exempt it here — a
+ * blind strip would take that brand offline.
+ */
+function canonicalHostRedirect(request: NextRequest): URL | null {
+  const { headers } = request;
+  const host = (headers.get("x-forwarded-host") ?? headers.get("host"))?.trim().toLowerCase();
+  if (!host || !host.startsWith("www.")) return null;
+
+  const proto = headers.get("x-forwarded-proto") ?? "https";
+  const { pathname, search } = request.nextUrl;
+  try {
+    return new URL(`${proto}://${host.slice("www.".length)}${pathname}${search}`);
+  } catch {
+    return null;
+  }
+}
+
+// Middleware: canonicalises the host, logs visitors, optimistically gates
+// protected routes, and exposes the current path to Server Components
+// (consumed by <AuthGuard>).
 export function proxy(request: NextRequest) {
   const { nextUrl, headers, method } = request;
   const { pathname, search } = nextUrl;
+
+  // Before anything else, so every later rule (payment interception, auth gate,
+  // brand header) runs on the canonical host and never bounces twice.
+  const canonical = canonicalHostRedirect(request);
+  if (canonical) return NextResponse.redirect(canonical, 308);
 
   // Intercept payment gateway redirects on any route and forward to /payment/result page
   const hasPaymentQuery =

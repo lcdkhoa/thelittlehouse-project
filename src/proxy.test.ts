@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/server", () => ({
   NextResponse: {
-    redirect: vi.fn((url: URL) => ({ kind: "redirect", url })),
+    redirect: vi.fn((url: URL, status?: number) => ({ kind: "redirect", url, status })),
     next: vi.fn((opts?: unknown) => ({ kind: "next", opts })),
   },
 }));
@@ -58,6 +58,74 @@ describe("proxy middleware", () => {
     vi.clearAllMocks();
     vi.spyOn(console, "log").mockImplementation(() => {});
     mockedGetSessionCookie.mockReturnValue(null);
+  });
+
+  /**
+   * D-299: one canonical host. `www.` and the apex both resolve in DNS and both
+   * served the app, and the session cookie is scoped to the host it was set on —
+   * so a user who signed in on one spelling looked signed out on the other.
+   * The redirect runs FIRST, before the auth gate, so a protected path on `www.`
+   * doesn't bounce through /login on the wrong host. `/api/*` is outside the
+   * matcher, so auth POSTs are never redirected (they stay trusted via D-298).
+   */
+  describe("canonical host (www → apex)", () => {
+    it("308-redirects a www host to the apex, preserving path and query", () => {
+      proxy(
+        makeReq({
+          path: "/courses/abc",
+          query: { tab: "syllabus" },
+          headers: { "x-forwarded-host": "www.ngoinhanho.com.vn" },
+        }),
+      );
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      const [url, status] = mockedRedirect.mock.calls[0];
+      expect(url.host).toBe("ngoinhanho.com.vn");
+      expect(url.pathname).toBe("/courses/abc");
+      expect(url.searchParams.get("tab")).toBe("syllabus");
+      // 308, not 301: a 301 lets the browser downgrade a POST (server action)
+      // to GET and silently drop its body.
+      expect(status).toBe(308);
+    });
+
+    it("leaves the apex host alone", () => {
+      proxy(makeReq({ path: "/", headers: { "x-forwarded-host": "ngoinhanho.com.vn" } }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect(mockedNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("matches the www prefix case-insensitively and never re-adds it", () => {
+      proxy(makeReq({ path: "/", headers: { "x-forwarded-host": "WWW.NgoiNhaNho.com.vn" } }));
+      const [url] = mockedRedirect.mock.calls[0];
+      expect(url.host).toBe("ngoinhanho.com.vn");
+      expect(url.host.startsWith("www.")).toBe(false);
+    });
+
+    it("falls back to the host header and keeps port + forwarded protocol", () => {
+      proxy(
+        makeReq({
+          path: "/login",
+          headers: { host: "www.localhost:3000", "x-forwarded-proto": "http" },
+        }),
+      );
+      const [url] = mockedRedirect.mock.calls[0];
+      expect(url.protocol).toBe("http:");
+      expect(url.host).toBe("localhost:3000");
+      expect(url.pathname).toBe("/login");
+    });
+
+    it("redirects before the auth gate — a protected www path goes to the apex, not /login", () => {
+      proxy(makeReq({ path: "/teach", headers: { "x-forwarded-host": "www.ngoinhanho.com.vn" } }));
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      const [url] = mockedRedirect.mock.calls[0];
+      expect(url.host).toBe("ngoinhanho.com.vn");
+      expect(url.pathname).toBe("/teach");
+    });
+
+    it("does nothing when there is no Host header at all", () => {
+      proxy(makeReq({ path: "/" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect(mockedNext).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("payment-redirect interception", () => {
