@@ -109,7 +109,7 @@ export default function ModernFilter({
             sx: {
               mt: 1,
               p: 2.5,
-              borderRadius: 3,
+              borderRadius: 1,
               // KHÔNG dùng 100vw: Popover kẹp vị trí theo `marginThreshold` (16px)
               // bằng một chuỗi if/else-if, nên khi paper rộng đúng bằng viewport
               // nó bị đẩy sang `left: -16px` rồi không kẹp lại — mất 16px bên
