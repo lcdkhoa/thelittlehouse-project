@@ -57,4 +57,29 @@ describe("buildCoursesWhere", () => {
     expect(where.level).toEqual({ in: ["THCS"] });
     expect(where.visibility).toEqual({ in: ["PUBLIC", "PRIVATE"] });
   });
+
+  // Spec §6.2 — `Course.level` là enum Prisma: một giá trị ngoài enum làm Prisma
+  // ném PrismaClientValidationError ngay ở client, và trong server component thì
+  // thành trang 500. `visibility` vốn đã an toàn nhờ giao với base scope.
+  describe("giá trị enum lạ trong URL (§6.2)", () => {
+    it("level lạ → bỏ hẳn khoá level, không xuống Prisma", () => {
+      const where = buildCoursesWhere({ ...base, level: "khong-co-cap-nay" });
+      expect("level" in where).toBe(false);
+      expect(JSON.stringify(where)).not.toContain("khong-co-cap-nay");
+    });
+
+    it("level trộn hợp lệ + lạ → chỉ giữ phần hợp lệ", () => {
+      expect(buildCoursesWhere({ ...base, level: "THCS,XYZ" }).level).toEqual({ in: ["THCS"] });
+    });
+
+    it("toàn giá trị lạ KHÔNG sinh { in: [] }", () => {
+      const where = buildCoursesWhere({ ...base, level: "A,B" });
+      expect(JSON.stringify(where)).not.toContain('"in":[]');
+    });
+
+    it("base scope D-42 vẫn còn khi level bị lọc bỏ", () => {
+      const where = buildCoursesWhere({ ...base, level: "A" });
+      expect(where.visibility).toEqual({ in: ["PUBLIC", "PRIVATE"] });
+    });
+  });
 });

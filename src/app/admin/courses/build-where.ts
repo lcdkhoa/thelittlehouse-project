@@ -1,13 +1,25 @@
-import type { CourseLevel, Prisma, Visibility } from "@prisma/client";
+import type { Prisma, Visibility } from "@prisma/client";
+import { COURSE_LEVELS, csvEnum, csvString } from "@/lib/validation";
 
-/** Trang admin chỉ quản lý khoá không phải nháp (D-42). */
-const BASE_VISIBILITIES: Visibility[] = ["PUBLIC", "PRIVATE"];
+/**
+ * Trang admin chỉ quản lý khoá không phải nháp (D-42). Export để `page.tsx` dùng
+ * CÙNG một tập khi nạp options "Chủ sở hữu" — chép tay lại là mở đường cho drift
+ * nếu D-42 bị đảo.
+ */
+export const BASE_VISIBILITIES = ["PUBLIC", "PRIVATE"] as const satisfies readonly Visibility[];
 
-const csv = (v: string) =>
-  v
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+/**
+ * Đọc param theo quyết định spec §6.2 — giá trị lạ bị **lọc bỏ**, không throw,
+ * và hết giá trị hợp lệ thì `undefined` (không phải `[]`).
+ *
+ * `visibility` đối chiếu thẳng với BASE, nên nó vừa thi hành D-42 vừa chặn giá
+ * trị lạ trong một bước. `level` là enum Prisma và **phải** được lọc: Prisma ném
+ * `PrismaClientValidationError` ngay ở client cho giá trị ngoài enum, mà đây là
+ * server component nên không ai bắt — `?level=xyz` sẽ làm cả trang thành 500.
+ */
+const visibilityParam = csvEnum(BASE_VISIBILITIES);
+const levelParam = csvEnum(COURSE_LEVELS);
+const idParam = csvString();
 
 /**
  * Dựng `where` cho danh sách khoá học admin từ URL param.
@@ -29,19 +41,15 @@ export function buildCoursesWhere({
   category: string;
   owner: string;
 }): Prisma.CourseWhereInput {
-  const requested = csv(visibility);
-  const allowed = requested.filter((v): v is Visibility =>
-    (BASE_VISIBILITIES as string[]).includes(v),
-  );
   // Không còn giá trị hợp lệ nào (rỗng hoặc toàn giá trị ngoài base) ⇒ quay về base.
-  const visibilities = allowed.length > 0 ? allowed : BASE_VISIBILITIES;
+  const visibilities = visibilityParam.parse(visibility) ?? BASE_VISIBILITIES;
 
-  const levels = csv(level);
-  const categoryIds = csv(category);
-  const ownerIds = csv(owner);
+  const levels = levelParam.parse(level);
+  const categoryIds = idParam.parse(category);
+  const ownerIds = idParam.parse(owner);
 
   return {
-    visibility: { in: visibilities },
+    visibility: { in: [...visibilities] },
     // OR của ô tìm không đụng visibility/level/… nên đặt thẳng an toàn; nếu sau
     // này thêm điều kiện cũng dùng OR thì phải gộp qua AND như users/build-where.
     ...(q
@@ -53,8 +61,8 @@ export function buildCoursesWhere({
         }
       : {}),
     // `.length` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
-    ...(levels.length ? { level: { in: levels as CourseLevel[] } } : {}),
-    ...(categoryIds.length ? { categoryId: { in: categoryIds } } : {}),
-    ...(ownerIds.length ? { ownerId: { in: ownerIds } } : {}),
+    ...(levels?.length ? { level: { in: levels } } : {}),
+    ...(categoryIds?.length ? { categoryId: { in: categoryIds } } : {}),
+    ...(ownerIds?.length ? { ownerId: { in: ownerIds } } : {}),
   };
 }

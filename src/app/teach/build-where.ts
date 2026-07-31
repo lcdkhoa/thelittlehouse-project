@@ -1,10 +1,19 @@
-import type { CourseLevel, Prisma, Visibility } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import { COURSE_LEVELS, VISIBILITY, csvEnum, csvString } from "@/lib/validation";
 
-const csv = (v: string) =>
-  v
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+/**
+ * Đọc param enum theo đúng quyết định spec §6.2: giá trị lạ bị **lọc bỏ**, không
+ * throw; không còn giá trị hợp lệ nào ⇒ `undefined` (không phải `[]`).
+ *
+ * Bắt buộc phải lọc, không được cast trần: `Course.visibility`/`Course.level` là
+ * enum Prisma, và Prisma ném `PrismaClientValidationError` NGAY Ở CLIENT cho một
+ * giá trị ngoài enum. Ở route API thì `handleApiError` biến nó thành 500; ở
+ * server component (trang này) thì không có ai bắt, nên `?level=xyz` làm cả trang
+ * thành 500 — tệ hơn đúng cái 400 mà §6.2 đã loại bỏ.
+ */
+const visibilityParam = csvEnum(VISIBILITY);
+const levelParam = csvEnum(COURSE_LEVELS);
+const idParam = csvString();
 
 /**
  * Dựng `where` cho danh sách khoá của giáo viên trên `/teach`.
@@ -27,9 +36,9 @@ export function buildTeachCoursesWhere({
   level: string;
   category: string;
 }): Prisma.CourseWhereInput {
-  const visibilities = csv(visibility);
-  const levels = csv(level);
-  const categoryIds = csv(category);
+  const visibilities = visibilityParam.parse(visibility);
+  const levels = levelParam.parse(level);
+  const categoryIds = idParam.parse(category);
 
   const parts: Prisma.CourseWhereInput[] = [];
   if (Object.keys(ownerScope).length > 0) parts.push(ownerScope);
@@ -42,9 +51,9 @@ export function buildTeachCoursesWhere({
     });
   }
   // `.length` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
-  if (visibilities.length) parts.push({ visibility: { in: visibilities as Visibility[] } });
-  if (levels.length) parts.push({ level: { in: levels as CourseLevel[] } });
-  if (categoryIds.length) parts.push({ categoryId: { in: categoryIds } });
+  if (visibilities?.length) parts.push({ visibility: { in: visibilities } });
+  if (levels?.length) parts.push({ level: { in: levels } });
+  if (categoryIds?.length) parts.push({ categoryId: { in: categoryIds } });
 
   if (parts.length === 0) return {};
   if (parts.length === 1) return parts[0]!;
