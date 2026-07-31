@@ -701,7 +701,9 @@ describe("admin query + user schemas", () => {
     const p = adminOrdersQuerySchema.parse({ status: "" });
     expect(p.status).toBeUndefined();
     expect(p.page).toBe(1);
-    expect(ok(adminOrdersQuerySchema, { status: "BOGUS" })).toBe(false);
+    // Unknown values are stripped (not rejected) so old bookmarks don't 400.
+    const bogus = adminOrdersQuerySchema.parse({ status: "BOGUS" });
+    expect(bogus.status).toBeUndefined();
   });
   it("set-role limits to student/teacher", () => {
     expect(ok(adminSetRoleSchema, { role: "student" })).toBe(true);
@@ -1205,7 +1207,9 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
   it("admin audit-logs query preprocesses an empty action to undefined", () => {
     const p = adminAuditLogsQuerySchema.parse({ action: "" });
     expect(p.action).toBeUndefined();
-    expect(ok(adminAuditLogsQuerySchema, { action: "not_a_real_action" })).toBe(false);
+    // Unknown actions are stripped (not rejected) so old bookmarks don't 400.
+    const bogus = adminAuditLogsQuerySchema.parse({ action: "not_a_real_action" });
+    expect(bogus.action).toBeUndefined();
   });
 });
 
