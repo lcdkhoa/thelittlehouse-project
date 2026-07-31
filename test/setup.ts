@@ -13,6 +13,10 @@ import { afterEach, vi } from "vitest";
  *  - Polyfills `ResizeObserver`, which jsdom doesn't implement, so components
  *    that observe container size (e.g. MatchingField's connector layout)
  *    mount without throwing.
+ *  - Polyfills `Element.prototype.scrollTo`, another jsdom gap: `ClientWrapper`
+ *    resets its scroll box on route change, so ANY test that mounts it (not just
+ *    ClientWrapper's own, which installs its own spy) would throw
+ *    "scrollTo is not a function".
  */
 
 afterEach(() => {
@@ -25,6 +29,10 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     unobserve() {}
     disconnect() {}
   };
+}
+
+if (typeof Element !== "undefined" && typeof Element.prototype.scrollTo !== "function") {
+  Element.prototype.scrollTo = function scrollTo() {};
 }
 
 vi.mock("next/navigation", () => ({
