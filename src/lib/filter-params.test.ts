@@ -3,6 +3,8 @@ import {
   serializeFilters,
   parseFilters,
   countActiveFilters,
+  isGroupActive,
+  pruneInactiveFilters,
   type FilterValues,
 } from "./filter-params";
 
@@ -83,5 +85,74 @@ describe("countActiveFilters", () => {
 
   it("không có nhóm nào → 0", () => {
     expect(countActiveFilters({})).toBe(0);
+  });
+
+  // Bấm "Tuỳ chỉnh" mà chưa chọn ngày nào sinh ra ["custom", "", ""] —
+  // `dateRangeFromValue` trả {} cho nó, tức KHÔNG lọc gì. Badge đếm nó là nói dối.
+  it("nhóm ngày 'Tuỳ chỉnh' chưa có mốc nào KHÔNG được tính là đang lọc", () => {
+    expect(countActiveFilters({ created: ["custom", "", ""] }, CONFIG)).toBe(0);
+    expect(countActiveFilters({ created: ["custom"] }, CONFIG)).toBe(0);
+  });
+
+  it("nhóm ngày 'Tuỳ chỉnh' có ít nhất một mốc thì được tính", () => {
+    expect(countActiveFilters({ created: ["custom", "2026-07-01", ""] }, CONFIG)).toBe(1);
+    expect(countActiveFilters({ created: ["custom", "", "2026-07-15"] }, CONFIG)).toBe(1);
+  });
+
+  it("preset ngày thường vẫn được tính", () => {
+    expect(countActiveFilters({ created: ["7days"] }, CONFIG)).toBe(1);
+  });
+
+  // Luật "custom" chỉ áp cho nhóm dateRange: một nhóm multiselect hoàn toàn có
+  // thể có option tên "custom", và giá trị đó thì đang lọc thật.
+  it("giá trị 'custom' của nhóm multiselect vẫn là đang lọc", () => {
+    expect(countActiveFilters({ status: ["custom"] }, CONFIG)).toBe(1);
+  });
+});
+
+describe("isGroupActive", () => {
+  it("rỗng hoặc undefined → không lọc", () => {
+    expect(isGroupActive(undefined)).toBe(false);
+    expect(isGroupActive([])).toBe(false);
+  });
+
+  it("chỉ áp luật 'custom' khi được cho biết đây là nhóm ngày", () => {
+    expect(isGroupActive(["custom", "", ""], true)).toBe(false);
+    expect(isGroupActive(["custom", "", ""], false)).toBe(true);
+  });
+
+  it("khoảng trắng không tính là mốc ngày", () => {
+    expect(isGroupActive(["custom", "  ", ""], true)).toBe(false);
+  });
+});
+
+describe("pruneInactiveFilters", () => {
+  it("bỏ hẳn nhóm ngày 'Tuỳ chỉnh' chưa có mốc", () => {
+    expect(pruneInactiveFilters({ status: ["PAID"], created: ["custom", "", ""] }, CONFIG)).toEqual(
+      {
+        status: ["PAID"],
+      },
+    );
+  });
+
+  it("giữ nguyên nhóm đang lọc thật", () => {
+    const values: FilterValues = { status: ["PAID"], created: ["custom", "2026-07-01", ""] };
+    expect(pruneInactiveFilters(values, CONFIG)).toEqual(values);
+  });
+
+  it("bỏ cả nhóm mảng rỗng và undefined", () => {
+    expect(pruneInactiveFilters({ status: [], seat: undefined }, CONFIG)).toEqual({});
+  });
+});
+
+describe("serializeFilters — nhóm ngày rỗng", () => {
+  it("KHÔNG sinh 'created=custom,,' cho nhóm ngày chưa có mốc", () => {
+    expect(serializeFilters({ created: ["custom", "", ""] }, CONFIG)).toEqual({});
+  });
+
+  it("vẫn sinh param khi khoảng ngày có mốc", () => {
+    expect(serializeFilters({ created: ["custom", "2026-07-01", ""] }, CONFIG)).toEqual({
+      created: "custom,2026-07-01,",
+    });
   });
 });

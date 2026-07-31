@@ -105,3 +105,60 @@ describe("ModernFilter", () => {
     expect(screen.getByRole("button", { name: "Xoá lọc" })).toBeDisabled();
   });
 });
+
+// Bấm "Tuỳ chỉnh" chỉ để mở ô chọn khoảng ngày — chưa chọn ngày nào thì
+// `dateRangeFromValue` trả {} , tức KHÔNG lọc gì. Nếu nhóm đó vẫn được gửi ra
+// ngoài, người dùng thấy badge "1" và trang nhảy về 1 trong khi danh sách y nguyên.
+describe("ModernFilter — nhóm ngày 'Tuỳ chỉnh' chưa chọn mốc", () => {
+  it("Apply KHÔNG tạo bộ lọc nào", async () => {
+    const onApply = vi.fn();
+    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
+      locale: "vi",
+    });
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({});
+  });
+
+  it("vẫn giữ các nhóm khác khi Apply", async () => {
+    const onApply = vi.fn();
+    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
+      locale: "vi",
+    });
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "Đã trả" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({ status: ["PAID"] });
+  });
+
+  it("badge KHÔNG đếm nó", () => {
+    renderWithProviders(
+      <ModernFilter config={CONFIG} value={{ created: ["custom", "", ""] }} onApply={vi.fn()} />,
+      { locale: "vi" },
+    );
+    expect(screen.queryByText("1")).toBeNull();
+  });
+
+  it("Reset vẫn bị vô hiệu", async () => {
+    renderWithProviders(
+      <ModernFilter config={CONFIG} value={{ created: ["custom", "", ""] }} onApply={vi.fn()} />,
+      { locale: "vi" },
+    );
+    await openPopup();
+    expect(screen.getByRole("button", { name: "Xoá lọc" })).toBeDisabled();
+  });
+
+  it("khoảng ngày CÓ mốc thì vẫn được đếm và gửi ra", () => {
+    renderWithProviders(
+      <ModernFilter
+        config={CONFIG}
+        value={{ created: ["custom", "2026-07-01", ""] }}
+        onApply={vi.fn()}
+      />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("1")).toBeInTheDocument();
+  });
+});

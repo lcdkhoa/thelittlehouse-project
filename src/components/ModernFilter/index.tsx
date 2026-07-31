@@ -5,7 +5,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import ModernButton from "@/components/ModernButton";
 import { FilterIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { countActiveFilters, type FilterValues } from "@/lib/filter-params";
+import { countActiveFilters, pruneInactiveFilters, type FilterValues } from "@/lib/filter-params";
 import FilterChipGroup from "./FilterChipGroup";
 import FilterDateGroup from "./FilterDateGroup";
 import type { FilterGroup } from "./types";
@@ -46,7 +46,9 @@ export default function ModernFilter({
     if (!anchorEl) setDraft(value);
   }, [anchorEl, value]);
 
-  const activeCount = countActiveFilters(value);
+  // Đếm theo config để biết nhóm nào là dateRange: một nhóm ngày "Tuỳ chỉnh"
+  // chưa chọn mốc nào KHÔNG lọc gì, nên không được lên badge.
+  const activeCount = countActiveFilters(value, config);
 
   const setGroup = (name: string, next: string[]) => {
     setDraft((prev) => {
@@ -62,7 +64,10 @@ export default function ModernFilter({
   const close = () => setAnchorEl(null);
 
   const apply = () => {
-    onApply(draft);
+    // Lọc bỏ nhóm không thực sự lọc trước khi đẩy ra ngoài — nếu không, một
+    // khoảng ngày "Tuỳ chỉnh" chưa chọn mốc sẽ làm caller đổi state, nhảy về
+    // trang 1 và refetch mà kết quả không đổi.
+    onApply(pruneInactiveFilters(draft, config));
     close();
   };
 
@@ -105,8 +110,12 @@ export default function ModernFilter({
               mt: 1,
               p: 2.5,
               borderRadius: 3,
-              width: { xs: "100vw", sm: 420 },
-              maxWidth: "100vw",
+              // KHÔNG dùng 100vw: Popover kẹp vị trí theo `marginThreshold` (16px)
+              // bằng một chuỗi if/else-if, nên khi paper rộng đúng bằng viewport
+              // nó bị đẩy sang `left: -16px` rồi không kẹp lại — mất 16px bên
+              // trái (gần hết padding). Trừ sẵn 2×16px để luôn nằm trong màn.
+              width: { xs: "calc(100vw - 32px)", sm: 420 },
+              maxWidth: "calc(100vw - 32px)",
             },
           },
         }}
