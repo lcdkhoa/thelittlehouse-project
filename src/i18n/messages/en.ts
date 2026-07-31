@@ -453,6 +453,14 @@ export const en: Messages = {
       body: "Your {tier} plan will expire on {date}. Renew now to keep learning!",
     },
   },
+  filter: {
+    button: "Filters",
+    apply: "Apply",
+    reset: "Clear",
+    searchInGroup: "Search in group…",
+    noOption: "No matching option",
+    activeCount: "{count} filters active",
+  },
   admin: {
     title: "Admin",
     nav: {

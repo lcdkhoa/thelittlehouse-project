@@ -1,0 +1,89 @@
+"use client";
+
+import { Box, Typography } from "@mui/material";
+import { useState } from "react";
+import ModernChip from "@/components/ModernChip";
+import ModernTextField from "@/components/ModernTextField";
+import { useTranslation } from "@/contexts/LocaleContext";
+import type { FilterGroup } from "./types";
+
+/**
+ * Một nhóm chip trong popup lọc.
+ *
+ * `multiselect` cộng dồn/bỏ từng giá trị; `single` thay thế giá trị cũ và bấm
+ * lại thì tắt. Cả hai đều trả mảng — mảng rỗng nghĩa là "nhóm này không lọc",
+ * và ModernFilter sẽ bỏ hẳn khoá khi ghép giá trị cuối cùng.
+ *
+ * Khi `searchable`, ô tìm chỉ lọc DANH SÁCH HIỂN THỊ. Chip đang được chọn luôn
+ * hiện kể cả khi không khớp từ khoá — nếu ẩn đi thì người dùng gõ một từ khoá
+ * rồi không còn cách nào bỏ chọn thứ đã chọn.
+ */
+export default function FilterChipGroup({
+  group,
+  value,
+  onChange,
+}: {
+  group: Extract<FilterGroup, { type: "multiselect" | "single" }>;
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [needle, setNeedle] = useState("");
+
+  const searchable = group.type === "multiselect" && group.searchable === true;
+  const trimmed = needle.trim().toLowerCase();
+
+  const visible = !searchable
+    ? group.options
+    : group.options.filter(
+        (o) => value.includes(o.value) || o.label.toLowerCase().includes(trimmed),
+      );
+
+  const toggle = (optionValue: string) => {
+    const isOn = value.includes(optionValue);
+    if (group.type === "single") {
+      onChange(isOn ? [] : [optionValue]);
+      return;
+    }
+    onChange(isOn ? value.filter((v) => v !== optionValue) : [...value, optionValue]);
+  };
+
+  return (
+    <Box sx={{ mb: 2.5 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "text.primary" }}>
+        {group.label}
+      </Typography>
+
+      {searchable && (
+        <ModernTextField
+          kind="search"
+          size="small"
+          fullWidth
+          placeholder={t("filter.searchInGroup")}
+          value={needle}
+          onChange={(e) => setNeedle(e.target.value)}
+          onClear={() => setNeedle("")}
+          sx={{ mb: 1 }}
+        />
+      )}
+
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        {visible.map((option) => (
+          <ModernChip
+            key={option.value}
+            label={option.label}
+            selected={value.includes(option.value)}
+            onClick={() => toggle(option.value)}
+            size="small"
+            sx={{ cursor: "pointer" }}
+          />
+        ))}
+        {visible.length === 0 && (
+          <Typography variant="caption" color="text.secondary">
+            {t("filter.noOption")}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+}

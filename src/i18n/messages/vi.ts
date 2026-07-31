@@ -446,6 +446,14 @@ export const vi = {
       body: "Gói {tier} của bạn sẽ hết hạn vào {date}. Gia hạn ngay để không gián đoạn việc học!",
     },
   },
+  filter: {
+    button: "Bộ lọc",
+    apply: "Áp dụng",
+    reset: "Xoá lọc",
+    searchInGroup: "Tìm trong nhóm…",
+    noOption: "Không có lựa chọn nào khớp",
+    activeCount: "{count} bộ lọc đang bật",
+  },
   admin: {
     title: "Quản trị",
     nav: {
