@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { listOverSeatOwnerIds } from "@/lib/class-seats";
 import { getT } from "@/i18n/server";
@@ -9,6 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
+import { buildUsersWhere } from "./build-where";
 import { parsePageSize } from "@/components/ModernTable/constants";
 
 export const runtime = "nodejs";
@@ -22,6 +22,7 @@ type SearchParams = Promise<{
   q?: string;
   role?: string;
   status?: string;
+  tier?: string;
   filter?: string;
   page?: string;
   pageSize?: string;
@@ -33,6 +34,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   const q = (sp.q ?? "").trim();
   const role = sp.role ?? "";
   const status = sp.status ?? "";
+  const tier = sp.tier ?? "";
   const filter = sp.filter ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const pageSize = parsePageSize(sp.pageSize);
@@ -40,27 +42,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   // §13.8 luật 5: overSeats must be computed for ALL owners BEFORE paging.
   const overSeatIds = filter === "overSeats" ? await listOverSeatOwnerIds() : null;
 
-  const where: Prisma.UserWhereInput = {
-    ...(overSeatIds
-      ? {
-          id: overSeatIds.length > 0 ? { in: overSeatIds } : { in: [] }, // empty result set when nobody is over
-        }
-      : {}),
-    ...(q
-      ? {
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { email: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
-    ...(role ? { role } : {}),
-    ...(status === "banned"
-      ? { banned: true }
-      : status === "active"
-        ? { NOT: { banned: true } }
-        : {}),
-  };
+  const where = buildUsersWhere({ q, role, status, tier, overSeatIds });
 
   const [users, total] = await Promise.all([
     prisma.user.findMany({
@@ -94,6 +76,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
             initialRole={role}
             initialStatus={status}
             initialFilter={filter}
+            initialTier={tier}
           />
         }
         bodyPadding={false}
@@ -112,6 +95,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
           role={role}
           status={status}
           filter={filter}
+          tier={tier}
         />
       </ModernPanel>
     </PageContainer>

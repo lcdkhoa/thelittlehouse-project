@@ -610,6 +610,8 @@ export const en: Messages = {
       overSeats: "Over seat cap",
       filterLabel: "Seat filter",
       allFilters: "All",
+      tierFilter: "Plan",
+      tiers: { free: "Free", premium: "Premium", ultra: "Ultra" },
       colName: "Name",
       colEmail: "Email",
       colRole: "Role",

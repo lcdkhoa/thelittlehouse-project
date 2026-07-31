@@ -603,6 +603,8 @@ export const vi = {
       overSeats: "Đang vượt trần ghế",
       filterLabel: "Bộ lọc ghế",
       allFilters: "Tất cả",
+      tierFilter: "Gói đăng ký",
+      tiers: { free: "Miễn phí", premium: "Cao cấp", ultra: "Ultra" },
       colName: "Họ và tên",
       colEmail: "Email",
       colRole: "Vai trò",

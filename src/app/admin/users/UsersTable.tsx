@@ -49,6 +49,7 @@ export default function UsersTable({
   role,
   status,
   filter = "",
+  tier = "",
 }: {
   users: Row[];
   page: number;
@@ -58,6 +59,7 @@ export default function UsersTable({
   role: string;
   status: string;
   filter?: string;
+  tier?: string;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -73,6 +75,7 @@ export default function UsersTable({
     ...(q ? { q } : {}),
     ...(role ? { role } : {}),
     ...(status ? { status } : {}),
+    ...(tier ? { tier } : {}),
     ...(filter ? { filter } : {}),
   };
 

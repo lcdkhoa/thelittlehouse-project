@@ -1,46 +1,100 @@
 "use client";
 
-import { MenuItem, Stack } from "@mui/material";
+import { Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
 
 /**
- * Search + role/status/seat filters for the user list. Drives the URL search
- * params (the server page reads them); changing any control resets to page 1.
+ * Tìm kiếm + bộ lọc cho danh sách người dùng. Đẩy trạng thái lên URL search
+ * param (trang là server component, nó đọc param rồi render lại) — KHÔNG giữ
+ * state danh sách ở client. Đổi bất kỳ thứ gì cũng nhảy về trang 1.
+ *
+ * `filter` (bộ lọc ghế) cố ý là nhóm "single": `overSeats` không phải một cột
+ * mà là tập tính bằng `listOverSeatOwnerIds()` và phải chạy TRƯỚC khi phân
+ * trang, nên nó đi đường xử lý riêng trong page.tsx.
  */
 export default function UsersToolbar({
   initialQuery,
   initialRole,
   initialStatus,
   initialFilter = "",
+  initialTier = "",
 }: {
   initialQuery: string;
   initialRole: string;
   initialStatus: string;
   initialFilter?: string;
+  /** CSV of plan tiers from the URL (`free,premium`). */
+  initialTier?: string;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const [q, setQ] = useState(initialQuery);
 
-  const push = (next: { q?: string; role?: string; status?: string; filter?: string }) => {
+  const config: FilterGroup[] = [
+    {
+      name: "role",
+      label: t("admin.users.roleFilter"),
+      type: "multiselect",
+      options: [
+        { value: "admin", label: t("admin.roles.admin") },
+        { value: "teacher", label: t("admin.roles.teacher") },
+        { value: "student", label: t("admin.roles.student") },
+      ],
+    },
+    {
+      name: "status",
+      label: t("admin.users.statusFilter"),
+      type: "multiselect",
+      options: [
+        { value: "active", label: t("admin.users.active") },
+        { value: "banned", label: t("admin.users.banned") },
+      ],
+    },
+    {
+      name: "tier",
+      label: t("admin.users.tierFilter"),
+      type: "multiselect",
+      options: [
+        { value: "free", label: t("admin.users.tiers.free") },
+        { value: "premium", label: t("admin.users.tiers.premium") },
+        { value: "ultra", label: t("admin.users.tiers.ultra") },
+      ],
+    },
+    {
+      name: "filter",
+      label: t("admin.users.filterLabel"),
+      type: "single",
+      options: [{ value: "overSeats", label: t("admin.users.overSeats") }],
+    },
+  ];
+
+  const applied = parseFilters(
+    {
+      role: initialRole,
+      status: initialStatus,
+      filter: initialFilter,
+      tier: initialTier,
+    },
+    config,
+  );
+
+  const navigate = (nextQuery: string, nextFilters: FilterValues) => {
     const params = new URLSearchParams();
-    const query = next.q ?? q;
-    const role = next.role ?? initialRole;
-    const status = next.status ?? initialStatus;
-    const filter = next.filter ?? initialFilter;
-    if (query.trim()) params.set("q", query.trim());
-    if (role) params.set("role", role);
-    if (status) params.set("status", status);
-    if (filter) params.set("filter", filter);
+    if (nextQuery.trim()) params.set("q", nextQuery.trim());
+    for (const [key, val] of Object.entries(serializeFilters(nextFilters))) {
+      params.set(key, val);
+    }
     const qs = params.toString();
     router.push(qs ? `/admin/users?${qs}` : "/admin/users");
   };
 
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
       <ModernTextField
         kind="search"
         placeholder={t("admin.users.searchPlaceholder")}
@@ -48,50 +102,15 @@ export default function UsersToolbar({
         onChange={(e) => setQ(e.target.value)}
         onClear={() => {
           setQ("");
-          push({ q: "" });
+          navigate("", applied);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") push({ q });
+          if (e.key === "Enter") navigate(q, applied);
         }}
         size="small"
-        sx={{ flex: 1 }}
+        sx={{ flex: 1, width: "100%" }}
       />
-      <ModernTextField
-        select
-        label={t("admin.users.roleFilter")}
-        value={initialRole}
-        onChange={(e) => push({ role: e.target.value })}
-        size="small"
-        sx={{ minWidth: 150 }}
-      >
-        <MenuItem value="">{t("admin.users.allRoles")}</MenuItem>
-        <MenuItem value="admin">{t("admin.roles.admin")}</MenuItem>
-        <MenuItem value="teacher">{t("admin.roles.teacher")}</MenuItem>
-        <MenuItem value="student">{t("admin.roles.student")}</MenuItem>
-      </ModernTextField>
-      <ModernTextField
-        select
-        label={t("admin.users.statusFilter")}
-        value={initialStatus}
-        onChange={(e) => push({ status: e.target.value })}
-        size="small"
-        sx={{ minWidth: 150 }}
-      >
-        <MenuItem value="">{t("admin.users.allStatus")}</MenuItem>
-        <MenuItem value="active">{t("admin.users.active")}</MenuItem>
-        <MenuItem value="banned">{t("admin.users.banned")}</MenuItem>
-      </ModernTextField>
-      <ModernTextField
-        select
-        label={t("admin.users.filterLabel")}
-        value={initialFilter}
-        onChange={(e) => push({ filter: e.target.value })}
-        size="small"
-        sx={{ minWidth: 180 }}
-      >
-        <MenuItem value="">{t("admin.users.allFilters")}</MenuItem>
-        <MenuItem value="overSeats">{t("admin.users.overSeats")}</MenuItem>
-      </ModernTextField>
+      <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
     </Stack>
   );
 }
