@@ -8,6 +8,10 @@ vi.mock("@/contexts/LocaleContext", () => ({
   LocaleProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+vi.mock("@/components/Header/components/UtilityControls", () => ({
+  default: () => <div data-testid="utility" />,
+}));
+
 const base = {
   courseTitle: "Climate Course",
   loginHref: "/login?next=%2Fcourses%2Fx%2Flearn%3Fshare%3Dtok",
@@ -30,6 +34,13 @@ beforeEach(() => {
 });
 
 describe("GuestGate (D-237)", () => {
+  it("shows the landing top bar (brand logo + language switch)", () => {
+    render(<GuestGate {...base} hydrated />);
+    expect(screen.getByAltText("Ngôi Nhà Nhỏ")).toBeInTheDocument();
+    expect(screen.getByText("Ngôi Nhà Nhỏ")).toBeInTheDocument();
+    expect(screen.getByTestId("utility")).toBeInTheDocument();
+  });
+
   it("shows a spinner (never the stale choice) until hydrated", () => {
     render(<GuestGate {...base} hydrated={false} />);
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
