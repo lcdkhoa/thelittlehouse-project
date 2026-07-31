@@ -872,6 +872,7 @@ export const vi = {
       allStatus: "Tất cả trạng thái",
       planFilter: "Gói dịch vụ",
       allPlans: "Tất cả các gói",
+      providerFilter: "Phương thức",
       dateFilter: "Khoảng thời gian",
       datePresets: {
         all: "Toàn thời gian",

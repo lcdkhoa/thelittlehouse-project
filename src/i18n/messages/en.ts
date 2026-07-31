@@ -880,6 +880,7 @@ export const en: Messages = {
       allStatus: "All status",
       planFilter: "Plan",
       allPlans: "All plans",
+      providerFilter: "Method",
       dateFilter: "Date Range",
       datePresets: {
         all: "All time",

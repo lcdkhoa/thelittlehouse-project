@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Box, Typography, Button, CircularProgress, Stack, MenuItem, Divider } from "@mui/material";
+import { Box, Typography, Button, CircularProgress, Stack, Divider } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
-import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import ModernPanel from "@/components/ModernPanel";
@@ -17,6 +17,8 @@ import type { ModernTableColumn } from "@/components/ModernTable";
 import { parsePageSize } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import { CheckIcon, XIcon } from "@/components/icons";
+import { dateRangeFromValue } from "@/lib/date-range";
+import { serializeFilters, type FilterValues } from "@/lib/filter-params";
 import { formatDate, formatVnd } from "@/utils/format";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -35,52 +37,6 @@ interface Order {
   };
 }
 
-// Translate a date-preset + custom range into ISO from/to bounds (local-day
-// boundaries, matching the previous client-side filter semantics).
-function computeDateRange(
-  preset: string,
-  startDate: string,
-  endDate: string,
-): { from?: string; to?: string } {
-  const startOfDay = (d: Date) => {
-    const r = new Date(d);
-    r.setHours(0, 0, 0, 0);
-    return r;
-  };
-  const endOfDay = (d: Date) => {
-    const r = new Date(d);
-    r.setHours(23, 59, 59, 999);
-    return r;
-  };
-  const now = new Date();
-  switch (preset) {
-    case "today":
-      return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
-    case "yesterday": {
-      const y = new Date(now);
-      y.setDate(now.getDate() - 1);
-      return { from: startOfDay(y).toISOString(), to: endOfDay(y).toISOString() };
-    }
-    case "7days": {
-      const b = new Date(now);
-      b.setDate(now.getDate() - 7);
-      return { from: startOfDay(b).toISOString() };
-    }
-    case "30days": {
-      const b = new Date(now);
-      b.setDate(now.getDate() - 30);
-      return { from: startOfDay(b).toISOString() };
-    }
-    case "custom":
-      return {
-        from: startDate ? startOfDay(new Date(startDate)).toISOString() : undefined,
-        to: endDate ? endOfDay(new Date(endDate)).toISOString() : undefined,
-      };
-    default:
-      return {};
-  }
-}
-
 function AdminOrdersInner() {
   const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
@@ -94,14 +50,11 @@ function AdminOrdersInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filter states
+  // Filter states — free-text search stays outside the popup; the rest lives in
+  // a single FilterValues map applied via ModernFilter.
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [planFilter, setPlanFilter] = useState("");
-  const [datePreset, setDatePreset] = useState("all");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
 
   // Debounce the free-text search so we don't hit the API on every keystroke.
   useEffect(() => {
@@ -173,9 +126,10 @@ function AdminOrdersInner() {
         params.set("page", String(currentPage));
         params.set("pageSize", String(pageSize));
         if (debouncedQ) params.set("q", debouncedQ);
-        if (statusFilter) params.set("status", statusFilter);
-        if (planFilter) params.set("plan", planFilter);
-        const range = computeDateRange(datePreset, startDate, endDate);
+        for (const [key, val] of Object.entries(serializeFilters(filters))) {
+          if (key !== "created") params.set(key, val);
+        }
+        const range = dateRangeFromValue(filters.created);
         if (range.from) params.set("from", range.from);
         if (range.to) params.set("to", range.to);
 
@@ -199,21 +153,11 @@ function AdminOrdersInner() {
       active = false;
       controller.abort();
     };
-  }, [
-    currentPage,
-    pageSize,
-    debouncedQ,
-    statusFilter,
-    planFilter,
-    datePreset,
-    startDate,
-    endDate,
-    t,
-  ]);
+  }, [currentPage, pageSize, debouncedQ, filters, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
   // now-out-of-range page.
-  const filterSig = `${debouncedQ}|${statusFilter}|${planFilter}|${datePreset}|${startDate}|${endDate}`;
+  const filterSig = `${debouncedQ}|${JSON.stringify(filters)}`;
   const prevFilterSig = useRef(filterSig);
   useEffect(() => {
     if (prevFilterSig.current === filterSig) return;
@@ -338,6 +282,36 @@ function AdminOrdersInner() {
     },
   ];
 
+  // Static config keyed by locale — labels are already translated because
+  // FilterGroup takes strings, not i18n keys.
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "status",
+      label: t("admin.orders.statusFilter"),
+      type: "multiselect",
+      options: (["PENDING", "PAID", "CANCELED", "EXPIRED", "FAILED"] as const).map((s) => ({
+        value: s,
+        label: s,
+      })),
+    },
+    {
+      name: "plan",
+      label: t("admin.orders.planFilter"),
+      type: "multiselect",
+      options: [
+        { value: "PREMIUM", label: "PREMIUM" },
+        { value: "ULTRA", label: "ULTRA" },
+      ],
+    },
+    {
+      name: "provider",
+      label: t("admin.orders.providerFilter"),
+      type: "multiselect",
+      options: (["VIETQR", "MOMO", "VNPAY"] as const).map((p) => ({ value: p, label: p })),
+    },
+    { name: "created", label: t("admin.orders.dateFilter"), type: "dateRange" },
+  ];
+
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
@@ -353,84 +327,21 @@ function AdminOrdersInner() {
         count={total}
         bodyPadding={false}
         toolbar={
-          <Stack spacing={1.5}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <ModernTextField
-                kind="search"
-                placeholder={t("admin.orders.searchPlaceholder")}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onClear={() => setQ("")}
-                size="small"
-                sx={{ flex: 1 }}
-              />
-              <ModernTextField
-                select
-                label={t("admin.orders.statusFilter")}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                size="small"
-                sx={{ minWidth: 150 }}
-              >
-                <MenuItem value="">{t("admin.orders.allStatus")}</MenuItem>
-                <MenuItem value="PENDING">PENDING</MenuItem>
-                <MenuItem value="PAID">PAID</MenuItem>
-                <MenuItem value="CANCELED">CANCELED</MenuItem>
-                <MenuItem value="FAILED">FAILED</MenuItem>
-              </ModernTextField>
-              <ModernTextField
-                select
-                label={t("admin.orders.planFilter")}
-                value={planFilter}
-                onChange={(e) => setPlanFilter(e.target.value)}
-                size="small"
-                sx={{ minWidth: 150 }}
-              >
-                <MenuItem value="">{t("admin.orders.allPlans")}</MenuItem>
-                <MenuItem value="PREMIUM">PREMIUM</MenuItem>
-                <MenuItem value="ULTRA">ULTRA</MenuItem>
-              </ModernTextField>
-              <ModernTextField
-                select
-                label={t("admin.orders.dateFilter")}
-                value={datePreset}
-                onChange={(e) => setDatePreset(e.target.value)}
-                size="small"
-                sx={{ minWidth: 160 }}
-              >
-                <MenuItem value="all">{t("admin.orders.datePresets.all")}</MenuItem>
-                <MenuItem value="today">{t("admin.orders.datePresets.today")}</MenuItem>
-                <MenuItem value="yesterday">{t("admin.orders.datePresets.yesterday")}</MenuItem>
-                <MenuItem value="7days">{t("admin.orders.datePresets.last7days")}</MenuItem>
-                <MenuItem value="30days">{t("admin.orders.datePresets.last30days")}</MenuItem>
-                <MenuItem value="custom">{t("admin.orders.datePresets.custom")}</MenuItem>
-              </ModernTextField>
-            </Stack>
-
-            {datePreset === "custom" && (
-              <Box sx={{ width: 360, maxWidth: "100%" }}>
-                <ModernDateTimePicker
-                  mode="range"
-                  size="small"
-                  fullWidth
-                  value={[
-                    startDate ? new Date(`${startDate}T00:00:00`) : null,
-                    endDate ? new Date(`${endDate}T00:00:00`) : null,
-                  ]}
-                  onChange={(v) => {
-                    const [s, e] = v as DateRange;
-                    const ymd = (d: Date | null) =>
-                      d
-                        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-                            d.getDate(),
-                          ).padStart(2, "0")}`
-                        : "";
-                    setStartDate(ymd(s));
-                    setEndDate(ymd(e));
-                  }}
-                />
-              </Box>
-            )}
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{ alignItems: "center" }}
+          >
+            <ModernTextField
+              kind="search"
+              placeholder={t("admin.orders.searchPlaceholder")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onClear={() => setQ("")}
+              size="small"
+              sx={{ flex: 1, width: "100%" }}
+            />
+            <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
           </Stack>
         }
       >
