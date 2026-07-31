@@ -40,6 +40,7 @@ export default function UsersToolbar({
       name: "role",
       label: t("admin.users.roleFilter"),
       type: "multiselect",
+      closedSet: true,
       options: [
         { value: "admin", label: t("admin.roles.admin") },
         { value: "teacher", label: t("admin.roles.teacher") },
@@ -50,6 +51,7 @@ export default function UsersToolbar({
       name: "status",
       label: t("admin.users.statusFilter"),
       type: "multiselect",
+      closedSet: true,
       options: [
         { value: "active", label: t("admin.users.active") },
         { value: "banned", label: t("admin.users.banned") },
@@ -59,6 +61,7 @@ export default function UsersToolbar({
       name: "tier",
       label: t("admin.users.tierFilter"),
       type: "multiselect",
+      closedSet: true,
       options: [
         { value: "free", label: t("admin.users.tiers.free") },
         { value: "premium", label: t("admin.users.tiers.premium") },
@@ -69,6 +72,7 @@ export default function UsersToolbar({
       name: "filter",
       label: t("admin.users.filterLabel"),
       type: "single",
+      closedSet: true,
       options: [{ value: "overSeats", label: t("admin.users.overSeats") }],
     },
   ];

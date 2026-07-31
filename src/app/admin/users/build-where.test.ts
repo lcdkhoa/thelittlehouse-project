@@ -3,6 +3,43 @@ import { buildUsersWhere, isOverSeatsFilter } from "./build-where";
 
 const base = { q: "", role: "", status: "", tier: "", overSeatIds: null };
 
+// §6.2 — và phải khớp với popup: `UsersToolbar` khai ba nhóm này là `closedSet`,
+// nên `parseFilters` bỏ giá trị lạ. Nếu server VẪN lọc theo giá trị lạ thì badge
+// hiện 0 mà bảng trắng trơn — lời nói dối ngược, khó hiểu hơn cả lỗi cũ.
+describe("buildUsersWhere — giá trị lạ trong URL", () => {
+  const base = { q: "", role: "", status: "", tier: "", overSeatIds: null };
+
+  it("role lạ → không sinh khoá role", () => {
+    const where = buildUsersWhere({ ...base, role: "khong-co-vai-nay" });
+    expect("role" in where).toBe(false);
+  });
+
+  it("role trộn hợp lệ + lạ → chỉ giữ phần hợp lệ", () => {
+    expect(buildUsersWhere({ ...base, role: "teacher,batky" }).role).toEqual({ in: ["teacher"] });
+  });
+
+  it("tier lạ → không lọc theo tier", () => {
+    const where = buildUsersWhere({ ...base, tier: "kim-cuong" });
+    expect(JSON.stringify(where)).not.toContain("kim-cuong");
+    expect(where.AND).toBeUndefined();
+  });
+
+  it("status lạ → không lọc theo trạng thái", () => {
+    const where = buildUsersWhere({ ...base, status: "nua-nua" });
+    expect(where.AND).toBeUndefined();
+  });
+
+  it("toàn giá trị lạ KHÔNG sinh { in: [] }", () => {
+    const where = buildUsersWhere({ ...base, role: "a", tier: "b", status: "c" });
+    expect(JSON.stringify(where)).not.toContain('"in":[]');
+  });
+
+  it("tier=free vẫn bắt cả NULL sau khi thêm lọc (không phá D-301)", () => {
+    const where = buildUsersWhere({ ...base, tier: "free,batky" });
+    expect(where.AND).toEqual([{ OR: [{ tier: { in: ["free"] } }, { tier: null }] }]);
+  });
+});
+
 describe("buildUsersWhere", () => {
   it("không tham số nào → không lọc gì", () => {
     expect(buildUsersWhere(base)).toEqual({});
@@ -85,6 +122,13 @@ describe("isOverSeatsFilter", () => {
   it("rỗng hoặc giá trị khác → không bật lọc ghế", () => {
     expect(isOverSeatsFilter("")).toBe(false);
     expect(isOverSeatsFilter("khongPhai")).toBe(false);
-    expect(isOverSeatsFilter("linhTinh,overSeats")).toBe(false);
+  });
+
+  // D-303: nhóm `filter` giờ là `closedSet`, nên popup BỎ giá trị lạ TRƯỚC khi cắt
+  // còn giá trị đầu ⇒ `?filter=linhTinh,overSeats` làm chip "Vượt ghế" SÁNG. Server
+  // phải đọc y như vậy; đọc thô rồi lấy phần tử đầu ("linhTinh") sẽ cho chip sáng
+  // mà bộ lọc không chạy — đúng lỗi D-301, chỉ đổi chiều.
+  it("giá trị lạ đứng TRƯỚC vẫn bật lọc ghế — khớp cách popup đọc sau khi có closedSet", () => {
+    expect(isOverSeatsFilter("linhTinh,overSeats")).toBe(true);
   });
 });

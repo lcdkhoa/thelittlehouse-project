@@ -11,6 +11,18 @@
 export interface FilterGroupShape {
   name: string;
   type: "multiselect" | "single" | "dateRange";
+  options?: readonly { value: string }[];
+  /**
+   * Bật khi `options` là một **enum đóng** mà PHÍA SERVER cũng lọc theo đúng tập
+   * đó (vd. `visibility`/`level`/`role`/`tier` — server đi qua `csvEnum`). Khi đó
+   * `parseFilters` bỏ giá trị lạ để badge và kết quả nói cùng một điều.
+   *
+   * ĐỪNG bật cho nhóm id/facet (chủ đề, chủ sở hữu, khoá học, thẻ): server không
+   * validate được id nên `?category=<id-đã-xoá>` **thực sự** lọc và cho 0 dòng —
+   * lúc đó badge "1" là ĐÚNG, còn bỏ giá trị đi sẽ thành lời nói dối ngược
+   * (badge 0 mà bảng trắng, không ai hiểu vì sao).
+   */
+  closedSet?: boolean;
 }
 
 export type FilterValues = Record<string, string[] | undefined>;
@@ -76,16 +88,31 @@ export function serializeFilters(
   return out;
 }
 
-/** Query param → FilterValues. Chỉ giữ nhóm có khai báo trong config. */
+/**
+ * Query param → FilterValues. Chỉ giữ nhóm có khai báo trong config.
+ *
+ * Nhóm khai `closedSet` + `options` thì giá trị ngoài danh sách bị **lọc bỏ**
+ * (spec §6.2). Lý do: hàm này phải đọc **y như popup đọc**. `FilterChipGroup`
+ * chỉ render chip thuộc `options`, nên nếu ở đây còn giữ `?visibility=DRAFT` thì
+ * badge đếm 1, không chip nào sáng, mà danh sách lại không bị lọc — đúng lỗi
+ * D-301 đã sửa cho `?filter=overSeats,linhTinh`.
+ *
+ * Nhóm id/facet (chủ đề, chủ sở hữu, khoá học, thẻ) và nhóm ngày **giữ nguyên**
+ * giá trị: xem `closedSet` để biết vì sao lọc ở đó lại là một lời nói dối khác.
+ */
 export function parseFilters(source: ParamSource, config: FilterGroupShape[]): FilterValues {
   const out: FilterValues = {};
   for (const group of config) {
     const raw = readParam(source, group.name);
     if (!raw) continue;
+    const allowed =
+      group.closedSet && group.options ? new Set(group.options.map((o) => o.value)) : null;
     const parts = raw
       .split(",")
       .map((s) => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .filter((s) => !allowed || allowed.has(s));
+    // Mảng rỗng ⇒ bỏ hẳn khoá, KHÔNG để lọt `[]` (Prisma `{ in: [] }` khớp 0 dòng).
     if (parts.length === 0) continue;
     // "single" chỉ mang đúng một giá trị — URL nhồi thêm thì bỏ phần thừa.
     out[group.name] = group.type === "single" ? parts.slice(0, 1) : parts;

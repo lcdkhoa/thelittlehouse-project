@@ -72,6 +72,57 @@ describe("parseFilters", () => {
     const round = parseFilters(new URLSearchParams(serializeFilters(original)), CONFIG);
     expect(round).toEqual(original);
   });
+
+  // §6.2: giá trị lạ bị LỌC BỎ, không throw. Nhóm nào khai `options` thì
+  // parseFilters phải đọc y như popup đọc — nếu không, badge sẽ đếm một giá trị
+  // mà không chip nào sáng và server thì bỏ qua (đúng lỗi D-301 với overSeats).
+  describe("giá trị ngoài options", () => {
+    const WITH_OPTIONS = [
+      {
+        name: "visibility",
+        type: "multiselect" as const,
+        closedSet: true,
+        options: [{ value: "PUBLIC" }, { value: "PRIVATE" }],
+      },
+      // Nhóm id/facet: có options nhưng KHÔNG closedSet — server không validate
+      // được id nên một id lạ thực sự lọc ra 0 dòng, badge phải nói thật.
+      {
+        name: "category",
+        type: "multiselect" as const,
+        options: [{ value: "cat1" }],
+      },
+      { name: "created", type: "dateRange" as const },
+    ];
+
+    it("bỏ hẳn nhóm khi MỌI giá trị đều ngoài options — badge không được đếm", () => {
+      const out = parseFilters(new URLSearchParams("visibility=DRAFT"), WITH_OPTIONS);
+      expect("visibility" in out).toBe(false);
+      expect(countActiveFilters(out, WITH_OPTIONS)).toBe(0);
+    });
+
+    it("giữ phần hợp lệ, lọc bỏ phần lạ", () => {
+      const out = parseFilters(new URLSearchParams("visibility=PUBLIC,DRAFT"), WITH_OPTIONS);
+      expect(out.visibility).toEqual(["PUBLIC"]);
+    });
+
+    it("nhóm không khai options (dateRange, id tự do) giữ nguyên giá trị", () => {
+      const out = parseFilters(new URLSearchParams("created=7days"), WITH_OPTIONS);
+      expect(out.created).toEqual(["7days"]);
+    });
+
+    it("nhóm multiselect không khai options vẫn giữ mọi giá trị", () => {
+      const out = parseFilters(new URLSearchParams("status=BATKY"), CONFIG);
+      expect(out.status).toEqual(["BATKY"]);
+    });
+
+    // Nếu lọc cả nhóm id thì thành lời nói dối NGƯỢC: badge 0 trong khi server
+    // vẫn lọc theo id lạ ⇒ bảng trắng mà không có dấu hiệu nào đang lọc.
+    it("nhóm id/facet (có options, KHÔNG closedSet) giữ nguyên id lạ — badge phải nói thật", () => {
+      const out = parseFilters(new URLSearchParams("category=id-da-xoa"), WITH_OPTIONS);
+      expect(out.category).toEqual(["id-da-xoa"]);
+      expect(countActiveFilters(out, WITH_OPTIONS)).toBe(1);
+    });
+  });
 });
 
 describe("countActiveFilters", () => {

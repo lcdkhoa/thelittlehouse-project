@@ -1,10 +1,21 @@
 import type { Prisma } from "@prisma/client";
+import { csvEnum } from "@/lib/validation";
 
 const csv = (v: string) =>
   v
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+/**
+ * Ba nhóm này là **enum đóng**, và `UsersToolbar` khai chúng `closedSet` nên
+ * popup đã bỏ giá trị URL lạ. Server phải đọc CÙNG một tập (§6.2): nếu server
+ * vẫn lọc theo `?role=batky` thì badge hiện 0 mà bảng trắng trơn — lời nói dối
+ * ngược, còn khó hiểu hơn lỗi badge đếm sai.
+ */
+const roleParam = csvEnum(["admin", "teacher", "student"] as const);
+const statusParam = csvEnum(["active", "banned"] as const);
+const tierParam = csvEnum(["free", "premium", "ultra"] as const);
 
 /**
  * Dựng `where` cho danh sách người dùng từ các tham số URL.
@@ -30,9 +41,9 @@ export function buildUsersWhere({
   tier: string;
   overSeatIds: string[] | null;
 }): Prisma.UserWhereInput {
-  const roles = csv(role);
-  const tiers = csv(tier);
-  const statuses = csv(status);
+  const roles = roleParam.parse(role);
+  const tiers = tierParam.parse(tier);
+  const statuses = statusParam.parse(status);
 
   const conditions: Prisma.UserWhereInput[] = [];
   if (q) {
@@ -45,10 +56,10 @@ export function buildUsersWhere({
   }
   // Chọn CẢ "active" lẫn "banned" = không lọc theo trạng thái (hai giá trị phủ
   // hết tập), nên chỉ xử lý khi đúng một giá trị được chọn.
-  if (statuses.length === 1 && statuses[0] === "active") {
+  if (statuses?.length === 1 && statuses[0] === "active") {
     conditions.push({ OR: [{ banned: false }, { banned: null }] });
   }
-  if (statuses.length === 1 && statuses[0] === "banned") {
+  if (statuses?.length === 1 && statuses[0] === "banned") {
     conditions.push({ banned: true });
   }
   // `User.tier` là `String?` và bảng render `u.tier ?? "free"` (page.tsx), nên một
@@ -57,7 +68,7 @@ export function buildUsersWhere({
   // nhưng biến mất khi lọc Miễn phí. Cùng ca với `banned` ở trên. Đi qua
   // `conditions` vì nó sinh khoá `OR`, đặt thẳng vào object literal sẽ đè mất `OR`
   // của ô tìm kiếm.
-  if (tiers.length) {
+  if (tiers?.length) {
     conditions.push(
       tiers.includes("free")
         ? { OR: [{ tier: { in: tiers } }, { tier: null }] }
@@ -68,17 +79,19 @@ export function buildUsersWhere({
   return {
     ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
     // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
-    ...(roles.length ? { role: { in: roles } } : {}),
+    ...(roles?.length ? { role: { in: roles } } : {}),
     ...(conditions.length ? { AND: conditions } : {}),
   };
 }
 
 /**
- * `?filter=` (bộ lọc ghế) là nhóm **single**: `parseFilters` cắt CSV còn giá trị
- * ĐẦU, nên `?filter=overSeats,linhTinh` vẫn làm chip "Vượt ghế" sáng và badge
- * đếm. Nếu server so khớp cả chuỗi thì chip sáng mà bộ lọc không chạy — hiển thị
- * và kết quả nói hai điều khác nhau. Đọc đúng như popup đọc.
+ * `?filter=` (bộ lọc ghế) là nhóm **single** + **`closedSet`**, nên `parseFilters`
+ * **bỏ giá trị lạ TRƯỚC** rồi mới cắt còn giá trị đầu. Hàm này phải đọc y như vậy,
+ * nếu không hiển thị và kết quả nói hai điều khác nhau (D-301 → D-303):
+ *  - đọc thô rồi lấy phần tử đầu ⇒ `?filter=linhTinh,overSeats` cho chip SÁNG mà
+ *    bộ lọc KHÔNG chạy;
+ *  - so khớp cả chuỗi ⇒ `?filter=overSeats,linhTinh` cũng vậy.
  */
 export function isOverSeatsFilter(filter: string): boolean {
-  return csv(filter)[0] === "overSeats";
+  return csv(filter).filter((v) => v === "overSeats")[0] === "overSeats";
 }
