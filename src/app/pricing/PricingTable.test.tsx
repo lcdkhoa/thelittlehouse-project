@@ -114,12 +114,14 @@ describe("PricingTable — plan cards", () => {
     const upgradeButton = screen.getByRole("button", { name: /^upgrade$/i });
     expect(upgradeButton).toBeInTheDocument();
     await u.click(upgradeButton);
-    expect(push).toHaveBeenCalledWith("/upgrade?plan=ultra");
+    // The selected term travels with the plan: /upgrade prices the term the
+    // visitor was actually looking at, not always MONTH (D-272).
+    expect(push).toHaveBeenCalledWith("/upgrade?plan=ultra&interval=MONTH");
 
     // Free is a lower rank than the current plan (premium) → Downgrade action.
     const downgradeButton = screen.getByRole("button", { name: /^downgrade$/i });
     await u.click(downgradeButton);
-    expect(push).toHaveBeenCalledWith("/upgrade?plan=free");
+    expect(push).toHaveBeenCalledWith("/upgrade?plan=free&interval=MONTH");
   });
 
   it("shows a badge chip when the plan carries one", () => {
@@ -155,7 +157,9 @@ describe("PricingTable — plan cards", () => {
       <PricingTable
         {...baseProps}
         promos={{
-          premium: {
+          // Campaigns are keyed plan:term — a promo on the monthly row must not
+          // leak onto a quarterly/yearly price (D-272).
+          "premium:MONTH": {
             name: "Summer Sale",
             type: "PERCENT",
             value: 20,
@@ -176,7 +180,7 @@ describe("PricingTable — plan cards", () => {
       <PricingTable
         {...baseProps}
         promos={{
-          ultra: {
+          "ultra:MONTH": {
             name: "Flash Deal",
             type: "FIXED",
             value: 30000,
@@ -198,6 +202,67 @@ describe("PricingTable — plan cards", () => {
     // Every plan then reads as an upgrade relative to rank 0 (except free,
     // which is is not the current plan and not rank>0... premium/ultra both upgrade).
     expect(screen.getAllByRole("button", { name: /^upgrade$/i }).length).toBeGreaterThan(0);
+  });
+
+  it("hides the term switch when only the monthly term carries a price", () => {
+    // An unpriced term means "not for sale" (D-284/2026-07-31): the seed ships no
+    // QUARTER/YEAR rows and the admin fills them in, so until then the switch
+    // must not offer a term that would render an empty card.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    expect(screen.queryByRole("group", { name: /billing term/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /quarterly/i })).not.toBeInTheDocument();
+  });
+
+  it("offers a term the admin priced, and prices the plan by that term", async () => {
+    const u = userEvent.setup();
+    const withQuarter = [
+      plans[0],
+      {
+        ...plans[1],
+        prices: [
+          { interval: "MONTH", amount: 99000, savingPct: null, showSaving: true },
+          // 3 × 99,000 = 297,000 → 267,300 is a 10% saving.
+          { interval: "QUARTER", amount: 267300, savingPct: null, showSaving: true },
+        ],
+      },
+      plans[2],
+    ];
+    renderWithProviders(<PricingTable {...baseProps} plans={withQuarter} />);
+
+    await u.click(screen.getByRole("button", { name: /quarterly/i }));
+    expect(screen.getByText("267,300")).toBeInTheDocument();
+    // Ultra has no QUARTER row → falls back to its monthly price rather than
+    // reading as "Free".
+    expect(screen.getByText("199,000")).toBeInTheDocument();
+    // Per-month equivalent + this plan's own saving chip.
+    expect(screen.getByText(/89,100.*per month/)).toBeInTheDocument();
+    // Exactly "−10%" (not "save up to 10%") on the term switch, because premium is
+    // the only plan selling the term — plus the plan card's own chip.
+    expect(screen.getAllByText("−10%").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/save up to/i)).not.toBeInTheDocument();
+  });
+
+  it("carries the selected term into the upgrade route", async () => {
+    const u = userEvent.setup();
+    push.mockClear();
+    const withYear = [
+      plans[0],
+      {
+        ...plans[1],
+        prices: [
+          { interval: "MONTH", amount: 99000, savingPct: null, showSaving: true },
+          { interval: "YEAR", amount: 950400, savingPct: null, showSaving: true },
+        ],
+      },
+      plans[2],
+    ];
+    renderWithProviders(
+      <PricingTable {...baseProps} plans={withYear} currentPlanKey="free" isAuthenticated />,
+    );
+
+    await u.click(screen.getByRole("button", { name: /yearly/i }));
+    await u.click(screen.getAllByRole("button", { name: /^upgrade$/i })[0]);
+    expect(push).toHaveBeenCalledWith("/upgrade?plan=premium&interval=YEAR");
   });
 
   it("renders prices using the vi-VN grouping separator when locale is vi", () => {

@@ -103,7 +103,7 @@ describe("POST /api/media/assets/[id]/replace", () => {
     expect(res.status).toBe(404);
   });
 
-  it("rejects when B is not READY", async () => {
+  it("rejects when a VIDEO replacement is not READY", async () => {
     prismaMock.mediaAsset.findUnique
       .mockResolvedValueOnce({
         id: "A",
@@ -169,7 +169,11 @@ describe("POST /api/media/assets/[id]/replace", () => {
         id: "B",
         ownerId: "u1",
         kind: "AUDIO",
-        status: "READY",
+        // The state a real audio upload is actually in: audio-upload-url writes
+        // UPLOADING and the client PUTs straight to R2 with no completion ping
+        // (spec §5), so an audio asset NEVER reaches READY. A fixture that says
+        // READY here tests a row shape production never produces.
+        status: "UPLOADING",
         url: "audioNew",
         providerKey: "new-key",
         sizeBytes: 5,
@@ -201,6 +205,32 @@ describe("POST /api/media/assets/[id]/replace", () => {
       data: { mediaUrl: "audioNew" },
     });
     expect(deleteObject).toHaveBeenCalledWith("old-key");
+  });
+
+  it("rejects an AUDIO replacement whose bits are not in R2 yet (no url)", async () => {
+    // AUDIO readiness is "has a url", so the still-uploading case must stay
+    // rejected — the D-247 fix is a narrower gate, not a removed one.
+    prismaMock.mediaAsset.findUnique
+      .mockResolvedValueOnce({
+        id: "A",
+        ownerId: "u1",
+        kind: "AUDIO",
+        url: "audioOld",
+        providerKey: "old-key",
+      })
+      .mockResolvedValueOnce({
+        id: "B",
+        ownerId: "u1",
+        kind: "AUDIO",
+        status: "UPLOADING",
+        url: null,
+        providerKey: "new-key",
+      });
+
+    const res = await POST(makeReq({ newAssetId: "B" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.lesson.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled();
   });
 
   it("skips reference re-pointing when A has no linked bits (no bunnyVideoId/url)", async () => {

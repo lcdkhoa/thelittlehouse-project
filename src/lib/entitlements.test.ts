@@ -55,7 +55,7 @@ function seedCatalog() {
       rank: 2,
       features: [
         { enabled: true, value: "10", feature: { key: "device_limit" } },
-        { enabled: true, value: "4k", feature: { key: "video_upload_max_resolution" } },
+        { enabled: true, value: "1440p", feature: { key: "video_upload_max_resolution" } },
       ],
     },
   ]);
@@ -66,7 +66,9 @@ function seedCatalog() {
       key: "video_upload_max_resolution",
       name: "Max resolution",
       valueType: "enum",
-      enumOptions: ["1080p", "4k"],
+      // Legacy/unused: the option list the resolver trusts comes from
+      // FEATURE_REGISTRY, not this DB row. 1440p is the platform ceiling (D-273).
+      enumOptions: ["1080p", "1440p"],
     },
   ]);
 }
@@ -186,7 +188,7 @@ describe("getLimit / getFeatureValue", () => {
 
   it("getFeatureValue passes an enum value straight through (string arm)", async () => {
     asUser("ultra");
-    expect(await getFeatureValue(req, "video_upload_max_resolution")).toBe("4k");
+    expect(await getFeatureValue(req, "video_upload_max_resolution")).toBe("1440p");
   });
 });
 
@@ -259,10 +261,27 @@ describe("tier-string variants (auth hooks, no request)", () => {
     );
   });
 
-  it("getFeatureValueForTier resolves an enum on the owner tier (4k only on ultra)", async () => {
-    // ultra has the "4k" DB value; free/premium degrade to the registry default.
-    expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("4k");
+  it("getFeatureValueForTier resolves an enum on the owner tier (1440p only on ultra)", async () => {
+    // ultra has the "1440p" DB value; free/premium degrade to the registry default.
+    expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("1440p");
     expect(await getFeatureValueForTier("premium", "video_upload_max_resolution")).toBe("1080p");
     expect(await getFeatureValueForTier("free", "video_upload_max_resolution")).toBe("1080p");
+  });
+
+  it("degrades a stale enum DB value that the registry no longer offers", async () => {
+    // D-273 dropped 4K from the platform, but rows written before it still say
+    // "4k" — an option the registry no longer lists, so it must fall back to the
+    // registry default instead of unlocking a resolution the app cannot serve.
+    invalidateEntitlements();
+    seedCatalog();
+    prismaMock.plan.findMany.mockResolvedValue([
+      {
+        key: "ultra",
+        name: "Ultra",
+        rank: 2,
+        features: [{ enabled: true, value: "4k", feature: { key: "video_upload_max_resolution" } }],
+      },
+    ]);
+    expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("1080p");
   });
 });

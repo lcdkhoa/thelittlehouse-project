@@ -3,9 +3,9 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 /**
  * Tests for buildCourseBackup — builds a full course backup snapshot
- * (structure from Prisma + reading/assignment bodies from R2). R2 reads go
- * through readLessonContent (mocked); prisma.course.findUniqueOrThrow is
- * mocked via prismaMock.
+ * (structure from Prisma + every body-carrying lesson type's body from R2). R2
+ * reads go through readLessonContent (mocked); prisma.course.findUniqueOrThrow
+ * is mocked via prismaMock.
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -14,6 +14,7 @@ vi.mock("@/utils/lesson-content", () => ({ readLessonContent: vi.fn() }));
 import { buildCourseBackup } from "./course-backup-export";
 import { readLessonContent } from "@/utils/lesson-content";
 import { BACKUP_VERSION } from "@/lib/course-backup-schema";
+import { LESSON_TYPES_WITH_BODY } from "@/lib/validation";
 
 const mockedReadContent = vi.mocked(readLessonContent);
 
@@ -44,7 +45,7 @@ describe("buildCourseBackup", () => {
     expect(backup.modules).toEqual([]);
   });
 
-  it("reads R2 content for READING and ASSIGNMENT lessons, not others", async () => {
+  it("reads R2 content for every body-carrying lesson type, not others", async () => {
     prismaMock.course.findUniqueOrThrow.mockResolvedValue(
       baseCourse({
         modules: [
@@ -66,7 +67,15 @@ describe("buildCourseBackup", () => {
                 quiz: null,
                 assignment: null,
               },
+              {
+                id: "l-discussion",
+                type: "DISCUSSION",
+                title: "Discussion",
+                quiz: null,
+                assignment: null,
+              },
               { id: "l-video", type: "VIDEO", title: "Video", quiz: null, assignment: null },
+              { id: "l-audio", type: "AUDIO", title: "Audio", quiz: null, assignment: null },
               { id: "l-quiz", type: "QUIZ", title: "Quiz", quiz: null, assignment: null },
             ],
           },
@@ -79,19 +88,20 @@ describe("buildCourseBackup", () => {
 
     const backup = await buildCourseBackup("c1");
 
-    expect(mockedReadContent).toHaveBeenCalledTimes(2);
-    expect(mockedReadContent).toHaveBeenCalledWith("c1", "l-reading");
-    expect(mockedReadContent).toHaveBeenCalledWith("c1", "l-assignment");
+    // LESSON_TYPES_WITH_BODY is the single source of truth (D-275): a DISCUSSION
+    // intro and a VIDEO/AUDIO instructions body live in the same R2 slot as a
+    // READING body, so a snapshot that skipped them lost authored content.
+    expect(mockedReadContent).toHaveBeenCalledTimes(LESSON_TYPES_WITH_BODY.length);
+    for (const id of ["l-reading", "l-assignment", "l-discussion", "l-video", "l-audio"]) {
+      expect(mockedReadContent).toHaveBeenCalledWith("c1", id);
+    }
+    expect(mockedReadContent).not.toHaveBeenCalledWith("c1", "l-quiz");
 
     const lessons = backup.modules[0].lessons;
-    const reading = lessons.find((l) => l.id === "l-reading");
-    const assignment = lessons.find((l) => l.id === "l-assignment");
-    const video = lessons.find((l) => l.id === "l-video");
+    for (const id of ["l-reading", "l-assignment", "l-discussion", "l-video", "l-audio"]) {
+      expect(lessons.find((l) => l.id === id)).toMatchObject({ content: { lessonId: id } });
+    }
     const quiz = lessons.find((l) => l.id === "l-quiz");
-
-    expect(reading).toMatchObject({ content: { lessonId: "l-reading" } });
-    expect(assignment).toMatchObject({ content: { lessonId: "l-assignment" } });
-    expect(video && "content" in video).toBe(false);
     expect(quiz && "content" in quiz).toBe(false);
   });
 

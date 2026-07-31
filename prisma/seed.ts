@@ -106,21 +106,39 @@ async function seedPlans() {
   console.log(`✓ Seeded ${SEED_PLANS.length} plans, ${SEED_FEATURES.length} features`);
 }
 
-/** Upsert purchasable prices (PlanPrice). Keyed by (planId, interval) → idempotent. */
+/**
+ * Seed purchasable prices (PlanPrice) — CREATE-ONLY, keyed by (planId, interval).
+ *
+ * Deliberately does NOT update an existing row: prices are admin-owned in
+ * `/admin/plans`, and a re-seed that wrote them back would silently undo the
+ * owner's pricing on a live DB (the same class of landmine as the hand-tuned
+ * PlanFeature cells). Only terms listed in SEED_PLAN_PRICES exist at all — an
+ * unpriced term is simply not for sale until the admin prices it.
+ */
 async function seedPlanPrices() {
   const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
   const planId = new Map(plans.map((p) => [p.key, p.id]));
+  let created = 0;
   for (const pr of SEED_PLAN_PRICES) {
     const pid = planId.get(pr.planKey);
     if (!pid) continue;
-    const data = { amount: pr.amount, currency: "VND", isActive: true };
-    await prisma.planPrice.upsert({
+    const existing = await prisma.planPrice.findUnique({
       where: { planId_interval: { planId: pid, interval: pr.interval } },
-      create: { planId: pid, interval: pr.interval, ...data },
-      update: data,
+      select: { id: true },
     });
+    if (existing) continue;
+    await prisma.planPrice.create({
+      data: {
+        planId: pid,
+        interval: pr.interval,
+        amount: pr.amount,
+        currency: "VND",
+        isActive: true,
+      },
+    });
+    created += 1;
   }
-  console.log(`✓ Seeded ${SEED_PLAN_PRICES.length} plan prices`);
+  console.log(`✓ Plan prices: ${created} created, ${SEED_PLAN_PRICES.length - created} kept as-is`);
 }
 
 async function main() {

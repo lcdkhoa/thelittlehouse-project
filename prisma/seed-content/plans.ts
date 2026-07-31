@@ -440,10 +440,19 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
 };
 
 /**
- * Purchasable prices per plan per interval (VND), D-272.
- * Monthly is canonical; QUARTER ≈ −10%, YEAR ≈ −20%, both rounded down to a
- * whole 1.000₫. Proration math derives everything from the MONTH row, so the
- * MONTH price for a plan must always exist (see subscription-core.ts).
+ * Purchasable prices per plan per interval (VND).
+ *
+ * MONTH only, on purpose (owner decision 2026-07-31): a seeded QUARTER/YEAR price
+ * goes stale the moment the admin edits the monthly price in `/admin/plans` — which
+ * is exactly what happened after D-284, leaving quarterly/yearly costing MORE than
+ * paying monthly. Longer terms are therefore **not seeded at all**: an unpriced term
+ * simply is not for sale (`/pricing` hides the tab, checkout answers INVALID_PLAN),
+ * and the admin prices it — with its own saving badge — when they want to sell it.
+ *
+ * MONTH must exist for every paid plan: proration derives everything from that row
+ * (see subscription-core.ts). It is seeded as a STARTING value only — `seedPlanPrices`
+ * never overwrites a price that already exists, so re-running the seed on a live DB
+ * cannot undo the admin's pricing.
  */
 export const SEED_PLAN_PRICES: {
   planKey: string;
@@ -451,9 +460,5 @@ export const SEED_PLAN_PRICES: {
   amount: number;
 }[] = [
   { planKey: "premium", interval: "MONTH", amount: 179000 },
-  { planKey: "premium", interval: "QUARTER", amount: 483000 }, // 179k × 3 × 0,9
-  { planKey: "premium", interval: "YEAR", amount: 1718000 }, // 179k × 12 × 0,8
   { planKey: "ultra", interval: "MONTH", amount: 529000 },
-  { planKey: "ultra", interval: "QUARTER", amount: 1428000 }, // 529k × 3 × 0,9
-  { planKey: "ultra", interval: "YEAR", amount: 5078000 }, // 529k × 12 × 0,8
 ];

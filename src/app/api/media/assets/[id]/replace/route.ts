@@ -48,7 +48,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     if (A.kind === "IMAGE") return jsonError(400, "Image replace is not supported yet");
     if (A.kind !== B.kind) return jsonError(400, "The replacement must be the same media type");
-    if (B.status !== "READY") return jsonError(400, "The replacement is still uploading");
+    // Audio has no server-side processing step, so an audio asset NEVER leaves
+    // UPLOADING (spec §5 — no completion ping); only VIDEO/IMAGE reach READY.
+    // Gating audio on READY therefore rejected every real audio replacement —
+    // same root cause as the "library shows nothing" bug (D-247), which fixed the
+    // read side only. Readiness for audio is "the bits are in R2", i.e. has a url.
+    const bReady = B.kind === "AUDIO" ? Boolean(B.url) : B.status === "READY";
+    if (!bReady) return jsonError(400, "The replacement is still uploading");
 
     // Order matters (spec §8): re-point (unconstrained columns) → delete B (frees
     // the @unique bunnyVideoId/url) → copy B's bits onto A.

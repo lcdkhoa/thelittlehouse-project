@@ -16,12 +16,20 @@ const renderNav = () =>
   );
 
 describe("TeachNav", () => {
-  it("binds SectionNav to the teach area scope and four sub-routes", () => {
+  it("binds SectionNav to the teach area scope and five sub-routes", () => {
     renderNav();
     expect(screen.getByText("teach.title")).toBeInTheDocument();
 
     const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
-    expect(hrefs).toEqual(["/teach", "/teach/classroom", "/teach/questions", "/teach/multimedia"]);
+    // /teach/usage is a permanent tab, not a deep link: a metered allowance is
+    // only fair if the teacher can see the meter (D-272 P1.3).
+    expect(hrefs).toEqual([
+      "/teach",
+      "/teach/classroom",
+      "/teach/questions",
+      "/teach/multimedia",
+      "/teach/usage",
+    ]);
   });
 
   it("shows i18n labels for every teach tab", () => {
@@ -30,5 +38,6 @@ describe("TeachNav", () => {
     expect(screen.getByRole("link", { name: "teach.hub.navLabel" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "teach.bank.link" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "teach.nav.media" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "teach.usage.title" })).toBeInTheDocument();
   });
 });

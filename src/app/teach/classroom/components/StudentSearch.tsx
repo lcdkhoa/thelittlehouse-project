@@ -54,10 +54,13 @@ export default function StudentSearch({
         if (!value.trim() && initialQuery) submit();
       }}
       placeholder={t("teach.hub.studentSearch.placeholder")}
-      aria-label={t("teach.hub.studentSearch.placeholder")}
       size="small"
       sx={{ minWidth: 240 }}
       slotProps={{
+        // MUI spreads unknown props (incl. aria-label) onto the FormControl ROOT,
+        // so labelling the box needs the htmlInput slot — and this field has no
+        // visible <label>, so without it the input has no accessible name at all.
+        htmlInput: { "aria-label": t("teach.hub.studentSearch.placeholder") },
         input: {
           startAdornment: (
             <InputAdornment position="start">
