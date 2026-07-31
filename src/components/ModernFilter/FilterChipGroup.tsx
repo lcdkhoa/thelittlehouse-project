@@ -16,7 +16,8 @@ import type { FilterGroup } from "./types";
  *
  * Khi `searchable`, ô tìm chỉ lọc DANH SÁCH HIỂN THỊ. Chip đang được chọn luôn
  * hiện kể cả khi không khớp từ khoá — nếu ẩn đi thì người dùng gõ một từ khoá
- * rồi không còn cách nào bỏ chọn thứ đã chọn.
+ * rồi không còn cách nào bỏ chọn thứ đã chọn. Từ khoá khớp nhãn **và**
+ * `option.searchText` nếu có (vd. email của chủ sở hữu, không nằm trong nhãn).
  */
 export default function FilterChipGroup({
   group,
@@ -36,7 +37,10 @@ export default function FilterChipGroup({
   const visible = !searchable
     ? group.options
     : group.options.filter(
-        (o) => value.includes(o.value) || o.label.toLowerCase().includes(trimmed),
+        (o) =>
+          value.includes(o.value) ||
+          o.label.toLowerCase().includes(trimmed) ||
+          (o.searchText?.toLowerCase().includes(trimmed) ?? false),
       );
 
   const toggle = (optionValue: string) => {

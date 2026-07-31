@@ -452,6 +452,14 @@ export const vi = {
     reset: "Xoá lọc",
     searchInGroup: "Tìm trong nhóm…",
     noOption: "Không có lựa chọn nào khớp",
+    // Nhãn nhóm dùng chung cho nhiều bề mặt (/admin/courses, /teach). Đặt ở đây
+    // chứ không trong `admin.*`: một trang giáo viên đọc khoá của admin thì sau
+    // này tinh chỉnh câu chữ cho admin sẽ âm thầm đổi cả /teach.
+    groups: {
+      visibility: "Hiển thị",
+      level: "Cấp độ",
+      category: "Chủ đề",
+    },
     datePresets: {
       all: "Tất cả",
       today: "Hôm nay",
@@ -625,9 +633,6 @@ export const vi = {
       progress: "Tiến độ học tập của học sinh",
       empty: "Không có khóa học nào.",
       searchPlaceholder: "Tìm kiếm khóa học...",
-      visibilityFilter: "Hiển thị",
-      levelFilter: "Cấp độ",
-      categoryFilter: "Chủ đề",
       ownerFilter: "Chủ sở hữu",
     },
     progress: {
@@ -1383,7 +1388,9 @@ export const vi = {
       filterKind: "Loại",
       filterCourse: "Khóa học",
       filterCreated: "Ngày tải lên",
-      allKinds: "Tất cả",
+      // Nhãn NHÓM cho công tắc "chưa dùng". Phải khác nhãn chip (`unusedOnly`),
+      // nếu không popup đọc như bị lặp chữ hai lần liền nhau.
+      filterUsage: "Tình trạng sử dụng",
       kindVideo: "Video",
       kindAudio: "Âm thanh",
       kindImage: "Hình ảnh",

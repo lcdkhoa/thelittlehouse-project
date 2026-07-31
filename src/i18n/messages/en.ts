@@ -459,6 +459,11 @@ export const en: Messages = {
     reset: "Clear",
     searchInGroup: "Search in group…",
     noOption: "No matching option",
+    groups: {
+      visibility: "Visibility",
+      level: "Level",
+      category: "Category",
+    },
     datePresets: {
       all: "All time",
       today: "Today",
@@ -632,9 +637,6 @@ export const en: Messages = {
       progress: "Progress",
       empty: "No courses.",
       searchPlaceholder: "Search courses...",
-      visibilityFilter: "Visibility",
-      levelFilter: "Level",
-      categoryFilter: "Category",
       ownerFilter: "Owner",
     },
     progress: {
@@ -1395,7 +1397,7 @@ export const en: Messages = {
       filterKind: "Type",
       filterCourse: "Course",
       filterCreated: "Upload date",
-      allKinds: "All",
+      filterUsage: "Usage",
       kindVideo: "Video",
       kindAudio: "Audio",
       kindImage: "Image",

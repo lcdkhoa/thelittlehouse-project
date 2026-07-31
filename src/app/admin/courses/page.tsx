@@ -7,7 +7,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import CoursesToolbar from "./CoursesToolbar";
 import CoursesTable from "./CoursesTable";
-import { buildCoursesWhere } from "./build-where";
+import { BASE_VISIBILITIES, buildCoursesWhere } from "./build-where";
 import { parsePageSize } from "@/components/ModernTable/constants";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
@@ -65,8 +65,13 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
       select: { id: true, name: true },
       orderBy: { sortOrder: "asc" },
     }),
+    // Chỉ những người THỰC SỰ sở hữu khoá trong phạm vi trang (không nháp, D-42).
+    // Lấy hết teacher/admin thì (a) danh sách không có trần khi số giáo viên tăng,
+    // và (b) popup hiện cả người không có khoá nào — chọn vào là bảng trắng mà
+    // admin không hiểu vì sao. Cùng nguyên tắc với facet media/bank: chỉ đưa ra
+    // giá trị có dữ liệu thật đằng sau.
     prisma.user.findMany({
-      where: { role: { in: ["teacher", "admin"] } },
+      where: { courses: { some: { visibility: { in: [...BASE_VISIBILITIES] } } } },
       select: { id: true, name: true, email: true },
       orderBy: { name: "asc" },
     }),
@@ -85,6 +90,7 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
             initialLevel={level}
             initialCategory={category}
             initialOwner={owner}
+            initialPageSize={sp.pageSize ?? ""}
             categories={categories.map((c) => ({
               id: c.id,
               // Category.name is Json (LocalizedString) — resolve on the client

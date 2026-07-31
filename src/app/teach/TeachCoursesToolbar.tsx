@@ -7,7 +7,14 @@ import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { COURSE_LEVELS, VISIBILITY } from "@/lib/validation";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
+
+const VISIBILITY_LABEL_KEY = {
+  DRAFT: "teach.visibility.draft",
+  PRIVATE: "teach.visibility.private",
+  PUBLIC: "teach.visibility.public",
+} as const;
 
 /**
  * Tìm kiếm + lọc danh sách khoá của giáo viên trên `/teach`.
@@ -37,25 +44,23 @@ export default function TeachCoursesToolbar({
   const config: FilterGroup[] = [
     {
       name: "visibility",
-      label: t("admin.courses.visibilityFilter"),
+      label: t("filter.groups.visibility"),
       type: "multiselect",
-      options: [
-        { value: "DRAFT", label: t("teach.visibility.draft") },
-        { value: "PRIVATE", label: t("teach.visibility.private") },
-        { value: "PUBLIC", label: t("teach.visibility.public") },
-      ],
+      closedSet: true,
+      // VISIBILITY / COURSE_LEVELS là nguồn duy nhất (khớp enum Prisma), và cũng
+      // chính là tập mà `build-where` lọc theo — hai bên phải không lệch nhau.
+      options: VISIBILITY.map((v) => ({ value: v, label: t(VISIBILITY_LABEL_KEY[v]) })),
     },
     {
       name: "level",
-      label: t("admin.courses.levelFilter"),
+      label: t("filter.groups.level"),
       type: "multiselect",
-      options: (["TIEU_HOC", "THCS", "THPT", "DAI_HOC", "NGUOI_DI_LAM", "MOI_CAP"] as const).map(
-        (l) => ({ value: l, label: t(`courses.index.levels.${l}`) }),
-      ),
+      closedSet: true,
+      options: COURSE_LEVELS.map((l) => ({ value: l, label: t(`courses.index.levels.${l}`) })),
     },
     {
       name: "category",
-      label: t("admin.courses.categoryFilter"),
+      label: t("filter.groups.category"),
       type: "multiselect",
       searchable: true,
       options: categories.map((c) => ({
