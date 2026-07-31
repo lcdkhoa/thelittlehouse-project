@@ -161,8 +161,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
     },
     {
+      // Nhãn NHÓM phải khác nhãn CHIP — dùng cùng một chuỗi thì popup hiện hai
+      // dòng chữ y hệt nhau liền nhau, và test cũng không phân biệt được cái nào.
       name: "unusedOnly",
-      label: t("teach.media.unusedOnly"),
+      label: t("teach.media.filterUsage"),
       type: "single",
       options: [{ value: "1", label: t("teach.media.unusedOnly") }],
     },

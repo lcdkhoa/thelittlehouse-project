@@ -200,11 +200,9 @@ describe("MediaManager — unused-only filter", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
-    // Group label and chip share the same i18n string — pick the chip inside the popover.
-    const chips = screen.getAllByRole("button", {
-      name: /show unused only|chỉ hiện tệp chưa dùng/i,
-    });
-    await user.click(chips[chips.length - 1]!);
+    // Nhãn nhóm ("Usage") khác nhãn chip, nên chip là duy nhất — không phải mò
+    // theo vị trí trong DOM như trước.
+    await user.click(screen.getByRole("button", { name: /^show unused only$/i }));
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("unusedOnly=1"))).toBe(true),

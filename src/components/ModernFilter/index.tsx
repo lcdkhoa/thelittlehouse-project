@@ -109,7 +109,11 @@ export default function ModernFilter({
             sx: {
               mt: 1,
               p: 2.5,
-              borderRadius: 1,
+              // KHÔNG set `borderRadius` ở đây: `sx.borderRadius` là HỆ SỐ NHÂN
+              // của `theme.shape.borderRadius` (= radius.md, 18px), nên giá trị 1
+              // trùng khít với `MuiPaper.styleOverrides.rounded` mà theme đã áp —
+              // một override không làm gì. (Giá trị 3 trước đây = 54px, méo như
+              // viên thuốc; đó là lý do dòng này từng tồn tại.)
               // KHÔNG dùng 100vw: Popover kẹp vị trí theo `marginThreshold` (16px)
               // bằng một chuỗi if/else-if, nên khi paper rộng đúng bằng viewport
               // nó bị đẩy sang `left: -16px` rồi không kẹp lại — mất 16px bên
