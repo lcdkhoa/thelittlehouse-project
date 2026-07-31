@@ -6,20 +6,19 @@ import type { ReactNode } from "react";
 import { SparkleIcon } from "@/components/icons";
 
 export type ChipTone =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "error"
-  | "info"
-  | "son"
-  | "ultra"
-  | "brand";
+  "neutral" | "success" | "warning" | "error" | "info" | "son" | "ultra" | "brand";
 
 export interface ModernChipProps extends Omit<ChipProps, "color" | "icon" | "variant"> {
   /** Semantic tone. Defaults to "neutral". `ultra` = straw + sparkle. */
   tone?: ChipTone;
   /** Optional leading icon (overrides the tone default). */
   icon?: ReactNode;
+  /**
+   * Trạng thái bật/tắt cho chip dùng làm bộ lọc (ModernFilter). Khi truyền, chip
+   * nhận `aria-pressed` để trình đọc màn hình hiểu đây là nút hai trạng thái.
+   * Bỏ trống ⇒ chip hiển thị bình thường, không có ngữ nghĩa bật/tắt.
+   */
+  selected?: boolean;
 }
 
 /**
@@ -67,14 +66,36 @@ const toneSx: Record<ChipTone, SxProps<Theme>> = {
   },
 };
 
-export default function ModernChip({ tone = "neutral", icon, sx, ...props }: ModernChipProps) {
+const selectedSx: SxProps<Theme> = (theme) => {
+  const p = (theme.vars || theme).palette;
+  return {
+    backgroundColor: `rgba(${p.primary.mainChannel} / 0.09)`,
+    color: p.primary.main,
+    border: `1px solid ${p.primary.main}`,
+    fontWeight: 700,
+    "&:hover": { backgroundColor: `rgba(${p.primary.mainChannel} / 0.16)` },
+  };
+};
+
+export default function ModernChip({
+  tone = "neutral",
+  icon,
+  selected,
+  sx,
+  ...props
+}: ModernChipProps) {
   const resolvedIcon = icon ?? (tone === "ultra" ? <SparkleIcon size={15} /> : undefined);
   return (
     <Chip
       size="small"
       data-tone={tone}
       icon={resolvedIcon as ChipProps["icon"]}
-      sx={[toneSx[tone], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      aria-pressed={selected !== undefined ? selected : undefined}
+      sx={[
+        toneSx[tone],
+        ...(selected ? [selectedSx] : []),
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
       {...props}
     />
   );
