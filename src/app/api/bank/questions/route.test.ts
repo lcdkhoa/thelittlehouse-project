@@ -71,6 +71,70 @@ describe("GET /api/bank/questions", () => {
     );
   });
 
+  it("type CSV → { in: [...] }", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq(undefined, "?type=MULTIPLE_CHOICE,FILL_BLANK"));
+
+    expect(prismaMock.bankQuestion.findMany.mock.calls[0][0].where.type).toEqual({
+      in: ["MULTIPLE_CHOICE", "FILL_BLANK"],
+    });
+  });
+
+  it("nhiều thẻ → hasSome (khớp BẤT KỲ thẻ nào), không phải hasEvery", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq(undefined, "?tag=aptis,writing"));
+
+    expect(prismaMock.bankQuestion.findMany.mock.calls[0][0].where.tags).toEqual({
+      hasSome: ["aptis", "writing"],
+    });
+  });
+
+  it("thẻ rỗng không sinh { hasSome: [] }", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq(undefined, "?tag="));
+
+    expect("tags" in prismaMock.bankQuestion.findMany.mock.calls[0][0].where).toBe(false);
+  });
+
+  it("facet thẻ tính trên TOÀN BỘ bank của chủ sở hữu, không co theo filter", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ tags: ["aptis", "writing"] }, { tags: ["writing", "math"] }]);
+
+    const res = await GET(makeReq(undefined, "?tag=aptis"));
+    const body = await res.json();
+
+    const facetCall = prismaMock.bankQuestion.findMany.mock.calls.find(
+      (c) => c[0]?.select?.tags !== undefined,
+    );
+    expect(facetCall?.[0]?.where?.tags).toBeUndefined();
+    expect(facetCall?.[0]?.where?.ownerId).toBe("u1");
+    expect(body.data.facets.tags).toEqual(["aptis", "math", "writing"]);
+  });
+
+  it("bank là của riêng người tạo — người khác không thấy", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t2", role: "teacher" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq());
+
+    for (const call of prismaMock.bankQuestion.findMany.mock.calls) {
+      expect(call[0].where.ownerId).toBe("t2");
+    }
+  });
+
   it("maps a 401 from requireAuth", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await GET(makeReq());

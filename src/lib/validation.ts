@@ -1003,8 +1003,8 @@ export const bankQuestionUpdateSchema = z
 // Bank listing: search + tag/type filter + server pagination (D-120).
 export const bankListQuerySchema = z.object({
   q: z.string().trim().optional(),
-  tag: z.string().trim().optional(),
-  type: z.enum(QUESTION_TYPES).optional(),
+  tag: csvString(),
+  type: csvEnum(QUESTION_TYPES),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

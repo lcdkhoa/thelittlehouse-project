@@ -18,6 +18,7 @@ export const dynamic = "force-dynamic";
 // ─── GET /api/bank/questions ──────────────────────────────────────────────────
 // The caller's own question bank, filtered (q/tag/type) + paginated. A bank is
 // personal to its owner, so this is always scoped to the requesting user.
+// Facet tags are computed on owner scope BEFORE user filters (§5.11).
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
@@ -25,13 +26,15 @@ export async function GET(req: NextRequest) {
       Object.fromEntries(req.nextUrl.searchParams),
     );
 
+    const scope: Prisma.BankQuestionWhereInput = { ownerId: user.id };
     const where: Prisma.BankQuestionWhereInput = {
-      ownerId: user.id,
-      ...(type ? { type } : {}),
-      ...(tag ? { tags: { has: tag } } : {}),
+      ...scope,
+      // `.length` required — `{ in: [] }` / `{ hasSome: [] }` match 0 rows.
+      ...(type?.length ? { type: { in: type } } : {}),
+      ...(tag?.length ? { tags: { hasSome: tag } } : {}),
       ...(q ? { prompt: { contains: q, mode: "insensitive" } } : {}),
     };
-    const [total, items] = await Promise.all([
+    const [total, items, tagRows] = await Promise.all([
       prisma.bankQuestion.count({ where }),
       prisma.bankQuestion.findMany({
         where,
@@ -40,8 +43,10 @@ export async function GET(req: NextRequest) {
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
+      prisma.bankQuestion.findMany({ where: scope, select: { tags: true } }),
     ]);
-    return jsonOk({ items, total, page, pageSize });
+    const allTags = [...new Set(tagRows.flatMap((r) => r.tags))].sort();
+    return jsonOk({ items, total, page, pageSize, facets: { tags: allTags } });
   } catch (error) {
     return handleApiError(error, "GET /api/bank/questions");
   }
