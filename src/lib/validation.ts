@@ -10,7 +10,7 @@ import { TRANSCRIPT_MAX_LEN, TRANSCRIPT_REVEALS } from "@/lib/audio-transcript";
 import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
-import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
+import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audit-actions";
 
 /**
  * Input validation schemas (zod) for the content CRUD API.
@@ -1424,7 +1424,6 @@ export const vietqrWebhookSchema = z.object({
 });
 
 // ─── Admin orders listing (server-side filter + pagination) ────────────────────
-const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
 
 /**
  * Đọc một query param dạng CSV thành mảng — dùng cho filter multi-select.
@@ -1481,7 +1480,8 @@ export const adminOrdersQuerySchema = z.object({
 export const adminAuditLogsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
-  action: z.preprocess(emptyToUndef, z.enum(ADMIN_AUDIT_ACTIONS).optional()),
+  action: csvEnum(ADMIN_AUDIT_ACTIONS),
+  resource: csvEnum(ADMIN_AUDIT_RESOURCES),
   actor: z.string().trim().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
