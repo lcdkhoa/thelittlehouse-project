@@ -245,16 +245,56 @@ describe("BankManager filters + pagination (extra)", () => {
     expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
-  it("re-fetches with a type filter param when the type select changes", async () => {
+  it("re-fetches with a type filter param when ModernFilter Apply runs", async () => {
     const fm = fetch as unknown as ReturnType<typeof vi.fn>;
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
-    fireEvent.mouseDown(screen.getByLabelText("Question type"));
-    const opt = document.body.querySelector('li[data-value="TRUE_FALSE"]') as HTMLElement;
-    fireEvent.click(opt);
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /true\s*\/\s*false/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("type=TRUE_FALSE"))).toBe(true),
     );
+  });
+
+  it("resets to page 1 when filters are applied", async () => {
+    const fm = vi.fn(async (input: string) => {
+      if (String(input).includes("/api/bank/questions") && !String(input).includes("import")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              items: [sampleQuestion],
+              total: 50,
+              facets: { tags: ["aptis"] },
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+    vi.stubGlobal("fetch", fm);
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: /go to page 2/i }));
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
+    );
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /true\s*\/\s*false/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() => {
+      const after = fm.mock.calls
+        .map((c) => String(c[0]))
+        .filter((u) => u.includes("type=TRUE_FALSE"));
+      expect(after.length).toBeGreaterThan(0);
+      expect(after.every((u) => u.includes("page=1"))).toBe(true);
+    });
   });
 });
 
@@ -264,7 +304,10 @@ describe("BankManager import + editing (extra)", () => {
       if (String(input).includes("import-docx")) {
         return { ok: true, json: async () => ({ success: true, data: { count: 3 } }) };
       }
-      return { ok: true, json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }) };
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }),
+      };
     });
     vi.stubGlobal("fetch", fm);
     const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
@@ -284,7 +327,10 @@ describe("BankManager import + editing (extra)", () => {
       if (String(input).includes("import-docx")) {
         return { ok: false, json: async () => ({ success: false, error: "bad file" }) };
       }
-      return { ok: true, json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }) };
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }),
+      };
     });
     vi.stubGlobal("fetch", fm);
     const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
@@ -340,8 +386,6 @@ describe("BankManager import + editing (extra)", () => {
     const opt = document.body.querySelector('li[data-value="FILL_BLANK"]') as HTMLElement;
     fireEvent.click(opt);
     // choice option editor is gone; the info note is shown instead
-    await waitFor(() =>
-      expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0),
-    );
+    await waitFor(() => expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0));
   });
 });

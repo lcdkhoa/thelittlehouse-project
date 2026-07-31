@@ -2133,6 +2133,7 @@ export const en: Messages = {
       newQuestion: "New question",
       search: "Search question text…",
       filterType: "Question type",
+      filterTag: "Tags",
       allTypes: "All types",
       empty: "Your bank has no questions yet.",
       listTitle: "Questions",
