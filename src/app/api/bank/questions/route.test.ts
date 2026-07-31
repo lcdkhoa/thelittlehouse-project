@@ -95,6 +95,45 @@ describe("GET /api/bank/questions", () => {
     });
   });
 
+  it("nhận cả key lặp lại, không chỉ CSV — đối xứng với /api/media/assets", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq(undefined, "?tag=aptis&tag=writing&type=TRUE_FALSE&type=FILL_BLANK"));
+
+    const where = prismaMock.bankQuestion.findMany.mock.calls[0][0].where;
+    expect(where.tags).toEqual({ hasSome: ["aptis", "writing"] });
+    expect(where.type).toEqual({ in: ["TRUE_FALSE", "FILL_BLANK"] });
+  });
+
+  // Chốt hành vi CŨ không đổi: `Object.fromEntries(searchParams)` lấy giá trị CUỐI
+  // (khác `searchParams.get()` — lấy giá trị ĐẦU). Gộp thành "1,2" thì `z.coerce`
+  // ra NaN ⇒ 400 cho một URL vốn vẫn hiện được danh sách.
+  it("page lặp lại KHÔNG bị gộp thành '1,2', và vẫn lấy giá trị CUỐI như trước", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    const res = await GET(makeReq(undefined, "?page=1&page=2"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.page).toBe(2);
+  });
+
+  it("trộn CSV và key lặp trong cùng một URL", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+
+    await GET(makeReq(undefined, "?tag=a,b&tag=c"));
+
+    expect(prismaMock.bankQuestion.findMany.mock.calls[0][0].where.tags).toEqual({
+      hasSome: ["a", "b", "c"],
+    });
+  });
+
   it("thẻ rỗng không sinh { hasSome: [] }", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
     prismaMock.bankQuestion.count.mockResolvedValue(0);

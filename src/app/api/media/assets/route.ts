@@ -16,6 +16,18 @@ const csv = (values: string[]) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+/**
+ * Mốc ngày từ query param, theo quyết định spec §6.2: giá trị lạ bị **bỏ qua**,
+ * không throw. `new Date("nonsense")` là Invalid Date, và Prisma ném
+ * `PrismaClientValidationError` cho nó ⇒ `handleApiError` trả 500 generic. Một
+ * link cũ hoặc URL gõ tay không được làm sập cả danh sách.
+ */
+const dateParam = (raw: string | null): Date | undefined => {
+  if (!raw) return undefined;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
 // GET /api/media/assets — the multimedia manager's list. Teachers see only their
 // own assets; admin sees everything (D-196). Usage is computed live (spec §3/§6).
 // Facet courses are computed on auth scope BEFORE user filters (§5.11) so picking
@@ -31,8 +43,8 @@ export async function GET(req: NextRequest) {
     const q = sp.get("q")?.trim();
     const status = sp.get("status");
     const unusedOnly = sp.get("unusedOnly") === "1";
-    const from = sp.get("from");
-    const to = sp.get("to");
+    const from = dateParam(sp.get("from"));
+    const to = dateParam(sp.get("to"));
     const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
 
     // Auth scope — used for BOTH the main query and the course facet.
@@ -46,8 +58,8 @@ export async function GET(req: NextRequest) {
     if (status) where.status = status;
     if (from || to) {
       where.createdAt = {
-        ...(from ? { gte: new Date(from) } : {}),
-        ...(to ? { lte: new Date(to) } : {}),
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
       };
     }
     if (q) {
