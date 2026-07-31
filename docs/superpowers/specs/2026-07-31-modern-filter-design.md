@@ -1,7 +1,7 @@
 # ModernFilter — bộ lọc dùng chung dạng popup
 
 **Ngày:** 2026-07-31
-**Trạng thái:** Thiết kế đã được owner duyệt, chưa thực thi
+**Trạng thái:** Pha 1 **code xong** trên `feat/modern-filter` (D-300) — **đợi owner rà tay** 3 trang admin rồi mới mở pha 2. Pha 2–3 chưa thi hành.
 **Owner quyết định:** multi-select (chấp nhận sửa backend) · có nút Apply + Reset · loại `/courses` khỏi scope · mở rộng `ModernChip` thêm prop `selected`
 
 ---

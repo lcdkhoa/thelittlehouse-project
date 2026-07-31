@@ -2,6 +2,8 @@
 
 > **For agentic workers:** Thi hành tuần tự theo task. Mỗi step là một hành động 2-5 phút. Checkbox `- [ ]` để theo dõi. **Không nhảy cóc task, không gộp task.**
 
+> **Trạng thái phiên (2026-07-31):** Pha 1 (Task 1–11) **đã thi hành + commit** trên `feat/modern-filter`. Checkpoint 1 xanh (lint/build + 579 file / 6088 test). **DỪNG — đợi owner duyệt rà tay** trước Task 12. Decision Log: D-300.
+
 **Goal:** Thay toàn bộ toolbar filter dạng hàng dropdown bằng một component popup dùng chung `ModernFilter`, hỗ trợ multi-select, áp dụng cho 10 bề mặt có tìm kiếm.
 
 **Architecture:** `ModernFilter` là component **controlled thuần UI** — nhận `value` (giá trị đã áp dụng) và `onApply`, không fetch, không đụng URL, không biết Prisma. Nơi dùng tự dịch `FilterValues` thành query param (admin/teach) hoặc predicate client-side (roster). Ba module logic thuần (`date-range`, `filter-params`, `csvEnum`/`csvString`) tách khỏi JSX để test được.
