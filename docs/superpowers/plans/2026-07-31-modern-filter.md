@@ -2,7 +2,9 @@
 
 > **For agentic workers:** Thi hành tuần tự theo task. Mỗi step là một hành động 2-5 phút. Checkbox `- [ ]` để theo dõi. **Không nhảy cóc task, không gộp task.**
 
-> **Trạng thái phiên (2026-07-31):** Pha 1 (Task 1–11) **đã thi hành + commit** trên `feat/modern-filter`. Checkpoint 1 xanh (lint/build + 579 file / 6088 test). **DỪNG — đợi owner duyệt rà tay** trước Task 12. Decision Log: D-300.
+> **Trạng thái phiên (2026-07-31):** Pha 1 (Task 1–11) **đã thi hành + commit** trên `feat/modern-filter`. Checkpoint 1 xanh (lint/build + 579 file / 6088 test). Decision Log: D-300.
+>
+> **Đã qua rà QA (D-301):** vá 4 lỗi — nhóm ngày `["custom","",""]` bị đếm là đang lọc (badge nói dối + nhảy về trang 1 vô ích); Popover `width: 100vw` bị đẩy `left:-16px` trên mobile; lọc `tier=free` mù `NULL`; `?filter=overSeats,x` làm chip và server lệch nhau. Kèm **một lỗ hạ tầng test**: `src/app/admin/users/build-where.test.ts` không khớp project vitest nào nên **chưa từng chạy** (đã thêm `src/app/**/*.test.ts` vào project `unit`), và bổ sung `page.test.tsx` cho `/admin/orders` + `/admin/audits` — gồm test reset-về-trang-1 mà §6.7 của spec đã hứa. **Owner đã rà tay 3 trang và DUYỆT Checkpoint 1 (2026-07-31)** ⇒ **pha 2 (Task 12–17) được phép bắt đầu.**
 
 **Goal:** Thay toàn bộ toolbar filter dạng hàng dropdown bằng một component popup dùng chung `ModernFilter`, hỗ trợ multi-select, áp dụng cho 10 bề mặt có tìm kiếm.
 

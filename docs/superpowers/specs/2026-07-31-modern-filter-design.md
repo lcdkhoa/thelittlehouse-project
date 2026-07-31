@@ -1,7 +1,8 @@
 # ModernFilter — bộ lọc dùng chung dạng popup
 
 **Ngày:** 2026-07-31
-**Trạng thái:** Pha 1 **code xong** trên `feat/modern-filter` (D-300) — **đợi owner rà tay** 3 trang admin rồi mới mở pha 2. Pha 2–3 chưa thi hành.
+**Trạng thái:** Pha 1 **XONG** trên `feat/modern-filter` (D-300, vá lỗi QA ở D-301) — **owner đã rà tay 3 trang admin và duyệt Checkpoint 1 (2026-07-31)**. Pha 2 (Task 12–17) được phép bắt đầu; pha 3 chưa.
+**Sửa so với spec sau khi QA (D-301):** §6.6 chặt hơn — badge đếm theo `isGroupActive`, nên nhóm `dateRange` dạng `["custom","",""]` (bấm Tuỳ chỉnh mà chưa chọn ngày) **không** tính là đang lọc; §6.8 dùng `calc(100vw - 32px)` chứ **không** phải `100vw` (MUI kẹp vị trí bằng `if/else-if` nên paper rộng đúng viewport bị đẩy ra ngoài rồi không kẹp lại).
 **Owner quyết định:** multi-select (chấp nhận sửa backend) · có nút Apply + Reset · loại `/courses` khỏi scope · mở rộng `ModernChip` thêm prop `selected`
 
 ---
