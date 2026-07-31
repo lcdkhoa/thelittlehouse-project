@@ -250,12 +250,18 @@ Hiện chỉ có ô search, **chưa filter nào**. Thêm bốn nhóm:
 
 | Nhóm       | Kiểu                      | Cột                                                                                    |
 | ---------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| Hiển thị   | multiselect               | `Course.visibility` — `DRAFT` / `PRIVATE` / `PUBLIC`                                   |
+| Hiển thị   | multiselect               | `Course.visibility` — **`PRIVATE` / `PUBLIC` (KHÔNG có `DRAFT`)** — xem ghi chú dưới   |
 | Cấp độ     | multiselect               | `Course.level` — `TIEU_HOC` / `THCS` / `THPT` / `DAI_HOC` / `NGUOI_DI_LAM` / `MOI_CAP` |
 | Chủ đề     | multiselect, `searchable` | `Course.categoryId` (có index)                                                         |
 | Chủ sở hữu | multiselect, `searchable` | `Course.ownerId` (có index) — **chỉ trang admin**                                      |
 
 Options của Chủ đề / Chủ sở hữu do server component nạp (`prisma.category.findMany` và `prisma.user.findMany({ where: { role: { in: ["teacher","admin"] } } })`) rồi truyền xuống toolbar dưới dạng `FilterOption[]`.
+
+> **🔴 Sửa spec 2026-07-31 (phát hiện khi bắt đầu Task 12).** Bản spec đầu liệt kê `DRAFT` trong nhóm Hiển thị — **sai, mâu thuẫn với D-42**. `/admin/courses` cố ý **chỉ quản lý khoá không phải nháp**: `page.tsx:35-36` ràng buộc cứng `visibility: { in: ["PUBLIC","PRIVATE"] }` với comment _"Drafts are intentionally excluded (see the requirement)"_, và D-42 ghi rõ đây là yêu cầu của chủ dự án ("all non-draft courses").
+>
+> **Quyết định:** giữ ràng buộc cứng, nhóm Hiển thị **chỉ có `PRIVATE` / `PUBLIC`**. Không chọn phương án "mặc định ẩn nháp nhưng chọn chip DRAFT thì hiện" vì nó phá bất biến §6.1 — chọn cả 3 chip sẽ cho kết quả khác với không chọn chip nào, tức ý nghĩa tập dữ liệu đổi tuỳ người dùng có chạm bộ lọc hay chưa. Việc admin có nên thấy nháp hay không là **quyết định sản phẩm riêng**, không gộp vào epic refactor bộ lọc.
+>
+> **Kèm theo:** `CoursesTable.tsx:43-47` map mọi giá trị khác `PUBLIC` thành nhãn "Riêng tư" trong khi `Row.visibility` đã khai cả `"DRAFT"` — mìn chờ nổ nếu sau này bỏ ràng buộc. Sửa cho đủ 3 nhãn (`teach.visibility.draft` đã có ở cả vi/en).
 
 ### 5.5 `/teach` — Pha 2
 
