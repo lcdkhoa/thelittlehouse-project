@@ -460,6 +460,14 @@ export const en: Messages = {
     searchInGroup: "Search in group…",
     noOption: "No matching option",
     activeCount: "{count} filters active",
+    datePresets: {
+      all: "All time",
+      today: "Today",
+      yesterday: "Yesterday",
+      "7days": "Last 7 days",
+      "30days": "Last 30 days",
+      custom: "Custom",
+    },
   },
   admin: {
     title: "Admin",

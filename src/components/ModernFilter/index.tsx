@@ -1,0 +1,145 @@
+"use client";
+
+import { Badge, Divider, Popover, Stack } from "@mui/material";
+import { useEffect, useState, type MouseEvent } from "react";
+import ModernButton from "@/components/ModernButton";
+import { FilterIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { countActiveFilters, type FilterValues } from "@/lib/filter-params";
+import FilterChipGroup from "./FilterChipGroup";
+import FilterDateGroup from "./FilterDateGroup";
+import type { FilterGroup } from "./types";
+
+export type { FilterGroup, FilterOption, FilterValues } from "./types";
+
+/**
+ * Bộ lọc dùng chung dạng popup. CONTROLLED HOÀN TOÀN — nó không fetch, không
+ * đụng URL, không biết Prisma. Nơi gọi tự dịch `FilterValues` thành query param
+ * (trang admin/teach) hoặc thành predicate lọc trên client (bảng roster).
+ *
+ * Vì sao controlled: ba nhóm bề mặt dùng ba cơ chế lưu trạng thái khác nhau
+ * (URL param + server render / client state + fetch / mảng đã tải sẵn). Một
+ * component tự ôm persistence sẽ vỡ ít nhất hai trong ba.
+ *
+ * Trạng thái trong popup là `draft`; chỉ Apply mới đẩy ra ngoài. Badge đếm theo
+ * `value` (đã áp dụng) chứ KHÔNG theo `draft` — nếu đếm draft thì người dùng
+ * chọn vài chip rồi đóng popup sẽ thấy badge nói dối.
+ */
+export default function ModernFilter({
+  config,
+  value,
+  onApply,
+  label,
+}: {
+  config: FilterGroup[];
+  value: FilterValues;
+  onApply: (next: FilterValues) => void;
+  label?: string;
+}) {
+  const { t } = useTranslation();
+  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
+  const [draft, setDraft] = useState<FilterValues>(value);
+
+  // Popup đóng ⇒ vứt draft, lấy lại giá trị đang áp dụng. Nếu không, lần mở sau
+  // sẽ hiện lại những lựa chọn mà người dùng đã cố ý bỏ dở.
+  useEffect(() => {
+    if (!anchorEl) setDraft(value);
+  }, [anchorEl, value]);
+
+  const activeCount = countActiveFilters(value);
+
+  const setGroup = (name: string, next: string[]) => {
+    setDraft((prev) => {
+      const copy = { ...prev };
+      // Mảng rỗng ⇒ XOÁ khoá. Không bao giờ để lọt `[]` xuống tầng dưới:
+      // Prisma dịch `{ in: [] }` thành khớp 0 dòng, tức bảng trắng trơn.
+      if (next.length === 0) delete copy[name];
+      else copy[name] = next;
+      return copy;
+    });
+  };
+
+  const close = () => setAnchorEl(null);
+
+  const apply = () => {
+    onApply(draft);
+    close();
+  };
+
+  const reset = () => {
+    // Reset áp dụng LUÔN. Nếu chỉ xoá draft, người dùng bấm Xoá rồi đóng popup
+    // sẽ tưởng đã xoá filter trong khi danh sách không đổi.
+    onApply({});
+    close();
+  };
+
+  return (
+    <>
+      <ModernButton
+        buttonVariant="ghost"
+        aria-label={label ?? t("filter.button")}
+        onClick={(e: MouseEvent<HTMLButtonElement>) => setAnchorEl(e.currentTarget)}
+        startIcon={
+          activeCount > 0 ? (
+            <Badge badgeContent={activeCount} color="primary">
+              <FilterIcon size={18} />
+            </Badge>
+          ) : (
+            <FilterIcon size={18} />
+          )
+        }
+        sx={{ flexShrink: 0 }}
+      >
+        {label ?? t("filter.button")}
+      </ModernButton>
+
+      <Popover
+        open={Boolean(anchorEl)}
+        anchorEl={anchorEl}
+        onClose={close}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1,
+              p: 2.5,
+              borderRadius: 3,
+              width: { xs: "100vw", sm: 420 },
+              maxWidth: "100vw",
+            },
+          },
+        }}
+      >
+        {config.map((group) =>
+          group.type === "dateRange" ? (
+            <FilterDateGroup
+              key={group.name}
+              group={group}
+              value={draft[group.name] ?? []}
+              onChange={(next) => setGroup(group.name, next)}
+            />
+          ) : (
+            <FilterChipGroup
+              key={group.name}
+              group={group}
+              value={draft[group.name] ?? []}
+              onChange={(next) => setGroup(group.name, next)}
+            />
+          ),
+        )}
+
+        <Divider sx={{ my: 1.5 }} />
+
+        <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+          <ModernButton buttonVariant="ghost" onClick={reset} disabled={activeCount === 0}>
+            {t("filter.reset")}
+          </ModernButton>
+          <ModernButton buttonVariant="primary" onClick={apply}>
+            {t("filter.apply")}
+          </ModernButton>
+        </Stack>
+      </Popover>
+    </>
+  );
+}

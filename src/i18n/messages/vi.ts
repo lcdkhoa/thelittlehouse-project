@@ -453,6 +453,14 @@ export const vi = {
     searchInGroup: "Tìm trong nhóm…",
     noOption: "Không có lựa chọn nào khớp",
     activeCount: "{count} bộ lọc đang bật",
+    datePresets: {
+      all: "Tất cả",
+      today: "Hôm nay",
+      yesterday: "Hôm qua",
+      "7days": "7 ngày qua",
+      "30days": "30 ngày qua",
+      custom: "Tuỳ chỉnh",
+    },
   },
   admin: {
     title: "Quản trị",
