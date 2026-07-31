@@ -32,9 +32,15 @@ describe("CoursesTable", () => {
     expect(screen.getByText("teach.visibility.public")).toBeInTheDocument();
   });
 
-  it("labels non-public courses as private", () => {
-    renderT([row({ id: "c2", visibility: "DRAFT", title: "Draft one" })]);
+  it("labels PRIVATE courses as private", () => {
+    renderT([row({ id: "c2", visibility: "PRIVATE", title: "Private one" })]);
     expect(screen.getByText("teach.visibility.private")).toBeInTheDocument();
+  });
+
+  it("labels DRAFT courses as draft (not private)", () => {
+    renderT([row({ id: "c3", visibility: "DRAFT", title: "Draft one" })]);
+    expect(screen.getByText("teach.visibility.draft")).toBeInTheDocument();
+    expect(screen.queryByText("teach.visibility.private")).not.toBeInTheDocument();
   });
 
   it("links each action to the open/progress/edit routes", () => {

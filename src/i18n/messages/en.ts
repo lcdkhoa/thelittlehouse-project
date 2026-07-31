@@ -632,6 +632,10 @@ export const en: Messages = {
       progress: "Progress",
       empty: "No courses.",
       searchPlaceholder: "Search courses...",
+      visibilityFilter: "Visibility",
+      levelFilter: "Level",
+      categoryFilter: "Category",
+      ownerFilter: "Owner",
     },
     progress: {
       eyebrow: "Learning progress",

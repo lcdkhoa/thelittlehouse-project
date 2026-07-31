@@ -625,6 +625,10 @@ export const vi = {
       progress: "Tiến độ học tập của học sinh",
       empty: "Không có khóa học nào.",
       searchPlaceholder: "Tìm kiếm khóa học...",
+      visibilityFilter: "Hiển thị",
+      levelFilter: "Cấp độ",
+      categoryFilter: "Chủ đề",
+      ownerFilter: "Chủ sở hữu",
     },
     progress: {
       eyebrow: "Tiến độ học tập",
