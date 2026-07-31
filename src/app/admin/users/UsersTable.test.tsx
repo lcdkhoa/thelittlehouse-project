@@ -16,6 +16,7 @@ function user(over: Partial<React.ComponentProps<typeof UsersTable>["users"][num
     role: "student",
     banned: false,
     createdAt: "2026-07-01T09:30:00.000Z",
+    tier: "free",
     ...over,
   };
 }
@@ -96,6 +97,26 @@ describe("UsersTable — status", () => {
     renderTable({ users: [user({ banned: true })] });
 
     expect(within(rowFor("Khoa")).getByText("Banned")).toBeInTheDocument();
+  });
+});
+
+describe("UsersTable — plan (tier)", () => {
+  it.each([
+    ["free", "Basic"],
+    ["premium", "Premium"],
+    ["ultra", "Ultra"],
+  ] as const)("labels tier %s as %s", (tier, label) => {
+    renderTable({ users: [user({ tier })] });
+
+    expect(within(rowFor("Khoa")).getByText(label)).toBeInTheDocument();
+  });
+
+  it("falls back to Basic when tier is missing from the row shape used by older callers", () => {
+    // Intentionally omit tier — after implementation, page always sends tier;
+    // table must still render Basic if an empty string slips through.
+    renderTable({ users: [user({ tier: "" })] });
+
+    expect(within(rowFor("Khoa")).getByText("Basic")).toBeInTheDocument();
   });
 });
 

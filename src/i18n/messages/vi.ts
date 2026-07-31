@@ -591,6 +591,7 @@ export const vi = {
       colRole: "Vai trò",
       colStatus: "Trạng thái",
       colCreatedAt: "Ngày đăng ký",
+      colTier: "Gói đăng kí",
       empty: "Không tìm thấy người dùng.",
       prev: "Trước",
       next: "Tiếp",

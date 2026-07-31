@@ -15,12 +15,24 @@ interface Row {
   role: string | null;
   banned: boolean;
   createdAt: string;
+  tier: string;
 }
 
 function roleTone(role: string | null): ChipTone {
   if (role === "admin") return "son";
   if (role === "teacher") return "brand";
   return "neutral";
+}
+
+function tierTone(tier: string): ChipTone {
+  if (tier === "ultra") return "son";
+  if (tier === "premium") return "brand";
+  return "neutral";
+}
+
+function normalizeTier(tier: string | null | undefined): "free" | "premium" | "ultra" {
+  if (tier === "premium" || tier === "ultra") return tier;
+  return "free";
 }
 
 /**
@@ -80,6 +92,14 @@ export default function UsersTable({
           {formatDate(row.createdAt, locale, { withTime: true })}
         </Typography>
       ),
+    },
+    {
+      key: "tier",
+      title: t("admin.users.colTier"),
+      renderFn: (row) => {
+        const tier = normalizeTier(row.tier);
+        return <ModernChip tone={tierTone(tier)} label={t(`admin.tiers.${tier}`)} />;
+      },
     },
     {
       key: "banned",

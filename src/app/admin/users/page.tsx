@@ -68,7 +68,15 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      select: { id: true, name: true, email: true, role: true, banned: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        banned: true,
+        createdAt: true,
+        tier: true,
+      },
     }),
     prisma.user.count({ where }),
   ]);
@@ -95,6 +103,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
             ...u,
             banned: Boolean(u.banned),
             createdAt: u.createdAt.toISOString(),
+            tier: u.tier ?? "free",
           }))}
           page={page}
           total={total}
