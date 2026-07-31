@@ -1425,6 +1425,47 @@ export const vietqrWebhookSchema = z.object({
 
 // ─── Admin orders listing (server-side filter + pagination) ────────────────────
 const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
+
+/**
+ * Đọc một query param dạng CSV thành mảng — dùng cho filter multi-select.
+ *
+ * Hai quyết định cố ý:
+ *  1. Giá trị không thuộc enum bị **lọc bỏ**, KHÔNG throw. Một bookmark cũ hay
+ *     một link người khác gửi phải hiện được danh sách, không phải ăn 400.
+ *  2. Không còn giá trị hợp lệ nào ⇒ `undefined`, KHÔNG phải `[]`. Prisma dịch
+ *     `{ in: [] }` thành khớp 0 dòng, nên mảng rỗng sẽ làm bảng trắng trơn.
+ */
+export function csvEnum<T extends string>(values: readonly [T, ...T[]]) {
+  const allowed = new Set<string>(values);
+  return z.preprocess(
+    (v) => {
+      if (typeof v !== "string") return undefined;
+      const picked = v
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => allowed.has(s));
+      return picked.length > 0 ? picked : undefined;
+    },
+    z.array(z.enum(values)).optional(),
+  );
+}
+
+/**
+ * Như `csvEnum` nhưng cho tập giá trị không liệt kê được trước (id khoá học,
+ * id chủ đề, thẻ do giáo viên tự đặt). Chỉ bỏ phần tử rỗng — không có enum để
+ * đối chiếu. An toàn với Prisma vì `{ in: [...] }` là truy vấn tham số hoá.
+ */
+export function csvString() {
+  return z.preprocess((v) => {
+    if (typeof v !== "string") return undefined;
+    const picked = v
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return picked.length > 0 ? picked : undefined;
+  }, z.array(z.string()).optional());
+}
+
 export const adminOrdersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
