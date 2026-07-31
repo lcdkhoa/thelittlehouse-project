@@ -1393,6 +1393,8 @@ export const en: Messages = {
         "Audio files only. Every question and lesson using this file shares this transcript unless it overrides it.",
       search: "Search by name",
       filterKind: "Type",
+      filterCourse: "Course",
+      filterCreated: "Upload date",
       allKinds: "All",
       kindVideo: "Video",
       kindAudio: "Audio",

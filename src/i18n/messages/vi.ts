@@ -1381,6 +1381,8 @@ export const vi = {
         "Chỉ dùng cho file âm thanh. Mọi câu hỏi và bài học dùng file này đều thấy chung transcript, trừ khi được ghi đè riêng.",
       search: "Tìm theo tên",
       filterKind: "Loại",
+      filterCourse: "Khóa học",
+      filterCreated: "Ngày tải lên",
       allKinds: "Tất cả",
       kindVideo: "Video",
       kindAudio: "Âm thanh",
