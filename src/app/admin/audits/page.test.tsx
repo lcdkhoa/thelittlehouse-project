@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders, screen, userEvent } from "../../../../test/render";
+import AdminAuditsPage from "./page";
+
+/**
+ * Như `/admin/orders`: filter nằm trong client state, nên thứ quan sát được là
+ * **URL gọi API** và **link phân trang** (phải mang theo filter, trừ nhóm ngày đã
+ * được dịch thành from/to).
+ */
+
+const replace = vi.fn();
+let currentParams = new URLSearchParams();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => currentParams,
+  usePathname: () => "/admin/audits",
+}));
+
+function setUrl(query: string) {
+  currentParams = new URLSearchParams(query);
+  window.history.replaceState({}, "", query ? `/admin/audits?${query}` : "/admin/audits");
+}
+
+function lastFetchUrl(): string {
+  const calls = vi.mocked(globalThis.fetch).mock.calls;
+  return String(calls[calls.length - 1][0]);
+}
+
+const openFilter = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+
+const apply = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole("button", { name: "Áp dụng" }));
+
+function stubFetch(total = 0) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          total,
+          logs:
+            total > 0
+              ? [
+                  {
+                    id: "l1",
+                    actorEmail: "admin@x.vn",
+                    resource: "user",
+                    action: "user.ban",
+                    targetId: "u1",
+                    targetLabel: "Ai đó",
+                    detail: null,
+                    createdAt: "2026-07-30T10:00:00.000Z",
+                  },
+                ]
+              : [],
+        },
+      }),
+    }),
+  );
+}
+
+beforeEach(() => {
+  setUrl("");
+  stubFetch();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("/admin/audits — filter → query param", () => {
+  // Cột `resource` có index từ D-156 nhưng trước epic này UI không lọc được.
+  it("lọc theo nhiều đối tượng dưới dạng CSV", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await user.click(screen.getByRole("button", { name: "Đơn hàng" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("resource=user%2Corder");
+  });
+
+  // Nhóm "Hành động" có hàng chục giá trị nên bật `searchable`; ô tìm chỉ thu hẹp
+  // danh sách hiển thị, chọn xong vẫn phải ra đúng giá trị máy đọc được.
+  it("ô tìm trong nhóm Hành động thu hẹp danh sách rồi chọn được", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.type(screen.getByPlaceholderText("Tìm trong nhóm…"), "Khóa người dùng");
+
+    expect(screen.queryByRole("button", { name: "Tạo gói" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Khóa người dùng" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("action=user.ban");
+  });
+
+  it("dịch preset ngày thành from/to, không gửi khoá 'created'", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await apply(user);
+
+    const url = lastFetchUrl();
+    expect(url).not.toContain("created=");
+    expect(url).toContain("from=");
+    expect(url).toContain("to=");
+  });
+
+  it("'Tuỳ chỉnh' chưa chọn ngày thì không thêm mốc nào", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
+    await apply(user);
+
+    const url = lastFetchUrl();
+    expect(url).not.toContain("from=");
+    expect(url).not.toContain("created=");
+  });
+});
+
+describe("/admin/audits — phân trang giữ filter", () => {
+  // `tableParams`: link sang trang sau phải mang filter, nếu không người dùng sang
+  // trang 2 là mất điều kiện lọc. Nhóm ngày bị loại vì nó không phải param của API.
+  it("link trang sau mang theo resource nhưng KHÔNG mang 'created'", async () => {
+    stubFetch(50);
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await apply(user);
+
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href") ?? "")
+      .filter((h) => h.includes("page="));
+
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.every((h) => h.includes("resource=user"))).toBe(true);
+    expect(hrefs.some((h) => h.includes("created="))).toBe(false);
+  });
+});
+
+describe("/admin/audits — đổi filter thì về trang 1", () => {
+  it("đang ở trang 2, áp bộ lọc mới ⇒ nhảy về trang 1", async () => {
+    setUrl("page=2");
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await apply(user);
+
+    expect(replace).toHaveBeenCalledWith(expect.stringContaining("page=1"));
+  });
+
+  it("đang ở trang 1 thì không điều hướng vô ích", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await apply(user);
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+});

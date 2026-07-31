@@ -102,6 +102,13 @@ export default defineConfig({
             "src/brands/**/*.test.ts", // server-only brand resolution (node env)
             "src/lib/**/*.test.ts",
             "src/utils/**/*.test.ts",
+            // Every non-JSX test colocated with a route, not just api/ and teach/:
+            // pure helpers extracted out of a server component (e.g.
+            // admin/users/build-where.ts) live next to their page. Before this
+            // pattern existed such a test matched NEITHER project — the `dom`
+            // project below takes `src/app/**/*.test.tsx` (JSX only) — so it was
+            // collected by nothing and silently never ran.
+            "src/app/**/*.test.ts",
             "src/app/api/**/*.test.ts",
             "src/app/teach/**/*.test.ts", // server-only teach guards (e.g. classroom access)
             "src/configs/**/*.test.ts",
