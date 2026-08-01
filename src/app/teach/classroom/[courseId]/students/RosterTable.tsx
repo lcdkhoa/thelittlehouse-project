@@ -17,6 +17,8 @@ import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernFilter from "@/components/ModernFilter";
+import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
@@ -24,6 +26,7 @@ import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { UsersIcon } from "@/components/icons";
+import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
 
@@ -39,6 +42,15 @@ export interface RosterRow {
   avgPercent: number | null;
   missing: number;
 }
+
+/** Derived progress buckets — no DB column; OR-combined when multiple selected. */
+const PROGRESS_PREDICATES: Record<string, (r: RosterRow) => boolean> = {
+  notStarted: (r) => r.completed === 0,
+  inProgress: (r) => r.completed > 0 && r.completed < r.total,
+  // `total > 0` is required: a class with no lessons (0/0) is not "completed".
+  completed: (r) => r.total > 0 && r.completed === r.total,
+  hasMissing: (r) => r.missing > 0,
+};
 
 /**
  * Roster of ONE class. Managed ACTIVE gets row actions (remove from class /
@@ -64,6 +76,7 @@ export default function RosterTable({
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
   const [menu, setMenu] = useState<{ anchor: HTMLElement; row: RosterRow } | null>(null);
   const [resetTarget, setResetTarget] = useState<RosterRow | null>(null);
   const [unenrollTarget, setUnenrollTarget] = useState<RosterRow | null>(null);
@@ -71,12 +84,31 @@ export default function RosterTable({
 
   const canAct = classKind === "MANAGED" && classStatus === "ACTIVE" && classId != null;
 
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "progress",
+      label: t("teach.hub.roster.progressFilter"),
+      type: "multiselect",
+      closedSet: true,
+      options: [
+        { value: "notStarted", label: t("teach.hub.roster.progress.notStarted") },
+        { value: "inProgress", label: t("teach.hub.roster.progress.inProgress") },
+        { value: "completed", label: t("teach.hub.roster.progress.completed") },
+        { value: "hasMissing", label: t("teach.hub.roster.progress.hasMissing") },
+      ],
+    },
+  ];
+
   const needle = q.trim().toLowerCase();
-  const data = needle
-    ? rows.filter(
-        (r) => r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle),
-      )
-    : rows;
+  const progress = filters.progress ?? [];
+  const data = rows.filter((r) => {
+    const matchText =
+      !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle);
+    // Multiple buckets combine with OR — "not started OR completed".
+    const matchProgress =
+      progress.length === 0 || progress.some((key) => PROGRESS_PREDICATES[key]?.(r));
+    return matchText && matchProgress;
+  });
 
   const removeFromClass = async (row: RosterRow) => {
     if (!classId) return;
@@ -235,18 +267,25 @@ export default function RosterTable({
     <>
       <ModernPanel
         title={t("teach.hub.roster.title")}
-        count={rows.length || undefined}
+        count={data.length}
         action={<ModernChip size="small" tone="neutral" label={t("teach.hub.roster.sortLowest")} />}
         toolbar={
-          <ModernTextField
-            kind="search"
-            placeholder={t("teach.hub.roster.search")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onClear={() => setQ("")}
-            size="small"
-            sx={{ maxWidth: 360 }}
-          />
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{ alignItems: "center" }}
+          >
+            <ModernTextField
+              kind="search"
+              placeholder={t("teach.hub.roster.search")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onClear={() => setQ("")}
+              size="small"
+              sx={{ flex: 1, width: "100%", maxWidth: 360 }}
+            />
+            <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+          </Stack>
         }
         bodyPadding={false}
       >

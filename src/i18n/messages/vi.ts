@@ -2348,6 +2348,13 @@ export const vi = {
         colMissing: "Chưa nộp",
         view: "Xem",
         empty: "Lớp này chưa có học viên nào.",
+        progressFilter: "Tiến độ",
+        progress: {
+          notStarted: "Chưa bắt đầu",
+          inProgress: "Đang học",
+          completed: "Hoàn thành",
+          hasMissing: "Có bài thiếu",
+        },
       },
       student: {
         joinedAt: "Vào lớp {date}",

@@ -2359,6 +2359,13 @@ export const en: Messages = {
         colMissing: "Missing",
         view: "View",
         empty: "This class has no students yet.",
+        progressFilter: "Progress",
+        progress: {
+          notStarted: "Not started",
+          inProgress: "In progress",
+          completed: "Completed",
+          hasMissing: "Has missing work",
+        },
       },
       student: {
         joinedAt: "Joined {date}",
