@@ -220,7 +220,8 @@ describe("BankManager — JSON import", () => {
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
 
-    await u.click(screen.getByRole("button", { name: /import json/i }));
+    await u.click(screen.getByRole("button", { name: /^import$/i }));
+    await u.click(await screen.findByRole("menuitem", { name: /import json/i }));
 
     expect(openUpgrade).toHaveBeenCalledWith("quiz_import_docx");
     expect(importCalls(fetchMock)).toHaveLength(0);

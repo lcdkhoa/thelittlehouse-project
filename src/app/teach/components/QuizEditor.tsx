@@ -22,8 +22,8 @@ import {
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
 import ModernButton from "@/components/ModernButton";
 import ModernToggle from "@/components/ModernToggle";
+import ModernImportButton from "@/components/ModernImportButton";
 import {
-  UploadIcon,
   PlusIcon,
   LockIcon,
   ChevronIcon,
@@ -35,6 +35,7 @@ import {
   CheckIcon,
   PencilIcon,
   StackIcon,
+  FileIcon,
 } from "@/components/icons";
 import { tokens } from "@/styles/color";
 import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
@@ -3273,32 +3274,45 @@ function QuizEditor({
 
       {enabled ? (
         <>
-          {/* Import-from-.docx toolbar: seed the builder from a Word test. */}
+          {/* Import toolbar: one menu for Word / bank / JSON sources. */}
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-            <ModernButton
-              buttonVariant="secondary"
-              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+            <ModernImportButton
+              label={importing ? t("teach.quiz.import.importing") : t("common.import")}
               disabled={importing}
-              onClick={() =>
-                canImportDocx
-                  ? fileInputRef.current?.click()
-                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-              }
-            >
-              {importing ? t("teach.quiz.import.importing") : t("teach.quiz.import.button")}
-            </ModernButton>
+              options={[
+                {
+                  id: "docx",
+                  label: t("teach.quiz.import.button"),
+                  icon: <FileIcon size={18} />,
+                  locked: !canImportDocx,
+                  onClick: () =>
+                    canImportDocx
+                      ? fileInputRef.current?.click()
+                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+                },
+                {
+                  id: "bank",
+                  label: t("teach.quiz.fromBank.button"),
+                  icon: <StackIcon size={18} />,
+                  onClick: () => setBankOpen(true),
+                },
+                {
+                  id: "json",
+                  label: t("teach.quiz.importJson.button"),
+                  icon: <FileIcon size={18} />,
+                  locked: !canImportDocx,
+                  onClick: () =>
+                    canImportDocx
+                      ? jsonInputRef.current?.click()
+                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+                },
+              ]}
+            />
             <ModernHelpTooltip
               title={t("teach.quiz.import.hint")}
               html
               ariaLabel={t("teach.quiz.import.button")}
             />
-            <ModernButton
-              buttonVariant="ghost"
-              startIcon={<PlusIcon size={18} />}
-              onClick={() => setBankOpen(true)}
-            >
-              {t("teach.quiz.fromBank.button")}
-            </ModernButton>
             <input
               ref={fileInputRef}
               type="file"
@@ -3309,18 +3323,6 @@ function QuizEditor({
                 e.target.value = ""; // allow re-selecting the same file
               }}
             />
-            <ModernButton
-              buttonVariant="secondary"
-              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
-              disabled={importing}
-              onClick={() =>
-                canImportDocx
-                  ? jsonInputRef.current?.click()
-                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-              }
-            >
-              {t("teach.quiz.importJson.button")}
-            </ModernButton>
             <input
               ref={jsonInputRef}
               type="file"

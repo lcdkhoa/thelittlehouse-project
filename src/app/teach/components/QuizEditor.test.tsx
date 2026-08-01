@@ -207,15 +207,16 @@ afterEach(() => {
 });
 
 describe("QuizEditor import toolbar (Batch B)", () => {
-  it("renders Import-docx as a secondary ModernButton and From-bank as ghost", async () => {
+  it("renders Import as a secondary ModernImportButton with bank/docx/json menu options", async () => {
+    const user = userEvent.setup();
     renderQuiz();
-    // The help tooltip shares the "Import from .docx" aria-label; pick the real
-    // ModernButton (the only one carrying data-variant).
-    const importCandidates = await screen.findAllByRole("button", { name: /import from \.docx/i });
-    const importBtn = importCandidates.find((b) => b.getAttribute("data-variant"));
+    const importBtn = await screen.findByRole("button", { name: /^import$/i });
     expect(importBtn).toHaveAttribute("data-variant", "secondary");
-    const bankBtn = screen.getByRole("button", { name: /add from bank/i });
-    expect(bankBtn).toHaveAttribute("data-variant", "ghost");
+
+    await user.click(importBtn);
+    expect(await screen.findByRole("menuitem", { name: /import from \.docx/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /add from bank/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /import json/i })).toBeInTheDocument();
   });
 });
 

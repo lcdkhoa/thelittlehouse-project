@@ -49,6 +49,7 @@ export const en: Messages = {
     optional: "Optional",
     yes: "Yes",
     no: "No",
+    import: "Import",
   },
   errors: {
     generic: "Something went wrong.",

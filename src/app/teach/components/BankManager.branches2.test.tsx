@@ -134,8 +134,8 @@ describe("BankManager — import/upgrade button click paths", () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    const importBtn = await screen.findByRole("button", { name: /import from word/i });
-    await user.click(importBtn);
+    await user.click(await screen.findByRole("button", { name: /^import$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /import from word/i }));
     expect(clickSpy).toHaveBeenCalled();
     expect(openUpgradeSpy).not.toHaveBeenCalled();
   });
@@ -145,8 +145,8 @@ describe("BankManager — import/upgrade button click paths", () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    const importBtn = await screen.findByRole("button", { name: /import from word/i });
-    await user.click(importBtn);
+    await user.click(await screen.findByRole("button", { name: /^import$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /import from word/i }));
     expect(openUpgradeSpy).toHaveBeenCalledWith(FEATURES.QUIZ_IMPORT_DOCX);
     expect(clickSpy).not.toHaveBeenCalled();
   });

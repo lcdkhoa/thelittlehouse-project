@@ -82,9 +82,9 @@ describe("BankManager masthead (Batch B)", () => {
     expect(btn).toHaveAttribute("data-variant", "primary");
   });
 
-  it("renders Import-docx as a secondary ModernButton", async () => {
+  it("renders Import as a secondary ModernImportButton", async () => {
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    const btn = await screen.findByRole("button", { name: /import from word/i });
+    const btn = await screen.findByRole("button", { name: /^import$/i });
     expect(btn).toHaveAttribute("data-variant", "secondary");
   });
 
@@ -219,12 +219,15 @@ describe("BankManager filters + pagination (extra)", () => {
 
   it("opens the upgrade modal instead of the file picker when docx import is locked", async () => {
     flags.importDocx = false;
+    const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    const importBtn = await screen.findByRole("button", { name: /import from word/i });
+    const importBtn = await screen.findByRole("button", { name: /^import$/i });
     expect(importBtn).toBeInTheDocument();
-    // Locked state still renders the button (with a lock icon) rather than a
+    await user.click(importBtn);
+    // Locked state still renders the menu option (with a lock icon) rather than a
     // disabled state — clicking triggers openUpgrade instead of the hidden
     // file input, which we don't assert further here (no spy wired for it).
+    expect(await screen.findByRole("menuitem", { name: /import from word/i })).toBeInTheDocument();
   });
 
   it("shows an empty state when there are no bank questions", async () => {

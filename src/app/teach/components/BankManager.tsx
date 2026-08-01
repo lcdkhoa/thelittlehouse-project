@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircleIcon,
+  FileIcon,
   LockIcon,
   PencilIcon,
   PlusIcon,
@@ -22,6 +23,7 @@ import {
 } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernImportButton from "@/components/ModernImportButton";
 import { QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -405,18 +407,33 @@ export default function BankManager() {
               tone={total >= limit ? "warning" : "neutral"}
               label={t("teach.bank.usage", { used: total, limit })}
             />
-            <ModernButton
-              buttonVariant="secondary"
-              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+            <ModernImportButton
+              label={t("common.import")}
               disabled={importing}
-              onClick={() =>
-                canImportDocx
-                  ? fileInputRef.current?.click()
-                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-              }
-            >
-              {t("teach.bank.importDocx")}
-            </ModernButton>
+              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+              options={[
+                {
+                  id: "docx",
+                  label: t("teach.bank.importDocx"),
+                  icon: <FileIcon size={18} />,
+                  locked: !canImportDocx,
+                  onClick: () =>
+                    canImportDocx
+                      ? fileInputRef.current?.click()
+                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+                },
+                {
+                  id: "json",
+                  label: t("teach.bank.importJson"),
+                  icon: <FileIcon size={18} />,
+                  locked: !canImportDocx,
+                  onClick: () =>
+                    canImportDocx
+                      ? jsonInputRef.current?.click()
+                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+                },
+              ]}
+            />
             <input
               ref={fileInputRef}
               type="file"
@@ -424,18 +441,6 @@ export default function BankManager() {
               hidden
               onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
             />
-            <ModernButton
-              buttonVariant="secondary"
-              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
-              disabled={importing}
-              onClick={() =>
-                canImportDocx
-                  ? jsonInputRef.current?.click()
-                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-              }
-            >
-              {t("teach.bank.importJson")}
-            </ModernButton>
             <input
               ref={jsonInputRef}
               type="file"

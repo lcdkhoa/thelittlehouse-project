@@ -386,9 +386,8 @@ describe("QuizEditor docx import", () => {
     flags.importDocx = false;
     const user = userEvent.setup();
     renderQuiz();
-    const importCandidates = await screen.findAllByRole("button", { name: /import from \.docx/i });
-    const importBtn = importCandidates.find((b) => b.getAttribute("data-variant"))!;
-    await user.click(importBtn);
+    await user.click(await screen.findByRole("button", { name: /^import$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /import from \.docx/i }));
     expect(openUpgradeMock).toHaveBeenCalledWith("quiz_import_docx");
   });
 });

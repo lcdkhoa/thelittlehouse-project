@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
@@ -1039,12 +1040,11 @@ describe("QuizEditor — successful save per type (top-level)", () => {
 // ─── Import button click (unlocked) + "Reading file..." importing label ───
 describe("QuizEditor — import button + importing label", () => {
   it("clicks the hidden file input when unlocked", async () => {
+    const user = userEvent.setup();
     renderQuiz();
-    const importBtn = (
-      await screen.findAllByRole("button", { name: /import from \.docx/i })
-    ).find((b) => b.getAttribute("data-variant"))!;
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
-    fireEvent.click(importBtn);
+    await user.click(await screen.findByRole("button", { name: /^import$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /import from \.docx/i }));
     expect(clickSpy).toHaveBeenCalled();
     clickSpy.mockRestore();
   });

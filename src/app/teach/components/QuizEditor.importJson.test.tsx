@@ -257,7 +257,8 @@ describe("QuizEditor — JSON import", () => {
     renderWithProviders(withSnackbar(<QuizEditor lessonId="l1" />), { locale: "en" });
     await ensureStarterQuestion(u);
 
-    await u.click(screen.getByRole("button", { name: /import json/i }));
+    await u.click(screen.getByRole("button", { name: /^import$/i }));
+    await u.click(await screen.findByRole("menuitem", { name: /import json/i }));
 
     expect(openUpgradeMock).toHaveBeenCalledWith("quiz_import_docx");
     expect(screen.queryByText("Import preview")).not.toBeInTheDocument();
