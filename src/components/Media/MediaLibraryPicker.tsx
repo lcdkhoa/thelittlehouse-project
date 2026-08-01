@@ -10,8 +10,7 @@ import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { dateRangeFromValue } from "@/lib/date-range";
-import { countActiveFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { apiFilterParams, countActiveFilters, type FilterValues } from "@/lib/filter-params";
 
 export interface PickedLibraryAsset {
   url: string;
@@ -115,12 +114,11 @@ export default function MediaLibraryPicker({
         // "library shows nothing" bug, D-247).
         if (kind !== "AUDIO") params.set("status", "READY");
         if (debouncedQ) params.set("q", debouncedQ);
-        for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
-          if (key !== "created") params.set(key, val);
+        // `apiFilterParams` tự nở nhóm ngày thành `from`/`to` — nhóm `dateRange`
+        // không bao giờ được đi ra dưới tên nhóm (hỏng im lặng).
+        for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
+          params.set(key, val);
         }
-        const range = dateRangeFromValue(filters.created);
-        if (range.from) params.set("from", range.from);
-        if (range.to) params.set("to", range.to);
         const res = await fetch(`/api/media/assets?${params.toString()}`);
         const json = await res.json();
         if (cancelled) return;

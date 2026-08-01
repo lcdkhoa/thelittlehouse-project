@@ -100,15 +100,11 @@ describe("ProfileSection — extra branch coverage", () => {
     renderProfile();
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "ab" } });
     fireEvent.click(saveBtn());
-    expect(
-      await screen.findByText("Username must be at least 3 characters."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Username must be at least 3 characters.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "abcdef" } });
     await waitFor(() => {
-      expect(
-        screen.queryByText("Username must be at least 3 characters."),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
     });
   });
 
@@ -217,15 +213,27 @@ describe("ProfileSection — extra branch coverage", () => {
   });
 
   it("commits a picked date of birth through the shared date picker", () => {
-    renderProfile();
-    fireEvent.click(screen.getByRole("button", { name: /date of birth/i }));
-    const dayBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-      (b) => b.textContent === "10" && !b.getAttribute("aria-label"),
-    );
-    if (!dayBtn) throw new Error("day 10 not found in the calendar grid");
-    fireEvent.click(dayBtn);
-    // Placeholder is replaced by the formatted date once a value is committed.
-    expect(screen.queryByText("Pick a date")).not.toBeInTheDocument();
+    // Đồng hồ phải NEO. Ô ngày sinh khai `maxDateTime={new Date()}` và picker vô
+    // hiệu hoá mọi ngày sau mốc đó; người dùng chưa có ngày sinh nên lịch mở ở
+    // THÁNG HIỆN TẠI. Chạy thật thì ô "10" là ngày tương lai suốt mùng 1→9 mỗi
+    // tháng ⇒ click không ăn ⇒ test đỏ theo lịch (đã đỏ thật ngày 2026-08-01).
+    // `shouldAdvanceTime` để transition của MUI vẫn chạy dưới fake timer.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+    try {
+      renderProfile();
+      fireEvent.click(screen.getByRole("button", { name: /date of birth/i }));
+      const dayBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+        (b) => b.textContent === "10" && !b.getAttribute("aria-label"),
+      );
+      if (!dayBtn) throw new Error("day 10 not found in the calendar grid");
+      expect(dayBtn).not.toBeDisabled();
+      fireEvent.click(dayBtn);
+      // Placeholder is replaced by the formatted date once a value is committed.
+      expect(screen.queryByText("Pick a date")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clears an existing date of birth via the picker's Clear action", () => {

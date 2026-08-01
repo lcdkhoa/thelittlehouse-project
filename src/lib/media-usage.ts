@@ -95,6 +95,80 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
   return counts;
 }
 
+/**
+ * Khoá của những tài nguyên ĐANG được dùng, tính trên toàn bộ dữ liệu — để
+ * `unusedOnly` lọc được ngay trong câu truy vấn, TRƯỚC khi phân trang.
+ *
+ * Vì sao cần: `countUsage` chỉ tính cho đúng trang đang tải, nên lọc "chưa dùng"
+ * bằng nó là lọc SAU phân trang — trang 1 hụt dòng, `total` đếm cả dòng đã bị
+ * loại, và bề mặt không có nút sang trang (`MediaLibraryPicker`) thì thấy rỗng
+ * dù vẫn còn tệp chưa dùng ở trang sau.
+ *
+ * Tập khoá phải khớp ĐÚNG những cột `countUsage` soi, nếu không hai con số sẽ
+ * nói khác nhau: VIDEO đối chiếu `Lesson.bunnyVideoId`; AUDIO đối chiếu `url`
+ * trên năm cột mà một tệp âm thanh có thể xuất hiện. IMAGE không có ở đây —
+ * ảnh nhúng trong block JSON mà SQL không đọc được, nên "chưa dùng" cho ảnh là
+ * một lời nói dối (spec §6); nơi gọi phải tự loại ảnh ra.
+ */
+export async function usedMediaKeys(want: { video: boolean; audio: boolean }): Promise<{
+  videoIds: string[];
+  audioUrls: string[];
+}> {
+  const [videoRows, audioRows] = await Promise.all([
+    want.video
+      ? prisma.lesson.findMany({
+          where: { bunnyVideoId: { not: null } },
+          select: { bunnyVideoId: true },
+          distinct: ["bunnyVideoId"],
+        })
+      : Promise.resolve([]),
+    want.audio
+      ? Promise.all([
+          prisma.lesson.findMany({
+            where: { audioUrl: { not: null } },
+            select: { audioUrl: true },
+            distinct: ["audioUrl"],
+          }),
+          prisma.question.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.questionOption.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.bankQuestion.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.bankQuestionOption.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+        ])
+      : Promise.resolve([]),
+  ]);
+
+  const audioUrls = new Set<string>();
+  for (const rows of audioRows as Array<Array<Record<string, string | null>>>) {
+    for (const r of rows) {
+      const value = r.audioUrl ?? r.mediaUrl;
+      if (value) audioUrls.add(value);
+    }
+  }
+
+  return {
+    videoIds: (videoRows as Array<{ bunnyVideoId: string | null }>)
+      .map((r) => r.bunnyVideoId)
+      .filter((v): v is string => !!v),
+    audioUrls: [...audioUrls],
+  };
+}
+
 /** The specific lessons an asset is used in (detail view). */
 export async function findUsage(asset: UsageAsset): Promise<UsageRef[]> {
   const where =

@@ -17,6 +17,7 @@ vi.mock("@/lib/auth", () => {
 });
 vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])),
+  usedMediaKeys: vi.fn().mockResolvedValue({ videoIds: [], audioUrls: [] }),
 }));
 vi.mock("@/utils/bunny-stream", () => ({
   bunnySignedThumbUrl: (id: string) => `thumb:${id}`,
@@ -25,8 +26,10 @@ vi.mock("@/utils/bunny-stream", () => ({
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
+import { usedMediaKeys } from "@/lib/media-usage";
 
 const mockedAuth = vi.mocked(requireAuth);
+const mockedUsedKeys = vi.mocked(usedMediaKeys);
 
 function makeReq(url = "http://x/api/media/assets"): NextRequest {
   return { headers: new Headers(), nextUrl: new URL(url), url } as unknown as NextRequest;
@@ -256,31 +259,101 @@ describe("GET /api/media/assets", () => {
     expect(a3).toMatchObject({ url: "img-url", thumbnailUrl: null, usedCount: null });
   });
 
-  it("filters out used assets when unusedOnly=1", async () => {
-    const base = {
-      name: "n",
-      provider: "BUNNY",
-      status: "READY",
-      description: null,
-      sizeBytes: 1,
-      durationSec: null,
-      width: null,
-      height: null,
-      ownerId: "u1",
-      courseId: null,
-      updatedAt: new Date("2026-07-16"),
-      createdAt: new Date("2026-07-16"),
-    };
-    prismaMock.mediaAsset.findMany.mockResolvedValue([
-      { ...base, id: "m1", kind: "VIDEO", bunnyVideoId: "g1", url: null },
-      { ...base, id: "m2", kind: "VIDEO", bunnyVideoId: null, url: "raw-video-url" },
-    ]);
+  describe("unusedOnly", () => {
+    /** Nhánh `AND` mà route dựng cho "chưa dùng" (đi qua AND vì `q` chiếm `OR`). */
+    const unusedBranch = () =>
+      (prismaMock.mediaAsset.findMany.mock.calls[0][0].where as Record<string, unknown>).AND;
 
-    const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1"));
-    const json = await res.json();
+    beforeEach(() => {
+      prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+      prismaMock.mediaAsset.count.mockResolvedValue(0);
+    });
 
-    expect(json.data.assets).toHaveLength(1);
-    expect(json.data.assets[0].id).toBe("m2");
+    it("loại tệp đã dùng NGAY TRONG truy vấn, và `total` đếm trên cùng bộ lọc", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: ["g1"], audioUrls: ["a.mp3"] });
+
+      await GET(makeReq("http://x/api/media/assets?unusedOnly=1"));
+
+      // Lọc phải nằm trong `where`, không phải lọc lại mảng sau khi đã cắt trang:
+      // lọc sau ⇒ trang 1 hụt dòng và thanh phân trang trỏ tới trang trắng.
+      expect(unusedBranch()).toEqual([
+        {
+          OR: [
+            { kind: "VIDEO", OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }] },
+            { kind: "AUDIO", OR: [{ url: null }, { url: { notIn: ["a.mp3"] } }] },
+          ],
+        },
+      ]);
+      // `count` phải dùng ĐÚNG cùng `where` — nếu không, tổng số nói một đằng,
+      // danh sách một nẻo.
+      expect(prismaMock.mediaAsset.count.mock.calls[0][0].where).toEqual(
+        prismaMock.mediaAsset.findMany.mock.calls[0][0].where,
+      );
+    });
+
+    it("giữ tệp chưa lên Bunny / chưa có url (cột NULL) — `NOT IN` sẽ nuốt mất chúng", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: ["g1"], audioUrls: [] });
+
+      await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=VIDEO"));
+
+      expect(unusedBranch()).toEqual([
+        {
+          OR: [
+            { kind: "VIDEO", OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }] },
+          ],
+        },
+      ]);
+    });
+
+    it("chưa có tệp nào được dùng thì không sinh `notIn: []` (SQL vô nghĩa)", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+
+      await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=AUDIO"));
+
+      expect(unusedBranch()).toEqual([{ OR: [{ kind: "AUDIO" }] }]);
+    });
+
+    it("ảnh: `unusedOnly` trả 0 dòng vì SQL không đọc được lượt dùng của ảnh", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+
+      const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=IMAGE"));
+      const json = await res.json();
+
+      expect(unusedBranch()).toEqual([{ kind: { in: [] } }]);
+      expect(json.data.assets).toEqual([]);
+    });
+
+    it("không lọc lại sau phân trang — route trả đúng thứ DB đã trả", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+      prismaMock.mediaAsset.findMany.mockResolvedValue([
+        {
+          id: "m1",
+          kind: "VIDEO",
+          bunnyVideoId: "g",
+          url: null,
+          name: "n",
+          provider: "BUNNY",
+          status: "READY",
+          description: null,
+          sizeBytes: 1,
+          durationSec: null,
+          width: null,
+          height: null,
+          ownerId: "u1",
+          courseId: null,
+          updatedAt: new Date("2026-07-16"),
+          createdAt: new Date("2026-07-16"),
+        },
+      ]);
+
+      const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1"));
+      const json = await res.json();
+
+      // `countUsage` (mock) nói m1 đã dùng 3 lần; trước đây route lấy con số đó
+      // lọc lần hai và làm rỗng trang. Nay quyết định nằm ở DB, route không
+      // được tự ý cắt thêm.
+      expect(json.data.assets.map((a: { id: string }) => a.id)).toEqual(["m1"]);
+    });
   });
 
   it("clamps an explicit page number into skip/take", async () => {

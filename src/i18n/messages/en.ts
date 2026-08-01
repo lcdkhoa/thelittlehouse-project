@@ -2136,7 +2136,6 @@ export const en: Messages = {
       search: "Search question text…",
       filterType: "Question type",
       filterTag: "Tags",
-      allTypes: "All types",
       empty: "Your bank has no questions yet.",
       listTitle: "Questions",
       colAnswer: "Correct answer",

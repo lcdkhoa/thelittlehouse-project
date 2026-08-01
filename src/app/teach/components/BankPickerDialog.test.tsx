@@ -189,6 +189,41 @@ describe("BankPickerDialog", () => {
     });
   });
 
+  it("chọn nhiều thẻ thì gửi tag CSV (facet lấy từ toàn bộ ngân hàng)", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [q1], total: 1, facets: { tags: ["math", "geo"] } },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+
+    await u.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await u.click(await screen.findByRole("button", { name: "math" }));
+    await u.click(screen.getByRole("button", { name: "geo" }));
+    await u.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+
+    await waitFor(() => {
+      // Thứ tự theo lúc bấm; API tách CSV nên "math,geo" = hasSome hai thẻ.
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("tag=math%2Cgeo");
+    });
+  });
+
+  it("mỗi nhóm lọc là một khối có nhãn cho trình đọc màn hình", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    await u.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+
+    const groups = screen.getAllByRole("group");
+    expect(groups).toHaveLength(2);
+    expect(groups.map((g) => g.getAttribute("aria-labelledby")).every(Boolean)).toBe(true);
+  });
+
   it("Escape đóng popup lọc nhưng giữ dialog mở (Popover lồng Modal)", async () => {
     const u = userEvent.setup();
     const { onClose } = renderDialog();

@@ -2126,7 +2126,6 @@ export const vi = {
       search: "Tìm kiếm nội dung câu hỏi…",
       filterType: "Loại câu hỏi",
       filterTag: "Thẻ",
-      allTypes: "Tất cả các loại",
       empty: "Ngân hàng câu hỏi của bạn đang trống.",
       listTitle: "Danh sách câu hỏi",
       colAnswer: "Đáp án đúng",

@@ -32,8 +32,7 @@ import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { dateRangeFromValue } from "@/lib/date-range";
-import { serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { formatDate } from "@/utils/format";
 
@@ -181,14 +180,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     try {
       const params = new URLSearchParams({ page: String(page) });
       if (q.trim()) params.set("q", q.trim());
-      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
-        if (key === "created" || key === "unusedOnly") continue;
+      // `apiFilterParams` tự nở nhóm ngày thành `from`/`to`; `unusedOnly` là
+      // nhóm `single` giá trị "1" nên serialize thẳng ra `unusedOnly=1`.
+      for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
         params.set(key, val);
       }
-      if (filters.unusedOnly?.length) params.set("unusedOnly", "1");
-      const range = dateRangeFromValue(filters.created);
-      if (range.from) params.set("from", range.from);
-      if (range.to) params.set("to", range.to);
       const res = await fetch(`/api/media/assets?${params}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");

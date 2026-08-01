@@ -3,7 +3,7 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-import { countUsage, findUsage } from "./media-usage";
+import { countUsage, findUsage, usedMediaKeys } from "./media-usage";
 
 beforeEach(resetPrismaMock);
 
@@ -92,5 +92,44 @@ describe("findUsage", () => {
   it("returns nothing for an image", async () => {
     const refs = await findUsage({ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "u" });
     expect(refs).toEqual([]);
+  });
+});
+
+describe("usedMediaKeys", () => {
+  it("gom id video đang dùng, bỏ dòng null", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { bunnyVideoId: "g1" },
+      { bunnyVideoId: null },
+      { bunnyVideoId: "g2" },
+    ]);
+    const keys = await usedMediaKeys({ video: true, audio: false });
+    expect(keys).toEqual({ videoIds: ["g1", "g2"], audioUrls: [] });
+  });
+
+  it("gộp url audio từ cả năm cột và khử trùng lặp", async () => {
+    // Cùng một tệp có thể vừa là audio của bài học, vừa là media của câu hỏi —
+    // đếm hai lần thì `notIn` phình vô ích, mà thiếu một cột thì tệp ĐANG dùng
+    // lại lọt vào danh sách "chưa dùng".
+    prismaMock.lesson.findMany.mockResolvedValue([{ audioUrl: "a.mp3" }]);
+    prismaMock.question.findMany.mockResolvedValue([{ mediaUrl: "a.mp3" }]);
+    prismaMock.questionOption.findMany.mockResolvedValue([{ mediaUrl: "b.mp3" }]);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([{ mediaUrl: null }]);
+    prismaMock.bankQuestionOption.findMany.mockResolvedValue([{ mediaUrl: "c.mp3" }]);
+    const keys = await usedMediaKeys({ video: false, audio: true });
+    expect(keys.audioUrls.sort()).toEqual(["a.mp3", "b.mp3", "c.mp3"]);
+    expect(keys.videoIds).toEqual([]);
+  });
+
+  it("không hỏi DB nhánh không cần — lọc theo VIDEO thì không truy vấn cột audio", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([{ bunnyVideoId: "g1" }]);
+    await usedMediaKeys({ video: true, audio: false });
+    expect(prismaMock.question.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestionOption.findMany).not.toHaveBeenCalled();
+  });
+
+  it("không cần khoá nào thì không chạm DB", async () => {
+    const keys = await usedMediaKeys({ video: false, audio: false });
+    expect(keys).toEqual({ videoIds: [], audioUrls: [] });
+    expect(prismaMock.lesson.findMany).not.toHaveBeenCalled();
   });
 });

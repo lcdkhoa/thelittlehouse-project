@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { countUsage } from "@/lib/media-usage";
+import { countUsage, usedMediaKeys } from "@/lib/media-usage";
 import { bunnyHlsUrl, bunnySignedThumbUrl } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
@@ -69,6 +69,41 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    // "Chưa dùng" lọc NGAY TRONG TRUY VẤN, không lọc lại sau khi đã cắt trang:
+    // lọc sau thì trang 1 hụt dòng và `total` (dùng chung `where`) đếm cả dòng
+    // vừa bị loại ⇒ thanh phân trang chỉ tới những trang trắng. Đi qua `AND` chứ
+    // không phải `OR` vì `q` đã chiếm `where.OR`.
+    if (unusedOnly) {
+      const wantVideo = !kinds.length || kinds.includes("VIDEO");
+      const wantAudio = !kinds.length || kinds.includes("AUDIO");
+      const used = await usedMediaKeys({ video: wantVideo, audio: wantAudio });
+      const branches: Record<string, unknown>[] = [];
+      // `notIn: []` là câu SQL vô nghĩa; và một cột NULL thì `NOT IN` trả NULL
+      // ⇒ phải nêu nhánh `null` ra, nếu không video chưa lên Bunny (chưa có
+      // `bunnyVideoId`) sẽ biến mất dù nó đúng là chưa dùng.
+      if (wantVideo) {
+        branches.push(
+          used.videoIds.length
+            ? {
+                kind: "VIDEO",
+                OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: used.videoIds } }],
+              }
+            : { kind: "VIDEO" },
+        );
+      }
+      if (wantAudio) {
+        branches.push(
+          used.audioUrls.length
+            ? { kind: "AUDIO", OR: [{ url: null }, { url: { notIn: used.audioUrls } }] }
+            : { kind: "AUDIO" },
+        );
+      }
+      // IMAGE cố ý không có nhánh: lượt dùng của ảnh nằm trong block JSON mà SQL
+      // không đọc được. `?kind=IMAGE&unusedOnly=1` ⇒ không nhánh nào ⇒ 0 dòng,
+      // nói bằng `{ in: [] }` cho thẳng thắn thay vì `OR: []`.
+      where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
+    }
+
     const [rows, total, storageAgg, facetRows] = await Promise.all([
       prisma.mediaAsset.findMany({
         where,
@@ -111,7 +146,7 @@ export async function GET(req: NextRequest) {
       rows.map((r) => ({ id: r.id, kind: r.kind, bunnyVideoId: r.bunnyVideoId, url: r.url })),
     );
 
-    let assets = rows.map((r) => ({
+    const assets = rows.map((r) => ({
       ...r,
       // A Bunny video stores no url (derived from the id at request time, spec §4).
       // Surface the playable HLS url so the reuse picker + preview have a source.
@@ -123,10 +158,6 @@ export async function GET(req: NextRequest) {
       // null = unknown (image); a number = the live count.
       usedCount: r.kind === "IMAGE" ? null : (usage.get(r.id) ?? 0),
     }));
-
-    // "Unused only" filters after usage is computed, which shrinks the page —
-    // acceptable for phase 1 (images, whose usage is unknown, are excluded).
-    if (unusedOnly) assets = assets.filter((a) => a.usedCount === 0);
 
     return jsonOk({
       assets,

@@ -228,6 +228,26 @@ describe("RosterTable", () => {
       expect(screen.queryByText("Rỗng")).toBeNull();
     });
 
+    it("mốc 'có bài thiếu' lọc theo cột missing, không theo tiến độ", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      // Bình đang học dở và missing = 2; An/Chi đều missing = 0 dù một người
+      // chưa bắt đầu còn một người đã xong ⇒ mốc này độc lập với tiến độ.
+      await applyProgressFilter(user, /có bài thiếu|has missing/i);
+      expect(screen.getByText("Bình")).toBeInTheDocument();
+      expect(screen.queryByText("An")).toBeNull();
+      expect(screen.queryByText("Chi")).toBeNull();
+    });
+
     it("lọc vẫn chạy khi bảng chỉ-đọc (OPEN)", async () => {
       const user = userEvent.setup();
       renderRoster(
