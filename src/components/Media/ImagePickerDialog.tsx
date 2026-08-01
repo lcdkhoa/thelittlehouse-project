@@ -29,6 +29,10 @@ export interface PickedImage {
  * or URL tab, with a live preview. MUI port of the retired MDX editor dialog
  * (logic preserved). Set `withMeta` to collect alt/caption (block editor);
  * leave off for a plain URL pick (cover image).
+ *
+ * `uploadEndpoint` defaults to the teacher media route; profile avatar passes
+ * `/api/account/avatar` so students can upload too (media route is 403 for them).
+ * Set `showLibrary={false}` when the media library is not applicable (e.g. avatar).
  */
 export default function ImagePickerDialog({
   open,
@@ -36,12 +40,18 @@ export default function ImagePickerDialog({
   onSelect,
   withMeta = false,
   confirmLabel,
+  uploadEndpoint = "/api/media/upload-image",
+  showLibrary = true,
 }: {
   open: boolean;
   onClose: () => void;
   onSelect: (image: PickedImage) => void;
   withMeta?: boolean;
   confirmLabel?: string;
+  /** POST multipart endpoint that returns `{ success, data: { url } }`. */
+  uploadEndpoint?: string;
+  /** When false, only Upload + URL tabs are shown. */
+  showLibrary?: boolean;
 }) {
   const { t } = useTranslation();
   const resolvedConfirmLabel = confirmLabel ?? t("editor.image.insert");
@@ -94,7 +104,7 @@ export default function ImagePickerDialog({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/media/upload-image", { method: "POST", body: fd });
+      const res = await fetch(uploadEndpoint, { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok || !json.success) {
         setError(json.error ?? t("editor.image.uploadError"));
@@ -110,13 +120,37 @@ export default function ImagePickerDialog({
   };
 
   const confirm = async () => {
-    const url = tab === 0 ? await upload() : tab === 1 ? directUrl.trim() : libraryUrl;
+    const url =
+      tab === 0 ? await upload() : tab === 1 ? directUrl.trim() : showLibrary ? libraryUrl : null;
     if (!url) return;
     onSelect({ url, alt, caption });
     close();
   };
 
-  const canSubmit = tab === 0 ? !!file : tab === 1 ? !!directUrl.trim() : !!libraryUrl;
+  const canSubmit =
+    tab === 0 ? !!file : tab === 1 ? !!directUrl.trim() : showLibrary && !!libraryUrl;
+
+  const tabItems = [
+    {
+      value: 0,
+      label: t("editor.image.tabUpload"),
+      icon: <CloudUploadOutlined />,
+    },
+    {
+      value: 1,
+      label: t("editor.image.tabUrl"),
+      icon: <LinkOutlined />,
+    },
+    ...(showLibrary
+      ? [
+          {
+            value: 2,
+            label: t("editor.image.tabLibrary"),
+            icon: <PermMediaOutlinedIcon />,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <ModernDialog
@@ -144,29 +178,7 @@ export default function ImagePickerDialog({
       }
     >
       <Box>
-        <ModernTabs
-          value={tab}
-          onChange={setTab}
-          fullWidth
-          sx={{ mb: 2 }}
-          items={[
-            {
-              value: 0,
-              label: t("editor.image.tabUpload"),
-              icon: <CloudUploadOutlined />,
-            },
-            {
-              value: 1,
-              label: t("editor.image.tabUrl"),
-              icon: <LinkOutlined />,
-            },
-            {
-              value: 2,
-              label: t("editor.image.tabLibrary"),
-              icon: <PermMediaOutlinedIcon />,
-            },
-          ]}
-        />
+        <ModernTabs value={tab} onChange={setTab} fullWidth sx={{ mb: 2 }} items={tabItems} />
 
         {tab === 0 ? (
           <Box>
@@ -260,7 +272,7 @@ export default function ImagePickerDialog({
             fullWidth
             size="small"
           />
-        ) : (
+        ) : showLibrary ? (
           <MediaLibraryPicker
             kind="IMAGE"
             onPick={(a) => {
@@ -268,7 +280,7 @@ export default function ImagePickerDialog({
               setPreview(a.url);
             }}
           />
-        )}
+        ) : null}
 
         {error ? (
           <Box sx={{ mt: 2 }}>

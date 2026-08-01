@@ -2,6 +2,7 @@
 
 import {
   Avatar,
+  Badge,
   Box,
   CircularProgress,
   IconButton,
@@ -11,6 +12,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  useTheme as useMuiTheme,
 } from "@mui/material";
 import { format as fmtDate } from "date-fns";
 import { useRef, useState, useEffect } from "react";
@@ -19,13 +21,8 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
-import {
-  UploadIcon,
-  CheckCircleIcon,
-  AlertIcon,
-  CalendarIcon,
-  CrownIcon,
-} from "@/components/icons";
+import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
+import { UploadIcon, CheckCircleIcon, AlertIcon, CalendarIcon } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -34,7 +31,7 @@ import { radius } from "@/styles/brand.config";
 
 /**
  * Editable profile section on the /account page.
- * Handles: avatar upload, name, date of birth, phone, gender.
+ * Handles: avatar (via ImagePickerDialog), name, date of birth, phone, gender.
  *
  * Identity lives on `email` (unique, normalized, verified) + the immutable `id`;
  * there is deliberately no username field (D-313).
@@ -44,7 +41,7 @@ export default function ProfileSection() {
   const { user, refetchSession } = useAuth();
   const { planKey } = useEntitlements();
   const snackbar = useSnackbar();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const muiTheme = useMuiTheme();
 
   const [form, setForm] = useState({
     name: user?.name ?? "",
@@ -55,6 +52,7 @@ export default function ProfileSection() {
   const [avatarUrl, setAvatarUrl] = useState(user?.image ?? "");
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
   const [isDirty, setIsDirty] = useState(false);
   // Guard for the user→form sync effect: flipping dirty→clean must NOT re-apply
@@ -90,18 +88,22 @@ export default function ProfileSection() {
     .toUpperCase()
     .slice(0, 2);
 
-  // Account badges. Tones map to Lumen semantic tokens (never raw hex):
-  // role admin → son, teacher → brand (pine), student → neutral;
-  // tier ultra → straw+crown, premium → brand, free → neutral.
-  // Tier is read from the entitlement layer (planKey), never `user.tier`.
+  // Role chip tone. Tier identity is the avatar badge + band wash (same tokens
+  // as HeaderAuth) — no standalone tier chip beside the name.
   const roleTone = user?.role === "admin" ? "son" : user?.role === "teacher" ? "brand" : "neutral";
-  const tierLabel =
-    planKey === "ultra"
-      ? t("account.profile.tierUltra")
-      : planKey === "premium"
-        ? t("account.profile.tierPremium")
-        : t("account.profile.tierFree");
-  const tierTone = planKey === "ultra" ? "ultra" : planKey === "premium" ? "brand" : "neutral";
+
+  // Tier accent — same formula as HeaderAuth: premium = primary, ultra = warning
+  // (straw), free = none. Band wash reuses the ring glow (`mainChannel / 0.55`).
+  const paletteVars = (muiTheme.vars || muiTheme).palette;
+  const tier =
+    planKey === "premium" ? paletteVars.primary : planKey === "ultra" ? paletteVars.warning : null;
+  const ring = tier ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` } : undefined;
+  const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
+  const badgeColor = tier?.main ?? paletteVars.warning.main;
+  const bandBackground = ring
+    ? `linear-gradient(135deg, ${ring.glow} 0%, transparent 55%)`
+    : "linear-gradient(135deg, var(--lh-selection-bg) 0%, transparent 55%)";
+
   const joinedDate = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
         year: "numeric",
@@ -110,28 +112,23 @@ export default function ProfileSection() {
       })
     : null;
 
-  const MAX_AVATAR_BYTES = 1 * 1024 * 1024; // 1 MB
-
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > MAX_AVATAR_BYTES) {
-      snackbar.error(t("account.profile.avatarTooLarge"));
-      /* v8 ignore next -- defensive: the ref is attached to the mounted <input>
-       * whenever this handler can fire (it's the handler's own onChange target) */
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-
+  /**
+   * Persist a picked image URL (Upload or URL via ImagePickerDialog) onto the
+   * profile. The Upload tab posts to `/api/account/avatar` (face-crop); we still
+   * PATCH + refetch so the session atom picks up the new image (D-315).
+   */
+  const handleAvatarPicked = async (image: { url: string }) => {
+    setAvatarPickerOpen(false);
     setUploadingAvatar(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/account/avatar", { method: "POST", body: fd });
+      const res = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: image.url }),
+      });
       const json = await res.json();
       if (json.success) {
-        setAvatarUrl(json.data.url);
+        setAvatarUrl(image.url);
         // Must use useSession().refetch (via AuthContext), not getSession() —
         // getSession does not update the reactive atom, so HeaderAuth kept the
         // old image until a full remount (F5).
@@ -144,10 +141,6 @@ export default function ProfileSection() {
       snackbar.error(t("account.profile.saveFailed"));
     } finally {
       setUploadingAvatar(false);
-      // reset so same file can be picked again
-      /* v8 ignore next -- defensive: same reasoning as above, ref is always
-       * attached while this handler is reachable */
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -264,7 +257,8 @@ export default function ProfileSection() {
         overflow: "hidden",
       }}
     >
-      {/* Identity band — avatar is the focal point; upload sits on the badge. */}
+      {/* Identity band — avatar is the focal point; upload sits on the badge.
+          Paid-tier wash reuses HeaderAuth ring glow (`rgba(mainChannel / 0.55)`). */}
       <Box
         sx={{
           display: "grid",
@@ -276,31 +270,67 @@ export default function ProfileSection() {
           pb: 2.5,
           borderBottom: "1px solid",
           borderColor: "divider",
-          background: "linear-gradient(135deg, var(--lh-selection-bg) 0%, transparent 55%)",
+          background: bandBackground,
         }}
       >
         <Box sx={{ justifySelf: { xs: "start", sm: "center" } }}>
           <Box sx={{ position: "relative", width: 96, height: 96 }}>
-            <Avatar
-              src={avatarUrl || undefined}
-              sx={{
-                width: 96,
-                height: 96,
-                fontSize: "1.75rem",
-                bgcolor: "primary.main",
-                border: "3px solid",
-                borderColor: "background.paper",
-                boxShadow: (theme) =>
-                  `0 0 0 2px ${theme.palette.primary.light}55, ${theme.shadows[2]}`,
-              }}
+            <Badge
+              overlap="circular"
+              anchorOrigin={{ vertical: "top", horizontal: "right" }}
+              badgeContent={
+                planText ? (
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      color: badgeColor,
+                      border: `1px solid ${badgeColor}`,
+                      bgcolor: "background.paper",
+                      borderRadius: "10px",
+                      px: 0.6,
+                      py: 0.25,
+                      letterSpacing: "0.03em",
+                      whiteSpace: "nowrap",
+                      transform: "translate(4px, -4px)",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                    }}
+                  >
+                    {planText}
+                  </Box>
+                ) : null
+              }
             >
-              {!avatarUrl && initials}
-            </Avatar>
+              <Avatar
+                src={avatarUrl || undefined}
+                sx={{
+                  width: 96,
+                  height: 96,
+                  fontSize: "1.75rem",
+                  bgcolor: "primary.main",
+                  ...(ring
+                    ? {
+                        border: `2px solid ${ring.border}`,
+                        boxShadow: `0 0 0 2px ${ring.glow}`,
+                      }
+                    : {
+                        border: "3px solid",
+                        borderColor: "background.paper",
+                        boxShadow: (theme) =>
+                          `0 0 0 2px ${theme.palette.primary.light}55, ${theme.shadows[2]}`,
+                      }),
+                }}
+              >
+                {!avatarUrl && initials}
+              </Avatar>
+            </Badge>
             <IconButton
-              component="label"
               size="small"
               disabled={uploadingAvatar}
               aria-label={avatarActionLabel}
+              onClick={() => setAvatarPickerOpen(true)}
               sx={{
                 position: "absolute",
                 right: 0,
@@ -312,6 +342,7 @@ export default function ProfileSection() {
                 border: "2.5px solid",
                 borderColor: "background.paper",
                 boxShadow: 1,
+                zIndex: 1,
                 "&:hover": { bgcolor: "primary.dark" },
                 "&.Mui-disabled": {
                   bgcolor: "primary.main",
@@ -325,22 +356,8 @@ export default function ProfileSection() {
               ) : (
                 <UploadIcon size={14} />
               )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={handleAvatarChange}
-              />
             </IconButton>
           </Box>
-          <Typography
-            variant="caption"
-            color="text.disabled"
-            sx={{ display: "block", mt: 1, textAlign: "center", maxWidth: 96, lineHeight: 1.35 }}
-          >
-            {t("account.profile.avatarHint")}
-          </Typography>
         </Box>
 
         <Box sx={{ minWidth: 0 }}>
@@ -356,14 +373,11 @@ export default function ProfileSection() {
           >
             {user?.name || user?.email}
           </Typography>
-          <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mb: 1.25 }}>
-            {user?.role && <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />}
-            <ModernChip
-              tone={tierTone}
-              label={tierLabel}
-              icon={tierTone === "ultra" ? <CrownIcon size={15} /> : undefined}
-            />
-          </Stack>
+          {user?.role && (
+            <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mb: 1.25 }}>
+              <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />
+            </Stack>
+          )}
           <Stack
             direction="row"
             useFlexGap
@@ -590,6 +604,18 @@ export default function ProfileSection() {
           </ModernButton>
         </Stack>
       </Box>
+
+      <ImagePickerDialog
+        open={avatarPickerOpen}
+        onClose={() => setAvatarPickerOpen(false)}
+        confirmLabel={t("account.profile.avatarUpload")}
+        // Account avatar API accepts any signed-in role; the default media
+        // upload route 403s students. Library is teacher-owned course media —
+        // not applicable for a profile photo (owner asked Upload | URL only).
+        uploadEndpoint="/api/account/avatar"
+        showLibrary={false}
+        onSelect={handleAvatarPicked}
+      />
     </Paper>
   );
 }

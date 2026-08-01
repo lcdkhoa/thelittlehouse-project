@@ -8,6 +8,16 @@ import ProfileSection from "./ProfileSection";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
+// ImagePickerDialog owns its own upload/URL coverage — stub it so this suite
+// only asserts ProfileSection's persist-and-refetch path after a pick.
+vi.mock("@/components/Media/ImagePickerDialog", () => ({
+  default: ({ open, onSelect }: { open: boolean; onSelect: (img: { url: string }) => void }) =>
+    open ? (
+      <button type="button" onClick={() => onSelect({ url: "https://cdn/picked.png" })}>
+        pick-image
+      </button>
+    ) : null,
+}));
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
@@ -77,7 +87,10 @@ describe("ProfileSection", () => {
     expect(screen.getByText("Jane Doe")).toBeInTheDocument();
     expect(screen.getByLabelText(/full name/i)).toHaveValue("Jane Doe");
     expect(screen.getByText("Email verified")).toBeInTheDocument();
-    expect(screen.getByText("Free")).toBeInTheDocument();
+    // Free tier: no PREM/ULTRA avatar badge, no standalone tier chip.
+    expect(screen.queryByText("PREM")).not.toBeInTheDocument();
+    expect(screen.queryByText("ULTRA")).not.toBeInTheDocument();
+    expect(screen.queryByText("Free")).not.toBeInTheDocument();
   });
 
   // Regression: Chrome's password manager filled "Số điện thoại" with the saved
@@ -118,12 +131,14 @@ describe("ProfileSection", () => {
     expect(screen.getByText("Email not verified")).toBeInTheDocument();
   });
 
-  it("shows ultra tier badge with crown when planKey is ultra", () => {
+  it("shows the ULTRA avatar badge when planKey is ultra", () => {
     mockedEntitlements.mockReturnValue({
       planKey: "ultra",
     } as unknown as ReturnType<typeof useEntitlements>);
     renderProfile();
-    expect(screen.getByText("Ultra")).toBeInTheDocument();
+    expect(screen.getByText("ULTRA")).toBeInTheDocument();
+    // Standalone tier chip beside the name is gone.
+    expect(screen.queryByText("Ultra")).not.toBeInTheDocument();
   });
 
   it("shows a validation error and blocks save when name is cleared", async () => {
@@ -221,43 +236,45 @@ describe("ProfileSection", () => {
     expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
   });
 
-  it("uploads an avatar successfully", async () => {
+  it("persists a picked avatar URL via PATCH /api/account/profile", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: { url: "https://cdn/avatar.png" } }),
+      jsonResponse({
+        success: true,
+        data: {
+          id: "u1",
+          name: "Jane Doe",
+          email: "jane@example.com",
+          image: "https://cdn/picked.png",
+          phone: null,
+          dateOfBirth: null,
+          gender: null,
+          role: "student",
+        },
+      }),
     );
     const u = userEvent.setup();
     renderProfile();
-    const file = new File(["x"], "avatar.png", { type: "image/png" });
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    await u.upload(input, file);
+    await u.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    await u.click(screen.getByRole("button", { name: /pick-image/i }));
 
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith(
-        "/api/account/avatar",
-        expect.objectContaining({ method: "POST" }),
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/account/profile",
       );
+      expect(call).toBeTruthy();
+      const body = JSON.parse((call![1] as { body: string }).body);
+      expect(body).toEqual({ image: "https://cdn/picked.png" });
     });
     await waitFor(() => expect(refetchSession).toHaveBeenCalled());
   });
 
-  it("rejects an avatar larger than 1MB without uploading", async () => {
-    const u = userEvent.setup();
-    renderProfile();
-    const bigFile = new File([new Uint8Array(1024 * 1024 + 1)], "big.png", {
-      type: "image/png",
-    });
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    await u.upload(input, bigFile);
-
-    expect(fetch).not.toHaveBeenCalledWith("/api/account/avatar", expect.anything());
-  });
-
-  it("shows the premium tier badge when planKey is premium", () => {
+  it("shows the PREM avatar badge when planKey is premium", () => {
     mockedEntitlements.mockReturnValue({
       planKey: "premium",
     } as unknown as ReturnType<typeof useEntitlements>);
     renderProfile();
-    expect(screen.getByText("Premium")).toBeInTheDocument();
+    expect(screen.getByText("PREM")).toBeInTheDocument();
+    expect(screen.queryByText("Premium")).not.toBeInTheDocument();
   });
 
   it("renders the teacher role badge", () => {
@@ -296,24 +313,22 @@ describe("ProfileSection", () => {
 describe("ProfileSection — error & edge branches", () => {
   const saveBtn = () => screen.getByRole("button", { name: /^save$/i });
 
-  it("shows a toast and keeps the session when the avatar upload is rejected server-side", async () => {
+  it("shows a toast and keeps the session when the avatar PATCH is rejected server-side", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ success: false, error: "bad file" }),
     });
     renderProfile();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
     await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/avatar", expect.anything()),
+      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
     );
     // A failed upload never refreshes the session.
     expect(refetchSession).not.toHaveBeenCalled();
   });
 
-  it("swallows a network error during avatar upload", async () => {
+  it("swallows a network error during avatar persist", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -321,10 +336,8 @@ describe("ProfileSection — error & edge branches", () => {
       }),
     );
     renderProfile();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(refetchSession).not.toHaveBeenCalled();
   });

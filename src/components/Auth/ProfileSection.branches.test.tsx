@@ -7,6 +7,14 @@ import ProfileSection from "./ProfileSection";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
+vi.mock("@/components/Media/ImagePickerDialog", () => ({
+  default: ({ open, onSelect }: { open: boolean; onSelect: (img: { url: string }) => void }) =>
+    open ? (
+      <button type="button" onClick={() => onSelect({ url: "https://cdn/picked.png" })}>
+        pick-image
+      </button>
+    ) : null,
+}));
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
@@ -132,13 +140,11 @@ describe("ProfileSection — extra branch coverage", () => {
       vi.fn(() => pending),
     );
     renderProfile();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
 
     expect(await screen.findByRole("button", { name: /processing/i })).toBeInTheDocument();
-    resolveFetch(jsonResponse({ success: true, data: { url: "https://cdn/a.png" } }));
+    resolveFetch(jsonResponse({ success: true, data: { image: "https://cdn/a.png" } }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /upload profile photo/i })).toBeInTheDocument(),
     );
@@ -177,24 +183,37 @@ describe("ProfileSection — extra branch coverage", () => {
     expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
   });
 
-  it("falls back to the generic save-failed toast when avatar upload fails with no error text", async () => {
+  it("falls back to the generic save-failed toast when avatar persist fails with no error text", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({ success: false }),
     );
     renderProfile();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
     expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
     expect(refetchSession).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the file input change fires with no file selected (dialog cancelled)", () => {
+  it("does not open the picker while an avatar persist is already in flight", async () => {
+    let resolveFetch!: (v: unknown) => void;
+    const pending = new Promise((resolve) => {
+      resolveFetch = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => pending),
+    );
     renderProfile();
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [] } });
-    expect(fetch).not.toHaveBeenCalledWith("/api/account/avatar", expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
+    expect(await screen.findByRole("button", { name: /processing/i })).toBeInTheDocument();
+    // Upload control is disabled mid-flight — cannot re-open the picker.
+    expect(screen.getByRole("button", { name: /processing/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /pick-image/i })).not.toBeInTheDocument();
+    resolveFetch(jsonResponse({ success: true, data: { image: "https://cdn/a.png" } }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /upload profile photo/i })).toBeInTheDocument(),
+    );
   });
 
   it("defaults phone/gender to empty strings when the user record has them as null", () => {

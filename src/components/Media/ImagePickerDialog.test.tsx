@@ -74,6 +74,14 @@ describe("ImagePickerDialog — layout", () => {
     expect(screen.getByRole("button", { name: "Chọn ảnh bìa" })).toBeInTheDocument();
   });
 
+  it("hides the Library tab when showLibrary is false", () => {
+    renderPicker({ showLibrary: false });
+
+    expect(screen.getByRole("button", { name: /Upload/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Enter URL/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Library|Thư viện/i })).not.toBeInTheDocument();
+  });
+
   it("hides the alt/caption fields unless withMeta is set", () => {
     renderPicker();
 
@@ -245,6 +253,21 @@ describe("ImagePickerDialog — uploading", () => {
       caption: "",
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("POSTs to a custom uploadEndpoint when provided (e.g. account avatar)", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockUpload({ url: "https://cdn/avatar.png" });
+    const { onSelect } = renderPicker({ uploadEndpoint: "/api/account/avatar" });
+    await choose(imageFile());
+
+    await user.click(screen.getByRole("button", { name: "Insert" }));
+
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/account/avatar",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("surfaces the server's error and stays open on a failed upload", async () => {
