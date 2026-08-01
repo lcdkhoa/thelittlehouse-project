@@ -9,8 +9,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // ─── PATCH /api/account/profile ───────────────────────────────────────────────
-// Self-service profile update: name, username, phone, dateOfBirth, gender, image.
-// All fields are optional (PATCH semantics). Username uniqueness is enforced by the DB.
+// Self-service profile update: name, phone, dateOfBirth, gender, image.
+// All fields are optional (PATCH semantics). Nothing here is unique — account
+// identity is `email` (unique + verified) and the immutable `id` (D-313).
 export async function PATCH(req: NextRequest) {
   try {
     const authUser = await requireAuth(req);
@@ -20,17 +21,6 @@ export async function PATCH(req: NextRequest) {
 
     if (Object.keys(data).length === 0) {
       return jsonError(400, "No fields provided to update");
-    }
-
-    // Username uniqueness check
-    if (data.username) {
-      const existing = await prisma.user.findUnique({
-        where: { username: data.username },
-        select: { id: true },
-      });
-      if (existing && existing.id !== authUser.id) {
-        return jsonError(409, "Username is already taken");
-      }
     }
 
     // Update using Better Auth API to invalidate/update session cache (Redis).
@@ -48,7 +38,6 @@ export async function PATCH(req: NextRequest) {
         name: true,
         email: true,
         image: true,
-        username: true,
         phone: true,
         dateOfBirth: true,
         gender: true,

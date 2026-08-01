@@ -22,7 +22,6 @@ export interface AuthUser {
   email: string;
   name?: string;
   image?: string;
-  username?: string;
   phone?: string;
   dateOfBirth?: string; // ISO string (serialized from Date)
   gender?: string;
@@ -60,7 +59,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       | (typeof sessionUser & {
           role?: string;
           image?: string;
-          username?: string;
           phone?: string;
           dateOfBirth?: string | Date | null;
           gender?: string;
@@ -75,7 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: extUser.email,
             name: extUser.name ?? undefined,
             image: extUser.image ?? undefined,
-            username: extUser.username ?? undefined,
             phone: extUser.phone ?? undefined,
             dateOfBirth: extUser.dateOfBirth
               ? typeof extUser.dateOfBirth === "string"

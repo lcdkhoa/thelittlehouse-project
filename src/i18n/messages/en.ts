@@ -197,8 +197,6 @@ export const en: Messages = {
     profile: {
       title: "Profile",
       subtitle: "Manage your personal information and account details.",
-      username: "Username",
-      usernamePlaceholder: "Username…",
       phone: "Phone number",
       phonePlaceholder: "Enter phone number…",
       dateOfBirth: "Date of birth",
@@ -212,10 +210,7 @@ export const en: Messages = {
       avatarTooLarge: "Image is too large. Max 1MB.",
       saved: "Profile updated.",
       saveFailed: "Could not save profile.",
-      usernameTaken: "Username is already taken.",
       nameRequired: "Please enter your full name.",
-      usernameShort: "Username must be at least 3 characters.",
-      usernameChars: "Only letters, numbers, and underscores are allowed.",
       saving: "Saving…",
       tierFree: "Free",
       tierPremium: "Premium",
@@ -1372,8 +1367,7 @@ export const en: Messages = {
     usage: {
       eyebrow: "Usage",
       title: "Usage",
-      subtitle:
-        "See seats, bandwidth and storage against your plan this period ({period}).",
+      subtitle: "See seats, bandwidth and storage against your plan this period ({period}).",
       panelTitle: "Your plan allowances",
       seatsLabel: "Seats in use",
       seatsHint: "Learners in your open managed classes (self-paced does not count).",

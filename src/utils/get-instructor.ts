@@ -38,17 +38,15 @@ const PROFILE_SELECT = {
 } as const;
 
 export async function getInstructorProfile(
-  idOrUsername: string,
+  id: string,
   viewer: AuthUser | null,
 ): Promise<InstructorProfile | null> {
-  // Canonical lookup is by id (usernames are optional + user-changeable);
-  // username works as a graceful fallback.
-  const profile =
-    (await prisma.user.findUnique({ where: { id: idOrUsername }, select: PROFILE_SELECT })) ??
-    (await prisma.user.findUnique({
-      where: { username: idOrUsername },
-      select: PROFILE_SELECT,
-    }));
+  // Lookup is by id only. The old username fallback went with the column
+  // (D-313); no link in the app ever produced a username URL — every caller
+  // builds `/instructor/${instructor.id}`. A public vanity slug, if ever
+  // wanted, should be its own purpose-built field rather than a login-shaped
+  // identifier.
+  const profile = await prisma.user.findUnique({ where: { id }, select: PROFILE_SELECT });
   if (!profile) return null;
 
   const courses = await prisma.course.findMany({

@@ -12,30 +12,22 @@ beforeEach(() => {
 });
 
 describe("getInstructorProfile", () => {
-  it("returns null when no user matches by id or username", async () => {
-    prismaMock.user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+  it("returns null when no user matches the id", async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce(null);
     const result = await getInstructorProfile("missing", viewer);
     expect(result).toBeNull();
-    expect(prismaMock.user.findUnique).toHaveBeenCalledTimes(2);
   });
 
-  it("looks up by id first, and falls back to username when id lookup misses", async () => {
-    prismaMock.user.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: "t1",
-        name: "Teacher",
-        image: null,
-        bio: "bio",
-        role: "teacher",
-      });
+  // D-313 removed the username column and with it the second lookup. A handle
+  // that is not an id must now simply miss — one query, no fallback.
+  it("looks up by id only, with no username fallback query", async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce(null);
     prismaMock.course.findMany.mockResolvedValue([]);
 
     const result = await getInstructorProfile("teacher-handle", viewer);
-    expect(result).not.toBeNull();
-    expect(result!.id).toBe("t1");
-    const secondCall = prismaMock.user.findUnique.mock.calls[1][0];
-    expect(secondCall.where).toEqual({ username: "teacher-handle" });
+    expect(result).toBeNull();
+    expect(prismaMock.user.findUnique).toHaveBeenCalledTimes(1);
+    expect(prismaMock.user.findUnique.mock.calls[0][0].where).toEqual({ id: "teacher-handle" });
   });
 
   it("returns a teacher profile with courses even when courses is empty", async () => {

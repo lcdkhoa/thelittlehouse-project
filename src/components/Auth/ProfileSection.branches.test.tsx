@@ -28,7 +28,6 @@ function baseUser(overrides: Record<string, unknown> = {}) {
     email: "jane@example.com",
     role: "student",
     image: null,
-    username: "",
     phone: "",
     dateOfBirth: null,
     gender: "",
@@ -98,13 +97,15 @@ describe("ProfileSection — extra branch coverage", () => {
 
   it("clears an existing inline field error once the field is edited again", async () => {
     renderProfile();
-    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "ab" } });
+    // `name` is the only field left with a client-side rule of its own once the
+    // username field was removed (D-313).
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "" } });
     fireEvent.click(saveBtn());
-    expect(await screen.findByText("Username must be at least 3 characters.")).toBeInTheDocument();
+    expect(await screen.findByText("Please enter your full name.")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "abcdef" } });
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "Jane" } });
     await waitFor(() => {
-      expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Please enter your full name.")).not.toBeInTheDocument();
     });
   });
 
@@ -198,16 +199,15 @@ describe("ProfileSection — extra branch coverage", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/account/avatar", expect.anything());
   });
 
-  it("defaults username/phone/gender to empty strings when the user record has them as null", () => {
+  it("defaults phone/gender to empty strings when the user record has them as null", () => {
     mockedAuth.mockReturnValue({
-      user: baseUser({ username: null, phone: null, gender: null }),
+      user: baseUser({ phone: null, gender: null }),
       isLoading: false,
       isAuthenticated: true,
       signOut: vi.fn(),
     } as unknown as ReturnType<typeof useAuth>);
     renderProfile();
-    expect(screen.getByLabelText(/username/i)).toHaveValue("");
-    expect(screen.getByLabelText(/phone/i)).toHaveValue("");
+    expect(screen.getByLabelText(/phone number/i)).toHaveValue("");
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios.every((r) => !r.checked)).toBe(true);
   });
