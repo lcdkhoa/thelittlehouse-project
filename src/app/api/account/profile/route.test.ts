@@ -62,25 +62,29 @@ describe("PATCH /api/account/profile", () => {
     expect(mockedUpdateUser).not.toHaveBeenCalled();
   });
 
-  it("returns 409 when the username is taken by another user", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u-other" });
+  // D-313: the column is gone, so `username` is now an unknown key. zod strips
+  // it, which must mean "never written" — not "written silently".
+  it("strips a username key instead of writing it", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "u1", name: "New Name" });
 
-    const res = await PATCH(makeReq({ username: "taken_name" }));
-    expect(res.status).toBe(409);
+    const res = await PATCH(makeReq({ name: "New Name", username: "jo_99" }));
+
+    expect(res.status).toBe(200);
+    expect(mockedUpdateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { name: "New Name" } }),
+    );
+    const forwarded = mockedUpdateUser.mock.calls[0][0].body as Record<string, unknown>;
+    expect(forwarded).not.toHaveProperty("username");
+  });
+
+  it("returns 400 when username is the only field sent (nothing left to update)", async () => {
+    const res = await PATCH(makeReq({ username: "jo_99" }));
+    expect(res.status).toBe(400);
     expect(mockedUpdateUser).not.toHaveBeenCalled();
   });
 
-  it("allows keeping your own username (no conflict)", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u1" });
-    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "u1", username: "myname" });
-
-    const res = await PATCH(makeReq({ username: "myname" }));
-    expect(res.status).toBe(200);
-    expect(mockedUpdateUser).toHaveBeenCalledOnce();
-  });
-
-  it("returns 400 on an invalid username (zod)", async () => {
-    const res = await PATCH(makeReq({ username: "no spaces!" }));
+  it("returns 400 on an over-long phone (zod)", async () => {
+    const res = await PATCH(makeReq({ phone: "lcdkhoa1992@gmail.com" }));
     expect(res.status).toBe(400);
     expect(mockedUpdateUser).not.toHaveBeenCalled();
   });

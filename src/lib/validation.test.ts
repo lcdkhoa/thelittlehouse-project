@@ -83,12 +83,21 @@ describe("selfRoleSchema", () => {
 
 describe("updateProfileSchema", () => {
   it("accepts a valid partial profile", () => {
-    expect(ok(updateProfileSchema, { name: "Jo", username: "jo_99" })).toBe(true);
+    expect(ok(updateProfileSchema, { name: "Jo", phone: "0900000000" })).toBe(true);
     expect(ok(updateProfileSchema, {})).toBe(true);
   });
-  it("rejects a username with illegal characters or a bad image url", () => {
-    expect(ok(updateProfileSchema, { username: "no spaces" })).toBe(false);
+  it("rejects an over-long phone or a bad image url", () => {
+    // 21 chars — the length a browser-autofilled email lands on, which is how
+    // this rule started failing saves with a generic message (D-313).
+    expect(ok(updateProfileSchema, { phone: "lcdkhoa1992@gmail.com" })).toBe(false);
     expect(ok(updateProfileSchema, { image: "not-a-url" })).toBe(false);
+  });
+  it("no longer accepts a username field", () => {
+    // Removed in D-313 — email + id are the identity. `.partial()` on a schema
+    // without the key means an incoming `username` is simply stripped, never
+    // written, so this must parse clean rather than throw.
+    const parsed = updateProfileSchema.parse({ name: "Jo", username: "jo_99" });
+    expect(parsed).not.toHaveProperty("username");
   });
 });
 

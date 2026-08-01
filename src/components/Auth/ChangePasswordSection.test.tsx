@@ -43,6 +43,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("ChangePasswordSection — autofill", () => {
+  // Chrome ignores autocomplete="off" for password-manager fill, and
+  // "current-password" actively invites it (the saved password was being filled
+  // into this card on load). "new-password" is the token it does respect.
+  it("declares new-password on all three fields so nothing is autofilled", () => {
+    render();
+    for (const get of [field.current, field.next, field.confirm]) {
+      expect(get()).toHaveAttribute("autocomplete", "new-password");
+    }
+  });
+
+  // The card owns a form element so Chrome cannot pair a profile text input
+  // (phone) with this password box as a login form.
+  it("keeps its inputs inside their own form marked autocomplete=off", () => {
+    render();
+    const form = field.current().closest("form");
+    expect(form).not.toBeNull();
+    expect(form).toHaveAttribute("autocomplete", "off");
+    expect(form).toContainElement(field.next());
+    expect(form).toContainElement(field.confirm());
+  });
+});
+
 describe("ChangePasswordSection — submit gating", () => {
   it("disables submit until all three fields are filled", async () => {
     const user = userEvent.setup();

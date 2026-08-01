@@ -31,7 +31,10 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 
 /**
  * Editable profile section on the /account page.
- * Handles: avatar upload, name, username, date of birth, phone, gender.
+ * Handles: avatar upload, name, date of birth, phone, gender.
+ *
+ * Identity lives on `email` (unique, normalized, verified) + the immutable `id`;
+ * there is deliberately no username field (D-313).
  */
 export default function ProfileSection() {
   const { t, locale } = useTranslation();
@@ -42,7 +45,6 @@ export default function ProfileSection() {
 
   const [form, setForm] = useState({
     name: user?.name ?? "",
-    username: user?.username ?? "",
     phone: user?.phone ?? "",
     dateOfBirth: user?.dateOfBirth ? user.dateOfBirth.split("T")[0] : "",
     gender: user?.gender ?? "",
@@ -58,7 +60,6 @@ export default function ProfileSection() {
     if (user && !isDirty) {
       setForm({
         name: user.name ?? "",
-        username: user.username ?? "",
         phone: user.phone ?? "",
         dateOfBirth: user.dateOfBirth ? user.dateOfBirth.split("T")[0] : "",
         gender: user.gender ?? "",
@@ -149,10 +150,6 @@ export default function ProfileSection() {
     if (field === "name" && form.name.trim().length === 0) {
       return t("account.profile.nameRequired");
     }
-    if (field === "username" && form.username) {
-      if (form.username.trim().length < 3) return t("account.profile.usernameShort");
-      if (!/^[a-zA-Z0-9_]+$/.test(form.username.trim())) return t("account.profile.usernameChars");
-    }
     return undefined;
   };
 
@@ -169,8 +166,9 @@ export default function ProfileSection() {
   // Map a server validation payload (zod treeified via handleApiError) onto the
   // matching form fields so 400s show inline/red on the offending field instead
   // of a generic toast. The message comes from our own rules — the server's zod
-  // text is English-only, and its `username` issues are not all "too short"
-  // (the old map claimed they were). Returns true when a field error was applied.
+  // text is English-only. Fields with no client-side rule of their own (phone)
+  // fall back to the generic validation message.
+  // Returns true when a field error was applied.
   const applyServerFieldErrors = (details: unknown): boolean => {
     const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
       ?.properties;
@@ -192,7 +190,6 @@ export default function ProfileSection() {
         /* v8 ignore next -- defensive: validate() already blocked save() unless
          * form.name.trim() is non-empty, so the `undefined` fallback is dead here */
         name: form.name.trim() || undefined,
-        username: form.username.trim() || null,
         phone: form.phone.trim() || null,
         dateOfBirth: form.dateOfBirth || null,
         gender: form.gender || null,
@@ -209,9 +206,9 @@ export default function ProfileSection() {
         // Refresh Better Auth session so updated fields propagate to AuthContext
         await authClient.getSession({ fetchOptions: { cache: "no-store" } });
         snackbar.success(t("account.profile.saved"));
-      } else if (res.status === 409) {
-        // Username uniqueness conflict → inline on the username field, not a toast.
-        setErrors({ username: t("account.profile.usernameTaken") });
+        // No 409 branch: username was the only unique field a user could collide
+        // on here, so with it gone (D-313) a conflict is unreachable and would
+        // fall through to the generic error toast below.
       } else if (res.status === 400 && applyServerFieldErrors(json.details)) {
         // Field-level validation errors were shown inline; no toast needed.
       } else {
@@ -321,8 +318,21 @@ export default function ProfileSection() {
         </Box>
       </Box>
 
-      {/* Personal info fields */}
-      <Box sx={{ p: 3 }}>
+      {/* Personal info fields.
+          This is its OWN <form>, deliberately: with no form element on the page
+          Chrome's password manager pairs the nearest text input with the password
+          box in the change-password card below and fills it with the saved
+          sign-in email — which is how "Số điện thoại" ended up holding an email.
+          `autoComplete="off"` alone does not stop that (Chrome ignores it for
+          password-manager fill); the form boundary is what breaks the pairing.
+          onSubmit is neutralised and the button is type="button" so the form
+          element never navigates. */}
+      <Box
+        component="form"
+        autoComplete="off"
+        onSubmit={(e: React.FormEvent) => e.preventDefault()}
+        sx={{ p: 3 }}
+      >
         <Box
           sx={{
             display: "grid",
@@ -338,19 +348,6 @@ export default function ProfileSection() {
             error={Boolean(errors.name)}
             helperText={errors.name}
             required
-            autoComplete="name"
-            fullWidth
-          />
-
-          {/* Username */}
-          <ModernTextField
-            label={t("account.profile.username")}
-            placeholder={t("account.profile.usernamePlaceholder")}
-            value={form.username}
-            onChange={(e) => handleFieldChange("username", e.target.value)}
-            error={Boolean(errors.username)}
-            helperText={errors.username}
-            // Not a login field — stop the browser autofilling the saved email here.
             autoComplete="off"
             fullWidth
           />
@@ -367,22 +364,29 @@ export default function ProfileSection() {
             fullWidth
           />
 
-          {/* Email (disabled – cannot be changed) */}
+          {/* Email (disabled – cannot be changed; it is the account identity) */}
           <ModernTextField
             label={t("common.email")}
             value={user?.email ?? ""}
             disabled
-            autoComplete="email"
+            autoComplete="off"
             fullWidth
           />
 
-          {/* Phone */}
+          {/* Phone. autoComplete="off" like every field here: this is a profile
+              form, and Chrome's password manager was filling the saved sign-in
+              email into this box (which then fails the server's max-20 rule).
+              error/helperText are wired because without them a 400 on this field
+              was invisible: applyServerFieldErrors suppresses the toast once it
+              maps a field, so the save failed with no feedback at all. */}
           <ModernTextField
             label={t("account.profile.phone")}
             placeholder={t("account.profile.phonePlaceholder")}
             value={form.phone}
             onChange={(e) => handleFieldChange("phone", e.target.value)}
-            autoComplete="tel"
+            error={Boolean(errors.phone)}
+            helperText={errors.phone}
+            autoComplete="off"
             fullWidth
           />
 
@@ -416,7 +420,12 @@ export default function ProfileSection() {
         </Box>
 
         <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
-          <ModernButton buttonVariant="primary" onClick={handleSave} disabled={saving}>
+          <ModernButton
+            type="button"
+            buttonVariant="primary"
+            onClick={handleSave}
+            disabled={saving}
+          >
             {saving ? t("account.profile.saving") : t("common.save")}
           </ModernButton>
         </Stack>

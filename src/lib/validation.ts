@@ -61,12 +61,6 @@ export const selfRoleSchema = z.object({
 export const updateProfileSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    username: z
-      .string()
-      .trim()
-      .min(3, "username must be at least 3 characters")
-      .max(40)
-      .regex(/^[a-zA-Z0-9_]+$/, "only letters, numbers, and underscores"),
     phone: z.string().trim().max(20).nullable(),
     dateOfBirth: z.coerce.date().nullable(),
     gender: z.enum(["male", "female", "other"]).nullable(),

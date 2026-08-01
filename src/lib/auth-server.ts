@@ -157,7 +157,6 @@ export const auth = betterAuth({
   // them via useSession() / get-session without a separate API call.
   user: {
     additionalFields: {
-      username: { type: "string", required: false, defaultValue: null },
       phone: { type: "string", required: false, defaultValue: null },
       dateOfBirth: { type: "date", required: false, defaultValue: null },
       gender: { type: "string", required: false, defaultValue: null },

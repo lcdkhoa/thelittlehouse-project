@@ -193,13 +193,13 @@ describe("handleApiError", () => {
     const err = new Prisma.PrismaClientKnownRequestError("Unique", {
       code: "P2002",
       clientVersion: "7.0.0",
-      meta: { target: ["email", "username"] },
+      meta: { target: ["email", "name"] },
     });
     const res = handleApiError(err, "t");
     expect(res.status).toBe(409);
     expect(await body(res)).toEqual({
       success: false,
-      error: "A record with this email, username already exists",
+      error: "A record with this email, name already exists",
     });
   });
 

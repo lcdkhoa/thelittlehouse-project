@@ -63,7 +63,16 @@ export default function ChangePasswordSection() {
 
   return (
     <ModernPanel title={t("account.password.title")}>
+      {/* Its own <form>, separate from the profile form above, so Chrome cannot
+          treat a profile text input as the "username" half of a login pair.
+          All three fields declare new-password: `off` does not stop Chrome
+          filling a saved password, and `current-password` actively invites it.
+          Deliberate trade-off — the owner wants no autofill at all here, so a
+          password manager can no longer offer to fill the current password. */}
       <Box
+        component="form"
+        autoComplete="off"
+        onSubmit={(e: React.FormEvent) => e.preventDefault()}
         sx={{
           display: "grid",
           gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
@@ -76,7 +85,7 @@ export default function ChangePasswordSection() {
           value={form.currentPassword}
           onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
           required
-          autoComplete="current-password"
+          autoComplete="new-password"
           fullWidth
           sx={{ gridColumn: { sm: "span 2" } }}
         />

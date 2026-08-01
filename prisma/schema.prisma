@@ -35,7 +35,8 @@ model User {
   email                  String                  @unique
   emailVerified          Boolean                 @default(false)
   image                  String?
-  username               String?                 @unique
+  // No `username`: account identity is `email` (unique, lowercased by Better
+  // Auth, verification required) plus the immutable `id`. Removed in D-313.
   phone                  String?
   dateOfBirth            DateTime?
   gender                 String? // "male" | "female" | "other"

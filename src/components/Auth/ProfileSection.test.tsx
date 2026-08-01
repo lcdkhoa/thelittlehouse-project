@@ -29,7 +29,6 @@ function baseUser(overrides: Record<string, unknown> = {}) {
     email: "jane@example.com",
     role: "student",
     image: null,
-    username: "",
     phone: "",
     dateOfBirth: null,
     gender: "",
@@ -80,6 +79,32 @@ describe("ProfileSection", () => {
     expect(screen.getByText("Free")).toBeInTheDocument();
   });
 
+  // Regression: Chrome's password manager filled "Số điện thoại" with the saved
+  // sign-in email (a 21-char value that then fails the server's max(20) phone
+  // rule with only a generic message). This is a profile form, not a login form
+  // — no field here may opt into autofill. The username field already carried
+  // autoComplete="off" for exactly this reason before it was removed.
+  it("opts every profile field out of browser autofill", () => {
+    renderProfile();
+    for (const label of [/full name/i, /phone number/i, /email/i]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off");
+    }
+  });
+
+  // The attribute alone is not enough — Chrome ignores it and pairs the nearest
+  // text input with the password box in the card below. Owning a form element is
+  // what breaks that pairing, so the boundary itself is part of the contract.
+  it("keeps the profile fields inside their own form marked autocomplete=off", () => {
+    renderProfile();
+    const phone = screen.getByLabelText(/phone number/i);
+    const form = phone.closest("form");
+    expect(form).not.toBeNull();
+    expect(form).toHaveAttribute("autocomplete", "off");
+    expect(form).toContainElement(screen.getByLabelText(/full name/i));
+    // A submit-typed button inside a form would navigate on click.
+    expect(screen.getByRole("button", { name: /^save$/i })).toHaveAttribute("type", "button");
+  });
+
   it("shows unverified email badge when email is not verified", () => {
     mockedAuth.mockReturnValue({
       user: baseUser({ emailVerified: false }),
@@ -111,17 +136,6 @@ describe("ProfileSection", () => {
     });
   });
 
-  it("rejects an invalid username (too short / bad characters)", async () => {
-    const u = userEvent.setup();
-    renderProfile();
-    await u.type(screen.getByLabelText(/username/i), "a!");
-    await u.click(screen.getByRole("button", { name: /^save$/i }));
-
-    await waitFor(() => {
-      expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
-    });
-  });
-
   it("saves profile edits via PATCH /api/account/profile", async () => {
     const u = userEvent.setup();
     renderProfile();
@@ -139,7 +153,10 @@ describe("ProfileSection", () => {
     await waitFor(() => expect(getSession).toHaveBeenCalled());
   });
 
-  it("shows a username-taken error on 409", async () => {
+  // Username was the only unique field here, so 409 lost its special case with
+  // it (D-313): a conflict is now just another server error, never an inline
+  // field message.
+  it("no longer special-cases a 409 as an inline field error", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
       status: 409,
@@ -149,10 +166,18 @@ describe("ProfileSection", () => {
     renderProfile();
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
-    expect(await screen.findByText("Username is already taken.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
+    );
+    // Nothing is marked invalid, and a failed save never refreshes the session.
+    expect(screen.getByLabelText(/full name/i)).not.toBeInvalid();
+    expect(screen.getByLabelText(/phone number/i)).not.toBeInvalid();
+    expect(getSession).not.toHaveBeenCalled();
   });
 
-  it("does not claim a valid username is too short when the server rejects it", async () => {
+  // A server field error on a field with no client-side rule of its own (phone)
+  // must fall back to the generic message rather than borrowing another field's.
+  it("shows the generic message for a server error on a field with no client rule", async () => {
     const u = userEvent.setup();
     vi.stubGlobal(
       "fetch",
@@ -162,20 +187,16 @@ describe("ProfileSection", () => {
         json: async () => ({
           success: false,
           error: "Validation failed",
-          details: { properties: { username: { errors: ["Invalid input"] } } },
+          details: { properties: { phone: { errors: ["Too long"] } } },
         }),
       })),
     );
     renderProfile();
 
-    // 8 characters, all legal — the client is happy, so this reaches the server.
-    await u.type(screen.getByLabelText(/username/i), "goodname");
+    await u.type(screen.getByLabelText(/phone number/i), "0900000000");
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
-    // The old map answered every server username issue with "at least 3
-    // characters" — nonsense for an 8-character name (D-199).
     expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
-    expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
   });
 
   it("uploads an avatar successfully", async () => {
@@ -262,16 +283,6 @@ describe("ProfileSection", () => {
 // save-flow stays fast and deterministic (see known-preexisting-test-env-issues).
 describe("ProfileSection — error & edge branches", () => {
   const saveBtn = () => screen.getByRole("button", { name: /^save$/i });
-
-  it("rejects a username with illegal characters even at ≥3 chars", async () => {
-    renderProfile();
-    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "abcd!" } });
-    fireEvent.click(saveBtn());
-    await waitFor(() => {
-      expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
-    });
-    expect(screen.getByLabelText(/username/i)).toBeInvalid();
-  });
 
   it("shows a toast and keeps the session when the avatar upload is rejected server-side", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({

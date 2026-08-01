@@ -49,7 +49,6 @@ describe("AuthContext", () => {
           email: "a@b.com",
           name: "Alice",
           image: "img.png",
-          username: "alice",
           phone: "123",
           dateOfBirth: "1990-01-01T00:00:00.000Z",
           gender: "female",
@@ -67,7 +66,6 @@ describe("AuthContext", () => {
       email: "a@b.com",
       name: "Alice",
       image: "img.png",
-      username: "alice",
       phone: "123",
       dateOfBirth: "1990-01-01T00:00:00.000Z",
       gender: "female",
@@ -119,7 +117,6 @@ describe("AuthContext", () => {
     });
     expect(result.current.user?.name).toBeUndefined();
     expect(result.current.user?.image).toBeUndefined();
-    expect(result.current.user?.username).toBeUndefined();
     expect(result.current.user?.phone).toBeUndefined();
     expect(result.current.user?.gender).toBeUndefined();
     expect(result.current.user?.dateOfBirth).toBeUndefined();
