@@ -1,6 +1,6 @@
 # 0. Tổng quan — Blueprint kỹ thuật Littlehouse
 
-> Bộ tài liệu này là "bản thiết kế" (blueprint) của hệ thống Littlehouse: một course platform kiểu Coursera. Mục đích: giúp chủ dự án (không chuyên sâu kỹ thuật) hiểu rõ hệ thống của chính mình, tham chiếu khi cần, và có đủ kiến thức để tự thiết kế một hệ thống tương tự trong tương lai.
+> Bộ tài liệu này là "bản thiết kế" (blueprint) của hệ thống Littlehouse: một **LMS cho giáo viên kiểu Moodle** (lớp học, sổ điểm, ngân hàng câu hỏi) khoác **lớp giao diện người học kiểu Coursera**, bán theo mô hình SaaS cho từng giáo viên. Mục đích: giúp chủ dự án (không chuyên sâu kỹ thuật) hiểu rõ hệ thống của chính mình, tham chiếu khi cần, và có đủ kiến thức để tự thiết kế một hệ thống tương tự trong tương lai.
 
 ## Cách dùng bộ tài liệu này
 

@@ -1,13 +1,16 @@
 ---
 name: learning-platform
-description: Load before any work on the Learning Platform redesign (Coursera-style course platform, block WYSIWYG authoring, auth/RBAC, course player, module configs). Use when implementing or changing courses, modules, lessons, the editor, the player, auth, progress, quizzes, discussions, or module gating. Keeps work aligned with the design docs and decision log.
+description: Load before any work on the learning platform (classes & rosters, courses/modules/lessons, block WYSIWYG authoring, auth/RBAC, course player, module gating). Use when implementing or changing any of those, or progress, quizzes, discussions, or the gradebook. Keeps work aligned with the design docs and decision log.
 ---
 
 # Learning Platform — consistency & tracing
 
-This project is migrating the Learning module from a flat MDX-notes blog into a **Coursera-style
-course platform** with **Google-Docs-style block authoring**, **auth + RBAC**, and configurable
-module gating. Stay consistent with the design — do not improvise architecture.
+A **teacher-run LMS shaped like Moodle** (classes & rosters, gradebook, question bank,
+restrict-access, proctoring, backup/restore), wearing a **Coursera-shaped learner skin** (catalog,
+overview landing, `/learn` player, notes, series, certificates), sold as **SaaS to teachers**
+(tiers/seats — a construct neither model has). The skin is **presentation, not capability**.
+**When the two models disagree, Moodle wins.** Full reasoning: `docs/learning-platform-redesign.md`
+§1. Stay consistent with the design — do not improvise architecture.
 
 ## Always do first
 
@@ -16,8 +19,12 @@ module gating. Stay consistent with the design — do not improvise architecture
    browser; data in its `DECISIONS[]` array, one object per line). **Don't read the whole file**
    (~100k tokens): `grep` a specific `D-###` or `Read` the last ~20 lines for recent context.
 2. **For auth/RBAC work** also read `docs/auth.md`.
-3. **For UI** apply `docs/design_philosophy.md` (Lumen tokens) — never hardcode colors/sizes.
-4. Check the current phase in §7 of the north star. Work the **current phase**; don't jump ahead.
+3. **For UI** apply `docs/design_philosophy.md` (**Nhà Nhỏ** tokens; Lumen v1 retired in D-125/126) —
+   never hardcode colors/sizes, and the app is light-only (D-157).
+4. **For anything touching enrolment, capacity, scheduling or the gradebook**, read
+   `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` first — the class epic
+   (§7.1 of the north star) is the platform's current centre of gravity, not the numbered phases.
+5. Check status in §7/§7.1 of the north star. Work the **current** epic; don't jump ahead.
 
 ## Core decisions (do not silently contradict — see `docs/changelogs.html` for full list)
 

@@ -1,17 +1,43 @@
 # AGENTS.md
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
+This file provides guidance to Codex and other coding agents when working with code in this repository.
 
-> This is a **Coursera-style course platform** (Course → Module → Lesson) with Better Auth + RBAC, a
-> Tiptap block editor, and a course player. It grew out of an old "Learning notes" blog whose `Learning`
-> module (MDX notes + editor + `/learning` routes + `learning` table) has been **fully removed** — this
-> file no longer documents it. Summary last reconciled **2026-07-15**; always confirm against the
-> canonical docs, which are authoritative:
+> **What this product actually is — read before designing anything.** A **teacher-run LMS shaped
+> like Moodle**, wearing a **Coursera-shaped learner skin**, sold as **SaaS to individual teachers**.
+> The three layers answer different questions — never infer one from another:
+>
+> - **Teaching & assessment = Moodle.** Teachers run _classes_ (`Class`/`ClassMembership`; every
+>   course auto-gets one `OPEN` self-study class plus 0..n `MANAGED` rosters) and work a gradebook:
+>   assignments + rubrics, a cross-course question bank, quiz attempts/pools/time limits,
+>   proctoring, restrict-access (password/schedule), co-teachers, announcements, live sessions,
+>   course backup & restore. Roster is **invite-based**: a teacher admits only already-enrolled
+>   students; unknown emails become a `ClassInvite` the student must accept.
+>   Decided in `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` §2:
+>   _"mô hình Moodle/LMS … **không** theo mô hình MOOC/Coursera"_.
+> - **Learner surface = Coursera.** Public catalog, overview landing + Enroll CTA, the `/learn`
+>   player (module rail, progress checks), notes/highlights, series, certificates. This is
+>   **presentation**, not the product model — don't reason about capability from it.
+> - **Commercials = neither.** Tiers (free/premium/ultra), **seats**, per-course caps — SaaS
+>   constructs Moodle has no concept of. See the `entitlements` skill.
+>
+> **When the two models disagree, Moodle wins.** Worked example — *capacity*: the Coursera answer is
+> cumulative sign-ups, the Moodle answer is a concurrent roster. **D-288 deleted the 30-day enrolment
+> window; seats are now members of ACTIVE `MANAGED` classes.** The class spec called the old cap
+> _"mảnh Coursera cuối cùng còn sót lại"_.
+>
+> Corollary — **the teacher is sovereign inside their own class.** Don't invent restrictions on a
+> teacher's own course/class in the name of "self-paced learners"; e.g. module scheduling applies to
+> **every** learner, not just managed cohorts (`computeModuleLock` takes no class kind — D-307).
+>
+> Structure is Course → Module → Lesson, with Better Auth + RBAC, a Tiptap block editor, and a
+> course player. (A legacy `learning` value survives in the RBAC `Resource` union; the old MDX
+> "Learning notes" module itself is fully removed.) Always confirm against the canonical docs,
+> which are authoritative:
 >
 > - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-207**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-305**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
-> - the `learning-platform` skill (`.Codex/skills/learning-platform/`).
+> - the `learning-platform` skill (`.agents/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
 
 ## Overview
@@ -22,23 +48,13 @@ The root route `/` redirects to `/courses`. The site header has no nav menu: log
 
 ## Commands
 
-```bash
-npm run dev              # Next dev server (localhost:3000)
-npm run build            # Production build. If types fail on stale routes (e.g. a
-                         #   removed route still referenced), delete .next and rebuild.
-npm run lint             # ESLint over the repo
-npm run format           # Prettier write; format:check to verify only
+Scripts live in `package.json` (`dev`/`build`/`lint`/`format`, the `db:*` Prisma set, the `test:*`
+Vitest + Playwright set). Two things that block are **not** guessable from there:
 
-npm run db:migrate       # prisma migrate dev — interactive; refuses non-interactively
-                         #   when a change drops a non-empty table (see Migrations note)
-npm run db:migrate:deploy# Apply pending migrations non-interactively (CI/destructive)
-npm run db:seed          # Seed via prisma/seed.ts (tsx) — categories, plans/features/prices, admin
-npm run db:studio        # Prisma Studio GUI
-npm run db:reset         # Drop + re-migrate + reseed (destructive)
-npm run db:generate      # Regenerate Prisma client after schema changes
-```
-
-There is no test runner configured. After editing `prisma/schema.prisma`, run `db:generate` (and a migration) before relying on the client types.
+- `npm run build` — if types fail on stale routes (e.g. a removed route still referenced), delete
+  `.next` and rebuild.
+- After editing `prisma/schema.prisma`, run `npm run db:generate` (and a migration) before relying
+  on the client types.
 
 ### Migrations note
 
@@ -58,37 +74,37 @@ Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vi
 
 Content is split across two stores, and this split is central:
 
-- **PostgreSQL (via Prisma)** holds metadata for all platform entities. See `prisma/schema.prisma` (the authoritative list — verify against it, not this summary). Models, grouped:
-  - **Subscription / entitlements & billing**: `Plan`, `Feature`, `PlanFeature`, `PlanPrice`, `Discount` (codes + AUTO campaigns, D-153/160), `Order`, `SubscriptionEvent`.
-  - **Auth**: `User`, `Account`, `Session`, `Verification`, `DeviceLoginRequest`.
-  - **Course platform (core)**: `Category`, `CourseSeries`, `Course`, `CourseFavorite`, `CourseInvite`, `CourseSetting`, `Module`, `Section`, `Lesson`, `Enrollment`, `LessonProgress`, `LessonNote` (notes/highlights), `DiscussionMessage`, `ModuleUnlock`.
-  - **Quizzes & question bank**: `Quiz`, `Question`, `QuestionOption`, `QuizAttempt`, `BankQuestion`, `BankQuestionOption` (teacher-owned cross-course bank, D-137).
-  - **Assignments & gradebook** (D-136): `Assignment`, `Submission`.
-  - **Class & communication** (D-139): `CourseTeacher` (co-teachers), `LiveSession`.
-  - **Certificates**: `CourseCertConfig`, `Certificate`, `CertRevocationRequest`.
-  - **Ops**: `AdminAuditLog` (unified audit log — carries a `resource` discriminator since D-156; the old `CourseBackupAuditLog` was folded in), `Notification`, `NotificationReceipt`, `NotificationPreference`.
-    Tables live in the dedicated `littlehouse` Postgres schema (the database is shared with another app), mapped via `@@schema("littlehouse")` and `@@map(...)`.
+- **PostgreSQL (via Prisma)** holds metadata for all platform entities. `prisma/schema.prisma` is the
+  authoritative list — read it, don't rely on a summary. Tables live in the dedicated `littlehouse`
+  Postgres schema (the database is shared with another app), mapped via `@@schema("littlehouse")`
+  and `@@map(...)`.
 - **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual lesson bodies as **Tiptap/ProseMirror JSON** at `courses/<courseId>/lessons/<lessonId>.json` (`src/utils/lesson-content.ts`) — _not_ MDX. The DB row is the source of truth for _which_ lessons exist; R2 is the source of truth for reading-lesson _content_. Assignment submissions and other uploads live in R2 too.
 
 ### Subscription / entitlements & Billing
 
-Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks. Three hierarchical plans (`free` → `premium` → `ultra`) are stored in `Plan`/`Feature`/`PlanFeature` (DB-driven, 60s TTL cache). Features are **typed** — each has a `valueType` of `boolean | number | enum`, and per-plan values live in `PlanFeature` (`enabled` for booleans, `value` for number/enum), all admin-editable. The **single source of truth in code** is the registry `FEATURE_REGISTRY` in `src/configs/features.ts` (key + type + fail-closed default + `category`); `FEATURES` string keys derive from it. Feature **display metadata is code-owned**: `category` is a typed **`FeatureCategory` enum** (Teaching/Authoring/Learning/Account/Customize/Support, ordered by `FEATURE_CATEGORY_ORDER`) and user-facing names/group labels live in **i18n** (`features.names.*`, `features.category.*`) — the DB `Feature` row's `name/icon/order/category` columns are legacy/unused by the UI. Accordingly `/admin/plans` has **no Add/Edit/Delete-feature UI** (features are code-defined): it shows a **read-only, category-grouped value matrix** that only edits per-plan values. The catalog's feature **set** is built from `FEATURE_REGISTRY` (not the DB rows) in `getCatalog`, so a feature that is deleted/disabled/renamed in the DB degrades to its registry default (the free baseline) instead of vanishing and failing a numeric gate to `0`. The DB owns only per-plan values + display metadata; the admin API (`DELETE /api/admin/features/[id]`) **refuses to delete a feature whose key is in the registry** (409), and `npm run test:features` (`scripts/check-feature-sync.ts`) guards registry↔seed drift. The pure resolver is `src/lib/entitlements-core.ts` (`resolveValue`/`hasFeature`, admin gets the most-generous value). Server accessors in `src/lib/entitlements.ts`: `requireFeature` (boolean gate), `getLimit` (number), `getFeatureValue` (enum), `requireWithin(req, key, current)` (quota gate → `FEATURE_LOCKED` with `limit`/`current`), plus `getLimitForTier(tier, key)` for Better Auth hooks. For a route gated by a single static boolean feature, prefer the `withFeature(key, handler)` HOF (`src/lib/with-feature.ts`) — it runs the gate before the handler and routes errors through `handleApiError`, e.g. `export const POST = withFeature(FEATURES.X, async (req, { params }) => {…})`. Quota gates (`requireWithin`) stay inline since they need a runtime count. Client: `<FeatureGate>` (`src/components/FeatureGate/`) and `useFeature` / `useLimit` / `useFeatureValue` from `EntitlementProvider` (actor-scoped). **Owner-tier client gates (D-219):** any authoring gate the server resolves on the course-**OWNER's** tier (`requireFeatureForTier`) must use `useOwnerFeature`/`useOwnerLimit` from **`OwnerEntitlementContext`**, NOT the actor's `useFeature` — else a co-teacher whose tier differs from the owner sees the wrong padlock (locked though the server would accept, or unlocked then 403 on save). The `/teach` lesson & course pages seed it from an owner-tier `buildSnapshot` (via `getLessonContext`/`getCourseOwner`). Currently owner-scoped in the client: QuizEditor's `quiz_media`/`interactive_chart`/`interactive_classification`/`question_groups`/`quiz_random_pool` and CourseEditor's `module_access_lock`; `quiz_import_docx` and the `customize_appearance` accent picker stay **actor**-scoped by design. **Rule:** never read `user.tier` directly outside the entitlement layer and never gate on a raw string — always a `FEATURES`/registry key through an accessor. `admin` role bypasses tier checks. The device-session limit (`device_limit`, free 2 / premium 5 / ultra 10) is a numeric feature resolved through this system (`src/lib/auth-server.ts`). Other gated features (Phase 2): `max_students_per_course` (enrollment cap by **course-owner** tier — a plain 403, not an upsell, `enroll` route), `quiz_retries` (per-plan attempts, backed by the `QuizAttempt` model, enforced in `quiz/submit` for QUIZ lessons only), `autosave` (boolean, client `LessonEditor`), `quiz_import_docx` (boolean, docx import route + button), `priority_support` (display-only), `max_private_courses` (number, free **0** / premium 30 / ultra 1000; `requireWithin` when a course flips **into** `PRIVATE` — `POST /api/courses` + `PATCH /api/courses/[id]`), `module_access_lock` (boolean, premium+; `requireFeature` when a module sets a password or scheduled window — module create/update routes; clearing is never gated), `customize_appearance` (boolean, premium+, category **Customize**; gates the player's content-background color/image **on the course-OWNER's effective tier** (D-152) — `requireFeatureForTier` when `CourseSetting.bgType` ≠ `none` in `PUT /api/courses/[id]/settings`, admin requester bypass; learners on a free-owner course have the section hidden, no upsell. The teacher-side accent picker still gates on the actor via `useFeature` + `PATCH /api/courses/[id]`). Client lock badges use the shared `ModernPremiumFeature` (`src/components/ModernPremiumFeature/`) + `useFeature`/`useLimit`. Public pricing page at `/pricing` renders typed values (monthly prices only — the yearly toggle was deferred; prices sourced from `PlanPrice`). **The current registry (`src/configs/features.ts`) also gates, all resolved on the course-OWNER's tier via `requireFeatureForTier` unless noted:** `quiz_media` (bool — media on quiz Q/A, D-140), `interactive_chart` (bool — CHART questions, D-141), `course_certificate` (bool — issue completion certificates), `max_assignments_per_course` (number 2/20/∞) + `grading_rubric` (bool) + `gradebook_export` (bool, Ultra) [Phase 11], `question_bank_size` (number 50/500/5000) + `quiz_random_pool` (bool) [Phase 12], `co_teachers_per_course` (number 0/1/5) + `live_sessions` (bool) + `announcement_email` (bool, Ultra) [Phase 13], `course_backup_restore` (bool, Ultra-only, owner-only — not co-teachers), and `quiz_proctoring` (bool, premium+; D-182 — per-course `CourseProctorConfig` enabling clipboard poisoning + tab-away tracking + a retyped-pledge overlay + per-question timing, reported in the gradebook. Gated **only when enabling** — the disable path is never gated so a downgraded owner can always turn it off — and `getProctorPolicy` does not re-check the owner's tier, so already-enabled courses stay proctored until the owner disables them). Phase 14's `ai_generations_per_month` is specced but **not yet in the registry**. `src/configs/features.ts` is the authoritative list; `category` is the typed `FeatureCategory` enum (Teaching/Authoring/Learning/Account/Customize/Support).
+Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks
+(`free` → `premium` → `ultra`). The **single source of truth in code** is the typed registry
+`FEATURE_REGISTRY` in `src/configs/features.ts` (key + `valueType` + fail-closed default + `category`);
+the DB (`Plan`/`Feature`/`PlanFeature`) owns only per-plan **values**, never the feature set.
 
-**Billing Integration:** Three provider adapters exist in `src/lib/payments/` (`MOMO`, `VNPAY`, `VIETQR`). **The live flow is `VIETQR`: a self-rendered VietQR QR on the internal `/order` page + manual admin confirmation via `PATCH /api/admin/orders/[orderCode]/status` (see Decision Log D-114). MoMo/VNPay (signed gateway redirect + verified IPN) are implemented but hidden in the UI pending business registration.** Checkout requests (`POST /api/payments/checkout`) generate a signed gateway redirect URL for MoMo/VNPay, or an `/order` redirect + admin email for VietQR. Gateways communicate status asynchronously via verified IPN webhooks (`POST /api/payments/[provider]/ipn`), which act as the source of truth, updating `Order` status atomically within a transaction to prevent double-fulfillment. The user's tier is extended (`tierExpiresAt`) with proration logic (Google Play `IMMEDIATE_WITH_TIME_PRORATION` rules converting leftover value to bonus days at daily rate `monthly / 30`) or immediately downgraded (non-payment, credit-converting days extension). Daily cron (`GET /api/cron/subscriptions`, Vercel Cron endpoint) runs to expire user tiers and alert them 7 days prior. Active plan info, proration previews, and order history are rendered under `/account/payment` (detail at `/account/subscription`). An admin may grant a tier without an order **only** via `PATCH /api/admin/users/[id]/tier` (`{ tier, months }` → `grantTierByAdmin`, audited); `tier` is deliberately **not** in `adminUpdateUserSchema`, so a grant always sets `tierExpiresAt` and can never be perpetual (D-184). See specs at `docs/superpowers/specs/2026-06-30-payment-integration-design.md` (payment integration adapter and lifecycles) and `docs/superpowers/specs/2026-07-01-payment-integration-fe-design.md` (front-end payment integration).
+**Invariants — these hold everywhere, no exceptions:**
 
-**Discounts (D-153/160):** the `Discount` model backs both admin-managed **CODE**s (applied at checkout) and **AUTO** campaigns (auto-applied, strikethrough pricing + `CampaignBadge` countdown). Pure core `src/lib/discount-core.ts`; **no stacking** (best-for-buyer wins), 1000đ floor, redemption consumed at PENDING→PAID inside `applySubscriptionForOrder`. `Order.amount` stays the final payable amount (VietQR/IPN exact-match untouched); `originalAmount`/`discountAmount`/`discountId` are snapshot columns. Admin CRUD at `/admin/discounts`.
+- Never read `user.tier` directly outside the entitlement layer, and never gate on a raw string —
+  always a `FEATURES`/registry key through an accessor (`requireFeature` / `getLimit` /
+  `getFeatureValue` / `requireWithin` in `src/lib/entitlements.ts`).
+- `admin` role bypasses tier checks entirely.
+- **Owner-tier vs actor-tier (D-219):** any authoring gate the server resolves on the course-**OWNER's**
+  tier (`requireFeatureForTier`) must use `useOwnerFeature`/`useOwnerLimit` from
+  **`OwnerEntitlementContext`** on the client — NOT the actor's `useFeature`. Otherwise a co-teacher
+  whose tier differs from the owner sees the wrong padlock (locked though the server would accept,
+  or unlocked then 403 on save).
+- A gate that **enables** a paid behaviour is checked; the **disable/clear** path never is, so a
+  downgraded owner can always turn something off.
 
-### Platform capabilities beyond the core (Phases 11–15)
-
-Shipped since the original roadmap (see the Decision Log for each; specs under `docs/superpowers/specs/2026-07-04-phase-*`):
-
-- **Assignments & gradebook (Phase 11, D-136):** `ASSIGNMENT` lesson type with text/file submissions in R2 (`Assignment`/`Submission`), teacher grading + rubric + feedback, per-course gradebook (teacher matrix + student view, CSV export). Since **D-256** an assignment may instead carry a list of writing questions (`Assignment.questions`: prompt + short/long box + word limits + points + sample answer), which **replace** the rubric as the grading breakdown (the two are mutually exclusive) and are scored per question via `Submission.rubricScores` matched on `questionId`. The R2 body is then `{ answers: { [questionId]: string | doc } }` — the legacy bare-doc shape still reads fine. Sample answers never travel with the config: they come from `GET /api/lessons/[id]/assignment/hints`, unlocked only once the student has submitted or submissions are permanently closed. Pure helpers (word count, both body shapes, hint stripping, unlock rule) live in `src/lib/assignment-questions.ts`. Every `ASSIGNMENT` lesson is guaranteed an `Assignment` row (**D-255**) — without one the player used to hide the submit form silently.
-- **Question bank & exams (Phase 12, D-137):** teacher-owned cross-course bank (`BankQuestion`/`BankQuestionOption`, copy-on-use snapshots), quiz random pool + shuffle + time limit, docx→bank import.
-- **Class & communication (Phase 13, D-139):** per-course announcements (COURSE-audience notifications), **co-teachers** (`CourseTeacher` + team-aware `requirePermission` — owner-only allowlist to invite, `courseTeamRole` gates on `status==="ACCEPTED"`), live-session schedule (`LiveSession`, `publishAt` reminders).
-- **Course overview & series (Phase 15, D-147):** Coursera-style overview landing at `/courses/[slug]` (hero + Enroll CTA, tabs, instructor card); the **player moved to `/courses/[slug]/learn`**. PUBLIC-course overview + `/instructor/[id]` profile are anonymous-accessible (middleware allowlist + loader RBAC). `CourseSeries` is a light owner-only shelf.
-- **Certificates:** owner-issued branded completion certificates (`CourseCertConfig`/`Certificate`/`CertRevocationRequest`), gated by `course_certificate` on the owner's tier.
-- **Course backup & restore (D-155, Ultra, owner-only):** owner downloads a single JSON snapshot of authored content (no learner data) and restores via **ID-preserving diff-sync in one transaction** (`src/lib/course-backup-*.ts`) — never delete-then-recreate (would cascade-wipe `LessonProgress`/`QuizAttempt`/`Submission`). Rate-limited; audited into `AdminAuditLog` (`resource="course_backup"`), viewable at `/admin/audits`.
-- **AI-assisted authoring (Phase 14, D-135):** specced (draft-only quiz/summary generation via `src/lib/ai/` + Anthropic API, `ai_generations_per_month` quota) but **not yet implemented**.
+Full detail — accessor semantics, the complete gate catalog, billing/IPN/proration, discounts, and the
+Phase 11–15 capabilities (assignments & gradebook, question bank, co-teachers & live sessions,
+certificates, course backup/restore) — lives in the **`entitlements` skill**
+(`.agents/skills/entitlements/SKILL.md`). Load it before touching any of those.
 
 ### Multi-brand white-label (D-154)
 
@@ -100,16 +116,7 @@ Localizable text fields may be plain strings **or** `{ en, vi }` (`LocalizedStri
 
 ### API routes
 
-Route handlers live in `src/app/api/**/route.ts`:
-
-Top-level route groups: `account`, `admin`, `auth`, `bank`, `classes`, `class-invites`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
-
-- **`/api/courses`** (+ `/[id]`, `/[id]/enroll`, `/[id]/settings`, …) — course CRUD, enrollment, per-course settings.
-- **`/api/modules`**, **`/api/sections`**, **`/api/lessons`** (+ `/[id]/quiz`, `/[id]/submit`, …) — the Course → Module → Section → Lesson tree and quiz/progress writes.
-- **`/api/media`** — content uploads (lesson/assignment bodies + images to R2).
-- **`/api/payments/checkout`** — creates a pending order; signed gateway redirect (MoMo/VNPay) or `/order` redirect (VietQR).
-- **`/api/payments/[provider]/ipn`** — verifies and processes async payment gateway callbacks.
-- **`/api/cron/subscriptions`** — daily cron executing subscription expiration and 7-day warnings.
+Route handlers live in `src/app/api/**/route.ts` — browse that tree for the current groups and endpoints.
 
 Write routes follow a consistent contract using shared helpers in `src/lib/`:
 
@@ -138,44 +145,36 @@ Write routes follow a consistent contract using shared helpers in `src/lib/`:
 
 ## Blueprint documentation (`docs/html/` + `docs/md/`)
 
-The "blueprint" doc set is a Vietnamese-language explanation of the system for the non-technical project owner — how it works, why it was built this way, and what to watch out for, so it can also serve as a reference for building a similar system from scratch. It covers 8 topics (numbered `01`–`08`) plus an index (`00-tong-quan`): database/Prisma, authentication, RBAC, enrollment, the block editor, subscription/entitlements, manual (VietQR) payment, and gateway (MoMo/VNPay) payment. **Each topic has two parallel files with the same content**: `docs/html/NN-*.html` (styled, Mermaid diagrams, analogies, FAQ — for the human owner) and `docs/md/NN-*.md` (terse, exact `file:line` references — for future Codex sessions). Shared CSS lives at `docs/html/assets/style.css`.
+The "blueprint" doc set is a Vietnamese-language explanation of the system for the non-technical project owner — how it works, why it was built this way, and what to watch out for, so it can also serve as a reference for building a similar system from scratch. It covers 8 topics (numbered `01`–`08`) plus an index (`00-tong-quan`): database/Prisma, authentication, RBAC, enrollment, the block editor, subscription/entitlements, manual (VietQR) payment, and gateway (MoMo/VNPay) payment. **Each topic has two parallel files with the same content**: `docs/html/NN-*.html` (styled, Mermaid diagrams, analogies, FAQ — for the human owner) and `docs/md/NN-*.md` (terse, exact `file:line` references — for future Claude Code sessions). Shared CSS lives at `docs/html/assets/style.css`.
 
 **Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/changelogs.html` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
 
-## Testing (ĐANG TẠM DỪNG — xem khung dưới)
+## Testing
 
-> **⏸ TẠM DỪNG TOÀN BỘ VIỆC TEST (owner, 2026-07-25): "tạm thời tắt hết các testing, tập trung
-> vào feature trước."** Trong giai đoạn này:
->
-> - **KHÔNG viết** test mới cho code feature mới (đã bắt đầu từ D-245, nay mở rộng).
-> - **KHÔNG chạy** `npm run test`, `npm run test:coverage`, `npx vitest` — kể cả suite hẹp của
->   file vừa sửa — trừ khi owner yêu cầu đích danh.
-> - Cổng chất lượng duy nhất trước khi push: **`npm run build` + `npm run lint`** (đều phải xanh).
-> - Stop hook `npm run --silent test:new-files` đã **bị bỏ khỏi `.Codex/settings.json`**; khôi phục
->   nguyên văn từ git history khi nối lại kỷ luật test.
-> - Ngưỡng bên dưới **KHÔNG bị bãi bỏ, chỉ hoãn**: tuyệt đối không hạ `coverage-baseline.json`
->   hay floor 90% trong `vitest.config.ts`. Nợ test phải trả sau, không xoá nợ.
->
-> Toàn bộ phần còn lại của mục này là quy tắc **sẽ áp dụng lại** khi owner ra hiệu — đọc để biết
-> mình đang nợ gì, đừng đọc như việc phải làm ngay.
+> **▶ ĐÃ NỐI LẠI (owner, 2026-07-29):** giai đoạn tạm dừng test (2026-07-25 → 2026-07-29) **kết
+> thúc**. Code mới **phải kèm test** trở lại. Đổi lại, ngưỡng hạ xuống: **chỉ cần ~70% coverage
+> trên phần code mới** là đủ để merge (trước là ~80%/90%). Mỗi **đợt maintain** sau này sẽ **nâng
+> dần** tỉ lệ bao phủ — 70% là sàn khởi động, không phải đích.
 
-Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~80% coverage trên phần code mới là
+Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~70% coverage trên phần code mới là
 ĐỦ để merge** (không bắt buộc kéo test tới mức `coverage-baseline.json` cho từng feature) —
-phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt test sau**
-(D-234). Vẫn KHÔNG được hạ `coverage-baseline.json`: bank là mục tiêu aspirational, giữ nguyên;
-chỉ bỏ ràng buộc "mỗi feature phải đạt bank".
+phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt maintain sau**
+(D-234, hạ ngưỡng 2026-07-29). Vẫn KHÔNG được hạ `coverage-baseline.json` hay floor trong
+`vitest.config.ts`: bank là mục tiêu aspirational, giữ nguyên; chỉ ngưỡng **cho từng feature** mới
+hạ. Nợ test là nợ hoãn, không phải nợ xoá.
 
 - **File mới** trong `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ **phải** có `.test.ts`
   cùng thư mục. Component mới **có logic** (state / nhánh / handler) ⇒ **phải** có `.test.tsx`.
   Component thuần presentational (chỉ props → JSX, không nhánh) được miễn.
 - **Bug fix** ⇒ **phải** kèm test tái hiện bug, viết TRƯỚC khi sửa, và phải thấy nó ĐỎ trước rồi
   mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
-- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng bắt buộc (phải
-  xanh). `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational** — `npm run
-test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn merge
-  cho từng feature**: một feature đạt ~80% trên code mới là đủ, phần dôi được top-up sau. **Tuyệt
-  đối không hạ `coverage-baseline.json` để làm xanh** (bank chỉ đi lên khi có đợt test top-up thật
-  sự nâng số đo, không bao giờ re-bank xuống). Đọc theo **branches** — metric chặt nhất.
+- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng **toàn repo**, giữ
+  nguyên — không đụng vào. `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational**
+  — `npm run test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn
+  merge cho từng feature**: một feature đạt **~70%** trên code mới là đủ (2026-07-29), phần dôi
+  top-up ở đợt maintain sau. **Tuyệt đối không hạ `coverage-baseline.json` hay floor để làm xanh**
+  (bank chỉ đi lên khi có đợt top-up thật sự nâng số đo, không bao giờ re-bank xuống). Đọc theo
+  **branches** — metric chặt nhất.
 - Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
 - **Test theo HÀNH VI, đủ mọi ROLE (bắt buộc, chuẩn ngành — D-213).** Bất kỳ đơn vị nào
   (route/component/lib) mà hành vi **rẽ theo vai trò** — `student` / `teacher` (owner) /
@@ -189,36 +188,104 @@ test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG c
   nhau có chủ đích, có test riêng chốt đúng sự khác biệt đó. Điểm cần soi: server strip/serve theo
   role, gate mở/khoá, gate resolve trên **tier của owner chứ không phải actor** (co-teacher!), chrome
   hiển thị theo role.
-- `npm run test:new-files` (chạy tự động qua `Stop` hook) cảnh báo file source mới thiếu test.
+- `npm run test:new-files` (chạy tự động qua `Stop` hook, `.claude/settings.json`) cảnh báo file
+  source mới thiếu test. Nó chỉ soi file **chưa commit** (`git status --porcelain`) — đã commit rồi
+  thì hook không thấy nữa, nên đừng coi "xanh" là bằng chứng cho lịch sử. Hook này từng bị gỡ
+  2026-07-25 → 2026-08-01 (D-304), để lại **21 file bắt buộc-có-test mà chưa có** — xem D-305.
 - Gotcha đã biết, đừng khám phá lại: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` có test
   save-flow flaky sẵn; `format:check` báo ~873 file do CRLF; `.next/dev/types` cũ làm
   `tsc --noEmit` bỏ qua semantic check toàn repo (D-200).
 
 ## Conventions
 
-- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away).
+- **KHÔNG BỊA CODE. Có chứng cứ mới được làm.** Mọi khẳng định về hành vi của code phải dựa trên
+  thứ vừa **đọc tận mắt** trong repo hoặc `node_modules` — không suy từ trí nhớ, không "chắc là
+  MUI/Prisma/Next làm thế". Chưa xác minh được thì **đọc file / grep / chạy thử trước**, hoặc nói
+  thẳng là chưa chắc; tuyệt đối không đoán rồi viết như sự thật. Không tự ý làm phần việc chưa có
+  căn cứ hay chưa được chốt.
+- **Tự phản biện như một QA khó tính.** Sau khi viết xong, đọc lại code bằng con mắt đi tìm lỗi,
+  không phải đi tìm sự đồng thuận: hành vi **ẩn** (prop bị component cha `cloneElement` bơm vào,
+  default của schema, thứ tự CSS/override, giá trị `null` vs `undefined`), **edge case** (rỗng, 0,
+  âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
+  (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
+  im lặng cho qua là vi phạm quy tắc này.
+- **LUÔN thi hành plan bằng Inline Execution — KHÔNG dùng subagent.** Khi một plan đã viết xong và
+  tới lúc làm, dùng `superpowers:executing-plans` (làm tuần tự trong phiên, dừng ở checkpoint để
+  owner xem). **Không** dùng `superpowers:subagent-driven-development`, và **đừng hỏi lại "chọn cách
+  nào"** — mặc định là Inline. Lý do: subagent bắt đầu từ ngữ cảnh trắng nên phải suy lại những thứ
+  phiên này đã **xác minh tận mắt**; nó không biết chứng cứ nào đã đọc, nên đúng cái nó dễ làm nhất
+  là **bịa code** và bỏ sót nhánh vai trò — hai thứ hai quy tắc trên tồn tại để chặn.
+- **Hai quy tắc trên áp cho TỪNG TASK khi thi hành, không phải chỉ khi viết plan.** Mỗi task xong,
+  trước khi commit: tự soi hành vi **ẩn** + **edge case** + **đủ 4 vai** (student / teacher-owner /
+  co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
+  cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
+  trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
+- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
-- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
+- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
-- **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Codex/agent co-author line). This overrides the default agent behaviour of appending a co-author.
+- **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
 
-## Session close-out (bắt buộc mỗi phiên)
+## Session close-out (bắt buộc mỗi phiên — MỌI agent, không riêng Claude Code)
 
-Trước khi kết thúc một phiên có thay đổi đáng kể (code/quyết định/tiến độ), **luôn** cập nhật cả hai:
+> **Đọc kỹ nếu bạn không phải Claude Code.** Repo giữ **hai file hướng dẫn song song, bắt buộc
+> giống hệt nhau về nội dung** — một cho Claude Code, một cho các agent khác (cả hai ở thư mục
+> gốc). **Sửa file này mà không sửa file kia là lỗi.** Repo này được nhiều agent cùng làm, và bỏ
+> qua mục dưới đây là nguyên nhân số một gây lệch: phiên sau — của bạn hoặc của agent khác — mất
+> sạch ngữ cảnh rồi hai bên đi hai hướng trên cùng một file. **Đây là luật của repo, không phải
+> gợi ý.**
 
-1. **Decision Log** (`docs/changelogs.html`) — thêm một object `D-<n>` mới vào **cuối** mảng
-   `DECISIONS[]` bằng cách `Edit` phần đuôi `];` (không cần đọc cả file ~100k token; trang tự sort
-   newest-first theo ID) cho **mọi quyết định kiến trúc/hành vi/quy ước**
-   hoặc mốc hoàn thành một mảng việc; đảo quyết định cũ bằng một entry thay thế (đặt `"reverses": true`,
-   không sửa lịch sử). `decision`/`notes` nhận Markdown inline (`**bold**`, `` `code` ``, `$LaTeX$`).
-   Chỉ bug-fix/coverage/refactor thuần, không đổi quyết định thì được bỏ qua Decision Log. Cập nhật doc
-   thiết kế liên quan trong cùng thay đổi để docs không lệch code.
-2. **MEMORY.md** (auto-memory, `…/memory/`) — thêm/cập nhật một dòng chỉ mục cho những gì **không suy ra
-   được từ repo**: mốc tiến độ epic, quyết định của owner, hướng đi tiếp theo, gotcha mới. Theo nguyên tắc
-   "tiết kiệm": KHÔNG lưu thứ code/git/Decision Log đã ghi; gộp vào memory sẵn có thay vì tạo trùng.
+Trước khi kết thúc một phiên có thay đổi đáng kể (code / quyết định / tiến độ), **luôn** cập nhật
+**cả hai** nơi dưới đây. Nói ngắn: **quyết định → Decision Log; trạng thái & định hướng → memory.**
 
-Nói ngắn: **quyết định → Decision Log; trạng thái/định hướng phiên → MEMORY.md.** Đừng đóng phiên mà bỏ trống cả hai.
+### 1. Decision Log — `docs/changelogs.html` (trong repo)
+
+Thêm một object `D-<n>` mới vào **cuối** mảng `DECISIONS[]` bằng cách `Edit` phần đuôi `];` — không
+cần đọc cả file (~100k token; trang tự sort newest-first theo ID). Ghi cho **mọi quyết định kiến
+trúc / hành vi / quy ước** hoặc mốc hoàn thành một mảng việc. Đảo quyết định cũ bằng **một entry
+thay thế** (đặt `"reverses": true`) — **không sửa lịch sử**. `decision`/`notes` nhận Markdown inline
+(`**bold**`, `` `code` ``, `$LaTeX$`). Chỉ bug-fix / coverage / refactor thuần, không đổi quyết
+định thì được bỏ qua. Cập nhật doc thiết kế liên quan trong cùng thay đổi để docs không lệch code.
+
+Hình dạng một entry:
+
+```js
+,{ "id":"D-307", "date":"2026-08-01", "decision":"**Tóm tắt in đậm.** Chi tiết…",
+   "notes":"Bằng chứng, số đo, thứ cố ý KHÔNG làm, bẫy cho phiên sau…",
+   "tags":["Docs","Testing"] }
+```
+
+### 2. Memory — thư mục **NGOÀI** repo
+
+```
+C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\
+```
+
+Quy tắc suy ra đường dẫn nếu máy khác: `<HOME>/.claude/projects/<đường-dẫn-repo-thay-mọi-ký-tự-
+không-phải-chữ-số-bằng-dấu-gạch-ngang>/memory/` — ở đây `D:\personal_repo\littlehouse-project` →
+`D--personal-repo-littlehouse-project`.
+
+Mỗi sự việc = **một file `.md` riêng** trong thư mục đó, **cộng một dòng chỉ mục** trong
+`MEMORY.md` cùng thư mục (`- [Tiêu đề](ten-file.md) — móc câu ngắn`). `MEMORY.md` **chỉ là mục
+lục** — đừng nhét nội dung vào đó. Frontmatter của file memory:
+
+```markdown
+---
+name: <slug-kebab-case>
+description: <một dòng, dùng để quyết định có nạp lại hay không>
+metadata:
+  type: user | feedback | project | reference
+---
+```
+
+Ghi cái **không suy ra được từ repo**: mốc tiến độ epic, quyết định của owner, hướng đi tiếp theo,
+gotcha mới, "thứ đã thử và thất bại". **KHÔNG** ghi thứ code / git / Decision Log đã nói. Gộp vào
+file memory sẵn có thay vì tạo file trùng; liên kết bằng `[[ten-file-khac]]`.
+
+> **Nếu agent của bạn không ghi được file ngoài repo:** đừng im lặng bỏ qua. Nói thẳng trong tin
+> nhắn cuối phiên rằng bạn không ghi được memory, kèm **nội dung lẽ ra phải ghi**, để người dùng
+> dán vào. Im lặng bỏ qua = phiên sau mất ngữ cảnh mà không ai biết.
 
 ## Tra cứu codebase
 

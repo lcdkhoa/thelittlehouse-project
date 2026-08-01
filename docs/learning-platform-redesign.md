@@ -1,9 +1,13 @@
 # 🎓 Learning Platform Redesign — North Star
 
-> **Status:** Living document. This is the single source of truth for the redesign of the
-> Learning module from a flat MDX-notes blog into a **Coursera-style course platform** with
-> **Google-Docs-style authoring**. Read this before touching any platform code. When a decision
-> changes, update the **Decision Log** (§9) — do not let code and doc drift.
+> **Status:** Living document and the single source of truth for the platform's **product model**.
+> Read this before touching any platform code. When a decision changes, update the **Decision Log**
+> (§9) — do not let code and doc drift.
+>
+> **Renamed in spirit, 2026-08-01 (D-306).** This started life as a plan to turn a flat MDX-notes
+> blog into a "Coursera-style course platform". That migration finished long ago, and the product
+> then kept moving — toward a **teacher-run LMS**. §1 below now describes what the thing *is*, not
+> what it was migrating from.
 
 Related docs: [`auth.md`](./auth.md) · [`design_philosophy.md`](./design_philosophy.md) (Lumen) ·
 [`MDX_EDITOR.md`](./MDX_EDITOR.md) (current editor, being superseded) · [`ENV_SETUP.md`](./ENV_SETUP.md)
@@ -11,23 +15,56 @@ Skill: `.claude/skills/learning-platform/SKILL.md` (invoke `/learning-platform` 
 
 ---
 
-## 1. Vision
+## 1. Vision — what this product is
 
-Turn the current single-module "Learning notes" site into a structured **learning platform**:
+A **teacher-run LMS shaped like Moodle**, wearing a **Coursera-shaped learner skin**, sold as
+**SaaS to individual teachers**. Three layers, each answering a different question. **Never infer
+one from another** — most design mistakes here come from reading capability off the skin.
 
-| Pillar         | Today                           | Target                                                                                                              |
-| -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Structure**  | Flat list of MDX notes          | **Course → Module → Lesson item** hierarchy (Coursera)                                                              |
-| **Authoring**  | Raw-MDX CodeMirror split editor | **Block-based WYSIWYG** (Google-Docs feel), structured JSON                                                         |
-| **Player**     | Article page + TOC              | **Course player**: module tree sidebar, progress checkmarks, top progress bar, item navigation                      |
-| **Item types** | Reading only (MDX)              | Reading · Video · Quiz · Discussion                                                                                 |
-| **Access**     | Public, no identity             | **Auth + RBAC** (admin/teacher/student); per-module **password gate**, **scheduled release**, **progress tracking** |
+| Layer                        | Shaped like     | What it owns                                                                                                                                                                                                                            |
+| ---------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Teaching & assessment**    | **Moodle / LMS** | Classes & rosters, gradebook, assignments + rubrics, cross-course question bank, quiz attempts/pools/time limits, proctoring, restrict-access, co-teachers, announcements, live sessions, backup & restore                              |
+| **Learner surface**          | **Coursera**    | Public catalog, course overview landing + Enroll CTA, `/learn` player (module rail, progress checks), notes & highlights, series, certificates                                                                                          |
+| **Commercials**              | **Neither**     | Tiers (free/premium/ultra), **seats**, per-course caps, discounts, orders — SaaS constructs Moodle has no concept of and Coursera solves at institution scale, not per-teacher                                                            |
 
-The three reference experiences (from the original brief):
+### 1.1 The governing rule
 
-1. **Coursera** — module/lesson tree on the left, item content on the right, top progress bar, completion checks.
-2. **Google Docs** — document-tree sidebar (sections → modules → lessons) + WYSIWYG editing with embedded media and discussion.
-3. **Current MDX editor** — feature parity for callouts, video, images, alignment must survive the migration.
+**When the Moodle model and the Coursera model disagree, Moodle wins.** The learner surface is
+*presentation*. Worked example — **capacity**: the Coursera answer is cumulative sign-ups, the
+Moodle answer is a concurrent roster. **D-288** deleted the 30-day enrolment window and made a seat
+= a member of an ACTIVE `MANAGED` class; the class spec called the old cap *"mảnh Coursera cuối
+cùng còn sót lại"*.
+
+**Corollary: the teacher is sovereign inside their own course.** Don't invent restrictions on a
+teacher's own course or class in the name of "protecting self-paced learners" — module gating
+(password *and* schedule) applies to every learner regardless of class kind (§5, D-307).
+
+### 1.2 Where the shift was decided
+
+Not here — this doc is catching up. The call was made in
+[`docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`](./superpowers/specs/2026-07-29-class-cohort-management-design.md) §2:
+
+> Nền tảng đi theo **mô hình Moodle/LMS** (giáo viên quản lý lớp chặt), **không** theo mô hình
+> MOOC/Coursera. Sản phẩm thực tế đã đi hướng này từ lâu — `RosterTable`, `GradingQueue`,
+> `FallingBehindPanel`, `StudentJourney`, sổ điểm đều là công cụ quản lý lớp; trần đếm-ghi-danh
+> -tích-luỹ là mảnh Coursera cuối cùng còn sót lại.
+
+### 1.3 What "class" means structurally
+
+`Course` = **the syllabus**. `Class` = **a cohort running it** (own roster, own schedule, own
+gradebook). One course → many classes. Every course auto-gets exactly one `OPEN` class (self-study,
+costs no seat) plus 0..n `MANAGED` classes the teacher creates (each member costs a seat). Every
+`Enrollment` belongs to exactly one class.
+
+Roster management is **invite-based, not force-enrol**: a teacher admits only students already
+enrolled on the course; an unknown email becomes a `ClassInvite` the student must accept
+(`src/app/api/classes/[id]/members/route.ts`).
+
+### 1.4 Authoring
+
+Block-based WYSIWYG with a Google-Docs feel (Tiptap → structured JSON), covered in §3. The original
+migration target — feature parity with the retired raw-MDX editor for callouts, video, images and
+alignment — was met and is no longer a live constraint.
 
 ---
 
@@ -90,7 +127,11 @@ store localized text per-block where needed. Locale remains a client preference 
 
 ---
 
-## 4. Course player (Coursera-style)
+## 4. Course player (Coursera-shaped presentation)
+
+> Reminder from §1: the player is the **learner skin**. Its Coursera look says nothing about what
+> the platform can do — capability lives in the class/gradebook layer.
+
 
 - **Left rail:** collapsible module tree; each lesson shows type icon + completion check; current lesson highlighted.
 - **Top bar:** "X / N items" progress + progress bar (per §6).
@@ -113,6 +154,14 @@ Each module (and optionally course/lesson) carries config:
 | **Prerequisites (future)** | Module N locked until Module N-1 complete.                                                                                                         | per-user                          |
 
 Gating is **server-enforced**: the API never returns gated bodies to an unauthorized/locked request; the client only renders the lock UI.
+
+> **Scope — settled 2026-08-01 (D-307, reverses Đ10).** Both gates apply to **every** learner,
+> whatever class they sit in. `computeModuleLock` (`src/lib/course-access.ts:317-323`) takes
+> `passwordHash` / `availableFrom` / `availableUntil` / `isUnlocked` / `isOwnerOrAdmin` and **no
+> class kind** — which is the intended behaviour, not an oversight. Đ10 of the class spec ("khoá
+> module theo lịch chỉ áp dụng cho lớp MANAGED") was written but never implemented, and is now
+> withdrawn: **the teacher is sovereign inside their own course.** Only owner / admin / accepted
+> co-teacher bypass the lock.
 
 ---
 
@@ -153,14 +202,23 @@ and the 2026-07-02 audit remediation (D-116).
 | **14. AI-assisted authoring**       | Draft-only AI generation (quiz from reading lesson, lesson summary) via server-only `src/lib/ai/` + Anthropic API; monthly quota `ai_generations_per_month` 0/10/100 (`AiUsage` counter, `requireWithin`), kill-switch + rate limits. Spec: `docs/superpowers/specs/2026-07-04-phase-14-ai-authoring.md`. See **D-135**.                                                                                                        | **planned**     |
 | **15. Course overview & series**    | Coursera-style overview (landing) page at `/courses/[slug]` (hero + Enroll CTA, stat card, About/Content/Courses tabs, instructor card, Q&A placeholder); player moved to `/courses/[slug]/learn`; PUBLIC-course overview + `/instructor/[id]` profile are anonymous-accessible (middleware allowlist + loader RBAC); `CourseSeries` light (owner-only shelf of related courses); `Course.outcomes`, `User.bio`. See **D-147**. | **done**        |
 
-Beyond the numbered phases, the platform also ships **course ownership transfer** (owner-only, two-step
-invite → accept, D-263): the recipient's account quotas hard-block the handover while per-course capacity
-only warns, and the whole handover commits in one transaction. The invite UI lives in the course
-**Settings** drawer (D-264), not Classroom. Spec:
-`docs/superpowers/specs/2026-07-26-owner-transfer-design.md`.
+### 7.1 The LMS turn — beyond the numbered phases
+
+The numbered phases above stop at the Coursera-shaped product. What came next is what made this an
+LMS (§1), and it is **not** in the table because it was not part of the original roadmap:
+
+| Epic                      | Scope                                                                                                                                                                                                                                                                                                                    | Status                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Teacher hub**           | `/teach/classroom` — course grid, grading queue, attention panel, per-course roster and per-student journey. See **D-257**.                                                                                                                                                                                              | **done**                        |
+| **Owner transfer**        | Owner-only two-step invite → accept (`CourseOwnerTransfer`): recipient's account quotas hard-block the handover, per-course capacity only warns, whole handover commits in one transaction. Invite UI lives in the course **Settings** drawer, not Classroom. Spec: `docs/superpowers/specs/2026-07-26-owner-transfer-design.md`. See **D-263/D-264**. | **done**                        |
+| **Classes & cohorts**     | `Class`/`ClassMembership`/`ClassInvite`; one auto `OPEN` self-study class + 0..n `MANAGED` rosters per course; seats replace the time-windowed enrolment cap; class schedule anchor; reset-progress. Spec: `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`. See **D-287 → D-294**. | **phases 1–2 done, 3 pending** |
+| **Groups within a class** | Moodle-style groups (split a class into teams, assign work per team).                                                                                                                                                                                                                                                    | not started                     |
+
+**This epic — not Phase 14 — is the platform's current centre of gravity.** Read the class spec
+before designing anything that touches enrolment, capacity, scheduling, or the gradebook.
 
 > **Phases 1–13 and 15 are complete.** Phase 14 (AI-assisted authoring, D-135) is specced and
-> planned. The platform features: Better Auth + QR login + device/subscription gating · Course→Module→Lesson · Tiptap block editor with rich text, math, and custom nodes · Coursera-style player with gating & settings · quizzes & threaded discussions · assignments (text/file submissions, teacher grading + rubric) & per-course gradebook · notifications bell & preference management · automatic certificate generation · VietQR manual payment (MoMo/VNPay adapters dormant, D-114) & subscription billing life-cycle.
+> planned. The platform features: Better Auth + QR login + device/subscription gating · Course→Module→Lesson · Tiptap block editor with rich text, math, and custom nodes · Coursera-shaped player with gating & settings · quizzes & threaded discussions · assignments (text/file submissions, teacher grading + rubric) & per-course gradebook · classes/rosters & the teacher hub · notifications bell & preference management · automatic certificate generation · VietQR manual payment (MoMo/VNPay adapters dormant, D-114) & subscription billing life-cycle.
 
 Each phase: keep `npm run lint` + `npm run build` green; update this doc's Decision Log + the affected design doc.
 
@@ -170,7 +228,7 @@ Each phase: keep `npm run lint` + `npm run build` green; update this doc's Decis
 
 - **API contract:** every write routes through `requirePermission(req, action, resource)` (`src/lib/auth.ts`); responses use `jsonOk`/`jsonError` + `handleApiError` (`src/lib/api-helpers.ts`); inputs validated with zod (`src/lib/validation.ts`). DB routes set `runtime="nodejs"` + `dynamic="force-dynamic"`.
 - **Server-only modules** import `"server-only"`.
-- **Design:** Lumen tokens only — `theme.palette.*` / `theme.typography.*` / `tokens` from `@/styles/color`. Never hardcode.
+- **Design:** **Nhà Nhỏ** tokens only (`docs/design_philosophy.md`; Lumen v1 was retired in D-125/126) — read `theme.palette.*` / `theme.typography.*`, never hardcode. The app is **light-only** (D-157): no `applyStyles("dark", …)`, no `[data-color-scheme]`. Skins are swappable per teacher (D-181) — see CLAUDE.md **Frontend conventions**.
 - **MUI 9:** no system props on Box/Grid/Stack/Typography/Link — use `sx`; `Drawer` uses `slotProps.paper`; `Outlined` icons.
 - **Hydration:** client components reading browser state render a default until `mounted`.
 - **Prisma:** tables live in the `littlehouse` Postgres schema (`@@schema("littlehouse")`). After schema edits run `db:generate` + a migration; destructive migrations are hand-authored (see CLAUDE.md Migrations note).

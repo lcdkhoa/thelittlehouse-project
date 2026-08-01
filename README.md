@@ -1,6 +1,6 @@
 # 🏡 Ngôi Nhà Nhỏ | Online Education Platform
 
-> Nền tảng học trực tuyến (EdTech) song ngữ **Việt / Anh** — kiểu Coursera: **Khoá học → Module → Bài học**, soạn bài bằng trình biên tập block WYSIWYG (Tiptap), có auth/RBAC, course player, và bảng quản trị.
+> Nền tảng học trực tuyến (EdTech) song ngữ **Việt / Anh** — một **LMS cho giáo viên, kiểu Moodle** (lớp học & danh sách lớp, sổ điểm, ngân hàng câu hỏi, khoá module theo mật khẩu/lịch) khoác **lớp giao diện người học kiểu Coursera** (danh mục khoá, trang giới thiệu, course player, chứng chỉ), bán theo mô hình **SaaS cho từng giáo viên**. Cấu trúc **Khoá học → Module → Bài học**, soạn bài bằng trình biên tập block WYSIWYG (Tiptap), có auth/RBAC và bảng quản trị.
 
 Giao diện theo hệ thiết kế **Lumen** (sáng, premium, tối ưu cho việc đọc/học) — chi tiết tại [`docs/design_philosophy.md`](docs/design_philosophy.md).  
 Tài liệu kiến trúc: [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md); nhật ký quyết định (Decision Log): [`docs/changelogs.html`](docs/changelogs.html).
