@@ -1,23 +1,18 @@
 "use client";
 
-import {
-  Box,
-  Checkbox,
-  CircularProgress,
-  MenuItem,
-  Pagination,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Checkbox, CircularProgress, Pagination, Stack, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernFilter from "@/components/ModernFilter";
+import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { QUESTION_TYPES } from "@/lib/validation";
+import { serializeFilters, type FilterValues } from "@/lib/filter-params";
 import { tokens } from "@/styles/color";
+import { BANK_TYPES } from "./bank-types";
 
 // Media attached to a bank question/answer (quiz_media, D-140; AUDIO added D-192).
 type BankMedia = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" } | null;
@@ -71,28 +66,51 @@ export default function BankPickerDialog({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [tagFacet, setTagFacet] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Record<string, BankQuestionFull>>({});
   const [err, setErr] = useState<string | null>(null);
+
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "type",
+      label: t("teach.bank.filterType"),
+      type: "multiselect",
+      searchable: true,
+      options: BANK_TYPES.map((qt) => ({ value: qt, label: t(`teach.quiz.types.${qt}`) })),
+    },
+    {
+      name: "tag",
+      label: t("teach.bank.filterTag"),
+      type: "multiselect",
+      searchable: true,
+      // Facet is computed on the whole bank, not the current page.
+      options: tagFacet.map((tag) => ({ value: tag, label: tag })),
+    },
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (q.trim()) params.set("q", q.trim());
-      if (typeFilter) params.set("type", typeFilter);
+      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
+        params.set(key, val);
+      }
       const res = await fetch(`/api/bank/questions?${params}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error("");
       setRows(json.data.items);
       setTotal(json.data.total);
+      setTagFacet(json.data.facets?.tags ?? []);
     } catch {
       setErr(t("teach.bank.saveError"));
     } finally {
       setLoading(false);
     }
-  }, [page, q, typeFilter, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig only needs group names/types
+  }, [page, q, filters, t]);
 
   useEffect(() => {
     if (open) void load();
@@ -149,24 +167,14 @@ export default function BankPickerDialog({
           }}
           sx={{ flex: 1 }}
         />
-        <ModernTextField
-          select
-          size="small"
-          label={t("teach.bank.filterType")}
-          value={typeFilter}
-          onChange={(e) => {
+        <ModernFilter
+          config={filterConfig}
+          value={filters}
+          onApply={(next) => {
             setPage(1);
-            setTypeFilter(e.target.value);
+            setFilters(next);
           }}
-          sx={{ minWidth: 180 }}
-        >
-          <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
-          {QUESTION_TYPES.map((qt) => (
-            <MenuItem key={qt} value={qt}>
-              {t(`teach.quiz.types.${qt}`)}
-            </MenuItem>
-          ))}
-        </ModernTextField>
+        />
       </Stack>
 
       {loading ? (

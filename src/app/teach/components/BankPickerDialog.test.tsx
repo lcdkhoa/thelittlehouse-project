@@ -133,4 +133,77 @@ describe("BankPickerDialog", () => {
       expect(String(call![0])).toContain("page=2");
     });
   });
+
+  it("áp dụng ModernFilter gửi type CSV và đọc facet tags", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [q1], total: 1, facets: { tags: ["math", "geo"] } },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+
+    await u.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    // Facet tags appear after first load.
+    expect(await screen.findByRole("button", { name: "math" })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: /single choice|một lựa chọn/i }));
+    await u.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+
+    await waitFor(() => {
+      const last = String(fetchMock.mock.calls.at(-1)?.[0]);
+      expect(last).toContain("type=SINGLE_CHOICE");
+    });
+  });
+
+  it("đổi filter thì reset về trang 1", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [q1], total: 25, facets: { tags: [] } },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    await u.click(
+      within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }),
+    );
+    await waitFor(() => {
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("page=2");
+    });
+
+    await u.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await u.click(screen.getByRole("button", { name: /fill.*blank|điền khuyết/i }));
+    await u.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+
+    await waitFor(() => {
+      const last = String(fetchMock.mock.calls.at(-1)?.[0]);
+      expect(last).toContain("page=1");
+      expect(last).toMatch(/type=FILL_BLANK/);
+    });
+  });
+
+  it("Escape đóng popup lọc nhưng giữ dialog mở (Popover lồng Modal)", async () => {
+    const u = userEvent.setup();
+    const { onClose } = renderDialog();
+    await screen.findByText("What is 2 + 2?");
+
+    await u.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    expect(await screen.findByRole("button", { name: /áp dụng|apply/i })).toBeInTheDocument();
+
+    await u.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /áp dụng|apply/i })).toBeNull();
+    });
+    // Dialog vẫn mở — tiêu đề + danh sách còn đó; onClose của dialog chưa được gọi.
+    expect(screen.getByText("What is 2 + 2?")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

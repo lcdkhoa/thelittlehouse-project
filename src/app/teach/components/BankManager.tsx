@@ -43,7 +43,6 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
 import { serializeFilters, type FilterValues } from "@/lib/filter-params";
-import { QUESTION_TYPES } from "@/lib/validation";
 import { formatDate } from "@/utils/format";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -52,11 +51,7 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-// The bank editor does not yet author CLASSIFICATION/GROUP (D-175) or ORDERING (D-254) —
-// those are created directly inside a quiz. Hide them from the bank type pickers.
-const BANK_TYPES = QUESTION_TYPES.filter(
-  (t) => t !== "CLASSIFICATION" && t !== "GROUP" && t !== "ORDERING",
-);
+import { BANK_TYPES } from "./bank-types";
 
 interface Option {
   text: string;
