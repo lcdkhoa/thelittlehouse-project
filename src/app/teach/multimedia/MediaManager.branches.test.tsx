@@ -167,7 +167,14 @@ function listResponse(assets: unknown[], over: Record<string, unknown> = {}) {
     ok: true,
     json: async () => ({
       success: true,
-      data: { assets, total: assets.length, page: 1, pageSize: 24, usedBytes: 10 * 1024 * 1024, ...over },
+      data: {
+        assets,
+        total: assets.length,
+        page: 1,
+        pageSize: 24,
+        usedBytes: 10 * 1024 * 1024,
+        ...over,
+      },
     }),
   };
 }
@@ -175,7 +182,10 @@ function listResponse(assets: unknown[], over: Record<string, unknown> = {}) {
 describe("MediaManager — size/duration formatting", () => {
   it("renders a fractional size with one decimal and a dash for a zero duration", async () => {
     const asset = { ...VIDEO, id: "m1", sizeBytes: 1536, durationSec: 0 };
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(listResponse([asset]))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([asset]))),
+    );
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     expect(screen.getByText("1.5 KB")).toBeInTheDocument();
@@ -184,10 +194,16 @@ describe("MediaManager — size/duration formatting", () => {
 });
 
 describe("MediaManager — unused-only filter", () => {
-  it("refetches with unusedOnly=1 when the checkbox is checked", async () => {
+  it("refetches with unusedOnly=1 when the filter chip is applied", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show unused only" }));
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    // Nhãn nhóm ("Usage") khác nhãn chip, nên chip là duy nhất — không phải mò
+    // theo vị trí trong DOM như trước.
+    await user.click(screen.getByRole("button", { name: /^show unused only$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("unusedOnly=1"))).toBe(true),
     );
@@ -251,9 +267,19 @@ describe("MediaManager — pagination", () => {
 
 describe("MediaManager — table preview icon fallback", () => {
   it("shows a fallback icon (no <img>) for audio/video rows without a thumbnail", async () => {
-    const audio = { ...VIDEO, id: "a1", kind: "AUDIO", name: "Podcast", thumbnailUrl: null, url: null };
+    const audio = {
+      ...VIDEO,
+      id: "a1",
+      kind: "AUDIO",
+      name: "Podcast",
+      thumbnailUrl: null,
+      url: null,
+    };
     const vid = { ...VIDEO, id: "v1", kind: "VIDEO", name: "No-thumb clip", thumbnailUrl: null };
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(listResponse([audio, vid]))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([audio, vid]))),
+    );
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Podcast")).toBeInTheDocument());
     expect(screen.getByText("No-thumb clip")).toBeInTheDocument();
@@ -265,7 +291,10 @@ describe("MediaManager — table preview icon fallback", () => {
 describe("MediaManager — description column", () => {
   it("shows the description caption when present", async () => {
     const withDesc = { ...VIDEO, description: "A short intro" };
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(listResponse([withDesc]))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([withDesc]))),
+    );
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("A short intro")).toBeInTheDocument());
   });

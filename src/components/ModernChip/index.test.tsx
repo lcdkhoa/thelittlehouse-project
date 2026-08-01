@@ -66,3 +66,26 @@ describe("<ModernChip />", () => {
     },
   );
 });
+
+describe("ModernChip — prop selected", () => {
+  it("khi selected, chip mang thuộc tính aria-pressed=true để đọc màn hình biết", () => {
+    renderWithProviders(<ModernChip label="Đã thanh toán" selected onClick={() => {}} />);
+    expect(screen.getByRole("button", { name: "Đã thanh toán" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("khi không selected, aria-pressed=false", () => {
+    renderWithProviders(<ModernChip label="Đã thanh toán" selected={false} onClick={() => {}} />);
+    expect(screen.getByRole("button", { name: "Đã thanh toán" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("không truyền selected thì KHÔNG có aria-pressed (chip thường không phải nút bật/tắt)", () => {
+    renderWithProviders(<ModernChip label="Đã thanh toán" />);
+    expect(screen.getByText("Đã thanh toán").closest("[aria-pressed]")).toBeNull();
+  });
+});

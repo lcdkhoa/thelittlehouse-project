@@ -10,10 +10,12 @@ import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import StatStrip, { Stat } from "@/components/StatStrip";
-import { BookIcon, GlobeIcon, SearchIcon, UsersIcon } from "@/components/icons";
-import { tokens } from "@/styles/color";
+import { BookIcon, GlobeIcon, UsersIcon } from "@/components/icons";
+import type { LocalizedString } from "@/utils/resolve-locale";
 import CreateCourseButton from "./components/CreateCourseButton";
 import TeachCourseCard from "./components/TeachCourseCard";
+import TeachCoursesToolbar from "./TeachCoursesToolbar";
+import { buildTeachCoursesWhere } from "./build-where";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,21 +26,32 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("teach.dashboard.title");
 }
 
-// Search + pagination are server-side and URL-driven (design system §7.2 /
-// D-87): `q` filters by title/slug, `page` slices in Prisma.
+// Search + filters + pagination are server-side and URL-driven (design system
+// §7.2 / D-87): `q` filters by title/slug, filter groups narrow the list, `page`
+// slices in Prisma.
 export default async function TeachDashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    visibility?: string;
+    level?: string;
+    category?: string;
+    page?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   const t = await getT();
 
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
+  const visibility = sp.visibility ?? "";
+  const level = sp.level ?? "";
+  const category = sp.category ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
   // Layout guard guarantees a teacher/admin; admins see all courses.
+  // Teachers see owned + ACCEPTED co-teach courses (D-139).
   const ownerScope: Prisma.CourseWhereInput =
     user?.role === "admin"
       ? {}
@@ -48,19 +61,9 @@ export default async function TeachDashboard({
             { teachers: { some: { userId: user?.id, status: "ACCEPTED" } } },
           ],
         };
-  const where: Prisma.CourseWhereInput = {
-    ...ownerScope,
-    ...(q
-      ? {
-          OR: [
-            { title: { contains: q, mode: "insensitive" } },
-            { slug: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
-  };
+  const where = buildTeachCoursesWhere({ ownerScope, q, visibility, level, category });
 
-  const [courses, total, courseCount, studentCount, publicCount] = await Promise.all([
+  const [courses, total, courseCount, studentCount, publicCount, categories] = await Promise.all([
     prisma.course.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }],
@@ -81,7 +84,18 @@ export default async function TeachDashboard({
     prisma.course.count({ where: ownerScope }),
     prisma.enrollment.count({ where: { course: ownerScope } }),
     prisma.course.count({ where: { ...ownerScope, visibility: "PUBLIC" } }),
+    prisma.category.findMany({
+      select: { id: true, name: true },
+      orderBy: { sortOrder: "asc" },
+    }),
   ]);
+
+  const pageParams: Record<string, string> = {
+    ...(q ? { q } : {}),
+    ...(visibility ? { visibility } : {}),
+    ...(level ? { level } : {}),
+    ...(category ? { category } : {}),
+  };
 
   return (
     <PageContainer tier="wide">
@@ -118,45 +132,23 @@ export default async function TeachDashboard({
         title={t("teach.dashboard.listTitle")}
         count={total || undefined}
         toolbar={
-          /* Server-side search (GET form) — no client-side filtering. */
-          <Box
-            component="form"
-            action="/teach"
-            method="GET"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              height: 44,
-              px: 2,
-              maxWidth: 420,
-              borderRadius: `${tokens.radius.sm}px`,
-              border: "1px solid",
-              borderColor: "divider",
-              backgroundColor: "var(--lh-overlay-faint)",
-              "&:focus-within": { borderColor: "primary.main" },
-            }}
-          >
-            <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder={t("teach.dashboard.searchPlaceholder")}
-              style={{
-                border: 0,
-                background: "transparent",
-                outline: "none",
-                width: "100%",
-                fontSize: "0.9rem",
-                fontFamily: "var(--font-body)",
-                color: "inherit",
-              }}
-            />
-          </Box>
+          <TeachCoursesToolbar
+            initialQuery={q}
+            initialVisibility={visibility}
+            initialLevel={level}
+            initialCategory={category}
+            categories={categories.map((c) => ({
+              id: c.id,
+              name: c.name as LocalizedString | string,
+            }))}
+          />
         }
       >
         {courses.length === 0 ? (
           <Typography variant="body1" color="text.secondary">
-            {q ? t("teach.dashboard.noResults") : t("teach.dashboard.empty")}
+            {q || visibility || level || category
+              ? t("teach.dashboard.noResults")
+              : t("teach.dashboard.empty")}
           </Typography>
         ) : (
           <Stack spacing={2}>
@@ -185,7 +177,7 @@ export default async function TeachDashboard({
             pageSize={PAGE_SIZE}
             total={total}
             basePath="/teach"
-            params={q ? { q } : {}}
+            params={pageParams}
           />
         </Box>
       </ModernPanel>

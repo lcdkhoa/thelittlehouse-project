@@ -10,17 +10,23 @@ vi.mock("nextjs-toploader/app", () => ({
 
 function renderToolbar(over: Partial<React.ComponentProps<typeof UsersToolbar>> = {}) {
   return renderWithProviders(
-    <UsersToolbar initialQuery="" initialRole="" initialStatus="" {...over} />,
+    <UsersToolbar
+      initialQuery=""
+      initialRole=""
+      initialStatus=""
+      initialFilter=""
+      initialTier=""
+      {...over}
+    />,
+    { locale: "en" },
   );
 }
 
 const search = () => screen.getByPlaceholderText("Search by name or email");
 
-/** Pick an option from one of the two MUI selects. */
-async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
-  await user.click(screen.getByLabelText(label));
-  await user.click(screen.getByRole("option", { name: option }));
-}
+const openFilter = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -33,11 +39,10 @@ describe("UsersToolbar — seeding from the URL", () => {
     expect(search()).toHaveValue("khoa");
   });
 
-  it("shows the active role and status filters", () => {
+  it("shows a badge when filters are already applied from the URL", () => {
     renderToolbar({ initialRole: "teacher", initialStatus: "banned" });
 
-    expect(screen.getByLabelText("Role")).toHaveTextContent("Teacher");
-    expect(screen.getByLabelText("Status")).toHaveTextContent("Banned");
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 });
 
@@ -98,70 +103,51 @@ describe("UsersToolbar — searching", () => {
   });
 });
 
-describe("UsersToolbar — filters", () => {
-  it("navigates with the chosen role", async () => {
+describe("UsersToolbar — ModernFilter", () => {
+  it("Apply đẩy filter nhiều giá trị lên URL dạng CSV", async () => {
     const user = userEvent.setup();
     renderToolbar();
-
-    await choose(user, "Role", "Teacher");
-
-    expect(push).toHaveBeenCalledWith("/admin/users?role=teacher");
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: /giáo viên|teacher/i }));
+    await user.click(screen.getByRole("button", { name: /học sinh|student/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("role=teacher%2Cstudent"));
   });
 
-  it("navigates with the chosen status", async () => {
+  it("giữ nguyên từ khoá tìm kiếm khi đổi filter", async () => {
     const user = userEvent.setup();
-    renderToolbar();
-
-    await choose(user, "Status", "Banned");
-
-    expect(push).toHaveBeenCalledWith("/admin/users?status=banned");
-  });
-
-  it("combines the role filter with the live query and existing status", async () => {
-    const user = userEvent.setup();
-    renderToolbar({ initialQuery: "khoa", initialStatus: "active" });
-
-    await choose(user, "Role", "Student");
-
-    expect(push).toHaveBeenCalledWith("/admin/users?q=khoa&role=student&status=active");
-  });
-
-  it("drops the role filter entirely when 'All roles' is chosen", async () => {
-    const user = userEvent.setup();
-    renderToolbar({ initialRole: "teacher" });
-
-    await choose(user, "Role", "All roles");
-
-    // An empty role must vanish from the URL, not appear as `role=`.
-    expect(push).toHaveBeenCalledWith("/admin/users");
-  });
-
-  it("drops the status filter entirely when 'All' is chosen", async () => {
-    const user = userEvent.setup();
-    renderToolbar({ initialStatus: "banned" });
-
-    await choose(user, "Status", "All");
-
-    expect(push).toHaveBeenCalledWith("/admin/users");
+    renderToolbar({ initialQuery: "an" });
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: /giáo viên|teacher/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("q=an"));
   });
 
   it("navigates with the over-seat filter", async () => {
     const user = userEvent.setup();
     renderToolbar();
-
-    await choose(user, "Seat filter", "Over seat cap");
-
-    expect(push).toHaveBeenCalledWith("/admin/users?filter=overSeats");
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: /over seat|vượt/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("filter=overSeats"));
   });
 
-  it("keeps an unsubmitted search box value when a filter changes", async () => {
+  it("keeps an unsubmitted search box value when a filter is applied", async () => {
     const user = userEvent.setup();
     renderToolbar();
     await user.type(search(), "khoa");
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: /^admin$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("q=khoa"));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining("role=admin"));
+  });
 
-    await choose(user, "Role", "Admin");
-
-    // `push` reads the live `q` state, so a typed-but-not-submitted query rides along.
-    expect(push).toHaveBeenCalledWith("/admin/users?q=khoa&role=admin");
+  it("Reset clears filters from the URL", async () => {
+    const user = userEvent.setup();
+    renderToolbar({ initialRole: "teacher", initialStatus: "banned" });
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: /xoá lọc|clear/i }));
+    expect(push).toHaveBeenCalledWith("/admin/users");
   });
 });

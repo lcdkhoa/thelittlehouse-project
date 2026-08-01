@@ -10,26 +10,58 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 24;
 
+const csv = (values: string[]) =>
+  values
+    .flatMap((v) => v.split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * Mốc ngày từ query param, theo quyết định spec §6.2: giá trị lạ bị **bỏ qua**,
+ * không throw. `new Date("nonsense")` là Invalid Date, và Prisma ném
+ * `PrismaClientValidationError` cho nó ⇒ `handleApiError` trả 500 generic. Một
+ * link cũ hoặc URL gõ tay không được làm sập cả danh sách.
+ */
+const dateParam = (raw: string | null): Date | undefined => {
+  if (!raw) return undefined;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
 // GET /api/media/assets — the multimedia manager's list. Teachers see only their
 // own assets; admin sees everything (D-196). Usage is computed live (spec §3/§6).
+// Facet courses are computed on auth scope BEFORE user filters (§5.11) so picking
+// one course does not shrink the option list.
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
 
     const sp = req.nextUrl.searchParams;
-    const kind = sp.get("kind");
-    const courseId = sp.get("courseId");
+    const kinds = csv(sp.getAll("kind"));
+    const courseIds = csv(sp.getAll("courseId"));
     const q = sp.get("q")?.trim();
     const status = sp.get("status");
     const unusedOnly = sp.get("unusedOnly") === "1";
+    const from = dateParam(sp.get("from"));
+    const to = dateParam(sp.get("to"));
     const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
 
-    const where: Record<string, unknown> = {};
-    if (user.role !== "admin") where.ownerId = user.id;
-    if (kind) where.kind = kind;
-    if (courseId) where.courseId = courseId;
+    // Auth scope — used for BOTH the main query and the course facet.
+    const scope: Record<string, unknown> = {};
+    if (user.role !== "admin") scope.ownerId = user.id;
+
+    const where: Record<string, unknown> = { ...scope };
+    // `.length` required — `{ in: [] }` matches 0 rows, not "no filter".
+    if (kinds.length) where.kind = { in: kinds };
+    if (courseIds.length) where.courseId = { in: courseIds };
     if (status) where.status = status;
+    if (from || to) {
+      where.createdAt = {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lte: to } : {}),
+      };
+    }
     if (q) {
       where.OR = [
         { name: { contains: q, mode: "insensitive" } },
@@ -37,7 +69,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [rows, total, storageAgg] = await Promise.all([
+    const [rows, total, storageAgg, facetRows] = await Promise.all([
       prisma.mediaAsset.findMany({
         where,
         orderBy: { updatedAt: "desc" },
@@ -66,6 +98,12 @@ export async function GET(req: NextRequest) {
       prisma.mediaAsset.aggregate({
         where: user.role === "admin" ? {} : { ownerId: user.id, status: { not: "FAILED" } },
         _sum: { sizeBytes: true },
+      }),
+      // Facet on scope only — never on where — so filters do not shrink options.
+      prisma.mediaAsset.findMany({
+        where: scope,
+        distinct: ["courseId"],
+        select: { courseId: true, course: { select: { id: true, title: true } } },
       }),
     ]);
 
@@ -96,6 +134,11 @@ export async function GET(req: NextRequest) {
       page,
       pageSize: PAGE_SIZE,
       usedBytes: storageAgg._sum.sizeBytes ?? 0,
+      facets: {
+        courses: facetRows
+          .filter((r) => r.course)
+          .map((r) => ({ id: r.course!.id, title: r.course!.title })),
+      },
     });
   } catch (error) {
     return handleApiError(error, "GET /api/media/assets");

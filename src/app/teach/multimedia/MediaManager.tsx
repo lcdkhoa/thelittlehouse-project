@@ -7,7 +7,6 @@ import {
   FormControlLabel,
   LinearProgress,
   Link as MuiLink,
-  MenuItem,
   Pagination,
   Stack,
   Typography,
@@ -21,6 +20,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
@@ -32,6 +32,8 @@ import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { dateRangeFromValue } from "@/lib/date-range";
+import { serializeFilters, type FilterValues } from "@/lib/filter-params";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { formatDate } from "@/utils/format";
 
@@ -111,8 +113,8 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [usedBytes, setUsedBytes] = useState(0);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState<"" | MediaKind>("");
-  const [unusedOnly, setUnusedOnly] = useState(false);
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [courseFacet, setCourseFacet] = useState<{ id: string; title: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -140,26 +142,69 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [replaceStep, setReplaceStep] = useState<0 | 1 | 2>(0);
   const [pendingAssetId, setPendingAssetId] = useState<string | null>(null);
 
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "kind",
+      label: t("teach.media.filterKind"),
+      type: "multiselect",
+      options: [
+        { value: "VIDEO", label: t("teach.media.kindVideo") },
+        { value: "AUDIO", label: t("teach.media.kindAudio") },
+        { value: "IMAGE", label: t("teach.media.kindImage") },
+      ],
+    },
+    {
+      name: "courseId",
+      label: t("teach.media.filterCourse"),
+      type: "multiselect",
+      searchable: true,
+      options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
+    },
+    {
+      // Nhãn NHÓM phải khác nhãn CHIP — dùng cùng một chuỗi thì popup hiện hai
+      // dòng chữ y hệt nhau liền nhau, và test cũng không phân biệt được cái nào.
+      name: "unusedOnly",
+      label: t("teach.media.filterUsage"),
+      type: "single",
+      options: [{ value: "1", label: t("teach.media.unusedOnly") }],
+    },
+    {
+      name: "created",
+      label: t("teach.media.filterCreated"),
+      type: "dateRange",
+    },
+  ];
+
   const load = useCallback(async () => {
     setLoading(true);
     setSelectedIds(new Set());
     try {
       const params = new URLSearchParams({ page: String(page) });
       if (q.trim()) params.set("q", q.trim());
-      if (kind) params.set("kind", kind);
-      if (unusedOnly) params.set("unusedOnly", "1");
+      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
+        if (key === "created" || key === "unusedOnly") continue;
+        params.set(key, val);
+      }
+      if (filters.unusedOnly?.length) params.set("unusedOnly", "1");
+      const range = dateRangeFromValue(filters.created);
+      if (range.from) params.set("from", range.from);
+      if (range.to) params.set("to", range.to);
       const res = await fetch(`/api/media/assets?${params}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRows(json.data.assets);
       setTotal(json.data.total);
       setUsedBytes(json.data.usedBytes ?? 0);
+      setCourseFacet(json.data.facets?.courses ?? []);
     } catch {
       setError(t("teach.media.genericError"));
     } finally {
       setLoading(false);
     }
-  }, [page, q, kind, unusedOnly, t]);
+    // filterConfig is rebuilt each render from t + courseFacet; serialize only
+    // needs group names/types, so we depend on filters (and page/q) instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [page, q, filters, t]);
 
   useEffect(() => {
     void load();
@@ -509,33 +554,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               }}
               sx={{ flex: 1 }}
             />
-            <ModernTextField
-              select
-              size="small"
-              label={t("teach.media.filterKind")}
-              value={kind}
-              onChange={(e) => {
+            <ModernFilter
+              config={filterConfig}
+              value={filters}
+              onApply={(next) => {
                 setPage(1);
-                setKind(e.target.value as "" | MediaKind);
+                setFilters(next);
               }}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value="">{t("teach.media.allKinds")}</MenuItem>
-              <MenuItem value="VIDEO">{t("teach.media.kindVideo")}</MenuItem>
-              <MenuItem value="AUDIO">{t("teach.media.kindAudio")}</MenuItem>
-              <MenuItem value="IMAGE">{t("teach.media.kindImage")}</MenuItem>
-            </ModernTextField>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={unusedOnly}
-                  onChange={(e) => {
-                    setPage(1);
-                    setUnusedOnly(e.target.checked);
-                  }}
-                />
-              }
-              label={t("teach.media.unusedOnly")}
             />
           </Stack>
         }

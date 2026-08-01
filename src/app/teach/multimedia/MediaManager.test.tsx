@@ -90,6 +90,7 @@ function mockFetch() {
           page: 1,
           pageSize: 24,
           usedBytes: 10 * 1024 * 1024,
+          facets: { courses: [{ id: "c1", title: "Course One" }] },
         },
       }),
     });
@@ -179,7 +180,14 @@ function mockFetchFree(over: Record<string, unknown> = {}) {
       ok: true,
       json: async () => ({
         success: true,
-        data: { assets: [asset], total: 1, page: 1, pageSize: 24, usedBytes: 0 },
+        data: {
+          assets: [asset],
+          total: 1,
+          page: 1,
+          pageSize: 24,
+          usedBytes: 0,
+          facets: { courses: [{ id: "c1", title: "Course One" }] },
+        },
       }),
     });
   });
@@ -204,7 +212,9 @@ describe("MediaManager metadata + delete", () => {
     await waitFor(() =>
       expect(
         fm.mock.calls.some(
-          (c) => String(c[0]).match(/\/assets\/m1$/) && (c[1] as { method?: string })?.method === "PATCH",
+          (c) =>
+            String(c[0]).match(/\/assets\/m1$/) &&
+            (c[1] as { method?: string })?.method === "PATCH",
         ),
       ).toBe(true),
     );
@@ -225,7 +235,9 @@ describe("MediaManager metadata + delete", () => {
     await waitFor(() =>
       expect(
         fm.mock.calls.some(
-          (c) => String(c[0]).match(/\/assets\/m1/) && (c[1] as { method?: string })?.method === "DELETE",
+          (c) =>
+            String(c[0]).match(/\/assets\/m1/) &&
+            (c[1] as { method?: string })?.method === "DELETE",
         ),
       ).toBe(true),
     );
@@ -258,16 +270,150 @@ describe("MediaManager metadata + delete", () => {
     );
   });
 
-  it("re-fetches with a kind filter param when the kind select changes", async () => {
+  it("re-fetches with a kind filter param when ModernFilter Apply runs", async () => {
     const fm = mockFetchFree();
     vi.stubGlobal("fetch", fm);
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
-    fireEvent.mouseDown(screen.getByLabelText("Type"));
-    const audioOpt = document.body.querySelector('li[data-value="AUDIO"]') as HTMLElement;
-    fireEvent.click(audioOpt);
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^audio$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("kind=AUDIO"))).toBe(true),
     );
+  });
+
+  // Luật §3.1 của epic: nhóm `dateRange` KHÔNG BAO GIỜ được đi thẳng lên query
+  // param dưới tên nhóm — phải dịch qua `dateRangeFromValue` thành `from`/`to`.
+  // Gửi `created=7days` thì API không hiểu và bộ lọc ngày mất tác dụng IM LẶNG,
+  // nên lỗi này không thể phát hiện bằng mắt trên UI.
+  it("nhóm ngày dịch thành from/to, KHÔNG gửi created= lên API", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /last 7 days/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+      expect(urls.some((u) => u.includes("from="))).toBe(true);
+      expect(urls.some((u) => u.includes("created="))).toBe(false);
+    });
+  });
+
+  // "7days" cố ý không có mốc `to` (nghĩa là "từ 7 ngày trước tới bây giờ").
+  it("preset 7 ngày chỉ gửi from, không gửi to", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /last 7 days/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() => {
+      const withFrom = fetchMock.mock.calls
+        .map((c) => String(c[0]))
+        .filter((u) => u.includes("from="));
+      expect(withFrom.length).toBeGreaterThan(0);
+      expect(withFrom.every((u) => !u.includes("to="))).toBe(true);
+    });
+  });
+
+  it("preset Hôm nay gửi cả from và to", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^today$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+      expect(urls.some((u) => u.includes("from=") && u.includes("to="))).toBe(true);
+    });
+  });
+
+  // Options của nhóm khoá học đến từ `facets.courses` của API, không phải hằng số.
+  it("chip khoá học dựng từ facet của API và gửi courseId lên API", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^course one$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("courseId=c1"))).toBe(true),
+    );
+  });
+
+  // Facet tính trên scope quyền, KHÔNG theo filter — nên sau khi lọc theo một
+  // khoá học, chip khoá đó vẫn còn để bỏ chọn lại. Đây là hợp đồng client↔API.
+  it("chip khoá học vẫn còn sau khi đã lọc theo nó", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^course one$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("courseId=c1"))).toBe(true),
+    );
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    expect(screen.getByRole("button", { name: /^course one$/i })).toBeInTheDocument();
+  });
+
+  it("resets to page 1 when filters are applied", async () => {
+    const fm = vi.fn((input: string, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "GET") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { asset: { ...VIDEO, usedCount: 0 }, usage: [] },
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [{ ...VIDEO, usedCount: 0 }],
+            total: 50,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 0,
+            facets: { courses: [] },
+          },
+        }),
+      });
+    });
+    vi.stubGlobal("fetch", fm);
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    // Go to page 2 first.
+    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
+    );
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^audio$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+    await waitFor(() => {
+      const afterApply = fm.mock.calls
+        .map((c) => String(c[0]))
+        .filter((u) => u.includes("kind=AUDIO"));
+      expect(afterApply.length).toBeGreaterThan(0);
+      expect(afterApply.every((u) => u.includes("page=1"))).toBe(true);
+    });
   });
 });

@@ -2,63 +2,23 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Box, CircularProgress, MenuItem, Stack } from "@mui/material";
+import { Box, CircularProgress, Stack } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
-import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import ModernPanel from "@/components/ModernPanel";
 import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { ADMIN_AUDIT_ACTIONS, actionLabelKey } from "@/configs/admin-audit-actions";
+import {
+  ADMIN_AUDIT_ACTIONS,
+  ADMIN_AUDIT_RESOURCES,
+  actionLabelKey,
+} from "@/configs/admin-audit-actions";
+import { dateRangeFromValue } from "@/lib/date-range";
+import { serializeFilters, type FilterValues } from "@/lib/filter-params";
 import AuditLogsTable, { type AuditLogRow } from "./AuditLogsTable";
-
-// Translate a date-preset + custom range into ISO from/to bounds (local-day
-// boundaries), matching the pattern used on /admin/orders.
-function computeDateRange(
-  preset: string,
-  startDate: string,
-  endDate: string,
-): { from?: string; to?: string } {
-  const startOfDay = (d: Date) => {
-    const r = new Date(d);
-    r.setHours(0, 0, 0, 0);
-    return r;
-  };
-  const endOfDay = (d: Date) => {
-    const r = new Date(d);
-    r.setHours(23, 59, 59, 999);
-    return r;
-  };
-  const now = new Date();
-  switch (preset) {
-    case "today":
-      return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
-    case "yesterday": {
-      const y = new Date(now);
-      y.setDate(now.getDate() - 1);
-      return { from: startOfDay(y).toISOString(), to: endOfDay(y).toISOString() };
-    }
-    case "7days": {
-      const b = new Date(now);
-      b.setDate(now.getDate() - 7);
-      return { from: startOfDay(b).toISOString() };
-    }
-    case "30days": {
-      const b = new Date(now);
-      b.setDate(now.getDate() - 30);
-      return { from: startOfDay(b).toISOString() };
-    }
-    case "custom":
-      return {
-        from: startDate ? startOfDay(new Date(startDate)).toISOString() : undefined,
-        to: endDate ? endOfDay(new Date(endDate)).toISOString() : undefined,
-      };
-    default:
-      return {};
-  }
-}
 
 function AdminAuditsInner() {
   const { t } = useTranslation();
@@ -70,12 +30,10 @@ function AdminAuditsInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [actionFilter, setActionFilter] = useState("");
+  // Actor search stays outside the popup; action/resource/date live in filters.
   const [actor, setActor] = useState("");
   const [debouncedActor, setDebouncedActor] = useState("");
-  const [datePreset, setDatePreset] = useState("all");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedActor(actor.trim()), 350);
@@ -95,9 +53,11 @@ function AdminAuditsInner() {
         const params = new URLSearchParams();
         params.set("page", String(currentPage));
         params.set("pageSize", String(pageSize));
-        if (actionFilter) params.set("action", actionFilter);
         if (debouncedActor) params.set("actor", debouncedActor);
-        const range = computeDateRange(datePreset, startDate, endDate);
+        for (const [key, val] of Object.entries(serializeFilters(filters))) {
+          if (key !== "created") params.set(key, val);
+        }
+        const range = dateRangeFromValue(filters.created);
         if (range.from) params.set("from", range.from);
         if (range.to) params.set("to", range.to);
 
@@ -121,11 +81,11 @@ function AdminAuditsInner() {
       active = false;
       controller.abort();
     };
-  }, [currentPage, pageSize, actionFilter, debouncedActor, datePreset, startDate, endDate, t]);
+  }, [currentPage, pageSize, debouncedActor, filters, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
   // now-out-of-range page.
-  const filterSig = `${actionFilter}|${debouncedActor}|${datePreset}|${startDate}|${endDate}`;
+  const filterSig = `${debouncedActor}|${JSON.stringify(filters)}`;
   const prevFilterSig = useRef(filterSig);
   useEffect(() => {
     if (prevFilterSig.current === filterSig) return;
@@ -137,9 +97,32 @@ function AdminAuditsInner() {
     }
   }, [filterSig, router]);
 
-  const tableParams: Record<string, string> = {};
-  if (actionFilter) tableParams.action = actionFilter;
+  const tableParams: Record<string, string> = { ...serializeFilters(filters) };
+  delete tableParams.created;
   if (debouncedActor) tableParams.actor = debouncedActor;
+
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "action",
+      label: t("admin.audits.actionFilter"),
+      type: "multiselect",
+      searchable: true,
+      options: ADMIN_AUDIT_ACTIONS.map((a) => ({
+        value: a,
+        label: t(`admin.audits.actionLabels.${actionLabelKey(a)}`),
+      })),
+    },
+    {
+      name: "resource",
+      label: t("admin.audits.resourceFilter"),
+      type: "multiselect",
+      options: ADMIN_AUDIT_RESOURCES.map((r) => ({
+        value: r,
+        label: t(`admin.audits.resourceLabels.${r}`),
+      })),
+    },
+    { name: "created", label: t("admin.audits.dateFilter"), type: "dateRange" },
+  ];
 
   return (
     <PageContainer tier="wide">
@@ -156,73 +139,21 @@ function AdminAuditsInner() {
         count={total}
         bodyPadding={false}
         toolbar={
-          <Stack spacing={1.5}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <ModernTextField
-                kind="search"
-                placeholder={t("admin.audits.actorPlaceholder")}
-                value={actor}
-                onChange={(e) => setActor(e.target.value)}
-                onClear={() => setActor("")}
-                size="small"
-                sx={{ flex: 1 }}
-              />
-              <ModernTextField
-                select
-                label={t("admin.audits.actionFilter")}
-                value={actionFilter}
-                onChange={(e) => setActionFilter(e.target.value)}
-                size="small"
-                sx={{ minWidth: 200 }}
-              >
-                <MenuItem value="">{t("admin.audits.allActions")}</MenuItem>
-                {ADMIN_AUDIT_ACTIONS.map((action) => (
-                  <MenuItem key={action} value={action}>
-                    {t(`admin.audits.actionLabels.${actionLabelKey(action)}`)}
-                  </MenuItem>
-                ))}
-              </ModernTextField>
-              <ModernTextField
-                select
-                label={t("admin.audits.dateFilter")}
-                value={datePreset}
-                onChange={(e) => setDatePreset(e.target.value)}
-                size="small"
-                sx={{ minWidth: 160 }}
-              >
-                <MenuItem value="all">{t("admin.audits.datePresets.all")}</MenuItem>
-                <MenuItem value="today">{t("admin.audits.datePresets.today")}</MenuItem>
-                <MenuItem value="yesterday">{t("admin.audits.datePresets.yesterday")}</MenuItem>
-                <MenuItem value="7days">{t("admin.audits.datePresets.last7days")}</MenuItem>
-                <MenuItem value="30days">{t("admin.audits.datePresets.last30days")}</MenuItem>
-                <MenuItem value="custom">{t("admin.audits.datePresets.custom")}</MenuItem>
-              </ModernTextField>
-            </Stack>
-
-            {datePreset === "custom" && (
-              <Box sx={{ width: 360, maxWidth: "100%" }}>
-                <ModernDateTimePicker
-                  mode="range"
-                  size="small"
-                  fullWidth
-                  value={[
-                    startDate ? new Date(`${startDate}T00:00:00`) : null,
-                    endDate ? new Date(`${endDate}T00:00:00`) : null,
-                  ]}
-                  onChange={(v) => {
-                    const [s, e] = v as DateRange;
-                    const ymd = (d: Date | null) =>
-                      d
-                        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-                            d.getDate(),
-                          ).padStart(2, "0")}`
-                        : "";
-                    setStartDate(ymd(s));
-                    setEndDate(ymd(e));
-                  }}
-                />
-              </Box>
-            )}
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{ alignItems: "center" }}
+          >
+            <ModernTextField
+              kind="search"
+              placeholder={t("admin.audits.actorPlaceholder")}
+              value={actor}
+              onChange={(e) => setActor(e.target.value)}
+              onClear={() => setActor("")}
+              size="small"
+              sx={{ flex: 1, width: "100%" }}
+            />
+            <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
           </Stack>
         }
       >

@@ -16,12 +16,13 @@ export async function GET(req: NextRequest) {
   try {
     await requireAdmin(req);
 
-    const { page, pageSize, action, actor, from, to } = adminAuditLogsQuerySchema.parse(
+    const { page, pageSize, action, resource, actor, from, to } = adminAuditLogsQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams),
     );
 
     const where: Prisma.AdminAuditLogWhereInput = {};
-    if (action) where.action = action;
+    if (action?.length) where.action = { in: action };
+    if (resource?.length) where.resource = { in: resource };
     if (actor) where.actorEmail = { contains: actor, mode: "insensitive" };
     if (from || to) {
       where.createdAt = {

@@ -101,8 +101,8 @@ describe("GET /api/media/assets", () => {
     expect(arg.where).toEqual(
       expect.objectContaining({
         ownerId: "u1",
-        kind: "IMAGE",
-        courseId: "c1",
+        kind: { in: ["IMAGE"] },
+        courseId: { in: ["c1"] },
         status: "READY",
         OR: [
           { name: { contains: "Foo", mode: "insensitive" } },
@@ -110,6 +110,120 @@ describe("GET /api/media/assets", () => {
         ],
       }),
     );
+  });
+
+  it("accepts kind and courseId as CSV (and repeated keys)", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq("http://x/api/media/assets?kind=VIDEO,AUDIO&courseId=c1,c2&courseId=c3"));
+
+    const arg = prismaMock.mediaAsset.findMany.mock.calls[0][0];
+    expect(arg.where.kind).toEqual({ in: ["VIDEO", "AUDIO"] });
+    expect(arg.where.courseId).toEqual({ in: ["c1", "c2", "c3"] });
+  });
+
+  it("facet KHÔNG co lại sau khi đã lọc — nếu co thì không bỏ chọn lại được", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq("http://x/api/media/assets?courseId=c1"));
+
+    const facetCall = prismaMock.mediaAsset.findMany.mock.calls.find(
+      (c) => c[0]?.distinct !== undefined || c[0]?.select?.course !== undefined,
+    );
+    expect(facetCall).toBeDefined();
+    expect(facetCall?.[0]?.where?.courseId).toBeUndefined();
+  });
+
+  it("giáo viên chỉ thấy facet từ tài sản của mình", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq());
+
+    for (const call of prismaMock.mediaAsset.findMany.mock.calls) {
+      expect(call[0].where.ownerId).toBe("u1");
+    }
+  });
+
+  it("admin thấy facet của tất cả", async () => {
+    mockedAuth.mockResolvedValue({ id: "a1", role: "admin" } as never);
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq());
+
+    for (const call of prismaMock.mediaAsset.findMany.mock.calls) {
+      expect(call[0].where.ownerId).toBeUndefined();
+    }
+  });
+
+  it("lọc theo khoảng ngày tải lên vào where.createdAt", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(
+      makeReq(
+        "http://x/api/media/assets?from=2026-07-01T00:00:00.000Z&to=2026-07-31T23:59:59.999Z",
+      ),
+    );
+
+    expect(prismaMock.mediaAsset.count.mock.calls[0][0].where.createdAt).toEqual({
+      gte: new Date("2026-07-01T00:00:00.000Z"),
+      lte: new Date("2026-07-31T23:59:59.999Z"),
+    });
+  });
+
+  // §6.2 — giá trị lạ bị LỌC BỎ, không throw. `new Date("nonsense")` là Invalid
+  // Date và Prisma ném PrismaClientValidationError ngay ở client ⇒ handleApiError
+  // biến thành 500 generic. Một link cũ/gõ tay không được làm sập danh sách.
+  it("from không hợp lệ bị bỏ qua, không thành 500", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    const res = await GET(makeReq("http://x/api/media/assets?from=nonsense"));
+
+    expect(res.status).toBe(200);
+    expect("createdAt" in prismaMock.mediaAsset.findMany.mock.calls[0][0].where).toBe(false);
+  });
+
+  it("to không hợp lệ bị bỏ qua nhưng from hợp lệ vẫn giữ", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    const res = await GET(
+      makeReq("http://x/api/media/assets?from=2026-07-01T00:00:00.000Z&to=khong-phai-ngay"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.mediaAsset.findMany.mock.calls[0][0].where.createdAt).toEqual({
+      gte: new Date("2026-07-01T00:00:00.000Z"),
+    });
+  });
+
+  it("chỉ có to hợp lệ → chỉ sinh lte", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq("http://x/api/media/assets?to=2026-07-31T23:59:59.999Z"));
+
+    expect(prismaMock.mediaAsset.findMany.mock.calls[0][0].where.createdAt).toEqual({
+      lte: new Date("2026-07-31T23:59:59.999Z"),
+    });
+  });
+
+  it("trả facets.courses từ distinct trên scope", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { courseId: "c1", course: { id: "c1", title: "Toán 10" } },
+      { courseId: null, course: null },
+    ]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    const res = await GET(makeReq());
+    const json = await res.json();
+
+    expect(json.data.facets.courses).toEqual([{ id: "c1", title: "Toán 10" }]);
   });
 
   it("derives url/thumbnail/usedCount per asset kind and bunny linkage", async () => {

@@ -60,7 +60,7 @@ describe("GET /api/admin/orders", () => {
     await GET(makeReq("?status=PAID&q=foo"));
 
     const call = prismaMock.order.findMany.mock.calls[0][0];
-    expect(call.where.status).toBe("PAID");
+    expect(call.where.status).toEqual({ in: ["PAID"] });
     expect(call.where.OR).toBeDefined();
   });
 
@@ -78,7 +78,7 @@ describe("GET /api/admin/orders", () => {
     await GET(makeReq("?plan=premium"));
 
     const call = prismaMock.order.findMany.mock.calls[0][0];
-    expect(call.where.planKey).toEqual({ equals: "premium", mode: "insensitive" });
+    expect(call.where.planKey).toEqual({ in: ["premium"], mode: "insensitive" });
   });
 
   it("builds a createdAt lower bound from `from` alone", async () => {
@@ -103,5 +103,64 @@ describe("GET /api/admin/orders", () => {
     const call = prismaMock.order.findMany.mock.calls[0][0];
     expect(call.where.createdAt.lte).toEqual(new Date("2026-02-01T00:00:00.000Z"));
     expect(call.where.createdAt.gte).toBeUndefined();
+  });
+});
+
+describe("GET /api/admin/orders — lọc nhiều giá trị", () => {
+  beforeEach(() => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.order.findMany.mockResolvedValue([]);
+    prismaMock.order.count.mockResolvedValue(0);
+  });
+
+  it("status CSV → { in: [...] }", async () => {
+    await GET(makeReq("?status=PENDING,PAID"));
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.status).toEqual({ in: ["PENDING", "PAID"] });
+  });
+
+  it("URL cũ một giá trị vẫn lọc đúng — tương thích ngược", async () => {
+    await GET(makeReq("?status=PAID"));
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.status).toEqual({ in: ["PAID"] });
+  });
+
+  it("status rỗng KHÔNG được sinh { in: [] } — nếu không bảng sẽ trắng trơn", async () => {
+    await GET(makeReq("?status="));
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.status).toBeUndefined();
+    expect("status" in call.where).toBe(false);
+  });
+
+  it("giá trị lạ bị lọc bỏ, không trả 400", async () => {
+    const res = await GET(makeReq("?status=KHONG_TON_TAI,PAID"));
+    expect(res.status).toBe(200);
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.status).toEqual({ in: ["PAID"] });
+  });
+
+  it("toàn giá trị lạ → bỏ lọc hẳn, vẫn 200", async () => {
+    const res = await GET(makeReq("?status=KHONG_TON_TAI"));
+    expect(res.status).toBe(200);
+    expect("status" in prismaMock.order.findMany.mock.calls[0][0].where).toBe(false);
+  });
+
+  it("lọc theo phương thức thanh toán", async () => {
+    await GET(makeReq("?provider=VIETQR,MOMO"));
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.provider).toEqual({ in: ["VIETQR", "MOMO"] });
+  });
+
+  it("lọc theo nhiều gói", async () => {
+    await GET(makeReq("?plan=PREMIUM,ULTRA"));
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.planKey).toEqual({ in: ["PREMIUM", "ULTRA"], mode: "insensitive" });
+  });
+
+  it("findMany và count dùng CÙNG một where — nếu lệch thì phân trang sai", async () => {
+    await GET(makeReq("?status=PAID&provider=VIETQR"));
+    expect(prismaMock.order.count.mock.calls[0][0].where).toEqual(
+      prismaMock.order.findMany.mock.calls[0][0].where,
+    );
   });
 });

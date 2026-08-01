@@ -23,14 +23,30 @@ export default function CoursesTable({
   total,
   pageSize,
   q,
+  visibility = "",
+  level = "",
+  category = "",
+  owner = "",
 }: {
   courses: Row[];
   page: number;
   total: number;
   pageSize: number;
   q: string;
+  visibility?: string;
+  level?: string;
+  category?: string;
+  owner?: string;
 }) {
   const { t } = useTranslation();
+
+  const pageParams: Record<string, string> = {
+    ...(q ? { q } : {}),
+    ...(visibility ? { visibility } : {}),
+    ...(level ? { level } : {}),
+    ...(category ? { category } : {}),
+    ...(owner ? { owner } : {}),
+  };
 
   const columns: ModernTableColumn<Row>[] = [
     { key: "title", title: t("admin.courses.colTitle") },
@@ -38,16 +54,17 @@ export default function CoursesTable({
     {
       key: "visibility",
       title: t("admin.courses.colVisibility"),
-      renderFn: (row) => (
-        <ModernChip
-          tone={row.visibility === "PUBLIC" ? "success" : "info"}
-          label={
-            row.visibility === "PUBLIC"
-              ? t("teach.visibility.public")
-              : t("teach.visibility.private")
-          }
-        />
-      ),
+      renderFn: (row) => {
+        const labelKey =
+          row.visibility === "PUBLIC"
+            ? "teach.visibility.public"
+            : row.visibility === "PRIVATE"
+              ? "teach.visibility.private"
+              : "teach.visibility.draft";
+        return (
+          <ModernChip tone={row.visibility === "PUBLIC" ? "success" : "info"} label={t(labelKey)} />
+        );
+      },
     },
     {
       key: "actions",
@@ -99,7 +116,7 @@ export default function CoursesTable({
       total={total}
       pageSize={pageSize}
       basePath="/admin/courses"
-      params={{ q }}
+      params={pageParams}
       flush
       emptyMessage={t("admin.courses.empty")}
     />

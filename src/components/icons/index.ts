@@ -32,6 +32,7 @@ export { default as SproutIcon } from "./SproutIcon";
 export { default as PencilIcon } from "./PencilIcon";
 export { default as SparkleIcon } from "./SparkleIcon";
 export { default as SearchIcon } from "./SearchIcon";
+export { default as FilterIcon } from "./FilterIcon";
 export { default as EyeIcon } from "./EyeIcon";
 export { default as TrashIcon } from "./TrashIcon";
 export { default as GearIcon } from "./GearIcon";

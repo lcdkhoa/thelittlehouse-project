@@ -16,13 +16,15 @@ export async function GET(req: NextRequest) {
   try {
     await requireAdmin(req);
 
-    const { page, pageSize, q, status, plan, from, to } = adminOrdersQuerySchema.parse(
+    const { page, pageSize, q, status, plan, provider, from, to } = adminOrdersQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams),
     );
 
     const where: Prisma.OrderWhereInput = {};
-    if (status) where.status = status;
-    if (plan) where.planKey = { equals: plan, mode: "insensitive" };
+    // `?.length` is required: `{ in: [] }` matches 0 rows, not "no filter".
+    if (status?.length) where.status = { in: status };
+    if (plan?.length) where.planKey = { in: plan, mode: "insensitive" };
+    if (provider?.length) where.provider = { in: provider };
     if (q) {
       where.OR = [
         { orderCode: { contains: q, mode: "insensitive" } },

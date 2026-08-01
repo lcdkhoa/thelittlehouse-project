@@ -85,12 +85,14 @@ describe("BankManager — search + filter + pagination", () => {
     );
   });
 
-  it("refetches when the type filter changes", async () => {
+  it("refetches when the type filter is applied", async () => {
     const fetchMock = installFetch();
+    const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
-    fireEvent.mouseDown(screen.getByRole("combobox"));
-    fireEvent.click(await screen.findByRole("option", { name: /true \/ false|true\/false/i }));
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /true\s*\/\s*false/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes("type=TRUE_FALSE"))).toBe(true),
     );

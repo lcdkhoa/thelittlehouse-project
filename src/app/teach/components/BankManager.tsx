@@ -26,6 +26,7 @@ import { QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import JsonImportPreviewDialog, {
@@ -41,6 +42,7 @@ import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementCon
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
+import { serializeFilters, type FilterValues } from "@/lib/filter-params";
 import { QUESTION_TYPES } from "@/lib/validation";
 import { formatDate } from "@/utils/format";
 import ChartQuestionFields, {
@@ -94,7 +96,8 @@ export default function BankManager() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [tagFacet, setTagFacet] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,23 +107,45 @@ export default function BankManager() {
   const [busy, setBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "type",
+      label: t("teach.bank.filterType"),
+      type: "multiselect",
+      searchable: true,
+      options: BANK_TYPES.map((qt) => ({ value: qt, label: t(`teach.quiz.types.${qt}`) })),
+    },
+    {
+      name: "tag",
+      label: t("teach.bank.filterTag"),
+      type: "multiselect",
+      searchable: true,
+      // Facet is computed on the whole bank, not the current page.
+      options: tagFacet.map((tag) => ({ value: tag, label: tag })),
+    },
+  ];
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (q.trim()) params.set("q", q.trim());
-      if (typeFilter) params.set("type", typeFilter);
+      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
+        params.set(key, val);
+      }
       const res = await fetch(`/api/bank/questions?${params}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRows(json.data.items);
       setTotal(json.data.total);
+      setTagFacet(json.data.facets?.tags ?? []);
     } catch {
       setError(t("teach.common.genericError"));
     } finally {
       setLoading(false);
     }
-  }, [page, q, typeFilter, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig only needs group names/types
+  }, [page, q, filters, t]);
 
   useEffect(() => {
     void load();
@@ -461,24 +486,14 @@ export default function BankManager() {
               }}
               sx={{ flex: 1 }}
             />
-            <ModernTextField
-              select
-              size="small"
-              label={t("teach.bank.filterType")}
-              value={typeFilter}
-              onChange={(e) => {
+            <ModernFilter
+              config={filterConfig}
+              value={filters}
+              onApply={(next) => {
                 setPage(1);
-                setTypeFilter(e.target.value);
+                setFilters(next);
               }}
-              sx={{ minWidth: 200 }}
-            >
-              <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
-              {BANK_TYPES.map((qt) => (
-                <MenuItem key={qt} value={qt}>
-                  {t(`teach.quiz.types.${qt}`)}
-                </MenuItem>
-              ))}
-            </ModernTextField>
+            />
           </Stack>
         }
         bodyPadding={false}
