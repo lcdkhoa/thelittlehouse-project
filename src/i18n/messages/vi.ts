@@ -1361,8 +1361,9 @@ export const vi = {
     title: "Giảng dạy",
     nav: { courses: "Khóa học", students: "Học sinh", media: "Thư viện media" },
     usage: {
+      eyebrow: "Hạn mức",
       title: "Mức sử dụng",
-      subtitle: "Kỳ {period}",
+      subtitle: "Xem ghế, băng thông và dung lượng so với hạn mức gói trong kỳ {period}.",
       panelTitle: "Hạn mức gói của bạn",
       seatsLabel: "Ghế đang dùng",
       seatsHint: "Học viên trong các lớp quản lý đang mở (không tính học tự do).",

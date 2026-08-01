@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderWithProviders, screen } from "../../../../test/render";
+import { renderWithProviders, screen, userEvent } from "../../../../test/render";
 import type { UsageSummary } from "@/lib/usage-metering";
 import UsagePanel from "./UsagePanel";
 
@@ -23,6 +23,24 @@ describe("UsagePanel", () => {
     expect(screen.getByText(/Learners this billing period/i)).toBeInTheDocument();
     expect(screen.queryByText(/last 30 days/i)).not.toBeInTheDocument();
     expect(screen.getByText(/display only/i)).toBeInTheDocument();
+  });
+
+  it("has eyebrow + description (no breadcrumb), period in the subtitle", () => {
+    renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
+    expect(screen.queryByRole("navigation", { name: /breadcrumb/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Usage" })).toBeInTheDocument();
+    // Eyebrow is the mono kicker above the h1 (same label as title, like bank).
+    expect(screen.getAllByText("Usage").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/against your plan this period \(2026-07\)/i)).toBeInTheDocument();
+  });
+
+  it("puts the bandwidth estimate note in an inline info tooltip, not a footer", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
+    expect(screen.queryByText(/Bandwidth is an ESTIMATE/i)).not.toBeInTheDocument();
+    const tip = screen.getByRole("button", { name: /Video bandwidth per month/i });
+    await user.hover(tip);
+    expect(await screen.findByText(/Bandwidth is an ESTIMATE/i)).toBeInTheDocument();
   });
 
   it("shows bonus line when bonus is alive", () => {

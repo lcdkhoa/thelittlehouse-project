@@ -1370,8 +1370,10 @@ export const en: Messages = {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students", media: "Media library" },
     usage: {
+      eyebrow: "Usage",
       title: "Usage",
-      subtitle: "Period {period}",
+      subtitle:
+        "See seats, bandwidth and storage against your plan this period ({period}).",
       panelTitle: "Your plan allowances",
       seatsLabel: "Seats in use",
       seatsHint: "Learners in your open managed classes (self-paced does not count).",

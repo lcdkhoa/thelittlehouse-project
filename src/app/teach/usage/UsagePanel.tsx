@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, LinearProgress, Stack, Typography } from "@mui/material";
+import { LinearProgress, Stack, Typography } from "@mui/material";
+import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
@@ -21,12 +22,15 @@ function UsageRow({
   limit,
   unit,
   hint,
+  info,
 }: {
   label: string;
   used: number;
   limit: number;
   unit: string;
   hint?: string;
+  /** Longer explainer next to the label (ModernHelpTooltip), not a footer. */
+  info?: string;
 }) {
   const { locale } = useTranslation();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
@@ -35,9 +39,14 @@ function UsageRow({
   return (
     <Stack spacing={0.75}>
       <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline" }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {label}
-        </Typography>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", minWidth: 0 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {label}
+          </Typography>
+          {info ? (
+            <ModernHelpTooltip title={info} variant="info" bare ariaLabel={label} />
+          ) : null}
+        </Stack>
         <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular" }}>
           {used.toLocaleString(bcp47)} / {limit.toLocaleString(bcp47)} {unit}
         </Typography>
@@ -97,13 +106,12 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
       })
     : t("teach.usage.seatsHint");
 
+  const bandwidthLabel = t("features.names.bandwidth_gb_per_month");
+
   return (
-    <PageContainer tier="reading">
+    <PageContainer tier="wide">
       <PageHeader
-        breadcrumbs={[
-          { label: t("teach.title"), href: "/teach" },
-          { label: t("teach.usage.title") },
-        ]}
+        eyebrow={t("teach.usage.eyebrow")}
         title={t("teach.usage.title")}
         subtitle={t("teach.usage.subtitle", { period: initial.period })}
       />
@@ -127,11 +135,12 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
             hint={t("teach.usage.periodHelp")}
           />
           <UsageRow
-            label={t("features.names.bandwidth_gb_per_month")}
+            label={bandwidthLabel}
             used={initial.bandwidthGb.used}
             limit={initial.bandwidthGb.limit}
             unit={t("features.units.GB")}
             hint={t("teach.usage.bandwidthHint")}
+            info={t("teach.usage.estimateNote")}
           />
           <UsageRow
             label={t("features.names.storage_max_mb")}
@@ -141,11 +150,6 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
             hint={t("teach.usage.storageHint")}
           />
         </Stack>
-        <Box sx={{ mt: 3 }}>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("teach.usage.estimateNote")}
-          </Typography>
-        </Box>
       </ModernPanel>
     </PageContainer>
   );
