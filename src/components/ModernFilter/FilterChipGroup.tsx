@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
-import { useState } from "react";
+import { useId, useState } from "react";
 import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -30,6 +30,10 @@ export default function FilterChipGroup({
 }) {
   const { t } = useTranslation();
   const [needle, setNeedle] = useState("");
+  // Nhóm chip là một khối có nhãn: trình đọc màn hình phải đọc "Trạng thái,
+  // nhóm" trước khi tới từng chip, nếu không người dùng nghe một dãy chip trôi
+  // nổi không biết chúng thuộc bộ lọc nào.
+  const labelId = useId();
 
   const searchable = group.type === "multiselect" && group.searchable === true;
   const trimmed = needle.trim().toLowerCase();
@@ -53,8 +57,12 @@ export default function FilterChipGroup({
   };
 
   return (
-    <Box sx={{ mb: 2.5 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "text.primary" }}>
+    <Box sx={{ mb: 2.5 }} role="group" aria-labelledby={labelId}>
+      <Typography
+        id={labelId}
+        variant="subtitle2"
+        sx={{ fontWeight: 700, mb: 1, color: "text.primary" }}
+      >
         {group.label}
       </Typography>
 

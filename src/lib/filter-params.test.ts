@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  apiFilterParams,
   serializeFilters,
   parseFilters,
   countActiveFilters,
@@ -205,5 +206,50 @@ describe("serializeFilters — nhóm ngày rỗng", () => {
     expect(serializeFilters({ created: ["custom", "2026-07-01", ""] }, CONFIG)).toEqual({
       created: "custom,2026-07-01,",
     });
+  });
+});
+
+describe("apiFilterParams", () => {
+  // Neo đồng hồ: preset ngày tính theo "bây giờ" của máy chạy test.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 31, 15, 30, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("nhóm ngày KHÔNG BAO GIỜ ra dưới tên nhóm — nó thành from/to", () => {
+    const out = apiFilterParams({ status: ["PAID"], created: ["7days"] }, CONFIG);
+    expect(out.created).toBeUndefined();
+    expect(out.status).toBe("PAID");
+    // "7days" cố ý chỉ có mốc đầu (từ 7 ngày trước tới bây giờ).
+    expect(out.from).toBe(new Date(2026, 6, 24, 0, 0, 0, 0).toISOString());
+    expect(out.to).toBeUndefined();
+  });
+
+  it("khoảng tuỳ chỉnh có đủ hai đầu thì ra đủ from và to", () => {
+    const out = apiFilterParams({ created: ["custom", "2026-07-01", "2026-07-05"] }, CONFIG);
+    expect(out.from).toBe(new Date(2026, 6, 1, 0, 0, 0, 0).toISOString());
+    expect(out.to).toBe(new Date(2026, 6, 5, 23, 59, 59, 999).toISOString());
+  });
+
+  it("bấm 'Tuỳ chỉnh' mà chưa chọn ngày ⇒ không sinh param nào", () => {
+    expect(apiFilterParams({ created: ["custom", "", ""] }, CONFIG)).toEqual({});
+  });
+
+  it("bỏ qua nhóm ngày THỨ HAI thay vì để nó rò ra dưới tên nhóm", () => {
+    const config = [...CONFIG, { name: "updated", type: "dateRange" as const }];
+    const out = apiFilterParams({ created: ["today"], updated: ["7days"] }, config);
+    expect(out.updated).toBeUndefined();
+    expect(out.created).toBeUndefined();
+    expect(out.from).toBe(new Date(2026, 6, 31, 0, 0, 0, 0).toISOString());
+  });
+
+  it("nhóm single vẫn ra param bình thường (unusedOnly=1)", () => {
+    expect(apiFilterParams({ seat: ["1"] }, CONFIG)).toEqual({ seat: "1" });
+  });
+
+  it("không có nhóm ngày trong config thì không sinh from/to", () => {
+    const config = [{ name: "status", type: "multiselect" as const }];
+    expect(apiFilterParams({ status: ["PAID"] }, config)).toEqual({ status: "PAID" });
   });
 });

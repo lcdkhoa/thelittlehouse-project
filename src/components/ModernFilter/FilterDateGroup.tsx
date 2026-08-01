@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
+import { useId } from "react";
 import ModernChip from "@/components/ModernChip";
 import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -36,6 +37,7 @@ export default function FilterDateGroup({
 }) {
   const { t } = useTranslation();
   const [preset = "", start = "", end = ""] = value;
+  const labelId = useId();
 
   const pick = (next: string) => {
     if (next === "all" || next === preset) {
@@ -46,8 +48,8 @@ export default function FilterDateGroup({
   };
 
   return (
-    <Box sx={{ mb: 2.5 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+    <Box sx={{ mb: 2.5 }} role="group" aria-labelledby={labelId}>
+      <Typography id={labelId} variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
         {group.label}
       </Typography>
 

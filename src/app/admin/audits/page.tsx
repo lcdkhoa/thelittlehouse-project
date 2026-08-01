@@ -16,8 +16,7 @@ import {
   ADMIN_AUDIT_RESOURCES,
   actionLabelKey,
 } from "@/configs/admin-audit-actions";
-import { dateRangeFromValue } from "@/lib/date-range";
-import { serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import AuditLogsTable, { type AuditLogRow } from "./AuditLogsTable";
 
 function AdminAuditsInner() {
@@ -54,12 +53,10 @@ function AdminAuditsInner() {
         params.set("page", String(currentPage));
         params.set("pageSize", String(pageSize));
         if (debouncedActor) params.set("actor", debouncedActor);
-        for (const [key, val] of Object.entries(serializeFilters(filters))) {
-          if (key !== "created") params.set(key, val);
+        // Nhóm ngày nở thành `from`/`to` bên trong `apiFilterParams`.
+        for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
+          params.set(key, val);
         }
-        const range = dateRangeFromValue(filters.created);
-        if (range.from) params.set("from", range.from);
-        if (range.to) params.set("to", range.to);
 
         const res = await fetch(`/api/admin/audit-logs?${params.toString()}`, {
           signal: controller.signal,
@@ -81,6 +78,7 @@ function AdminAuditsInner() {
       active = false;
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig chỉ cần tên/kiểu nhóm
   }, [currentPage, pageSize, debouncedActor, filters, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
@@ -96,10 +94,6 @@ function AdminAuditsInner() {
       router.replace(`/admin/audits?${params.toString()}`);
     }
   }, [filterSig, router]);
-
-  const tableParams: Record<string, string> = { ...serializeFilters(filters) };
-  delete tableParams.created;
-  if (debouncedActor) tableParams.actor = debouncedActor;
 
   const filterConfig: FilterGroup[] = [
     {
@@ -123,6 +117,14 @@ function AdminAuditsInner() {
     },
     { name: "created", label: t("admin.audits.dateFilter"), type: "dateRange" },
   ];
+
+  // Params cho LINK phân trang (không phải cho API). Phải khai SAU `filterConfig`
+  // — nó chạy ngay trong lúc render, đọc trước là `ReferenceError` (TDZ), khác
+  // với các effect ở trên vốn chỉ chạy sau khi render xong.
+  const tableParams: Record<string, string> = {
+    ...apiFilterParams(filters, filterConfig),
+    ...(debouncedActor ? { actor: debouncedActor } : {}),
+  };
 
   return (
     <PageContainer tier="wide">

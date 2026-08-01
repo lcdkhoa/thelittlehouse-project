@@ -42,8 +42,7 @@ import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementCon
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
-import { serializeFilters, type FilterValues } from "@/lib/filter-params";
-import { QUESTION_TYPES } from "@/lib/validation";
+import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { formatDate } from "@/utils/format";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -52,11 +51,7 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-// The bank editor does not yet author CLASSIFICATION/GROUP (D-175) or ORDERING (D-254) —
-// those are created directly inside a quiz. Hide them from the bank type pickers.
-const BANK_TYPES = QUESTION_TYPES.filter(
-  (t) => t !== "CLASSIFICATION" && t !== "GROUP" && t !== "ORDERING",
-);
+import { BANK_TYPES } from "./bank-types";
 
 interface Option {
   text: string;
@@ -130,7 +125,10 @@ export default function BankManager() {
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (q.trim()) params.set("q", q.trim());
-      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
+      // Đường đi API ⇒ `apiFilterParams` (nhóm ngày sẽ tự thành `from`/`to`).
+      // Chỉ những nơi GHI VÀO URL mới dùng `serializeFilters`, vì URL cần đúng
+      // tên nhóm để `parseFilters` đọc ngược lại được.
+      for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
         params.set(key, val);
       }
       const res = await fetch(`/api/bank/questions?${params}`);

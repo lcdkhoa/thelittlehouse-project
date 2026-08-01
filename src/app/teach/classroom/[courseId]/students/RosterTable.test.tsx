@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen } from "../../../../../../test/render";
+import { fireEvent, renderWithProviders, screen, userEvent } from "../../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
@@ -27,8 +27,55 @@ const row = (over: Partial<RosterRow> = {}): RosterRow => ({
   ...over,
 });
 
+const ROWS: RosterRow[] = [
+  {
+    userId: "1",
+    name: "An",
+    email: "an@x.com",
+    image: null,
+    currentLesson: null,
+    completed: 0,
+    total: 10,
+    percent: 0,
+    avgPercent: null,
+    missing: 0,
+  },
+  {
+    userId: "2",
+    name: "Bình",
+    email: "binh@x.com",
+    image: null,
+    currentLesson: null,
+    completed: 5,
+    total: 10,
+    percent: 50,
+    avgPercent: 60,
+    missing: 2,
+  },
+  {
+    userId: "3",
+    name: "Chi",
+    email: "chi@x.com",
+    image: null,
+    currentLesson: null,
+    completed: 10,
+    total: 10,
+    percent: 100,
+    avgPercent: 90,
+    missing: 0,
+  },
+];
+
 function renderRoster(ui: ReactElement) {
   return renderWithProviders(<SnackbarProvider>{ui}</SnackbarProvider>, { locale: "en" });
+}
+
+async function applyProgressFilter(user: ReturnType<typeof userEvent.setup>, ...labels: RegExp[]) {
+  await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+  for (const label of labels) {
+    await user.click(screen.getByRole("button", { name: label }));
+  }
+  await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
 }
 
 describe("RosterTable", () => {
@@ -107,5 +154,117 @@ describe("RosterTable", () => {
       />,
     );
     expect(screen.getByLabelText(/Learner actions/i)).toBeInTheDocument();
+  });
+
+  describe("progress filter (ModernFilter)", () => {
+    it("lọc 'chưa bắt đầu' chỉ còn học viên completed = 0", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      await applyProgressFilter(user, /chưa bắt đầu|not started/i);
+      expect(screen.getByText("An")).toBeInTheDocument();
+      expect(screen.queryByText("Bình")).toBeNull();
+      expect(screen.queryByText("Chi")).toBeNull();
+    });
+
+    it("chọn nhiều mốc thì HỢP lại bằng OR, không phải giao nhau", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      await applyProgressFilter(user, /chưa bắt đầu|not started/i, /hoàn thành|completed/i);
+      expect(screen.getByText("An")).toBeInTheDocument();
+      expect(screen.getByText("Chi")).toBeInTheDocument();
+      expect(screen.queryByText("Bình")).toBeNull();
+    });
+
+    it("lọc kết hợp với ô tìm kiếm — cả hai điều kiện cùng áp", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      await user.type(screen.getByPlaceholderText(/tìm|search/i), "chi");
+      await applyProgressFilter(user, /chưa bắt đầu|not started/i);
+      // Chi hoàn thành, không phải "chưa bắt đầu" → không dòng nào khớp cả hai.
+      expect(screen.queryByText("Chi")).toBeNull();
+    });
+
+    it("lớp có total = 0 không được tính là 'hoàn thành'", async () => {
+      const user = userEvent.setup();
+      const empty = [{ ...ROWS[0], userId: "9", name: "Rỗng", completed: 0, total: 0, percent: 0 }];
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={empty}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      await applyProgressFilter(user, /hoàn thành|completed/i);
+      expect(screen.queryByText("Rỗng")).toBeNull();
+    });
+
+    it("mốc 'có bài thiếu' lọc theo cột missing, không theo tiến độ", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl1"
+          classKind="MANAGED"
+          classStatus="ACTIVE"
+        />,
+      );
+      // Bình đang học dở và missing = 2; An/Chi đều missing = 0 dù một người
+      // chưa bắt đầu còn một người đã xong ⇒ mốc này độc lập với tiến độ.
+      await applyProgressFilter(user, /có bài thiếu|has missing/i);
+      expect(screen.getByText("Bình")).toBeInTheDocument();
+      expect(screen.queryByText("An")).toBeNull();
+      expect(screen.queryByText("Chi")).toBeNull();
+    });
+
+    it("lọc vẫn chạy khi bảng chỉ-đọc (OPEN)", async () => {
+      const user = userEvent.setup();
+      renderRoster(
+        <RosterTable
+          courseId="c1"
+          courseTitle="X"
+          rows={ROWS}
+          classId="cl-open"
+          classKind="OPEN"
+          classStatus="ACTIVE"
+        />,
+      );
+      expect(screen.queryByLabelText(/Learner actions/i)).not.toBeInTheDocument();
+      await applyProgressFilter(user, /đang học|in progress/i);
+      expect(screen.getByText("Bình")).toBeInTheDocument();
+      expect(screen.queryByText("An")).toBeNull();
+      expect(screen.queryByText("Chi")).toBeNull();
+    });
   });
 });

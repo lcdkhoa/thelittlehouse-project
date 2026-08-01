@@ -6,8 +6,11 @@ import { Box, CircularProgress, Grid, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernFilter from "@/components/ModernFilter";
+import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { apiFilterParams, countActiveFilters, type FilterValues } from "@/lib/filter-params";
 
 export interface PickedLibraryAsset {
   url: string;
@@ -36,6 +39,8 @@ const SEARCH_DEBOUNCE_MS = 300;
  * Search is server-side + debounced (D-247): the assets endpoint paginates, so
  * filtering the loaded page alone would miss files beyond the first page. The
  * query goes to the API's `q` param instead.
+ *
+ * `kind` and `status=READY` are locked by the caller / picker — NOT filter groups.
  */
 export default function MediaLibraryPicker({
   kind,
@@ -49,14 +54,46 @@ export default function MediaLibraryPicker({
   const [error, setError] = useState(false);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [courseFacet, setCourseFacet] = useState<{ id: string; title: string }[]>([]);
 
-  // Reset to the loading state whenever the kind changes (the dialog reuses one
-  // mounted picker per media kind).
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "courseId",
+      label: t("editor.media.filterCourse"),
+      type: "multiselect",
+      searchable: true,
+      options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
+    },
+    // "Chưa dùng" CỐ Ý vắng mặt ở picker ảnh: API chỉ đếm lượt dùng cho
+    // VIDEO/AUDIO, còn dòng IMAGE mang `usedCount: null` (`assets/route.ts`),
+    // trong khi bộ lọc là `usedCount === 0`. Bật nhóm này trong danh sách toàn
+    // ảnh ⇒ luôn rỗng, và người dùng đọc được câu "không có tệp nào khớp" — một
+    // lời nói dối. Ở `MediaManager` thì khác: danh sách trộn ba loại nên loại
+    // ảnh ra khỏi kết quả là hành vi đã ghi nhận, không phải ngõ cụt.
+    ...(kind === "IMAGE"
+      ? []
+      : ([
+          {
+            name: "unusedOnly",
+            label: t("editor.media.filterUsage"),
+            type: "single",
+            options: [{ value: "1", label: t("teach.media.unusedOnly") }],
+          },
+        ] as FilterGroup[])),
+    { name: "created", label: t("editor.media.filterUploaded"), type: "dateRange" },
+  ];
+
+  // Reset whenever kind changes (the dialog reuses one mounted picker per media
+  // kind). Filters must clear too — otherwise opening the image picker after the
+  // video picker would keep the previous course filter.
   useEffect(() => {
     setRows(null);
     setError(false);
     setQ("");
     setDebouncedQ("");
+    setFilters({});
+    setCourseFacet([]);
   }, [kind]);
 
   // Debounce the search box so typing doesn't fire a request per keystroke.
@@ -70,13 +107,18 @@ export default function MediaLibraryPicker({
     setError(false);
     (async () => {
       try {
-        const params = new URLSearchParams({ kind });
+        const params = new URLSearchParams({ kind }); // locked — prop, not a filter
         // Audio has no server-side processing step, so its assets never leave the
         // UPLOADING state (spec §5 — no completion ping). Only VIDEO/IMAGE ever
         // reach READY, so gating audio on READY would hide every audio file (the
         // "library shows nothing" bug, D-247).
         if (kind !== "AUDIO") params.set("status", "READY");
         if (debouncedQ) params.set("q", debouncedQ);
+        // `apiFilterParams` tự nở nhóm ngày thành `from`/`to` — nhóm `dateRange`
+        // không bao giờ được đi ra dưới tên nhóm (hỏng im lặng).
+        for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
+          params.set(key, val);
+        }
         const res = await fetch(`/api/media/assets?${params.toString()}`);
         const json = await res.json();
         if (cancelled) return;
@@ -87,6 +129,7 @@ export default function MediaLibraryPicker({
           kind === "VIDEO" ? a.bunnyVideoId && a.url : !!a.url,
         );
         setRows(list);
+        setCourseFacet(json.data.facets?.courses ?? []);
       } catch {
         if (!cancelled) setError(true);
       }
@@ -94,7 +137,8 @@ export default function MediaLibraryPicker({
     return () => {
       cancelled = true;
     };
-  }, [kind, debouncedQ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig only needs group names/types
+  }, [kind, debouncedQ, filters]);
 
   const pick = (r: AssetRow) =>
     onPick({
@@ -112,8 +156,10 @@ export default function MediaLibraryPicker({
       </Box>
     );
 
-  // Genuinely empty library (no search active) → the onboarding empty state.
-  if (rows.length === 0 && !debouncedQ) {
+  const hasFilters = countActiveFilters(filters, filterConfig) > 0;
+
+  // Genuinely empty library (no search / filter active) → the onboarding empty state.
+  if (rows.length === 0 && !debouncedQ && !hasFilters) {
     const emptyKey =
       kind === "VIDEO"
         ? "editor.media.libraryEmptyVideo"
@@ -131,15 +177,19 @@ export default function MediaLibraryPicker({
 
   return (
     <Stack spacing={2}>
-      <ModernTextField
-        placeholder={t("editor.media.librarySearch")}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        fullWidth
-        size="small"
-      />
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
+        <ModernTextField
+          placeholder={t("editor.media.librarySearch")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          fullWidth
+          size="small"
+          sx={{ flex: 1 }}
+        />
+        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+      </Stack>
       {rows.length === 0 ? (
-        // A search that matched nothing — keep the box so the query can be refined.
+        // A search/filter that matched nothing — keep the controls so the query can be refined.
         <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
           {t("editor.media.libraryNoMatch")}
         </Typography>

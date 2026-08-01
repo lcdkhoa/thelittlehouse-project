@@ -7,6 +7,8 @@
  * nên một mảng rỗng lọt xuống tầng dưới sẽ làm bảng trắng trơn thay vì bỏ lọc.
  */
 
+import { dateRangeFromValue } from "./date-range";
+
 /** Hình dạng tối thiểu mà module này cần biết về một nhóm filter. */
 export interface FilterGroupShape {
   name: string;
@@ -74,7 +76,13 @@ export function pruneInactiveFilters(
   return out;
 }
 
-/** FilterValues → cặp query param. Nhóm không thực sự lọc bị bỏ hẳn. */
+/**
+ * FilterValues → cặp query param. Nhóm không thực sự lọc bị bỏ hẳn.
+ *
+ * DÙNG CHO **URL**, không phải cho API: nó giữ nguyên tên nhóm (kể cả nhóm ngày)
+ * để `parseFilters` đọc ngược lại được — bookmark và nút back mới chạy đúng.
+ * Gửi cho API thì dùng `apiFilterParams`, ở đó nhóm ngày nở thành `from`/`to`.
+ */
 export function serializeFilters(
   values: FilterValues,
   config: FilterGroupShape[] = [],
@@ -116,6 +124,41 @@ export function parseFilters(source: ParamSource, config: FilterGroupShape[]): F
     if (parts.length === 0) continue;
     // "single" chỉ mang đúng một giá trị — URL nhồi thêm thì bỏ phần thừa.
     out[group.name] = group.type === "single" ? parts.slice(0, 1) : parts;
+  }
+  return out;
+}
+
+/**
+ * `FilterValues` → query param **gửi cho API**.
+ *
+ * Khác `serializeFilters` đúng một điều, nhưng là điều sống còn: nhóm `dateRange`
+ * KHÔNG BAO GIỜ đi ra dưới tên nhóm — nó nở thành `from`/`to` qua
+ * `dateRangeFromValue`. Gửi thẳng `created=7days` là **hỏng im lặng**: API không
+ * biết khoá đó, kết quả không lọc, mà UI vẫn hiện badge như đã lọc.
+ *
+ * Có hàm này vì chỗ dịch từng bị chép tay ở BỐN nơi (`/admin/orders`,
+ * `/admin/audits`, `MediaManager`, `MediaLibraryPicker`), mỗi nơi một dòng
+ * `if (key !== "created")` — tên nhóm là chuỗi cứng, nên chỉ cần một bề mặt đặt
+ * tên khác (hay thêm nhóm ngày thứ hai) là rò. Ở đây loại theo **kiểu nhóm đọc
+ * từ config**, không theo tên, nên không rò được nữa.
+ *
+ * Nhiều nhóm ngày: chỉ nhóm ĐẦU TIÊN thành `from`/`to` (mọi API hiện dùng đúng
+ * một cặp mốc); các nhóm ngày sau bị bỏ qua chứ không rò ra dưới tên nhóm.
+ */
+export function apiFilterParams(
+  values: FilterValues,
+  config: FilterGroupShape[],
+): Record<string, string> {
+  const dates = config.filter((g) => g.type === "dateRange");
+  const out: Record<string, string> = {};
+  for (const [key, val] of Object.entries(serializeFilters(values, config))) {
+    if (!dates.some((g) => g.name === key)) out[key] = val;
+  }
+  const first = dates[0];
+  if (first) {
+    const range = dateRangeFromValue(values[first.name]);
+    if (range.from) out.from = range.from;
+    if (range.to) out.to = range.to;
   }
   return out;
 }

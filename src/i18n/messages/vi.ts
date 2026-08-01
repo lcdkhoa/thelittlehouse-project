@@ -2126,7 +2126,6 @@ export const vi = {
       search: "Tìm kiếm nội dung câu hỏi…",
       filterType: "Loại câu hỏi",
       filterTag: "Thẻ",
-      allTypes: "Tất cả các loại",
       empty: "Ngân hàng câu hỏi của bạn đang trống.",
       listTitle: "Danh sách câu hỏi",
       colAnswer: "Đáp án đúng",
@@ -2348,6 +2347,13 @@ export const vi = {
         colMissing: "Chưa nộp",
         view: "Xem",
         empty: "Lớp này chưa có học viên nào.",
+        progressFilter: "Tiến độ",
+        progress: {
+          notStarted: "Chưa bắt đầu",
+          inProgress: "Đang học",
+          completed: "Hoàn thành",
+          hasMissing: "Có bài thiếu",
+        },
       },
       student: {
         joinedAt: "Vào lớp {date}",
@@ -3231,6 +3237,9 @@ export const vi = {
       librarySearch: "Tìm tệp của bạn…",
       libraryNoMatch: "Không có tệp nào khớp.",
       libraryError: "Không tải được thư viện. Vui lòng thử lại.",
+      filterCourse: "Khoá học",
+      filterUsage: "Sử dụng",
+      filterUploaded: "Ngày tải lên",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

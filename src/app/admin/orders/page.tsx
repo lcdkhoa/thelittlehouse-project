@@ -17,8 +17,7 @@ import type { ModernTableColumn } from "@/components/ModernTable";
 import { parsePageSize } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import { CheckIcon, XIcon } from "@/components/icons";
-import { dateRangeFromValue } from "@/lib/date-range";
-import { serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { formatDate, formatVnd } from "@/utils/format";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -126,12 +125,11 @@ function AdminOrdersInner() {
         params.set("page", String(currentPage));
         params.set("pageSize", String(pageSize));
         if (debouncedQ) params.set("q", debouncedQ);
-        for (const [key, val] of Object.entries(serializeFilters(filters))) {
-          if (key !== "created") params.set(key, val);
+        // Nhóm ngày nở thành `from`/`to` bên trong `apiFilterParams` — đừng tự
+        // dịch tay ở đây nữa (bốn bản chép tay là lý do hàm đó ra đời).
+        for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
+          params.set(key, val);
         }
-        const range = dateRangeFromValue(filters.created);
-        if (range.from) params.set("from", range.from);
-        if (range.to) params.set("to", range.to);
 
         const res = await fetch(`/api/admin/orders?${params.toString()}`, {
           signal: controller.signal,
@@ -153,6 +151,7 @@ function AdminOrdersInner() {
       active = false;
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig chỉ cần tên/kiểu nhóm
   }, [currentPage, pageSize, debouncedQ, filters, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a

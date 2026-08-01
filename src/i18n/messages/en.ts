@@ -2136,7 +2136,6 @@ export const en: Messages = {
       search: "Search question text…",
       filterType: "Question type",
       filterTag: "Tags",
-      allTypes: "All types",
       empty: "Your bank has no questions yet.",
       listTitle: "Questions",
       colAnswer: "Correct answer",
@@ -2359,6 +2358,13 @@ export const en: Messages = {
         colMissing: "Missing",
         view: "View",
         empty: "This class has no students yet.",
+        progressFilter: "Progress",
+        progress: {
+          notStarted: "Not started",
+          inProgress: "In progress",
+          completed: "Completed",
+          hasMissing: "Has missing work",
+        },
       },
       student: {
         joinedAt: "Joined {date}",
@@ -3237,6 +3243,9 @@ export const en: Messages = {
       librarySearch: "Search your files…",
       libraryNoMatch: "No files match your search.",
       libraryError: "Couldn't load your library. Please try again.",
+      filterCourse: "Course",
+      filterUsage: "Usage",
+      filterUploaded: "Uploaded",
     },
     textField: {
       togglePassword: "show/hide password",
