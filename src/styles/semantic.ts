@@ -46,9 +46,9 @@ export function semanticCssVars(
     "--lh-course-accent": s.primary.main,
     // Chrome details consumed by theme.ts component overrides.
     "--lh-selection-bg": ramps.primary[100],
-    "--lh-tooltip-bg": neutral[900],
-    "--lh-tooltip-text": neutral[0],
-    "--lh-tooltip-border": "transparent",
+    "--lh-tooltip-bg": neutral[0],
+    "--lh-tooltip-text": neutral[900],
+    "--lh-tooltip-border": neutral[200],
     // r,g,b triple for the elevation ramp: brand-tinted.
     "--lh-shadow-rgb": brand.shadowRgbLight,
     // Neutral overlays/hairlines.

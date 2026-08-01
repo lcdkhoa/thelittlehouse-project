@@ -66,8 +66,8 @@ interface ModernHelpTooltipProps {
  * it next to a field/label/control to explain, hint, or warn without spending
  * layout space. Variant drives the icon + accent (help/info/warning/error).
  *
- * The tooltip surface is themed for both modes: a near-black panel in light mode
- * and an elevated bordered panel in dark mode, with bright, underlined links.
+ * The tooltip surface is themed globally (white panel, dark text, underlined
+ * links) via the MuiTooltip override in theme.ts.
  */
 export default function ModernHelpTooltip({
   title,

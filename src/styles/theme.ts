@@ -301,9 +301,9 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
           rounded: { borderRadius: radius.md },
         },
       },
-      // Unified tooltip surface across the app: a near-black ink panel with
-      // white text (classic tooltip), driven by the --lh-tooltip-* vars.
-      // Supports rich HTML bodies (links/bold) — see ModernHelpTooltip.
+      // Unified tooltip surface across the app: white panel with dark text,
+      // driven by the --lh-tooltip-* vars. Supports rich HTML bodies
+      // (links/bold) — see ModernHelpTooltip.
       MuiTooltip: {
         styleOverrides: {
           tooltip: {
@@ -319,7 +319,7 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             maxWidth: 300,
             boxShadow: buildShadows()[3],
             "& a": {
-              color: "var(--mui-palette-info-light)",
+              color: "var(--mui-palette-info-main)",
               textDecoration: "underline",
               fontWeight: 600,
             },
