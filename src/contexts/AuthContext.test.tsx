@@ -24,6 +24,9 @@ function renderAuth() {
 beforeEach(() => {
   vi.clearAllMocks();
   signOut.mockResolvedValue(undefined);
+  // useSession always exposes refetch in production; stub it so AuthContext's
+  // refetchSession wrapper doesn't throw when older tests omit it.
+  useSession.mockReturnValue({ data: null, isPending: false, refetch: vi.fn() });
 });
 
 describe("AuthContext", () => {
@@ -134,9 +137,11 @@ describe("AuthContext", () => {
   });
 
   it("delegates signOut to the auth client", async () => {
+    const refetch = vi.fn();
     useSession.mockReturnValue({
       data: { user: { id: "u5", email: "s@o.com", role: "student" } },
       isPending: false,
+      refetch,
     });
     const { result } = renderAuth();
     await act(async () => {
@@ -145,9 +150,24 @@ describe("AuthContext", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("delegates refetchSession to useSession().refetch (not getSession)", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined);
+    useSession.mockReturnValue({
+      data: { user: { id: "u6", email: "r@e.com", role: "student" } },
+      isPending: false,
+      refetch,
+    });
+    const { result } = renderAuth();
+    await act(async () => {
+      await result.current.refetchSession();
+    });
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it("useAuth returns anonymous defaults outside a provider", () => {
     const { result } = renderHook(() => useAuth());
     expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.user).toBeNull();
+    expect(result.current.refetchSession).toEqual(expect.any(Function));
   });
 });

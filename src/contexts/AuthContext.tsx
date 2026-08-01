@@ -35,6 +35,8 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   signOut: () => Promise<void>;
+  /** Re-fetch Better Auth session into the reactive store (useSession atom). */
+  refetchSession: () => Promise<void>;
 }
 
 const ANONYMOUS: AuthState = {
@@ -42,6 +44,7 @@ const ANONYMOUS: AuthState = {
   isAuthenticated: false,
   isLoading: false,
   signOut: async () => {},
+  refetchSession: async () => {},
 };
 
 function normalizeRole(role: string | null | undefined): AuthRole {
@@ -51,7 +54,10 @@ function normalizeRole(role: string | null | undefined): AuthRole {
 const AuthContext = createContext<AuthState>(ANONYMOUS);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { data: session, isPending } = authClient.useSession();
+  // `refetch` updates the nanostore atom that backs this hook. Calling
+  // `authClient.getSession()` alone does NOT — the session header on /account
+  // stayed stale until a full remount (F5) after profile save.
+  const { data: session, isPending, refetch } = authClient.useSession();
 
   const value = useMemo<AuthState>(() => {
     const sessionUser = session?.user;
@@ -94,8 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await authClient.signOut();
       },
+      refetchSession: async () => {
+        await refetch();
+      },
     };
-  }, [session, isPending]);
+  }, [session, isPending, refetch]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -9,18 +9,12 @@ import ProfileSection from "./ProfileSection";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 
-const getSession = vi.fn();
-vi.mock("@/lib/auth-client", () => ({
-  authClient: {
-    getSession: (...args: unknown[]) => getSession(...args),
-  },
-}));
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 
 const mockedAuth = vi.mocked(useAuth);
 const mockedEntitlements = vi.mocked(useEntitlements);
+const refetchSession = vi.fn();
 
 function baseUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -48,17 +42,24 @@ function renderProfile() {
   return renderWithProviders(withSnackbar(<ProfileSection />));
 }
 
-beforeEach(() => {
-  mockedAuth.mockReturnValue({
+function authState(overrides: Record<string, unknown> = {}) {
+  return {
     user: baseUser(),
     isLoading: false,
     isAuthenticated: true,
     signOut: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
+    refetchSession,
+    ...overrides,
+  } as unknown as ReturnType<typeof useAuth>;
+}
+
+beforeEach(() => {
+  refetchSession.mockReset();
+  refetchSession.mockResolvedValue(undefined);
+  mockedAuth.mockReturnValue(authState());
   mockedEntitlements.mockReturnValue({
     planKey: "free",
   } as unknown as ReturnType<typeof useEntitlements>);
-  getSession.mockResolvedValue({ data: null, error: null });
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => jsonResponse({ success: true, data: {} })),
@@ -86,9 +87,15 @@ describe("ProfileSection", () => {
   // autoComplete="off" for exactly this reason before it was removed.
   it("opts every profile field out of browser autofill", () => {
     renderProfile();
-    for (const label of [/full name/i, /phone number/i, /email/i]) {
+    for (const label of [/full name/i, /phone number/i]) {
       expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off");
     }
+    // Email has a help tooltip whose aria-label also contains "email" — target
+    // the textbox by exact accessible name so we don't hit the icon button.
+    expect(screen.getByRole("textbox", { name: /^email$/i })).toHaveAttribute(
+      "autocomplete",
+      "off",
+    );
   });
 
   // The attribute alone is not enough — Chrome ignores it and pairs the nearest
@@ -106,12 +113,7 @@ describe("ProfileSection", () => {
   });
 
   it("shows unverified email badge when email is not verified", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ emailVerified: false }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ emailVerified: false }) }));
     renderProfile();
     expect(screen.getByText("Email not verified")).toBeInTheDocument();
   });
@@ -138,6 +140,23 @@ describe("ProfileSection", () => {
 
   it("saves profile edits via PATCH /api/account/profile", async () => {
     const u = userEvent.setup();
+    // Server echoes the saved row — ProfileSection applies this to local form
+    // before clearing isDirty so a stale AuthContext user cannot wipe the edit.
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: {
+          id: "u1",
+          name: "Jane Smith",
+          email: "jane@example.com",
+          phone: null,
+          dateOfBirth: null,
+          gender: null,
+          image: null,
+          role: "student",
+        },
+      }),
+    );
     renderProfile();
     const nameField = screen.getByLabelText(/full name/i);
     await u.clear(nameField);
@@ -150,7 +169,10 @@ describe("ProfileSection", () => {
         expect.objectContaining({ method: "PATCH" }),
       );
     });
-    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    await waitFor(() => expect(refetchSession).toHaveBeenCalled());
+    // Regression: clearing isDirty used to re-sync from the still-stale session
+    // user ("Jane Doe") — looked like Save did nothing until F5.
+    expect(screen.getByLabelText(/full name/i)).toHaveValue("Jane Smith");
   });
 
   // Username was the only unique field here, so 409 lost its special case with
@@ -172,7 +194,7 @@ describe("ProfileSection", () => {
     // Nothing is marked invalid, and a failed save never refreshes the session.
     expect(screen.getByLabelText(/full name/i)).not.toBeInvalid();
     expect(screen.getByLabelText(/phone number/i)).not.toBeInvalid();
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   // A server field error on a field with no client-side rule of its own (phone)
@@ -215,7 +237,7 @@ describe("ProfileSection", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
-    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    await waitFor(() => expect(refetchSession).toHaveBeenCalled());
   });
 
   it("rejects an avatar larger than 1MB without uploading", async () => {
@@ -239,23 +261,13 @@ describe("ProfileSection", () => {
   });
 
   it("renders the teacher role badge", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ role: "teacher" }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ role: "teacher" }) }));
     renderProfile();
     expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
   });
 
   it("renders the admin role badge", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ role: "admin" }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ role: "admin" }) }));
     renderProfile();
     expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
   });
@@ -264,7 +276,7 @@ describe("ProfileSection", () => {
     const u = userEvent.setup();
     renderProfile();
     await u.type(screen.getByLabelText(/phone/i), "0900000000");
-    await u.click(screen.getByRole("radio", { name: /female/i }));
+    await u.click(screen.getByRole("button", { name: /^female$/i }));
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => {
@@ -298,7 +310,7 @@ describe("ProfileSection — error & edge branches", () => {
       expect(fetch).toHaveBeenCalledWith("/api/account/avatar", expect.anything()),
     );
     // A failed upload never refreshes the session.
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("swallows a network error during avatar upload", async () => {
@@ -314,7 +326,7 @@ describe("ProfileSection — error & edge branches", () => {
       target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
     });
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("shows a generic toast when the profile save returns a non-validation error", async () => {
@@ -331,7 +343,7 @@ describe("ProfileSection — error & edge branches", () => {
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
     );
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("falls back to a toast on a 400 with no field-level details", async () => {
@@ -348,7 +360,7 @@ describe("ProfileSection — error & edge branches", () => {
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
     );
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("swallows a network error during profile save", async () => {
@@ -361,16 +373,13 @@ describe("ProfileSection — error & edge branches", () => {
     renderProfile();
     fireEvent.click(saveBtn());
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("omits the joined date when the user has no createdAt, and falls back to email for the display name", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ createdAt: null, name: "", image: "https://cdn/a.png" }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(
+      authState({ user: baseUser({ createdAt: null, name: "", image: "https://cdn/a.png" }) }),
+    );
     renderProfile();
     expect(screen.queryByText(/joined/i)).not.toBeInTheDocument();
     // name empty → header shows the email
@@ -378,12 +387,7 @@ describe("ProfileSection — error & edge branches", () => {
   });
 
   it("derives avatar initials from the email when the user has no name and no image", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ name: null, image: null }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ name: null, image: null }) }));
     renderProfile();
     // name null → initials fall back to the email → "J" (single-word address).
     expect(screen.getByText("J")).toBeInTheDocument();

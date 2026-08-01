@@ -62,7 +62,11 @@ export default function ChangePasswordSection() {
   };
 
   return (
-    <ModernPanel title={t("account.password.title")}>
+    <ModernPanel
+      title={t("account.password.title")}
+      description={t("account.password.hint")}
+      bodyPadding={false}
+    >
       {/* Its own <form>, separate from the profile form above, so Chrome cannot
           treat a profile text input as the "username" half of a login pair.
           All three fields declare new-password: `off` does not stop Chrome
@@ -73,53 +77,67 @@ export default function ChangePasswordSection() {
         component="form"
         autoComplete="off"
         onSubmit={(e: React.FormEvent) => e.preventDefault()}
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-          gap: 2,
-        }}
       >
-        <ModernTextField
-          kind="password"
-          label={t("account.password.current")}
-          value={form.currentPassword}
-          onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
-          required
-          autoComplete="new-password"
-          fullWidth
-          sx={{ gridColumn: { sm: "span 2" } }}
-        />
-        <ModernTextField
-          kind="password"
-          label={t("account.password.newPassword")}
-          value={form.newPassword}
-          onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
-          required
-          autoComplete="new-password"
-          fullWidth
-        />
-        <ModernTextField
-          kind="password"
-          label={t("account.password.confirm")}
-          value={form.confirm}
-          onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
-          error={mismatch}
-          helperText={mismatch ? t("account.password.mismatch") : undefined}
-          required
-          autoComplete="new-password"
-          fullWidth
-        />
-      </Box>
-
-      <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
-        <ModernButton
-          buttonVariant="primary"
-          onClick={handleChange}
-          disabled={changing || !form.currentPassword || !form.newPassword || !form.confirm}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+            gap: 2,
+            p: { xs: 2, sm: 2.5 },
+          }}
         >
-          {changing ? t("account.password.changing") : t("account.password.title")}
-        </ModernButton>
-      </Stack>
+          <ModernTextField
+            kind="password"
+            label={t("account.password.current")}
+            value={form.currentPassword}
+            onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
+            required
+            autoComplete="new-password"
+            fullWidth
+            sx={{ gridColumn: { sm: "span 2" } }}
+          />
+          <ModernTextField
+            kind="password"
+            label={t("account.password.newPassword")}
+            value={form.newPassword}
+            onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
+            required
+            autoComplete="new-password"
+            fullWidth
+          />
+          <ModernTextField
+            kind="password"
+            label={t("account.password.confirm")}
+            value={form.confirm}
+            onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
+            error={mismatch}
+            helperText={mismatch ? t("account.password.mismatch") : undefined}
+            required
+            autoComplete="new-password"
+            fullWidth
+          />
+        </Box>
+
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "flex-end",
+            px: { xs: 2, sm: 2.5 },
+            py: 1.75,
+            bgcolor: "background.body",
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          <ModernButton
+            buttonVariant="primary"
+            onClick={handleChange}
+            disabled={changing || !form.currentPassword || !form.newPassword || !form.confirm}
+          >
+            {changing ? t("account.password.changing") : t("account.password.title")}
+          </ModernButton>
+        </Stack>
+      </Box>
     </ModernPanel>
   );
 }

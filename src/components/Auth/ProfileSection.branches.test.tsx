@@ -8,18 +8,12 @@ import ProfileSection from "./ProfileSection";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 
-const getSession = vi.fn();
-vi.mock("@/lib/auth-client", () => ({
-  authClient: {
-    getSession: (...args: unknown[]) => getSession(...args),
-  },
-}));
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 
 const mockedAuth = vi.mocked(useAuth);
 const mockedEntitlements = vi.mocked(useEntitlements);
+const refetchSession = vi.fn();
 
 function baseUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -47,17 +41,24 @@ function renderProfile(locale: "en" | "vi" = "en") {
   return renderWithProviders(withSnackbar(<ProfileSection />), { locale });
 }
 
-beforeEach(() => {
-  mockedAuth.mockReturnValue({
+function authState(overrides: Record<string, unknown> = {}) {
+  return {
     user: baseUser(),
     isLoading: false,
     isAuthenticated: true,
     signOut: vi.fn(),
-  } as unknown as ReturnType<typeof useAuth>);
+    refetchSession,
+    ...overrides,
+  } as unknown as ReturnType<typeof useAuth>;
+}
+
+beforeEach(() => {
+  refetchSession.mockReset();
+  refetchSession.mockResolvedValue(undefined);
+  mockedAuth.mockReturnValue(authState());
   mockedEntitlements.mockReturnValue({
     planKey: "free",
   } as unknown as ReturnType<typeof useEntitlements>);
-  getSession.mockResolvedValue({ data: null, error: null });
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => jsonResponse({ success: true, data: {} })),
@@ -73,12 +74,7 @@ describe("ProfileSection — extra branch coverage", () => {
   const saveBtn = () => screen.getByRole("button", { name: /^save$/i });
 
   it("renders sensibly with no signed-in user (no role chip, '?' initials, no joined date)", () => {
-    mockedAuth.mockReturnValue({
-      user: null,
-      isLoading: true,
-      isAuthenticated: false,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: null, isLoading: true, isAuthenticated: false }));
     renderProfile();
     // name and email both absent -> avatar initials fall back to "?"
     expect(screen.getByText("?")).toBeInTheDocument();
@@ -141,9 +137,11 @@ describe("ProfileSection — extra branch coverage", () => {
       target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
     });
 
-    expect(await screen.findByText("Processing…")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /processing/i })).toBeInTheDocument();
     resolveFetch(jsonResponse({ success: true, data: { url: "https://cdn/a.png" } }));
-    await waitFor(() => expect(screen.getByText("Upload")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /upload profile photo/i })).toBeInTheDocument(),
+    );
   });
 
   it("falls back to a toast on a 400 whose field-level details don't match any form field", async () => {
@@ -189,7 +187,7 @@ describe("ProfileSection — extra branch coverage", () => {
       target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
     });
     expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
-    expect(getSession).not.toHaveBeenCalled();
+    expect(refetchSession).not.toHaveBeenCalled();
   });
 
   it("does nothing when the file input change fires with no file selected (dialog cancelled)", () => {
@@ -200,16 +198,12 @@ describe("ProfileSection — extra branch coverage", () => {
   });
 
   it("defaults phone/gender to empty strings when the user record has them as null", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ phone: null, gender: null }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ phone: null, gender: null }) }));
     renderProfile();
     expect(screen.getByLabelText(/phone number/i)).toHaveValue("");
-    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
-    expect(radios.every((r) => !r.checked)).toBe(true);
+    for (const name of [/^male$/i, /^female$/i, /^other$/i]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+    }
   });
 
   it("commits a picked date of birth through the shared date picker", () => {
@@ -237,12 +231,9 @@ describe("ProfileSection — extra branch coverage", () => {
   });
 
   it("clears an existing date of birth via the picker's Clear action", () => {
-    mockedAuth.mockReturnValue({
-      user: baseUser({ dateOfBirth: "2000-05-15T00:00:00.000Z" }),
-      isLoading: false,
-      isAuthenticated: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    mockedAuth.mockReturnValue(
+      authState({ user: baseUser({ dateOfBirth: "2000-05-15T00:00:00.000Z" }) }),
+    );
     renderProfile();
     fireEvent.click(screen.getByRole("button", { name: /date of birth/i }));
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));

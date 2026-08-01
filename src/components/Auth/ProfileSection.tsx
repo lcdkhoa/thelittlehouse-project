@@ -3,11 +3,13 @@
 import {
   Avatar,
   Box,
-  FormControlLabel,
+  CircularProgress,
+  IconButton,
+  InputAdornment,
   Paper,
-  Radio,
-  RadioGroup,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { format as fmtDate } from "date-fns";
@@ -16,6 +18,7 @@ import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import {
   UploadIcon,
   CheckCircleIcon,
@@ -23,11 +26,11 @@ import {
   CalendarIcon,
   CrownIcon,
 } from "@/components/icons";
-import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { radius } from "@/styles/brand.config";
 
 /**
  * Editable profile section on the /account page.
@@ -38,7 +41,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
  */
 export default function ProfileSection() {
   const { t, locale } = useTranslation();
-  const { user } = useAuth();
+  const { user, refetchSession } = useAuth();
   const { planKey } = useEntitlements();
   const snackbar = useSnackbar();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,19 +57,24 @@ export default function ProfileSection() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [errors, setErrors] = useState<Partial<typeof form>>({});
   const [isDirty, setIsDirty] = useState(false);
+  // Guard for the user→form sync effect: flipping dirty→clean must NOT re-apply
+  // a still-stale AuthContext user (that was the F5-required save bug).
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
 
-  // Sync form state when user changes (e.g. after background session refetch)
+  // Sync form from session user when the session itself changes (login, refetch
+  // after save/avatar). Do not depend on isDirty — clearing dirty after save
+  // used to re-run this with the pre-refetch user and wipe the just-saved values.
   useEffect(() => {
-    if (user && !isDirty) {
-      setForm({
-        name: user.name ?? "",
-        phone: user.phone ?? "",
-        dateOfBirth: user.dateOfBirth ? user.dateOfBirth.split("T")[0] : "",
-        gender: user.gender ?? "",
-      });
-      setAvatarUrl(user.image ?? "");
-    }
-  }, [user, isDirty]);
+    if (!user || isDirtyRef.current) return;
+    setForm({
+      name: user.name ?? "",
+      phone: user.phone ?? "",
+      dateOfBirth: user.dateOfBirth ? user.dateOfBirth.split("T")[0] : "",
+      gender: user.gender ?? "",
+    });
+    setAvatarUrl(user.image ?? "");
+  }, [user]);
 
   const handleFieldChange = (field: keyof typeof form, value: string) => {
     setIsDirty(true);
@@ -124,8 +132,10 @@ export default function ProfileSection() {
       const json = await res.json();
       if (json.success) {
         setAvatarUrl(json.data.url);
-        // Refresh Better Auth session so the new image propagates to AuthContext
-        await authClient.getSession({ fetchOptions: { cache: "no-store" } });
+        // Must use useSession().refetch (via AuthContext), not getSession() —
+        // getSession does not update the reactive atom, so HeaderAuth kept the
+        // old image until a full remount (F5).
+        await refetchSession();
         snackbar.success(t("account.profile.saved"));
       } else {
         snackbar.error(json.error ?? t("account.profile.saveFailed"));
@@ -201,10 +211,29 @@ export default function ProfileSection() {
       });
       const json = await res.json();
       if (json.success) {
-        setIsDirty(false);
+        // Apply the PATCH response immediately so the form does not flash back
+        // to the stale AuthContext user when we clear isDirty (the sync effect
+        // below would otherwise overwrite with the pre-save session).
+        const saved = json.data as {
+          name?: string | null;
+          phone?: string | null;
+          dateOfBirth?: string | Date | null;
+          gender?: string | null;
+          image?: string | null;
+        };
+        const nextForm = {
+          name: saved.name ?? "",
+          phone: saved.phone ?? "",
+          dateOfBirth: saved.dateOfBirth ? String(saved.dateOfBirth).split("T")[0] : "",
+          gender: saved.gender ?? "",
+        };
+        setForm(nextForm);
+        if (saved.image) setAvatarUrl(saved.image);
         setErrors({});
-        // Refresh Better Auth session so updated fields propagate to AuthContext
-        await authClient.getSession({ fetchOptions: { cache: "no-store" } });
+        // Refetch BEFORE clearing dirty: the sync effect reads `user` from
+        // AuthContext; getSession() alone never updates that atom.
+        await refetchSession();
+        setIsDirty(false);
         snackbar.success(t("account.profile.saved"));
         // No 409 branch: username was the only unique field a user could collide
         // on here, so with it gone (D-313) a conflict is unreachable and would
@@ -221,100 +250,167 @@ export default function ProfileSection() {
     }
   };
 
+  const avatarActionLabel = uploadingAvatar
+    ? t("common.processing")
+    : t("account.profile.avatarUpload");
+
   return (
     <Paper
-      elevation={1}
+      elevation={0}
       sx={{
-        borderRadius: "16px",
+        borderRadius: `${radius.md}px`,
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",
       }}
     >
-      {/* Header banner — avatar, name, account badges, upload control */}
+      {/* Identity band — avatar is the focal point; upload sits on the badge. */}
       <Box
         sx={{
-          bgcolor: "background.default",
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "auto 1fr" },
+          gap: 2.5,
+          alignItems: "center",
+          px: { xs: 2, sm: 3 },
+          pt: 3,
+          pb: 2.5,
           borderBottom: "1px solid",
           borderColor: "divider",
-          px: 3,
-          py: 2.5,
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 2,
+          background: "linear-gradient(135deg, var(--lh-selection-bg) 0%, transparent 55%)",
         }}
       >
-        <Avatar
-          src={avatarUrl || undefined}
-          sx={{ width: 72, height: 72, fontSize: "1.5rem", bgcolor: "primary.main" }}
-        >
-          {!avatarUrl && initials}
-        </Avatar>
+        <Box sx={{ justifySelf: { xs: "start", sm: "center" } }}>
+          <Box sx={{ position: "relative", width: 96, height: 96 }}>
+            <Avatar
+              src={avatarUrl || undefined}
+              sx={{
+                width: 96,
+                height: 96,
+                fontSize: "1.75rem",
+                bgcolor: "primary.main",
+                border: "3px solid",
+                borderColor: "background.paper",
+                boxShadow: (theme) =>
+                  `0 0 0 2px ${theme.palette.primary.light}55, ${theme.shadows[2]}`,
+              }}
+            >
+              {!avatarUrl && initials}
+            </Avatar>
+            <IconButton
+              component="label"
+              size="small"
+              disabled={uploadingAvatar}
+              aria-label={avatarActionLabel}
+              sx={{
+                position: "absolute",
+                right: 0,
+                bottom: 0,
+                width: 32,
+                height: 32,
+                bgcolor: "primary.main",
+                color: "primary.contrastText",
+                border: "2.5px solid",
+                borderColor: "background.paper",
+                boxShadow: 1,
+                "&:hover": { bgcolor: "primary.dark" },
+                "&.Mui-disabled": {
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                  opacity: 0.85,
+                },
+              }}
+            >
+              {uploadingAvatar ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : (
+                <UploadIcon size={14} />
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handleAvatarChange}
+              />
+            </IconButton>
+          </Box>
+          <Typography
+            variant="caption"
+            color="text.disabled"
+            sx={{ display: "block", mt: 1, textAlign: "center", maxWidth: 96, lineHeight: 1.35 }}
+          >
+            {t("account.profile.avatarHint")}
+          </Typography>
+        </Box>
 
-        <Box sx={{ flex: 1, minWidth: 200 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            component="h2"
+            sx={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 600,
+              fontSize: "1.375rem",
+              lineHeight: 1.2,
+              mb: 1.25,
+            }}
+          >
             {user?.name || user?.email}
           </Typography>
-          <Stack
-            direction="row"
-            useFlexGap
-            sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.75, mt: 1 }}
-          >
-            {/* Role */}
+          <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mb: 1.25 }}>
             {user?.role && <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />}
-            {/* Subscription tier */}
             <ModernChip
               tone={tierTone}
               label={tierLabel}
               icon={tierTone === "ultra" ? <CrownIcon size={15} /> : undefined}
             />
-            {/* Email verification */}
-            <ModernChip
-              tone={user?.emailVerified ? "success" : "warning"}
-              icon={user?.emailVerified ? <CheckCircleIcon size={15} /> : <AlertIcon size={15} />}
-              label={
-                user?.emailVerified
+          </Stack>
+          <Stack
+            direction="row"
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: { xs: 0.75, sm: 1.5 },
+              color: "text.secondary",
+            }}
+          >
+            <Stack
+              direction="row"
+              sx={{
+                alignItems: "center",
+                gap: 0.5,
+                color: user?.emailVerified ? "success.main" : "warning.main",
+                fontWeight: 600,
+              }}
+            >
+              {user?.emailVerified ? <CheckCircleIcon size={15} /> : <AlertIcon size={15} />}
+              <Typography variant="caption" sx={{ fontWeight: 600, color: "inherit" }}>
+                {user?.emailVerified
                   ? t("account.profile.emailVerified")
-                  : t("account.profile.emailUnverified")
-              }
-            />
-            {/* Joined date */}
+                  : t("account.profile.emailUnverified")}
+              </Typography>
+            </Stack>
             {joinedDate && (
-              <Stack
-                direction="row"
-                sx={{ alignItems: "center", gap: 0.5, color: "text.secondary", ml: 0.5 }}
-              >
-                <CalendarIcon size={16} />
-                <Typography variant="caption">
-                  {t("account.profile.joined", { date: joinedDate })}
-                </Typography>
-              </Stack>
+              <>
+                <Box
+                  aria-hidden
+                  sx={{
+                    width: 3,
+                    height: 3,
+                    borderRadius: "50%",
+                    bgcolor: "text.disabled",
+                    display: { xs: "none", sm: "block" },
+                  }}
+                />
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                  <CalendarIcon size={15} />
+                  <Typography variant="caption">
+                    {t("account.profile.joined", { date: joinedDate })}
+                  </Typography>
+                </Stack>
+              </>
             )}
           </Stack>
-        </Box>
-
-        {/* Upload control */}
-        <Box>
-          <ModernButton
-            buttonVariant="ghost"
-            component="label"
-            size="small"
-            startIcon={<UploadIcon size={18} />}
-            disabled={uploadingAvatar}
-          >
-            {uploadingAvatar ? t("common.processing") : t("account.profile.avatarUpload")}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={handleAvatarChange}
-            />
-          </ModernButton>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-            {t("account.profile.avatarHint")}
-          </Typography>
         </Box>
       </Box>
 
@@ -331,95 +427,159 @@ export default function ProfileSection() {
         component="form"
         autoComplete="off"
         onSubmit={(e: React.FormEvent) => e.preventDefault()}
-        sx={{ p: 3 }}
       >
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-            gap: 2,
-          }}
-        >
-          {/* Full name – required */}
-          <ModernTextField
-            label={t("common.name")}
-            value={form.name}
-            onChange={(e) => handleFieldChange("name", e.target.value)}
-            error={Boolean(errors.name)}
-            helperText={errors.name}
-            required
-            autoComplete="off"
-            fullWidth
-          />
+        <Box sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography
+            component="h3"
+            sx={{
+              fontSize: "0.8125rem",
+              fontWeight: 700,
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+              color: "text.secondary",
+              mb: 2.25,
+            }}
+          >
+            {t("account.profile.personalInfo")}
+          </Typography>
 
-          {/* Date of birth */}
-          <ModernDateTimePicker
-            mode="date"
-            label={t("account.profile.dateOfBirth")}
-            value={form.dateOfBirth ? new Date(`${form.dateOfBirth}T00:00:00`) : null}
-            onChange={(v) =>
-              handleFieldChange("dateOfBirth", v ? fmtDate(v as Date, "yyyy-MM-dd") : "")
-            }
-            maxDateTime={new Date()}
-            fullWidth
-          />
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+              gap: 2,
+            }}
+          >
+            <ModernTextField
+              label={t("common.name")}
+              value={form.name}
+              onChange={(e) => handleFieldChange("name", e.target.value)}
+              error={Boolean(errors.name)}
+              helperText={errors.name}
+              required
+              autoComplete="off"
+              fullWidth
+            />
 
-          {/* Email (disabled – cannot be changed; it is the account identity) */}
-          <ModernTextField
-            label={t("common.email")}
-            value={user?.email ?? ""}
-            disabled
-            autoComplete="off"
-            fullWidth
-          />
+            <ModernDateTimePicker
+              mode="date"
+              label={t("account.profile.dateOfBirth")}
+              value={form.dateOfBirth ? new Date(`${form.dateOfBirth}T00:00:00`) : null}
+              onChange={(v) =>
+                handleFieldChange("dateOfBirth", v ? fmtDate(v as Date, "yyyy-MM-dd") : "")
+              }
+              maxDateTime={new Date()}
+              fullWidth
+            />
 
-          {/* Phone. autoComplete="off" like every field here: this is a profile
-              form, and Chrome's password manager was filling the saved sign-in
-              email into this box (which then fails the server's max-20 rule).
-              error/helperText are wired because without them a 400 on this field
-              was invisible: applyServerFieldErrors suppresses the toast once it
-              maps a field, so the save failed with no feedback at all. */}
-          <ModernTextField
-            label={t("account.profile.phone")}
-            placeholder={t("account.profile.phonePlaceholder")}
-            value={form.phone}
-            onChange={(e) => handleFieldChange("phone", e.target.value)}
-            error={Boolean(errors.phone)}
-            helperText={errors.phone}
-            autoComplete="off"
-            fullWidth
-          />
+            {/* Email is the account identity (D-313) — disabled, not editable.
+                Hint lives in a help tooltip on the field (end adornment), not a
+                permanent caption. pointerEvents:auto so hover still works while
+                the input itself is disabled. */}
+            <ModernTextField
+              label={t("common.email")}
+              value={user?.email ?? ""}
+              disabled
+              autoComplete="off"
+              fullWidth
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Box sx={{ pointerEvents: "auto" }}>
+                        <ModernHelpTooltip
+                          title={t("account.profile.emailIdentityHint")}
+                          variant="info"
+                          bare
+                          ariaLabel={t("account.profile.emailIdentityHint")}
+                        />
+                      </Box>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
 
-          {/* Gender */}
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
-              {t("account.profile.gender")}
-            </Typography>
-            <RadioGroup
-              row
-              value={form.gender}
-              onChange={(e) => handleFieldChange("gender", e.target.value)}
-            >
-              <FormControlLabel
-                value="male"
-                control={<Radio size="small" />}
-                label={t("account.profile.genderMale")}
-              />
-              <FormControlLabel
-                value="female"
-                control={<Radio size="small" />}
-                label={t("account.profile.genderFemale")}
-              />
-              <FormControlLabel
-                value="other"
-                control={<Radio size="small" />}
-                label={t("account.profile.genderOther")}
-              />
-            </RadioGroup>
+            {/* Phone. autoComplete="off" like every field here: this is a profile
+                form, and Chrome's password manager was filling the saved sign-in
+                email into this box (which then fails the server's max-20 rule).
+                error/helperText are wired because without them a 400 on this field
+                was invisible: applyServerFieldErrors suppresses the toast once it
+                maps a field, so the save failed with no feedback at all. */}
+            <ModernTextField
+              label={t("account.profile.phone")}
+              placeholder={t("account.profile.phonePlaceholder")}
+              value={form.phone}
+              onChange={(e) => handleFieldChange("phone", e.target.value)}
+              error={Boolean(errors.phone)}
+              helperText={errors.phone}
+              autoComplete="off"
+              fullWidth
+            />
+
+            <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block", mb: 0.75, fontWeight: 600 }}
+              >
+                {t("account.profile.gender")}
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                value={form.gender || null}
+                aria-label={t("account.profile.gender")}
+                onChange={(_, v: string | null) => {
+                  if (v != null) handleFieldChange("gender", v);
+                }}
+                sx={{
+                  p: 0.375,
+                  gap: 0.25,
+                  borderRadius: `${radius.sm}px`,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  backgroundColor: "background.body",
+                  "& .MuiToggleButtonGroup-grouped": {
+                    m: 0,
+                    border: 0,
+                    borderRadius: `${radius.xs}px !important`,
+                  },
+                  "& .MuiToggleButton-root": {
+                    textTransform: "none",
+                    fontWeight: 600,
+                    fontSize: "0.875rem",
+                    px: 2.25,
+                    py: 0.875,
+                    color: "text.secondary",
+                    "&.Mui-selected": {
+                      color: "primary.main",
+                      backgroundColor: "background.paper",
+                      boxShadow: 1,
+                      "&:hover": { backgroundColor: "background.paper" },
+                    },
+                  },
+                }}
+              >
+                <ToggleButton value="male">{t("account.profile.genderMale")}</ToggleButton>
+                <ToggleButton value="female">{t("account.profile.genderFemale")}</ToggleButton>
+                <ToggleButton value="other">{t("account.profile.genderOther")}</ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
           </Box>
         </Box>
 
-        <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "flex-end",
+            px: { xs: 2, sm: 3 },
+            py: 1.75,
+            bgcolor: "background.body",
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+        >
           <ModernButton
             type="button"
             buttonVariant="primary"
