@@ -106,6 +106,7 @@ model User {
   updatedAt              DateTime                @updatedAt
 
   @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
+  @@index([tier]) // /admin/users lọc theo gói đăng ký (D-311)
   @@map("users")
   @@schema("littlehouse")
 }
@@ -253,6 +254,8 @@ model Order {
   @@index([userId])
   @@index([status])
   @@index([createdAt]) // admin orders list orders by createdAt desc
+  @@index([provider]) // /admin/orders lọc theo phương thức thanh toán (D-311)
+  @@index([planKey]) // /admin/orders lọc theo gói (D-311)
   @@map("orders")
   @@schema("littlehouse")
 }
