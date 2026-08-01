@@ -222,4 +222,63 @@ describe("MediaLibraryPicker — ModernFilter", () => {
       expect(last).not.toContain("courseId=");
     });
   });
+
+  it("gửi unusedOnly=1 khi chọn 'chỉ hiện tệp chưa dùng'", async () => {
+    const { fetchMock } = stubAssets([asset()]);
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("song.mp3");
+
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    await user.click(await screen.findByRole("button", { name: /chưa dùng/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng/i }));
+
+    await waitFor(() => {
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("unusedOnly=1");
+    });
+  });
+
+  it("nhóm ngày đi ra thành from/to, KHÔNG bao giờ thành created=", async () => {
+    const { fetchMock } = stubAssets([asset()]);
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("song.mp3");
+
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    await user.click(await screen.findByRole("button", { name: "7 ngày qua" }));
+    await user.click(screen.getByRole("button", { name: /áp dụng/i }));
+
+    await waitFor(() => {
+      const last = String(fetchMock.mock.calls.at(-1)?.[0]);
+      // Bất biến #2 của epic: tên NHÓM không bao giờ được lên query param —
+      // gửi `created=7days` là hỏng im lặng, API bỏ qua mà UI không báo gì.
+      expect(last).not.toContain("created=");
+      expect(last).toContain("from=");
+    });
+  });
+
+  it("picker ẢNH không mời mọc bộ lọc 'chưa dùng' (API không tính usage cho ảnh)", async () => {
+    stubAssets([asset({ url: "https://cdn/a.png", name: "a.png" })]);
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="IMAGE" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("a.png");
+
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    // Popup đã mở — hai nhóm kia vẫn còn.
+    expect(screen.getByText("Ngày tải lên")).toBeInTheDocument();
+    // Nhưng nhóm "chưa dùng" thì không: `usedCount` của IMAGE là `null`, còn
+    // route lọc `usedCount === 0`, nên bật nó lên là danh sách rỗng 100% số lần.
+    expect(screen.queryByRole("button", { name: /chưa dùng/i })).toBeNull();
+    expect(screen.queryByText("Sử dụng")).toBeNull();
+  });
+
+  it("video/audio thì vẫn có bộ lọc 'chưa dùng'", async () => {
+    stubAssets([asset()]);
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("song.mp3");
+
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    expect(screen.getByRole("button", { name: /chưa dùng/i })).toBeInTheDocument();
+  });
 });

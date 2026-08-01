@@ -66,12 +66,22 @@ export default function MediaLibraryPicker({
       searchable: true,
       options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
     },
-    {
-      name: "unusedOnly",
-      label: t("editor.media.filterUsage"),
-      type: "single",
-      options: [{ value: "1", label: t("teach.media.unusedOnly") }],
-    },
+    // "Chưa dùng" CỐ Ý vắng mặt ở picker ảnh: API chỉ đếm lượt dùng cho
+    // VIDEO/AUDIO, còn dòng IMAGE mang `usedCount: null` (`assets/route.ts`),
+    // trong khi bộ lọc là `usedCount === 0`. Bật nhóm này trong danh sách toàn
+    // ảnh ⇒ luôn rỗng, và người dùng đọc được câu "không có tệp nào khớp" — một
+    // lời nói dối. Ở `MediaManager` thì khác: danh sách trộn ba loại nên loại
+    // ảnh ra khỏi kết quả là hành vi đã ghi nhận, không phải ngõ cụt.
+    ...(kind === "IMAGE"
+      ? []
+      : ([
+          {
+            name: "unusedOnly",
+            label: t("editor.media.filterUsage"),
+            type: "single",
+            options: [{ value: "1", label: t("teach.media.unusedOnly") }],
+          },
+        ] as FilterGroup[])),
     { name: "created", label: t("editor.media.filterUploaded"), type: "dateRange" },
   ];
 
