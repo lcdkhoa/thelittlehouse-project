@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor } from "../../../test/render";
+import { fireEvent, renderWithProviders, screen, userEvent, waitFor } from "../../../test/render";
 import MediaLibraryPicker from "./MediaLibraryPicker";
 
 /** A single READY-ish asset row as returned by GET /api/media/assets. */
@@ -15,11 +15,17 @@ function asset(over: Partial<Record<string, unknown>> = {}) {
 }
 
 /** Capture every fetch URL and reply with the given asset list. */
-function stubAssets(list: unknown[]) {
+function stubAssets(list: unknown[], facets: { courses?: { id: string; title: string }[] } = {}) {
   const calls: string[] = [];
   const fetchMock = vi.fn(async (url: string) => {
     calls.push(String(url));
-    return { ok: true, json: async () => ({ success: true, data: { assets: list } }) };
+    return {
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { assets: list, facets: { courses: facets.courses ?? [] } },
+      }),
+    };
   });
   vi.stubGlobal("fetch", fetchMock);
   return { calls, fetchMock };
@@ -27,6 +33,7 @@ function stubAssets(list: unknown[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -86,12 +93,14 @@ describe("MediaLibraryPicker — server-side search", () => {
   });
 
   it("shows a no-match message (keeping the search box) when a query returns nothing", async () => {
-    // First response has one row; the search response is empty.
-    let call = 0;
-    const fetchMock = vi.fn(async () => {
-      call += 1;
-      const assets = call === 1 ? [asset({ name: "alpha.mp3" })] : [];
-      return { ok: true, json: async () => ({ success: true, data: { assets } }) };
+    // Key off the URL — React Strict Mode remounts effects, so a call-counter
+    // would treat the second mount as "search" and return [] too early.
+    const fetchMock = vi.fn(async (url: string) => {
+      const assets = String(url).includes("q=zzz") ? [] : [asset({ name: "alpha.mp3" })];
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { assets, facets: { courses: [] } } }),
+      };
     });
     vi.stubGlobal("fetch", fetchMock);
     renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "en" });
@@ -127,5 +136,90 @@ describe("MediaLibraryPicker — error", () => {
     await waitFor(() =>
       expect(screen.getByText("Couldn't load your library. Please try again.")).toBeInTheDocument(),
     );
+  });
+});
+
+describe("MediaLibraryPicker — ModernFilter", () => {
+  it("kind KHÔNG xuất hiện như một nhóm lọc — nó do nơi gọi quyết định", async () => {
+    stubAssets([asset()]);
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("song.mp3");
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    expect(screen.queryByText(/^Loại$/)).toBeNull();
+  });
+
+  it("chọn khoá học thì gửi courseId lên API", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          assets: [asset()],
+          facets: { courses: [{ id: "c1", title: "Khoá A" }] },
+        },
+      }),
+    } as unknown as Response);
+
+    const user = userEvent.setup();
+    renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, { locale: "vi" });
+    await screen.findByText("song.mp3");
+
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    await user.click(await screen.findByRole("button", { name: "Khoá A" }));
+    await user.click(screen.getByRole("button", { name: /áp dụng/i }));
+
+    await waitFor(() => {
+      const lastUrl = String(fetchSpy.mock.calls.at(-1)?.[0]);
+      expect(lastUrl).toContain("courseId=c1");
+    });
+  });
+
+  it("kind vẫn bị ép cứng theo prop kể cả khi đã lọc thứ khác", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { assets: [], total: 0, facets: { courses: [] } },
+      }),
+    } as unknown as Response);
+
+    renderWithProviders(<MediaLibraryPicker kind="VIDEO" onPick={vi.fn()} />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain("kind=VIDEO");
+    });
+  });
+
+  it("đổi kind thì reset filters (không mang lọc khoá học sang loại media khác)", async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          assets: [asset({ name: "a.mp3" })],
+          facets: { courses: [{ id: "c1", title: "Khoá A" }] },
+        },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(<MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />, {
+      locale: "vi",
+    });
+    await screen.findByText("a.mp3");
+    await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    await user.click(await screen.findByRole("button", { name: "Khoá A" }));
+    await user.click(screen.getByRole("button", { name: /áp dụng/i }));
+    await waitFor(() => {
+      expect(String(fetchSpy.mock.calls.at(-1)?.[0])).toContain("courseId=c1");
+    });
+
+    rerender(<MediaLibraryPicker kind="VIDEO" onPick={vi.fn()} />);
+    await waitFor(() => {
+      const last = String(fetchSpy.mock.calls.at(-1)?.[0]);
+      expect(last).toContain("kind=VIDEO");
+      expect(last).not.toContain("courseId=");
+    });
   });
 });

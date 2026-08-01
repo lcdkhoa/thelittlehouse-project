@@ -3238,6 +3238,9 @@ export const vi = {
       librarySearch: "Tìm tệp của bạn…",
       libraryNoMatch: "Không có tệp nào khớp.",
       libraryError: "Không tải được thư viện. Vui lòng thử lại.",
+      filterCourse: "Khoá học",
+      filterUsage: "Sử dụng",
+      filterUploaded: "Ngày tải lên",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

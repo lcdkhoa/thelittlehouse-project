@@ -3244,6 +3244,9 @@ export const en: Messages = {
       librarySearch: "Search your files…",
       libraryNoMatch: "No files match your search.",
       libraryError: "Couldn't load your library. Please try again.",
+      filterCourse: "Course",
+      filterUsage: "Usage",
+      filterUploaded: "Uploaded",
     },
     textField: {
       togglePassword: "show/hide password",
