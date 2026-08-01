@@ -1450,6 +1450,8 @@ export const en: Messages = {
       drawerTitle: "File details",
       fieldName: "Name",
       fieldDescription: "Description",
+      fieldUrl: "URL",
+      fieldUrlEmpty: "No URL yet",
       save: "Save",
       saved: "Changes saved.",
       usedByTitle: "Used in",

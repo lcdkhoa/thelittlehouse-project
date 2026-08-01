@@ -1443,6 +1443,8 @@ export const vi = {
       drawerTitle: "Chi tiết tệp",
       fieldName: "Tên",
       fieldDescription: "Mô tả",
+      fieldUrl: "URL",
+      fieldUrlEmpty: "Chưa có URL",
       save: "Lưu",
       saved: "Đã lưu thay đổi.",
       usedByTitle: "Đang dùng trong",

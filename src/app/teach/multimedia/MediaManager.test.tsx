@@ -122,6 +122,19 @@ describe("MediaManager detail drawer", () => {
     await waitFor(() => expect(screen.getByText("Lesson One")).toBeInTheDocument());
   });
 
+  it("shows a read-only URL field with a copy button when the asset has a url", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByDisplayValue("hls:g")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("hls:g"));
+  });
+
   it("disables delete for a teacher when the file is in use", async () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());

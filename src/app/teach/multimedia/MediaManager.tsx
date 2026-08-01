@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
+  InputAdornment,
   LinearProgress,
   Link as MuiLink,
   Pagination,
@@ -13,6 +14,7 @@ import {
 } from "@mui/material";
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import { HeadphonesIcon, ImageIcon, VideoIcon } from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
@@ -419,14 +421,24 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     {
       key: "name",
       title: t("teach.media.colName"),
-      width: "150px",
+      // Long filenames (hyphen runs, no spaces) must wrap — `noWrap` + min-content
+      // sizing was forcing the table wider than the panel (horizontal scrollbar).
+      // `overflowWrap: anywhere` also shrinks min-content so the column can compress.
+      width: "300px",
       renderFn: (r) => (
-        <Stack sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
+        <Stack sx={{ minWidth: 0, maxWidth: "100%" }}>
+          <Typography
+            variant="body2"
+            sx={{ fontWeight: 500, overflowWrap: "anywhere", whiteSpace: "normal" }}
+          >
             {r.name}
           </Typography>
           {r.description ? (
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ overflowWrap: "anywhere", whiteSpace: "normal" }}
+            >
               {r.description}
             </Typography>
           ) : null}
@@ -450,7 +462,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     {
       key: "sizeBytes",
       title: t("teach.media.colSize"),
-      width: "100px",
+      width: "88px",
       renderFn: (r) => (
         <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
           {formatBytes(r.sizeBytes)}
@@ -476,7 +488,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     {
       key: "updatedAt",
       title: t("teach.media.colUpdated"),
-      width: "130px",
+      width: "110px",
       renderFn: (r) => (
         <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
           {formatDate(r.updatedAt, locale)}
@@ -617,6 +629,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
           emptyMessage={t("teach.media.empty")}
           onRowClick={openDrawer}
           flush
+          sx={{
+            // Fixed layout so the name column absorbs leftover width and wraps
+            // instead of expanding the table past the panel.
+            "& .MuiTable-root": { tableLayout: "fixed", width: "100%" },
+          }}
         />
         {pageCount > 1 ? (
           <Stack sx={{ alignItems: "center", py: 2 }}>
@@ -686,6 +703,24 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 fullWidth
                 multiline
                 minRows={2}
+              />
+            </Box>
+            <Box>
+              <FieldLabel label={t("teach.media.fieldUrl")} />
+              <ModernTextField
+                value={selected.url ?? ""}
+                fullWidth
+                placeholder={t("teach.media.fieldUrlEmpty")}
+                slotProps={{
+                  input: {
+                    readOnly: true,
+                    endAdornment: selected.url ? (
+                      <InputAdornment position="end">
+                        <ModernCopyButton value={selected.url} size="small" />
+                      </InputAdornment>
+                    ) : undefined,
+                  },
+                }}
               />
             </Box>
             {/* Transcript belongs to the FILE (D-251), so it is edited here once and
