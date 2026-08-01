@@ -42,7 +42,7 @@ import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementCon
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
-import { serializeFilters, type FilterValues } from "@/lib/filter-params";
+import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { formatDate } from "@/utils/format";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -125,7 +125,10 @@ export default function BankManager() {
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
       if (q.trim()) params.set("q", q.trim());
-      for (const [key, val] of Object.entries(serializeFilters(filters, filterConfig))) {
+      // Đường đi API ⇒ `apiFilterParams` (nhóm ngày sẽ tự thành `from`/`to`).
+      // Chỉ những nơi GHI VÀO URL mới dùng `serializeFilters`, vì URL cần đúng
+      // tên nhóm để `parseFilters` đọc ngược lại được.
+      for (const [key, val] of Object.entries(apiFilterParams(filters, filterConfig))) {
         params.set(key, val);
       }
       const res = await fetch(`/api/bank/questions?${params}`);

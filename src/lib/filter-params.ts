@@ -76,7 +76,13 @@ export function pruneInactiveFilters(
   return out;
 }
 
-/** FilterValues → cặp query param. Nhóm không thực sự lọc bị bỏ hẳn. */
+/**
+ * FilterValues → cặp query param. Nhóm không thực sự lọc bị bỏ hẳn.
+ *
+ * DÙNG CHO **URL**, không phải cho API: nó giữ nguyên tên nhóm (kể cả nhóm ngày)
+ * để `parseFilters` đọc ngược lại được — bookmark và nút back mới chạy đúng.
+ * Gửi cho API thì dùng `apiFilterParams`, ở đó nhóm ngày nở thành `from`/`to`.
+ */
 export function serializeFilters(
   values: FilterValues,
   config: FilterGroupShape[] = [],
