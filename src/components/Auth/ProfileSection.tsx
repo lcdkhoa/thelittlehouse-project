@@ -27,6 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { resolveFieldError } from "@/lib/resolve-field-error";
 import { radius } from "@/styles/brand.config";
 
 /**
@@ -135,7 +136,13 @@ export default function ProfileSection() {
         await refetchSession();
         snackbar.success(t("account.profile.saved"));
       } else {
-        snackbar.error(json.error ?? t("account.profile.saveFailed"));
+        // Temporary until ProfileSection is retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
+        snackbar.error(
+          typeof json.error === "string"
+            ? resolveFieldError(t, json.error)
+            : t("account.profile.saveFailed"),
+        );
       }
     } catch {
       snackbar.error(t("account.profile.saveFailed"));
@@ -234,7 +241,13 @@ export default function ProfileSection() {
       } else if (res.status === 400 && applyServerFieldErrors(json.details)) {
         // Field-level validation errors were shown inline; no toast needed.
       } else {
-        snackbar.error(json.error ?? t("account.profile.saveFailed"));
+        // Temporary until ProfileSection is retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
+        snackbar.error(
+          typeof json.error === "string"
+            ? resolveFieldError(t, json.error)
+            : t("account.profile.saveFailed"),
+        );
       }
     } catch {
       snackbar.error(t("account.profile.saveFailed"));

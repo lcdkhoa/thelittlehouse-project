@@ -13,6 +13,7 @@ import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { apiFetch } from "@/lib/api-fetch";
+import { resolveFieldError } from "@/lib/resolve-field-error";
 import QuizQuestionItem, {
   initialChartParts,
   normalizeGroupChildren,
@@ -477,7 +478,13 @@ export default function VideoLessonPlayer({
         }
         return true;
       } else {
-        setDialogError(json.error ?? t("courses.quiz.submitError"));
+        // Temporary until quiz flows are retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
+        setDialogError(
+          typeof json.error === "string"
+            ? resolveFieldError(t, json.error)
+            : t("courses.quiz.submitError"),
+        );
         return false;
       }
     } catch (e) {
@@ -928,7 +935,13 @@ export default function VideoLessonPlayer({
         });
         const json = await res.json();
         if (!res.ok || !json.success) {
-          setDialogError(json.error ?? t("courses.quiz.submitError"));
+          // Temporary until quiz flows are retrofitted to useFormErrors (Phase 2+).
+          // handleApiError now returns i18n keys — never show the raw key.
+          setDialogError(
+            typeof json.error === "string"
+              ? resolveFieldError(t, json.error)
+              : t("courses.quiz.submitError"),
+          );
           return;
         }
         if (!json.data.correct) {

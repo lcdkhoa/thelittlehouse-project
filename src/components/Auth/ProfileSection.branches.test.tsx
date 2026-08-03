@@ -158,7 +158,7 @@ describe("ProfileSection — extra branch coverage", () => {
         status: 400,
         json: async () => ({
           success: false,
-          error: "Validation failed",
+          error: "errors.validation",
           details: { properties: { someUnrelatedField: { errors: ["bad"] } } },
         }),
       })),
@@ -166,7 +166,7 @@ describe("ProfileSection — extra branch coverage", () => {
     renderProfile();
     fireEvent.click(saveBtn());
     // No key in `form` matched -> applyServerFieldErrors returns false -> generic toast.
-    expect(await screen.findByText("Validation failed")).toBeInTheDocument();
+    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
   });
 
   it("falls back to the generic save-failed toast when the server gives no error text", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Translator } from "@/i18n";
 import { classifyApiError, type ApiErrorBody, type ParsedApiError } from "@/lib/api-error";
 import { resolveFieldError } from "@/lib/resolve-field-error";
@@ -27,13 +27,27 @@ function fieldDomId(idPrefix: string, name: string): string {
   return `${idPrefix}-${name.replace(/\./g, "-")}`;
 }
 
+/**
+ * Focus the first errored field in **document order** (not Object.keys order).
+ * Server issue order can put a later input first; jumping past an earlier red
+ * field is confusing on long forms.
+ */
 function focusFirstError(idPrefix: string, names: string[]) {
-  const first = names[0];
-  if (!first) return;
-  const el = document.getElementById(fieldDomId(idPrefix, first));
-  if (!el) return;
-  if (typeof (el as HTMLElement).focus === "function") {
-    (el as HTMLElement).focus();
+  const elements = names
+    .map((n) => document.getElementById(fieldDomId(idPrefix, n)))
+    .filter((el): el is HTMLElement => el instanceof HTMLElement);
+  if (elements.length === 0) return;
+
+  elements.sort((a, b) => {
+    const pos = a.compareDocumentPosition(b);
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return 0;
+  });
+
+  const el = elements[0]!;
+  if (typeof el.focus === "function") {
+    el.focus();
   }
   // jsdom (and some non-input wrappers) may lack scrollIntoView.
   if (typeof el.scrollIntoView === "function") {
@@ -49,6 +63,14 @@ function focusFirstError(idPrefix: string, names: string[]) {
 export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormErrorsOptions) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /**
+   * Names that called `fieldProps` during the latest render. Reset each render
+   * so conditionally skipped fields (e.g. `code` when kind === "AUTO") drop out.
+   * Prefer this over a DOM id check: some controls (ModernDateTimePicker) accept
+   * error/helperText but do not put `id` on a focusable node.
+   */
+  const registeredRef = useRef(new Set<string>());
+  registeredRef.current = new Set();
 
   const reset = useCallback(() => {
     setFieldErrors({});
@@ -70,6 +92,7 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
 
   const fieldProps = useCallback(
     (name: string, hint?: string): FieldProps => {
+      registeredRef.current.add(name);
       const key = fieldErrors[name];
       const hasError = Boolean(key);
       return {
@@ -91,11 +114,21 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
       if (parsed.tier === 1) {
         const next: Record<string, string> =
           parsed.fields ?? (parsed.field ? { [parsed.field]: parsed.error } : {});
-        setFieldErrors(next);
-        setFormError(null);
         const names = Object.keys(next);
-        // Defer so the errored inputs exist in the DOM after this state commit.
-        queueMicrotask(() => focusFirstError(idPrefix, names));
+        setFieldErrors(next);
+        // Invariant: never leave an API error with no UI signal.
+        // Compare error names to fields that called fieldProps on the last
+        // render (conditional fields absent from that set count as unmatched).
+        const registered = registeredRef.current;
+        const matched = names.filter((n) => registered.has(n));
+        const unmatched = names.filter((n) => !registered.has(n));
+        if (matched.length === 0 || unmatched.length > 0) {
+          setFormError(resolveFieldError(t, parsed.error));
+        } else {
+          setFormError(null);
+        }
+        // Defer focus until after this state commit so inputs reflect error UI.
+        queueMicrotask(() => focusFirstError(idPrefix, matched));
         return;
       }
 

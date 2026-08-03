@@ -223,7 +223,7 @@ describe("ProfileSection", () => {
         status: 400,
         json: async () => ({
           success: false,
-          error: "Validation failed",
+          error: "errors.validation",
           details: { properties: { phone: { errors: ["Too long"] } } },
         }),
       })),
@@ -365,14 +365,12 @@ describe("ProfileSection — error & edge branches", () => {
       vi.fn(async () => ({
         ok: false,
         status: 400,
-        json: async () => ({ success: false, error: "Validation failed", details: {} }),
+        json: async () => ({ success: false, error: "errors.validation", details: {} }),
       })),
     );
     renderProfile();
     fireEvent.click(saveBtn());
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
-    );
+    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
     expect(refetchSession).not.toHaveBeenCalled();
   });
 

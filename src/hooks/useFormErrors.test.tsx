@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "@/i18n";
 import { useFormErrors } from "./useFormErrors";
 
@@ -11,19 +11,9 @@ import { useFormErrors } from "./useFormErrors";
 
 describe("useFormErrors", () => {
   const t = createTranslator("en");
-  let scrollIntoView: ReturnType<typeof vi.fn>;
-  let focus: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    scrollIntoView = vi.fn();
-    focus = vi.fn();
-    vi.spyOn(document, "getElementById").mockImplementation((id: string) => {
-      if (!id) return null;
-      return { id, focus, scrollIntoView } as unknown as HTMLElement;
-    });
-  });
 
   afterEach(() => {
+    document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
 
@@ -37,6 +27,8 @@ describe("useFormErrors", () => {
     });
 
     act(() => {
+      // Register the field the way a form render would, then apply the error.
+      result.current.fieldProps("minOrderAmount", "Leave blank if unlimited");
       result.current.applyError({
         success: false,
         error: "errors.validation",
@@ -61,6 +53,7 @@ describe("useFormErrors", () => {
     const { result } = renderHook(() => useFormErrors({ t, onSystemError }));
 
     act(() => {
+      result.current.fieldProps("code");
       result.current.applyError({
         success: false,
         error: "errors.field.unique",
@@ -71,6 +64,43 @@ describe("useFormErrors", () => {
     expect(result.current.formError).toBeNull();
     expect(result.current.fieldProps("code").error).toBe(true);
     expect(onSystemError).not.toHaveBeenCalled();
+  });
+
+  it("shows a form banner when tier-1 field names match no registered input (never silent)", () => {
+    const { result } = renderHook(() => useFormErrors({ t }));
+    // Form only registered "planKeys"; server path is planKeys.0 (zod array index).
+
+    act(() => {
+      result.current.fieldProps("planKeys");
+      result.current.applyError({
+        success: false,
+        error: "errors.validation",
+        fields: { "planKeys.0": "errors.field.required" },
+      });
+    });
+
+    expect(result.current.fieldProps("planKeys").error).toBe(false);
+    expect(result.current.formError).toBeTruthy();
+    expect(result.current.formError).not.toBe("errors.validation");
+  });
+
+  it("keeps matched field reds and shows a banner when some names are unregistered", () => {
+    const { result } = renderHook(() => useFormErrors({ t }));
+
+    act(() => {
+      result.current.fieldProps("code");
+      result.current.applyError({
+        success: false,
+        error: "errors.validation",
+        fields: {
+          code: "errors.field.unique",
+          "planKeys.0": "errors.field.required",
+        },
+      });
+    });
+
+    expect(result.current.fieldProps("code").error).toBe(true);
+    expect(result.current.formError).toBeTruthy();
   });
 
   it("sets formError for tier-2 bodies and does not paint a field", () => {
@@ -101,6 +131,8 @@ describe("useFormErrors", () => {
     const { result } = renderHook(() => useFormErrors({ t }));
 
     act(() => {
+      result.current.fieldProps("code");
+      result.current.fieldProps("value");
       result.current.applyError({
         success: false,
         error: "errors.validation",
@@ -125,22 +157,40 @@ describe("useFormErrors", () => {
     expect(result.current.formError).toBeNull();
   });
 
-  it("focuses and scrollIntoViews the first errored field after a tier-1 apply", async () => {
+  it("focuses the first errored field in DOM order and calls scrollIntoView", async () => {
     const { result } = renderHook(() => useFormErrors({ t }));
 
+    // Append name before code so DOM order is name → code, while Object.keys
+    // order from the payload is code → name (server issue order).
+    const nameInput = document.createElement("input");
+    nameInput.id = "field-name";
+    const codeInput = document.createElement("input");
+    codeInput.id = "field-code";
+    document.body.append(nameInput, codeInput);
+
+    const nameScroll = vi.fn();
+    const codeScroll = vi.fn();
+    nameInput.scrollIntoView = nameScroll;
+    codeInput.scrollIntoView = codeScroll;
+
     act(() => {
+      result.current.fieldProps("code");
+      result.current.fieldProps("name");
       result.current.applyError({
         success: false,
         error: "errors.validation",
-        fields: { code: "errors.field.unique" },
+        fields: {
+          code: "errors.field.unique",
+          name: "errors.field.required",
+        },
       });
     });
 
     await waitFor(() => {
-      expect(document.getElementById).toHaveBeenCalledWith("field-code");
-      expect(focus).toHaveBeenCalled();
-      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement).toBe(nameInput);
+      expect(nameScroll).toHaveBeenCalled();
     });
+    expect(codeScroll).not.toHaveBeenCalled();
   });
 
   it("submit returns data on success and resets errors", async () => {
@@ -165,8 +215,15 @@ describe("useFormErrors", () => {
     const onSystemError = vi.fn();
     const { result } = renderHook(() => useFormErrors({ t, onSystemError }));
 
+    act(() => {
+      result.current.fieldProps("code");
+    });
+
     let outcome: Awaited<ReturnType<typeof result.current.submit>> | undefined;
     await act(async () => {
+      // Re-register inside the same turn as submit's applyParsed (renderHook
+      // re-renders clear the set between acts).
+      result.current.fieldProps("code");
       outcome = await result.current.submit(async () =>
         Response.json(
           { success: false, error: "errors.field.unique", field: "code" },

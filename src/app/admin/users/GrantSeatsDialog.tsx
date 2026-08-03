@@ -8,6 +8,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { resolveFieldError } from "@/lib/resolve-field-error";
 import { formatDate } from "@/utils/format";
 
 /**
@@ -58,7 +59,13 @@ export default function GrantSeatsDialog({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false) {
-        snackbar.error(json.error || t("admin.requestFailed"));
+        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
+        snackbar.error(
+          typeof json.error === "string"
+            ? resolveFieldError(t, json.error)
+            : t("admin.requestFailed"),
+        );
         return;
       }
       snackbar.success(t("admin.seats.saved"));

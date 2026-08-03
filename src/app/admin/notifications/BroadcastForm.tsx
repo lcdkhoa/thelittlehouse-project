@@ -9,6 +9,7 @@ import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { resolveFieldError } from "@/lib/resolve-field-error";
 
 type Status = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: string };
 
@@ -50,7 +51,15 @@ export default function BroadcastForm() {
         setCtaUrl("");
         router.refresh();
       } else {
-        setStatus({ kind: "error", message: json?.error ?? t("admin.notifications.error") });
+        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
+        setStatus({
+          kind: "error",
+          message:
+            typeof json?.error === "string"
+              ? resolveFieldError(t, json.error)
+              : t("admin.notifications.error"),
+        });
       }
     } catch {
       setStatus({ kind: "error", message: t("admin.notifications.error") });

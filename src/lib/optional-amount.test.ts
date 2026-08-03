@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { optionalAmountOrNull } from "./optional-amount";
+import { isInvalidOptionalAmount, optionalAmountOrNull } from "./optional-amount";
 
 /**
  * optionalAmountOrNull — empty and 0 both mean "no limit / no minimum".
  * Regression for the discount minOrderAmount=0 toast-only bug.
+ * Non-numeric input must NOT silently become null (unlimited).
  */
 
 describe("optionalAmountOrNull", () => {
@@ -22,7 +23,14 @@ describe("optionalAmountOrNull", () => {
     expect(optionalAmountOrNull("20000")).toBe(20000);
   });
 
-  it("returns null for non-finite input", () => {
-    expect(optionalAmountOrNull("abc")).toBeNull();
+  it("returns NaN for non-numeric input (caller must show a field error)", () => {
+    expect(Number.isNaN(optionalAmountOrNull("abc"))).toBe(true);
+    expect(Number.isNaN(optionalAmountOrNull("12x"))).toBe(true);
+    expect(isInvalidOptionalAmount(optionalAmountOrNull("abc"))).toBe(true);
+  });
+
+  it("isInvalidOptionalAmount is false for null and finite numbers", () => {
+    expect(isInvalidOptionalAmount(null)).toBe(false);
+    expect(isInvalidOptionalAmount(10)).toBe(false);
   });
 });

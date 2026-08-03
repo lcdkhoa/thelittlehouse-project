@@ -659,10 +659,31 @@ describe("discount schemas + cross-field rules", () => {
       false,
     );
   });
-  it("rejects an endsAt at or before startsAt", () => {
-    expect(
-      ok(discountCreateSchema, { ...base, startsAt: "2026-08-01", endsAt: "2026-07-01" }),
-    ).toBe(false);
+  it("rejects an endsAt at or before startsAt with an i18n key (not English prose)", () => {
+    const parsed = discountCreateSchema.safeParse({
+      ...base,
+      startsAt: "2026-08-01",
+      endsAt: "2026-07-01",
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.some((i) => i.message === "errors.field.endsAtAfterStarts")).toBe(
+        true,
+      );
+    }
+  });
+  it("rejects maxDiscountAmount on FIXED with an i18n key", () => {
+    const parsed = discountCreateSchema.safeParse({
+      ...base,
+      type: "FIXED",
+      maxDiscountAmount: 1000,
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(
+        parsed.error.issues.some((i) => i.message === "errors.field.maxDiscountPercentOnly"),
+      ).toBe(true);
+    }
   });
   it("update is partial but still checks the rules", () => {
     expect(ok(discountUpdateSchema, { value: 10 })).toBe(true);

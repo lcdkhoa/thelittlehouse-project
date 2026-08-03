@@ -14,19 +14,30 @@ vi.mock("@/components/ModernDateTimePicker", () => ({
     label,
     value,
     onChange,
+    id,
+    helperText,
+    error,
   }: {
     label?: string;
     value?: Date | null;
     onChange?: (v: Date | null) => void;
+    id?: string;
+    helperText?: string;
+    error?: boolean;
   }) => (
-    <input
-      aria-label={typeof label === "string" ? label : "date"}
-      value={value && !isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : ""}
-      onChange={(e) => {
-        const v = e.target.value;
-        onChange?.(v ? new Date(v) : null);
-      }}
-    />
+    <div>
+      <input
+        id={id}
+        aria-label={typeof label === "string" ? label : "date"}
+        aria-invalid={error || undefined}
+        value={value && !isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : ""}
+        onChange={(e) => {
+          const v = e.target.value;
+          onChange?.(v ? new Date(v) : null);
+        }}
+      />
+      {helperText ? <span>{helperText}</span> : null}
+    </div>
   ),
 }));
 
@@ -377,10 +388,14 @@ describe("DiscountFormDialog", () => {
   // Bug: helper text says "leave empty if not applicable", but typing 0 was sent as
   // number 0 and rejected by minOrderAmount.min(1). 0 and blank mean the same
   // intent — no minimum — so the client must send null (owner: option b).
-  it("sends minOrderAmount null when the admin types 0 (same intent as leave blank)", async () => {
+  // Same rule for every "leave blank = unlimited" field on this form.
+  it("sends null for every unlimited-hint field when the admin types 0", async () => {
     const u = userEvent.setup();
     renderDialog({ initial: discount() });
     fireEvent.change(screen.getByLabelText(/minimum order/i), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/maximum discount/i), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/max total uses/i), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/max uses per user/i), { target: { value: "0" } });
     await u.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
@@ -392,6 +407,26 @@ describe("DiscountFormDialog", () => {
     const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
     const body = JSON.parse(call[1].body);
     expect(body.minOrderAmount).toBeNull();
+    expect(body.maxDiscountAmount).toBeNull();
+    expect(body.maxRedemptions).toBeNull();
+    expect(body.maxRedemptionsPerUser).toBeNull();
+  });
+
+  it("paints endsAt with the resolved i18n message (not the generic validation fallback)", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        success: false,
+        error: "errors.validation",
+        fields: { endsAt: "errors.field.endsAtAfterStarts" },
+      }),
+    });
+    const u = userEvent.setup();
+    renderDialog({ initial: discount() });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/End date must be after the start date/i)).toBeInTheDocument();
+    expect(screen.queryByText("Invalid data.")).not.toBeInTheDocument();
   });
 
   it("clears startsAt/endsAt back to null when the date picker reports an empty value", () => {

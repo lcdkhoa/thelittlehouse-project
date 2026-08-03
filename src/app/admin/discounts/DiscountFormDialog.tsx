@@ -14,7 +14,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
-import { optionalAmountOrNull } from "@/lib/optional-amount";
+import { optionalAmountOrNull, isInvalidOptionalAmount } from "@/lib/optional-amount";
 import { BILLING_INTERVALS } from "@/lib/validation";
 
 /** Interval → the i18n suffix under `admin.discounts.interval*`. */
@@ -133,6 +133,21 @@ export default function DiscountFormDialog({
     } else if (form.type === "PERCENT" && valueNum > 99) {
       fields.value = "errors.field.discountValuePercent";
     }
+    // Optional "blank/0 = unlimited" amounts: refuse NaN garbage before JSON
+    // would silently turn it into null.
+    const optionalChecks: Array<[string, string]> = [
+      ["minOrderAmount", form.minOrderAmount],
+      ["maxRedemptions", form.maxRedemptions],
+      ["maxRedemptionsPerUser", form.maxRedemptionsPerUser],
+    ];
+    if (form.type === "PERCENT") {
+      optionalChecks.push(["maxDiscountAmount", form.maxDiscountAmount]);
+    }
+    for (const [name, raw] of optionalChecks) {
+      if (isInvalidOptionalAmount(optionalAmountOrNull(raw))) {
+        fields[name] = "errors.field.invalidNumber";
+      }
+    }
     if (Object.keys(fields).length > 0) {
       applyError({ success: false, error: "errors.validation", fields }, 400);
       return false;
@@ -144,7 +159,6 @@ export default function DiscountFormDialog({
     if (!validateClient()) return;
     setBusy(true);
     try {
-      const num = (s: string) => (s.trim() === "" ? null : Number(s));
       const payload = {
         kind: form.kind,
         // AUTO campaigns carry no code (D-160).
@@ -152,15 +166,17 @@ export default function DiscountFormDialog({
         name: form.name.trim(),
         type: form.type,
         value: Number(form.value),
-        maxDiscountAmount: form.type === "PERCENT" ? num(form.maxDiscountAmount) : null,
-        // 0 and blank share the same intent: no minimum (owner option b).
+        // All four "leave blank = unlimited" fields share optionalAmountOrNull
+        // (0 and blank → null; NaN blocked in validateClient).
+        maxDiscountAmount:
+          form.type === "PERCENT" ? optionalAmountOrNull(form.maxDiscountAmount) : null,
         minOrderAmount: optionalAmountOrNull(form.minOrderAmount),
         planKeys: form.planKeys,
         intervals: form.intervals,
         startsAt: form.startsAt ? form.startsAt.toISOString() : null,
         endsAt: form.endsAt ? form.endsAt.toISOString() : null,
-        maxRedemptions: num(form.maxRedemptions),
-        maxRedemptionsPerUser: num(form.maxRedemptionsPerUser),
+        maxRedemptions: optionalAmountOrNull(form.maxRedemptions),
+        maxRedemptionsPerUser: optionalAmountOrNull(form.maxRedemptionsPerUser),
         isActive: form.isActive,
       };
       const result = await submit(async () =>

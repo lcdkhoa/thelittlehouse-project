@@ -1314,17 +1314,25 @@ const discountNumericRules = (
   ctx: z.RefinementCtx,
 ) => {
   if (d.type === "PERCENT" && d.value != null && d.value > 99) {
-    ctx.addIssue({ code: "custom", path: ["value"], message: "PERCENT value must be 1–99" });
+    ctx.addIssue({
+      code: "custom",
+      path: ["value"],
+      message: "errors.field.discountValuePercent",
+    });
   }
   if (d.type === "FIXED" && d.maxDiscountAmount != null) {
     ctx.addIssue({
       code: "custom",
       path: ["maxDiscountAmount"],
-      message: "maxDiscountAmount applies to PERCENT discounts only",
+      message: "errors.field.maxDiscountPercentOnly",
     });
   }
   if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) {
-    ctx.addIssue({ code: "custom", path: ["endsAt"], message: "endsAt must be after startsAt" });
+    ctx.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "errors.field.endsAtAfterStarts",
+    });
   }
 };
 
@@ -1343,14 +1351,14 @@ const discountKindCodeRule = (
       ctx.addIssue({
         code: "custom",
         path: ["code"],
-        message: "AUTO campaigns must not have a code",
+        message: "errors.field.autoNoCode",
       });
     }
   } else if (!discountCodeRe.test(code)) {
     ctx.addIssue({
       code: "custom",
       path: ["code"],
-      message: "code: 4–32 letters, digits, _ or -",
+      message: "errors.field.discountCodeMin",
     });
   }
 };

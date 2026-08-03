@@ -7,6 +7,7 @@ import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { resolveFieldError } from "@/lib/resolve-field-error";
 
 /**
  * Change-password section on the /account page.
@@ -46,12 +47,16 @@ export default function ChangePasswordSection() {
         snackbar.success(t("account.password.changed"));
         setForm({ currentPassword: "", newPassword: "", confirm: "" });
       } else {
+        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
+        // handleApiError now returns i18n keys — never show the raw key.
         const msg =
           res.status === 400 &&
           typeof json.error === "string" &&
           json.error.toLowerCase().includes("current")
             ? t("account.password.wrongCurrent")
-            : (json.error ?? t("account.password.changeFailed"));
+            : typeof json.error === "string"
+              ? resolveFieldError(t, json.error)
+              : t("account.password.changeFailed");
         snackbar.error(msg);
       }
     } catch {
