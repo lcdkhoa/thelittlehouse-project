@@ -81,6 +81,13 @@ export const en: Messages = {
       seatsRange: "Seats must be between 0 and 10000.",
       daysRange: "Days must be between 1 and 3650.",
       reasonTooLong: "Reason must be 500 characters or fewer.",
+      graceRange: "Grace period must be between 5 and 600 seconds.",
+      pledgeLength: "The pledge needs 4–120 characters.",
+      issuerTooLong: "This must be 120 characters or fewer.",
+      revokeReasonLength: "The revocation reason needs 3–1000 characters.",
+      mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
+      mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
+      transcriptTooLong: "The transcript is longer than the allowed limit.",
     },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",

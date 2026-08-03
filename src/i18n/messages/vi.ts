@@ -81,6 +81,13 @@ export const vi = {
       seatsRange: "Số ghế phải từ 0 đến 10000.",
       daysRange: "Số ngày phải từ 1 đến 3650.",
       reasonTooLong: "Lý do không được vượt quá 500 ký tự.",
+      graceRange: "Thời gian ân hạn phải từ 5 đến 600 giây.",
+      pledgeLength: "Lời cam kết cần 4–120 ký tự.",
+      issuerTooLong: "Nội dung này không được vượt quá 120 ký tự.",
+      revokeReasonLength: "Lý do thu hồi cần 3–1000 ký tự.",
+      mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
+      mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
+      transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
     },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",

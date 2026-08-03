@@ -1607,8 +1607,18 @@ const hexColor = z
 // so keep it short enough to be typeable and long enough to be deliberate.
 export const proctorConfigSchema = z.object({
   enabled: z.boolean(),
-  awayGraceSeconds: z.number().int().min(5).max(600),
-  pledgeText: z.string().trim().min(4).max(120),
+  // i18n keys, not zod prose: both bounds are reachable from the settings form,
+  // and raw English degrades to "Invalid data." under the box.
+  awayGraceSeconds: z
+    .number()
+    .int("errors.field.graceRange")
+    .min(5, "errors.field.graceRange")
+    .max(600, "errors.field.graceRange"),
+  pledgeText: z
+    .string()
+    .trim()
+    .min(4, "errors.field.pledgeLength")
+    .max(120, "errors.field.pledgeLength"),
 });
 
 export const CERT_LANGS = ["vi", "en"] as const;
@@ -1624,8 +1634,8 @@ export const certConfigSchema = z
     accentColor: hexColor.nullable(),
     logoKey: z.string().trim().min(1).nullable(),
     signatureKey: z.string().trim().min(1).nullable(),
-    issuerName: z.string().trim().max(120).nullable(),
-    issuerTitle: z.string().trim().max(120).nullable(),
+    issuerName: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
+    issuerTitle: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     // Phase B (accepted but unused until B ships):
     uploadKey: z.string().trim().min(1).nullable(),
     uploadType: z.enum(["image", "pdf"]).nullable(),
@@ -1647,7 +1657,11 @@ export const certConfigSchema = z
 
 export const certRevokeRequestSchema = z.object({
   certificateId: z.string().trim().min(1),
-  reason: z.string().trim().min(3).max(1000),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "errors.field.revokeReasonLength")
+    .max(1000, "errors.field.revokeReasonLength"),
 });
 
 export const certRevokeResolveSchema = z.object({

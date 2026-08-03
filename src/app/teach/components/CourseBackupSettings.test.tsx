@@ -70,7 +70,7 @@ describe("CourseBackupSettings", () => {
     await u.click(screen.getByRole("button", { name: /download backup/i }));
 
     await waitFor(() => {
-      expect(fetch).toHaveBeenCalledWith("/api/courses/c1/backup");
+      expect(fetch).toHaveBeenCalledWith("/api/courses/c1/backup", undefined);
     });
     // The panel's own hint paragraph also contains "downloaded" as a
     // substring ("...a file you downloaded earlier"), so match the exact
@@ -87,6 +87,44 @@ describe("CourseBackupSettings", () => {
     renderPanel();
     await u.click(screen.getByRole("button", { name: /download backup/i }));
     expect(await screen.findByText("Boom")).toBeInTheDocument();
+  });
+
+  /**
+   * `readError` returned `json?.error` verbatim. Since D-317 that field carries
+   * i18n KEYS and DomainError CODES, so a validation failure printed the literal
+   * string "errors.validation" into the toast and an unmapped domain code
+   * printed its own name. Same class of leak D-319 closed elsewhere — missed
+   * here because this file rolls its own reader instead of `serverErrorText`.
+   */
+  it("never prints a raw i18n key when the backup request fails validation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "errors.validation" }, { status: 400 }),
+      ),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: /download backup/i }));
+
+    // Spec §9b step 4: the placeholder key yields to THIS action's message.
+    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+    expect(screen.queryByText("errors.validation")).not.toBeInTheDocument();
+  });
+
+  it("never prints a raw domain code it cannot translate", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "BACKUP_TOO_LARGE" }, { status: 413 }),
+      ),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: /download backup/i }));
+
+    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+    expect(screen.queryByText("BACKUP_TOO_LARGE")).not.toBeInTheDocument();
   });
 
   it("maps COURSE_ID_MISMATCH into a friendly error message", async () => {
@@ -197,7 +235,10 @@ describe("CourseBackupSettings", () => {
         },
       },
     };
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => bigDiff })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => bigDiff })),
+    );
     const u = userEvent.setup();
     renderPanel();
     const file = new File(["{}"], "backup.json", { type: "application/json" });
@@ -230,7 +271,9 @@ describe("CourseBackupSettings", () => {
     expect(await screen.findByText("Download failed.")).toBeInTheDocument();
   });
 
-  it("shows the generic download-failed message when fetch rejects with a non-Error value", async () => {
+  // A rejected fetch is a NETWORK problem; "Connection error, try again" tells
+  // the teacher what to do, which "Download failed." does not (D-321).
+  it("reports a rejected download as a network problem", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -239,7 +282,7 @@ describe("CourseBackupSettings", () => {
     );
     renderPanel();
     await screen.getByRole("button", { name: /download backup/i }).click();
-    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
   it("clicking the restore trigger button opens the hidden file picker without side effects", async () => {
@@ -281,10 +324,10 @@ describe("CourseBackupSettings", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("surfaces a thrown error when the preview response is ok but its body isn't valid JSON", async () => {
-    // res.json().catch(() => null) swallows the parse failure, leaving json
-    // null; the subsequent `json.data.diff` read throws, which the outer
-    // catch reports as a real Error (not the generic previewFailed fallback).
+  it("does not leak a raw JS TypeError when an OK preview body is unreadable", async () => {
+    // The old flow swallowed the parse failure into `json = null`, then let
+    // `json.data.diff` throw and printed that TypeError verbatim — a stack-trace
+    // string shown to a teacher. It is a transport failure: report it as one.
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({ ok: true, json: () => Promise.reject(new Error("bad json")) })),
@@ -294,13 +337,12 @@ describe("CourseBackupSettings", () => {
     const file = new File(["{}"], "backup.json", { type: "application/json" });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await u.upload(input, file);
-    expect(
-      await screen.findByText(/cannot read properties of null/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+    expect(screen.queryByText(/cannot read properties of null/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("shows the preview-failed message when the preview fetch rejects with a non-Error value", async () => {
+  it("reports a rejected preview as a network problem", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -312,7 +354,7 @@ describe("CourseBackupSettings", () => {
     const file = new File(["{}"], "backup.json", { type: "application/json" });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await u.upload(input, file);
-    expect(await screen.findByText("Could not read the backup file.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
   it("shows the restore-failed message and keeps the dialog open when restore is not ok", async () => {
@@ -335,7 +377,7 @@ describe("CourseBackupSettings", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("shows the restore-failed message when the restore fetch rejects with a non-Error value", async () => {
+  it("reports a rejected restore as a network problem", async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).includes("/preview")) {
         return { ok: true, json: async () => diffPayload };
@@ -350,7 +392,7 @@ describe("CourseBackupSettings", () => {
     await u.upload(input, file);
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: /confirm restore/i }));
-    expect(await screen.findByText("Restore failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
   it("closes the diff dialog on escape when not restoring", async () => {

@@ -865,6 +865,25 @@ describe("certificate schemas", () => {
     expect(ok(certRevokeRequestSchema, { certificateId: "c1", reason: "fraudulent" })).toBe(true);
     expect(ok(certRevokeRequestSchema, { certificateId: "c1", reason: "no" })).toBe(false);
   });
+  it("reports i18n keys for the issuer fields and the revoke reason", () => {
+    const certMessage = (input: unknown) => {
+      const result = certConfigSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    expect(certMessage({ issuerName: "x".repeat(121) })).toBe("errors.field.issuerTooLong");
+    expect(certMessage({ issuerTitle: "x".repeat(121) })).toBe("errors.field.issuerTooLong");
+
+    const revokeMessage = (input: unknown) => {
+      const result = certRevokeRequestSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    expect(revokeMessage({ certificateId: "c1", reason: "no" })).toBe(
+      "errors.field.revokeReasonLength",
+    );
+    expect(revokeMessage({ certificateId: "c1", reason: "x".repeat(1001) })).toBe(
+      "errors.field.revokeReasonLength",
+    );
+  });
   it("revoke resolve is approve/reject", () => {
     expect(ok(certRevokeResolveSchema, { action: "approve" })).toBe(true);
     expect(ok(certRevokeResolveSchema, { action: "delete" })).toBe(false);
@@ -1311,6 +1330,26 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
     expect(ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "hi" })).toBe(
       false,
     );
+  });
+
+  /**
+   * Both boxes are reachable from the proctoring form, so a raw zod string would
+   * fail the key-shape test in `serverErrorText` and degrade to "Invalid data."
+   * under the box — losing the one thing the message was for.
+   */
+  it("proctor config reports i18n keys, not zod prose", () => {
+    const messageFor = (input: unknown) => {
+      const result = proctorConfigSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    const base = { enabled: true, awayGraceSeconds: 30, pledgeText: "I pledge" };
+    expect(messageFor({ ...base, awayGraceSeconds: 4 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, awayGraceSeconds: 601 })).toBe("errors.field.graceRange");
+    // Clearing a number box yields "" → Number("") === 0, so the floor must hold.
+    expect(messageFor({ ...base, awayGraceSeconds: 0 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, awayGraceSeconds: 30.5 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, pledgeText: "hi" })).toBe("errors.field.pledgeLength");
+    expect(messageFor({ ...base, pledgeText: "x".repeat(121) })).toBe("errors.field.pledgeLength");
   });
   it("admin audit-logs query preprocesses an empty action to undefined", () => {
     const p = adminAuditLogsQuerySchema.parse({ action: "" });

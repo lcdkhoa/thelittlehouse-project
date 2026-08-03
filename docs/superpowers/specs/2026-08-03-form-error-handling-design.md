@@ -223,21 +223,29 @@ Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứn
   **đầu form** + tự `scrollIntoView`, và chốt **GET danh sách thuần = tầng 3 = toast** — áp cho
   `audits/page.tsx` cho khớp `orders`. (`payment/result/page.tsx` **không** thuộc diện này: nó không
   có `setError`, trang tự render trạng thái `isFailed`/`isUnknown`.)
-- **Pha 3 — Teach.** `CertificateSettings`, `CourseBackupSettings`, `ProctorSettings`,
-  `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`.
+- **Pha 3 — Teach.** _Đã giao (D-322):_ `CertificateSettings`, `CourseBackupSettings`,
+  `ProctorSettings`, `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`.
+  Ba cái đầu + `MediaManager` có ô nhập thật ⇒ tầng 1; bốn cái còn lại là hành động ⇒ banner + toast.
+  **Lưu ý:** bảy file này **không** dùng stopgap `serverErrorText` — chúng ở mức tệ hơn
+  (`if (!res.ok) throw new Error()`, vứt sạch body = class (a) ở §1), nên đừng đo tiến độ epic bằng
+  `grep serverErrorText`.
 - **Pha 4 — Learner.** `CourseNotes`, `MyNotesList`, `ClassInvitesPanel`, `ClassInviteBanner`,
   `AssignmentSubmit`, `LessonActions`, `NotificationPreferencesSection`.
 - **Pha 5 — Dọn.** `ProfileSection` chuyển sang `useFormErrors` (bỏ `applyServerFieldErrors` viết
   tay); xoá `details` khỏi wire format khi hết chỗ đọc; `ChangePasswordSection` bỏ heuristic
   `.includes("current")` dựa trên câu tiếng Anh cũ.
 
-> **Đo lại phạm vi còn lại (2026-08-03).** `grep -rln "serverErrorText\|serverErrorMessage" src/`
-> ra **21 file** — nhiều hơn danh sách Pha 3/4/5 ở trên, và **không giao nhau hoàn toàn**: các file
-> Pha 3 được liệt kê (`CertificateSettings`, `CourseBackupSettings`, `ProctorSettings`,
-> `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`) **không** dùng stopgap,
-> trong khi `QuizEditor`, `CourseEditor`, `BankManager`, `DiscussionThread`, `QuizRunner`,
-> `BlockEditor`, `AssignmentSubmit`… thì có. Danh sách pha ở trên là **chủ đích ban đầu**; phải quét
-> lại trước khi bắt đầu mỗi pha thay vì tin danh sách này.
+> **Đo lại phạm vi còn lại (2026-08-03).** Có **HAI** nhóm nợ khác nhau, đừng nhầm:
+>
+> 1. **Vứt sạch body** (class (a) ở §1) — `if (!res.ok) throw new Error()` rồi một toast chung.
+>    Đây là nhóm **tệ hơn** và là nhóm Pha 3 vừa đóng (7 file `/teach`).
+> 2. **Dùng stopgap** `serverErrorText`/`serverErrorMessage` — `grep -rln` ra **21 file**
+>    (`QuizEditor`, `CourseEditor`, `BankManager`, `DiscussionThread`, `QuizRunner`, `BlockEditor`,
+>    `AssignmentSubmit`, `ProfileSection`, `ChangePasswordSection`…). Nhóm này **đã** hiển thị đúng
+>    prose/key, chỉ chưa có tầng 1.
+>
+> Hai nhóm **không giao nhau**. Vì vậy `grep serverErrorText` **không** đo được tiến độ epic —
+> quét cả `if (!res.ok)` trước khi bắt đầu mỗi pha.
 
 ## 9. Quyết định của owner (2026-08-03)
 

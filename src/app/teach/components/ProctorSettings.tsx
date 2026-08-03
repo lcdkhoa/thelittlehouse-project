@@ -11,6 +11,8 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernToggle from "@/components/ModernToggle";
 import { LockIcon } from "@/components/icons";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
 interface ProctorConfig {
   enabled: boolean;
@@ -38,15 +40,38 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
   const { allowed } = useFeature(FEATURES.QUIZ_PROCTORING);
 
   const [cfg, setCfg] = useState<ProctorConfig>(DEFAULTS);
+  // The raw text of the grace box. A `type="number"` control reports "" for an
+  // emptied or half-typed value, and `Number("")` is 0 — which used to pass the
+  // client and come back from the server's `min(5)` as an opaque toast.
+  const [graceText, setGraceText] = useState(String(DEFAULTS.awayGraceSeconds));
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const {
+    fieldProps,
+    formError,
+    formErrorProps,
+    fieldErrors,
+    submit: submitForm,
+    clearField,
+    setFieldError,
+    applyError,
+    reset,
+  } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("proctor.saveError"), system: t("proctor.saveError") },
+  });
 
   useEffect(() => {
     // GET is never feature-gated — a downgraded owner must still see their config.
     fetch(`/api/courses/${courseId}/proctor`)
       .then((r) => r.json())
       .then((j) => {
-        if (j.data) setCfg({ ...DEFAULTS, ...j.data });
+        if (j.data) {
+          const next = { ...DEFAULTS, ...j.data };
+          setCfg(next);
+          setGraceText(String(next.awayGraceSeconds));
+        }
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -54,26 +79,55 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
 
   const patch = (p: Partial<ProctorConfig>) => setCfg((c) => ({ ...c, ...p }));
 
+  const graceError = (value: string) => {
+    if (value.trim() === "") return "errors.field.graceRange";
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 5 || n > 600) return "errors.field.graceRange";
+    return null;
+  };
+  const pledgeError = (value: string) => {
+    const length = value.trim().length;
+    return length < 4 || length > 120 ? "errors.field.pledgeLength" : null;
+  };
+
   const save = useCallback(
     async (override?: Partial<ProctorConfig>) => {
-      const body = { ...cfg, ...override };
+      const body = { ...cfg, awayGraceSeconds: Number(graceText), ...override };
+
+      // Only the enabled config carries the detail boxes; the disable path must
+      // stay reachable even when they hold junk, or a downgraded owner whose
+      // grace value is out of range could never turn proctoring off.
+      if (body.enabled) {
+        const fields: Record<string, string> = {};
+        const grace = graceError(graceText);
+        const pledge = pledgeError(body.pledgeText);
+        if (grace) fields.awayGraceSeconds = grace;
+        if (pledge) fields.pledgeText = pledge;
+        if (Object.keys(fields).length > 0) {
+          applyError({ success: false, error: "errors.validation", fields }, 400);
+          return;
+        }
+      }
+
       setSaving(true);
       try {
-        const res = await fetch(`/api/courses/${courseId}/proctor`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (!res.ok) throw new Error();
-        setCfg(body);
-        snackbar.success(t("proctor.saved"));
-      } catch {
-        snackbar.error(t("proctor.saveError"));
+        const result = await submitForm(() =>
+          apiFetch(`/api/courses/${courseId}/proctor`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        );
+        if (result.ok) {
+          setCfg(body);
+          setGraceText(String(body.awayGraceSeconds));
+          snackbar.success(t("proctor.saved"));
+        }
       } finally {
         setSaving(false);
       }
     },
-    [cfg, courseId, snackbar, t],
+    [applyError, cfg, courseId, graceText, snackbar, submitForm, t],
   );
 
   if (!loaded) {
@@ -136,6 +190,12 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
           {t("proctor.title")}
         </Typography>
 
+        {formError ? (
+          <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        ) : null}
+
         {/* The teacher must not be sold a false sense of security. */}
         <ModernAlert severity="info">{t("proctor.limits")}</ModernAlert>
 
@@ -151,18 +211,33 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
             <TextField
               type="number"
               label={t("proctor.grace")}
-              value={cfg.awayGraceSeconds}
-              onChange={(e) => patch({ awayGraceSeconds: Number(e.target.value) })}
+              value={graceText}
+              {...fieldProps("awayGraceSeconds", t("proctor.graceHelp"))}
+              onChange={(e) => {
+                const next = e.target.value;
+                setGraceText(next);
+                // Reward early, punish late: re-check only a box already red.
+                if (!fieldErrors.awayGraceSeconds) return;
+                const message = graceError(next);
+                if (message) setFieldError("awayGraceSeconds", message);
+                else clearField("awayGraceSeconds");
+              }}
               slotProps={{ htmlInput: { min: 5, max: 600 } }}
-              helperText={t("proctor.graceHelp")}
               sx={{ maxWidth: 320 }}
             />
             <TextField
               label={t("proctor.pledge")}
               value={cfg.pledgeText}
-              onChange={(e) => patch({ pledgeText: e.target.value })}
+              {...fieldProps("pledgeText", t("proctor.pledgeHelp"))}
+              onChange={(e) => {
+                const next = e.target.value;
+                patch({ pledgeText: next });
+                if (!fieldErrors.pledgeText) return;
+                const message = pledgeError(next);
+                if (message) setFieldError("pledgeText", message);
+                else clearField("pledgeText");
+              }}
               slotProps={{ htmlInput: { maxLength: 120 } }}
-              helperText={t("proctor.pledgeHelp")}
               fullWidth
             />
           </>

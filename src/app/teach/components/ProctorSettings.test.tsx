@@ -161,6 +161,100 @@ describe("ProctorSettings — entitled teacher", () => {
 
     expect(await screen.findByText("Could not save settings")).toBeInTheDocument();
   });
+
+  /**
+   * Both boxes are real inputs backed by `proctorConfigSchema`, so a value out
+   * of range is a TIER-1 error: it belongs on the box the teacher must fix, not
+   * in a toast that says only "Could not save settings" and then disappears.
+   */
+  describe("field errors (tier 1)", () => {
+    const grace = () => screen.getByLabelText(/Allowed time away/i);
+    const pledge = () => screen.getByLabelText(/Pledge sentence/i);
+    const save = () => screen.getByRole("button", { name: "Save settings" });
+
+    /** Render with proctoring already on, so both detail boxes are present. */
+    async function ready() {
+      render();
+      await screen.findByLabelText("Pledge sentence");
+    }
+
+    it("paints the grace box when the server rejects the value", async () => {
+      const user = userEvent.setup();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: { method?: string }) =>
+          init?.method === "PUT"
+            ? Response.json(
+                {
+                  success: false,
+                  error: "errors.validation",
+                  fields: { awayGraceSeconds: "errors.field.graceRange" },
+                },
+                { status: 400 },
+              )
+            : Response.json({ success: true, data: { enabled: true } }),
+        ),
+      );
+      render();
+      await screen.findByText("Quiz proctoring");
+
+      await user.click(save());
+
+      expect(
+        await screen.findByText("Grace period must be between 5 and 600 seconds."),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(grace()).toHaveAttribute("aria-invalid", "true"));
+      expect(grace()).toHaveAttribute("aria-describedby");
+    });
+
+    /**
+     * A `type="number"` box reports "" once cleared, and `Number("")` is 0 —
+     * which used to sail past the client and get rejected by the server's
+     * `min(5)` as an opaque toast.
+     */
+    it("refuses to submit an emptied grace box and says which box is wrong", async () => {
+      const user = userEvent.setup();
+      mockProctor({ enabled: true });
+      await ready();
+      await user.clear(grace());
+      await user.click(save());
+
+      expect(
+        await screen.findByText("Grace period must be between 5 and 600 seconds."),
+      ).toBeInTheDocument();
+      const puts = vi
+        .mocked(fetch)
+        .mock.calls.filter((c) => (c[1] as { method?: string })?.method === "PUT");
+      expect(puts).toHaveLength(0);
+    });
+
+    it("flags a too-short pledge locally and clears it once it is long enough", async () => {
+      const user = userEvent.setup();
+      mockProctor({ enabled: true, pledgeText: "I promise" });
+      await ready();
+      await user.clear(pledge());
+      await user.type(pledge(), "ok");
+      await user.click(save());
+
+      expect(await screen.findByText("The pledge needs 4–120 characters.")).toBeInTheDocument();
+
+      await user.type(pledge(), "ay then");
+      await waitFor(() =>
+        expect(screen.queryByText("The pledge needs 4–120 characters.")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("keeps the save button pressable while a box is invalid", async () => {
+      const user = userEvent.setup();
+      mockProctor({ enabled: true });
+      await ready();
+      await user.clear(grace());
+      await user.click(save());
+
+      await screen.findByText("Grace period must be between 5 and 600 seconds.");
+      expect(save()).toBeEnabled();
+    });
+  });
 });
 
 /**

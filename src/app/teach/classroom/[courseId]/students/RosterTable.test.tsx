@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import { fireEvent, renderWithProviders, screen, userEvent } from "../../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import RosterTable, { type RosterRow } from "./RosterTable";
@@ -8,6 +9,14 @@ const push = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push, refresh: vi.fn() }),
 }));
+
+const snackbar = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
 
 beforeEach(() => {
   push.mockClear();
@@ -266,5 +275,60 @@ describe("RosterTable", () => {
       expect(screen.queryByText("An")).toBeNull();
       expect(screen.queryByText("Chi")).toBeNull();
     });
+  });
+});
+
+/**
+ * Removing a learner from a class collapsed every failure into one toast
+ * ("That didn't work. Try again."), so a teacher told exactly why — the class
+ * has ended, the learner is already gone — learned nothing.
+ */
+describe("RosterTable — remove from class failures", () => {
+  const renderManaged = () =>
+    renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Algebra"
+        classId="cls-m"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
+        rows={[row()]}
+      />,
+    );
+
+  const openRowMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByLabelText(/Learner actions/i));
+    await user.click(screen.getByText(/Remove from class/i));
+  };
+
+  it("shows the server's own refusal in a banner rather than a toast", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "This class has already ended." }, { status: 409 }),
+      ),
+    );
+    renderManaged();
+    await openRowMenu(user);
+
+    expect(await screen.findByText("This class has already ended.")).toBeInTheDocument();
+    expect(snackbar.error).not.toHaveBeenCalled();
+  });
+
+  it("routes a 500 to the system toast", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "errors.generic" }, { status: 500 }),
+      ),
+    );
+    renderManaged();
+    await openRowMenu(user);
+
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("That didn't work. Try again."),
+    );
   });
 });

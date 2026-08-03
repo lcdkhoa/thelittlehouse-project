@@ -19,11 +19,21 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+// Messages are i18n KEYS (D-317): the client resolves them under the matching
+// box, and raw zod English would degrade to "Invalid data." there.
 const patchSchema = z.object({
-  name: z.string().min(1).max(300).optional(),
-  description: z.string().max(2000).nullable().optional(),
+  name: z
+    .string()
+    .min(1, "errors.field.mediaNameRequired")
+    .max(300, "errors.field.mediaNameRequired")
+    .optional(),
+  description: z.string().max(2000, "errors.field.mediaDescriptionTooLong").nullable().optional(),
   // Transcript of an AUDIO asset (D-251). Free on every plan; null clears it.
-  transcript: z.string().max(TRANSCRIPT_MAX_LEN).nullable().optional(),
+  transcript: z
+    .string()
+    .max(TRANSCRIPT_MAX_LEN, "errors.field.transcriptTooLong")
+    .nullable()
+    .optional(),
 });
 
 const DETAIL_SELECT = {
