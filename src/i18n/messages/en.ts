@@ -59,6 +59,17 @@ export const en: Messages = {
     network: "Network error. Please try again.",
     conflict: "This already exists.",
     validation: "Invalid data.",
+    /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
+    field: {
+      unique: "This value is already in use. Please choose a different one.",
+      required: "This field is required.",
+      minOrderMin: "Minimum order must be 1 or more, or leave blank for no minimum.",
+      discountCodeMin: "Discount code needs 4–32 characters (letters, numbers, _ or -).",
+      discountValueMin: "Discount value must be a whole number of 1 or more.",
+      discountValuePercent: "Percent discount must be between 1 and 99.",
+      planKeyRequired: "Enter a plan key (for example: premium).",
+      planNameRequired: "Enter a plan name.",
+    },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",
       notLower: "Target plan must be of a lower tier than your current plan.",

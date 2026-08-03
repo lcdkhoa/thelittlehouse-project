@@ -137,6 +137,16 @@ describe("handleApiError", () => {
     expect(await body(res)).toEqual({ success: false, error: "DOWNGRADE_NOT_LOWER" });
   });
 
+  it("includes DomainError.field when provided (tier-1 routing), without breaking 2-arg throws", async () => {
+    const res = handleApiError(new DomainError("DISCOUNT_CODE_TAKEN", 409, "code"), "t");
+    expect(res.status).toBe(409);
+    expect(await body(res)).toEqual({
+      success: false,
+      error: "DISCOUNT_CODE_TAKEN",
+      field: "code",
+    });
+  });
+
   it("maps a Better Auth APIError to its numeric statusCode + body message", async () => {
     const err = new APIError(401, { message: "Session expired" });
     const res = handleApiError(err, "t");
@@ -167,16 +177,32 @@ describe("handleApiError", () => {
     expect((await body(res)).error).toBe("Request failed");
   });
 
-  it("maps a ZodError to 400 with a treeified issues payload", async () => {
-    const schema = z.object({ name: z.string() });
-    const parsed = schema.safeParse({ name: 123 });
+  it("maps a ZodError to 400 with fields (i18n keys) and keeps details for ProfileSection", async () => {
+    const schema = z.object({
+      name: z.string(),
+      minOrderAmount: z.number().min(1, "errors.field.minOrderMin"),
+    });
+    const parsed = schema.safeParse({ name: 123, minOrderAmount: 0 });
     expect(parsed.success).toBe(false);
     const res = handleApiError(parsed.error, "t");
     expect(res.status).toBe(400);
     const json = await body(res);
     expect(json.success).toBe(false);
-    expect(json.error).toBe("Validation failed");
+    expect(json.error).toBe("errors.validation");
+    expect(json.fields.name).toBeDefined();
+    expect(json.fields.minOrderAmount).toBe("errors.field.minOrderMin");
+    // Kept temporarily so ProfileSection.applyServerFieldErrors still works (phase 5 deletes).
     expect(json.details).toBeDefined();
+  });
+
+  it("flattens nested Zod paths with dot notation and keeps the first issue per field", async () => {
+    const schema = z.object({
+      options: z.array(z.object({ text: z.string().min(1, "errors.field.required") })),
+    });
+    const parsed = schema.safeParse({ options: [{ text: "" }] });
+    expect(parsed.success).toBe(false);
+    const json = await body(handleApiError(parsed.error, "t"));
+    expect(json.fields["options.0.text"]).toBe("errors.field.required");
   });
 
   it("maps Prisma P2025 (no row) to 404", async () => {
@@ -189,28 +215,51 @@ describe("handleApiError", () => {
     expect(await body(res)).toEqual({ success: false, error: "Resource not found" });
   });
 
-  it("maps Prisma P2002 (unique) to 409 and names the target", async () => {
+  it("maps Prisma P2002 on a form-visible column to tier 1 (field + i18n key)", async () => {
     const err = new Prisma.PrismaClientKnownRequestError("Unique", {
       code: "P2002",
       clientVersion: "7.0.0",
-      meta: { target: ["email", "name"] },
+      meta: { target: ["code"] },
     });
     const res = handleApiError(err, "t");
     expect(res.status).toBe(409);
     expect(await body(res)).toEqual({
       success: false,
-      error: "A record with this email, name already exists",
+      error: "errors.field.unique",
+      field: "code",
     });
   });
 
-  it("uses a generic label for P2002 without a target", async () => {
+  it("falls back to tier 2 for P2002 on a non-form / composite target (no field painted)", async () => {
+    const composite = new Prisma.PrismaClientKnownRequestError("Unique", {
+      code: "P2002",
+      clientVersion: "7.0.0",
+      meta: { target: ["email", "name"] },
+    });
+    expect(await body(handleApiError(composite, "t"))).toEqual({
+      success: false,
+      error: "errors.conflict",
+    });
+
+    const unknown = new Prisma.PrismaClientKnownRequestError("Unique", {
+      code: "P2002",
+      clientVersion: "7.0.0",
+      meta: { target: ["openClassId"] },
+    });
+    expect(await body(handleApiError(unknown, "t"))).toEqual({
+      success: false,
+      error: "errors.conflict",
+    });
+  });
+
+  it("falls back to tier 2 for P2002 without a target", async () => {
     const err = new Prisma.PrismaClientKnownRequestError("Unique", {
       code: "P2002",
       clientVersion: "7.0.0",
     });
     const res = handleApiError(err, "t");
     expect(res.status).toBe(409);
-    expect((await body(res)).error).toBe("A record with this value already exists");
+    expect(await body(res)).toEqual({ success: false, error: "errors.conflict" });
   });
 
   it("falls back to 500 for an unknown/unmapped error (message hidden)", async () => {

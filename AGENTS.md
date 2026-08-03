@@ -221,6 +221,20 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
   cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
   trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
+- **Báo lỗi form = 3 tầng, không bao giờ dồn hết vào toast** (thiết kế đầy đủ:
+  `docs/superpowers/specs/2026-08-03-form-error-handling-design.md`). **Tầng 1 — field**: lỗi thuộc
+  về đúng một ô (kể cả `P2002` trùng unique) ⇒ **viền đỏ + helper text ngay dưới ô đó**, KHÔNG kèm
+  toast. **Tầng 2 — form**: lỗi nhiều ô hoặc nghiệp vụ không thuộc ô nào (`DomainError` không có
+  `field`, `FEATURE_LOCKED`) ⇒ banner `ModernAlert severity="error"` đầu form. **Tầng 3 — hệ
+  thống**: 500 / mất mạng / timeout ⇒ toast `ModernSnackbar`. Định tuyến bằng trường `field` trong
+  envelope lỗi; server trả **key i18n** chứ không trả câu tiếng Anh của zod (`translate()` trả về
+  chính cái key khi thiếu message — `src/i18n/index.ts:44` — nên phải qua helper có fallback về
+  `errors.validation`). Hệ quả bắt buộc: mọi component nhập liệu nhận `error`+`helperText`+**`id`**
+  (thiếu `id`, MUI không nối `aria-describedby` — `TextField.js:137` — screen reader không đọc được
+  lỗi); field phi-input (nhóm chip / toggle / dropzone) bọc trong **`ModernField`**; **không disable
+  nút submit** để "chặn" lỗi (disable giấu mất ô nào sai) — submit rồi hiện lỗi + focus/`scrollIntoView`
+  tới ô sai đầu tiên; validate lần đầu khi submit, sau đó re-validate khi gõ với ô đã đỏ. Client
+  **không được** vứt body lỗi (`if (!res.ok) throw new Error("save failed")` là đúng cái bug này).
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.

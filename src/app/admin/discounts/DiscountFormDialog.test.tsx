@@ -96,22 +96,29 @@ describe("DiscountFormDialog", () => {
     expect(screen.getByLabelText(/code \(typed by the buyer/i)).toBeInTheDocument();
   });
 
-  it("hides the code field and disables save until required fields are set for AUTO kind", async () => {
+  it("keeps Save enabled for AUTO and paints required-field errors on submit", async () => {
     const u = userEvent.setup();
     renderDialog();
     await u.click(screen.getByLabelText("Mechanism"));
     await u.click(await screen.findByRole("option", { name: "Auto campaign" }));
     expect(screen.queryByLabelText(/code \(typed by the buyer/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
+    await u.click(save);
+    expect(await screen.findByText("This field is required.")).toBeInTheDocument();
   });
 
-  it("disables the Save button when the code is too short", async () => {
+  it("paints a code-field error on submit when the code is too short (Save stays enabled)", async () => {
     const u = userEvent.setup();
     renderDialog();
     await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "AB");
     await u.type(screen.getByLabelText(/internal name/i), "Test");
     await u.type(screen.getByLabelText(/^value$/i), "10");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
+    await u.click(save);
+    expect(await screen.findByText(/Discount code needs 4–32 characters/i)).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("creates a new CODE discount via POST", async () => {
@@ -143,7 +150,7 @@ describe("DiscountFormDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("rejects a percent value over 99", async () => {
+  it("paints a value-field error when percent is over 99 (Save stays enabled)", async () => {
     const u = userEvent.setup();
     renderDialog();
     await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "welcome10");
@@ -151,7 +158,13 @@ describe("DiscountFormDialog", () => {
     const valueField = screen.getByLabelText(/^value$/i);
     await u.clear(valueField);
     await u.type(valueField, "150");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
+    await u.click(save);
+    expect(
+      await screen.findByText(/Percent discount must be between 1 and 99/i),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("switches to FIXED type and hides the max-discount field", async () => {
@@ -190,15 +203,36 @@ describe("DiscountFormDialog", () => {
     });
   });
 
-  it("shows an error snackbar when save fails", async () => {
+  it("shows a system toast on unparseable error body (tier 3), not a field toast for validation", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ success: false }),
+      status: 500,
+      json: async () => {
+        throw new Error("not json");
+      },
     });
     const u = userEvent.setup();
     renderDialog({ initial: discount() });
     await u.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Save failed")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("paints a field error from the server without a toast (tier 1)", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        success: false,
+        error: "errors.field.unique",
+        field: "code",
+      }),
+    });
+    const u = userEvent.setup();
+    renderDialog({ initial: discount() });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/This value is already in use/i)).toBeInTheDocument();
+    expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 
   it("pre-fills every optional field (and hides the code field) when editing an AUTO campaign", () => {
@@ -340,6 +374,26 @@ describe("DiscountFormDialog", () => {
     expect(body.maxDiscountAmount).toBe(50000);
   });
 
+  // Bug: helper text says "leave empty if not applicable", but typing 0 was sent as
+  // number 0 and rejected by minOrderAmount.min(1). 0 and blank mean the same
+  // intent — no minimum — so the client must send null (owner: option b).
+  it("sends minOrderAmount null when the admin types 0 (same intent as leave blank)", async () => {
+    const u = userEvent.setup();
+    renderDialog({ initial: discount() });
+    fireEvent.change(screen.getByLabelText(/minimum order/i), { target: { value: "0" } });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/discounts/d1",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse(call[1].body);
+    expect(body.minOrderAmount).toBeNull();
+  });
+
   it("clears startsAt/endsAt back to null when the date picker reports an empty value", () => {
     renderDialog({
       initial: discount({
@@ -353,7 +407,7 @@ describe("DiscountFormDialog", () => {
     expect(screen.getByLabelText("Ends")).toHaveValue("");
   });
 
-  it("disables Save for a non-integer value", async () => {
+  it("paints a value-field error for a non-integer value on submit (Save stays enabled)", async () => {
     const u = userEvent.setup();
     renderDialog();
     await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "welcome10");
@@ -361,6 +415,12 @@ describe("DiscountFormDialog", () => {
     const valueField = screen.getByLabelText(/^value$/i);
     await u.clear(valueField);
     await u.type(valueField, "10.5");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
+    await u.click(save);
+    expect(
+      await screen.findByText(/Discount value must be a whole number of 1 or more/i),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

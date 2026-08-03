@@ -1364,7 +1364,7 @@ const discountBase = z.object({
   type: z.enum(["PERCENT", "FIXED"]),
   value: z.number().int().min(1),
   maxDiscountAmount: z.number().int().min(1).nullable().optional(),
-  minOrderAmount: z.number().int().min(1).nullable().optional(),
+  minOrderAmount: z.number().int().min(1, "errors.field.minOrderMin").nullable().optional(),
   planKeys: z.array(z.string().trim().min(1)).optional(),
   intervals: z.array(z.enum(BILLING_INTERVALS)).optional(),
   startsAt: z.coerce.date().nullable().optional(),

@@ -1,0 +1,248 @@
+# Thiết kế: Báo lỗi form 3 tầng (field / form / hệ thống)
+
+> Ngày: 2026-08-03 · Trạng thái: **đã chốt thiết kế, CHƯA implement**
+> Quyết định của owner trong phiên 2026-08-03 (4 lựa chọn, xem §9).
+
+## 1. Vấn đề — có chứng cứ, không suy đoán
+
+Owner tạo mã giảm giá ở `/admin/discounts`, nhập **"Giá trị đơn tối thiểu = 0"**, nhận đúng
+một dòng toast **"Lưu thất bại"**. Không biết ô nào sai, không biết sai gì.
+
+Truy nguyên đầy đủ:
+
+1. `minOrderAmount: z.number().int().min(1)` — `src/lib/validation.ts:1367` — **từ chối số 0**.
+2. Client gửi `0` chứ không gửi `null`: `num = (s) => (s.trim() === "" ? null : Number(s))` —
+   `src/app/admin/discounts/DiscountFormDialog.tsx:116`, dùng ở dòng `127`. `"0".trim() !== ""`
+   nên `0` đi thẳng lên server.
+3. Helper text ngay dưới ô ghi *"Để trống nếu không giới hạn"* (`optionalVnd`) — người dùng nhập
+   `0` là suy luận hợp lý. **Đây là bug thật, không chỉ là bug hiển thị.**
+4. Server **đã trả về đủ thông tin field**: `handleApiError` → `jsonError(400, "Validation failed",
+   z.treeifyError(error))` — `src/lib/api-helpers.ts:75-77`.
+5. Client **vứt sạch body**: `if (!res.ok) throw new Error("save failed")` —
+   `DiscountFormDialog.tsx:142` → `catch { snackbar.error(...) }`.
+
+Tức là: **thông tin lỗi đã có sẵn trên đường dây, client tự vứt đi.**
+
+### Hiện trạng toàn repo (quét 2026-08-03)
+
+| Mức | Số lượng | Ví dụ |
+|---|---|---|
+| (a) Vứt sạch body → toast chung | 2 form | `DiscountFormDialog.tsx:142`, `PlanFormDialog.tsx` |
+| (b) Đọc `json.error` → toast | đa số | `GrantSeatsDialog.tsx:61`, `RevocationQueue.tsx:48`, `MediaManager.tsx:192` |
+| (c) Map lỗi server vào field | **1 chỗ duy nhất** | `ProfileSection.applyServerFieldErrors` — `src/components/Auth/ProfileSection.tsx:175-186` |
+
+Tổng: **33 chỗ `if (!res.ok)` trong 22 file client**.
+
+Lỗi client-side sẵn có (`QuizEditor` `errors[...]`, `LessonEditor` `examValidationErrors`) là
+validate **trước khi submit**, state `Record<string,string>` viết tay từng form — không liên quan
+tới lỗi server.
+
+## 2. Mô hình 3 tầng — nguyên tắc trung tâm
+
+Gốc rễ không phải "thiếu viền đỏ" mà là **mọi loại lỗi đều đổ vào một cái toast**. Tách 3 tầng,
+mỗi tầng **một chỗ hiển thị cố định, không đổi**:
+
+| Tầng | Bản chất | Ví dụ | Hiển thị |
+|---|---|---|---|
+| **1 — Field** | Lỗi thuộc về **đúng một ô** | `minOrderAmount ≥ 1`; `code` sai định dạng; **mã trùng (P2002)** | Viền đỏ + helper text **ngay dưới ô đó** |
+| **2 — Form** | Quy tắc **nhiều ô** hoặc nghiệp vụ không thuộc ô nào | `endsAt` phải sau `startsAt`; `DISCOUNT_IN_USE`; vượt trần ghế; `FEATURE_LOCKED` | Banner `ModernAlert severity="error"` **đầu form**, ở lại đến khi sửa |
+| **3 — Hệ thống** | **Không phải lỗi người dùng** | 500, mất mạng, timeout, JSON hỏng | `ModernSnackbar` (toast) |
+
+Toast "Lưu thất bại" đang dùng **tầng 3 để báo lỗi tầng 1** — sai tầng, nên mất sạch thông tin.
+
+**Hệ quả quan trọng:** lỗi nghiệp vụ **không phải một tầng riêng**. Nó chỉ là "có field" hay
+"không có field". Vì vậy wire format cần đúng một trường `field` để **định tuyến** — đó là điều
+kiện cần để mô hình chạy được (§3).
+
+## 3. Hợp đồng wire — một hình dạng duy nhất cho mọi lỗi
+
+Sửa tại **một chỗ**: `handleApiError` (`src/lib/api-helpers.ts`).
+
+```ts
+{
+  success: false,
+  error: string,                      // key i18n ổn định, KHÔNG phải câu tiếng Anh
+  field?: string,                     // có ⇒ tầng 1; không ⇒ tầng 2
+  fields?: Record<string, string>,    // nhiều field cùng sai: path → key i18n
+  code?: string,                      // giữ nguyên: FEATURE_LOCKED
+  details?: unknown,                  // giữ tạm cho ProfileSection, xoá ở pha cuối
+}
+```
+
+### 3.1 `DomainError` — thêm `field` (additive, không phá cái cũ)
+
+`DomainError` **đã sẵn** mang `code` ổn định mà client map sang tiếng Việt
+(`src/lib/domain-error.ts:12-19`; 62 chỗ `throw new DomainError(...)`). Cơ chế "server trả key"
+đã tồn tại — chỉ thiếu `field`:
+
+```ts
+constructor(code: string, status = 400, field?: string)
+```
+
+Tham số thứ 3 optional ⇒ **62 chỗ throw hiện tại không phải sửa**. Chỉ bổ sung `field` cho những
+code thực sự thuộc về một ô (ví dụ `DISCOUNT_CODE_TAKEN` → `"code"`).
+
+### 3.2 ZodError → `fields`
+
+Thay vì bắt client tự lội `details.properties`, `handleApiError` phẳng hoá tại nguồn:
+
+- `issue.path` join bằng `.` → khoá field. Mảng/lồng nhau: `["options", 0, "text"]` →
+  `"options.0.text"`. Client dùng đúng chuỗi đó với `fieldProps("options.0.text")`.
+- `issue.message` **là key i18n** (§4), không phải câu tiếng Anh.
+- Một field sai nhiều rule ⇒ lấy issue **đầu tiên** (đừng chồng nhiều dòng đỏ dưới một ô).
+
+### 3.3 Prisma `P2002` → tầng 1
+
+`error.meta.target` cho biết cột đụng unique. Map cột → tên field của form
+(`api-helpers.ts:83-86` hiện chỉ nhét vào câu chữ tiếng Anh). Mã giảm giá trùng phải **tô đỏ ô
+"Mã giảm giá"**, không phải toast.
+
+### 3.4 Còn lại
+
+`AuthError` (401/403), `RateLimitError` (429), 500 → **tầng 3 hoặc tầng 2**, không bao giờ tầng 1.
+
+## 4. i18n — server trả key, client resolve
+
+Message zod hiện là tiếng Anh cứng ("Too small: expected number to be >=1") — **không được show
+thẳng cho người dùng**. `ProfileSection` né bằng cách tự dịch lại từ rule client
+(`ProfileSection.tsx:169-186`), cách này nhân đôi rule và sẽ lệch khi schema đổi.
+
+**Quy ước:** message trong `validation.ts` là **key**, không phải câu.
+
+```ts
+minOrderAmount: z.number().int().min(1, "errors.field.minOrderMin").nullable().optional(),
+```
+
+Namespace: `errors.field.*` trong `src/i18n/messages/{vi,en}.ts` — **bắt buộc cả hai ngôn ngữ**
+(quy tắc i18n sẵn có của repo).
+
+**Bẫy đã xác minh:** `translate()` trả về **chính cái key** khi thiếu message, kèm `console.warn`
+(`src/i18n/index.ts:42-44`). Gọi `t(key)` thẳng ⇒ người dùng thấy chuỗi thô `errors.field.minOrderMin`.
+Vì vậy **phải** qua helper có fallback:
+
+```ts
+// key không resolve được ⇒ lùi về errors.validation, không phơi key ra UI
+resolveFieldError(t, key) => t(key) === key ? t("errors.validation") : t(key)
+```
+
+### Cách viết message
+
+Nói **cách sửa**, không chỉ nói sai:
+
+- ✗ "Dữ liệu không hợp lệ."
+- ✓ "Giá trị đơn tối thiểu phải từ 1 trở lên, hoặc để trống nếu không giới hạn."
+
+## 5. Hợp đồng client — một đường đi duy nhất
+
+Tính nhất quán **không đến từ rule dài**, mà từ chỗ **cách đúng là cách dễ nhất**.
+
+### 5.1 `useFormErrors()` — hook dùng chung
+
+Mọi form gọi cùng một hook; không ai còn viết tay `if (!res.ok) throw`.
+
+```ts
+const { fieldProps, formError, submit, clearField } = useFormErrors();
+// ...
+<ModernTextField {...fieldProps("minOrderAmount")} label={...} />
+{formError && <ModernAlert severity="error">{formError}</ModernAlert>}
+```
+
+`fieldProps(name)` trả về `{ id, error, helperText }` — xem §6 vì sao **bắt buộc có `id`**.
+Hook phải giữ được `helperText` gốc của ô (hint) khi không có lỗi, và **thay** bằng message lỗi
+khi có.
+
+### 5.2 `apiFetch` — chokepoint sẵn có
+
+`src/lib/api-fetch.ts` đã là điểm chặn cho `FEATURE_LOCKED`. Mở rộng để parse hợp đồng §3 một
+lần, thay vì 22 file mỗi file parse một kiểu.
+
+## 6. Hợp đồng render — mọi component nhập liệu
+
+**Bắt buộc** nhận `error` + `helperText` + `id`.
+
+| Component | Tình trạng |
+|---|---|
+| `ModernTextField` | ✅ pass-through MUI `TextField` (index.tsx:127) |
+| `ModernDateTimePicker` | ✅ có `error`/`helperText` riêng (index.tsx:63-64, 774, 827) |
+| `ModernToggle`, nhóm `ModernChip`, `ModernDropzone` | ❌ **không có chỗ đặt lỗi** |
+
+Nhóm chip "Áp dụng cho gói" / "Áp dụng cho chu kỳ" hiện là `Typography caption` + `Stack` viết
+tay (`DiscountFormDialog.tsx:252-285`) — `planKeys`/`intervals` vẫn có thể fail server mà **không
+có chỗ nào hiển thị**.
+
+### `ModernField` — wrapper mới (owner đã duyệt)
+
+Một component bọc chung: `label` + `children` + `helperText`/`error` + dấu `*` bắt buộc. Dùng cho
+mọi field phi-input. **Không** sửa `ModernToggle`/`ModernChip`/`ModernDropzone` — chúng vẫn là
+control thuần, `ModernField` lo phần khung + lỗi. Việc này cũng xoá được đoạn
+`Typography caption + Stack` lặp lại ở nhiều form.
+
+### Bẫy a11y đã xác minh trong `node_modules`
+
+MUI chỉ nối `aria-describedby` tới helper text **khi có `id`**:
+
+```js
+// node_modules/@mui/material/TextField/TextField.js:137
+const helperTextId = helperText && id ? `${id}-helper-text` : undefined;
+```
+
+Form hiện **không truyền `id`** ⇒ trình đọc màn hình biết ô "invalid" (`aria-invalid` MUI tự set,
+`InputBase.js:522`) nhưng **không đọc được lỗi là gì**. Vì vậy `fieldProps()` **luôn** trả `id`.
+
+## 7. Quy tắc hành vi
+
+1. **KHÔNG disable nút Lưu.** `canSave` (`DiscountFormDialog.tsx:154-159`) làm nút xám mà không
+   nói vì sao — người dùng ngồi đoán. Nút luôn bấm được; bấm xong hiện lỗi tại field.
+2. **"Reward early, punish late".** Lần đầu chỉ validate **khi submit**. Sau khi một ô đã đỏ thì
+   validate lại **khi gõ** để nó xanh ngay — không bắt submit lại mới biết đã đúng.
+3. **Focus + `scrollIntoView` tới ô sai đầu tiên.** Dialog cuộn được ⇒ ô đỏ rất dễ nằm ngoài màn
+   hình. Repo **chưa có tiền lệ nào** (grep `scrollIntoView` = 0 kết quả) — phải làm mới.
+4. **Không chỉ dùng màu** (WCAG 1.4.1): viền đỏ **kèm chữ**, không bao giờ chỉ viền đỏ.
+5. **Xoá lỗi đúng phạm vi**: lưu thành công ⇒ xoá hết; sửa một ô ⇒ chỉ xoá lỗi ô đó, giữ lỗi ô khác.
+6. **Lỗi tầng 1 KHÔNG kèm toast.** Đỏ ở field là đủ; thêm toast là nhiễu (`ProfileSection.tsx:234-235`
+   đã làm đúng — có comment "no toast needed").
+
+## 8. Kế hoạch retrofit — 22 file / 33 chỗ
+
+Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứng được và test được:
+
+- **Pha 0 — Hạ tầng.** `DomainError.field`; `handleApiError` xuất `field`/`fields`; `apiFetch`
+  parse; `useFormErrors`; `ModernField`; `resolveFieldError` + namespace `errors.field.*` (vi+en).
+  Chưa đụng form nào.
+- **Pha 1 — Hai form tệ nhất + bug thật.** `DiscountFormDialog`, `PlanFormDialog` (2 chỗ vứt sạch
+  body). Kèm **fix `minOrderAmount` không nhận 0** — quyết định cần owner chốt: nới schema cho
+  phép `0`, hay client quy `0 → null`. Pha này là **mẫu tham chiếu** cho các pha sau.
+- **Pha 2 — Form admin còn lại.** `GrantSeatsDialog`, `BroadcastForm`, `RevocationQueue`,
+  `UserActionsPanel`, `CourseProgressPanel`, `orders`, `audits`.
+- **Pha 3 — Teach.** `CertificateSettings`, `CourseBackupSettings`, `ProctorSettings`,
+  `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`.
+- **Pha 4 — Learner.** `CourseNotes`, `MyNotesList`, `ClassInvitesPanel`, `ClassInviteBanner`,
+  `AssignmentSubmit`, `LessonActions`, `NotificationPreferencesSection`.
+- **Pha 5 — Dọn.** `ProfileSection` chuyển sang `useFormErrors` (bỏ `applyServerFieldErrors` viết
+  tay); xoá `details` khỏi wire format khi hết chỗ đọc.
+
+## 9. Quyết định của owner (2026-08-03)
+
+1. **Nguồn message** — server trả **i18n key**, client resolve. (Không dùng cách client tự dịch
+   theo field như `ProfileSection`.)
+2. **Field phi-input** — thêm **`ModernField` wrapper mới**, không nhồi prop vào từng component.
+3. **Wire format** — làm **đủ 3 tầng**: `DomainError` mang `field`, P2002 map sang field.
+4. **Phạm vi** — **retrofit toàn bộ** 22 file / 33 chỗ.
+
+## 10. Rủi ro & điểm phải soi khi implement
+
+- **`fields` với path lồng nhau.** `QuizEditor` có field kiểu `options.0.text`. Hook phải chịu
+  được path có số, và form phải map được path đó về đúng ô đang render trong vòng lặp.
+- **Đổi message zod thành key = đổi test.** Test nào đang assert câu tiếng Anh của zod sẽ đỏ.
+  Đây là **đỏ mong đợi**, không được "sửa cho xanh" bằng cách hạ assertion.
+- **Trùng key ↔ lệch ngôn ngữ.** Thêm `errors.field.*` mà quên `en.ts` ⇒ người dùng EN thấy chuỗi
+  thô (vì `translate` trả key, §4). Cần test chốt hai file message có cùng tập khoá.
+- **`P2002` không phải lúc nào cũng thuộc về form.** `meta.target` có thể là cột người dùng không
+  nhìn thấy ⇒ phải có nhánh fallback về tầng 2, đừng tô đỏ bừa một ô.
+- **Đủ 4 vai (D-213).** Mỗi form retrofit phải test student / teacher-owner / co-teacher ACCEPTED
+  / admin ở những chỗ hành vi rẽ theo vai — đặc biệt `FEATURE_LOCKED` (tầng 2) vs lỗi validate
+  (tầng 1), và gate resolve trên tier của **owner** chứ không phải actor.
+- **Bug fix phải có test đỏ trước** (quy tắc repo): bug `minOrderAmount = 0` cần một test tái hiện
+  viết TRƯỚC khi sửa.
+- **Không disable nút Lưu** sẽ làm một số test hiện có đỏ (test đang assert nút disabled). Đó là
+  thay đổi hành vi **có chủ đích**, phải cập nhật test chứ không giữ hành vi cũ.

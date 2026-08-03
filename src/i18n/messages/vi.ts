@@ -59,6 +59,17 @@ export const vi = {
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
     validation: "Dữ liệu không hợp lệ.",
+    /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
+    field: {
+      unique: "Giá trị này đã được dùng. Hãy chọn giá trị khác.",
+      required: "Ô này là bắt buộc.",
+      minOrderMin: "Giá trị đơn tối thiểu phải từ 1 trở lên, hoặc để trống nếu không giới hạn.",
+      discountCodeMin: "Mã giảm giá cần 4–32 ký tự (chữ, số, _ hoặc -).",
+      discountValueMin: "Giá trị giảm phải là số nguyên từ 1 trở lên.",
+      discountValuePercent: "Giảm theo phần trăm phải từ 1 đến 99.",
+      planKeyRequired: "Nhập khoá gói (ví dụ: premium).",
+      planNameRequired: "Nhập tên gói.",
+    },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",
       notLower: "Gói mục tiêu phải ở bậc thấp hơn gói hiện tại.",
