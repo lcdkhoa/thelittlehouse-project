@@ -32,6 +32,7 @@ import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { tokens } from "@/styles/color";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type SubmissionType = "TEXT" | "FILE";
 interface Criterion {
@@ -200,7 +201,7 @@ export default function AssignmentConfigPanel({
       setInitial(JSON.stringify(saved));
       snackbar.success(t("teach.assignment.saved"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.assignment.saveError"));
+      setError(serverErrorMessage(t, e, t("teach.assignment.saveError")));
     } finally {
       setBusy(false);
     }

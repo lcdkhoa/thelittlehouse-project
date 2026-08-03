@@ -50,10 +50,15 @@ describe("useFormErrors", () => {
 
   it("applies a single field error without setting formError (tier 1, no toast)", () => {
     const onSystemError = vi.fn();
+    // The input a real form would have rendered — the error has somewhere to land,
+    // so the banner must stay off (D-318 G3: located by DOM id, not a registry).
+    const codeInput = document.createElement("input");
+    codeInput.id = "field-code";
+    document.body.append(codeInput);
+
     const { result } = renderHook(() => useFormErrors({ t, onSystemError }));
 
     act(() => {
-      result.current.fieldProps("code");
       result.current.applyError({
         success: false,
         error: "errors.field.unique",
@@ -66,12 +71,17 @@ describe("useFormErrors", () => {
     expect(onSystemError).not.toHaveBeenCalled();
   });
 
-  it("shows a form banner when tier-1 field names match no registered input (never silent)", () => {
+  it("shows a form banner when no errored field is on the page (never silent)", () => {
+    // The form rendered `planKeys`, but zod reports the array index `planKeys.0`,
+    // which matches no input. Painting nothing AND showing nothing would leave
+    // the user staring at an unchanged form after pressing Save.
+    const group = document.createElement("div");
+    group.id = "field-planKeys";
+    document.body.append(group);
+
     const { result } = renderHook(() => useFormErrors({ t }));
-    // Form only registered "planKeys"; server path is planKeys.0 (zod array index).
 
     act(() => {
-      result.current.fieldProps("planKeys");
       result.current.applyError({
         success: false,
         error: "errors.validation",
@@ -84,11 +94,14 @@ describe("useFormErrors", () => {
     expect(result.current.formError).not.toBe("errors.validation");
   });
 
-  it("keeps matched field reds and shows a banner when some names are unregistered", () => {
+  it("keeps matched field reds and still shows a banner when some names are unlocatable", () => {
+    const codeInput = document.createElement("input");
+    codeInput.id = "field-code";
+    document.body.append(codeInput);
+
     const { result } = renderHook(() => useFormErrors({ t }));
 
     act(() => {
-      result.current.fieldProps("code");
       result.current.applyError({
         success: false,
         error: "errors.validation",
@@ -101,6 +114,30 @@ describe("useFormErrors", () => {
 
     expect(result.current.fieldProps("code").error).toBe(true);
     expect(result.current.formError).toBeTruthy();
+  });
+
+  /**
+   * D-318 G2/G3: a field can be rendered yet unlocatable when its control never
+   * received the `id` (ModernDateTimePicker before G2). "Has a field name" is not
+   * proof the error is visible — only a DOM hit is.
+   */
+  it("raises the banner when the errored control is rendered but carries no id", () => {
+    // Rendered date field, but the control put no id on any node.
+    const noIdControl = document.createElement("div");
+    document.body.append(noIdControl);
+
+    const { result } = renderHook(() => useFormErrors({ t }));
+
+    act(() => {
+      result.current.applyError({
+        success: false,
+        error: "errors.field.endsAtAfterStarts",
+        field: "endsAt",
+      });
+    });
+
+    expect(result.current.formError).toBeTruthy();
+    expect(result.current.formError).not.toBe("errors.field.endsAtAfterStarts");
   });
 
   it("sets formError for tier-2 bodies and does not paint a field", () => {

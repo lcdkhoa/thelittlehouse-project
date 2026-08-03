@@ -13,7 +13,7 @@ import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { apiFetch } from "@/lib/api-fetch";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import QuizQuestionItem, {
   initialChartParts,
   normalizeGroupChildren,
@@ -480,11 +480,7 @@ export default function VideoLessonPlayer({
       } else {
         // Temporary until quiz flows are retrofitted to useFormErrors (Phase 2+).
         // handleApiError now returns i18n keys — never show the raw key.
-        setDialogError(
-          typeof json.error === "string"
-            ? resolveFieldError(t, json.error)
-            : t("courses.quiz.submitError"),
-        );
+        setDialogError(serverErrorText(t, json.error, t("courses.quiz.submitError")));
         return false;
       }
     } catch (e) {
@@ -937,11 +933,7 @@ export default function VideoLessonPlayer({
         if (!res.ok || !json.success) {
           // Temporary until quiz flows are retrofitted to useFormErrors (Phase 2+).
           // handleApiError now returns i18n keys — never show the raw key.
-          setDialogError(
-            typeof json.error === "string"
-              ? resolveFieldError(t, json.error)
-              : t("courses.quiz.submitError"),
-          );
+          setDialogError(serverErrorText(t, json.error, t("courses.quiz.submitError")));
           return;
         }
         if (!json.data.correct) {

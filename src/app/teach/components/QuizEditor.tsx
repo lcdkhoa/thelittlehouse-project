@@ -75,6 +75,7 @@ import { type MatchStyle } from "@/lib/matching-question";
 import { duplicateItemTexts, splitOrderingLines, type OrderingData } from "@/lib/ordering-question";
 import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { TRANSCRIPT_MAX_LEN, type TranscriptReveal } from "@/lib/audio-transcript";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, { emptyChartData } from "./ChartQuestionFields";
 // The draft model + serializers (extracted D-281) and the ONE per-type behaviour
@@ -2668,7 +2669,7 @@ function QuizEditor({
           });
         }
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : t("teach.quiz.loadErrorShort"));
+        if (active) setError(serverErrorMessage(t, e, t("teach.quiz.loadErrorShort")));
       } finally {
         if (active) setLoading(false);
       }
@@ -2945,7 +2946,7 @@ function QuizEditor({
         setWarnings(json.data.warnings ?? []);
         snackbar.success(t("teach.quiz.import.success", { count: imported.length }));
       } catch (e) {
-        setError(e instanceof Error ? e.message : t("teach.quiz.import.error"));
+        setError(serverErrorMessage(t, e, t("teach.quiz.import.error")));
       } finally {
         setImporting(false);
       }
@@ -2982,7 +2983,7 @@ function QuizEditor({
       setJsonDraft(json.data.questions as WireQuestion[]);
       setJsonReport(json.data as JsonImportReportView);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+      setError(serverErrorMessage(t, e, t("teach.quiz.importJson.error")));
     } finally {
       setImporting(false);
     }
@@ -3195,7 +3196,7 @@ function QuizEditor({
         router.refresh();
         return;
       }
-      setError(e instanceof Error ? e.message : t("teach.quiz.saveErrorShort"));
+      setError(serverErrorMessage(t, e, t("teach.quiz.saveErrorShort")));
     } finally {
       if (!silent) setSaving(false);
     }

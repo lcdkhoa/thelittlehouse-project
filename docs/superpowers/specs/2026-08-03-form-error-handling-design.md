@@ -229,6 +229,51 @@ Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứn
 3. **Wire format** — làm **đủ 3 tầng**: `DomainError` mang `field`, P2002 map sang field.
 4. **Phạm vi** — **retrofit toàn bộ** 22 file / 33 chỗ.
 
+## 9b. Bất biến đã siết sau review Pha 1 (D-318 / D-319)
+
+> **KHÔNG BAO GIỜ có lỗi API mà UI không hiển thị gì.**
+
+Vòng review đầu phát hiện hai cách lỗi vẫn "tàng hình" dù đã có mô hình 3 tầng:
+
+1. **Tier-1 với `field` không khớp ô nào** (ví dụ zod trả path mảng `planKeys.0` trong khi form chỉ
+   đăng ký `planKeys`) ⇒ không ô nào tô đỏ, banner lại bị xoá ⇒ màn hình đứng im.
+2. **Ô có render nhưng không định vị được** vì control không nhận `id` ⇒ tô đỏ được nhưng **không
+   focus/scroll và không có `aria-describedby`**.
+
+**Cách thi hành (`useFormErrors.applyParsed`):** đối chiếu tên lỗi với **DOM thật**
+(`document.getElementById`), không phải một registry ghi trong lúc render. `located.length !==
+names.length` ⇒ **bật banner tier 2** bên cạnh phần đã tô đỏ.
+
+Vì sao **không** dùng registry ghi khi render: ghi `ref` trong giai đoạn render vi phạm quy tắc
+render thuần của React (render bị huỷ/khởi động lại sẽ để lại state lệch pha), và sẽ **tự rỗng** nếu
+một form nào đó bọc vùng field trong `React.memo`. Tra DOM luôn phản ánh commit gần nhất, và đó
+đúng là thứ người dùng đang nhìn.
+
+**Hệ quả bắt buộc:** control nào tham gia mô hình lỗi thì **phải nhận `id`**.
+`ModernDateTimePicker` được bổ sung `id` (+ `aria-invalid`, `aria-describedby`) vì
+`errors.field.endsAtAfterStarts` nhắm thẳng vào nó và **không có client check chặn trước**.
+
+### `handleApiError` trả về HAI loại chuỗi — đừng xử như một
+
+Đây là chỗ dễ sai nhất, và đã sai hai lần trong epic này:
+
+| Loại | Nguồn | Được lên màn hình? |
+|---|---|---|
+| **Token máy** — key i18n (`errors.validation`), code `DomainError` (`DISCOUNT_IN_USE`) | ZodError, P2002, `DomainError` | **KHÔNG** — phải dịch, hoặc lùi fallback |
+| **Prose cho người dùng** | `AuthError`, `RateLimitError`, `FeatureError`, Better Auth `APIError` đều truyền thẳng `error.message` | **CÓ** — thay bằng fallback là **mất thông tin** ("Too many attempts, try again in 60s" → "Không lưu được") |
+
+**Stopgap cho surface chưa retrofit** — `serverErrorText(t, raw, fallback)` và
+`serverErrorMessage(t, err, fallback)` trong `src/lib/resolve-field-error.ts`:
+
+1. nhận dạng theo **hình dạng** trước (`^[a-z]\w*(\.\w+)+$` = key, `^[A-Z][A-Z0-9_]*$` = code);
+2. không khớp hình dạng ⇒ **prose, giữ nguyên**;
+3. khớp và `t()` dịch được ⇒ dùng bản dịch;
+4. khớp nhưng không dịch được ⇒ **fallback theo ngữ cảnh của caller** ("Không lưu được bài học"),
+   chứ không phải "Dữ liệu không hợp lệ" chung chung.
+
+Kiểm hình dạng **trước** khi gọi `t()` cũng tránh `translate()` spam cảnh báo missing-message cho
+mọi câu prose. Đây là hàng rào cho tới khi từng form được retrofit ở Pha 2–5 — **không phải** đích đến.
+
 ## 10. Rủi ro & điểm phải soi khi implement
 
 - **`fields` với path lồng nhau.** `QuizEditor` có field kiểu `options.0.text`. Hook phải chịu

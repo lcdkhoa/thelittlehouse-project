@@ -15,6 +15,7 @@ import { tokens } from "@/styles/color";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 interface CourseCard {
   id: string;
@@ -61,7 +62,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
       setConfirm(false);
       router.refresh();
     } catch (e) {
-      snackbar.error(e instanceof Error ? e.message : t("teach.common.genericError"));
+      snackbar.error(serverErrorMessage(t, e, t("teach.common.genericError")));
     } finally {
       setBusy(false);
     }

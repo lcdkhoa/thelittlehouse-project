@@ -15,6 +15,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 import { formatDate } from "@/utils/format";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import GrantSeatsDialog from "../GrantSeatsDialog";
 
 type Role = "admin" | "teacher" | "student";
@@ -90,7 +91,7 @@ export default function UserActionsPanel({
       if (successMsg) snackbar.success(successMsg);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      setError(serverErrorMessage(t, e, t("admin.requestFailed")));
     } finally {
       setBusy(false);
     }
@@ -166,7 +167,7 @@ export default function UserActionsPanel({
       router.push("/courses");
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      setError(serverErrorMessage(t, e, t("admin.requestFailed")));
       setBusy(false);
     }
   };

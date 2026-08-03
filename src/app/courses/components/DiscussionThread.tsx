@@ -22,6 +22,7 @@ import ModernEmptyState from "@/components/ModernEmptyState";
 import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 interface Message {
   id: string;
@@ -73,7 +74,7 @@ const Composer = memo(function Composer({
         throw new Error(json.error ?? t("courses.discussion.imageUploadError"));
       setImageUrl(json.data.url);
     } catch (err) {
-      snackbar.error(err instanceof Error ? err.message : t("courses.discussion.imageUploadError"));
+      snackbar.error(serverErrorMessage(t, err, t("courses.discussion.imageUploadError")));
     } finally {
       setUploading(false);
     }
@@ -318,7 +319,7 @@ export default function DiscussionThread({
         throw new Error(json.error ?? t("courses.discussion.loadError"));
       setMessages(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.discussion.loadErrorShort"));
+      setError(serverErrorMessage(t, e, t("courses.discussion.loadErrorShort")));
     } finally {
       setLoading(false);
     }
@@ -371,7 +372,7 @@ export default function DiscussionThread({
         snackbar.success(t("courses.discussion.posted"));
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : t("courses.discussion.postErrorShort"));
+        setError(serverErrorMessage(t, e, t("courses.discussion.postErrorShort")));
         return false;
       } finally {
         setBusy(false);

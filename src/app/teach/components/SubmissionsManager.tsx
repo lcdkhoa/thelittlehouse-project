@@ -32,6 +32,7 @@ import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { tokens } from "@/styles/color";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 interface RubricCriterion {
   title: string;
@@ -309,7 +310,7 @@ export default function SubmissionsManager({
       setActive(null);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      setError(serverErrorMessage(t, e, t("teach.common.genericError")));
     } finally {
       setBusy(false);
     }

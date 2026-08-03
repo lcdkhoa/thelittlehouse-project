@@ -7,7 +7,7 @@ import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { serverErrorText } from "@/lib/resolve-field-error";
 
 /**
  * Change-password section on the /account page.
@@ -54,9 +54,7 @@ export default function ChangePasswordSection() {
           typeof json.error === "string" &&
           json.error.toLowerCase().includes("current")
             ? t("account.password.wrongCurrent")
-            : typeof json.error === "string"
-              ? resolveFieldError(t, json.error)
-              : t("account.password.changeFailed");
+            : serverErrorText(t, json.error, t("account.password.changeFailed"));
         snackbar.error(msg);
       }
     } catch {

@@ -28,6 +28,7 @@ import ModernTextField from "@/components/ModernTextField";
 import { ChevronIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type Status = "IN_PROGRESS" | "COMPLETED";
 
@@ -95,7 +96,7 @@ export default function CourseProgressPanel({
       setConfirm(null);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      setError(serverErrorMessage(t, e, t("admin.requestFailed")));
     } finally {
       setBusy(false);
     }

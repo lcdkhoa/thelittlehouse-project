@@ -9,7 +9,7 @@ import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { serverErrorText } from "@/lib/resolve-field-error";
 
 type Status = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: string };
 
@@ -55,10 +55,7 @@ export default function BroadcastForm() {
         // handleApiError now returns i18n keys — never show the raw key.
         setStatus({
           kind: "error",
-          message:
-            typeof json?.error === "string"
-              ? resolveFieldError(t, json.error)
-              : t("admin.notifications.error"),
+          message: serverErrorText(t, json?.error, t("admin.notifications.error")),
         });
       }
     } catch {

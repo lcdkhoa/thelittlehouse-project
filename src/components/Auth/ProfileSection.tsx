@@ -27,7 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import { radius } from "@/styles/brand.config";
 
 /**
@@ -138,11 +138,7 @@ export default function ProfileSection() {
       } else {
         // Temporary until ProfileSection is retrofitted to useFormErrors (Phase 2+).
         // handleApiError now returns i18n keys — never show the raw key.
-        snackbar.error(
-          typeof json.error === "string"
-            ? resolveFieldError(t, json.error)
-            : t("account.profile.saveFailed"),
-        );
+        snackbar.error(serverErrorText(t, json.error, t("account.profile.saveFailed")));
       }
     } catch {
       snackbar.error(t("account.profile.saveFailed"));
@@ -243,11 +239,7 @@ export default function ProfileSection() {
       } else {
         // Temporary until ProfileSection is retrofitted to useFormErrors (Phase 2+).
         // handleApiError now returns i18n keys — never show the raw key.
-        snackbar.error(
-          typeof json.error === "string"
-            ? resolveFieldError(t, json.error)
-            : t("account.profile.saveFailed"),
-        );
+        snackbar.error(serverErrorText(t, json.error, t("account.profile.saveFailed")));
       }
     } catch {
       snackbar.error(t("account.profile.saveFailed"));

@@ -225,7 +225,9 @@ describe("<ModernDateTimePicker />", () => {
   it("range: picks start then end in order", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    renderWithProviders(<ModernDateTimePicker mode="range" value={[REF, null]} onChange={onChange} />);
+    renderWithProviders(
+      <ModernDateTimePicker mode="range" value={[REF, null]} onChange={onChange} />,
+    );
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
     // activeEnd starts at 0 → first click sets start.
     fireEvent.click(dayButton(10));
@@ -239,7 +241,11 @@ describe("<ModernDateTimePicker />", () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     renderWithProviders(
-      <ModernDateTimePicker mode="range" value={[new Date(2026, 5, 15), null]} onChange={onChange} />,
+      <ModernDateTimePicker
+        mode="range"
+        value={[new Date(2026, 5, 15), null]}
+        onChange={onChange}
+      />,
     );
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
     fireEvent.click(dayButton(20)); // sets start=20, activeEnd→1
@@ -271,7 +277,11 @@ describe("<ModernDateTimePicker />", () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     renderWithProviders(
-      <ModernDateTimePicker mode="range" value={[new Date(2026, 5, 10), null]} onChange={onChange} />,
+      <ModernDateTimePicker
+        mode="range"
+        value={[new Date(2026, 5, 10), null]}
+        onChange={onChange}
+      />,
     );
     await user.click(screen.getByRole("button", { name: /10\/06\/2026/i }));
     // Force activeEnd=1 by clicking the End field, then pick day 22 as the end.
@@ -296,7 +306,9 @@ describe("<ModernDateTimePicker />", () => {
 
   it("range with numberOfMonths=1 renders a single month", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ModernDateTimePicker mode="range" value={[REF, null]} numberOfMonths={1} />);
+    renderWithProviders(
+      <ModernDateTimePicker mode="range" value={[REF, null]} numberOfMonths={1} />,
+    );
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
     expect(screen.getByText("June 2026")).toBeInTheDocument();
     expect(screen.queryByText("July 2026")).toBeNull();
@@ -398,12 +410,7 @@ describe("<ModernDateTimePicker />", () => {
 
   it("renders the floating label, helper text and error state", () => {
     renderWithProviders(
-      <ModernDateTimePicker
-        mode="date"
-        label="Due date"
-        helperText="Pick when it's due"
-        error
-      />,
+      <ModernDateTimePicker mode="date" label="Due date" helperText="Pick when it's due" error />,
     );
     expect(screen.getByText("Due date")).toBeInTheDocument();
     expect(screen.getByText("Pick when it's due")).toBeInTheDocument();
@@ -421,13 +428,17 @@ describe("<ModernDateTimePicker />", () => {
     try {
       const onChange = vi.fn();
       renderWithProviders(
-        <ModernDateTimePicker mode="time" value={new Date(2026, 5, 15, 9, 0)} onChange={onChange} />,
+        <ModernDateTimePicker
+          mode="time"
+          value={new Date(2026, 5, 15, 9, 0)}
+          onChange={onChange}
+        />,
       );
       fireEvent.click(screen.getByRole("button", { name: /09:00/i }));
       // The scrollable wheel bodies have overflowY: scroll; grab them and scroll.
-      const scrollers = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-wheel-item]'),
-      ).map((it) => it.parentElement as HTMLElement);
+      const scrollers = Array.from(document.querySelectorAll<HTMLElement>("[data-wheel-item]")).map(
+        (it) => it.parentElement as HTMLElement,
+      );
       const hourScroller = scrollers[0];
       // rowH for time mode is 44; move ~3 rows to snap to a new index. Back
       // scrollTop with a writable var — the settle handler re-parks by writing it.
@@ -444,9 +455,45 @@ describe("<ModernDateTimePicker />", () => {
         vi.advanceTimersByTime(150);
       });
       // The settle either re-parks or commits — either way it ran without throwing.
-      expect(document.querySelector('[data-wheel-item]')).not.toBeNull();
+      expect(document.querySelector("[data-wheel-item]")).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /**
+   * D-318 G2: without an `id` the picker could not take part in the 3-tier
+   * form-error model — useFormErrors locates the errored field by id to focus
+   * and scroll it, and aria-describedby only wires up when an id is present.
+   * `endsAt` (errors.field.endsAtAfterStarts) is a server error that lands here.
+   */
+  it("puts the id on the focusable trigger and wires aria-describedby to the helper text", () => {
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="datetime"
+        id="field-endsAt"
+        error
+        helperText="End date must be after the start date."
+      />,
+    );
+
+    const trigger = document.getElementById("field-endsAt");
+    expect(trigger).not.toBeNull();
+    // Must be the focusable node, not a wrapper — focus() has to land on it.
+    expect(trigger).toHaveAttribute("role", "button");
+    expect(trigger).toHaveAttribute("tabindex", "0");
+    expect(trigger).toHaveAttribute("aria-invalid", "true");
+
+    const describedBy = trigger!.getAttribute("aria-describedby");
+    expect(describedBy).toBe("field-endsAt-helper-text");
+    expect(document.getElementById(describedBy!)).toHaveTextContent(
+      "End date must be after the start date.",
+    );
+  });
+
+  it("omits aria-describedby when no id is given (same rule as MUI TextField)", () => {
+    renderWithProviders(<ModernDateTimePicker mode="date" error helperText="Some hint" />);
+    const trigger = screen.getByRole("button", { name: /pick a date|some hint/i });
+    expect(trigger).not.toHaveAttribute("aria-describedby");
   });
 });

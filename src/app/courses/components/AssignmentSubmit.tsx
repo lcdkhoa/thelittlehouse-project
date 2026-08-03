@@ -30,6 +30,7 @@ import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { PublicAssignmentQuestion } from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
 
@@ -202,7 +203,7 @@ export default function AssignmentSubmit({
       }
       setFiles((f) => [...f, ...added]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.assignment.uploadError"));
+      setError(serverErrorMessage(t, e, t("courses.assignment.uploadError")));
     } finally {
       setUploading(false);
     }
@@ -228,7 +229,7 @@ export default function AssignmentSubmit({
         throw new Error(json.error ?? t("courses.assignment.submitError"));
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.assignment.submitError"));
+      setError(serverErrorMessage(t, e, t("courses.assignment.submitError")));
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Translator } from "@/i18n";
 import { classifyApiError, type ApiErrorBody, type ParsedApiError } from "@/lib/api-error";
 import { resolveFieldError } from "@/lib/resolve-field-error";
@@ -28,15 +28,19 @@ function fieldDomId(idPrefix: string, name: string): string {
 }
 
 /**
- * Focus the first errored field in **document order** (not Object.keys order).
- * Server issue order can put a later input first; jumping past an earlier red
- * field is confusing on long forms.
+ * Elements actually on the page for the given field names, in **document order**
+ * (not Object.keys order — server issue order can put a later input first, and
+ * jumping past an earlier red field is confusing on long forms).
+ *
+ * A name yields nothing when the field is not rendered (conditional field such
+ * as `code` while kind === "AUTO") or when its control never received the `id`.
+ * Both cases mean the error has nowhere visible to land, so the caller must fall
+ * back to the form banner — see the invariant in `applyParsed`.
  */
-function focusFirstError(idPrefix: string, names: string[]) {
+function locateFields(idPrefix: string, names: string[]): HTMLElement[] {
   const elements = names
     .map((n) => document.getElementById(fieldDomId(idPrefix, n)))
     .filter((el): el is HTMLElement => el instanceof HTMLElement);
-  if (elements.length === 0) return;
 
   elements.sort((a, b) => {
     const pos = a.compareDocumentPosition(b);
@@ -45,7 +49,12 @@ function focusFirstError(idPrefix: string, names: string[]) {
     return 0;
   });
 
-  const el = elements[0]!;
+  return elements;
+}
+
+function focusFirstError(elements: HTMLElement[]) {
+  const el = elements[0];
+  if (!el) return;
   if (typeof el.focus === "function") {
     el.focus();
   }
@@ -63,14 +72,6 @@ function focusFirstError(idPrefix: string, names: string[]) {
 export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormErrorsOptions) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  /**
-   * Names that called `fieldProps` during the latest render. Reset each render
-   * so conditionally skipped fields (e.g. `code` when kind === "AUTO") drop out.
-   * Prefer this over a DOM id check: some controls (ModernDateTimePicker) accept
-   * error/helperText but do not put `id` on a focusable node.
-   */
-  const registeredRef = useRef(new Set<string>());
-  registeredRef.current = new Set();
 
   const reset = useCallback(() => {
     setFieldErrors({});
@@ -92,7 +93,6 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
 
   const fieldProps = useCallback(
     (name: string, hint?: string): FieldProps => {
-      registeredRef.current.add(name);
       const key = fieldErrors[name];
       const hasError = Boolean(key);
       return {
@@ -116,19 +116,19 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
           parsed.fields ?? (parsed.field ? { [parsed.field]: parsed.error } : {});
         const names = Object.keys(next);
         setFieldErrors(next);
-        // Invariant: never leave an API error with no UI signal.
-        // Compare error names to fields that called fieldProps on the last
-        // render (conditional fields absent from that set count as unmatched).
-        const registered = registeredRef.current;
-        const matched = names.filter((n) => registered.has(n));
-        const unmatched = names.filter((n) => !registered.has(n));
-        if (matched.length === 0 || unmatched.length > 0) {
-          setFormError(resolveFieldError(t, parsed.error));
-        } else {
-          setFormError(null);
-        }
+        // INVARIANT: never leave an API error with no UI signal.
+        // "Has a field" is not enough — the field must be findable on the page.
+        // A name that is conditionally hidden, or whose control never received
+        // the `id`, would paint nothing, so anything unlocated also raises the
+        // banner. Reading the DOM here is safe: it still reflects the previous
+        // commit, and those inputs are already mounted (only their red state is
+        // pending). Deliberately NOT a render-phase registry — writing a ref
+        // during render breaks under a restarted/discarded concurrent render,
+        // and silently empties if a form ever memoizes its field subtree.
+        const located = locateFields(idPrefix, names);
+        setFormError(located.length === names.length ? null : resolveFieldError(t, parsed.error));
         // Defer focus until after this state commit so inputs reflect error UI.
-        queueMicrotask(() => focusFirstError(idPrefix, matched));
+        queueMicrotask(() => focusFirstError(located));
         return;
       }
 

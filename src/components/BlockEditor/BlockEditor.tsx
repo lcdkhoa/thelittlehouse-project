@@ -10,6 +10,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import { countWords } from "@/lib/reading-time";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
 
@@ -76,7 +77,7 @@ function BlockEditor({
         if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.loadError"));
         if (active && json.data?.content) editor.commands.setContent(json.data.content);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : t("editor.block.loadErrorGeneric"));
+        if (active) setError(serverErrorMessage(t, e, t("editor.block.loadErrorGeneric")));
       } finally {
         if (active) {
           setLoading(false);
@@ -130,7 +131,7 @@ function BlockEditor({
       setSavedAt(new Date().toLocaleTimeString());
       if (!silent) snackbar.success(t("editor.block.saveSuccess"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("editor.block.saveErrorGeneric"));
+      setError(serverErrorMessage(t, e, t("editor.block.saveErrorGeneric")));
     } finally {
       if (!silent) setSaving(false);
     }

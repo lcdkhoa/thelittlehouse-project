@@ -46,6 +46,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { formatDate } from "@/utils/format";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import ChartQuestionFields, {
   chartDraftIssues,
   emptyChartData,
@@ -183,7 +184,7 @@ export default function BankManager() {
       setPage(1);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.bank.importError"));
+      setError(serverErrorMessage(t, e, t("teach.bank.importError")));
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -210,7 +211,7 @@ export default function BankManager() {
       setJsonFile(file);
       setJsonReport(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+      setError(serverErrorMessage(t, e, t("teach.quiz.importJson.error")));
     } finally {
       setImporting(false);
     }
@@ -234,7 +235,7 @@ export default function BankManager() {
       setPage(1);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+      setError(serverErrorMessage(t, e, t("teach.quiz.importJson.error")));
     } finally {
       setImporting(false);
     }
@@ -668,7 +669,7 @@ function QuestionDialog({
       snackbar.success(t("teach.bank.saved"));
       onSaved();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t("teach.bank.saveError"));
+      setErr(serverErrorMessage(t, e, t("teach.bank.saveError")));
     } finally {
       setBusy(false);
     }

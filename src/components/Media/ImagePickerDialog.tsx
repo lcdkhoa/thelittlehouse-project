@@ -16,7 +16,7 @@ import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import MediaLibraryPicker from "./MediaLibraryPicker";
 
 export interface PickedImage {
@@ -110,11 +110,7 @@ export default function ImagePickerDialog({
       if (!res.ok || !json.success) {
         // Temporary until this dialog is retrofitted to useFormErrors (Phase 2+).
         // handleApiError now returns i18n keys — never show the raw key.
-        setError(
-          typeof json.error === "string"
-            ? resolveFieldError(t, json.error)
-            : t("editor.image.uploadError"),
-        );
+        setError(serverErrorText(t, json.error, t("editor.image.uploadError")));
         return null;
       }
       return json.data.url as string;
