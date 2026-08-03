@@ -18,9 +18,11 @@ import { parsePageSize } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import { CheckIcon, XIcon } from "@/components/icons";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
+import { apiFetch } from "@/lib/api-fetch";
 import { formatDate, formatVnd } from "@/utils/format";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 
 interface Order {
   id: string;
@@ -47,7 +49,10 @@ function AdminOrdersInner() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { formError, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
   // Filter states — free-text search stays outside the popup; the rest lives in
   // a single FilterValues map applied via ModernFilter.
@@ -94,17 +99,18 @@ function AdminOrdersInner() {
     (async () => {
       try {
         const res = await fetch(`/api/payments/orders/by-id/${paramId}`);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error("fetch failed");
         const json = await res.json();
-        if (active && json.success) setDetailOrder(json.data as Order);
+        if (!json.success) throw new Error("fetch failed");
+        if (active) setDetailOrder(json.data as Order);
       } catch {
-        // best-effort; the modal just won't open
+        if (active) snackbar.error(t("errors.generic"));
       }
     })();
     return () => {
       active = false;
     };
-  }, [paramId, orders]);
+  }, [paramId, orders, snackbar, t]);
 
   // Confirm dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -119,7 +125,6 @@ function AdminOrdersInner() {
     const controller = new AbortController();
     (async () => {
       setLoading(true);
-      setError(null);
       try {
         const params = new URLSearchParams();
         params.set("page", String(currentPage));
@@ -142,7 +147,7 @@ function AdminOrdersInner() {
         setTotal(json.data.total);
       } catch (err: unknown) {
         if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
-        setError(t("errors.generic"));
+        snackbar.error(t("errors.generic"));
       } finally {
         if (active) setLoading(false);
       }
@@ -152,7 +157,7 @@ function AdminOrdersInner() {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig chỉ cần tên/kiểu nhóm
-  }, [currentPage, pageSize, debouncedQ, filters, t]);
+  }, [currentPage, pageSize, debouncedQ, filters, snackbar, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
   // now-out-of-range page.
@@ -177,16 +182,16 @@ function AdminOrdersInner() {
   const handleConfirmAction = async () => {
     if (!selectedOrder) return;
     setActionLoading(true);
+    reset();
     try {
-      const res = await fetch(`/api/admin/orders/${selectedOrder.orderCode}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: dialogType }),
-      });
-
-      if (!res.ok) throw new Error("Failed to update status");
-      const json = await res.json();
-      if (json.success) {
+      const result = await submit(() =>
+        apiFetch(`/api/admin/orders/${selectedOrder.orderCode}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: dialogType }),
+        }),
+      );
+      if (result.ok) {
         // Update local state
         setOrders((prev) =>
           prev.map((o) =>
@@ -202,12 +207,7 @@ function AdminOrdersInner() {
         } else {
           snackbar.success(t("admin.orders.successCancel"));
         }
-      } else {
-        throw new Error(json.error || "Failed");
       }
-    } catch (err: unknown) {
-      const errMessage = err instanceof Error ? err.message : String(err);
-      snackbar.error(`${t("admin.orders.errorPrefix")}${errMessage}`);
     } finally {
       setActionLoading(false);
       setDialogOpen(false);
@@ -315,9 +315,9 @@ function AdminOrdersInner() {
     <PageContainer tier="wide">
       <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
 
-      {error && (
+      {formError && (
         <ModernAlert severity="error" sx={{ mb: 3 }}>
-          {error}
+          {formError}
         </ModernAlert>
       )}
 

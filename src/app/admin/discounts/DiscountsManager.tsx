@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { bcp47, formatVnd } from "@/utils/format";
+import ModernAlert from "@/components/ModernAlert";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
@@ -31,6 +34,10 @@ export default function DiscountsManager({
   });
   const [confirm, setConfirm] = useState<DiscountData | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { formError, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
   const planName = (key: string) => plans.find((p) => p.key === key)?.name ?? key;
   const formatDate = (iso: string) =>
@@ -43,21 +50,27 @@ export default function DiscountsManager({
   async function doDelete() {
     if (!confirm) return;
     setDeleting(true);
+    reset();
     try {
-      const res = await fetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        throw new Error(json?.error === "DISCOUNT_IN_USE" ? t("admin.discounts.inUse") : "failed");
+      const result = await submit(async () => {
+        const res = await apiFetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
+        if (res.ok || res.status >= 500 || [401, 403, 429].includes(res.status)) return res;
+        const json = await res.json().catch(() => null);
+        const mappedError =
+          json?.error === "DISCOUNT_IN_USE"
+            ? "admin.discounts.inUse"
+            : "admin.discounts.deleteFailed";
+        return {
+          ok: false,
+          status: res.status,
+          json: async () => ({ ...(json ?? {}), success: false, error: mappedError }),
+        } as Response;
+      });
+      if (result.ok) {
+        snackbar.success(t("admin.discounts.deleted"));
+        setConfirm(null);
+        router.refresh();
       }
-      snackbar.success(t("admin.discounts.deleted"));
-      setConfirm(null);
-      router.refresh();
-    } catch (err) {
-      snackbar.error(
-        err instanceof Error && err.message !== "failed"
-          ? err.message
-          : t("admin.discounts.deleteFailed"),
-      );
     } finally {
       setDeleting(false);
     }
@@ -196,6 +209,7 @@ export default function DiscountsManager({
 
   return (
     <Stack spacing={3}>
+      {formError && <ModernAlert severity="error">{formError}</ModernAlert>}
       <ModernPanel
         title={t("admin.discounts.listTitle")}
         count={discounts.length}

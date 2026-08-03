@@ -254,23 +254,36 @@ describe("UserActionsPanel", () => {
     expect(await screen.findByText("Boom")).toBeInTheDocument();
   });
 
-  it("falls back to a generic message when the API omits an error string", async () => {
+  it("routes an unparseable API error body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
+      status: 400,
       json: async () => ({ success: false }),
     });
     const u = userEvent.setup();
     renderPanel();
     await u.click(screen.getByRole("button", { name: "Send password reset" }));
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
-  it("falls back to a generic message when the request rejects with a non-Error value", async () => {
+  it("routes a rejected request to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce("network down");
     const u = userEvent.setup();
     renderPanel();
     await u.click(screen.getByRole("button", { name: "Send password reset" }));
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  it("routes a 500 response to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Send password reset" }));
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("shows the admin role chip and label", () => {
@@ -336,7 +349,7 @@ describe("UserActionsPanel", () => {
     expect(impersonateUser).not.toHaveBeenCalled();
   });
 
-  it("shows a generic error when impersonation rejects with a non-Error value", async () => {
+  it("shows a system error when impersonation rejects with a non-Error value", async () => {
     impersonateUser.mockRejectedValueOnce("boom");
     const u = userEvent.setup();
     renderPanel();
@@ -344,7 +357,7 @@ describe("UserActionsPanel", () => {
     expect(await screen.findByText("Impersonate this user?")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Confirm" }));
 
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
   it("renders the current subscription period when the tier has an expiry and start", () => {

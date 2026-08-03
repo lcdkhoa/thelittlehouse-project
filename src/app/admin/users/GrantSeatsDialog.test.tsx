@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { waitFor, within } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GrantSeatsDialog from "./GrantSeatsDialog";
@@ -37,14 +38,37 @@ function renderDialog(over: Partial<Parameters<typeof GrantSeatsDialog>[0]> = {}
 }
 
 describe("GrantSeatsDialog", () => {
-  it("disables save when days or reason is missing", async () => {
+  it("keeps save available and paints invalid client fields after submit", async () => {
     const user = userEvent.setup();
     renderDialog();
     const save = screen.getByRole("button", { name: /^Save$/i });
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
     await user.clear(screen.getByLabelText(/Days/i));
-    await user.type(screen.getByLabelText(/Reason/i), "pilot");
-    expect(save).toBeDisabled();
+    await user.click(save);
+
+    expect(screen.getByLabelText(/Days/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/Reason/i)).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("revalidates red fields while editing until their values are valid", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const days = screen.getByLabelText(/Days/i);
+    const reason = screen.getByLabelText(/Reason/i);
+    await user.clear(days);
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    await user.type(days, "0");
+    await user.type(reason, "   ");
+    expect(days).toHaveAttribute("aria-invalid", "true");
+    expect(reason).toHaveAttribute("aria-invalid", "true");
+
+    await user.clear(days);
+    await user.type(days, "2");
+    await user.type(reason, "capacity correction");
+    expect(days).toHaveAttribute("aria-invalid", "false");
+    expect(reason).toHaveAttribute("aria-invalid", "false");
   });
 
   it("allows seats=0 (revoke) when days+reason are set", async () => {
@@ -56,7 +80,6 @@ describe("GrantSeatsDialog", () => {
     await user.type(screen.getByLabelText(/Days/i), "30");
     await user.type(screen.getByLabelText(/Reason/i), "revoke grant");
     const save = screen.getByRole("button", { name: /^Save$/i });
-    expect(save).toBeEnabled();
     await user.click(save);
     expect(fetch).toHaveBeenCalledWith(
       "/api/admin/users/u1/seats",
@@ -64,6 +87,80 @@ describe("GrantSeatsDialog", () => {
         method: "PATCH",
         body: JSON.stringify({ seats: 0, days: 30, reason: "revoke grant" }),
       }),
+    );
+  });
+
+  it("shows a server field error under the matching input without a toast", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        success: false,
+        error: "errors.validation",
+        fields: { reason: "errors.field.seatReasonRequired" },
+      }),
+    } as Response);
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(await screen.findByText("Enter a reason for this seat change.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reason/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Request failed.")).not.toBeInTheDocument();
+  });
+
+  it("shows user-facing 401 prose in the form banner", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ success: false, error: "Only administrators can grant seats." }),
+    } as Response);
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(
+      await within(dialog).findByText("Only administrators can grant seats."),
+    ).toBeInTheDocument();
+  });
+
+  it("routes a 500 response to the system snackbar, not the form banner", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    } as Response);
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("dialog")).queryByText("Something went wrong."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a banner when the server names a field that is not rendered", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        success: false,
+        error: "errors.validation",
+        fields: { missingControl: "errors.field.required" },
+      }),
+    } as Response);
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    await waitFor(() =>
+      expect(within(screen.getByRole("dialog")).getByText("Invalid data.")).toBeInTheDocument(),
     );
   });
 });

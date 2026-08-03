@@ -9,9 +9,11 @@ import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { serverErrorText } from "@/lib/resolve-field-error";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
-type Status = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: string };
+type Status = { kind: "idle" } | { kind: "ok" };
 
 /**
  * Compose + send a broadcast (MARKETING or SYSTEM). MARKETING reaches only
@@ -20,6 +22,7 @@ type Status = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: stri
  */
 export default function BroadcastForm() {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const router = useRouter();
   const [type, setType] = useState<"MARKETING" | "SYSTEM">("MARKETING");
   const [title, setTitle] = useState("");
@@ -27,46 +30,60 @@ export default function BroadcastForm() {
   const [ctaUrl, setCtaUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const {
+    fieldProps,
+    formError,
+    fieldErrors,
+    submit: submitForm,
+    clearField,
+    setFieldError,
+    applyError,
+  } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
+
+  const validateClient = () => {
+    const fields: Record<string, string> = {};
+    if (!title.trim()) fields.title = "errors.field.broadcastTitleRequired";
+    if (!body.trim()) fields.body = "errors.field.broadcastBodyRequired";
+    if (ctaUrl.trim() !== "" && !ctaUrl.trim().startsWith("/")) {
+      fields.ctaUrl = "admin.notifications.ctaError";
+    }
+    if (Object.keys(fields).length === 0) return true;
+    applyError({ success: false, error: "errors.validation", fields }, 400);
+    return false;
+  };
 
   const submit = async () => {
+    if (!validateClient()) return;
     setSubmitting(true);
     setStatus({ kind: "idle" });
     try {
-      const res = await fetch("/api/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type,
-          title: title.trim(),
-          body: body.trim(),
-          ctaUrl: ctaUrl.trim() || undefined,
-          idempotencyKey: crypto.randomUUID(),
+      const result = await submitForm(() =>
+        apiFetch("/api/notifications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type,
+            title: title.trim(),
+            body: body.trim(),
+            ctaUrl: ctaUrl.trim() || undefined,
+            idempotencyKey: crypto.randomUUID(),
+          }),
         }),
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success) {
+      );
+      if (result.ok) {
         setStatus({ kind: "ok" });
         setTitle("");
         setBody("");
         setCtaUrl("");
         router.refresh();
-      } else {
-        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
-        // handleApiError now returns i18n keys — never show the raw key.
-        setStatus({
-          kind: "error",
-          message: serverErrorText(t, json?.error, t("admin.notifications.error")),
-        });
       }
-    } catch {
-      setStatus({ kind: "error", message: t("admin.notifications.error") });
     } finally {
       setSubmitting(false);
     }
   };
-
-  const ctaInvalid = ctaUrl.trim() !== "" && !ctaUrl.trim().startsWith("/");
-  const canSubmit = title.trim() !== "" && body.trim() !== "" && !ctaInvalid && !submitting;
 
   return (
     <ModernPanel title={t("admin.notifications.compose")} sx={{ mb: 4 }}>
@@ -75,7 +92,11 @@ export default function BroadcastForm() {
           select
           label={t("admin.notifications.type")}
           value={type}
-          onChange={(e) => setType(e.target.value as "MARKETING" | "SYSTEM")}
+          {...fieldProps("type")}
+          onChange={(e) => {
+            setType(e.target.value as "MARKETING" | "SYSTEM");
+            clearField("type");
+          }}
           size="small"
           sx={{ maxWidth: 240 }}
         >
@@ -85,7 +106,18 @@ export default function BroadcastForm() {
         <ModernTextField
           label={t("admin.notifications.titleField")}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          {...fieldProps("title")}
+          onChange={(e) => {
+            const next = e.target.value;
+            setTitle(next);
+            if (fieldErrors.title) {
+              if (!next.trim()) {
+                setFieldError("title", "errors.field.broadcastTitleRequired");
+              } else {
+                clearField("title");
+              }
+            }
+          }}
           fullWidth
           size="small"
           slotProps={{ htmlInput: { maxLength: 140 } }}
@@ -93,7 +125,18 @@ export default function BroadcastForm() {
         <ModernTextField
           label={t("admin.notifications.bodyField")}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          {...fieldProps("body")}
+          onChange={(e) => {
+            const next = e.target.value;
+            setBody(next);
+            if (fieldErrors.body) {
+              if (!next.trim()) {
+                setFieldError("body", "errors.field.broadcastBodyRequired");
+              } else {
+                clearField("body");
+              }
+            }
+          }}
           fullWidth
           multiline
           minRows={3}
@@ -103,26 +146,31 @@ export default function BroadcastForm() {
         <ModernTextField
           label={t("admin.notifications.ctaField")}
           value={ctaUrl}
-          onChange={(e) => setCtaUrl(e.target.value)}
+          {...fieldProps("ctaUrl", t("admin.notifications.ctaHint"))}
+          onChange={(e) => {
+            const next = e.target.value;
+            setCtaUrl(next);
+            if (fieldErrors.ctaUrl) {
+              if (next.trim() !== "" && !next.trim().startsWith("/")) {
+                setFieldError("ctaUrl", "admin.notifications.ctaError");
+              } else {
+                clearField("ctaUrl");
+              }
+            }
+          }}
           fullWidth
           size="small"
           placeholder="/courses/your-course"
-          error={ctaInvalid}
-          helperText={
-            ctaInvalid ? t("admin.notifications.ctaError") : t("admin.notifications.ctaHint")
-          }
         />
         {status.kind === "ok" ? (
           <ModernAlert severity="success">{t("admin.notifications.sent")}</ModernAlert>
         ) : null}
-        {status.kind === "error" ? (
-          <ModernAlert severity="error">{status.message}</ModernAlert>
-        ) : null}
+        {formError ? <ModernAlert severity="error">{formError}</ModernAlert> : null}
         <Box>
           <ModernButton
             buttonVariant="primary"
             onClick={submit}
-            disabled={!canSubmit}
+            disabled={submitting}
             startIcon={<SendIcon size={16} />}
           >
             {t("admin.notifications.send")}

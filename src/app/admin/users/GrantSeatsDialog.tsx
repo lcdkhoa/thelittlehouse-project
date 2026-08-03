@@ -3,12 +3,14 @@
 import { Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { serverErrorText } from "@/lib/resolve-field-error";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { formatDate } from "@/utils/format";
 
 /**
@@ -37,38 +39,48 @@ export default function GrantSeatsDialog({
   const [days, setDays] = useState("30");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
+  const {
+    fieldProps,
+    formError,
+    fieldErrors,
+    submit: submitForm,
+    clearField,
+    setFieldError,
+    applyError,
+  } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
   const seatsN = Number(seats);
   const daysN = Number(days);
-  const canSubmit =
-    Number.isInteger(seatsN) &&
-    seatsN >= 0 &&
-    Number.isInteger(daysN) &&
-    daysN >= 1 &&
-    reason.trim().length > 0 &&
-    !pending;
+
+  const validateClient = () => {
+    const fields: Record<string, string> = {};
+    if (!Number.isInteger(seatsN) || seatsN < 0) fields.seats = "errors.field.invalidNumber";
+    if (!Number.isInteger(daysN) || daysN < 1) fields.days = "errors.field.invalidNumber";
+    if (!reason.trim()) fields.reason = "errors.field.seatReasonRequired";
+    if (Object.keys(fields).length === 0) return true;
+    applyError({ success: false, error: "errors.validation", fields }, 400);
+    return false;
+  };
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!validateClient()) return;
     setPending(true);
     try {
-      const res = await fetch(`/api/admin/users/${userId}/seats`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seats: seatsN, days: daysN, reason: reason.trim() }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.success === false) {
-        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
-        // handleApiError now returns i18n keys — never show the raw key.
-        snackbar.error(serverErrorText(t, json.error, t("admin.requestFailed")));
-        return;
+      const result = await submitForm(() =>
+        apiFetch(`/api/admin/users/${userId}/seats`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seats: seatsN, days: daysN, reason: reason.trim() }),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("admin.seats.saved"));
+        onClose();
+        router.refresh();
       }
-      snackbar.success(t("admin.seats.saved"));
-      onClose();
-      router.refresh();
-    } catch {
-      snackbar.error(t("admin.requestFailed"));
     } finally {
       setPending(false);
     }
@@ -85,13 +97,14 @@ export default function GrantSeatsDialog({
           <ModernButton buttonVariant="ghost" disabled={pending} onClick={onClose}>
             {t("common.cancel")}
           </ModernButton>
-          <ModernButton disabled={!canSubmit} onClick={submit}>
+          <ModernButton disabled={pending} onClick={submit}>
             {t("admin.seats.save")}
           </ModernButton>
         </>
       }
     >
       <Stack spacing={2}>
+        {formError && <ModernAlert severity="error">{formError}</ModernAlert>}
         <Typography variant="body2" color="text.secondary">
           {email}
           {currentBonusSeats > 0 && currentExpiresAt
@@ -109,7 +122,19 @@ export default function GrantSeatsDialog({
           label={t("admin.seats.seats")}
           type="number"
           value={seats}
-          onChange={(e) => setSeats(e.target.value)}
+          {...fieldProps("seats")}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSeats(next);
+            if (fieldErrors.seats) {
+              const value = Number(next);
+              if (!Number.isInteger(value) || value < 0) {
+                setFieldError("seats", "errors.field.invalidNumber");
+              } else {
+                clearField("seats");
+              }
+            }
+          }}
           fullWidth
           disabled={pending}
         />
@@ -117,7 +142,19 @@ export default function GrantSeatsDialog({
           label={t("admin.seats.days")}
           type="number"
           value={days}
-          onChange={(e) => setDays(e.target.value)}
+          {...fieldProps("days")}
+          onChange={(e) => {
+            const next = e.target.value;
+            setDays(next);
+            if (fieldErrors.days) {
+              const value = Number(next);
+              if (!Number.isInteger(value) || value < 1) {
+                setFieldError("days", "errors.field.invalidNumber");
+              } else {
+                clearField("days");
+              }
+            }
+          }}
           fullWidth
           required
           disabled={pending}
@@ -125,7 +162,18 @@ export default function GrantSeatsDialog({
         <ModernTextField
           label={t("admin.seats.reason")}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          {...fieldProps("reason")}
+          onChange={(e) => {
+            const next = e.target.value;
+            setReason(next);
+            if (fieldErrors.reason) {
+              if (!next.trim()) {
+                setFieldError("reason", "errors.field.seatReasonRequired");
+              } else {
+                clearField("reason");
+              }
+            }
+          }}
           fullWidth
           required
           kind="textarea"

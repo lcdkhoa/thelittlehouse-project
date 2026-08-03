@@ -166,7 +166,7 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true });
   });
 
-  it("rolls back a boolean toggle on save failure", async () => {
+  it("rolls back a boolean toggle and shows a system error for an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -179,7 +179,7 @@ describe("PlansManager", () => {
     const toggle = screen.getAllByRole("switch")[0];
     await u.click(toggle);
 
-    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
     expect(toggle).not.toBeChecked();
   });
 
@@ -221,7 +221,7 @@ describe("PlansManager", () => {
     );
   });
 
-  it("shows an error snackbar and does not close the dialog when delete fails", async () => {
+  it("shows a system snackbar and does not close the dialog for an invalid delete error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -232,7 +232,7 @@ describe("PlansManager", () => {
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(screen.getByText("Delete failed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -308,7 +308,7 @@ describe("PlansManager", () => {
     expect(toggle).not.toBeChecked();
   });
 
-  it("rolls back an OFF toggle to checked again on save failure", async () => {
+  it("rolls back an OFF toggle to checked again on an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -322,7 +322,7 @@ describe("PlansManager", () => {
     expect(toggle).toBeChecked();
     await u.click(toggle);
 
-    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
     expect(toggle).toBeChecked();
   });
 
@@ -350,7 +350,7 @@ describe("PlansManager", () => {
     });
   });
 
-  it("shows an error snackbar when saving a number/enum feature cell fails", async () => {
+  it("shows a system snackbar for an invalid number/enum save error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -365,7 +365,43 @@ describe("PlansManager", () => {
     await u.type(input, "5");
     await u.tab();
 
-    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
+  });
+
+  it("shows an authorization error in the action banner", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ success: false, error: "Only administrators can change plan values." }),
+    });
+    const u = userEvent.setup();
+    renderPanel({
+      features: [
+        { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+      ],
+    });
+    await u.click(screen.getAllByRole("switch")[0]);
+
+    expect(
+      await screen.findByText("Only administrators can change plan values."),
+    ).toBeInTheDocument();
+  });
+
+  it("routes a 500 action failure to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    });
+    const u = userEvent.setup();
+    renderPanel({
+      features: [
+        { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+      ],
+    });
+    await u.click(screen.getAllByRole("switch")[0]);
+
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("edits an enum feature cell via select", async () => {

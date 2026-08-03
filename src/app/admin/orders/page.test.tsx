@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
+import { waitFor } from "@testing-library/react";
 import { renderWithProviders as renderBase, screen, userEvent } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import AdminOrdersPage from "./page";
@@ -173,5 +174,79 @@ describe("/admin/orders — đổi filter thì về trang 1", () => {
     await apply(user);
 
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+const pendingOrder = {
+  id: "o1",
+  orderCode: "ORD-001",
+  planKey: "premium",
+  amount: 99000,
+  provider: "VIETQR",
+  status: "PENDING",
+  createdAt: "2026-08-01T00:00:00.000Z",
+  user: { name: "An", email: "an@example.com" },
+};
+
+async function openActivateConfirmation(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByText("ORD-001"));
+  await user.click(screen.getByRole("button", { name: "Kích hoạt" }));
+  await user.click(screen.getByRole("button", { name: "Kích hoạt" }));
+}
+
+describe("/admin/orders — lỗi GET và PATCH", () => {
+  it("routes a GET list failure to the system snackbar", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    } as Response);
+    renderPage();
+
+    expect(await screen.findByText("Đã có lỗi xảy ra.")).toBeInTheDocument();
+  });
+
+  it("shows a PATCH authorization error in the action banner", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).startsWith("/api/admin/orders?")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: { orders: [pendingOrder], total: 1 } }),
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 401,
+        json: async () => ({ success: false, error: "Only administrators can update orders." }),
+      } as Response;
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await openActivateConfirmation(user);
+
+    expect(await screen.findByText("Only administrators can update orders.")).toBeInTheDocument();
+  });
+
+  it("routes a PATCH 500 response to the system snackbar", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).startsWith("/api/admin/orders?")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: { orders: [pendingOrder], total: 1 } }),
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 500,
+        json: async () => ({ success: false, error: "errors.generic" }),
+      } as Response;
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await openActivateConfirmation(user);
+
+    await waitFor(() => expect(screen.getByText("Đã có lỗi xảy ra.")).toBeInTheDocument());
   });
 });

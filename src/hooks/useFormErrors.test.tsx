@@ -151,6 +151,19 @@ describe("useFormErrors", () => {
     expect(result.current.fieldProps("code").error).toBe(false);
   });
 
+  it("preserves user-facing server prose in the tier-2 form banner", () => {
+    const { result } = renderHook(() => useFormErrors({ t }));
+
+    act(() => {
+      result.current.applyError(
+        { success: false, error: "Too many attempts, try again in 60s" },
+        429,
+      );
+    });
+
+    expect(result.current.formError).toBe("Too many attempts, try again in 60s");
+  });
+
   it("calls onSystemError for tier-3 (500) and does not set formError or field errors", () => {
     const onSystemError = vi.fn();
     const { result } = renderHook(() => useFormErrors({ t, onSystemError }));

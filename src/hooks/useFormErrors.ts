@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import type { Translator } from "@/i18n";
 import { classifyApiError, type ApiErrorBody, type ParsedApiError } from "@/lib/api-error";
-import { resolveFieldError } from "@/lib/resolve-field-error";
+import { resolveFieldError, serverErrorText } from "@/lib/resolve-field-error";
 
 export type UseFormErrorsOptions = {
   t: Translator;
@@ -107,7 +107,7 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
   const applyParsed = useCallback(
     (parsed: ParsedApiError) => {
       if (parsed.tier === 3) {
-        onSystemError?.(resolveFieldError(t, parsed.error));
+        onSystemError?.(serverErrorText(t, parsed.error, t("errors.generic")));
         return;
       }
 
@@ -126,14 +126,18 @@ export function useFormErrors({ t, onSystemError, idPrefix = "field" }: UseFormE
         // during render breaks under a restarted/discarded concurrent render,
         // and silently empties if a form ever memoizes its field subtree.
         const located = locateFields(idPrefix, names);
-        setFormError(located.length === names.length ? null : resolveFieldError(t, parsed.error));
+        setFormError(
+          located.length === names.length
+            ? null
+            : serverErrorText(t, parsed.error, t("errors.validation")),
+        );
         // Defer focus until after this state commit so inputs reflect error UI.
         queueMicrotask(() => focusFirstError(located));
         return;
       }
 
       // tier 2 — form banner
-      setFormError(resolveFieldError(t, parsed.error));
+      setFormError(serverErrorText(t, parsed.error, t("errors.validation")));
     },
     [idPrefix, onSystemError, t],
   );

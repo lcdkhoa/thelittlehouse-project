@@ -176,7 +176,7 @@ describe("CourseProgressPanel", () => {
     expect(await screen.findByText("Boom")).toBeInTheDocument();
   });
 
-  it("falls back to a generic error message when the thrown value has no message", async () => {
+  it("routes a rejected request to the system snackbar", async () => {
     // Simulate a network-level rejection that isn't an Error instance at all.
     (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce("offline");
     const u = userEvent.setup();
@@ -184,10 +184,10 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
-  it("falls back to a generic error message when the API error string is empty", async () => {
+  it("routes an unparseable API error body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
       json: async () => ({ success: false }),
@@ -197,7 +197,21 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("routes a 500 reset response to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Reset whole course" }));
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Reset" }));
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("disables all reset controls while a reset request is in flight", async () => {
@@ -339,7 +353,7 @@ describe("CourseProgressPanel", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("falls back to the generic error message when the response body isn't valid JSON", async () => {
+  it("routes a non-JSON response body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
       json: async () => {
@@ -351,7 +365,7 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("keeps working (no crash) when the selected lesson id no longer exists after a prop update", async () => {

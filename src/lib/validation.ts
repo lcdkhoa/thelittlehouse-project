@@ -185,7 +185,7 @@ export const classInviteCreateSchema = z.object({
 export const adminGrantSeatsSchema = z.object({
   seats: z.number().int().min(0).max(10000),
   days: z.number().int().min(1).max(3650),
-  reason: z.string().trim().min(1, "reason is required").max(500),
+  reason: z.string().trim().min(1, "errors.field.seatReasonRequired").max(500),
 });
 
 // Module write. `courseId` comes from the route, not the body. `password` is
@@ -1190,8 +1190,8 @@ const internalPath = z
 // Admin-created campaign / announcement. audience is implicitly ALL.
 export const notificationBroadcastSchema = z.object({
   type: z.enum(BROADCAST_TYPES),
-  title: z.string().trim().min(1, "title is required").max(140),
-  body: z.string().trim().min(1, "body is required").max(2000),
+  title: z.string().trim().min(1, "errors.field.broadcastTitleRequired").max(140),
+  body: z.string().trim().min(1, "errors.field.broadcastBodyRequired").max(2000),
   ctaUrl: internalPath.nullable().optional(),
   icon: z.string().trim().min(1).max(64).nullable().optional(),
   // Schedule the campaign; omitted = publish now. expiresAt null = never expires.

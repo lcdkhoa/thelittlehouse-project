@@ -73,6 +73,9 @@ export const en: Messages = {
       autoNoCode: "Auto campaigns must not have a discount code.",
       planKeyRequired: "Enter a plan key (for example: premium).",
       planNameRequired: "Enter a plan name.",
+      seatReasonRequired: "Enter a reason for this seat change.",
+      broadcastTitleRequired: "Enter a title for the broadcast.",
+      broadcastBodyRequired: "Enter the broadcast message.",
     },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
 import { screen, waitFor } from "@testing-library/react";
-import { renderWithProviders, userEvent } from "../../../../test/render";
+import { renderWithProviders as renderBase, userEvent } from "../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import BroadcastForm from "./BroadcastForm";
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -10,23 +12,37 @@ vi.mock("nextjs-toploader/app", () => ({
 
 /** Stub POST /api/notifications. */
 function mockSend(
-  result: { ok?: boolean; success?: boolean; error?: string } | "reject" | "bad-json",
+  result:
+    | {
+        ok?: boolean;
+        status?: number;
+        success?: boolean;
+        error?: string;
+        fields?: Record<string, string>;
+      }
+    | "reject"
+    | "bad-json",
 ) {
   const fetchMock = vi.fn(async () => {
     if (result === "reject") throw new Error("offline");
     if (result === "bad-json") {
       return {
         ok: false,
+        status: 500,
         json: async () => {
           throw new Error("not json");
         },
       };
     }
-    const { ok = true, success = true, error } = result;
-    return { ok, json: async () => ({ success, error }) };
+    const { ok = true, status = ok ? 200 : 400, success = true, error, fields } = result;
+    return { ok, status, json: async () => ({ success, error, fields }) };
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+function renderWithProviders(ui: ReactElement) {
+  return renderBase(<SnackbarProvider>{ui}</SnackbarProvider>, { locale: "en" });
 }
 
 const field = {
@@ -62,29 +78,35 @@ afterEach(() => {
 });
 
 describe("BroadcastForm — submit gating", () => {
-  it("blocks sending an empty broadcast", () => {
+  it("keeps submit available and paints empty required fields after submit", async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn());
     renderWithProviders(<BroadcastForm />);
 
-    expect(sendBtn()).toBeDisabled();
+    expect(sendBtn()).toBeEnabled();
+    await u.click(sendBtn());
+    expect(field.title()).toHaveAttribute("aria-invalid", "true");
+    expect(field.body()).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("blocks sending with a title but no message", async () => {
+  it("keeps submit available with a title but no message", async () => {
     const u = userEvent.setup();
     renderWithProviders(<BroadcastForm />);
 
     await u.type(field.title(), "Xin chào");
 
-    expect(sendBtn()).toBeDisabled();
+    expect(sendBtn()).toBeEnabled();
   });
 
-  it("blocks a whitespace-only title", async () => {
+  it("keeps submit available for a whitespace-only title so submit can explain the error", async () => {
     const u = userEvent.setup();
     renderWithProviders(<BroadcastForm />);
 
     await u.type(field.title(), "   ");
     await u.type(field.body(), "Nội dung");
 
-    expect(sendBtn()).toBeDisabled();
+    expect(sendBtn()).toBeEnabled();
   });
 
   it("enables sending once title and message are filled", async () => {
@@ -104,15 +126,52 @@ describe("BroadcastForm — CTA link validation", () => {
     expect(screen.getByText("Internal path, e.g. /courses/your-course")).toBeInTheDocument();
   });
 
-  it("rejects an external URL inline and blocks sending", async () => {
+  it("shows an external-link error after submit without disabling submit", async () => {
     const u = userEvent.setup();
     renderWithProviders(<BroadcastForm />);
     await compose(u);
 
     await u.type(field.cta(), "https://evil.example.com");
+    expect(
+      screen.queryByText("Link must be an internal path starting with /"),
+    ).not.toBeInTheDocument();
+    expect(sendBtn()).toBeEnabled();
+    await u.click(sendBtn());
 
     expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
-    expect(sendBtn()).toBeDisabled();
+    expect(sendBtn()).toBeEnabled();
+  });
+
+  it("revalidates a red CTA field while editing until the value is valid", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+    await u.type(field.cta(), "https://evil.example.com");
+    await u.click(sendBtn());
+    expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
+
+    await u.type(field.cta(), "/still-external");
+    expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
+
+    await u.clear(field.cta());
+    await u.type(field.cta(), "/courses/toan-6");
+    expect(
+      screen.queryByText("Link must be an internal path starting with /"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a required field red while editing until it has non-whitespace content", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+    await u.clear(field.title());
+    await u.click(sendBtn());
+
+    await u.type(field.title(), "   ");
+    expect(field.title()).toHaveAttribute("aria-invalid", "true");
+
+    await u.type(field.title(), "Thông báo");
+    expect(field.title()).toHaveAttribute("aria-invalid", "false");
   });
 
   it("accepts an internal path", async () => {
@@ -191,15 +250,39 @@ describe("BroadcastForm — sending", () => {
 });
 
 describe("BroadcastForm — failures", () => {
-  it("surfaces the server's error and keeps the composed text", async () => {
+  it("shows a server field error under the matching input without a toast", async () => {
     const u = userEvent.setup();
-    mockSend({ ok: false, success: false, error: "Rate limited" });
+    mockSend({
+      ok: false,
+      status: 400,
+      success: false,
+      error: "errors.validation",
+      fields: { title: "errors.field.broadcastTitleRequired" },
+    });
     renderWithProviders(<BroadcastForm />);
     await compose(u);
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Rate limited")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a title for the broadcast.")).toBeInTheDocument();
+    expect(field.title()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Could not send the broadcast.")).not.toBeInTheDocument();
+  });
+
+  it("surfaces the server's error and keeps the composed text", async () => {
+    const u = userEvent.setup();
+    mockSend({
+      ok: false,
+      status: 429,
+      success: false,
+      error: "Too many attempts, try again in 60s",
+    });
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+
+    await u.click(sendBtn());
+
+    expect(await screen.findByText("Too many attempts, try again in 60s")).toBeInTheDocument();
     expect(field.title()).toHaveValue("Xin chào");
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -212,7 +295,7 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Could not send the broadcast.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("handles a non-JSON error response without crashing", async () => {
@@ -223,7 +306,7 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Could not send the broadcast.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
   it("reports a network failure", async () => {
@@ -234,7 +317,7 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Could not send the broadcast.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
   it("re-enables the send button after a failure so it can be retried", async () => {
@@ -245,7 +328,7 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Could not send the broadcast.")).toBeInTheDocument();
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
     await waitFor(() => expect(sendBtn()).toBeEnabled());
   });
 });

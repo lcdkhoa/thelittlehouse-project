@@ -4,6 +4,7 @@ import {
   MEDIA_KINDS,
   adminAuditLogsQuerySchema,
   adminBanSchema,
+  adminGrantSeatsSchema,
   adminOrdersQuerySchema,
   adminResetProgressSchema,
   adminSetRoleSchema,
@@ -570,6 +571,23 @@ describe("lessonNoteUpdateSchema", () => {
 
 // ─── Notifications & class comms ───────────────────────────────────────────────
 describe("notification schemas", () => {
+  it("uses i18n keys for required broadcast fields", () => {
+    const result = notificationBroadcastSchema.safeParse({
+      type: "SYSTEM",
+      title: "",
+      body: "",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toEqual(
+        expect.arrayContaining([
+          "errors.field.broadcastTitleRequired",
+          "errors.field.broadcastBodyRequired",
+        ]),
+      );
+    }
+  });
+
   it("broadcast enforces an internal ctaUrl path", () => {
     expect(
       ok(notificationBroadcastSchema, {
@@ -594,6 +612,16 @@ describe("notification schemas", () => {
   });
   it("query coerces limit with a default", () => {
     expect(notificationQuerySchema.parse({}).limit).toBe(20);
+  });
+});
+
+describe("adminGrantSeatsSchema", () => {
+  it("uses an i18n key when the grant reason is blank", () => {
+    const result = adminGrantSeatsSchema.safeParse({ seats: 1, days: 30, reason: "" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe("errors.field.seatReasonRequired");
+    }
   });
 });
 

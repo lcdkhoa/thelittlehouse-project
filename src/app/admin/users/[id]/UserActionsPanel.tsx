@@ -15,7 +15,8 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 import { formatDate } from "@/utils/format";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import GrantSeatsDialog from "../GrantSeatsDialog";
 
 type Role = "admin" | "teacher" | "student";
@@ -46,14 +47,11 @@ interface PanelUser {
 }
 
 async function call(path: string, method: string, body?: unknown) {
-  const res = await fetch(path, {
+  return apiFetch(path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
-  return json.data;
 }
 
 export default function UserActionsPanel({
@@ -72,7 +70,6 @@ export default function UserActionsPanel({
   const { t, locale } = useTranslation();
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
@@ -82,16 +79,21 @@ export default function UserActionsPanel({
   const [impersonateDialog, setImpersonateDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [seatsDialog, setSeatsDialog] = useState(false);
+  const { formError, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
-  const run = async (fn: () => Promise<void>, successMsg?: string) => {
+  const run = async (fn: () => Promise<Response>, successMsg?: string, onSuccess?: () => void) => {
     setBusy(true);
-    setError(null);
+    reset();
     try {
-      await fn();
-      if (successMsg) snackbar.success(successMsg);
-      router.refresh();
-    } catch (e) {
-      setError(serverErrorMessage(t, e, t("admin.requestFailed")));
+      const result = await submit(fn);
+      if (result.ok) {
+        onSuccess?.();
+        if (successMsg) snackbar.success(successMsg);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -129,13 +131,17 @@ export default function UserActionsPanel({
     );
 
   const ban = () =>
-    run(async () => {
-      await call(`/api/admin/users/${user.id}/ban`, "POST", {
-        reason: banReason.trim() || undefined,
-      });
-      setBanDialog(false);
-      setBanReason("");
-    }, t("admin.actions.banned"));
+    run(
+      () =>
+        call(`/api/admin/users/${user.id}/ban`, "POST", {
+          reason: banReason.trim() || undefined,
+        }),
+      t("admin.actions.banned"),
+      () => {
+        setBanDialog(false);
+        setBanReason("");
+      },
+    );
 
   const unban = () =>
     run(() => call(`/api/admin/users/${user.id}/ban`, "DELETE"), t("admin.actions.unbanned"));
@@ -156,30 +162,41 @@ export default function UserActionsPanel({
   // Record the audit entry first (while we're still the admin), then swap.
   const impersonate = async () => {
     setBusy(true);
-    setError(null);
+    reset();
     try {
-      await call("/api/admin/audit", "POST", {
-        targetUserId: user.id,
-        action: "impersonate.start",
+      const auditResult = await submit(() =>
+        call("/api/admin/audit", "POST", {
+          targetUserId: user.id,
+          action: "impersonate.start",
+        }),
+      );
+      if (!auditResult.ok) return;
+      const impersonationResult = await submit(async () => {
+        await authClient.admin.impersonateUser({ userId: user.id });
+        return new Response(JSON.stringify({ success: true, data: null }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       });
-      await authClient.admin.impersonateUser({ userId: user.id });
+      if (!impersonationResult.ok) return;
       setImpersonateDialog(false);
       router.push("/courses");
       router.refresh();
-    } catch (e) {
-      setError(serverErrorMessage(t, e, t("admin.requestFailed")));
+    } finally {
       setBusy(false);
     }
   };
 
   const deleteUser = () =>
-    run(async () => {
-      await call(`/api/admin/users/${user.id}`, "DELETE");
-      setDeleteDialog(false);
-      snackbar.success(t("admin.actions.deleted"));
-      router.push("/admin/users");
-      router.refresh();
-    });
+    run(
+      () => call(`/api/admin/users/${user.id}`, "DELETE"),
+      undefined,
+      () => {
+        setDeleteDialog(false);
+        snackbar.success(t("admin.actions.deleted"));
+        router.push("/admin/users");
+      },
+    );
 
   return (
     <Box>
@@ -199,9 +216,9 @@ export default function UserActionsPanel({
         {user.email}
       </Typography>
 
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
+          {formError}
         </ModernAlert>
       ) : null}
 

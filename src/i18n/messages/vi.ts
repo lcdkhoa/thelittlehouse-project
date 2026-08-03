@@ -73,6 +73,9 @@ export const vi = {
       autoNoCode: "Chiến dịch tự động không được có mã giảm giá.",
       planKeyRequired: "Nhập khoá gói (ví dụ: premium).",
       planNameRequired: "Nhập tên gói.",
+      seatReasonRequired: "Nhập lý do thay đổi số ghế.",
+      broadcastTitleRequired: "Nhập tiêu đề thông báo.",
+      broadcastBodyRequired: "Nhập nội dung thông báo.",
     },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",
