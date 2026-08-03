@@ -42,23 +42,49 @@ export default function GrantSeatsDialog({
   const {
     fieldProps,
     formError,
+    formErrorProps,
     fieldErrors,
     submit: submitForm,
     clearField,
     setFieldError,
     applyError,
+    reset,
   } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
   });
 
   const seatsN = Number(seats);
   const daysN = Number(days);
 
+  /**
+   * `Number("")` is 0, so a blank box used to read as a valid zero — and `seats`
+   * is an ABSOLUTE assignment where 0 means "revoke every bonus seat". Blank has
+   * to be rejected on its own before the numeric range is considered. A
+   * `type="number"` control also reports "" for a half-typed value like "-", so
+   * this is what keeps a red box red while the admin is still typing.
+   */
+  const seatsError = (value: string) => {
+    if (value.trim() === "") return "errors.field.required";
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 0 || n > 10000) return "errors.field.seatsRange";
+    return null;
+  };
+
+  const daysError = (value: string) => {
+    if (value.trim() === "") return "errors.field.required";
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1 || n > 3650) return "errors.field.daysRange";
+    return null;
+  };
+
   const validateClient = () => {
     const fields: Record<string, string> = {};
-    if (!Number.isInteger(seatsN) || seatsN < 0) fields.seats = "errors.field.invalidNumber";
-    if (!Number.isInteger(daysN) || daysN < 1) fields.days = "errors.field.invalidNumber";
+    const seatsMsg = seatsError(seats);
+    const daysMsg = daysError(days);
+    if (seatsMsg) fields.seats = seatsMsg;
+    if (daysMsg) fields.days = daysMsg;
     if (!reason.trim()) fields.reason = "errors.field.seatReasonRequired";
     if (Object.keys(fields).length === 0) return true;
     applyError({ success: false, error: "errors.validation", fields }, 400);
@@ -104,7 +130,11 @@ export default function GrantSeatsDialog({
       }
     >
       <Stack spacing={2}>
-        {formError && <ModernAlert severity="error">{formError}</ModernAlert>}
+        {formError && (
+          <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        )}
         <Typography variant="body2" color="text.secondary">
           {email}
           {currentBonusSeats > 0 && currentExpiresAt
@@ -126,14 +156,10 @@ export default function GrantSeatsDialog({
           onChange={(e) => {
             const next = e.target.value;
             setSeats(next);
-            if (fieldErrors.seats) {
-              const value = Number(next);
-              if (!Number.isInteger(value) || value < 0) {
-                setFieldError("seats", "errors.field.invalidNumber");
-              } else {
-                clearField("seats");
-              }
-            }
+            if (!fieldErrors.seats) return;
+            const message = seatsError(next);
+            if (message) setFieldError("seats", message);
+            else clearField("seats");
           }}
           fullWidth
           disabled={pending}
@@ -146,14 +172,10 @@ export default function GrantSeatsDialog({
           onChange={(e) => {
             const next = e.target.value;
             setDays(next);
-            if (fieldErrors.days) {
-              const value = Number(next);
-              if (!Number.isInteger(value) || value < 1) {
-                setFieldError("days", "errors.field.invalidNumber");
-              } else {
-                clearField("days");
-              }
-            }
+            if (!fieldErrors.days) return;
+            const message = daysError(next);
+            if (message) setFieldError("days", message);
+            else clearField("days");
           }}
           fullWidth
           required

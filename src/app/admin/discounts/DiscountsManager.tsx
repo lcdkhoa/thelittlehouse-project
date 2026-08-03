@@ -34,7 +34,7 @@ export default function DiscountsManager({
   });
   const [confirm, setConfirm] = useState<DiscountData | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const { formError, submit, reset } = useFormErrors({
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
   });
@@ -52,20 +52,31 @@ export default function DiscountsManager({
     setDeleting(true);
     reset();
     try {
-      const result = await submit(async () => {
-        const res = await apiFetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
-        if (res.ok || res.status >= 500 || [401, 403, 429].includes(res.status)) return res;
-        const json = await res.json().catch(() => null);
-        const mappedError =
-          json?.error === "DISCOUNT_IN_USE"
-            ? "admin.discounts.inUse"
-            : "admin.discounts.deleteFailed";
-        return {
-          ok: false,
-          status: res.status,
-          json: async () => ({ ...(json ?? {}), success: false, error: mappedError }),
-        } as Response;
-      });
+      const result = await submit(
+        async () => {
+          const res = await apiFetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
+          if (res.ok) return res;
+          // Rebuilt as a REAL Response, not an `as Response` cast: the body can
+          // only be read once, and a hand-rolled stand-in breaks the moment the
+          // hook touches any member beyond ok/status/json.
+          const json = (await res.json().catch(() => null)) as { error?: string } | null;
+          return Response.json(
+            // `DISCOUNT_IN_USE` is a machine token that must not reach the
+            // screen, and it is the one refusal worth explaining precisely.
+            // Everything else — 401/403/429 prose, 5xx — passes through so the
+            // 3-tier model classifies it normally; an untranslatable code lands
+            // on the contextual fallback below.
+            json?.error === "DISCOUNT_IN_USE" ? { ...json, error: "admin.discounts.inUse" } : json,
+            { status: res.status || 400 },
+          );
+        },
+        {
+          fallbacks: {
+            form: t("admin.discounts.deleteFailed"),
+            system: t("admin.discounts.deleteFailed"),
+          },
+        },
+      );
       if (result.ok) {
         snackbar.success(t("admin.discounts.deleted"));
         setConfirm(null);
@@ -209,7 +220,11 @@ export default function DiscountsManager({
 
   return (
     <Stack spacing={3}>
-      {formError && <ModernAlert severity="error">{formError}</ModernAlert>}
+      {formError && (
+        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
       <ModernPanel
         title={t("admin.discounts.listTitle")}
         count={discounts.length}

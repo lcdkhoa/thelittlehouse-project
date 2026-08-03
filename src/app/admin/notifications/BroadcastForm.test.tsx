@@ -10,6 +10,21 @@ vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh, back: vi.fn() }),
 }));
 
+/**
+ * Spied rather than rendered: "tier 1 shows no toast" (spec §7.6) has to assert
+ * that nothing was ever handed to the snackbar. Querying for the toast's text
+ * only proves that ONE string is absent — and when that string has no code path
+ * at all the assertion passes for free, which is how the previous version of
+ * this test stayed green while proving nothing (D-321 / F3).
+ */
+const snackbar = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 /** Stub POST /api/notifications. */
 function mockSend(
   result:
@@ -266,7 +281,9 @@ describe("BroadcastForm — failures", () => {
 
     expect(await screen.findByText("Enter a title for the broadcast.")).toBeInTheDocument();
     expect(field.title()).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByText("Could not send the broadcast.")).not.toBeInTheDocument();
+    // Tier 1 is field-only: no toast (§7.6) and no duplicate form banner.
+    expect(snackbar.error).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("surfaces the server's error and keeps the composed text", async () => {
@@ -287,7 +304,8 @@ describe("BroadcastForm — failures", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("falls back to a generic message when the server sends no error text", async () => {
+  // Spec §9b step 4 (D-321): an unusable token becomes THIS form's message.
+  it("falls back to this form's message when the server sends no error text", async () => {
     const u = userEvent.setup();
     mockSend({ ok: false, success: false });
     renderWithProviders(<BroadcastForm />);
@@ -295,7 +313,9 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Could not send the broadcast."),
+    );
   });
 
   it("handles a non-JSON error response without crashing", async () => {
@@ -306,9 +326,13 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Could not send the broadcast."),
+    );
   });
 
+  // `errors.network` is a diagnosis, not a placeholder — it survives the
+  // contextual fallback because it tells the user what to do.
   it("reports a network failure", async () => {
     const u = userEvent.setup();
     mockSend("reject");
@@ -317,7 +341,9 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Network error. Please try again."),
+    );
   });
 
   it("re-enables the send button after a failure so it can be retried", async () => {
@@ -328,7 +354,67 @@ describe("BroadcastForm — failures", () => {
 
     await u.click(sendBtn());
 
-    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
     await waitFor(() => expect(sendBtn()).toBeEnabled());
+  });
+});
+
+describe("BroadcastForm — banner placement and lifecycle", () => {
+  /**
+   * Reachable only because the Send button is no longer disabled on invalid
+   * input: send once (form clears, green "Broadcast sent." shows), press Send
+   * again on the now-empty form and the red boxes appear UNDER a banner still
+   * claiming success.
+   */
+  it("drops the success banner when the next submit fails validation", async () => {
+    const u = userEvent.setup();
+    mockSend({});
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+    await u.click(sendBtn());
+    expect(await screen.findByText("Broadcast sent.")).toBeInTheDocument();
+
+    await u.click(sendBtn());
+
+    expect(field.title()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Broadcast sent.")).not.toBeInTheDocument();
+  });
+
+  /** Spec §2 — the form banner belongs at the TOP of the form, not above the button. */
+  it("renders the error banner before the first field", async () => {
+    const u = userEvent.setup();
+    mockSend({ ok: false, status: 429, success: false, error: "Slow down" });
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+
+    await u.click(sendBtn());
+
+    const banner = await screen.findByText("Slow down");
+    const position = banner.compareDocumentPosition(field.title());
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  /**
+   * Tier 1 scrolls to the first red field; tier 2 had nothing to scroll to, so
+   * on a long page (plans/orders) the banner could sit off-screen — silent in
+   * practice, which is what the epic invariant forbids.
+   */
+  it("scrolls the tier-2 banner into view when it appears", async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const u = userEvent.setup();
+      mockSend({ ok: false, status: 429, success: false, error: "Slow down" });
+      renderWithProviders(<BroadcastForm />);
+      await compose(u);
+
+      await u.click(sendBtn());
+
+      await screen.findByText("Slow down");
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

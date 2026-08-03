@@ -49,7 +49,7 @@ function AdminOrdersInner() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const { formError, submit, reset } = useFormErrors({
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
   });
@@ -316,7 +316,7 @@ function AdminOrdersInner() {
       <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
 
       {formError && (
-        <ModernAlert severity="error" sx={{ mb: 3 }}>
+        <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
           {formError}
         </ModernAlert>
       )}

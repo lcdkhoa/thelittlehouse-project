@@ -314,6 +314,199 @@ describe("useFormErrors", () => {
     expect(onSystemError).toHaveBeenCalledOnce();
   });
 
+  /**
+   * Spec §9b step 4: an unresolvable machine token must fall back to the CALLER's
+   * contextual message ("Could not send the broadcast."), not the generic
+   * "Invalid data." — the caller is the only one that knows which action failed.
+   */
+  describe("contextual fallbacks", () => {
+    it("uses fallbacks.form for a tier-2 code it cannot translate", () => {
+      const { result } = renderHook(() =>
+        useFormErrors({ t, fallbacks: { form: "Could not send the broadcast." } }),
+      );
+
+      act(() => {
+        result.current.applyError({ success: false, error: "ADMIN_GRANT_MONTHS_REQUIRED" }, 400);
+      });
+
+      expect(result.current.formError).toBe("Could not send the broadcast.");
+    });
+
+    it("uses fallbacks.form for the never-silent banner when a field is unlocatable", () => {
+      const { result } = renderHook(() =>
+        useFormErrors({ t, fallbacks: { form: "Could not save the plan." } }),
+      );
+
+      act(() => {
+        result.current.applyError({
+          success: false,
+          error: "errors.validation",
+          fields: { "planKeys.0": "errors.field.required" },
+        });
+      });
+
+      expect(result.current.formError).toBe("Could not save the plan.");
+    });
+
+    it("uses fallbacks.system for a tier-3 body it cannot translate", () => {
+      const onSystemError = vi.fn();
+      const { result } = renderHook(() =>
+        useFormErrors({ t, onSystemError, fallbacks: { system: "Could not revoke." } }),
+      );
+
+      act(() => {
+        result.current.applyError({ success: false, error: "SOME_UNMAPPED_CODE" }, 500);
+      });
+
+      expect(onSystemError).toHaveBeenCalledWith("Could not revoke.");
+    });
+
+    it("uses fallbacks.system when the response body is not JSON", async () => {
+      const onSystemError = vi.fn();
+      const { result } = renderHook(() =>
+        useFormErrors({ t, onSystemError, fallbacks: { system: "Could not revoke." } }),
+      );
+
+      await act(async () => {
+        await result.current.submit(async () => new Response("<html>502</html>", { status: 502 }));
+      });
+
+      expect(onSystemError).toHaveBeenCalledWith("Could not revoke.");
+    });
+
+    /**
+     * `errors.network` is a DIAGNOSIS, not a placeholder — "Connection error, please
+     * try again" tells the user what to do; the caller's "Could not save" does not.
+     * Only the generic placeholders get replaced by caller context.
+     */
+    it("keeps the network diagnosis rather than the caller fallback", async () => {
+      const onSystemError = vi.fn();
+      const { result } = renderHook(() =>
+        useFormErrors({ t, onSystemError, fallbacks: { system: "Could not revoke." } }),
+      );
+
+      await act(async () => {
+        await result.current.submit(async () => {
+          throw new TypeError("Failed to fetch");
+        });
+      });
+
+      expect(onSystemError).toHaveBeenCalledWith(t("errors.network"));
+    });
+
+    /**
+     * Pressing Save twice and getting the SAME message back leaves `formError`
+     * string-identical, so an effect keyed on it alone never re-fires — and a
+     * user who has scrolled down to the Save button sees nothing happen. That is
+     * exactly the silent failure the epic invariant forbids.
+     */
+    it("scrolls the banner again when the identical error repeats", async () => {
+      const banner = document.createElement("div");
+      banner.id = "field-form-error";
+      const scrollIntoView = vi.fn();
+      banner.scrollIntoView = scrollIntoView;
+      document.body.append(banner);
+
+      const { result } = renderHook(() => useFormErrors({ t }));
+
+      act(() => {
+        result.current.applyError({ success: false, error: "Slow down" }, 429);
+      });
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+
+      act(() => {
+        result.current.applyError({ success: false, error: "Slow down" }, 429);
+      });
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+    });
+
+    it("does not scroll the banner when there is no banner to show", async () => {
+      const banner = document.createElement("div");
+      banner.id = "field-form-error";
+      const scrollIntoView = vi.fn();
+      banner.scrollIntoView = scrollIntoView;
+      const codeInput = document.createElement("input");
+      codeInput.id = "field-code";
+      document.body.append(banner, codeInput);
+
+      const { result } = renderHook(() => useFormErrors({ t }));
+
+      act(() => {
+        result.current.applyError({ success: false, error: "errors.field.unique", field: "code" });
+      });
+
+      await waitFor(() => expect(result.current.fieldProps("code").error).toBe(true));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("still preserves server prose over the caller fallback", () => {
+      const { result } = renderHook(() =>
+        useFormErrors({ t, fallbacks: { form: "Could not save." } }),
+      );
+
+      act(() => {
+        result.current.applyError(
+          { success: false, error: "Too many attempts, try again in 60s" },
+          429,
+        );
+      });
+
+      expect(result.current.formError).toBe("Too many attempts, try again in 60s");
+    });
+
+    /**
+     * One component, several actions (PlansManager saves AND deletes through the
+     * same hook) — the hook-level fallback cannot tell them apart, so each call
+     * may override it.
+     */
+    it("lets a single submit call override the hook-level fallback", async () => {
+      const { result } = renderHook(() => useFormErrors({ t, fallbacks: { form: "Save failed" } }));
+
+      await act(async () => {
+        await result.current.submit(
+          async () => Response.json({ success: false, error: "PLAN_IN_USE" }, { status: 409 }),
+          { fallbacks: { form: "Delete failed" } },
+        );
+      });
+
+      expect(result.current.formError).toBe("Delete failed");
+    });
+
+    it("lets applyError override the hook-level fallback", () => {
+      const { result } = renderHook(() => useFormErrors({ t, fallbacks: { form: "Save failed" } }));
+
+      act(() => {
+        result.current.applyError({ success: false, error: "PLAN_IN_USE" }, 409, {
+          form: "Delete failed",
+        });
+      });
+
+      expect(result.current.formError).toBe("Delete failed");
+    });
+
+    it("keeps the hook-level fallback when a call passes none", async () => {
+      const { result } = renderHook(() => useFormErrors({ t, fallbacks: { form: "Save failed" } }));
+
+      await act(async () => {
+        await result.current.submit(async () =>
+          Response.json({ success: false, error: "PLAN_IN_USE" }, { status: 409 }),
+        );
+      });
+
+      expect(result.current.formError).toBe("Save failed");
+    });
+
+    it("falls back to the generic messages when no fallbacks are given", () => {
+      const { result } = renderHook(() => useFormErrors({ t }));
+
+      act(() => {
+        result.current.applyError({ success: false, error: "ADMIN_GRANT_MONTHS_REQUIRED" }, 400);
+      });
+
+      expect(result.current.formError).toBe(t("errors.validation"));
+    });
+  });
+
   it("setFieldError paints a client-side field error (post-submit revalidate path)", () => {
     const { result } = renderHook(() => useFormErrors({ t }));
 

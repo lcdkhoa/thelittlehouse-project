@@ -616,12 +616,62 @@ describe("notification schemas", () => {
 });
 
 describe("adminGrantSeatsSchema", () => {
+  const messageFor = (input: unknown) => {
+    const result = adminGrantSeatsSchema.safeParse(input);
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
   it("uses an i18n key when the grant reason is blank", () => {
-    const result = adminGrantSeatsSchema.safeParse({ seats: 1, days: 30, reason: "" });
+    expect(messageFor({ seats: 1, days: 30, reason: "" })).toBe("errors.field.seatReasonRequired");
+  });
+
+  /**
+   * The seats/days inputs are `type="number"` with no `max` attribute, so the
+   * ceilings are reachable from the UI. A raw zod string ("Too big: expected
+   * number to be <=10000") fails the key-shape test in `serverErrorText` and
+   * degrades to "Invalid data." under the box — the ceiling reason is lost.
+   */
+  it("uses i18n keys for both ends of the seats range", () => {
+    expect(messageFor({ seats: -1, days: 30, reason: "ok" })).toBe("errors.field.seatsRange");
+    expect(messageFor({ seats: 10001, days: 30, reason: "ok" })).toBe("errors.field.seatsRange");
+  });
+
+  it("uses i18n keys for both ends of the days range", () => {
+    expect(messageFor({ seats: 1, days: 0, reason: "ok" })).toBe("errors.field.daysRange");
+    expect(messageFor({ seats: 1, days: 3651, reason: "ok" })).toBe("errors.field.daysRange");
+  });
+
+  it("uses an i18n key for an over-long reason", () => {
+    expect(messageFor({ seats: 1, days: 30, reason: "x".repeat(501) })).toBe(
+      "errors.field.reasonTooLong",
+    );
+  });
+
+  it("accepts the exact boundaries", () => {
+    expect(messageFor({ seats: 0, days: 1, reason: "revoke" })).toBeNull();
+    expect(messageFor({ seats: 10000, days: 3650, reason: "max grant" })).toBeNull();
+  });
+});
+
+describe("adminUpdateUserSchema — i18n keys, not zod prose", () => {
+  const messageFor = (input: unknown) => {
+    const result = adminUpdateUserSchema.safeParse(input);
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
+  it("keys the email-format error so the email box can explain itself", () => {
+    expect(messageFor({ email: "not-an-email" })).toBe("errors.field.emailInvalid");
+  });
+
+  it("keys the blank-name and over-long-name errors", () => {
+    expect(messageFor({ name: "" })).toBe("errors.field.required");
+    expect(messageFor({ name: "x".repeat(121) })).toBe("errors.field.nameTooLong");
+  });
+
+  it("flattens onto the field name the form registers", () => {
+    const result = adminUpdateUserSchema.safeParse({ email: "nope" });
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe("errors.field.seatReasonRequired");
-    }
+    if (!result.success) expect(result.error.issues[0]?.path.join(".")).toBe("email");
   });
 });
 

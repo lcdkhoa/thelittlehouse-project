@@ -38,9 +38,10 @@ export default function RevocationQueue({
   const snackbar = useSnackbar();
   const router = useRouter();
   const [busyCode, setBusyCode] = useState<string | null>(null);
-  const { formError, submit, reset } = useFormErrors({
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.certificates.error"), system: t("admin.certificates.error") },
   });
 
   async function resolve(code: string, action: "approve" | "reject") {
@@ -71,7 +72,7 @@ export default function RevocationQueue({
     <PageContainer tier="wide">
       <PageHeader title={title} subtitle={subtitle} />
       {formError && (
-        <ModernAlert severity="error" sx={{ mb: 2 }}>
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
           {formError}
         </ModernAlert>
       )}

@@ -183,9 +183,24 @@ export const classInviteCreateSchema = z.object({
 // `seats` là GÁN TUYỆT ĐỐI (0 = thu hồi), không cộng dồn — cộng dồn thì không có
 // cách nào rút lại.
 export const adminGrantSeatsSchema = z.object({
-  seats: z.number().int().min(0).max(10000),
-  days: z.number().int().min(1).max(3650),
-  reason: z.string().trim().min(1, "errors.field.seatReasonRequired").max(500),
+  // Both bounds carry i18n keys: the inputs are `type="number"` with no `max`
+  // attribute, so the ceilings are reachable and would otherwise surface zod's
+  // raw English (which `resolveFieldError` degrades to "Invalid data.").
+  seats: z
+    .number()
+    .int("errors.field.invalidNumber")
+    .min(0, "errors.field.seatsRange")
+    .max(10000, "errors.field.seatsRange"),
+  days: z
+    .number()
+    .int("errors.field.invalidNumber")
+    .min(1, "errors.field.daysRange")
+    .max(3650, "errors.field.daysRange"),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "errors.field.seatReasonRequired")
+    .max(500, "errors.field.reasonTooLong"),
 });
 
 // Module write. `courseId` comes from the route, not the body. `password` is
@@ -1503,8 +1518,8 @@ export const adminSetRoleSchema = z.object({
 // perpetual-grant bug (a paid tier with tierExpiresAt = null).
 export const adminUpdateUserSchema = z
   .object({
-    name: z.string().trim().min(1).max(120),
-    email: z.string().trim().toLowerCase().email(),
+    name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
+    email: z.string().trim().toLowerCase().email("errors.field.emailInvalid"),
   })
   .partial();
 

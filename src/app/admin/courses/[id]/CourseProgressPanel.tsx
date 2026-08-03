@@ -80,9 +80,10 @@ export default function CourseProgressPanel({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const { formError, submit, reset } = useFormErrors({
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
   });
 
   const total = lessons.length;
@@ -128,7 +129,7 @@ export default function CourseProgressPanel({
       <LoadingOverlay open={busy} />
 
       {formError ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
           {formError}
         </ModernAlert>
       ) : null}

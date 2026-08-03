@@ -14,10 +14,10 @@ Truy nguyên đầy đủ:
 2. Client gửi `0` chứ không gửi `null`: `num = (s) => (s.trim() === "" ? null : Number(s))` —
    `src/app/admin/discounts/DiscountFormDialog.tsx:116`, dùng ở dòng `127`. `"0".trim() !== ""`
    nên `0` đi thẳng lên server.
-3. Helper text ngay dưới ô ghi *"Để trống nếu không giới hạn"* (`optionalVnd`) — người dùng nhập
+3. Helper text ngay dưới ô ghi _"Để trống nếu không giới hạn"_ (`optionalVnd`) — người dùng nhập
    `0` là suy luận hợp lý. **Đây là bug thật, không chỉ là bug hiển thị.**
 4. Server **đã trả về đủ thông tin field**: `handleApiError` → `jsonError(400, "Validation failed",
-   z.treeifyError(error))` — `src/lib/api-helpers.ts:75-77`.
+z.treeifyError(error))` — `src/lib/api-helpers.ts:75-77`.
 5. Client **vứt sạch body**: `if (!res.ok) throw new Error("save failed")` —
    `DiscountFormDialog.tsx:142` → `catch { snackbar.error(...) }`.
 
@@ -25,11 +25,11 @@ Tức là: **thông tin lỗi đã có sẵn trên đường dây, client tự v
 
 ### Hiện trạng toàn repo (quét 2026-08-03)
 
-| Mức | Số lượng | Ví dụ |
-|---|---|---|
-| (a) Vứt sạch body → toast chung | 2 form | `DiscountFormDialog.tsx:142`, `PlanFormDialog.tsx` |
-| (b) Đọc `json.error` → toast | đa số | `GrantSeatsDialog.tsx:61`, `RevocationQueue.tsx:48`, `MediaManager.tsx:192` |
-| (c) Map lỗi server vào field | **1 chỗ duy nhất** | `ProfileSection.applyServerFieldErrors` — `src/components/Auth/ProfileSection.tsx:175-186` |
+| Mức                             | Số lượng           | Ví dụ                                                                                      |
+| ------------------------------- | ------------------ | ------------------------------------------------------------------------------------------ |
+| (a) Vứt sạch body → toast chung | 2 form             | `DiscountFormDialog.tsx:142`, `PlanFormDialog.tsx`                                         |
+| (b) Đọc `json.error` → toast    | đa số              | `GrantSeatsDialog.tsx:61`, `RevocationQueue.tsx:48`, `MediaManager.tsx:192`                |
+| (c) Map lỗi server vào field    | **1 chỗ duy nhất** | `ProfileSection.applyServerFieldErrors` — `src/components/Auth/ProfileSection.tsx:175-186` |
 
 Tổng: **33 chỗ `if (!res.ok)` trong 22 file client**.
 
@@ -42,11 +42,11 @@ tới lỗi server.
 Gốc rễ không phải "thiếu viền đỏ" mà là **mọi loại lỗi đều đổ vào một cái toast**. Tách 3 tầng,
 mỗi tầng **một chỗ hiển thị cố định, không đổi**:
 
-| Tầng | Bản chất | Ví dụ | Hiển thị |
-|---|---|---|---|
-| **1 — Field** | Lỗi thuộc về **đúng một ô** | `minOrderAmount ≥ 1`; `code` sai định dạng; **mã trùng (P2002)** | Viền đỏ + helper text **ngay dưới ô đó** |
-| **2 — Form** | Quy tắc **nhiều ô** hoặc nghiệp vụ không thuộc ô nào | `endsAt` phải sau `startsAt`; `DISCOUNT_IN_USE`; vượt trần ghế; `FEATURE_LOCKED` | Banner `ModernAlert severity="error"` **đầu form**, ở lại đến khi sửa |
-| **3 — Hệ thống** | **Không phải lỗi người dùng** | 500, mất mạng, timeout, JSON hỏng | `ModernSnackbar` (toast) |
+| Tầng             | Bản chất                                             | Ví dụ                                                                            | Hiển thị                                                              |
+| ---------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **1 — Field**    | Lỗi thuộc về **đúng một ô**                          | `minOrderAmount ≥ 1`; `code` sai định dạng; **mã trùng (P2002)**                 | Viền đỏ + helper text **ngay dưới ô đó**                              |
+| **2 — Form**     | Quy tắc **nhiều ô** hoặc nghiệp vụ không thuộc ô nào | `endsAt` phải sau `startsAt`; `DISCOUNT_IN_USE`; vượt trần ghế; `FEATURE_LOCKED` | Banner `ModernAlert severity="error"` **đầu form**, ở lại đến khi sửa |
+| **3 — Hệ thống** | **Không phải lỗi người dùng**                        | 500, mất mạng, timeout, JSON hỏng                                                | `ModernSnackbar` (toast)                                              |
 
 Toast "Lưu thất bại" đang dùng **tầng 3 để báo lỗi tầng 1** — sai tầng, nên mất sạch thông tin.
 
@@ -160,11 +160,11 @@ lần, thay vì 22 file mỗi file parse một kiểu.
 
 **Bắt buộc** nhận `error` + `helperText` + `id`.
 
-| Component | Tình trạng |
-|---|---|
-| `ModernTextField` | ✅ pass-through MUI `TextField` (index.tsx:127) |
-| `ModernDateTimePicker` | ✅ có `error`/`helperText` riêng (index.tsx:63-64, 774, 827) |
-| `ModernToggle`, nhóm `ModernChip`, `ModernDropzone` | ❌ **không có chỗ đặt lỗi** |
+| Component                                           | Tình trạng                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------ |
+| `ModernTextField`                                   | ✅ pass-through MUI `TextField` (index.tsx:127)              |
+| `ModernDateTimePicker`                              | ✅ có `error`/`helperText` riêng (index.tsx:63-64, 774, 827) |
+| `ModernToggle`, nhóm `ModernChip`, `ModernDropzone` | ❌ **không có chỗ đặt lỗi**                                  |
 
 Nhóm chip "Áp dụng cho gói" / "Áp dụng cho chu kỳ" hiện là `Typography caption` + `Stack` viết
 tay (`DiscountFormDialog.tsx:252-285`) — `planKeys`/`intervals` vẫn có thể fail server mà **không
@@ -212,14 +212,32 @@ Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứn
 - **Pha 1 — Hai form tệ nhất + bug thật.** `DiscountFormDialog`, `PlanFormDialog` (2 chỗ vứt sạch
   body). Kèm **fix `minOrderAmount` không nhận 0** — quyết định cần owner chốt: nới schema cho
   phép `0`, hay client quy `0 → null`. Pha này là **mẫu tham chiếu** cho các pha sau.
-- **Pha 2 — Form admin còn lại.** `GrantSeatsDialog`, `BroadcastForm`, `RevocationQueue`,
-  `UserActionsPanel`, `CourseProgressPanel`, `orders`, `audits`.
+- **Pha 2 — Form admin còn lại.** _Đã giao (D-320) 8 surface:_ `GrantSeatsDialog`, `BroadcastForm`,
+  `RevocationQueue`, `UserActionsPanel`, `CourseProgressPanel`, `orders`, **`DiscountsManager`**,
+  **`PlansManager`** (hai Manager thêm vào vì Pha 1 chỉ làm hai _FormDialog_, phần bảng chưa thuộc
+  pha nào). `audits` **bị bỏ khỏi Pha 2** và **đóng ở D-321** theo cách khác — xem dưới.
+- **Pha 2b — đóng nợ Pha 2 (D-321).** `UserActionsPanel` thực ra **có** hai ô nhập
+  (`name`/`email` → `adminUpdateUserSchema`) nên được retrofit đủ tầng 1 bằng **một
+  `useFormErrors` riêng** (`idPrefix="profile"`): hook hành động gọi `reset()` mỗi lần bấm nút, dùng
+  chung sẽ xoá trắng ô đỏ. Thêm `fallbacks` ngữ cảnh cho hook (§9b bước 4), đưa banner tầng 2 lên
+  **đầu form** + tự `scrollIntoView`, và chốt **GET danh sách thuần = tầng 3 = toast** — áp cho
+  `audits/page.tsx` cho khớp `orders`. (`payment/result/page.tsx` **không** thuộc diện này: nó không
+  có `setError`, trang tự render trạng thái `isFailed`/`isUnknown`.)
 - **Pha 3 — Teach.** `CertificateSettings`, `CourseBackupSettings`, `ProctorSettings`,
   `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`.
 - **Pha 4 — Learner.** `CourseNotes`, `MyNotesList`, `ClassInvitesPanel`, `ClassInviteBanner`,
   `AssignmentSubmit`, `LessonActions`, `NotificationPreferencesSection`.
 - **Pha 5 — Dọn.** `ProfileSection` chuyển sang `useFormErrors` (bỏ `applyServerFieldErrors` viết
-  tay); xoá `details` khỏi wire format khi hết chỗ đọc.
+  tay); xoá `details` khỏi wire format khi hết chỗ đọc; `ChangePasswordSection` bỏ heuristic
+  `.includes("current")` dựa trên câu tiếng Anh cũ.
+
+> **Đo lại phạm vi còn lại (2026-08-03).** `grep -rln "serverErrorText\|serverErrorMessage" src/`
+> ra **21 file** — nhiều hơn danh sách Pha 3/4/5 ở trên, và **không giao nhau hoàn toàn**: các file
+> Pha 3 được liệt kê (`CertificateSettings`, `CourseBackupSettings`, `ProctorSettings`,
+> `MediaManager`, `RosterTable`, `ResetProgressDialog`, `PendingInvitesList`) **không** dùng stopgap,
+> trong khi `QuizEditor`, `CourseEditor`, `BankManager`, `DiscussionThread`, `QuizRunner`,
+> `BlockEditor`, `AssignmentSubmit`… thì có. Danh sách pha ở trên là **chủ đích ban đầu**; phải quét
+> lại trước khi bắt đầu mỗi pha thay vì tin danh sách này.
 
 ## 9. Quyết định của owner (2026-08-03)
 
@@ -257,10 +275,10 @@ một form nào đó bọc vùng field trong `React.memo`. Tra DOM luôn phản 
 
 Đây là chỗ dễ sai nhất, và đã sai hai lần trong epic này:
 
-| Loại | Nguồn | Được lên màn hình? |
-|---|---|---|
-| **Token máy** — key i18n (`errors.validation`), code `DomainError` (`DISCOUNT_IN_USE`) | ZodError, P2002, `DomainError` | **KHÔNG** — phải dịch, hoặc lùi fallback |
-| **Prose cho người dùng** | `AuthError`, `RateLimitError`, `FeatureError`, Better Auth `APIError` đều truyền thẳng `error.message` | **CÓ** — thay bằng fallback là **mất thông tin** ("Too many attempts, try again in 60s" → "Không lưu được") |
+| Loại                                                                                   | Nguồn                                                                                                  | Được lên màn hình?                                                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Token máy** — key i18n (`errors.validation`), code `DomainError` (`DISCOUNT_IN_USE`) | ZodError, P2002, `DomainError`                                                                         | **KHÔNG** — phải dịch, hoặc lùi fallback                                                                    |
+| **Prose cho người dùng**                                                               | `AuthError`, `RateLimitError`, `FeatureError`, Better Auth `APIError` đều truyền thẳng `error.message` | **CÓ** — thay bằng fallback là **mất thông tin** ("Too many attempts, try again in 60s" → "Không lưu được") |
 
 **Stopgap cho surface chưa retrofit** — `serverErrorText(t, raw, fallback)` và
 `serverErrorMessage(t, err, fallback)` trong `src/lib/resolve-field-error.ts`:

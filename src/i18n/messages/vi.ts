@@ -76,6 +76,11 @@ export const vi = {
       seatReasonRequired: "Nhập lý do thay đổi số ghế.",
       broadcastTitleRequired: "Nhập tiêu đề thông báo.",
       broadcastBodyRequired: "Nhập nội dung thông báo.",
+      emailInvalid: "Nhập một địa chỉ email hợp lệ.",
+      nameTooLong: "Tên không được vượt quá 120 ký tự.",
+      seatsRange: "Số ghế phải từ 0 đến 10000.",
+      daysRange: "Số ngày phải từ 1 đến 3650.",
+      reasonTooLong: "Lý do không được vượt quá 500 ký tự.",
     },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",

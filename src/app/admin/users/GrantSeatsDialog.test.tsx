@@ -9,6 +9,20 @@ vi.mock("next/navigation", async () => {
   return { ...actual, useRouter: () => ({ refresh: vi.fn() }) };
 });
 
+/**
+ * Spied, not rendered: proving "tier 1 shows no toast" (spec §7.6) means proving
+ * nothing was handed to the snackbar at all. Querying for one particular string
+ * proves nothing when that string has no code path — which is how this file's
+ * previous assertion stayed green while testing nothing (D-321 / F3).
+ */
+const snackbar = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal(
@@ -107,7 +121,9 @@ describe("GrantSeatsDialog", () => {
 
     expect(await screen.findByText("Enter a reason for this seat change.")).toBeInTheDocument();
     expect(screen.getByLabelText(/Reason/i)).toHaveAttribute("aria-invalid", "true");
-    expect(screen.queryByText("Request failed.")).not.toBeInTheDocument();
+    // Tier 1 is field-only: no toast (§7.6) and no duplicate banner in the dialog.
+    expect(snackbar.error).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows user-facing 401 prose in the form banner", async () => {
@@ -138,10 +154,48 @@ describe("GrantSeatsDialog", () => {
     await user.type(screen.getByLabelText(/Reason/i), "pilot");
     await user.click(screen.getByRole("button", { name: /^Save$/i }));
 
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("dialog")).queryByText("Something went wrong."),
-    ).not.toBeInTheDocument();
+    // Spec §9b step 4 (D-321): the generic placeholder becomes this dialog's
+    // own message rather than "Something went wrong."
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Request failed."));
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  /**
+   * `Number("") === 0`, so an EMPTY seats box passed validation and PATCHed
+   * `seats: 0` — an absolute assignment that revokes every bonus seat. Blank is
+   * "I typed nothing", not "revoke"; only a typed 0 may revoke.
+   */
+  it("refuses to submit an empty seats box instead of silently revoking all seats", async () => {
+    const user = userEvent.setup();
+    renderDialog({ currentBonusSeats: 40 });
+    await user.clear(screen.getByLabelText(/Extra seats/i));
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(screen.getByLabelText(/Extra seats/i)).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("revalidates a red seats box while editing until the value is valid", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const seats = screen.getByLabelText(/Extra seats/i);
+    await user.clear(seats);
+    await user.type(seats, "-5");
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(seats).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
+
+    // Still negative → stays red.
+    await user.clear(seats);
+    await user.type(seats, "-1");
+    expect(seats).toHaveAttribute("aria-invalid", "true");
+
+    await user.clear(seats);
+    await user.type(seats, "12");
+    expect(seats).toHaveAttribute("aria-invalid", "false");
   });
 
   it("shows a banner when the server names a field that is not rendered", async () => {
@@ -160,7 +214,9 @@ describe("GrantSeatsDialog", () => {
     await user.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
-      expect(within(screen.getByRole("dialog")).getByText("Invalid data.")).toBeInTheDocument(),
+      expect(within(screen.getByRole("dialog")).getByText("Request failed.")).toBeInTheDocument(),
     );
+    // Never-silent banner, but still not a toast.
+    expect(snackbar.error).not.toHaveBeenCalled();
   });
 });

@@ -179,7 +179,7 @@ describe("PlansManager", () => {
     const toggle = screen.getAllByRole("switch")[0];
     await u.click(toggle);
 
-    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
     expect(toggle).not.toBeChecked();
   });
 
@@ -221,6 +221,9 @@ describe("PlansManager", () => {
     );
   });
 
+  // The stub sends no `status` and no `error`, so it lands in tier 3 — worth
+  // keeping, but it is NOT the real 400/409 path, which the two tests after it
+  // cover (D-321 / F5).
   it("shows a system snackbar and does not close the dialog for an invalid delete error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
@@ -232,7 +235,43 @@ describe("PlansManager", () => {
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
+    // Spec §9b step 4: contextual fallback, and DELETE's own — not "Save failed".
+    await waitFor(() => expect(screen.getByText("Delete failed")).toBeInTheDocument());
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows a 409 delete refusal in the banner and keeps the dialog open", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ success: false, error: "This plan still has active subscribers." }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    // Server prose is written for the user — never swapped for a fallback (§9b).
+    expect(await screen.findByText("This plan still has active subscribers.")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the DELETE message for a 400 domain code it cannot translate", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ success: false, error: "PLAN_HAS_ACTIVE_ORDERS" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
+    // The raw machine token must never reach the screen.
+    expect(screen.queryByText("PLAN_HAS_ACTIVE_ORDERS")).not.toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -322,7 +361,7 @@ describe("PlansManager", () => {
     expect(toggle).toBeChecked();
     await u.click(toggle);
 
-    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
     expect(toggle).toBeChecked();
   });
 
@@ -365,7 +404,7 @@ describe("PlansManager", () => {
     await u.type(input, "5");
     await u.tab();
 
-    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
   });
 
   it("shows an authorization error in the action banner", async () => {
@@ -401,7 +440,7 @@ describe("PlansManager", () => {
     });
     await u.click(screen.getAllByRole("switch")[0]);
 
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(await screen.findByText("Save failed")).toBeInTheDocument();
   });
 
   it("edits an enum feature cell via select", async () => {

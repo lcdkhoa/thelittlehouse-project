@@ -76,6 +76,11 @@ export const en: Messages = {
       seatReasonRequired: "Enter a reason for this seat change.",
       broadcastTitleRequired: "Enter a title for the broadcast.",
       broadcastBodyRequired: "Enter the broadcast message.",
+      emailInvalid: "Enter a valid email address.",
+      nameTooLong: "Name must be 120 characters or fewer.",
+      seatsRange: "Seats must be between 0 and 10000.",
+      daysRange: "Days must be between 1 and 3650.",
+      reasonTooLong: "Reason must be 500 characters or fewer.",
     },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",

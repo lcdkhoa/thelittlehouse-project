@@ -256,6 +256,7 @@ describe("DiscountsManager — delete flow", () => {
     ).toBeInTheDocument();
   });
 
+  // Spec §9b step 4 (D-321): the generic placeholder yields to DELETE's message.
   it("routes a 500 delete failure to the system snackbar", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: false,
@@ -266,6 +267,6 @@ describe("DiscountsManager — delete flow", () => {
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
     await u.click(screen.getByRole("button", { name: /^delete$/i }));
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
   });
 });

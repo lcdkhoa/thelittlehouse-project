@@ -69,10 +69,17 @@ export default function PlansManager({
   });
   const [confirm, setConfirm] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const { formError, submit, reset } = useFormErrors({
+  // Saving is the common action, so it owns the hook-level fallback; `doDelete`
+  // overrides it per call (one hook, two very different failures).
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.plans.saveFailed"), system: t("admin.plans.saveFailed") },
   });
+  const deleteFallbacks = {
+    form: t("admin.plans.deleteFailed"),
+    system: t("admin.plans.deleteFailed"),
+  };
 
   // Registry is the source of truth for which features exist and how they group.
   // Match each registry entry to its DB row (by key) to get the id used by the
@@ -98,8 +105,9 @@ export default function PlansManager({
     setDeleting(true);
     reset();
     try {
-      const result = await submit(() =>
-        apiFetch(`/api/admin/plans/${confirm.id}`, { method: "DELETE" }),
+      const result = await submit(
+        () => apiFetch(`/api/admin/plans/${confirm.id}`, { method: "DELETE" }),
+        { fallbacks: deleteFallbacks },
       );
       if (result.ok) {
         snackbar.success(t("admin.plans.deleted"));
@@ -336,7 +344,11 @@ export default function PlansManager({
 
   return (
     <Stack spacing={3}>
-      {formError && <ModernAlert severity="error">{formError}</ModernAlert>}
+      {formError && (
+        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
       {/* Plans management */}
       <ModernPanel
         title={t("admin.plans.plans")}

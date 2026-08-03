@@ -187,6 +187,8 @@ describe("CourseProgressPanel", () => {
     expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
   });
 
+  // Spec §9b step 4 (D-321): an unusable token falls back to THIS panel's
+  // message rather than the generic "Something went wrong."
   it("routes an unparseable API error body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
@@ -197,7 +199,7 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 
   it("routes a 500 reset response to the system snackbar", async () => {
@@ -211,7 +213,7 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 
   it("disables all reset controls while a reset request is in flight", async () => {
@@ -365,7 +367,7 @@ describe("CourseProgressPanel", () => {
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Reset" }));
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 
   it("keeps working (no crash) when the selected lesson id no longer exists after a prop update", async () => {

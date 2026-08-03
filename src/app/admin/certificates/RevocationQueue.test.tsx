@@ -96,6 +96,8 @@ describe("RevocationQueue", () => {
     expect(snackbar.error).not.toHaveBeenCalled();
   });
 
+  // Spec §9b step 4 (D-321): the generic placeholder yields to this surface's
+  // own message. (This suite's translator echoes keys, hence the raw key here.)
   it("shows a system snackbar when the API returns 500", async () => {
     global.fetch = vi.fn(() =>
       Promise.resolve({
@@ -106,6 +108,6 @@ describe("RevocationQueue", () => {
     ) as unknown as typeof fetch;
     renderQ([item()]);
     fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));
-    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("errors.generic"));
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("admin.certificates.error"));
   });
 });

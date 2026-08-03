@@ -33,6 +33,7 @@ export default function BroadcastForm() {
   const {
     fieldProps,
     formError,
+    formErrorProps,
     fieldErrors,
     submit: submitForm,
     clearField,
@@ -41,6 +42,12 @@ export default function BroadcastForm() {
   } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
+    // Spec §9b step 4 — an untranslatable token becomes THIS form's message,
+    // not a generic "Invalid data.".
+    fallbacks: {
+      form: t("admin.notifications.error"),
+      system: t("admin.notifications.error"),
+    },
   });
 
   const validateClient = () => {
@@ -56,9 +63,12 @@ export default function BroadcastForm() {
   };
 
   const submit = async () => {
+    // Clear the previous "Broadcast sent." FIRST. The send button is never
+    // disabled, so a second press on the just-cleared form fails validation —
+    // and the old order left red boxes sitting under a green success banner.
+    setStatus({ kind: "idle" });
     if (!validateClient()) return;
     setSubmitting(true);
-    setStatus({ kind: "idle" });
     try {
       const result = await submitForm(() =>
         apiFetch("/api/notifications", {
@@ -88,6 +98,12 @@ export default function BroadcastForm() {
   return (
     <ModernPanel title={t("admin.notifications.compose")} sx={{ mb: 4 }}>
       <Stack spacing={2.5}>
+        {/* Spec §2: the form banner sits at the TOP of the form. */}
+        {formError ? (
+          <ModernAlert severity="error" {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        ) : null}
         <ModernTextField
           select
           label={t("admin.notifications.type")}
@@ -165,7 +181,6 @@ export default function BroadcastForm() {
         {status.kind === "ok" ? (
           <ModernAlert severity="success">{t("admin.notifications.sent")}</ModernAlert>
         ) : null}
-        {formError ? <ModernAlert severity="error">{formError}</ModernAlert> : null}
         <Box>
           <ModernButton
             buttonVariant="primary"

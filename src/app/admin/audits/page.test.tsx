@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent } from "../../../../test/render";
 import AdminAuditsPage from "./page";
 
@@ -16,6 +17,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => currentParams,
   usePathname: () => "/admin/audits",
 }));
+
+const snackbar = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
 
 function setUrl(query: string) {
   currentParams = new URLSearchParams(query);
@@ -178,5 +187,29 @@ describe("/admin/audits — đổi filter thì về trang 1", () => {
     await apply(user);
 
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * D-321 / F4 — một GET danh sách hỏng là lỗi **hệ thống** (tầng 3), không phải
+ * lỗi của form: không ô nào sai, không có gì để sửa. `/admin/orders` đã cố ý
+ * chọn toast cho đúng ca này; `/admin/audits` còn dựng banner nên hai trang
+ * song sinh báo lỗi hai kiểu.
+ */
+describe("/admin/audits — GET hỏng", () => {
+  it("đưa lỗi tải danh sách ra toast hệ thống, không phải banner trong trang", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Đã có lỗi xảy ra."));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("không báo gì khi request bị huỷ vì filter đổi", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("aborted", "AbortError")));
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    expect(snackbar.error).not.toHaveBeenCalled();
   });
 });
