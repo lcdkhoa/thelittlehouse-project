@@ -58,6 +58,22 @@ describe("FEATURE_REGISTRY invariants", () => {
   });
 });
 
+describe("external_embed (D-<n> — khối nhúng nội dung ngoài)", () => {
+  it("là boolean, fail-closed false, nhóm Authoring", () => {
+    const def = FEATURE_REGISTRY.external_embed;
+    expect(def.type).toBe("boolean");
+    expect(def.default).toBe(false);
+    expect(def.category).toBe(FeatureCategory.Authoring);
+  });
+
+  it("có nhãn i18n ở CẢ vi và en (D-200)", async () => {
+    const { vi } = await import("@/i18n/messages/vi");
+    const { en } = await import("@/i18n/messages/en");
+    expect(vi.features.names.external_embed).toBeTruthy();
+    expect(en.features.names.external_embed).toBeTruthy();
+  });
+});
+
 describe("FEATURE_CATEGORY_ORDER", () => {
   it("lists every category exactly once", () => {
     const all = Object.values(FeatureCategory);

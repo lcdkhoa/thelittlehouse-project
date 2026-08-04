@@ -103,6 +103,8 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      EMBED_SOURCE_NOT_ALLOWED:
+        "This lesson embeds content from an unsupported source. Remove it or use one of the allowed sources.",
       CLASS_FULL: "This class is full. Please contact your teacher.",
       CLASS_INVITE_NOT_FOUND: "This invitation no longer exists.",
       CLASS_INVITE_NOT_YOURS: "This invitation was not sent to your account.",
@@ -3091,6 +3093,7 @@ export const en: Messages = {
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
       quiz_media: "Attach images/videos to questions & answers",
+      external_embed: "Embed interactive content from allowed sources",
       interactive_chart: "Interactive chart questions (pie / bar / area)",
       interactive_classification: "Drag-and-drop questions (classification & ordering)",
       question_groups: "Question groups (shared stimulus + sub-exercises)",
@@ -3270,6 +3273,19 @@ export const en: Messages = {
       increaseWidth: "Increase 2%",
       replace: "Replace image",
       delete: "Delete image",
+    },
+    embed: {
+      sourceLabel: "Content from {host}",
+      load: "Load content",
+      openNewTab: "Open in new tab",
+      blocked: "This source is not supported for embedding yet.",
+      dialogTitle: "Insert interactive content",
+      urlLabel: "Content URL",
+      titleLabel: "Title (optional)",
+      captionLabel: "Caption (optional)",
+      insert: "Insert",
+      locked: "Upgrade to Premium to embed interactive content",
+      allowedHint: "Supported sources: {list}",
     },
     video: {
       title: "Insert video",

@@ -1,5 +1,6 @@
 import withMDX from "@next/mdx";
 import type { NextConfig } from "next";
+import { buildContentSecurityPolicy } from "./src/lib/csp";
 
 const withMDXConfig = withMDX({
   extension: /\.mdx?$/,
@@ -24,6 +25,16 @@ const nextConfig: NextConfig = {
     return config;
   },
   devIndicators: false,
+  // CSP tối thiểu — CHỈ frame-src (allowlist nhúng) + frame-ancestors (chặn
+  // clickjacking). Xem src/lib/csp.ts trước khi thêm bất kỳ chỉ thị nào.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Content-Security-Policy", value: buildContentSecurityPolicy() }],
+      },
+    ];
+  },
 };
 
 export default withMDXConfig(nextConfig);

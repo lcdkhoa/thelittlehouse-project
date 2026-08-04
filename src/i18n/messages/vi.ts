@@ -103,6 +103,8 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      EMBED_SOURCE_NOT_ALLOWED:
+        "Bài học có nội dung nhúng từ nguồn chưa được hỗ trợ. Vui lòng xoá hoặc thay bằng nguồn trong danh sách cho phép.",
       CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",
       CLASS_INVITE_NOT_FOUND: "Lời mời này không còn tồn tại.",
       CLASS_INVITE_NOT_YOURS: "Lời mời này không dành cho tài khoản của bạn.",
@@ -3084,6 +3086,7 @@ export const vi = {
       question_bank_size: "Dung lượng Ngân hàng câu hỏi",
       quiz_random_pool: "Cơ chế trộn & rút đề thi ngẫu nhiên",
       quiz_media: "Đính kèm đa phương tiện (ảnh/video) vào đề thi",
+      external_embed: "Nhúng nội dung tương tác từ nguồn ngoài",
       interactive_chart: "Biểu đồ câu hỏi tương tác (Tròn / Cột / Miền chồng)",
       interactive_classification: "Câu hỏi kéo-thả (phân loại & sắp xếp thứ tự)",
       question_groups: "Câu hỏi chùm (1 ngữ cảnh chung kèm nhiều ý phụ)",
@@ -3265,6 +3268,19 @@ export const vi = {
       increaseWidth: "Phóng to ảnh 2%",
       replace: "Thay bằng ảnh khác",
       delete: "Xóa bức ảnh này",
+    },
+    embed: {
+      sourceLabel: "Nội dung từ {host}",
+      load: "Tải nội dung",
+      openNewTab: "Mở trong tab mới",
+      blocked: "Nguồn này chưa được hỗ trợ nhúng.",
+      dialogTitle: "Chèn nội dung tương tác",
+      urlLabel: "Đường dẫn nội dung",
+      titleLabel: "Tiêu đề (tùy chọn)",
+      captionLabel: "Dòng ghi chú bên dưới (tùy chọn)",
+      insert: "Đồng ý chèn",
+      locked: "Nâng cấp lên Premium để nhúng nội dung tương tác",
+      allowedHint: "Nguồn được hỗ trợ: {list}",
     },
     video: {
       title: "Tích hợp Video vào bài giảng",
