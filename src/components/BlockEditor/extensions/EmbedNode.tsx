@@ -12,7 +12,7 @@ function EmbedView({ node, selected }: NodeViewProps) {
         contentEditable={false}
         style={{
           outline: selected ? "2px solid var(--mui-palette-primary-600)" : "none",
-          borderRadius: 12,
+          borderRadius: 1,
         }}
       >
         {url ? <ExternalEmbed url={url} title={title} caption={caption} /> : null}

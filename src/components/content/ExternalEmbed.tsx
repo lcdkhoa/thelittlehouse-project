@@ -54,7 +54,7 @@ export default function ExternalEmbed({
           p: 2,
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: 3,
+          borderRadius: 1,
         }}
       >
         <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: "break-all" }}>
@@ -87,7 +87,7 @@ export default function ExternalEmbed({
           position: "relative",
           width: "100%",
           paddingBottom: `${100 / source.aspectRatio}%`,
-          borderRadius: 3,
+          borderRadius: 1,
           overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",
