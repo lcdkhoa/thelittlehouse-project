@@ -339,7 +339,9 @@ export const SEED_FEATURES = [
     name: "Nhúng nội dung tương tác từ nguồn ngoài (PhET, GeoGebra…)",
     category: "Soạn thảo",
     icon: "IntegrationInstructionsOutlined",
-    order: 29,
+    // 29 đã bị bandwidth_gb_per_month giữ — `order` KHÔNG tăng đơn điệu theo vị
+    // trí trong file, đừng lấy giá trị cuối file làm max.
+    order: 30,
     valueType: "boolean",
     enumOptions: [] as string[],
     unit: null,
