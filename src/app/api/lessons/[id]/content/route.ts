@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { DomainError } from "@/lib/domain-error";
+import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
 import { verifyShareToken } from "@/lib/share-access";
 import { lessonContentSchema } from "@/lib/validation";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
@@ -44,6 +46,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
     const { content } = lessonContentSchema.parse(await req.json());
+
+    // Gate AN TOÀN: URL nhúng ngoài allowlist bị từ chối, kể cả chủ khoá ultra
+    // và admin. Gate THƯƠNG MẠI (external_embed) cố ý KHÔNG kiểm ở đây — chỉ ẩn
+    // nút phía client, nếu không thì chủ khoá xuống hạng sẽ mất sạch embed cũ
+    // ngay lần lưu kế tiếp (spec 2026-08-04 §6.2/§9.6).
+    if (collectBlockedEmbedUrls(content).length > 0) {
+      throw new DomainError("EMBED_SOURCE_NOT_ALLOWED", 400);
+    }
 
     await writeLessonContent(ctx.courseId, id, content);
     return jsonOk({ ok: true });

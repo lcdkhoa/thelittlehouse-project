@@ -103,6 +103,8 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      EMBED_SOURCE_NOT_ALLOWED:
+        "This lesson embeds content from an unsupported source. Remove it or use one of the allowed sources.",
       CLASS_FULL: "This class is full. Please contact your teacher.",
       CLASS_INVITE_NOT_FOUND: "This invitation no longer exists.",
       CLASS_INVITE_NOT_YOURS: "This invitation was not sent to your account.",

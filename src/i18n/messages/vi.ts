@@ -103,6 +103,8 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      EMBED_SOURCE_NOT_ALLOWED:
+        "Bài học có nội dung nhúng từ nguồn chưa được hỗ trợ. Vui lòng xoá hoặc thay bằng nguồn trong danh sách cho phép.",
       CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",
       CLASS_INVITE_NOT_FOUND: "Lời mời này không còn tồn tại.",
       CLASS_INVITE_NOT_YOURS: "Lời mời này không dành cho tài khoản của bạn.",

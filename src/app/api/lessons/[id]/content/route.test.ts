@@ -191,4 +191,61 @@ describe("PUT /api/lessons/[id]/content", () => {
     const res = await PUT(makeReq({ content: {} }), params);
     expect(res.status).toBe(404);
   });
+
+  // ── Khối nhúng nội dung ngoài (spec 2026-08-04) ────────────────────────────
+  describe("external embed", () => {
+    const PHET =
+      "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+    const docWith = (url: string) => ({
+      type: "doc",
+      content: [{ type: "externalEmbed", attrs: { url } }],
+    });
+
+    beforeEach(() => {
+      mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+      mockedRequirePermission.mockResolvedValue({} as never);
+      mockedWrite.mockResolvedValue(undefined);
+    });
+
+    it("URL trong allowlist thì lưu bình thường", async () => {
+      const res = await PUT(makeReq({ content: docWith(PHET) }), params);
+      expect(res.status).toBe(200);
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", docWith(PHET));
+    });
+
+    it("URL ngoài allowlist ⇒ 400 và KHÔNG ghi vào R2", async () => {
+      const res = await PUT(makeReq({ content: docWith("https://evil.example.com/x") }), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(body.error).toBe("EMBED_SOURCE_NOT_ALLOWED");
+      // Không có `field` ⇒ client hiện banner tầng 2, không phải viền đỏ một ô.
+      expect(body.field).toBeUndefined();
+      expect(mockedWrite).not.toHaveBeenCalled();
+    });
+
+    it("nguồn đã khai nhưng chưa verified (Azota) cũng bị chặn", async () => {
+      const res = await PUT(makeReq({ content: docWith("https://azota.vn/de-thi/abc") }), params);
+      expect(res.status).toBe(400);
+      expect(mockedWrite).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Chốt quyết định §9.6: server KHÔNG gate tier. Chủ khoá free lưu được node
+     * embed hợp lệ. Test này tồn tại để phiên sau không "sửa nhầm" thành 403 vì
+     * tưởng là bỏ sót — nếu muốn đổi, phải đổi cả spec trước.
+     */
+    it("chủ khoá FREE vẫn lưu được node embed hợp lệ (server không gate tier)", async () => {
+      const res = await PUT(makeReq({ content: docWith(PHET) }), params);
+      expect(res.status).toBe(200);
+      expect(mockedWrite).toHaveBeenCalled();
+    });
+
+    it("bài không có node embed thì không đụng gì tới đường lưu cũ", async () => {
+      const doc = { type: "doc", content: [{ type: "paragraph" }] };
+      const res = await PUT(makeReq({ content: doc }), params);
+      expect(res.status).toBe(200);
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", doc);
+    });
+  });
 });
