@@ -33,7 +33,9 @@ export function resolveEmbedSource(raw: string): { source: EmbedSource; embedUrl
   return { source, embedUrl };
 }
 
-/** Mọi host của nguồn đã xác minh — nguồn sự thật để sinh CSP frame-src. */
-export function embedHosts(): string[] {
-  return EMBED_ALLOWLIST.filter((s) => s.verified).flatMap((s) => [...s.hosts]);
-}
+/**
+ * Re-export cho tiện dùng. Bản thân hàm sống trong `@/configs/embed-allowlist`
+ * vì `next.config.ts` (sinh CSP) không resolve được alias `@/` — xem chú thích
+ * ở đó trước khi chuyển nó về đây.
+ */
+export { embedHosts } from "@/configs/embed-allowlist";

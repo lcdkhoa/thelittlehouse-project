@@ -145,3 +145,14 @@ export const EMBED_ALLOWLIST: readonly EmbedSource[] = [
  * allow-downloads / allow-modals (spec §3.1).
  */
 export const EMBED_SANDBOX_BASE = ["allow-scripts", "allow-same-origin"] as const;
+
+/**
+ * Mọi host của nguồn đã xác minh — nguồn sự thật để sinh CSP frame-src.
+ *
+ * Cố ý ĐẶT Ở ĐÂY chứ không ở lib/embed-source: `next.config.ts` được Next
+ * transpile riêng và KHÔNG hiểu alias `@/`, nên file mà nó kéo vào phải không
+ * import gì qua alias. Module này thuần dữ liệu, zero import — an toàn.
+ */
+export function embedHosts(): string[] {
+  return EMBED_ALLOWLIST.filter((s) => s.verified).flatMap((s) => [...s.hosts]);
+}
