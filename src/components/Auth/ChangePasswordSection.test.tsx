@@ -382,4 +382,21 @@ describe("ChangePasswordSection — tier 2 & 3", () => {
 
     expect(field.next()).toHaveValue("new-pass-long");
   });
+  it("user Google thuần: ẩn form, chỉ giải thích", () => {
+    renderWithProviders(withSnackbar(<ChangePasswordSection hasPassword={false} />), {
+      locale: "vi",
+    });
+    expect(screen.getByText(/đăng nhập bằng Google/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Mật khẩu hiện tại/i)).not.toBeInTheDocument();
+  });
+
+  it("user có mật khẩu: vẫn thấy form như cũ", () => {
+    renderWithProviders(withSnackbar(<ChangePasswordSection hasPassword />), { locale: "vi" });
+    expect(screen.getByLabelText(/Mật khẩu hiện tại/i)).toBeInTheDocument();
+  });
+
+  it("không truyền prop thì mặc định vẫn hiện form — chỗ gọi cũ không đổi hành vi", () => {
+    renderWithProviders(withSnackbar(<ChangePasswordSection />), { locale: "vi" });
+    expect(screen.getByLabelText(/Mật khẩu hiện tại/i)).toBeInTheDocument();
+  });
 });

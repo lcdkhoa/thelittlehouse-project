@@ -226,4 +226,22 @@ describe("LoginForm", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
   });
+
+  it("hiện banner tử tế khi Google trả account_not_linked", async () => {
+    window.history.pushState(null, "", "/login?error=account_not_linked");
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(await screen.findByText(/chưa xác minh/i)).toBeInTheDocument();
+  });
+
+  it("mã lỗi lạ không làm vỡ trang, cũng không doạ người dùng bằng chuỗi máy móc", () => {
+    window.history.pushState(null, "", "/login?error=some_unknown_thing");
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(screen.queryByText(/chưa xác minh/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/some_unknown_thing/)).not.toBeInTheDocument();
+  });
+
+  it("không có ?error= thì không có banner nào", () => {
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(screen.queryByText(/chưa xác minh/i)).not.toBeInTheDocument();
+  });
 });

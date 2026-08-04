@@ -213,6 +213,8 @@ export const en: Messages = {
     social: {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
+      accountNotLinked:
+        "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
       or: "or",
     },
     onboarding: {
@@ -306,6 +308,7 @@ export const en: Messages = {
       changed: "Password updated.",
       changeFailed: "Could not update password.",
       changing: "Updating…",
+      oauthOnly: "This account signs in with Google, so there's no password to change.",
     },
     payment: {
       subtitle: "Review your active plan details and transaction logs.",

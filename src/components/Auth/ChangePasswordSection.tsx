@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Stack } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -25,7 +25,18 @@ const MIN_PASSWORD_LENGTH = 8;
  * zod branch return `errors.validation`, because Better Auth's own wording is
  * "Invalid password". A Vietnamese user simply read that English sentence.
  */
-export default function ChangePasswordSection() {
+export default function ChangePasswordSection({
+  hasPassword = true,
+}: {
+  /**
+   * false = tài khoản không có hàng `credential` nào (đăng nhập bằng Google
+   * thuần), nên không có mật khẩu để đổi (D-326). Mặc định `true` để mọi chỗ gọi
+   * cũ không đổi hành vi. Server đã trả lỗi đúng
+   * (`CREDENTIAL_ACCOUNT_NOT_FOUND`, di sản D-317) nhưng hiện một cái form chỉ để
+   * nó báo lỗi là UX tồi — ẩn hẳn.
+   */
+  hasPassword?: boolean;
+}) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
 
@@ -121,6 +132,18 @@ export default function ChangePasswordSection() {
       setChanging(false);
     }
   };
+
+  // Nhánh sớm đặt SAU tất cả hook (useState/useFormErrors ở trên) — đảo lên trước
+  // là đổi số lượng hook giữa hai lần render và React đổ lỗi thứ tự hook.
+  if (!hasPassword) {
+    return (
+      <ModernPanel title={t("account.password.title")}>
+        <Typography variant="body2" color="text.secondary">
+          {t("account.password.oauthOnly")}
+        </Typography>
+      </ModernPanel>
+    );
+  }
 
   return (
     <ModernPanel
