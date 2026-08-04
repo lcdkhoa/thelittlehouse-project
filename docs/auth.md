@@ -11,7 +11,7 @@
 | DB adapter    | Better Auth **Prisma adapter** → existing Postgres (`littlehouse` schema)                             |
 | Session store | DB sessions; **Upstash Redis** as secondary storage (caching, rate limit, future device/QR tokens)    |
 | Email         | Provider-agnostic adapter (`src/lib/email/`) — console (dev) / Resend (prod), `EMAIL_PROVIDER` switch |
-| Methods       | Email+password, Google OAuth, Microsoft OAuth, Magic link                                             |
+| Methods       | Email+password, Google OAuth, Magic link (Microsoft OAuth removed — D-326)                            |
 | Roles         | `admin` > `teacher` > `student` (Better Auth **admin plugin**)                                        |
 | Registration  | Open self-serve, **email verification required**; role chosen at signup (student/teacher)             |
 | Deferred      | **QR login** (scan-to-approve cross-device) + device management + per-tier limits → Phase 6           |
@@ -31,6 +31,7 @@ model User {
   emailVerified Boolean   @default(false)
   image         String?
   role          Role      @default(student)   // chosen at signup; admin seeded/promoted
+  roleChosenAt  DateTime?                     // null = never asked (OAuth signup) — see D-326
   banned        Boolean   @default(false)      // admin plugin
   banReason     String?
   banExpires    DateTime?
@@ -48,7 +49,7 @@ model Account {       // OAuth + credential accounts
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountId String
-  providerId String                 // "credential" | "google" | "microsoft"
+  providerId String                 // "credential" | "google"
   accessToken String?  refreshToken String?  idToken String?
   accessTokenExpiresAt DateTime?  refreshTokenExpiresAt DateTime?  scope String?
   password String?                  // hashed (credential provider)
@@ -137,12 +138,29 @@ Client-side equivalents: `requirePermission` → `useAuth()` / `AuthGuard`; `req
 
 With Upstash secondary storage configured, Better Auth serves `getSession` from a `{ session, user }` snapshot in Redis written at sign-in (`internalAdapter.findSession` never re-reads Postgres; disabling `cookieCache` does not change this). Consequence: **any code that mutates session-visible user fields (`tier`, `tierExpiresAt`, `role`, …) via Prisma directly must call `refreshUserSessionCache(userId)` (`src/lib/session-cache.ts`) after its transaction commits**, or every active session of that user keeps returning the stale value until the session expires (up to 7 days), even across full page reloads. Updates that go through Better Auth's own APIs (e.g. `auth.api.adminUpdateUser`) refresh the snapshot automatically. Current callers: the admin order-confirm route, the MoMo/VNPay IPN route, `downgradeByCredit`, and the subscription-expiry cron.
 
+### Role-choice gate for OAuth accounts (D-326)
+
+`role` is `@default("student")`, so it **cannot** distinguish "chose student" from "was never asked" — which is exactly the OAuth case (the Google callback carries no `intendedRole`, so a paying teacher would be silently filed as a student). The milestone column `User.roleChosenAt` (nullable) answers that one question:
+
+- **Email+password signup** → the form asked, so `databaseHooks.user.create.before` stamps `roleChosenAt = new Date()` whenever `intendedRole` is _present_ (even `admin`, which is still clamped to `student` — the form did ask).
+- **OAuth signup** → no `intendedRole` → `null`.
+- `SocialButtons` sends `newUserCallbackURL: "/onboarding/role"`, so Better Auth routes only **new** users there (`callback.mjs:172` picks it when `result.isRegister`); failures go to `errorCallbackURL: "/login"` with `?error=<code>`.
+- `<AuthGuard>` calls `needsRoleChoice(user)` (`src/components/AuthGuard/needsRoleChoice.ts`) and redirects to `/onboarding/role`, so closing the tab mid-gate just re-triggers it. **The check sits BEFORE the `roles` check** — an OAuth account carries `role="student"`, so the other order would bounce a Google-signup teacher from `/teach` to `/courses` and they'd never reach the gate. `admin` is exempt to avoid a **lock-out** (the role route refuses to demote an admin, so a stamped-null admin could never satisfy the gate) — this is not a D-196-style bypass.
+- `/onboarding` deliberately does **not** wrap `<AuthGuard>` (that would redirect the gate to itself); its layout checks the session directly.
+- The gate is **not** enforced on API routes or public pages, on purpose: it is a commercial/UX prompt, and the role stays `student`, so there is no privilege escalation.
+
+**`POST /api/account/role` must NOT go through `auth.api.updateUser`.** That call **always** throws `FIELD_NOT_ALLOWED: "role is not allowed to be set"`: the admin plugin declares `user.role` as `input: false` (`better-auth/dist/plugins/admin/schema.mjs`) and `getFields` spreads plugin schemas _after_ `options.user.additionalFields` (`db/schema.mjs:12-21`), so the plugin's `input: false` wins; `parseInputData`'s `action: "update"` branch has no `defaultValue` to substitute and raises instead (`db/schema.mjs:59-77`). Verified by calling the real `parseUserInput` against this repo's own options. The route had this bug from the day it was written and nobody noticed because it had **no callers** until D-326 — and its test passed because it mocked `auth.api.updateUser`. Better Auth's only sanctioned role-write is `auth.api.setRole`, which is admin-only (`/api/admin/users/[id]/role`), so self-service must use Prisma.
+
+So the route does one `prisma.user.update` (both `role` and `roleChosenAt`; admin gets the stamp only) and then calls `refreshUserSessionCache(user.id)` — mandatory and in that order, because `findSession` serves the cached `user` and a Prisma-only write would leave `roleChosenAt: null` in the snapshot, i.e. an infinite redirect back to the gate. Tests lock both the field set and the ordering.
+
+**Rollout caveat (the same Redis snapshot, from the other side).** The migration backfills `roleChosenAt = createdAt` for existing rows, but that does **not** help sessions already in Redis: `findSession` serves the cached `user` object and `filterOutputFields` never adds a missing key, so pre-deploy snapshots yield `undefined` and every signed-in user would be pushed into the gate. Fix: after deploying, run `npx tsx scripts/purge-auth-sessions.ts --apply` (dry-run by default) — it walks Better Auth's own `active-sessions-<userId>` index and **never touches `idem:*`** (payment idempotency keys, 24h TTL, `src/lib/rate-limit.ts`) or `rl:*`. Never flush the whole Redis database.
+
 ## 4. Flows
 
 - **Sign up:** name, email, password, **role radio (student/teacher)** → create user with chosen role → send verification email (adapter) → unverified users blocked from gated content until verified.
   - Role is accepted as a signup input via `user.additionalFields.role` and **clamped server-side** in `databaseHooks.user.create.before` (any value other than `teacher` → `student`; `admin` is never self-assignable). It is set at creation time because email verification means signup yields **no session** for a follow-up authenticated call.
-  - `POST /api/account/role` (auth required) lets a signed-in user switch student↔teacher later; it rejects anything but those two and won't demote an admin.
-- **Sign in:** email+password / Google / Microsoft / magic link.
+  - `POST /api/account/role` (auth required) lets a signed-in user switch student↔teacher later; it rejects anything but those two and won't demote an admin. It also **stamps `roleChosenAt`** — see the role-choice gate below.
+- **Sign in:** email+password / Google / magic link. (Microsoft OAuth was removed outright in D-326 — not disabled by env.)
 - **Magic link & verification & reset:** Better Auth generates token → our email adapter sends a localized (vi/en) message.
 - **Admin:** seeded via `db:seed` (env `ADMIN_EMAIL`); can promote/ban/impersonate (admin plugin). Not selectable at signup.
 - **Sessions:** httpOnly cookie. **Access model = login-only with a small public read surface (D-147):** signed-out routes are `/` (landing), the auth pages (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/link-device`, `/payment/result`), plus two regex-allowlisted read-only pages in `src/proxy.ts` — the course overview `^/courses/[^/]+$` and the instructor profile `^/instructor/[^/]+$` (row-level access is then enforced server-side: PRIVATE/DRAFT courses 404 to unauthorized viewers via `getCourseOverviewData`/`courseListWhere`). Everything else (`/courses` index, the player `/courses/[slug]/learn`, `/account`, `/teach/*`) requires a session — the regexes' `[^/]+` cannot span a `/`, so those stay gated.
@@ -169,9 +187,8 @@ Better Auth config calls `email.send(...)` from `sendVerificationEmail`, `sendMa
 BETTER_AUTH_SECRET=          # required, random 32+ chars
 BETTER_AUTH_URL=             # e.g. http://localhost:3000
 GOOGLE_CLIENT_ID=  GOOGLE_CLIENT_SECRET=
-MICROSOFT_CLIENT_ID=  MICROSOFT_CLIENT_SECRET=  MICROSOFT_TENANT_ID=
-# Public mirrors so the client knows which OAuth buttons to render:
-NEXT_PUBLIC_AUTH_GOOGLE=  NEXT_PUBLIC_AUTH_MICROSOFT=   # "true" when configured
+# Public mirror so the client knows whether to render the OAuth button:
+NEXT_PUBLIC_AUTH_GOOGLE=      # "true" when configured
 EMAIL_PROVIDER=console       # console | resend | smtp
 EMAIL_FROM=                  # verified sender, e.g. "Ngôi Nhà Nhỏ <no-reply@…>"
 RESEND_API_KEY=              # when EMAIL_PROVIDER=resend

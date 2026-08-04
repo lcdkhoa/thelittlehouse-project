@@ -33,10 +33,7 @@ config();
 
 /** Bề mặt Redis tối thiểu mà script cần — đủ để test bằng một keyspace giả. */
 export interface SessionRedis {
-  scan(
-    cursor: string | number,
-    opts: { match: string; count?: number },
-  ): Promise<[string, string[]]>;
+  scan(cursor: string, opts: { match: string; count?: number }): Promise<[string, string[]]>;
   get<T = unknown>(key: string): Promise<T | null>;
   del(...keys: string[]): Promise<number>;
 }
@@ -77,13 +74,16 @@ export async function purgeAuthSessions(
   redis: SessionRedis,
   opts: { apply: boolean },
 ): Promise<PurgeResult> {
-  let cursor: string | number = 0;
+  // Con trỏ giữ dưới dạng CHUỖI cho cả vòng lặp: Upstash nhận `string | number`
+  // nhưng luôn TRẢ VỀ chuỗi, nên khai `string | number` rồi so với `0` khiến TS
+  // báo "no overlap" (đã làm đổ `npm run build` một lần).
+  let cursor = "0";
   const indexKeys: string[] = [];
   do {
     const [next, keys] = await redis.scan(cursor, { match: `${INDEX_PREFIX}*`, count: 500 });
     indexKeys.push(...keys);
-    cursor = next;
-  } while (cursor !== "0" && cursor !== 0);
+    cursor = String(next);
+  } while (cursor !== "0");
 
   let tokenKeys = 0;
   for (const indexKey of indexKeys) {
