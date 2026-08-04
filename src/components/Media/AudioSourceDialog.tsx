@@ -7,6 +7,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
@@ -69,7 +70,7 @@ export default function AudioSourceDialog({
       onSelect(json.data.publicUrl);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
+      setError(serverErrorMessage(t, e, t("editor.audio.uploadError")));
     } finally {
       setUploading(false);
     }

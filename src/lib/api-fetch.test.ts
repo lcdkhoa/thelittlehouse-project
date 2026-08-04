@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiFetch } from "./api-fetch";
+import { apiFetch, readApiError } from "./api-fetch";
 
 /**
  * Node test environment has no `window`/`CustomEvent`; stub just enough for
@@ -127,5 +127,37 @@ describe("apiFetch", () => {
     await apiFetch("/api/x", init);
 
     expect(fetchMock).toHaveBeenCalledWith("/api/x", init);
+  });
+
+  it("still dispatches FEATURE_LOCKED after parse helpers exist (no regression)", async () => {
+    const res = makeResponse(403, {
+      code: "FEATURE_LOCKED",
+      feature: "quiz_media",
+      requiredPlan: "premium",
+    });
+    fetchMock.mockResolvedValue(res);
+
+    const result = await apiFetch("/api/x");
+    expect(result).toBe(res);
+    expect(dispatchEvent).toHaveBeenCalledOnce();
+  });
+});
+
+describe("readApiError", () => {
+  it("classifies a JSON error body into a tier", async () => {
+    const res = makeResponse(409, {
+      success: false,
+      error: "errors.field.unique",
+      field: "code",
+    });
+    const parsed = await readApiError(res);
+    expect(parsed.tier).toBe(1);
+    expect(parsed.field).toBe("code");
+  });
+
+  it("treats a non-JSON body as tier 3", async () => {
+    const res = makeResponse(500, null, true);
+    const parsed = await readApiError(res);
+    expect(parsed.tier).toBe(3);
   });
 });

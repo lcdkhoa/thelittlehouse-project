@@ -9,6 +9,7 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 /**
  * Password unlock for a gated module. On success records the unlock server-side
@@ -37,7 +38,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
       snackbar.success(t("courses.unlock.success"));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("courses.unlock.error"));
+      setError(serverErrorMessage(t, err, t("courses.unlock.error")));
     } finally {
       setPending(false);
     }

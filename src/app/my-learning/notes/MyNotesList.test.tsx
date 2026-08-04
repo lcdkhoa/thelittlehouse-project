@@ -108,7 +108,12 @@ describe("MyNotesList — detail panel", () => {
   });
 
   it("falls back to the grid once a course's last note is deleted", async () => {
-    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+    // Faithful jsonOk envelope: submit() reads success:true, and a 200 without
+    // it (or without a JSON body at all) counts as a failure.
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    } as Response);
     const u = userEvent.setup();
     renderWithProviders(<MyNotesList initialNotes={[note()]} />);
     await u.click(screen.getByText("Algebra"));
@@ -122,7 +127,12 @@ describe("MyNotesList — detail panel", () => {
   });
 
   it("edits a note's body inline and persists it", async () => {
-    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+    // Faithful jsonOk envelope: submit() reads success:true, and a 200 without
+    // it (or without a JSON body at all) counts as a failure.
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    } as Response);
     const u = userEvent.setup();
     renderWithProviders(<MyNotesList initialNotes={[note()]} />);
     await u.click(screen.getByText("Algebra"));
@@ -138,6 +148,28 @@ describe("MyNotesList — detail panel", () => {
       "/api/notes/n1",
       expect.objectContaining({ method: "PATCH" }),
     );
+  });
+
+  /**
+   * D-323 + the empty-state trap: the banner is rendered AFTER the
+   * `notes.length === 0` early return, so deleting a learner's only note
+   * optimistically empties the list and would hide the banner — unless the
+   * revert lands in the same batch as the error. This is the one note where
+   * that ordering is observable.
+   */
+  it("shows the server's reason after a failed delete of the LAST note", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ success: false, error: "Note not found" }, { status: 404 }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<MyNotesList initialNotes={[note()]} />);
+    await u.click(screen.getByText("Algebra"));
+    await u.click(screen.getByRole("button", { name: /delete/i }));
+
+    expect(await screen.findByText("Note not found")).toBeInTheDocument();
+    // Revert restored the note, so the empty state must NOT be showing.
+    expect(screen.queryByText(/no notes or highlights yet/i)).not.toBeInTheDocument();
+    expect(screen.getByText("My note text")).toBeInTheDocument();
   });
 
   it("rolls back and shows an error toast when saving an edit fails", async () => {

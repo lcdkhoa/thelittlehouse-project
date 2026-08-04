@@ -2,6 +2,7 @@
 
 import { Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernEmptyState from "@/components/ModernEmptyState";
@@ -9,6 +10,8 @@ import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { UsersIcon } from "@/components/icons";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
 type InviteRow = {
   id: string;
@@ -22,6 +25,11 @@ export default function PendingInvitesList({ classId }: { classId: string | null
   const snackbar = useSnackbar();
   const [rows, setRows] = useState<InviteRow[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("teach.class.requestFailed"), system: t("teach.class.requestFailed") },
+  });
 
   const load = useCallback(async () => {
     if (!classId) return;
@@ -47,15 +55,11 @@ export default function PendingInvitesList({ classId }: { classId: string | null
   const revoke = async (id: string) => {
     setBusyId(id);
     try {
-      const res = await fetch(`/api/class-invites/${id}`, { method: "DELETE" });
-      if (!res.ok) {
-        snackbar.error(t("teach.class.requestFailed"));
-        return;
+      const result = await submit(() => apiFetch(`/api/class-invites/${id}`, { method: "DELETE" }));
+      if (result.ok) {
+        snackbar.success(t("teach.class.inviteRevoked"));
+        await load();
       }
-      snackbar.success(t("teach.class.inviteRevoked"));
-      await load();
-    } catch {
-      snackbar.error(t("teach.class.requestFailed"));
     } finally {
       setBusyId(null);
     }
@@ -63,6 +67,11 @@ export default function PendingInvitesList({ classId }: { classId: string | null
 
   return (
     <ModernPanel title={t("teach.class.pendingInvitesTitle")} sx={{ mb: 3 }}>
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      ) : null}
       {rows == null ? (
         <Typography variant="body2" color="text.secondary">
           …

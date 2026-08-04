@@ -34,6 +34,8 @@ import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { formatDate } from "@/utils/format";
@@ -135,6 +137,14 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [editTranscript, setEditTranscript] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The drawer's edit form owns its own error state — the page-level `error`
+  // banner belongs to the LIST request, and one must not clear the other.
+  const meta = useFormErrors({
+    t,
+    idPrefix: "media",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("teach.media.genericError"), system: t("teach.media.genericError") },
+  });
 
   // Delete confirm + the two-step replace flow.
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -289,28 +299,45 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     await load();
   };
 
+  /** Mirrors the route's patch schema: a name is required and capped at 300. */
+  const metaNameError = (value: string) => {
+    const trimmed = value.trim();
+    if (trimmed.length === 0 || trimmed.length > 300) return "errors.field.mediaNameRequired";
+    return null;
+  };
+
   const saveMeta = async () => {
     /* v8 ignore next -- the Save button that calls this only renders in the
        drawer footer when `selected` is truthy; no UI path invokes it null. */
     if (!selected) return;
+    // The Save button is never disabled (spec §7.1), so the name rule is checked
+    // here and shown ON the box rather than swallowed by the server round-trip.
+    const nameMessage = metaNameError(editName);
+    if (nameMessage) {
+      meta.applyError(
+        { success: false, error: "errors.validation", fields: { name: nameMessage } },
+        400,
+      );
+      return;
+    }
     setSavingMeta(true);
     try {
-      const res = await fetch(`/api/media/assets/${selected.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName,
-          description: editDescription.trim() || null,
-          // Only AUDIO carries a transcript; omitting the key leaves it untouched.
-          ...(selected.kind === "AUDIO" ? { transcript: editTranscript.trim() || null } : {}),
+      const result = await meta.submit(() =>
+        apiFetch(`/api/media/assets/${selected.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editName.trim(),
+            description: editDescription.trim() || null,
+            // Only AUDIO carries a transcript; omitting the key leaves it untouched.
+            ...(selected.kind === "AUDIO" ? { transcript: editTranscript.trim() || null } : {}),
+          }),
         }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error();
-      snackbar.success(t("teach.media.saved"));
-      await load();
-    } catch {
-      snackbar.error(t("teach.media.genericError"));
+      );
+      if (result.ok) {
+        snackbar.success(t("teach.media.saved"));
+        await load();
+      }
     } finally {
       setSavingMeta(false);
     }
@@ -687,11 +714,25 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 {t("teach.media.deleteBlocked", { count: displayedUsedCount })}
               </ModernAlert>
             ) : null}
+            {meta.formError ? (
+              <ModernAlert severity="error" onClose={meta.reset} {...meta.formErrorProps}>
+                {meta.formError}
+              </ModernAlert>
+            ) : null}
             <Box>
               <FieldLabel label={t("teach.media.fieldName")} />
               <ModernTextField
                 value={editName}
-                onChange={(e) => setEditName(e.target.value)}
+                {...meta.fieldProps("name")}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEditName(next);
+                  // Reward early, punish late: re-check only a box already red.
+                  if (!meta.fieldErrors.name) return;
+                  const message = metaNameError(next);
+                  if (message) meta.setFieldError("name", message);
+                  else meta.clearField("name");
+                }}
                 fullWidth
               />
             </Box>
@@ -699,7 +740,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               <FieldLabel label={t("teach.media.fieldDescription")} />
               <ModernTextField
                 value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
+                {...meta.fieldProps("description")}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEditDescription(next);
+                  if (meta.fieldErrors.description) meta.clearField("description");
+                }}
                 fullWidth
                 multiline
                 minRows={2}
@@ -730,11 +776,14 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 <FieldLabel label={t("teach.media.transcript")} />
                 <ModernTextField
                   value={editTranscript}
-                  onChange={(e) => setEditTranscript(e.target.value.slice(0, TRANSCRIPT_MAX_LEN))}
+                  {...meta.fieldProps("transcript", t("teach.media.transcriptHint"))}
+                  onChange={(e) => {
+                    setEditTranscript(e.target.value.slice(0, TRANSCRIPT_MAX_LEN));
+                    if (meta.fieldErrors.transcript) meta.clearField("transcript");
+                  }}
                   fullWidth
                   multiline
                   minRows={4}
-                  helperText={t("teach.media.transcriptHint")}
                 />
               </Box>
             ) : null}

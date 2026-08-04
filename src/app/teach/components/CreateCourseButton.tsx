@@ -10,6 +10,7 @@ import ModernDialog from "@/components/ModernDialog";
 import { PlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 const slugify = (s: string) =>
   s
@@ -44,7 +45,7 @@ export default function CreateCourseButton() {
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.createCourse.error"));
       router.push(`/teach/courses/${json.data.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      setError(serverErrorMessage(t, e, t("teach.common.genericError")));
       setPending(false);
     }
   };

@@ -17,6 +17,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDropzone from "@/components/ModernDropzone";
+import ModernField from "@/components/ModernField";
 import {
   CalendarIcon,
   CheckCircleIcon,
@@ -28,8 +29,11 @@ import {
 } from "@/components/icons";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
-import type { PublicAssignmentQuestion } from "@/lib/assignment-questions";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { answerHasContent, type PublicAssignmentQuestion } from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
 
@@ -70,6 +74,18 @@ interface Submission {
  * ASSIGNMENT player surface: shows the submission status/grade card and, when
  * the student may (re)submit, the text editor + file uploader. Submitting marks
  * the lesson complete server-side (SUBMIT_ASSIGNMENT). See Phase 11 / D-135.
+ *
+ * D-323 — 3-tier errors replace the `serverErrorMessage` stopgap. Two things
+ * the server cannot express are validated here, on submit, so they land as
+ * tier-1 (§7.1):
+ *   • "nothing submitted" belongs to the WORK AREA, not to any one question —
+ *     the server rule is "at least one answer OR one file", so reddening every
+ *     question would be a lie;
+ *   • the file cap, which `handleFiles` used to enforce by silently `break`ing
+ *     out of the loop — the learner picked five files, three appeared, and
+ *     nothing said why.
+ * The GET failure keeps its own `loadError` state: it is a page-level outcome
+ * that decides whether the form exists at all, not a form-submission error.
  */
 export default function AssignmentSubmit({
   lessonId,
@@ -81,6 +97,7 @@ export default function AssignmentSubmit({
   preview: boolean;
 }) {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<"teacher" | "student" | null>(null);
   const [assignment, setAssignment] = useState<AssignmentConfig | null>(null);
@@ -91,7 +108,26 @@ export default function AssignmentSubmit({
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** GET-failure only — see the component note. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const {
+    fieldProps,
+    formError,
+    formErrorProps,
+    submit,
+    clearField,
+    setFieldError,
+    reset,
+    applyError,
+  } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    idPrefix: "assignment",
+    fallbacks: {
+      form: t("courses.assignment.submitError"),
+      system: t("courses.assignment.submitError"),
+    },
+  });
 
   const load = useCallback(async () => {
     try {
@@ -111,7 +147,7 @@ export default function AssignmentSubmit({
         setEditing(false);
       }
     } catch {
-      setError(t("courses.assignment.submitError"));
+      setLoadError(t("courses.assignment.submitError"));
     } finally {
       setLoading(false);
     }
@@ -148,10 +184,10 @@ export default function AssignmentSubmit({
     // Assignment row at all — a teacher who never opened the config panel. That
     // second case used to `return null`, so the student saw the instructions and
     // then blank space, and the teacher had no idea a step was missing (D-255).
-    if (error) {
+    if (loadError) {
       return (
         <ModernAlert severity="error" sx={{ mt: 2 }}>
-          {error}
+          {loadError}
         </ModernAlert>
       );
     }
@@ -181,38 +217,73 @@ export default function AssignmentSubmit({
   const graded = submission?.status === "GRADED";
   const canEdit = !graded && !closed;
 
+  /**
+   * Mirrors the server's rule exactly — at least one answer OR one file — by
+   * calling the same `answerHasContent` it uses. Re-implementing "is this
+   * empty" here would drift from the route the moment either side changed.
+   */
+  const hasWork =
+    (allowsText &&
+      (hasQuestions
+        ? questions.some((q) => answerHasContent(answers[q.id]))
+        : answerHasContent(content))) ||
+    (allowsFile && files.length > 0);
+
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;
     setUploading(true);
-    setError(null);
+    clearField("attachments");
     try {
+      const room = assignment.maxFiles - files.length;
+      // Over the cap used to be a silent `break` mid-loop: some files uploaded,
+      // the rest vanished with no explanation (D-323).
+      if (list.length > room) {
+        setFieldError("attachments", "errors.field.tooManyFiles");
+      }
       const added: Attachment[] = [];
-      for (const file of Array.from(list)) {
-        if (files.length + added.length >= assignment.maxFiles) break;
+      for (const file of Array.from(list).slice(0, Math.max(room, 0))) {
         const fd = new FormData();
         fd.append("file", file);
         const res = await fetch(`/api/lessons/${lessonId}/submissions/upload`, {
           method: "POST",
           body: fd,
         });
-        const json = await res.json();
-        if (!res.ok || !json.success)
-          throw new Error(json.error ?? t("courses.assignment.uploadError"));
+        const json = await res.json().catch(() => null);
+        if (!res.ok || json?.success !== true) {
+          applyError(json, res.status, {
+            form: t("courses.assignment.uploadError"),
+            system: t("courses.assignment.uploadError"),
+          });
+          return;
+        }
         added.push(json.data);
       }
       setFiles((f) => [...f, ...added]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.assignment.uploadError"));
+      snackbar.error(serverErrorMessage(t, e, t("courses.assignment.uploadError")));
     } finally {
       setUploading(false);
     }
   };
 
-  const submit = async () => {
+  const handleSubmit = async () => {
+    // Validate on submit and point at the offending area — never disable the
+    // button to "prevent" this, which hides WHICH part is wrong (§7.1).
+    if (!hasWork) {
+      setFieldError("work", "errors.field.assignmentEmpty");
+      // Ask the hook for the id rather than rebuilding "assignment-work" by
+      // hand — a changed idPrefix would otherwise scroll to nothing, silently.
+      const target = document.getElementById(fieldProps("work").id);
+      // jsdom (and some wrappers) have no scrollIntoView.
+      if (typeof target?.scrollIntoView === "function") {
+        target.scrollIntoView({ block: "center" });
+      }
+      return;
+    }
     setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/lessons/${lessonId}/submissions`, {
+    reset();
+    const result = await submit(() =>
+      fetch(`/api/lessons/${lessonId}/submissions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -222,16 +293,10 @@ export default function AssignmentSubmit({
           answers: allowsText && hasQuestions ? answers : undefined,
           attachments: allowsFile ? files : [],
         }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success)
-        throw new Error(json.error ?? t("courses.assignment.submitError"));
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.assignment.submitError"));
-    } finally {
-      setBusy(false);
-    }
+      }),
+    );
+    setBusy(false);
+    if (result.ok) await load();
   };
 
   return (
@@ -260,9 +325,9 @@ export default function AssignmentSubmit({
         ) : null}
       </Stack>
 
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
         </ModernAlert>
       ) : null}
 
@@ -289,25 +354,42 @@ export default function AssignmentSubmit({
           from seeing the status card and a blank locked form stacked together. */}
       {(readOnly ? !submission : editing && (canEdit || !submission) && !closed) ? (
         <GroupCard label={t("courses.assignment.yourWork")} sx={{ gap: 2 }}>
-          {allowsText && hasQuestions ? (
-            questions.map((q, i) => (
-              <AssignmentQuestionField
-                key={q.id}
-                question={q}
-                index={i}
-                value={answers[q.id]}
-                onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+          {/* One tier-1 target for the whole work area: the server's rule is
+              "one answer OR one file", so no single question owns the error. */}
+          <ModernField {...fieldProps("work")}>
+            {allowsText && hasQuestions ? (
+              questions.map((q, i) => (
+                <AssignmentQuestionField
+                  key={q.id}
+                  question={q}
+                  index={i}
+                  value={answers[q.id]}
+                  onChange={(v) => {
+                    setAnswers((a) => ({ ...a, [q.id]: v }));
+                    clearField("work");
+                  }}
+                  disabled={readOnly}
+                />
+              ))
+            ) : allowsText ? (
+              <SubmissionEditor
+                initialContent={content}
+                onChange={(v) => {
+                  setContent(v);
+                  clearField("work");
+                }}
                 disabled={readOnly}
               />
-            ))
-          ) : allowsText ? (
-            <SubmissionEditor initialContent={content} onChange={setContent} disabled={readOnly} />
-          ) : null}
+            ) : null}
+          </ModernField>
 
           {allowsFile ? (
-            <Box>
+            <ModernField {...fieldProps("attachments")}>
               <ModernDropzone
-                onFiles={handleFiles}
+                onFiles={(list) => {
+                  clearField("work");
+                  void handleFiles(list);
+                }}
                 busy={uploading}
                 disabled={readOnly || uploading || files.length >= assignment.maxFiles}
                 label={
@@ -323,14 +405,14 @@ export default function AssignmentSubmit({
                 onRemove={(i) => setFiles((f) => f.filter((_, idx) => idx !== i))}
                 t={t}
               />
-            </Box>
+            </ModernField>
           ) : null}
 
           {/* Hidden, not merely disabled: there is nothing for a read-only
               viewer to submit, and a greyed button invites a pointless click. */}
           {readOnly ? null : (
             <Box sx={{ textAlign: "right" }}>
-              <ModernButton onClick={submit} disabled={busy || uploading}>
+              <ModernButton onClick={handleSubmit} disabled={busy || uploading}>
                 {busy
                   ? t("courses.assignment.submitting")
                   : submission

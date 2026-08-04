@@ -11,9 +11,12 @@ import {
 } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import { formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernAlert from "@/components/ModernAlert";
 import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -66,6 +69,17 @@ export default function PlansManager({
   });
   const [confirm, setConfirm] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Saving is the common action, so it owns the hook-level fallback; `doDelete`
+  // overrides it per call (one hook, two very different failures).
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.plans.saveFailed"), system: t("admin.plans.saveFailed") },
+  });
+  const deleteFallbacks = {
+    form: t("admin.plans.deleteFailed"),
+    system: t("admin.plans.deleteFailed"),
+  };
 
   // Registry is the source of truth for which features exist and how they group.
   // Match each registry entry to its DB row (by key) to get the id used by the
@@ -89,14 +103,17 @@ export default function PlansManager({
        `confirm` is null (the dialog's `open` is `confirm !== null`). */
     if (!confirm) return;
     setDeleting(true);
+    reset();
     try {
-      const res = await fetch(`/api/admin/plans/${confirm.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("delete failed");
-      snackbar.success(t("admin.plans.deleted"));
-      setConfirm(null);
-      router.refresh();
-    } catch {
-      snackbar.error(t("admin.plans.deleteFailed"));
+      const result = await submit(
+        () => apiFetch(`/api/admin/plans/${confirm.id}`, { method: "DELETE" }),
+        { fallbacks: deleteFallbacks },
+      );
+      if (result.ok) {
+        snackbar.success(t("admin.plans.deleted"));
+        setConfirm(null);
+        router.refresh();
+      }
     } finally {
       setDeleting(false);
     }
@@ -104,6 +121,7 @@ export default function PlansManager({
 
   async function toggle(planId: string, featureId: string, next: boolean) {
     const cellKey = `${planId}:${featureId}`;
+    reset();
     setSaving((prev) => new Set(prev).add(cellKey));
     // Optimistic update.
     setCells((prev) => {
@@ -113,22 +131,24 @@ export default function PlansManager({
       return copy;
     });
     try {
-      const res = await fetch("/api/admin/plan-features", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, featureId, enabled: next }),
-      });
-      if (!res.ok) throw new Error("save failed");
-      snackbar.success(t("admin.plans.saved"));
-    } catch {
-      // Roll back on failure.
-      setCells((prev) => {
-        const copy = new Set(prev);
-        if (next) copy.delete(cellKey);
-        else copy.add(cellKey);
-        return copy;
-      });
-      snackbar.error(t("admin.plans.saveFailed"));
+      const result = await submit(() =>
+        apiFetch("/api/admin/plan-features", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId, featureId, enabled: next }),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("admin.plans.saved"));
+      } else {
+        // Roll back on failure.
+        setCells((prev) => {
+          const copy = new Set(prev);
+          if (next) copy.delete(cellKey);
+          else copy.add(cellKey);
+          return copy;
+        });
+      }
     } finally {
       setSaving((prev) => {
         const copy = new Set(prev);
@@ -147,23 +167,25 @@ export default function PlansManager({
   async function setValue(planId: string, featureId: string, value: string) {
     const cellKey = `${planId}:${featureId}`;
     const trimmed = value.trim();
+    reset();
     setSaving((prev) => new Set(prev).add(cellKey));
     try {
-      const res = await fetch("/api/admin/plan-features", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          planId,
-          featureId,
-          enabled: trimmed !== "",
-          value: trimmed || null,
+      const result = await submit(() =>
+        apiFetch("/api/admin/plan-features", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            planId,
+            featureId,
+            enabled: trimmed !== "",
+            value: trimmed || null,
+          }),
         }),
-      });
-      if (!res.ok) throw new Error("save failed");
-      setLocalValue(cellKey, trimmed);
-      snackbar.success(t("admin.plans.saved"));
-    } catch {
-      snackbar.error(t("admin.plans.saveFailed"));
+      );
+      if (result.ok) {
+        setLocalValue(cellKey, trimmed);
+        snackbar.success(t("admin.plans.saved"));
+      }
     } finally {
       setSaving((prev) => {
         const copy = new Set(prev);
@@ -322,6 +344,11 @@ export default function PlansManager({
 
   return (
     <Stack spacing={3}>
+      {formError && (
+        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
       {/* Plans management */}
       <ModernPanel
         title={t("admin.plans.plans")}

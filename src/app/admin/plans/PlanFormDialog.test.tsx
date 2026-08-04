@@ -54,19 +54,24 @@ afterEach(() => {
 });
 
 describe("PlanFormDialog", () => {
-  it("renders create mode with an empty form and keeps Save disabled until key + name are set", async () => {
+  it("keeps Save enabled and paints key/name errors on submit when create fields are empty", async () => {
     renderDialog();
     expect(screen.getByText("Add plan")).toBeInTheDocument();
     expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
     expect(screen.getByLabelText(/^name$/i)).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeEnabled();
 
     const u = userEvent.setup();
-    await u.type(screen.getByLabelText(/^name$/i), "Ultra");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await u.click(save);
+    expect(await screen.findByText(/Enter a plan key/i)).toBeInTheDocument();
+    expect(screen.getByText(/Enter a plan name/i)).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
 
-    await u.type(screen.getByLabelText(/^key$/i), "ultra");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await u.type(screen.getByLabelText(/^name$/i), "Ultra");
+    await u.click(save);
+    expect(await screen.findByText(/Enter a plan key/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Enter a plan name/i)).not.toBeInTheDocument();
   });
 
   it("seeds edit mode from initial row and disables the key field", async () => {
@@ -213,26 +218,52 @@ describe("PlanFormDialog", () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it("shows a save-failed snackbar when the API returns a non-ok response", async () => {
-    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false });
+  it("shows a system toast when the API returns a non-ok body without JSON (tier 3)", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new Error("not json");
+      },
+    });
     const u = userEvent.setup();
     const { onClose, onSaved } = renderDialog({ initial: plan() });
 
     await u.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Something went wrong.")).toBeInTheDocument());
     expect(onSaved).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("shows a save-failed snackbar when fetch throws", async () => {
+  it("shows a network toast when fetch throws (tier 3)", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("network"));
     const u = userEvent.setup();
     renderDialog({ initial: plan() });
 
     await u.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Network error. Please try again.")).toBeInTheDocument(),
+    );
+  });
+
+  it("paints a server field error without a toast (tier 1)", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        success: false,
+        error: "errors.field.unique",
+        field: "key",
+      }),
+    });
+    const u = userEvent.setup();
+    renderDialog({ initial: plan() });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/This value is already in use/i)).toBeInTheDocument();
+    expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 
   it("calls onClose from Cancel without saving", async () => {

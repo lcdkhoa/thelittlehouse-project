@@ -176,9 +176,24 @@ describe("CourseProgressPanel", () => {
     expect(await screen.findByText("Boom")).toBeInTheDocument();
   });
 
-  it("falls back to a generic error message when the thrown value has no message", async () => {
+  it("routes a rejected request to the system snackbar", async () => {
     // Simulate a network-level rejection that isn't an Error instance at all.
     (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce("offline");
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Reset whole course" }));
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Reset" }));
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  // Spec §9b step 4 (D-321): an unusable token falls back to THIS panel's
+  // message rather than the generic "Something went wrong."
+  it("routes an unparseable API error body to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false }),
+    });
     const u = userEvent.setup();
     renderPanel();
     await u.click(screen.getByRole("button", { name: "Reset whole course" }));
@@ -187,10 +202,11 @@ describe("CourseProgressPanel", () => {
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 
-  it("falls back to a generic error message when the API error string is empty", async () => {
+  it("routes a 500 reset response to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ success: false }),
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
     });
     const u = userEvent.setup();
     renderPanel();
@@ -339,7 +355,7 @@ describe("CourseProgressPanel", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("falls back to the generic error message when the response body isn't valid JSON", async () => {
+  it("routes a non-JSON response body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
       json: async () => {

@@ -2,11 +2,14 @@
 
 import { Stack, Typography } from "@mui/material";
 import { useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 
 /**
@@ -31,6 +34,16 @@ export default function ResetProgressDialog({
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
+  const {
+    formError,
+    formErrorProps,
+    submit: submitForm,
+    reset,
+  } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("teach.class.requestFailed"), system: t("teach.class.requestFailed") },
+  });
 
   const matched = typed.trim() === userName.trim();
 
@@ -38,21 +51,19 @@ export default function ResetProgressDialog({
     if (!matched) return;
     setPending(true);
     try {
-      const res = await fetch(`/api/classes/${classId}/reset-progress`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-      });
-      if (!res.ok) {
-        snackbar.error(t("teach.class.requestFailed"));
-        return;
+      const result = await submitForm(() =>
+        apiFetch(`/api/classes/${classId}/reset-progress`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId }),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("teach.class.resetSuccess"));
+        setTyped("");
+        onClose();
+        router.refresh();
       }
-      snackbar.success(t("teach.class.resetSuccess"));
-      setTyped("");
-      onClose();
-      router.refresh();
-    } catch {
-      snackbar.error(t("teach.class.requestFailed"));
     } finally {
       setPending(false);
     }
@@ -76,6 +87,11 @@ export default function ResetProgressDialog({
       }
     >
       <Stack spacing={2}>
+        {formError ? (
+          <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        ) : null}
         <Typography variant="body2" color="text.secondary">
           {t("teach.class.resetIntro", { name: userName })}
         </Typography>

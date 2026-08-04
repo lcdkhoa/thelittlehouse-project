@@ -74,6 +74,7 @@ import {
 } from "@/lib/lesson-completion";
 import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import QuizEditor from "./QuizEditor";
 
@@ -160,7 +161,7 @@ export default function LessonEditor({
       router.refresh();
       return;
     }
-    setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+    setError(serverErrorMessage(t, e, t("teach.common.genericError")));
   };
   // Metadata now lives in a right-side drawer (mirrors the Course details
   // drawer) so the content editor gets the full working area.

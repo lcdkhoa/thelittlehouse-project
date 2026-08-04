@@ -21,6 +21,7 @@ vi.mock("@/lib/auth", () => {
 
 vi.mock("@/lib/auth-server", () => ({ auth: { api: { changePassword: vi.fn() } } }));
 
+import { APIError } from "better-auth/api";
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
@@ -62,5 +63,67 @@ describe("POST /api/account/password", () => {
     const res = await POST(makeReq({ currentPassword: "o", newPassword: "newpass123" }));
     expect(res.status).toBe(401);
     expect(mockedChange).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Better Auth throws `APIError.from(status, BASE_ERROR_CODES.X)`, whose body is
+ * `{ message, code }` (`@better-auth/core/dist/utils/error-codes.mjs`). The
+ * generic `handleApiError` branch forwards only `body.message` — English prose
+ * such as "Invalid password", which then reaches a Vietnamese user verbatim and
+ * belongs to no field. Each password-specific code is re-thrown as a
+ * `DomainError` so the client gets a machine token plus a tier-1 target.
+ */
+describe("POST /api/account/password — Better Auth error codes", () => {
+  it("routes a wrong current password onto the currentPassword field", async () => {
+    mockedChange.mockRejectedValue(
+      new APIError("BAD_REQUEST", { message: "Invalid password", code: "INVALID_PASSWORD" }),
+    );
+    const res = await POST(makeReq({ currentPassword: "wrong", newPassword: "newpass123" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("INVALID_PASSWORD");
+    expect(body.field).toBe("currentPassword");
+  });
+
+  it("routes a too-short/too-long password onto the newPassword field", async () => {
+    for (const code of ["PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG"]) {
+      mockedChange.mockRejectedValue(new APIError("BAD_REQUEST", { message: "nope", code }));
+      const res = await POST(makeReq({ currentPassword: "old", newPassword: "newpass123" }));
+      const body = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(body.error).toBe(code);
+      expect(body.field).toBe("newPassword");
+    }
+  });
+
+  it("keeps an account-level code at tier 2 — no field to blame", async () => {
+    mockedChange.mockRejectedValue(
+      new APIError("BAD_REQUEST", {
+        message: "Credential account not found",
+        code: "CREDENTIAL_ACCOUNT_NOT_FOUND",
+      }),
+    );
+    const res = await POST(makeReq({ currentPassword: "old", newPassword: "newpass123" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("CREDENTIAL_ACCOUNT_NOT_FOUND");
+    expect(body.field).toBeUndefined();
+  });
+
+  // An unmapped code has no `errors.domain.*` entry, so swapping the prose for it
+  // would lose information. Those keep the pre-existing pass-through behaviour.
+  it("passes an unmapped Better Auth error through as prose", async () => {
+    mockedChange.mockRejectedValue(
+      new APIError("FORBIDDEN", { message: "Session is not fresh", code: "SESSION_NOT_FRESH" }),
+    );
+    const res = await POST(makeReq({ currentPassword: "old", newPassword: "newpass123" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("Session is not fresh");
   });
 });

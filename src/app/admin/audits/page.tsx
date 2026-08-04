@@ -5,12 +5,12 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Box, CircularProgress, Stack } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
-import ModernAlert from "@/components/ModernAlert";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import ModernPanel from "@/components/ModernPanel";
 import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import {
   ADMIN_AUDIT_ACTIONS,
   ADMIN_AUDIT_RESOURCES,
@@ -21,13 +21,13 @@ import AuditLogsTable, { type AuditLogRow } from "./AuditLogsTable";
 
 function AdminAuditsInner() {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Actor search stays outside the popup; action/resource/date live in filters.
   const [actor, setActor] = useState("");
@@ -47,7 +47,6 @@ function AdminAuditsInner() {
     const controller = new AbortController();
     (async () => {
       setLoading(true);
-      setError(null);
       try {
         const params = new URLSearchParams();
         params.set("page", String(currentPage));
@@ -69,7 +68,10 @@ function AdminAuditsInner() {
         setTotal(json.data.total);
       } catch (err: unknown) {
         if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
-        setError(t("errors.generic"));
+        // Tầng 3 (D-321): một GET danh sách hỏng không thuộc ô nhập nào, nên nó
+        // là lỗi hệ thống — toast, giống hệt `/admin/orders`. Banner trong trang
+        // dành cho lỗi nghiệp vụ của một thao tác người dùng vừa làm.
+        snackbar.error(t("errors.generic"));
       } finally {
         if (active) setLoading(false);
       }
@@ -79,7 +81,7 @@ function AdminAuditsInner() {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filterConfig chỉ cần tên/kiểu nhóm
-  }, [currentPage, pageSize, debouncedActor, filters, t]);
+  }, [currentPage, pageSize, debouncedActor, filters, snackbar, t]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
   // now-out-of-range page.
@@ -129,12 +131,6 @@ function AdminAuditsInner() {
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("admin.audits.title")} subtitle={t("admin.audits.subtitle")} />
-
-      {error && (
-        <ModernAlert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </ModernAlert>
-      )}
 
       <ModernPanel
         title={t("common.list")}

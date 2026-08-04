@@ -31,6 +31,7 @@ import { useQuizTimer } from "@/contexts/QuizTimerContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import PledgeOverlay from "./PledgeOverlay";
 
 interface Quiz {
@@ -206,7 +207,7 @@ export default function QuizRunner({
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.quiz.loadErrorShort"));
+      setError(serverErrorMessage(t, e, t("courses.quiz.loadErrorShort")));
     } finally {
       setLoading(false);
     }
@@ -384,7 +385,7 @@ export default function QuizRunner({
         if (isGuest) onGuestScore?.(lessonId, { score: json.data.score ?? 0, total: 100 });
         if (!ephemeral) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
-        setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
+        setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
       } finally {
         setSubmitting(false);
       }
@@ -478,7 +479,7 @@ export default function QuizRunner({
       // limit — same path the teacher preview uses. No student-only in-body clock.
       if (json.data.timeLimitSeconds) startExamTimer(lessonId, json.data.timeLimitSeconds);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
+      setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
     } finally {
       setExamStarting(false);
     }

@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { Box, MenuItem, Stack, Typography } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { autoSavingPct } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import { formatVnd } from "@/utils/format";
@@ -109,9 +112,14 @@ export default function PlanFormDialog({
   const isEdit = initial !== null;
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const { fieldProps, formError, submit, clearField, reset, applyError } = useFormErrors({
+    t,
+    onSystemError: (msg) => snackbar.error(msg),
+  });
 
   useEffect(() => {
     if (!open) return;
+    reset();
     setForm(
       initial
         ? {
@@ -126,7 +134,7 @@ export default function PlanFormDialog({
           }
         : EMPTY,
     );
-  }, [open, initial]);
+  }, [open, initial, reset]);
 
   /** Monthly price as currently typed — the basis every auto badge is derived from. */
   const monthlyTyped = Number(form.prices.MONTH.amount.trim()) || 0;
@@ -136,9 +144,22 @@ export default function PlanFormDialog({
       ...prev,
       prices: { ...prev.prices, [iv]: { ...prev.prices[iv], ...patch } },
     }));
+    clearField(`prices.${iv}.amount`);
+  }
+
+  function validateClient(): boolean {
+    const fields: Record<string, string> = {};
+    if (!isEdit && !form.key.trim()) fields.key = "errors.field.planKeyRequired";
+    if (!form.name.trim()) fields.name = "errors.field.planNameRequired";
+    if (Object.keys(fields).length > 0) {
+      applyError({ success: false, error: "errors.validation", fields }, 400);
+      return false;
+    }
+    return true;
   }
 
   async function save() {
+    if (!validateClient()) return;
     setBusy(true);
     try {
       // One entry per term. MONTH carries no badge fields — there is nothing to
@@ -169,23 +190,22 @@ export default function PlanFormDialog({
         isActive: form.isActive,
       };
       if (!isEdit) payload.key = form.key.trim();
-      const res = await fetch(isEdit ? `/api/admin/plans/${initial.id}` : "/api/admin/plans", {
-        method: isEdit ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("save failed");
-      snackbar.success(t("admin.plans.saved"));
-      onSaved();
-      onClose();
-    } catch {
-      snackbar.error(t("admin.plans.saveFailed"));
+      const result = await submit(async () =>
+        apiFetch(isEdit ? `/api/admin/plans/${initial.id}` : "/api/admin/plans", {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("admin.plans.saved"));
+        onSaved();
+        onClose();
+      }
     } finally {
       setBusy(false);
     }
   }
-
-  const canSave = form.name.trim().length > 0 && (isEdit || form.key.trim().length > 0);
 
   return (
     <ModernDialog
@@ -198,32 +218,48 @@ export default function PlanFormDialog({
           <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("admin.plans.cancel")}
           </ModernButton>
-          <ModernButton buttonVariant="primary" onClick={save} disabled={busy || !canSave}>
+          <ModernButton buttonVariant="primary" onClick={save} disabled={busy}>
             {t("admin.plans.save")}
           </ModernButton>
         </>
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
+        {formError && (
+          <ModernAlert severity="error" sx={{ mb: 0 }}>
+            {formError}
+          </ModernAlert>
+        )}
         <ModernTextField
           label={t("admin.plans.fKey")}
           value={form.key}
           disabled={isEdit}
-          helperText={t("admin.plans.keyHint")}
-          onChange={(e) => setForm({ ...form, key: e.target.value })}
+          {...fieldProps("key", t("admin.plans.keyHint"))}
+          onChange={(e) => {
+            setForm({ ...form, key: e.target.value });
+            clearField("key");
+          }}
           fullWidth
         />
         <ModernTextField
           label={t("admin.plans.fName")}
           value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          {...fieldProps("name")}
+          onChange={(e) => {
+            setForm({ ...form, name: e.target.value });
+            clearField("name");
+          }}
           fullWidth
         />
         <ModernTextField
           label={t("admin.plans.pRank")}
           type="number"
           value={form.rank}
-          onChange={(e) => setForm({ ...form, rank: Number(e.target.value) })}
+          {...fieldProps("rank")}
+          onChange={(e) => {
+            setForm({ ...form, rank: Number(e.target.value) });
+            clearField("rank");
+          }}
           fullWidth
         />
         {/* Prices, one block per purchasable term (D-284). The term list is
@@ -241,6 +277,10 @@ export default function PlanFormDialog({
               const lastRow = initial?.prices.find((r) => r.interval === iv);
               const autoPct = autoSavingPct(monthlyTyped, Number(p.amount.trim()) || 0, iv);
               const shownPct = p.savingMode === "auto" ? autoPct : Number(p.savingPct.trim()) || 0;
+              const amountHint =
+                p.amount.trim() === "" && lastRow
+                  ? t("admin.plans.pLastPrice", { price: formatVnd(lastRow.amount, locale) })
+                  : undefined;
               return (
                 <Box
                   key={iv}
@@ -255,11 +295,7 @@ export default function PlanFormDialog({
                     type="number"
                     value={p.amount}
                     onChange={(e) => setPrice(iv, { amount: e.target.value })}
-                    helperText={
-                      p.amount.trim() === "" && lastRow
-                        ? t("admin.plans.pLastPrice", { price: formatVnd(lastRow.amount, locale) })
-                        : undefined
-                    }
+                    {...fieldProps(`prices.${iv}.amount`, amountHint)}
                     fullWidth
                   />
                   {/* MONTH is the baseline every other term is compared against,
@@ -323,13 +359,21 @@ export default function PlanFormDialog({
         <ModernTextField
           label={t("admin.plans.pBadge")}
           value={form.badge}
-          onChange={(e) => setForm({ ...form, badge: e.target.value })}
+          {...fieldProps("badge")}
+          onChange={(e) => {
+            setForm({ ...form, badge: e.target.value });
+            clearField("badge");
+          }}
           fullWidth
         />
         <ModernTextField
           label={t("admin.plans.fDescription")}
           value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          {...fieldProps("description")}
+          onChange={(e) => {
+            setForm({ ...form, description: e.target.value });
+            clearField("description");
+          }}
           fullWidth
           multiline
         />
@@ -337,7 +381,11 @@ export default function PlanFormDialog({
           label={t("admin.plans.fOrder")}
           type="number"
           value={form.order}
-          onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+          {...fieldProps("order")}
+          onChange={(e) => {
+            setForm({ ...form, order: Number(e.target.value) });
+            clearField("order");
+          }}
           fullWidth
         />
         <ModernToggle

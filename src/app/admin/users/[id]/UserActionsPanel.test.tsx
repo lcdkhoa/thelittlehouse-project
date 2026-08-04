@@ -254,9 +254,12 @@ describe("UserActionsPanel", () => {
     expect(await screen.findByText("Boom")).toBeInTheDocument();
   });
 
-  it("falls back to a generic message when the API omits an error string", async () => {
+  // Spec §9b step 4 (D-321): an untranslatable/absent token now falls back to
+  // THIS surface's message, not the generic "Something went wrong."
+  it("routes an unparseable API error body to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
+      status: 400,
       json: async () => ({ success: false }),
     });
     const u = userEvent.setup();
@@ -265,12 +268,144 @@ describe("UserActionsPanel", () => {
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 
-  it("falls back to a generic message when the request rejects with a non-Error value", async () => {
+  it("routes a rejected request to the system snackbar", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce("network down");
     const u = userEvent.setup();
     renderPanel();
     await u.click(screen.getByRole("button", { name: "Send password reset" }));
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  it("routes a 500 response to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Send password reset" }));
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  /**
+   * D-320 recorded this panel as "action-only, no input fields" — wrong. The
+   * profile block has two real inputs whose PATCH goes through
+   * `adminUpdateUserSchema`, so a bad email is a TIER-1 error: it belongs on the
+   * email box, not in a banner and never in a toast.
+   */
+  describe("profile field errors (tier 1)", () => {
+    const emailField = () => screen.getByLabelText(/email/i);
+    const nameField = () => screen.getByLabelText(/full name/i);
+    const save = () => screen.getByRole("button", { name: "Save profile" });
+
+    it("paints the email box (not a banner, not a toast) when the server rejects the format", async () => {
+      (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "errors.validation",
+          fields: { email: "errors.field.emailInvalid" },
+        }),
+      });
+      const u = userEvent.setup();
+      renderPanel();
+      await u.click(save());
+
+      const input = await screen.findByLabelText(/email/i);
+      await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+      // Tier 1 must not double up as a banner or a toast (spec §7.6).
+      expect(screen.queryByText("Request failed.")).not.toBeInTheDocument();
+      // MUI only wires aria-describedby when the control has an id.
+      expect(input).toHaveAttribute("aria-describedby");
+    });
+
+    it("validates the email locally on submit without calling the API", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await u.clear(emailField());
+      await u.type(emailField(), "not-an-email");
+      await u.click(save());
+
+      expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("flags an empty name and clears it again once the user types (reward early, punish late)", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await u.clear(nameField());
+      await u.click(save());
+
+      expect(await screen.findByText("This field is required.")).toBeInTheDocument();
+      expect(fetch).not.toHaveBeenCalled();
+
+      await u.type(nameField(), "Jane Smith");
+      await waitFor(() =>
+        expect(screen.queryByText("This field is required.")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("keeps the Save profile button enabled while a field is invalid", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await u.clear(nameField());
+      await u.click(save());
+
+      await screen.findByText("This field is required.");
+      expect(save()).toBeEnabled();
+    });
+
+    it("routes a duplicate-email 409 onto the email box", async () => {
+      (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ success: false, error: "errors.field.unique", field: "email" }),
+      });
+      const u = userEvent.setup();
+      renderPanel();
+      await u.click(save());
+
+      expect(
+        await screen.findByText("This value is already in use. Please choose a different one."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Request failed.")).not.toBeInTheDocument();
+    });
+
+    /**
+     * The profile block keeps its OWN error state: `run()` resets the action
+     * hook on every button press, so a shared hook would silently wipe a red
+     * email box the moment the admin clicked "Send password reset".
+     */
+    it("keeps the profile field error when an unrelated action runs", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await u.clear(emailField());
+      await u.type(emailField(), "nope");
+      await u.click(save());
+      await screen.findByText("Enter a valid email address.");
+
+      await u.click(screen.getByRole("button", { name: "Send password reset" }));
+
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    });
+
+    it("clears the profile error after a successful save", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await u.clear(nameField());
+      await u.click(save());
+      await screen.findByText("This field is required.");
+
+      await u.type(nameField(), "Jane Smith");
+      await u.click(save());
+
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(screen.queryByText("This field is required.")).not.toBeInTheDocument();
+    });
   });
 
   it("shows the admin role chip and label", () => {
@@ -336,7 +471,7 @@ describe("UserActionsPanel", () => {
     expect(impersonateUser).not.toHaveBeenCalled();
   });
 
-  it("shows a generic error when impersonation rejects with a non-Error value", async () => {
+  it("shows a system error when impersonation rejects with a non-Error value", async () => {
     impersonateUser.mockRejectedValueOnce("boom");
     const u = userEvent.setup();
     renderPanel();
@@ -344,7 +479,39 @@ describe("UserActionsPanel", () => {
     expect(await screen.findByText("Impersonate this user?")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Confirm" }));
 
+    expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  /**
+   * `authClient` is built without `throw`, and @better-fetch/fetch then RESOLVES
+   * with `{ data: null, error }` instead of rejecting (dist/index.js:733-739).
+   * The old code awaited the call, ignored the returned error and navigated
+   * anyway — an API failure with no UI signal at all, which is exactly what the
+   * epic invariant forbids.
+   */
+  it("surfaces a resolved impersonation error instead of navigating", async () => {
+    impersonateUser.mockResolvedValueOnce({
+      data: null,
+      error: { message: "You cannot impersonate an admin", status: 403 },
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Impersonate" }));
+    await u.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("You cannot impersonate an admin")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the panel message when the resolved error carries no message", async () => {
+    impersonateUser.mockResolvedValueOnce({ data: null, error: { status: 500 } });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Impersonate" }));
+    await u.click(screen.getByRole("button", { name: "Confirm" }));
+
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("renders the current subscription period when the tier has an expiry and start", () => {

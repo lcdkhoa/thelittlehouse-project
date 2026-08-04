@@ -166,7 +166,7 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true });
   });
 
-  it("rolls back a boolean toggle on save failure", async () => {
+  it("rolls back a boolean toggle and shows a system error for an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -221,7 +221,10 @@ describe("PlansManager", () => {
     );
   });
 
-  it("shows an error snackbar and does not close the dialog when delete fails", async () => {
+  // The stub sends no `status` and no `error`, so it lands in tier 3 — worth
+  // keeping, but it is NOT the real 400/409 path, which the two tests after it
+  // cover (D-321 / F5).
+  it("shows a system snackbar and does not close the dialog for an invalid delete error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -232,7 +235,43 @@ describe("PlansManager", () => {
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
+    // Spec §9b step 4: contextual fallback, and DELETE's own — not "Save failed".
     await waitFor(() => expect(screen.getByText("Delete failed")).toBeInTheDocument());
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows a 409 delete refusal in the banner and keeps the dialog open", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ success: false, error: "This plan still has active subscribers." }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    // Server prose is written for the user — never swapped for a fallback (§9b).
+    expect(await screen.findByText("This plan still has active subscribers.")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the DELETE message for a 400 domain code it cannot translate", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ success: false, error: "PLAN_HAS_ACTIVE_ORDERS" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
+    // The raw machine token must never reach the screen.
+    expect(screen.queryByText("PLAN_HAS_ACTIVE_ORDERS")).not.toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -308,7 +347,7 @@ describe("PlansManager", () => {
     expect(toggle).not.toBeChecked();
   });
 
-  it("rolls back an OFF toggle to checked again on save failure", async () => {
+  it("rolls back an OFF toggle to checked again on an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -350,7 +389,7 @@ describe("PlansManager", () => {
     });
   });
 
-  it("shows an error snackbar when saving a number/enum feature cell fails", async () => {
+  it("shows a system snackbar for an invalid number/enum save error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
       json: async () => ({ success: false }),
@@ -366,6 +405,42 @@ describe("PlansManager", () => {
     await u.tab();
 
     await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+  });
+
+  it("shows an authorization error in the action banner", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ success: false, error: "Only administrators can change plan values." }),
+    });
+    const u = userEvent.setup();
+    renderPanel({
+      features: [
+        { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+      ],
+    });
+    await u.click(screen.getAllByRole("switch")[0]);
+
+    expect(
+      await screen.findByText("Only administrators can change plan values."),
+    ).toBeInTheDocument();
+  });
+
+  it("routes a 500 action failure to the system snackbar", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    });
+    const u = userEvent.setup();
+    renderPanel({
+      features: [
+        { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+      ],
+    });
+    await u.click(screen.getAllByRole("switch")[0]);
+
+    expect(await screen.findByText("Save failed")).toBeInTheDocument();
   });
 
   it("edits an enum feature cell via select", async () => {

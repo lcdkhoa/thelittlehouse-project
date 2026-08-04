@@ -9,6 +9,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type Phase = "loading" | "waiting" | "approved" | "expired" | "error";
 
@@ -37,7 +38,7 @@ export default function QrLogin() {
       setRequestId(json.data.requestId);
       setPhase("waiting");
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("errors.generic"));
+      setError(serverErrorMessage(t, e, t("errors.generic")));
       setPhase("error");
     }
   }, [t]);
@@ -69,7 +70,7 @@ export default function QrLogin() {
       } catch (e) {
         if (active) {
           clearInterval(interval);
-          setError(e instanceof Error ? e.message : t("errors.generic"));
+          setError(serverErrorMessage(t, e, t("errors.generic")));
           setPhase("error");
         }
       }

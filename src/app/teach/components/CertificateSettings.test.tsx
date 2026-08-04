@@ -63,10 +63,12 @@ function mockFetchDefault() {
     if (typeof url === "string" && url.endsWith("/certificate/issued")) {
       return { ok: true, json: async () => ({ data: ISSUED }) };
     }
+    // Real routes answer with the jsonOk envelope; `success: true` is what
+    // marks a write as having actually succeeded.
     if (typeof url === "string" && url.endsWith("/certificate") && init?.method === "PUT") {
-      return { ok: true, json: async () => ({ data: {} }) };
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
     }
-    return { ok: true, json: async () => ({ data: {} }) };
+    return { ok: true, json: async () => ({ success: true, data: {} }) };
   });
 }
 
@@ -175,14 +177,100 @@ describe("CertificateSettings loaded state", () => {
     });
   });
 
-  it("disables the revoke submit button until the reason has 3+ characters", async () => {
+  /**
+   * Spec §7.1 — a greyed button says nothing about WHY. The button stays
+   * pressable and pressing it paints the box that is wrong. (This assertion
+   * used to demand `toBeDisabled()`; §10 predicted exactly this flip, and the
+   * fix is to change the behaviour, not to weaken the assertion.)
+   */
+  it("keeps the revoke submit pressable and explains a too-short reason", async () => {
     const user = userEvent.setup();
     renderPanel();
     await screen.findByText("Jane Doe");
     await user.click(screen.getByRole("button", { name: "Request revocation" }));
     const dialog = await screen.findByRole("dialog");
     const submitBtn = within(dialog).getByRole("button", { name: "Submit request" });
-    expect(submitBtn).toBeDisabled();
+    expect(submitBtn).toBeEnabled();
+
+    await user.type(within(dialog).getByLabelText("Reason for revocation"), "no");
+    await user.click(submitBtn);
+
+    expect(
+      await screen.findByText("The revocation reason needs 3–1000 characters."),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith(
+      "/api/courses/c1/certificate/revoke-request",
+      expect.anything(),
+    );
+
+    await user.type(within(dialog).getByLabelText("Reason for revocation"), "pe fraud");
+    await waitFor(() =>
+      expect(
+        screen.queryByText("The revocation reason needs 3–1000 characters."),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * `issuerName` is a real box behind `certConfigSchema.max(120)`. Before Pha 3
+   * every failure — including this one — became the same "Save failed" toast.
+   */
+  it("paints the issuer box when the server rejects its length", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async (url: string, init?: RequestInit) => {
+        if (typeof url === "string" && url.endsWith("/certificate/issued")) {
+          return { ok: true, json: async () => ({ data: [] }) };
+        }
+        if (typeof url === "string" && url.endsWith("/certificate") && init?.method === "PUT") {
+          return Response.json(
+            {
+              success: false,
+              error: "errors.validation",
+              fields: { issuerName: "errors.field.issuerTooLong" },
+            },
+            { status: 400 },
+          );
+        }
+        return { ok: true, json: async () => ({ data: CFG }) };
+      },
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Completion certificate");
+
+    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+
+    expect(await screen.findByText("This must be 120 characters or fewer.")).toBeInTheDocument();
+    const box = screen.getByLabelText("Issuer name");
+    await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));
+    expect(box).toHaveAttribute("aria-describedby");
+    expect(screen.queryByText("Save failed")).not.toBeInTheDocument();
+  });
+
+  it("keeps the server's own refusal instead of the generic save message", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async (url: string, init?: RequestInit) => {
+        if (typeof url === "string" && url.endsWith("/certificate/issued")) {
+          return { ok: true, json: async () => ({ data: [] }) };
+        }
+        if (typeof url === "string" && url.endsWith("/certificate") && init?.method === "PUT") {
+          return Response.json(
+            { success: false, error: "Only the course owner may change certificates." },
+            { status: 403 },
+          );
+        }
+        return { ok: true, json: async () => ({ data: CFG }) };
+      },
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Completion certificate");
+
+    await user.click(screen.getByRole("button", { name: "Save configuration" }));
+
+    expect(
+      await screen.findByText("Only the course owner may change certificates."),
+    ).toBeInTheDocument();
   });
 
   it("shows an empty state when no certificates have been issued", async () => {

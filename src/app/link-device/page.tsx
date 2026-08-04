@@ -10,6 +10,7 @@ import { AUTH } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type Phase = "loading" | "ready" | "approving" | "done" | "error";
 
@@ -40,7 +41,7 @@ function LinkDeviceInner() {
         }
       } catch (e) {
         if (active) {
-          setError(e instanceof Error ? e.message : t("errors.generic"));
+          setError(serverErrorMessage(t, e, t("errors.generic")));
           setPhase("error");
         }
       }
@@ -67,7 +68,7 @@ function LinkDeviceInner() {
       if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.approveFailed"));
       setPhase("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("errors.generic"));
+      setError(serverErrorMessage(t, e, t("errors.generic")));
       setPhase("error");
     }
   }, [req, t]);

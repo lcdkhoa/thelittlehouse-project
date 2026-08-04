@@ -16,7 +16,9 @@ import {
 } from "@mui/material";
 import { format as fmtDate } from "date-fns";
 import { useRef, useState, useEffect } from "react";
+import ModernAlert from "@/components/ModernAlert";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
+import ModernField from "@/components/ModernField";
 import ModernTextField from "@/components/ModernTextField";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -27,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 import { radius } from "@/styles/brand.config";
 
 /**
@@ -35,6 +38,13 @@ import { radius } from "@/styles/brand.config";
  *
  * Identity lives on `email` (unique, normalized, verified) + the immutable `id`;
  * there is deliberately no username field (D-313).
+ *
+ * Errors go through the shared `useFormErrors` (3-tier model). It replaces a
+ * hand-written `applyServerFieldErrors` that read `json.details` — zod's
+ * treeified tree — and then threw the server's message away, re-deriving each
+ * message from the client's own rules. Any field without a client rule (phone,
+ * date of birth) therefore fell back to a bare "Invalid data", so the server
+ * knowing exactly what was wrong bought the user nothing.
  */
 export default function ProfileSection() {
   const { t, locale } = useTranslation();
@@ -53,8 +63,26 @@ export default function ProfileSection() {
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
-  const [errors, setErrors] = useState<Partial<typeof form>>({});
   const [isDirty, setIsDirty] = useState(false);
+  const {
+    fieldProps,
+    formError,
+    formErrorProps,
+    fieldErrors,
+    submit,
+    clearField,
+    setFieldError,
+    applyError,
+    reset: resetErrors,
+  } = useFormErrors({
+    t,
+    idPrefix: "profile",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: {
+      form: t("account.profile.saveFailed"),
+      system: t("account.profile.saveFailed"),
+    },
+  });
   // Guard for the user→form sync effect: flipping dirty→clean must NOT re-apply
   // a still-stale AuthContext user (that was the F5-required save bug).
   const isDirtyRef = useRef(isDirty);
@@ -74,11 +102,37 @@ export default function ProfileSection() {
     setAvatarUrl(user.image ?? "");
   }, [user]);
 
+  /**
+   * The one place a field's rule lives, so the client check and the server's
+   * `updateProfileSchema` can never disagree. Returns an i18n KEY (what the
+   * shared hook resolves), or undefined when the field is fine.
+   *
+   * `phone` has a rule now for a reason: Chrome's password manager was filling
+   * the saved sign-in email into that box, and a 21-character value fails the
+   * server's `max(20)`. The old build had no client rule there and re-derived
+   * every message locally, so the user got a bare "Invalid data".
+   */
+  const fieldError = (field: keyof typeof form, value: string): string | undefined => {
+    if (field === "name") {
+      if (value.trim().length === 0) return "account.profile.nameRequired";
+      if (value.trim().length > 120) return "errors.field.nameTooLong";
+    }
+    if (field === "phone" && value.trim().length > 20) {
+      return "errors.field.profilePhoneTooLong";
+    }
+    return undefined;
+  };
+
   const handleFieldChange = (field: keyof typeof form, value: string) => {
     setIsDirty(true);
     setForm((f) => ({ ...f, [field]: value }));
-    // Clear this field's inline error as soon as the user edits it.
-    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    // Re-validate a box that is ALREADY red as the user types (spec §7.2) —
+    // clearing unconditionally would turn an empty name green on the first
+    // keystroke of a value that is still wrong.
+    if (!fieldErrors[field]) return;
+    const message = fieldError(field, value);
+    if (message) setFieldError(field, message);
+    else clearField(field);
   };
 
   const initials = (user?.name ?? user?.email ?? "?")
@@ -135,109 +189,83 @@ export default function ProfileSection() {
         await refetchSession();
         snackbar.success(t("account.profile.saved"));
       } else {
-        snackbar.error(json.error ?? t("account.profile.saveFailed"));
+        // `applyError`, NOT `submit()`: submit() resets on success, and a
+        // successful avatar PATCH must not wipe a still-valid red box below it
+        // (an empty name is still empty). `image` has no input of its own, so
+        // the §9b invariant lands this on the banner — which is the truth.
+        applyError(json, res.status, {
+          form: t("account.profile.avatarFailed"),
+          system: t("account.profile.avatarFailed"),
+        });
       }
     } catch {
-      snackbar.error(t("account.profile.saveFailed"));
+      snackbar.error(t("errors.network"));
     } finally {
       setUploadingAvatar(false);
     }
   };
 
-  /**
-   * The one place a field's rule lives, so the client check and the server-error
-   * mapping can never disagree. Returns a localized message, or undefined when
-   * the field is fine.
-   */
-  const fieldError = (field: keyof typeof form): string | undefined => {
-    if (field === "name" && form.name.trim().length === 0) {
-      return t("account.profile.nameRequired");
-    }
-    return undefined;
-  };
-
-  const validate = () => {
-    const errs: Partial<typeof form> = {};
+  const validateClient = () => {
+    const fields: Record<string, string> = {};
     for (const key of Object.keys(form) as (keyof typeof form)[]) {
-      const msg = fieldError(key);
-      if (msg) errs[key] = msg;
+      const message = fieldError(key, form[key]);
+      if (message) fields[key] = message;
     }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  // Map a server validation payload (zod treeified via handleApiError) onto the
-  // matching form fields so 400s show inline/red on the offending field instead
-  // of a generic toast. The message comes from our own rules — the server's zod
-  // text is English-only. Fields with no client-side rule of their own (phone)
-  // fall back to the generic validation message.
-  // Returns true when a field error was applied.
-  const applyServerFieldErrors = (details: unknown): boolean => {
-    const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
-      ?.properties;
-    if (!props) return false;
-    const errs: Partial<typeof form> = {};
-    for (const key of Object.keys(form) as (keyof typeof form)[]) {
-      if (props[key]?.errors?.length) errs[key] = fieldError(key) ?? t("errors.validation");
-    }
-    if (Object.keys(errs).length === 0) return false;
-    setErrors(errs);
-    return true;
+    if (Object.keys(fields).length === 0) return true;
+    // Routed through applyError (not setFieldError) so the hook focuses and
+    // scrolls to the first offending box, and raises the banner for any name it
+    // cannot find on the page — the §9b invariant, for client errors too.
+    applyError({ success: false, error: "errors.validation", fields }, 400);
+    return false;
   };
 
   const handleSave = async () => {
-    if (!validate()) return;
+    if (!validateClient()) return;
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {
-        /* v8 ignore next -- defensive: validate() already blocked save() unless
-         * form.name.trim() is non-empty, so the `undefined` fallback is dead here */
+        /* v8 ignore next -- defensive: validateClient() already blocked save
+         * unless form.name.trim() is non-empty, so the `undefined` fallback is
+         * dead here */
         name: form.name.trim() || undefined,
         phone: form.phone.trim() || null,
         dateOfBirth: form.dateOfBirth || null,
         gender: form.gender || null,
       };
-      const res = await fetch("/api/account/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (json.success) {
+      // No 409 branch: username was the only unique field a user could collide
+      // on here, so with it gone (D-313) a conflict is unreachable and now falls
+      // through to the shared tier-2 banner.
+      const result = await submit<{
+        name?: string | null;
+        phone?: string | null;
+        dateOfBirth?: string | Date | null;
+        gender?: string | null;
+        image?: string | null;
+      }>(() =>
+        fetch("/api/account/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+      );
+      if (result.ok) {
         // Apply the PATCH response immediately so the form does not flash back
         // to the stale AuthContext user when we clear isDirty (the sync effect
         // below would otherwise overwrite with the pre-save session).
-        const saved = json.data as {
-          name?: string | null;
-          phone?: string | null;
-          dateOfBirth?: string | Date | null;
-          gender?: string | null;
-          image?: string | null;
-        };
-        const nextForm = {
+        const saved = result.data ?? {};
+        setForm({
           name: saved.name ?? "",
           phone: saved.phone ?? "",
           dateOfBirth: saved.dateOfBirth ? String(saved.dateOfBirth).split("T")[0] : "",
           gender: saved.gender ?? "",
-        };
-        setForm(nextForm);
+        });
         if (saved.image) setAvatarUrl(saved.image);
-        setErrors({});
         // Refetch BEFORE clearing dirty: the sync effect reads `user` from
         // AuthContext; getSession() alone never updates that atom.
         await refetchSession();
         setIsDirty(false);
         snackbar.success(t("account.profile.saved"));
-        // No 409 branch: username was the only unique field a user could collide
-        // on here, so with it gone (D-313) a conflict is unreachable and would
-        // fall through to the generic error toast below.
-      } else if (res.status === 400 && applyServerFieldErrors(json.details)) {
-        // Field-level validation errors were shown inline; no toast needed.
-      } else {
-        snackbar.error(json.error ?? t("account.profile.saveFailed"));
       }
-    } catch {
-      snackbar.error(t("account.profile.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -457,6 +485,14 @@ export default function ProfileSection() {
             {t("account.profile.personalInfo")}
           </Typography>
 
+          {/* Tier 2 — a refusal that belongs to no single box, and the safety net
+              for a tier-1 `field` the hook could not find on the page (§9b). */}
+          {formError && (
+            <ModernAlert severity="error" onClose={resetErrors} sx={{ mb: 2 }} {...formErrorProps}>
+              {formError}
+            </ModernAlert>
+          )}
+
           <Box
             sx={{
               display: "grid",
@@ -467,9 +503,8 @@ export default function ProfileSection() {
             <ModernTextField
               label={t("common.name")}
               value={form.name}
+              {...fieldProps("name")}
               onChange={(e) => handleFieldChange("name", e.target.value)}
-              error={Boolean(errors.name)}
-              helperText={errors.name}
               required
               autoComplete="off"
               fullWidth
@@ -482,6 +517,7 @@ export default function ProfileSection() {
               onChange={(v) =>
                 handleFieldChange("dateOfBirth", v ? fmtDate(v as Date, "yyyy-MM-dd") : "")
               }
+              {...fieldProps("dateOfBirth")}
               maxDateTime={new Date()}
               fullWidth
             />
@@ -517,28 +553,28 @@ export default function ProfileSection() {
             {/* Phone. autoComplete="off" like every field here: this is a profile
                 form, and Chrome's password manager was filling the saved sign-in
                 email into this box (which then fails the server's max-20 rule).
-                error/helperText are wired because without them a 400 on this field
-                was invisible: applyServerFieldErrors suppresses the toast once it
-                maps a field, so the save failed with no feedback at all. */}
+                It carries its own client rule now, so that 21-character value is
+                caught before the round trip and names the box. */}
             <ModernTextField
               label={t("account.profile.phone")}
               placeholder={t("account.profile.phonePlaceholder")}
               value={form.phone}
+              {...fieldProps("phone")}
               onChange={(e) => handleFieldChange("phone", e.target.value)}
-              error={Boolean(errors.phone)}
-              helperText={errors.phone}
               autoComplete="off"
               fullWidth
             />
 
-            <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mb: 0.75, fontWeight: 600 }}
-              >
-                {t("account.profile.gender")}
-              </Typography>
+            {/* A toggle group is not an input, so it gets its error chrome from
+                ModernField — the wrapper the spec adds for exactly this (§6). It
+                is unreachable in practice (the three buttons are the only values
+                the client can send), but a tier-1 `gender` with nowhere to land
+                would otherwise be silent. */}
+            <ModernField
+              {...fieldProps("gender")}
+              label={t("account.profile.gender")}
+              sx={{ gridColumn: { sm: "1 / -1" } }}
+            >
               <ToggleButtonGroup
                 exclusive
                 size="small"
@@ -579,7 +615,7 @@ export default function ProfileSection() {
                 <ToggleButton value="female">{t("account.profile.genderFemale")}</ToggleButton>
                 <ToggleButton value="other">{t("account.profile.genderOther")}</ToggleButton>
               </ToggleButtonGroup>
-            </Box>
+            </ModernField>
           </Box>
         </Box>
 

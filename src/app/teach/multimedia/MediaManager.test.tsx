@@ -233,6 +233,84 @@ describe("MediaManager metadata + delete", () => {
     );
   });
 
+  /**
+   * The metadata drawer has three real boxes behind the route's patch schema,
+   * but every failure became the same "Something went wrong" toast — so a name
+   * the server rejected left the teacher guessing which box was at fault.
+   */
+  describe("metadata field errors (tier 1)", () => {
+    async function openDrawer(fm: ReturnType<typeof mockFetchFree>) {
+      vi.stubGlobal("fetch", fm);
+      renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+      await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+      fireEvent.click(screen.getByText("Intro clip"));
+      await waitFor(() => expect(screen.getByDisplayValue("Intro clip")).toBeInTheDocument());
+    }
+
+    it("paints the name box when the server rejects it", async () => {
+      const fm = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).match(/\/assets\/m1$/) && init?.method === "PATCH") {
+          return Promise.resolve(
+            Response.json(
+              {
+                success: false,
+                error: "errors.validation",
+                fields: { name: "errors.field.mediaNameRequired" },
+              },
+              { status: 400 },
+            ),
+          );
+        }
+        return mockFetchFree()(input, init);
+      });
+      await openDrawer(fm as unknown as ReturnType<typeof mockFetchFree>);
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(
+        await screen.findByText("Enter a name for this file (300 characters or fewer)."),
+      ).toBeInTheDocument();
+      const box = screen.getByDisplayValue("Intro clip");
+      await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));
+      expect(box).toHaveAttribute("aria-describedby");
+    });
+
+    it("refuses to send an emptied name and says so on the box", async () => {
+      const fm = mockFetchFree();
+      await openDrawer(fm);
+      fireEvent.change(screen.getByDisplayValue("Intro clip"), { target: { value: "  " } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(
+        await screen.findByText("Enter a name for this file (300 characters or fewer)."),
+      ).toBeInTheDocument();
+      const patched = fm.mock.calls.some(
+        (c) =>
+          String(c[0]).match(/\/assets\/m1$/) && (c[1] as { method?: string })?.method === "PATCH",
+      );
+      expect(patched).toBe(false);
+    });
+
+    it("keeps the server's own refusal instead of a generic message", async () => {
+      const fm = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).match(/\/assets\/m1$/) && init?.method === "PATCH") {
+          return Promise.resolve(
+            Response.json(
+              { success: false, error: "This file belongs to another teacher." },
+              { status: 403 },
+            ),
+          );
+        }
+        return mockFetchFree()(input, init);
+      });
+      await openDrawer(fm as unknown as ReturnType<typeof mockFetchFree>);
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText("This file belongs to another teacher.")).toBeInTheDocument();
+    });
+  });
+
   it("lets a teacher delete a not-in-use file after confirming", async () => {
     const fm = mockFetchFree();
     vi.stubGlobal("fetch", fm);

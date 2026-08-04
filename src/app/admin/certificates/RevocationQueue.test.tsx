@@ -78,9 +78,33 @@ describe("RevocationQueue", () => {
     );
   });
 
-  it("shows an error snackbar when the request fails", async () => {
+  it("shows a form banner when the API rejects the action", async () => {
     global.fetch = vi.fn(() =>
-      Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) }),
+      Promise.resolve({
+        ok: false,
+        status: 403,
+        clone() {
+          return this;
+        },
+        json: () =>
+          Promise.resolve({ success: false, error: "Not allowed to revoke this certificate." }),
+      }),
+    ) as unknown as typeof fetch;
+    renderQ([item()]);
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));
+    expect(await screen.findByText("Not allowed to revoke this certificate.")).toBeInTheDocument();
+    expect(snackbar.error).not.toHaveBeenCalled();
+  });
+
+  // Spec §9b step 4 (D-321): the generic placeholder yields to this surface's
+  // own message. (This suite's translator echoes keys, hence the raw key here.)
+  it("shows a system snackbar when the API returns 500", async () => {
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: false,
+        status: 500,
+        json: () => Promise.resolve({ success: false, error: "errors.generic" }),
+      }),
     ) as unknown as typeof fetch;
     renderQ([item()]);
     fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));

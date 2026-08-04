@@ -31,10 +31,13 @@ import type { Anchor } from "./CertAnchorEditor";
 // Node server (no DOMMatrix). CertAnchorEditor is a browser-only canvas editor,
 // so load it client-only to keep it out of the server module graph.
 const CertAnchorEditor = dynamic(() => import("./CertAnchorEditor"), { ssr: false });
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernToggle from "@/components/ModernToggle";
 import ModernChip from "@/components/ModernChip";
 import { LockIcon, MedalIcon } from "@/components/icons";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
 interface CertConfig {
   enabled: boolean;
@@ -95,6 +98,22 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
   const [revokeReason, setRevokeReason] = useState("");
   const [revoking, setRevoking] = useState(false);
 
+  // The config form and the revoke dialog are two independent forms: saving the
+  // config must not wipe a red reason box, and vice versa. Distinct `idPrefix`
+  // keeps their DOM ids apart while both are mounted.
+  const config = useFormErrors({
+    t,
+    idPrefix: "cert",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("certs.saveError"), system: t("certs.saveError") },
+  });
+  const revokeForm = useFormErrors({
+    t,
+    idPrefix: "cert-revoke",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("certs.saveError"), system: t("certs.saveError") },
+  });
+
   const loadIssued = useCallback(() => {
     fetch(`/api/courses/${courseId}/certificate/issued`)
       .then((r) => r.json())
@@ -121,15 +140,14 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
   async function save() {
     setSaving(true);
     try {
-      const res = await fetch(`/api/courses/${courseId}/certificate`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cfg),
-      });
-      if (!res.ok) throw new Error();
-      snackbar.success(t("certs.saved"));
-    } catch {
-      snackbar.error(t("certs.saveError"));
+      const result = await config.submit(() =>
+        apiFetch(`/api/courses/${courseId}/certificate`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cfg),
+        }),
+      );
+      if (result.ok) snackbar.success(t("certs.saved"));
     } finally {
       setSaving(false);
     }
@@ -200,21 +218,36 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
     /* v8 ignore next -- `!revokeTarget` is unreachable via the UI: the only
        caller is the dialog's submit button, and the dialog itself is only
        open (`open={Boolean(revokeTarget)}`) while revokeTarget is set. */
-    if (!revokeTarget || revokeReason.trim().length < 3) return;
+    if (!revokeTarget) return;
+    // The submit button is never disabled (spec §7.1), so the length rule is
+    // enforced here and shown ON the reason box.
+    const length = revokeReason.trim().length;
+    if (length < 3 || length > 1000) {
+      revokeForm.applyError(
+        {
+          success: false,
+          error: "errors.validation",
+          fields: { reason: "errors.field.revokeReasonLength" },
+        },
+        400,
+      );
+      return;
+    }
     setRevoking(true);
     try {
-      const res = await fetch(`/api/courses/${courseId}/certificate/revoke-request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ certificateId: revokeTarget.id, reason: revokeReason.trim() }),
-      });
-      if (!res.ok) throw new Error();
-      snackbar.success(t("certs.revokeSent"));
-      setRevokeTarget(null);
-      setRevokeReason("");
-      loadIssued();
-    } catch {
-      snackbar.error(t("certs.saveError"));
+      const result = await revokeForm.submit(() =>
+        apiFetch(`/api/courses/${courseId}/certificate/revoke-request`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ certificateId: revokeTarget.id, reason: revokeReason.trim() }),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("certs.revokeSent"));
+        setRevokeTarget(null);
+        setRevokeReason("");
+        loadIssued();
+      }
     } finally {
       setRevoking(false);
     }
@@ -259,6 +292,12 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           {t("certs.sectionDesc")}
         </Typography>
       </Box>
+
+      {config.formError ? (
+        <ModernAlert severity="error" onClose={config.reset} {...config.formErrorProps}>
+          {config.formError}
+        </ModernAlert>
+      ) : null}
 
       <ModernToggle
         checked={cfg.enabled}
@@ -392,14 +431,30 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           <TextField
             label={t("certs.issuerName")}
             value={cfg.issuerName ?? ""}
-            onChange={(e) => patch({ issuerName: e.target.value || null })}
+            {...config.fieldProps("issuerName")}
+            onChange={(e) => {
+              const next = e.target.value;
+              patch({ issuerName: next || null });
+              if (!config.fieldErrors.issuerName) return;
+              if (next.trim().length > 120)
+                config.setFieldError("issuerName", "errors.field.issuerTooLong");
+              else config.clearField("issuerName");
+            }}
             size="small"
             fullWidth
           />
           <TextField
             label={t("certs.issuerTitle")}
             value={cfg.issuerTitle ?? ""}
-            onChange={(e) => patch({ issuerTitle: e.target.value || null })}
+            {...config.fieldProps("issuerTitle")}
+            onChange={(e) => {
+              const next = e.target.value;
+              patch({ issuerTitle: next || null });
+              if (!config.fieldErrors.issuerTitle) return;
+              if (next.trim().length > 120)
+                config.setFieldError("issuerTitle", "errors.field.issuerTooLong");
+              else config.clearField("issuerTitle");
+            }}
             size="small"
             fullWidth
           />
@@ -529,11 +584,30 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           </Stack>
         </DialogTitle>
         <DialogContent>
+          {revokeForm.formError ? (
+            <ModernAlert
+              severity="error"
+              sx={{ mb: 2 }}
+              onClose={revokeForm.reset}
+              {...revokeForm.formErrorProps}
+            >
+              {revokeForm.formError}
+            </ModernAlert>
+          ) : null}
           <TextField
             autoFocus
             label={t("certs.revokeReason")}
             value={revokeReason}
-            onChange={(e) => setRevokeReason(e.target.value)}
+            {...revokeForm.fieldProps("reason")}
+            onChange={(e) => {
+              const next = e.target.value;
+              setRevokeReason(next);
+              if (!revokeForm.fieldErrors.reason) return;
+              const length = next.trim().length;
+              if (length < 3 || length > 1000)
+                revokeForm.setFieldError("reason", "errors.field.revokeReasonLength");
+              else revokeForm.clearField("reason");
+            }}
             fullWidth
             multiline
             rows={3}
@@ -544,12 +618,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           <ModernButton buttonVariant="ghost" onClick={() => setRevokeTarget(null)}>
             {t("common.cancel")}
           </ModernButton>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={submitRevoke}
-            disabled={revoking || revokeReason.trim().length < 3}
-          >
+          {/* Never disabled on a bad reason (spec §7.1): pressing it is what
+              explains which box is wrong. `revoking` is a request in flight. */}
+          <Button variant="contained" color="error" onClick={submitRevoke} disabled={revoking}>
             {t("certs.revokeSubmit")}
           </Button>
         </DialogActions>

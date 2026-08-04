@@ -20,6 +20,11 @@ interface ModernAlertProps {
   children: ReactNode;
   /** When provided, renders a close (×) button. */
   onClose?: () => void;
+  /**
+   * Makes the alert addressable — `useFormErrors` scrolls a tier-2 form banner
+   * into view by id, and a caller may point `aria-describedby` at it.
+   */
+  id?: string;
   sx?: SxProps<Theme>;
 }
 
@@ -32,12 +37,14 @@ export default function ModernAlert({
   severity = "info",
   children,
   onClose,
+  id,
   sx,
 }: ModernAlertProps) {
   const Icon = SEVERITY_ICON[severity];
 
   return (
     <Box
+      id={id}
       role="alert"
       sx={[
         (theme) => {

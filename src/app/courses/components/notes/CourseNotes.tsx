@@ -9,6 +9,7 @@ import ModernSnackbar from "@/components/ModernSnackbar";
 import ModernTextField from "@/components/ModernTextField";
 import { ExternalLinkIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 import {
   PLAYER_CARD_RADIUS_PX,
   PLAYER_CARD_RADIUS_XS_PX,
@@ -26,6 +27,13 @@ interface CourseNoteDto extends LessonNoteDto {
  * learner took in this course, grouped by lesson with a lesson filter, inline
  * edit/delete, and a jump-to-lesson link. Renders as a floating card on the
  * player ground, matching the lesson + rail cards (D-240).
+ *
+ * D-323 — edit/delete used to `throw new Error()` on any bad status and print
+ * one generic toast, so "this note no longer exists" (deleted in another tab)
+ * and a 500 read identically. No tier-1 target here on purpose: the only input
+ * is NoteCard's textarea, and the card closes its edit mode before the response
+ * lands, so a field error has nowhere to paint — the hook's invariant lifts it
+ * to the banner, which is the right place for it.
  */
 export default function CourseNotes({
   courseId,
@@ -39,7 +47,12 @@ export default function CourseNotes({
   const [error, setError] = useState(false);
   const [notes, setNotes] = useState<CourseNoteDto[]>([]);
   const [lessonFilter, setLessonFilter] = useState<string>("all");
-  const [actionError, setActionError] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: setToast,
+    idPrefix: "course-notes",
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -82,29 +95,25 @@ export default function CourseNotes({
   const saveEdit = async (id: string, body: string) => {
     const prev = notes;
     setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, body } : n)));
-    try {
-      const res = await fetch(`/api/notes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body }),
-      });
-      if (!res.ok) throw new Error();
-    } catch {
-      setNotes(prev);
-      setActionError(true);
-    }
+    const result = await submit(
+      () =>
+        fetch(`/api/notes/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body }),
+        }),
+      { fallbacks: { form: t("courses.notes.saveError"), system: t("courses.notes.saveError") } },
+    );
+    if (!result.ok) setNotes(prev);
   };
 
   const remove = async (id: string) => {
     const prev = notes;
     setNotes((cur) => cur.filter((n) => n.id !== id));
-    try {
-      const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-    } catch {
-      setNotes(prev);
-      setActionError(true);
-    }
+    const result = await submit(() => fetch(`/api/notes/${id}`, { method: "DELETE" }), {
+      fallbacks: { form: t("courses.notes.deleteError"), system: t("courses.notes.deleteError") },
+    });
+    if (!result.ok) setNotes(prev);
   };
 
   return (
@@ -141,6 +150,12 @@ export default function CourseNotes({
         <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 3 }}>
           {t("courses.notes.title")}
         </Typography>
+
+        {formError ? (
+          <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        ) : null}
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -208,10 +223,10 @@ export default function CourseNotes({
         )}
       </Box>
       <ModernSnackbar
-        open={actionError}
+        open={toast !== null}
         severity="error"
-        message={t("courses.notes.saveError")}
-        onClose={() => setActionError(false)}
+        message={toast ?? ""}
+        onClose={() => setToast(null)}
       />
     </Box>
   );

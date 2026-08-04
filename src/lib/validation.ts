@@ -58,20 +58,24 @@ export const selfRoleSchema = z.object({
 });
 
 // Self-service profile update (PATCH /api/account/profile). All fields optional.
+// Messages are i18n KEYS (D-317): handleApiError flattens them into `fields`,
+// and the client resolves each through `resolveFieldError` onto the matching
+// input. Leaving zod's English defaults here would paint the field with
+// "Too small: expected string to have >=1 characters".
 export const updateProfileSchema = z
   .object({
-    name: z.string().trim().min(1).max(120),
-    phone: z.string().trim().max(20).nullable(),
-    dateOfBirth: z.coerce.date().nullable(),
-    gender: z.enum(["male", "female", "other"]).nullable(),
-    image: z.string().trim().url().nullable(),
+    name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
+    phone: z.string().trim().max(20, "errors.field.profilePhoneTooLong").nullable(),
+    dateOfBirth: z.coerce.date("errors.field.profileDateInvalid").nullable(),
+    gender: z.enum(["male", "female", "other"], "errors.field.profileGenderInvalid").nullable(),
+    image: z.string().trim().url("errors.field.profileImageInvalid").nullable(),
   })
   .partial();
 
 // Self-service password change (POST /api/account/password).
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "current password is required"),
-  newPassword: z.string().min(8, "password must be at least 8 characters"),
+  currentPassword: z.string().min(1, "errors.field.required"),
+  newPassword: z.string().min(8, "errors.field.passwordMin"),
 });
 
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────
@@ -183,9 +187,24 @@ export const classInviteCreateSchema = z.object({
 // `seats` là GÁN TUYỆT ĐỐI (0 = thu hồi), không cộng dồn — cộng dồn thì không có
 // cách nào rút lại.
 export const adminGrantSeatsSchema = z.object({
-  seats: z.number().int().min(0).max(10000),
-  days: z.number().int().min(1).max(3650),
-  reason: z.string().trim().min(1, "reason is required").max(500),
+  // Both bounds carry i18n keys: the inputs are `type="number"` with no `max`
+  // attribute, so the ceilings are reachable and would otherwise surface zod's
+  // raw English (which `resolveFieldError` degrades to "Invalid data.").
+  seats: z
+    .number()
+    .int("errors.field.invalidNumber")
+    .min(0, "errors.field.seatsRange")
+    .max(10000, "errors.field.seatsRange"),
+  days: z
+    .number()
+    .int("errors.field.invalidNumber")
+    .min(1, "errors.field.daysRange")
+    .max(3650, "errors.field.daysRange"),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "errors.field.seatReasonRequired")
+    .max(500, "errors.field.reasonTooLong"),
 });
 
 // Module write. `courseId` comes from the route, not the body. `password` is
@@ -1190,8 +1209,8 @@ const internalPath = z
 // Admin-created campaign / announcement. audience is implicitly ALL.
 export const notificationBroadcastSchema = z.object({
   type: z.enum(BROADCAST_TYPES),
-  title: z.string().trim().min(1, "title is required").max(140),
-  body: z.string().trim().min(1, "body is required").max(2000),
+  title: z.string().trim().min(1, "errors.field.broadcastTitleRequired").max(140),
+  body: z.string().trim().min(1, "errors.field.broadcastBodyRequired").max(2000),
   ctaUrl: internalPath.nullable().optional(),
   icon: z.string().trim().min(1).max(64).nullable().optional(),
   // Schedule the campaign; omitted = publish now. expiresAt null = never expires.
@@ -1314,17 +1333,25 @@ const discountNumericRules = (
   ctx: z.RefinementCtx,
 ) => {
   if (d.type === "PERCENT" && d.value != null && d.value > 99) {
-    ctx.addIssue({ code: "custom", path: ["value"], message: "PERCENT value must be 1–99" });
+    ctx.addIssue({
+      code: "custom",
+      path: ["value"],
+      message: "errors.field.discountValuePercent",
+    });
   }
   if (d.type === "FIXED" && d.maxDiscountAmount != null) {
     ctx.addIssue({
       code: "custom",
       path: ["maxDiscountAmount"],
-      message: "maxDiscountAmount applies to PERCENT discounts only",
+      message: "errors.field.maxDiscountPercentOnly",
     });
   }
   if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) {
-    ctx.addIssue({ code: "custom", path: ["endsAt"], message: "endsAt must be after startsAt" });
+    ctx.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "errors.field.endsAtAfterStarts",
+    });
   }
 };
 
@@ -1343,14 +1370,14 @@ const discountKindCodeRule = (
       ctx.addIssue({
         code: "custom",
         path: ["code"],
-        message: "AUTO campaigns must not have a code",
+        message: "errors.field.autoNoCode",
       });
     }
   } else if (!discountCodeRe.test(code)) {
     ctx.addIssue({
       code: "custom",
       path: ["code"],
-      message: "code: 4–32 letters, digits, _ or -",
+      message: "errors.field.discountCodeMin",
     });
   }
 };
@@ -1364,7 +1391,7 @@ const discountBase = z.object({
   type: z.enum(["PERCENT", "FIXED"]),
   value: z.number().int().min(1),
   maxDiscountAmount: z.number().int().min(1).nullable().optional(),
-  minOrderAmount: z.number().int().min(1).nullable().optional(),
+  minOrderAmount: z.number().int().min(1, "errors.field.minOrderMin").nullable().optional(),
   planKeys: z.array(z.string().trim().min(1)).optional(),
   intervals: z.array(z.enum(BILLING_INTERVALS)).optional(),
   startsAt: z.coerce.date().nullable().optional(),
@@ -1495,8 +1522,8 @@ export const adminSetRoleSchema = z.object({
 // perpetual-grant bug (a paid tier with tierExpiresAt = null).
 export const adminUpdateUserSchema = z
   .object({
-    name: z.string().trim().min(1).max(120),
-    email: z.string().trim().toLowerCase().email(),
+    name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
+    email: z.string().trim().toLowerCase().email("errors.field.emailInvalid"),
   })
   .partial();
 
@@ -1584,8 +1611,18 @@ const hexColor = z
 // so keep it short enough to be typeable and long enough to be deliberate.
 export const proctorConfigSchema = z.object({
   enabled: z.boolean(),
-  awayGraceSeconds: z.number().int().min(5).max(600),
-  pledgeText: z.string().trim().min(4).max(120),
+  // i18n keys, not zod prose: both bounds are reachable from the settings form,
+  // and raw English degrades to "Invalid data." under the box.
+  awayGraceSeconds: z
+    .number()
+    .int("errors.field.graceRange")
+    .min(5, "errors.field.graceRange")
+    .max(600, "errors.field.graceRange"),
+  pledgeText: z
+    .string()
+    .trim()
+    .min(4, "errors.field.pledgeLength")
+    .max(120, "errors.field.pledgeLength"),
 });
 
 export const CERT_LANGS = ["vi", "en"] as const;
@@ -1601,8 +1638,8 @@ export const certConfigSchema = z
     accentColor: hexColor.nullable(),
     logoKey: z.string().trim().min(1).nullable(),
     signatureKey: z.string().trim().min(1).nullable(),
-    issuerName: z.string().trim().max(120).nullable(),
-    issuerTitle: z.string().trim().max(120).nullable(),
+    issuerName: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
+    issuerTitle: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     // Phase B (accepted but unused until B ships):
     uploadKey: z.string().trim().min(1).nullable(),
     uploadType: z.enum(["image", "pdf"]).nullable(),
@@ -1624,7 +1661,11 @@ export const certConfigSchema = z
 
 export const certRevokeRequestSchema = z.object({
   certificateId: z.string().trim().min(1),
-  reason: z.string().trim().min(3).max(1000),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "errors.field.revokeReasonLength")
+    .max(1000, "errors.field.revokeReasonLength"),
 });
 
 export const certRevokeResolveSchema = z.object({

@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { BanIcon, XIcon, CheckCircleIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { formatDate } from "@/utils/format";
 
 interface RevocationItem {
@@ -35,23 +38,31 @@ export default function RevocationQueue({
   const snackbar = useSnackbar();
   const router = useRouter();
   const [busyCode, setBusyCode] = useState<string | null>(null);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.certificates.error"), system: t("admin.certificates.error") },
+  });
 
   async function resolve(code: string, action: "approve" | "reject") {
     setBusyCode(code);
+    reset();
     try {
-      const res = await fetch(`/api/admin/certificates/${code}/revoke`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || "failed");
-      snackbar.success(
-        action === "approve" ? t("admin.certificates.approved") : t("admin.certificates.rejected"),
+      const result = await submit(() =>
+        apiFetch(`/api/admin/certificates/${code}/revoke`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }),
       );
-      router.refresh();
-    } catch {
-      snackbar.error(t("admin.certificates.error"));
+      if (result.ok) {
+        snackbar.success(
+          action === "approve"
+            ? t("admin.certificates.approved")
+            : t("admin.certificates.rejected"),
+        );
+        router.refresh();
+      }
     } finally {
       setBusyCode(null);
     }
@@ -60,6 +71,11 @@ export default function RevocationQueue({
   return (
     <PageContainer tier="wide">
       <PageHeader title={title} subtitle={subtitle} />
+      {formError && (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
 
       {items.length === 0 ? (
         <ModernEmptyState icon={<CheckCircleIcon />} description={t("admin.certificates.empty")} />

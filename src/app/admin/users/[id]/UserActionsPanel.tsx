@@ -15,12 +15,21 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 import { formatDate } from "@/utils/format";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import GrantSeatsDialog from "../GrantSeatsDialog";
 
 type Role = "admin" | "teacher" | "student";
 
 /** Mirrors ADMIN_GRANT_MONTHS in @/lib/subscription (server-only, can't be imported here). */
 const GRANT_MONTHS = [1, 3, 6, 12] as const;
+
+/**
+ * Client-side pre-check only — the server's `adminUpdateUserSchema.email()` stays
+ * the authority. Deliberately loose: rejecting a valid-but-unusual address here
+ * would block a save the server would have accepted.
+ */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function roleTone(role: Role): ChipTone {
   if (role === "admin") return "son";
@@ -45,14 +54,11 @@ interface PanelUser {
 }
 
 async function call(path: string, method: string, body?: unknown) {
-  const res = await fetch(path, {
+  return apiFetch(path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
-  return json.data;
 }
 
 export default function UserActionsPanel({
@@ -71,7 +77,6 @@ export default function UserActionsPanel({
   const { t, locale } = useTranslation();
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
@@ -81,16 +86,44 @@ export default function UserActionsPanel({
   const [impersonateDialog, setImpersonateDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [seatsDialog, setSeatsDialog] = useState(false);
+  const { formError, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
+  });
 
-  const run = async (fn: () => Promise<void>, successMsg?: string) => {
+  // The profile block keeps its OWN error state. Every action below calls
+  // `run()`, which resets the shared hook — sharing it would silently wipe a red
+  // email box the moment the admin pressed any other button. A distinct
+  // `idPrefix` also keeps these ids clear of GrantSeatsDialog's, which mounts in
+  // the same tree on the default "field" prefix.
+  const profileErrors = useFormErrors({
+    t,
+    idPrefix: "profile",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
+  });
+
+  const validateProfile = () => {
+    const fields: Record<string, string> = {};
+    if (!name.trim()) fields.name = "errors.field.required";
+    else if (name.trim().length > 120) fields.name = "errors.field.nameTooLong";
+    if (!EMAIL_RE.test(email.trim())) fields.email = "errors.field.emailInvalid";
+    if (Object.keys(fields).length === 0) return true;
+    profileErrors.applyError({ success: false, error: "errors.validation", fields }, 400);
+    return false;
+  };
+
+  const run = async (fn: () => Promise<Response>, successMsg?: string, onSuccess?: () => void) => {
     setBusy(true);
-    setError(null);
+    reset();
     try {
-      await fn();
-      if (successMsg) snackbar.success(successMsg);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      const result = await submit(fn);
+      if (result.ok) {
+        onSuccess?.();
+        if (successMsg) snackbar.success(successMsg);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -103,11 +136,26 @@ export default function UserActionsPanel({
         ? t("admin.roles.teacher")
         : t("admin.roles.student");
 
-  const saveProfile = () =>
-    run(
-      () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email }),
-      t("admin.detail.profileSaved"),
-    );
+  // Not routed through `run()`: profile errors belong to the profile hook, and
+  // `run()` would reset the action hook instead.
+  const saveProfile = async () => {
+    if (!validateProfile()) return;
+    setBusy(true);
+    try {
+      const result = await profileErrors.submit(() =>
+        call(`/api/admin/users/${user.id}`, "PATCH", {
+          name: name.trim(),
+          email: email.trim(),
+        }),
+      );
+      if (result.ok) {
+        snackbar.success(t("admin.detail.profileSaved"));
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // A paid tier must always carry an expiry, so it goes through its own endpoint
   // (grantTierByAdmin) rather than the profile PATCH.
@@ -128,13 +176,17 @@ export default function UserActionsPanel({
     );
 
   const ban = () =>
-    run(async () => {
-      await call(`/api/admin/users/${user.id}/ban`, "POST", {
-        reason: banReason.trim() || undefined,
-      });
-      setBanDialog(false);
-      setBanReason("");
-    }, t("admin.actions.banned"));
+    run(
+      () =>
+        call(`/api/admin/users/${user.id}/ban`, "POST", {
+          reason: banReason.trim() || undefined,
+        }),
+      t("admin.actions.banned"),
+      () => {
+        setBanDialog(false);
+        setBanReason("");
+      },
+    );
 
   const unban = () =>
     run(() => call(`/api/admin/users/${user.id}/ban`, "DELETE"), t("admin.actions.unbanned"));
@@ -155,30 +207,52 @@ export default function UserActionsPanel({
   // Record the audit entry first (while we're still the admin), then swap.
   const impersonate = async () => {
     setBusy(true);
-    setError(null);
+    reset();
     try {
-      await call("/api/admin/audit", "POST", {
-        targetUserId: user.id,
-        action: "impersonate.start",
+      const auditResult = await submit(() =>
+        call("/api/admin/audit", "POST", {
+          targetUserId: user.id,
+          action: "impersonate.start",
+        }),
+      );
+      if (!auditResult.ok) return;
+      const impersonationResult = await submit(async () => {
+        // `authClient` is created without `throw`, so @better-fetch/fetch
+        // RESOLVES with `{ data, error }` on failure rather than rejecting
+        // (dist/index.js:733-739). Awaiting it and moving on would navigate to
+        // /courses on a failed impersonation with nothing shown — translate the
+        // result into a real Response so the 3-tier model sees it.
+        const outcome = await authClient.admin.impersonateUser({ userId: user.id });
+        const failure = outcome?.error;
+        if (!failure) {
+          return Response.json({ success: true, data: null }, { status: 200 });
+        }
+        const status = typeof failure.status === "number" ? failure.status : 400;
+        return Response.json(
+          // Better Auth prose is written for the user — pass it through (§9b).
+          { success: false, error: failure.message ?? "admin.requestFailed" },
+          { status },
+        );
       });
-      await authClient.admin.impersonateUser({ userId: user.id });
+      if (!impersonationResult.ok) return;
       setImpersonateDialog(false);
       router.push("/courses");
       router.refresh();
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+    } finally {
       setBusy(false);
     }
   };
 
   const deleteUser = () =>
-    run(async () => {
-      await call(`/api/admin/users/${user.id}`, "DELETE");
-      setDeleteDialog(false);
-      snackbar.success(t("admin.actions.deleted"));
-      router.push("/admin/users");
-      router.refresh();
-    });
+    run(
+      () => call(`/api/admin/users/${user.id}`, "DELETE"),
+      undefined,
+      () => {
+        setDeleteDialog(false);
+        snackbar.success(t("admin.actions.deleted"));
+        router.push("/admin/users");
+      },
+    );
 
   return (
     <Box>
@@ -198,9 +272,9 @@ export default function UserActionsPanel({
         {user.email}
       </Typography>
 
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
+          {formError}
         </ModernAlert>
       ) : null}
 
@@ -210,21 +284,47 @@ export default function UserActionsPanel({
           {t("admin.detail.profile")}
         </Typography>
         <Stack spacing={2}>
+          {profileErrors.formError ? (
+            <ModernAlert severity="error" onClose={profileErrors.reset}>
+              {profileErrors.formError}
+            </ModernAlert>
+          ) : null}
           <ModernTextField
             label={t("admin.detail.name")}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            {...profileErrors.fieldProps("name")}
+            onChange={(e) => {
+              const next = e.target.value;
+              setName(next);
+              // Reward early, punish late: only re-validate a box already red.
+              if (!profileErrors.fieldErrors.name) return;
+              if (!next.trim()) profileErrors.setFieldError("name", "errors.field.required");
+              else if (next.trim().length > 120)
+                profileErrors.setFieldError("name", "errors.field.nameTooLong");
+              else profileErrors.clearField("name");
+            }}
             required
             fullWidth
           />
           <ModernTextField
             label={t("admin.detail.email")}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            {...profileErrors.fieldProps("email")}
+            onChange={(e) => {
+              const next = e.target.value;
+              setEmail(next);
+              if (!profileErrors.fieldErrors.email) return;
+              if (!EMAIL_RE.test(next.trim()))
+                profileErrors.setFieldError("email", "errors.field.emailInvalid");
+              else profileErrors.clearField("email");
+            }}
             required
             fullWidth
           />
           <Box>
+            {/* Never disabled on invalid input — a greyed button hides WHICH box
+                is wrong (spec §7.1). `busy` is a different thing: a request is
+                genuinely in flight. */}
             <ModernButton buttonVariant="primary" onClick={saveProfile} disabled={busy}>
               {t("admin.detail.saveProfile")}
             </ModernButton>

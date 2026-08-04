@@ -59,6 +59,66 @@ export const vi = {
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
     validation: "Dữ liệu không hợp lệ.",
+    /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
+    field: {
+      unique: "Giá trị này đã được dùng. Hãy chọn giá trị khác.",
+      required: "Ô này là bắt buộc.",
+      invalidNumber: "Nhập một số hợp lệ, hoặc để trống nếu không giới hạn.",
+      minOrderMin: "Giá trị đơn tối thiểu phải từ 1 trở lên, hoặc để trống nếu không giới hạn.",
+      discountCodeMin: "Mã giảm giá cần 4–32 ký tự (chữ, số, _ hoặc -).",
+      discountValueMin: "Giá trị giảm phải là số nguyên từ 1 trở lên.",
+      discountValuePercent: "Giảm theo phần trăm phải từ 1 đến 99.",
+      maxDiscountPercentOnly: "Trần giảm tối đa chỉ áp dụng cho giảm theo phần trăm.",
+      endsAtAfterStarts: "Ngày kết thúc phải sau ngày bắt đầu.",
+      autoNoCode: "Chiến dịch tự động không được có mã giảm giá.",
+      planKeyRequired: "Nhập khoá gói (ví dụ: premium).",
+      planNameRequired: "Nhập tên gói.",
+      seatReasonRequired: "Nhập lý do thay đổi số ghế.",
+      broadcastTitleRequired: "Nhập tiêu đề thông báo.",
+      broadcastBodyRequired: "Nhập nội dung thông báo.",
+      emailInvalid: "Nhập một địa chỉ email hợp lệ.",
+      nameTooLong: "Tên không được vượt quá 120 ký tự.",
+      seatsRange: "Số ghế phải từ 0 đến 10000.",
+      daysRange: "Số ngày phải từ 1 đến 3650.",
+      reasonTooLong: "Lý do không được vượt quá 500 ký tự.",
+      graceRange: "Thời gian ân hạn phải từ 5 đến 600 giây.",
+      pledgeLength: "Lời cam kết cần 4–120 ký tự.",
+      issuerTooLong: "Nội dung này không được vượt quá 120 ký tự.",
+      revokeReasonLength: "Lý do thu hồi cần 3–1000 ký tự.",
+      mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
+      mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
+      transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
+      tooManyFiles: "Vượt quá số tệp cho phép. Những tệp thừa đã không được tải lên.",
+      assignmentEmpty: "Hãy nhập câu trả lời hoặc đính kèm ít nhất một tệp trước khi nộp.",
+      passwordMin: "Mật khẩu mới cần ít nhất 8 ký tự.",
+      profilePhoneTooLong: "Số điện thoại không được vượt quá 20 ký tự.",
+      profileGenderInvalid: "Chọn một giới tính trong danh sách.",
+      profileDateInvalid: "Chọn một ngày hợp lệ.",
+      profileImageInvalid: "Đường dẫn ảnh không hợp lệ.",
+    },
+    /**
+     * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở
+     * đây những mã mà NGƯỜI DÙNG cuối gặp được và câu chữ không đổi theo màn.
+     * Mã cần lời lẽ riêng cho một màn thì màn đó tự ánh xạ (xem
+     * `teach.*.transfer.errors.*`).
+     */
+    domain: {
+      CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",
+      CLASS_INVITE_NOT_FOUND: "Lời mời này không còn tồn tại.",
+      CLASS_INVITE_NOT_YOURS: "Lời mời này không dành cho tài khoản của bạn.",
+      CLASS_INVITE_ALREADY_ANSWERED: "Lời mời này đã được trả lời rồi.",
+      CLASS_OPEN_IMMUTABLE: "Không thể dùng lời mời để vào lớp học tự do.",
+      CLASS_ALREADY_ENDED: "Lớp này đã kết thúc.",
+      TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khóa học.",
+      FREE_LEARNER_NO_ATTACHMENTS:
+        "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
+      // Mã của Better Auth, ánh xạ ở `/api/account/password`.
+      INVALID_PASSWORD: "Mật khẩu hiện tại không chính xác.",
+      PASSWORD_TOO_SHORT: "Mật khẩu mới quá ngắn.",
+      PASSWORD_TOO_LONG: "Mật khẩu mới quá dài.",
+      CREDENTIAL_ACCOUNT_NOT_FOUND:
+        "Tài khoản này chưa đặt mật khẩu nên không đổi được. Hãy dùng cách đăng nhập bạn vẫn dùng.",
+    },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",
       notLower: "Gói mục tiêu phải ở bậc thấp hơn gói hiện tại.",
@@ -191,6 +251,7 @@ export const vi = {
       title: "Thông báo",
       description: "Quản lý các nội dung thông báo mà bạn muốn nhận qua email.",
       marketing: "Tin khuyến mãi và ưu đãi",
+      saveFailed: "Không lưu được lựa chọn thông báo. Vui lòng thử lại.",
     },
     profile: {
       title: "Hồ sơ",
@@ -210,6 +271,7 @@ export const vi = {
       avatarTooLarge: "Ảnh quá lớn. Tối đa 1MB.",
       saved: "Đã cập nhật hồ sơ.",
       saveFailed: "Lưu hồ sơ thất bại.",
+      avatarFailed: "Không cập nhật được ảnh đại diện.",
       nameRequired: "Vui lòng nhập họ và tên.",
       saving: "Đang lưu…",
       tierFree: "Gói Cơ bản",
@@ -228,7 +290,6 @@ export const vi = {
       mismatch: "Mật khẩu không khớp.",
       changed: "Đã cập nhật mật khẩu.",
       changeFailed: "Cập nhật mật khẩu thất bại.",
-      wrongCurrent: "Mật khẩu hiện tại không chính xác.",
       changing: "Đang cập nhật…",
     },
     payment: {
@@ -1232,6 +1293,8 @@ export const vi = {
       signInToTrack: "Đăng nhập để lưu tiến độ học tập",
       enrolling: "Đang ghi danh…",
       enroll: "Ghi danh khóa học",
+      enrollFailed: "Không ghi danh được. Vui lòng thử lại.",
+      completeFailed: "Không lưu được trạng thái hoàn thành. Vui lòng thử lại.",
       completed: "Đã hoàn thành",
       saving: "Đang lưu…",
       markComplete: "Đánh dấu hoàn thành",
@@ -1315,6 +1378,7 @@ export const vi = {
       contentChanged: "Nội dung bài học đã được thay đổi",
       limitReached: "Bạn đã đạt giới hạn số lượng ghi chú.",
       saveError: "Không thể lưu ghi chú. Vui lòng thử lại.",
+      deleteError: "Không thể xoá ghi chú. Vui lòng thử lại.",
       colors: {
         yellow: "Vàng",
         green: "Xanh lá",

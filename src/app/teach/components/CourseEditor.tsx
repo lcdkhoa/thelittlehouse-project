@@ -107,6 +107,7 @@ import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
 import { useAuth } from "@/contexts/AuthContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AnnouncementsManager from "./classroom/AnnouncementsManager";
 import CoTeachersManager from "./classroom/CoTeachersManager";
 import LiveSessionsPanel from "./classroom/LiveSessionsPanel";
@@ -220,7 +221,7 @@ export default function CourseEditor({
         router.refresh();
         return;
       }
-      setError(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
+      setError(serverErrorMessage(t, e, t("teach.common.requestFailed")));
     } finally {
       setBusy(false);
     }
@@ -2964,8 +2965,7 @@ function InvitesManager({ courseId }: { courseId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId]);
 
-  const fail = (e: unknown) =>
-    setErr(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
+  const fail = (e: unknown) => setErr(serverErrorMessage(t, e, t("teach.common.requestFailed")));
 
   const add = async () => {
     const value = email.trim();

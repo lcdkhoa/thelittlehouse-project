@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import { bcp47, formatVnd } from "@/utils/format";
+import ModernAlert from "@/components/ModernAlert";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
@@ -31,6 +34,10 @@ export default function DiscountsManager({
   });
   const [confirm, setConfirm] = useState<DiscountData | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
   const planName = (key: string) => plans.find((p) => p.key === key)?.name ?? key;
   const formatDate = (iso: string) =>
@@ -43,21 +50,38 @@ export default function DiscountsManager({
   async function doDelete() {
     if (!confirm) return;
     setDeleting(true);
+    reset();
     try {
-      const res = await fetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) {
-        throw new Error(json?.error === "DISCOUNT_IN_USE" ? t("admin.discounts.inUse") : "failed");
-      }
-      snackbar.success(t("admin.discounts.deleted"));
-      setConfirm(null);
-      router.refresh();
-    } catch (err) {
-      snackbar.error(
-        err instanceof Error && err.message !== "failed"
-          ? err.message
-          : t("admin.discounts.deleteFailed"),
+      const result = await submit(
+        async () => {
+          const res = await apiFetch(`/api/admin/discounts/${confirm.id}`, { method: "DELETE" });
+          if (res.ok) return res;
+          // Rebuilt as a REAL Response, not an `as Response` cast: the body can
+          // only be read once, and a hand-rolled stand-in breaks the moment the
+          // hook touches any member beyond ok/status/json.
+          const json = (await res.json().catch(() => null)) as { error?: string } | null;
+          return Response.json(
+            // `DISCOUNT_IN_USE` is a machine token that must not reach the
+            // screen, and it is the one refusal worth explaining precisely.
+            // Everything else — 401/403/429 prose, 5xx — passes through so the
+            // 3-tier model classifies it normally; an untranslatable code lands
+            // on the contextual fallback below.
+            json?.error === "DISCOUNT_IN_USE" ? { ...json, error: "admin.discounts.inUse" } : json,
+            { status: res.status || 400 },
+          );
+        },
+        {
+          fallbacks: {
+            form: t("admin.discounts.deleteFailed"),
+            system: t("admin.discounts.deleteFailed"),
+          },
+        },
       );
+      if (result.ok) {
+        snackbar.success(t("admin.discounts.deleted"));
+        setConfirm(null);
+        router.refresh();
+      }
     } finally {
       setDeleting(false);
     }
@@ -196,6 +220,11 @@ export default function DiscountsManager({
 
   return (
     <Stack spacing={3}>
+      {formError && (
+        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
       <ModernPanel
         title={t("admin.discounts.listTitle")}
         count={discounts.length}

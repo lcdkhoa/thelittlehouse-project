@@ -28,6 +28,8 @@ import ModernTextField from "@/components/ModernTextField";
 import { ChevronIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
 type Status = "IN_PROGRESS" | "COMPLETED";
 
@@ -53,14 +55,11 @@ type ResetPayload = { userId?: string; lessonId?: string };
 type Confirm = { title: string; body: string; payload: ResetPayload } | null;
 
 async function call(path: string, body: unknown) {
-  const res = await fetch(path, {
+  return apiFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
-  return json.data as { deleted: number };
 }
 
 export default function CourseProgressPanel({
@@ -78,24 +77,28 @@ export default function CourseProgressPanel({
 
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
+  });
 
   const total = lessons.length;
   const resetUrl = `/api/admin/courses/${courseId}/reset-progress`;
 
   const run = async (payload: ResetPayload) => {
     setBusy(true);
-    setError(null);
+    reset();
     try {
-      const { deleted } = await call(resetUrl, payload);
-      snackbar.success(t("admin.progress.resetDone", { count: deleted }));
-      setConfirm(null);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      const result = await submit<{ deleted: number }>(() => call(resetUrl, payload));
+      if (result.ok) {
+        snackbar.success(t("admin.progress.resetDone", { count: result.data.deleted }));
+        setConfirm(null);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -125,9 +128,9 @@ export default function CourseProgressPanel({
     <Box>
       <LoadingOverlay open={busy} />
 
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
         </ModernAlert>
       ) : null}
 

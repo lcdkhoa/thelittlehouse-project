@@ -59,6 +59,66 @@ export const en: Messages = {
     network: "Network error. Please try again.",
     conflict: "This already exists.",
     validation: "Invalid data.",
+    /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
+    field: {
+      unique: "This value is already in use. Please choose a different one.",
+      required: "This field is required.",
+      invalidNumber: "Enter a valid number, or leave blank for no limit.",
+      minOrderMin: "Minimum order must be 1 or more, or leave blank for no minimum.",
+      discountCodeMin: "Discount code needs 4–32 characters (letters, numbers, _ or -).",
+      discountValueMin: "Discount value must be a whole number of 1 or more.",
+      discountValuePercent: "Percent discount must be between 1 and 99.",
+      maxDiscountPercentOnly: "A maximum discount cap applies to percent discounts only.",
+      endsAtAfterStarts: "End date must be after the start date.",
+      autoNoCode: "Auto campaigns must not have a discount code.",
+      planKeyRequired: "Enter a plan key (for example: premium).",
+      planNameRequired: "Enter a plan name.",
+      seatReasonRequired: "Enter a reason for this seat change.",
+      broadcastTitleRequired: "Enter a title for the broadcast.",
+      broadcastBodyRequired: "Enter the broadcast message.",
+      emailInvalid: "Enter a valid email address.",
+      nameTooLong: "Name must be 120 characters or fewer.",
+      seatsRange: "Seats must be between 0 and 10000.",
+      daysRange: "Days must be between 1 and 3650.",
+      reasonTooLong: "Reason must be 500 characters or fewer.",
+      graceRange: "Grace period must be between 5 and 600 seconds.",
+      pledgeLength: "The pledge needs 4–120 characters.",
+      issuerTooLong: "This must be 120 characters or fewer.",
+      revokeReasonLength: "The revocation reason needs 3–1000 characters.",
+      mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
+      mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
+      transcriptTooLong: "The transcript is longer than the allowed limit.",
+      tooManyFiles: "That is more files than allowed. The extra ones were not uploaded.",
+      assignmentEmpty: "Write an answer or attach at least one file before submitting.",
+      passwordMin: "The new password needs at least 8 characters.",
+      profilePhoneTooLong: "Phone number must be 20 characters or fewer.",
+      profileGenderInvalid: "Pick one of the listed options.",
+      profileDateInvalid: "Pick a valid date.",
+      profileImageInvalid: "That image address is not valid.",
+    },
+    /**
+     * `DomainError` codes (server sends the CODE, client resolves — D-323).
+     * Only codes an END USER can hit, whose wording does not change per surface.
+     * A surface needing its own phrasing maps the code itself (see
+     * `teach.*.transfer.errors.*`).
+     */
+    domain: {
+      CLASS_FULL: "This class is full. Please contact your teacher.",
+      CLASS_INVITE_NOT_FOUND: "This invitation no longer exists.",
+      CLASS_INVITE_NOT_YOURS: "This invitation was not sent to your account.",
+      CLASS_INVITE_ALREADY_ANSWERED: "This invitation has already been answered.",
+      CLASS_OPEN_IMMUTABLE: "The self-study class cannot be joined by invitation.",
+      CLASS_ALREADY_ENDED: "This class has ended.",
+      TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
+      FREE_LEARNER_NO_ATTACHMENTS:
+        "Your teacher must admit you to a class before you can attach files.",
+      // Better Auth codes, mapped in `/api/account/password`.
+      INVALID_PASSWORD: "Current password is incorrect.",
+      PASSWORD_TOO_SHORT: "The new password is too short.",
+      PASSWORD_TOO_LONG: "The new password is too long.",
+      CREDENTIAL_ACCOUNT_NOT_FOUND:
+        "This account has no password to change. Sign in the way you normally do.",
+    },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",
       notLower: "Target plan must be of a lower tier than your current plan.",
@@ -193,6 +253,7 @@ export const en: Messages = {
       title: "Notifications",
       description: "Choose what we may send to your inbox.",
       marketing: "Promotions and sale campaigns",
+      saveFailed: "Could not save your notification choice. Please try again.",
     },
     profile: {
       title: "Profile",
@@ -212,6 +273,7 @@ export const en: Messages = {
       avatarTooLarge: "Image is too large. Max 1MB.",
       saved: "Profile updated.",
       saveFailed: "Could not save profile.",
+      avatarFailed: "Could not update your profile photo.",
       nameRequired: "Please enter your full name.",
       saving: "Saving…",
       tierFree: "Free",
@@ -230,7 +292,6 @@ export const en: Messages = {
       mismatch: "Passwords do not match.",
       changed: "Password updated.",
       changeFailed: "Could not update password.",
-      wrongCurrent: "Current password is incorrect.",
       changing: "Updating…",
     },
     payment: {
@@ -1239,6 +1300,8 @@ export const en: Messages = {
       signInToTrack: "Sign in to track your progress",
       enrolling: "Enrolling…",
       enroll: "Enroll in course",
+      enrollFailed: "Could not enrol you. Please try again.",
+      completeFailed: "Could not save this lesson as complete. Please try again.",
       completed: "Completed",
       saving: "Saving…",
       markComplete: "Mark as complete",
@@ -1324,6 +1387,7 @@ export const en: Messages = {
       contentChanged: "Lesson content has changed",
       limitReached: "You've reached the notes limit.",
       saveError: "Couldn't save your note. Please try again.",
+      deleteError: "Couldn't delete your note. Please try again.",
       colors: {
         yellow: "Yellow",
         green: "Green",

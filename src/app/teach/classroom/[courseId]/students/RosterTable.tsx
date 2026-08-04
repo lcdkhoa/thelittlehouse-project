@@ -26,6 +26,9 @@ import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { UsersIcon } from "@/components/icons";
+import ModernAlert from "@/components/ModernAlert";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
@@ -81,6 +84,11 @@ export default function RosterTable({
   const [resetTarget, setResetTarget] = useState<RosterRow | null>(null);
   const [unenrollTarget, setUnenrollTarget] = useState<RosterRow | null>(null);
   const [removing, setRemoving] = useState(false);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: { form: t("teach.class.requestFailed"), system: t("teach.class.requestFailed") },
+  });
 
   const canAct = classKind === "MANAGED" && classStatus === "ACTIVE" && classId != null;
 
@@ -114,18 +122,17 @@ export default function RosterTable({
     if (!classId) return;
     setRemoving(true);
     try {
-      const res = await fetch(`/api/classes/${classId}/members/${row.userId}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        snackbar.error(t("teach.class.requestFailed"));
-        return;
+      const result = await submit(() =>
+        apiFetch(`/api/classes/${classId}/members/${row.userId}`, { method: "DELETE" }),
+      );
+      if (result.ok) {
+        snackbar.success(t("teach.class.removedFromClass"));
+        setMenu(null);
+        router.refresh();
+      } else {
+        // The banner lives above the table, so close the popup menu covering it.
+        setMenu(null);
       }
-      snackbar.success(t("teach.class.removedFromClass"));
-      setMenu(null);
-      router.refresh();
-    } catch {
-      snackbar.error(t("teach.class.requestFailed"));
     } finally {
       setRemoving(false);
     }
@@ -265,6 +272,11 @@ export default function RosterTable({
 
   return (
     <>
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      ) : null}
       <ModernPanel
         title={t("teach.hub.roster.title")}
         count={data.length}

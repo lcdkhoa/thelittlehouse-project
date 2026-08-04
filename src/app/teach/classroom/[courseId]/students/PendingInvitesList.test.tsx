@@ -11,9 +11,32 @@ vi.mock("next/navigation", async () => {
   };
 });
 
+const snackbar = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+/** One PENDING invite, then whatever the revoke DELETE should answer with. */
+function stubListThen(revoke: Response) {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        success: true,
+        data: [{ id: "inv1", email: "a@x.com", status: "PENDING", createdAt: "2026-01-01" }],
+      }),
+    )
+    .mockResolvedValueOnce(revoke);
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 describe("PendingInvitesList", () => {
   it("renders nothing when classId is null", () => {
@@ -62,5 +85,47 @@ describe("PendingInvitesList", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/class-invites/inv1", { method: "DELETE" });
     });
+  });
+
+  /**
+   * Revoking used one toast for every outcome, so "this invite was already
+   * accepted" — the reason the teacher most needs — never reached them.
+   */
+  it("shows the server's refusal in a banner, not a toast", async () => {
+    const user = userEvent.setup();
+    stubListThen(
+      Response.json(
+        { success: false, error: "That invite was already accepted." },
+        { status: 409 },
+      ),
+    );
+    renderWithProviders(
+      <SnackbarProvider>
+        <PendingInvitesList classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Revoke/i }));
+
+    expect(await screen.findByText("That invite was already accepted.")).toBeInTheDocument();
+    expect(snackbar.error).not.toHaveBeenCalled();
+  });
+
+  it("routes a 500 to the system toast", async () => {
+    const user = userEvent.setup();
+    stubListThen(Response.json({ success: false, error: "errors.generic" }, { status: 500 }));
+    renderWithProviders(
+      <SnackbarProvider>
+        <PendingInvitesList classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Revoke/i }));
+
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("That didn't work. Try again."),
+    );
   });
 });

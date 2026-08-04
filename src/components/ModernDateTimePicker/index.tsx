@@ -60,6 +60,13 @@ export interface ModernDateTimePickerProps {
   value?: DateTimePickerValue;
   onChange?: (value: DateTimePickerValue) => void;
   label?: React.ReactNode;
+  /**
+   * Stable id on the focusable trigger. Required for the 3-tier form-error model
+   * (D-317/D-318): `useFormErrors` locates the errored field by id to focus and
+   * scroll it, and `aria-describedby` only wires up when an id is present —
+   * same rule MUI's TextField follows.
+   */
+  id?: string;
   helperText?: React.ReactNode;
   error?: boolean;
   disabled?: boolean;
@@ -318,6 +325,7 @@ export default function ModernDateTimePicker({
   value,
   onChange,
   label,
+  id,
   helperText,
   error,
   disabled,
@@ -336,6 +344,8 @@ export default function ModernDateTimePicker({
   const { locale } = useLocale();
   const dfLocale = locale === "vi" ? viLocale : enUS;
   const dispFormat = format ?? defaultFormat(mode);
+  // Same rule as MUI TextField: only wire aria-describedby when an id is given.
+  const helperId = helperText && id ? `${id}-helper-text` : undefined;
 
   const [val, setVal] = useState<DateTimePickerValue>(
     value ?? (isRange(mode) ? [null, null] : null),
@@ -754,8 +764,11 @@ export default function ModernDateTimePicker({
       {/* Trigger */}
       <Box
         onClick={openPop}
+        id={id}
         role="button"
         tabIndex={disabled ? -1 : 0}
+        aria-invalid={error || undefined}
+        aria-describedby={helperId}
         onKeyDown={(e) => {
           if ((e.key === "Enter" || e.key === " ") && !disabled) {
             e.preventDefault();
@@ -826,6 +839,7 @@ export default function ModernDateTimePicker({
       </Box>
       {helperText && (
         <Typography
+          id={helperId}
           sx={{ mt: 0.5, ml: 0.5, fontSize: 12, color: error ? "error.main" : "text.disabled" }}
         >
           {helperText}

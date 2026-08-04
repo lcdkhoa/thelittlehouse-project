@@ -240,4 +240,33 @@ describe("DiscountsManager — delete flow", () => {
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
     expect(await screen.findByText(/delete failed/i)).toBeInTheDocument();
   });
+
+  it("shows an authorization error in the action banner", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ success: false, error: "Only administrators can delete discounts." }),
+    } as Response);
+    const u = userEvent.setup();
+    renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
+    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
+    expect(
+      await screen.findByText("Only administrators can delete discounts."),
+    ).toBeInTheDocument();
+  });
+
+  // Spec §9b step 4 (D-321): the generic placeholder yields to DELETE's message.
+  it("routes a 500 delete failure to the system snackbar", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "errors.generic" }),
+    } as Response);
+    const u = userEvent.setup();
+    renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
+    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
+    expect(await screen.findByText("Delete failed")).toBeInTheDocument();
+  });
 });

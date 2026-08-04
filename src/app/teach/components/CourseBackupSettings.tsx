@@ -18,6 +18,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { LockIcon, DownloadIcon, RestoreIcon, AlertIcon } from "@/components/icons";
@@ -25,6 +26,8 @@ import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
+import { apiFetch } from "@/lib/api-fetch";
 
 interface DiffEntry {
   id: string;
@@ -76,6 +79,10 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
   const [restoring, setRestoring] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [diff, setDiff] = useState<CourseBackupDiff | null>(null);
+  const { formError, formErrorProps, applyError, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+  });
 
   if (!allowed) {
     return (
@@ -97,17 +104,34 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
     );
   }
 
-  async function readError(res: Response, fallback: string): Promise<string> {
-    const json = await res.json().catch(() => null);
-    if (json?.error === "COURSE_ID_MISMATCH") return t("teach.backup.errorMismatch");
-    return json?.error ?? fallback;
+  /**
+   * Read a failed Response and route it through the 3-tier model.
+   *
+   * The old version returned `json?.error` verbatim — but since D-317 that field
+   * carries i18n KEYS and DomainError CODES, so a validation failure printed the
+   * literal "errors.validation" and an unmapped code printed its own name.
+   * `applyError` translates what it can, falls back to this action's own message
+   * for what it cannot, keeps genuine server prose, and sends 5xx to the toast.
+   */
+  async function reportFailure(res: Response, fallback: string) {
+    const json = (await res.json().catch(() => null)) as { error?: string } | null;
+    const body =
+      // The one code worth explaining precisely; everything else classifies normally.
+      json?.error === "COURSE_ID_MISMATCH"
+        ? { ...json, error: "teach.backup.errorMismatch" }
+        : json;
+    applyError(body, res.status || 400, { form: fallback, system: fallback });
   }
 
   async function handleDownload() {
     setDownloading(true);
+    reset();
     try {
-      const res = await fetch(`/api/courses/${courseId}/backup`);
-      if (!res.ok) throw new Error(await readError(res, t("teach.backup.downloadFailed")));
+      const res = await apiFetch(`/api/courses/${courseId}/backup`);
+      if (!res.ok) {
+        await reportFailure(res, t("teach.backup.downloadFailed"));
+        return;
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -117,8 +141,8 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
       a.click();
       URL.revokeObjectURL(url);
       snackbar.success(t("teach.backup.downloadOk"));
-    } catch (err) {
-      snackbar.error(err instanceof Error ? err.message : t("teach.backup.downloadFailed"));
+    } catch {
+      snackbar.error(t("errors.network"));
     } finally {
       setDownloading(false);
     }
@@ -133,19 +157,23 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
 
   async function handlePreview(file: File) {
     setPreviewing(true);
+    reset();
     try {
       const form = new FormData();
       form.set("file", file);
-      const res = await fetch(`/api/courses/${courseId}/backup/restore/preview`, {
+      const res = await apiFetch(`/api/courses/${courseId}/backup/restore/preview`, {
         method: "POST",
         body: form,
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(await readError(res, t("teach.backup.previewFailed")));
+      if (!res.ok) {
+        await reportFailure(res, t("teach.backup.previewFailed"));
+        return;
+      }
+      const json = await res.json();
       setPendingFile(file);
       setDiff(json.data.diff as CourseBackupDiff);
-    } catch (err) {
-      snackbar.error(err instanceof Error ? err.message : t("teach.backup.previewFailed"));
+    } catch {
+      snackbar.error(t("errors.network"));
     } finally {
       setPreviewing(false);
     }
@@ -158,19 +186,26 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
      * branch is unreachable through the UI. */
     if (!pendingFile) return;
     setRestoring(true);
+    reset();
     try {
       const form = new FormData();
       form.set("file", pendingFile);
-      const res = await fetch(`/api/courses/${courseId}/backup/restore`, {
+      const res = await apiFetch(`/api/courses/${courseId}/backup/restore`, {
         method: "POST",
         body: form,
       });
-      if (!res.ok) throw new Error(await readError(res, t("teach.backup.restoreFailed")));
+      if (!res.ok) {
+        // Deliberately keeps the diff dialog open: the teacher has already
+        // reviewed what would change, and closing it would make them re-pick
+        // the file just to read the reason.
+        await reportFailure(res, t("teach.backup.restoreFailed"));
+        return;
+      }
       snackbar.success(t("teach.backup.restoreOk"));
       setDiff(null);
       setPendingFile(null);
-    } catch (err) {
-      snackbar.error(err instanceof Error ? err.message : t("teach.backup.restoreFailed"));
+    } catch {
+      snackbar.error(t("errors.network"));
     } finally {
       setRestoring(false);
     }
@@ -180,6 +215,11 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
 
   return (
     <Stack spacing={2}>
+      {formError ? (
+        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      ) : null}
       <Typography variant="body2" color="text.secondary">
         {t("teach.backup.intro")}
       </Typography>

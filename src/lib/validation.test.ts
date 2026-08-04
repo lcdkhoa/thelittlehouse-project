@@ -4,6 +4,7 @@ import {
   MEDIA_KINDS,
   adminAuditLogsQuerySchema,
   adminBanSchema,
+  adminGrantSeatsSchema,
   adminOrdersQuerySchema,
   adminResetProgressSchema,
   adminSetRoleSchema,
@@ -570,6 +571,23 @@ describe("lessonNoteUpdateSchema", () => {
 
 // ─── Notifications & class comms ───────────────────────────────────────────────
 describe("notification schemas", () => {
+  it("uses i18n keys for required broadcast fields", () => {
+    const result = notificationBroadcastSchema.safeParse({
+      type: "SYSTEM",
+      title: "",
+      body: "",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toEqual(
+        expect.arrayContaining([
+          "errors.field.broadcastTitleRequired",
+          "errors.field.broadcastBodyRequired",
+        ]),
+      );
+    }
+  });
+
   it("broadcast enforces an internal ctaUrl path", () => {
     expect(
       ok(notificationBroadcastSchema, {
@@ -594,6 +612,66 @@ describe("notification schemas", () => {
   });
   it("query coerces limit with a default", () => {
     expect(notificationQuerySchema.parse({}).limit).toBe(20);
+  });
+});
+
+describe("adminGrantSeatsSchema", () => {
+  const messageFor = (input: unknown) => {
+    const result = adminGrantSeatsSchema.safeParse(input);
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
+  it("uses an i18n key when the grant reason is blank", () => {
+    expect(messageFor({ seats: 1, days: 30, reason: "" })).toBe("errors.field.seatReasonRequired");
+  });
+
+  /**
+   * The seats/days inputs are `type="number"` with no `max` attribute, so the
+   * ceilings are reachable from the UI. A raw zod string ("Too big: expected
+   * number to be <=10000") fails the key-shape test in `serverErrorText` and
+   * degrades to "Invalid data." under the box — the ceiling reason is lost.
+   */
+  it("uses i18n keys for both ends of the seats range", () => {
+    expect(messageFor({ seats: -1, days: 30, reason: "ok" })).toBe("errors.field.seatsRange");
+    expect(messageFor({ seats: 10001, days: 30, reason: "ok" })).toBe("errors.field.seatsRange");
+  });
+
+  it("uses i18n keys for both ends of the days range", () => {
+    expect(messageFor({ seats: 1, days: 0, reason: "ok" })).toBe("errors.field.daysRange");
+    expect(messageFor({ seats: 1, days: 3651, reason: "ok" })).toBe("errors.field.daysRange");
+  });
+
+  it("uses an i18n key for an over-long reason", () => {
+    expect(messageFor({ seats: 1, days: 30, reason: "x".repeat(501) })).toBe(
+      "errors.field.reasonTooLong",
+    );
+  });
+
+  it("accepts the exact boundaries", () => {
+    expect(messageFor({ seats: 0, days: 1, reason: "revoke" })).toBeNull();
+    expect(messageFor({ seats: 10000, days: 3650, reason: "max grant" })).toBeNull();
+  });
+});
+
+describe("adminUpdateUserSchema — i18n keys, not zod prose", () => {
+  const messageFor = (input: unknown) => {
+    const result = adminUpdateUserSchema.safeParse(input);
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
+  it("keys the email-format error so the email box can explain itself", () => {
+    expect(messageFor({ email: "not-an-email" })).toBe("errors.field.emailInvalid");
+  });
+
+  it("keys the blank-name and over-long-name errors", () => {
+    expect(messageFor({ name: "" })).toBe("errors.field.required");
+    expect(messageFor({ name: "x".repeat(121) })).toBe("errors.field.nameTooLong");
+  });
+
+  it("flattens onto the field name the form registers", () => {
+    const result = adminUpdateUserSchema.safeParse({ email: "nope" });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0]?.path.join(".")).toBe("email");
   });
 });
 
@@ -659,10 +737,31 @@ describe("discount schemas + cross-field rules", () => {
       false,
     );
   });
-  it("rejects an endsAt at or before startsAt", () => {
-    expect(
-      ok(discountCreateSchema, { ...base, startsAt: "2026-08-01", endsAt: "2026-07-01" }),
-    ).toBe(false);
+  it("rejects an endsAt at or before startsAt with an i18n key (not English prose)", () => {
+    const parsed = discountCreateSchema.safeParse({
+      ...base,
+      startsAt: "2026-08-01",
+      endsAt: "2026-07-01",
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.some((i) => i.message === "errors.field.endsAtAfterStarts")).toBe(
+        true,
+      );
+    }
+  });
+  it("rejects maxDiscountAmount on FIXED with an i18n key", () => {
+    const parsed = discountCreateSchema.safeParse({
+      ...base,
+      type: "FIXED",
+      maxDiscountAmount: 1000,
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(
+        parsed.error.issues.some((i) => i.message === "errors.field.maxDiscountPercentOnly"),
+      ).toBe(true);
+    }
   });
   it("update is partial but still checks the rules", () => {
     expect(ok(discountUpdateSchema, { value: 10 })).toBe(true);
@@ -765,6 +864,25 @@ describe("certificate schemas", () => {
   it("revoke request needs a reason of 3+ chars", () => {
     expect(ok(certRevokeRequestSchema, { certificateId: "c1", reason: "fraudulent" })).toBe(true);
     expect(ok(certRevokeRequestSchema, { certificateId: "c1", reason: "no" })).toBe(false);
+  });
+  it("reports i18n keys for the issuer fields and the revoke reason", () => {
+    const certMessage = (input: unknown) => {
+      const result = certConfigSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    expect(certMessage({ issuerName: "x".repeat(121) })).toBe("errors.field.issuerTooLong");
+    expect(certMessage({ issuerTitle: "x".repeat(121) })).toBe("errors.field.issuerTooLong");
+
+    const revokeMessage = (input: unknown) => {
+      const result = certRevokeRequestSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    expect(revokeMessage({ certificateId: "c1", reason: "no" })).toBe(
+      "errors.field.revokeReasonLength",
+    );
+    expect(revokeMessage({ certificateId: "c1", reason: "x".repeat(1001) })).toBe(
+      "errors.field.revokeReasonLength",
+    );
   });
   it("revoke resolve is approve/reject", () => {
     expect(ok(certRevokeResolveSchema, { action: "approve" })).toBe(true);
@@ -1212,6 +1330,26 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
     expect(ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "hi" })).toBe(
       false,
     );
+  });
+
+  /**
+   * Both boxes are reachable from the proctoring form, so a raw zod string would
+   * fail the key-shape test in `serverErrorText` and degrade to "Invalid data."
+   * under the box — losing the one thing the message was for.
+   */
+  it("proctor config reports i18n keys, not zod prose", () => {
+    const messageFor = (input: unknown) => {
+      const result = proctorConfigSchema.safeParse(input);
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    const base = { enabled: true, awayGraceSeconds: 30, pledgeText: "I pledge" };
+    expect(messageFor({ ...base, awayGraceSeconds: 4 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, awayGraceSeconds: 601 })).toBe("errors.field.graceRange");
+    // Clearing a number box yields "" → Number("") === 0, so the floor must hold.
+    expect(messageFor({ ...base, awayGraceSeconds: 0 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, awayGraceSeconds: 30.5 })).toBe("errors.field.graceRange");
+    expect(messageFor({ ...base, pledgeText: "hi" })).toBe("errors.field.pledgeLength");
+    expect(messageFor({ ...base, pledgeText: "x".repeat(121) })).toBe("errors.field.pledgeLength");
   });
   it("admin audit-logs query preprocesses an empty action to undefined", () => {
     const p = adminAuditLogsQuerySchema.parse({ action: "" });
