@@ -80,4 +80,67 @@ describe("POST /api/account/role", () => {
     const res = await POST(makeReq({ role: "teacher" }));
     expect(res.status).toBe(401);
   });
+
+  it("đóng dấu roleChosenAt, và ghi prisma TRƯỚC updateUser để Redis nhận hàng mới", async () => {
+    const order: string[] = [];
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
+    prismaMock.user.update.mockImplementation(async () => {
+      order.push("prisma");
+      return { id: "u1", role: "teacher" };
+    });
+    mockedUpdateUser.mockImplementation(async () => {
+      order.push("updateUser");
+      return {} as never;
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "u1", role: "teacher" });
+
+    const res = await POST(makeReq({ role: "teacher" }));
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "u1" },
+        data: { roleChosenAt: expect.any(Date) },
+      }),
+    );
+    // Đảo thứ tự = refreshUserSessions bơm hàng CŨ (roleChosenAt null) vào Redis
+    // ⇒ AuthGuard đá vòng vô hạn. Đây là lý do test này tồn tại.
+    expect(order).toEqual(["prisma", "updateUser"]);
+  });
+
+  it("admin gọi vào KHÔNG bị hạ vai, nhưng vẫn được đóng dấu để không kẹt ở cổng", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "admin1", role: "admin" } as never);
+    prismaMock.user.update.mockResolvedValue({ id: "admin1", role: "admin" });
+
+    const res = await POST(makeReq({ role: "student" }));
+    const body = await res.json();
+
+    expect(body.data.role).toBe("admin");
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { roleChosenAt: expect.any(Date) } }),
+    );
+    expect(mockedUpdateUser).not.toHaveBeenCalled();
+  });
+
+  it("body sai (zod 400) thì KHÔNG đóng dấu — người dùng phải quay lại chọn thật", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
+
+    const res = await POST(makeReq({ role: "admin" }));
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("teacher chọn lại 'teacher' vẫn được đóng dấu (không có nhánh sớm theo vai)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    prismaMock.user.update.mockResolvedValue({ id: "t1", role: "teacher" });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "t1", role: "teacher" });
+
+    const res = await POST(makeReq({ role: "teacher" }));
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "t1" }, data: { roleChosenAt: expect.any(Date) } }),
+    );
+  });
 });

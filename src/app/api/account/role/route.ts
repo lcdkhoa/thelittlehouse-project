@@ -18,7 +18,30 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth(req);
     const { role } = selfRoleSchema.parse(await req.json());
 
-    // Never let an admin silently demote themselves via the signup flow.
+    // ⚠️ THỨ TỰ NÀY LÀ BẮT BUỘC — đừng gộp, đừng đảo (D-326).
+    //
+    // `roleChosenAt` khai input:false, nên `auth.api.updateUser` VỨT BỎ nó
+    // (parseUserInput, better-auth/dist/api/routes/update-user.mjs:54) ⇒ phải
+    // ghi bằng prisma. Nhưng repo bật `secondaryStorage: redis`, và Redis cache
+    // NGUYÊN object `user` bên trong mỗi session
+    // (better-auth/dist/db/internal-adapter.mjs:24-41). Ghi prisma thôi thì
+    // cache vẫn giữ roleChosenAt = null ⇒ AuthGuard đá về /onboarding/role
+    // mãi mãi, người dùng không thoát được.
+    //
+    // `auth.api.updateUser` → internalAdapter.updateUser → refreshUserSessions
+    // (internal-adapter.mjs:516-525) đọc lại NGUYÊN hàng user từ DB rồi bơm vào
+    // Redis. Nên prisma phải chạy TRƯỚC để hàng đó đã có mốc.
+    //
+    // Đặt SAU `selfRoleSchema.parse` cũng là cố ý: body hỏng (400) thì không
+    // được đóng dấu, nếu không người dùng thoát cổng mà chưa chọn gì thật.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { roleChosenAt: new Date() },
+    });
+
+    // Never let an admin silently demote themselves via the signup flow. Mốc ở
+    // trên VẪN được đóng — nếu không, một admin có roleChosenAt null sẽ kẹt
+    // vĩnh viễn ở cổng: chọn gì cũng bị nhánh này chặn, mốc không bao giờ ghi.
     if (user.role === "admin") {
       return jsonOk({ id: user.id, role: user.role });
     }
