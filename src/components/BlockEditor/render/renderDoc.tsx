@@ -2,6 +2,7 @@ import { Box, Divider, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import Callout, { type CalloutType } from "@/components/content/Callout";
 import ContentImage from "@/components/content/ContentImage";
+import ExternalEmbed from "@/components/content/ExternalEmbed";
 import { imageFrameSx, type ImageAlign } from "@/components/content/imageFrame";
 import VideoEmbed from "@/components/content/VideoEmbed";
 import { ALLOWED_COLOR_VALUES } from "../richText/palette";
@@ -259,6 +260,18 @@ function renderNode(node: PMNode, key: number): ReactNode {
     case "videoEmbed":
       return (
         <VideoEmbed
+          key={key}
+          url={str(node.attrs?.url)}
+          title={str(node.attrs?.title)}
+          caption={str(node.attrs?.caption)}
+        />
+      );
+    // Nhúng nội dung ngoài. PHẢI có case này: nhánh `default` bên dưới trả
+    // <span> rỗng cho atom node, nên thiếu nó thì giáo viên preview vẫn thấy đủ
+    // (đi qua NodeView của editor) còn HỌC SINH thấy trống — lớp bug D-213.
+    case "externalEmbed":
+      return (
+        <ExternalEmbed
           key={key}
           url={str(node.attrs?.url)}
           title={str(node.attrs?.title)}

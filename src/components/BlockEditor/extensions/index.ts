@@ -9,6 +9,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import type { Extensions } from "@tiptap/react";
 import { CalloutNode } from "./CalloutNode";
+import { EmbedNode } from "./EmbedNode";
 import { ImageNode } from "./ImageNode";
 import { MathBlock, MathInline } from "./MathNode";
 import { VideoNode } from "./VideoNode";
@@ -40,6 +41,7 @@ export function buildExtensions(placeholder = "Bắt đầu viết nội dung b�
     CalloutNode,
     ImageNode,
     VideoNode,
+    EmbedNode,
     // Math nodes (MathLive input → LaTeX; rendered with KaTeX in renderDoc).
     MathInline,
     MathBlock,
