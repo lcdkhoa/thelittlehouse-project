@@ -88,6 +88,25 @@ export const vi = {
       mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
       mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
       transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
+      tooManyFiles: "Vượt quá số tệp cho phép. Những tệp thừa đã không được tải lên.",
+      assignmentEmpty: "Hãy nhập câu trả lời hoặc đính kèm ít nhất một tệp trước khi nộp.",
+    },
+    /**
+     * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở
+     * đây những mã mà NGƯỜI DÙNG cuối gặp được và câu chữ không đổi theo màn.
+     * Mã cần lời lẽ riêng cho một màn thì màn đó tự ánh xạ (xem
+     * `teach.*.transfer.errors.*`).
+     */
+    domain: {
+      CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",
+      CLASS_INVITE_NOT_FOUND: "Lời mời này không còn tồn tại.",
+      CLASS_INVITE_NOT_YOURS: "Lời mời này không dành cho tài khoản của bạn.",
+      CLASS_INVITE_ALREADY_ANSWERED: "Lời mời này đã được trả lời rồi.",
+      CLASS_OPEN_IMMUTABLE: "Không thể dùng lời mời để vào lớp học tự do.",
+      CLASS_ALREADY_ENDED: "Lớp này đã kết thúc.",
+      TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khóa học.",
+      FREE_LEARNER_NO_ATTACHMENTS:
+        "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
     },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",
@@ -221,6 +240,7 @@ export const vi = {
       title: "Thông báo",
       description: "Quản lý các nội dung thông báo mà bạn muốn nhận qua email.",
       marketing: "Tin khuyến mãi và ưu đãi",
+      saveFailed: "Không lưu được lựa chọn thông báo. Vui lòng thử lại.",
     },
     profile: {
       title: "Hồ sơ",
@@ -1262,6 +1282,8 @@ export const vi = {
       signInToTrack: "Đăng nhập để lưu tiến độ học tập",
       enrolling: "Đang ghi danh…",
       enroll: "Ghi danh khóa học",
+      enrollFailed: "Không ghi danh được. Vui lòng thử lại.",
+      completeFailed: "Không lưu được trạng thái hoàn thành. Vui lòng thử lại.",
       completed: "Đã hoàn thành",
       saving: "Đang lưu…",
       markComplete: "Đánh dấu hoàn thành",
@@ -1345,6 +1367,7 @@ export const vi = {
       contentChanged: "Nội dung bài học đã được thay đổi",
       limitReached: "Bạn đã đạt giới hạn số lượng ghi chú.",
       saveError: "Không thể lưu ghi chú. Vui lòng thử lại.",
+      deleteError: "Không thể xoá ghi chú. Vui lòng thử lại.",
       colors: {
         yellow: "Vàng",
         green: "Xanh lá",

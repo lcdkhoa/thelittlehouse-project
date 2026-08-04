@@ -88,6 +88,25 @@ export const en: Messages = {
       mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
       mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
       transcriptTooLong: "The transcript is longer than the allowed limit.",
+      tooManyFiles: "That is more files than allowed. The extra ones were not uploaded.",
+      assignmentEmpty: "Write an answer or attach at least one file before submitting.",
+    },
+    /**
+     * `DomainError` codes (server sends the CODE, client resolves — D-323).
+     * Only codes an END USER can hit, whose wording does not change per surface.
+     * A surface needing its own phrasing maps the code itself (see
+     * `teach.*.transfer.errors.*`).
+     */
+    domain: {
+      CLASS_FULL: "This class is full. Please contact your teacher.",
+      CLASS_INVITE_NOT_FOUND: "This invitation no longer exists.",
+      CLASS_INVITE_NOT_YOURS: "This invitation was not sent to your account.",
+      CLASS_INVITE_ALREADY_ANSWERED: "This invitation has already been answered.",
+      CLASS_OPEN_IMMUTABLE: "The self-study class cannot be joined by invitation.",
+      CLASS_ALREADY_ENDED: "This class has ended.",
+      TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
+      FREE_LEARNER_NO_ATTACHMENTS:
+        "Your teacher must admit you to a class before you can attach files.",
     },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",
@@ -223,6 +242,7 @@ export const en: Messages = {
       title: "Notifications",
       description: "Choose what we may send to your inbox.",
       marketing: "Promotions and sale campaigns",
+      saveFailed: "Could not save your notification choice. Please try again.",
     },
     profile: {
       title: "Profile",
@@ -1269,6 +1289,8 @@ export const en: Messages = {
       signInToTrack: "Sign in to track your progress",
       enrolling: "Enrolling…",
       enroll: "Enroll in course",
+      enrollFailed: "Could not enrol you. Please try again.",
+      completeFailed: "Could not save this lesson as complete. Please try again.",
       completed: "Completed",
       saving: "Saving…",
       markComplete: "Mark as complete",
@@ -1354,6 +1376,7 @@ export const en: Messages = {
       contentChanged: "Lesson content has changed",
       limitReached: "You've reached the notes limit.",
       saveError: "Couldn't save your note. Please try again.",
+      deleteError: "Couldn't delete your note. Please try again.",
       colors: {
         yellow: "Yellow",
         green: "Green",

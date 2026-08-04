@@ -81,4 +81,68 @@ describe("ClassInviteBanner", () => {
     // No FEATURE_LOCKED upsell button either
     expect(screen.queryByRole("button", { name: /upgrade/i })).not.toBeInTheDocument();
   });
+
+  /**
+   * D-323 — every 403 used to render the CLASS_FULL copy, because the handler
+   * branched on the STATUS and never looked at the code. `acceptClassInvite`
+   * throws four different 403s, so a learner holding someone else's invite was
+   * told the class was full and had no way to work out what actually happened.
+   */
+  it.each([
+    ["CLASS_INVITE_NOT_YOURS", /not sent to your account/i],
+    ["CLASS_OPEN_IMMUTABLE", /self-study class cannot be joined/i],
+    ["TEACHERS_CANNOT_ENROLL", /Teacher accounts do not enrol/i],
+  ])("on 403 %s shows that reason, not the class-full copy", async (code, expected) => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: [{ id: "i1", courseId: "c1", classTitle: "Kỳ 1" }],
+          }),
+        })
+        .mockResolvedValueOnce(Response.json({ success: false, error: code }, { status: 403 })),
+    );
+
+    renderBanner();
+    await screen.findByRole("button", { name: /Accept/i });
+    await user.click(screen.getByRole("button", { name: /Accept/i }));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(/class is full/i)).not.toBeInTheDocument();
+    // Still no upgrade path for a learner, whatever the reason (§5.3).
+    expect(screen.queryByRole("button", { name: /upgrade/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the server's reason when declining fails, never a bare generic", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: [{ id: "i1", courseId: "c1", classTitle: "Kỳ 1" }],
+          }),
+        })
+        .mockResolvedValueOnce(
+          Response.json(
+            { success: false, error: "CLASS_INVITE_ALREADY_ANSWERED" },
+            { status: 409 },
+          ),
+        ),
+    );
+
+    renderBanner();
+    await screen.findByRole("button", { name: /Decline/i });
+    await user.click(screen.getByRole("button", { name: /Decline/i }));
+
+    expect(await screen.findByText(/already been answered/i)).toBeInTheDocument();
+  });
 });

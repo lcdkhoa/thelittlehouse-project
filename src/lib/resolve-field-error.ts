@@ -32,13 +32,28 @@ const DOMAIN_CODE_SHAPE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
  * and pass prose through untouched. Shape is checked before `t()` so prose does
  * not spam the missing-message warning in `translate()`.
  *
+ * A `DomainError` CODE resolves through `errors.domain.<CODE>` (D-323). Codes
+ * are not key paths, so they are looked up in that namespace and NOT as a bare
+ * top-level key — one lookup, one possible warning. Until D-323 every code fell
+ * through to the caller's fallback, which flattened distinct causes into one
+ * sentence: a learner blocked by `CLASS_FULL` and one holding someone else's
+ * invite (`CLASS_INVITE_NOT_YOURS`) read the same thing. A surface that needs
+ * its OWN wording for a code still maps it itself (the owner-transfer dialog
+ * does this under `teach.*.transfer.errors.<CODE>`) — this is the default, not
+ * a monopoly.
+ *
  * Stopgap for surfaces not yet retrofitted to `useFormErrors` (D-318/D-319,
  * phases 2–5).
  */
 export function serverErrorText(t: Translator, raw: unknown, fallback: string): string {
   if (typeof raw !== "string" || raw === "") return fallback;
+  if (DOMAIN_CODE_SHAPE.test(raw)) {
+    const key = `errors.domain.${raw}`;
+    const resolved = t(key);
+    return resolved === key ? fallback : resolved;
+  }
   // Prose meant for humans — keep it (this is the pre-D-317 behaviour).
-  if (!I18N_KEY_SHAPE.test(raw) && !DOMAIN_CODE_SHAPE.test(raw)) return raw;
+  if (!I18N_KEY_SHAPE.test(raw)) return raw;
   const resolved = t(raw);
   return resolved === raw ? fallback : resolved;
 }

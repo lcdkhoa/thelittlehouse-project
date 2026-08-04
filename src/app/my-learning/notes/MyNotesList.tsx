@@ -10,10 +10,12 @@ import {
   GraduationCapIcon,
   StickyNoteIcon,
 } from "@/components/icons";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 import NoteCard from "@/app/courses/components/notes/NoteCard";
 import type { LessonNoteDto } from "@/app/courses/components/notes/useLessonNotes";
 
@@ -39,12 +41,20 @@ interface CourseGroup {
  * (cover, title, note count) — clicking a card opens a full-width detail panel
  * with that course's notes grouped by lesson, inline edit/delete (via
  * /api/notes/[id]) and jump links into the player.
+ *
+ * Same 3-tier retrofit as CourseNotes (D-323) — see the note there for why
+ * there is no tier-1 target on this surface.
  */
 export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[] }) {
   const { t } = useTranslation();
   const [notes, setNotes] = useState(initialNotes);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const { formError, formErrorProps, submit, reset } = useFormErrors({
+    t,
+    onSystemError: setToast,
+    idPrefix: "my-notes",
+  });
 
   // course id → { course, lesson id → notes }, preserving newest-first order.
   const groups = useMemo(() => {
@@ -65,29 +75,25 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
   const saveEdit = async (id: string, body: string) => {
     const prev = notes;
     setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, body } : n)));
-    try {
-      const res = await fetch(`/api/notes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body }),
-      });
-      if (!res.ok) throw new Error();
-    } catch {
-      setNotes(prev);
-      setActionError(true);
-    }
+    const result = await submit(
+      () =>
+        fetch(`/api/notes/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body }),
+        }),
+      { fallbacks: { form: t("courses.notes.saveError"), system: t("courses.notes.saveError") } },
+    );
+    if (!result.ok) setNotes(prev);
   };
 
   const remove = async (id: string) => {
     const prev = notes;
     setNotes((cur) => cur.filter((n) => n.id !== id));
-    try {
-      const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-    } catch {
-      setNotes(prev);
-      setActionError(true);
-    }
+    const result = await submit(() => fetch(`/api/notes/${id}`, { method: "DELETE" }), {
+      fallbacks: { form: t("courses.notes.deleteError"), system: t("courses.notes.deleteError") },
+    });
+    if (!result.ok) setNotes(prev);
   };
 
   if (notes.length === 0) {
@@ -99,6 +105,11 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
 
   return (
     <Box>
+      {formError ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      ) : null}
       {selected ? (
         <CourseNotesDetail
           group={selected}
@@ -124,10 +135,10 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
         </Box>
       )}
       <ModernSnackbar
-        open={actionError}
+        open={toast !== null}
         severity="error"
-        message={t("courses.notes.saveError")}
-        onClose={() => setActionError(false)}
+        message={toast ?? ""}
+        onClose={() => setToast(null)}
       />
     </Box>
   );

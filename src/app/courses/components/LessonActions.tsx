@@ -9,10 +9,20 @@ import { CheckCircleIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { readApiError } from "@/lib/api-fetch";
+import { serverErrorText } from "@/lib/resolve-field-error";
 
 /**
  * Per-lesson actions for the player: enroll, mark-complete, and login prompt.
  * All hit the gated APIs then refresh the server-rendered player.
+ *
+ * Error reporting is toast-ONLY, tier 2 and tier 3 alike (D-323). This is the
+ * degenerate case of the 3-tier model: the component is a pair of buttons in the
+ * pinned footer (D-244), with no form and nowhere to hang a banner without
+ * shoving the player content around. Before D-323 there was no reporting at
+ * all — `enroll` never checked `res.ok`, and `markComplete` un-flipped the
+ * checkmark in silence.
  */
 export default function LessonActions({
   courseId,
@@ -48,6 +58,7 @@ export default function LessonActions({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const { ramps } = useBrand();
   const [pending, setPending] = useState<null | "enroll" | "complete">(null);
   // In preview, completion is shown locally only — never persisted.
@@ -75,11 +86,25 @@ export default function LessonActions({
     );
   }
 
+  /** Toast the server's reason, keeping user-facing prose (AuthError etc.) intact. */
+  const reportFailure = async (res: Response, fallback: string) => {
+    const parsed = await readApiError(res);
+    snackbar.error(serverErrorText(t, parsed.error, fallback));
+  };
+
   const enroll = async () => {
     setPending("enroll");
     try {
-      await fetch(`/api/courses/${courseId}/enroll`, { method: "POST" });
+      const res = await fetch(`/api/courses/${courseId}/enroll`, { method: "POST" });
+      if (!res.ok) {
+        // Refreshing here would repaint the identical page and read as "nothing
+        // happened" — the one thing the learner must not conclude.
+        await reportFailure(res, t("courses.actions.enrollFailed"));
+        return;
+      }
       router.refresh();
+    } catch {
+      snackbar.error(t("errors.network"));
     } finally {
       setPending(null);
     }
@@ -105,15 +130,18 @@ export default function LessonActions({
         body: JSON.stringify({ status: "COMPLETED" }),
       });
       if (!res.ok) {
-        // Roll back the optimistic flip on a failed write.
+        // Roll back the optimistic flip on a failed write — and SAY SO. The
+        // rollback alone is indistinguishable from a glitch (D-323).
         setOptimisticDoneId(null);
         setJustCompleted(false);
+        await reportFailure(res, t("courses.actions.completeFailed"));
         return;
       }
       router.refresh();
     } catch {
       setOptimisticDoneId(null);
       setJustCompleted(false);
+      snackbar.error(t("errors.network"));
     } finally {
       setPending(null);
     }

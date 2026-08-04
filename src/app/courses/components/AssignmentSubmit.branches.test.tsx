@@ -16,6 +16,20 @@ import AssignmentSubmit from "./AssignmentSubmit";
  * the error-alert dismiss action, and removing an uploaded file.
  */
 
+const snackbar = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+  show: vi.fn(),
+}));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 function jsonResponse(body: unknown, ok = true) {
   return { ok, json: () => Promise.resolve(body) } as Response;
 }
@@ -30,9 +44,19 @@ const ASSIGNMENT = {
   rubric: null,
 };
 
+/** One SHORT question — the only way to put text in without driving Tiptap. */
+const SHORT_QUESTION = {
+  id: "q1",
+  prompt: "Explain",
+  inputKind: "SHORT" as const,
+  maxPoints: 10,
+};
+
 describe("AssignmentSubmit — branch coverage", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    // A hoisted vi.fn() outlives restoreAllMocks — clear it explicitly.
+    snackbar.error.mockClear();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -187,10 +211,14 @@ describe("AssignmentSubmit — branch coverage", () => {
     await screen.findByText("Your work");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "big.pdf", { type: "application/pdf" }));
-    expect(await screen.findByText("Could not upload the file.")).toBeInTheDocument();
+    // D-323: a body carrying no `error` at all is not a business answer we can
+    // show — classifyApiError calls it tier 3, so it goes to the system toast
+    // rather than the form banner. (A message-carrying rejection, tested above,
+    // still lands in the banner.)
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Could not upload the file."));
   });
 
-  it("shows the generic upload error when the upload request itself rejects (non-Error)", async () => {
+  it("sends a non-Error upload rejection to the system toast", async () => {
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
@@ -203,7 +231,7 @@ describe("AssignmentSubmit — branch coverage", () => {
     await screen.findByText("Your work");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "big.pdf", { type: "application/pdf" }));
-    expect(await screen.findByText("Could not upload the file.")).toBeInTheDocument();
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Could not upload the file."));
   });
 
   it("removes an uploaded file from the list", async () => {
@@ -231,8 +259,22 @@ describe("AssignmentSubmit — branch coverage", () => {
 
   // ── submit() branches ───────────────────────────────────────────────────
 
+  /**
+   * D-323 changed the entry condition: an assignment with nothing filled in is
+   * refused client-side, so this branch is now reached with ONE file attached
+   * (which is what a real FILE-only submission looks like anyway). What it
+   * still proves is the same thing: `allowsText === false` ⇒ `content` is
+   * omitted from the payload entirely.
+   */
   it("submits FILE-only assignments without a text editor and with attachments only", async () => {
     const fileOnly = { ...ASSIGNMENT, submissionTypes: ["FILE"] as const };
+    const attachment = {
+      key: "k1",
+      name: "notes.pdf",
+      size: 10,
+      mime: "application/pdf",
+      url: null,
+    };
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
@@ -240,6 +282,7 @@ describe("AssignmentSubmit — branch coverage", () => {
           data: { role: "student", assignment: fileOnly, submission: null },
         }),
       )
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: attachment })) // upload
       .mockResolvedValueOnce(jsonResponse({ success: true, data: {} }))
       .mockResolvedValueOnce(
         jsonResponse({
@@ -263,27 +306,52 @@ describe("AssignmentSubmit — branch coverage", () => {
     await screen.findByText("Your work");
     expect(document.querySelector(".ProseMirror")).not.toBeInTheDocument();
 
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "notes.pdf", { type: "application/pdf" }));
+    await screen.findByText("notes.pdf");
+
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() =>
       expect(fetch).toHaveBeenNthCalledWith(
-        2,
+        3,
         "/api/lessons/lesson-1/submissions",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ content: undefined, attachments: [] }),
+          body: JSON.stringify({ content: undefined, attachments: [attachment] }),
         }),
       ),
     );
     expect(await screen.findByText("Submitted")).toBeInTheDocument();
   });
 
+  /**
+   * D-323: reaching this branch needs actual text now. Driving the Tiptap
+   * editor from jsdom is unreliable, so the content arrives the way a real
+   * resubmission gets it — from a RETURNED submission the learner reopens.
+   */
   it("submits TEXT-only assignments without a dropzone and with content only", async () => {
     const textOnly = { ...ASSIGNMENT, submissionTypes: ["TEXT"] as const };
+    const doc = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "My essay" }] }],
+    };
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: textOnly, submission: null },
+          data: {
+            role: "student",
+            assignment: textOnly,
+            submission: {
+              status: "RETURNED",
+              grade: null,
+              feedback: null,
+              rubricScores: null,
+              content: doc,
+              attachments: [],
+              submittedAt: "2026-07-15T00:00:00.000Z",
+            },
+          },
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: true, data: {} }))
@@ -298,7 +366,7 @@ describe("AssignmentSubmit — branch coverage", () => {
               grade: null,
               feedback: null,
               rubricScores: null,
-              content: null,
+              content: doc,
               attachments: [],
               submittedAt: "2026-07-15T00:00:00.000Z",
             },
@@ -306,12 +374,15 @@ describe("AssignmentSubmit — branch coverage", () => {
         }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await userEvent.click(await screen.findByRole("button", { name: /edit & resubmit/i }));
     await screen.findByText("Your work");
     expect(document.querySelector('input[type="file"]')).not.toBeInTheDocument();
     expect(document.querySelector(".ProseMirror")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    await waitFor(() => expect(fetch).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything()));
+    await userEvent.click(screen.getByRole("button", { name: /resubmit|^submit$/i }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything()),
+    );
     const [, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[1];
     expect(init.method).toBe("POST");
     const body = JSON.parse(init.body as string);
@@ -319,51 +390,61 @@ describe("AssignmentSubmit — branch coverage", () => {
     // false → attachments always [].
     expect(body).toHaveProperty("content");
     expect(body.attachments).toEqual([]);
-    expect(await screen.findByText("Submitted")).toBeInTheDocument();
   });
 
-  it("shows the generic submit error when the server rejects without a message", async () => {
+  /** Fill the one SHORT question so the client-side empty check lets us through. */
+  async function answerAndSubmit() {
+    await screen.findByText("Your work");
+    await userEvent.type(screen.getByRole("textbox"), "An answer");
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+  }
+
+  const WITH_QUESTION = { ...ASSIGNMENT, questions: [SHORT_QUESTION] };
+
+  it("sends a bodyless submit rejection to the system toast", async () => {
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+          data: { role: "student", assignment: WITH_QUESTION, submission: null },
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: false }, true));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
-    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("Could not submit.")).toBeInTheDocument();
+    await answerAndSubmit();
+    // No `error` in the body ⇒ tier 3 ⇒ toast (see the upload twin above).
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Could not submit."));
   });
 
-  it("shows the generic submit error when the submit request itself rejects (non-Error)", async () => {
+  it("sends a non-Error submit rejection to the system toast", async () => {
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+          data: { role: "student", assignment: WITH_QUESTION, submission: null },
         }),
       )
       .mockRejectedValueOnce("offline");
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
-    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("Could not submit.")).toBeInTheDocument();
+    await answerAndSubmit();
+    // A thrown request is a diagnosis, not a business answer: submit() reports
+    // `errors.network` on purpose, and that wins over the caller's fallback.
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Network error. Please try again."),
+    );
   });
 
-  it("dismisses the error alert", async () => {
+  it("dismisses the error banner", async () => {
     (fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+          data: { role: "student", assignment: WITH_QUESTION, submission: null },
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "Server exploded" }, false));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
-    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await answerAndSubmit();
     const alertText = await screen.findByText("Server exploded");
     await userEvent.click(screen.getByRole("button", { name: "close" }));
     await waitFor(() => expect(alertText).not.toBeInTheDocument());

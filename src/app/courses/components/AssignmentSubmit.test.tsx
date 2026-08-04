@@ -2,6 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, userEvent, waitFor } from "../../../../test/render";
 import AssignmentSubmit from "./AssignmentSubmit";
 
+const snackbar = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+  show: vi.fn(),
+}));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 function jsonResponse(body: unknown, ok = true) {
   return { ok, json: () => Promise.resolve(body) } as Response;
 }
@@ -16,9 +30,24 @@ const ASSIGNMENT = {
   rubric: null,
 };
 
+/**
+ * Same assignment with one SHORT writing question. Used wherever a test needs
+ * to actually PUT SOMETHING IN before submitting: since D-323 an empty
+ * submission is refused client-side (tier 1) instead of being posted for the
+ * server to 400, so "click Submit on a blank form" no longer reaches the API.
+ * A SHORT question renders a plain text box, unlike the Tiptap editor.
+ */
+const ASSIGNMENT_WITH_QUESTION = {
+  ...ASSIGNMENT,
+  questions: [{ id: "q1", prompt: "Explain your reasoning", inputKind: "SHORT", maxPoints: 10 }],
+};
+
 describe("AssignmentSubmit", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    // A hoisted vi.fn() survives restoreAllMocks — clear it or an earlier
+    // test's toast satisfies a later "was it reported?" assertion.
+    snackbar.error.mockClear();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -86,7 +115,7 @@ describe("AssignmentSubmit", () => {
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+          data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: true, data: {} })) // POST submit
@@ -111,6 +140,7 @@ describe("AssignmentSubmit", () => {
 
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");
+    await user.type(screen.getByRole("textbox"), "Because of the chain rule");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() =>
@@ -228,13 +258,96 @@ describe("AssignmentSubmit", () => {
       .mockResolvedValueOnce(
         jsonResponse({
           success: true,
-          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+          data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "Server exploded" }, false));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");
+    await user.type(screen.getByRole("textbox"), "An answer");
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Server exploded")).toBeInTheDocument();
+  });
+
+  /**
+   * D-323 — an empty submission used to be posted for the server to refuse with
+   * "Provide written text or at least one file", a sentence that arrived as a
+   * page-level alert pointing at nothing. It is now caught before the request
+   * and attached to the work area.
+   */
+  it("refuses an empty submission at the field, without calling the API", async () => {
+    const user = userEvent.setup();
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await screen.findByText("Your work");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText(/attach at least one file before submitting/i)).toBeVisible();
+    // Only the initial GET — nothing was posted.
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // Tier 1 means no toast (§2).
+    expect(snackbar.error).not.toHaveBeenCalled();
+  });
+
+  it("clears the empty-submission error as soon as the learner types", async () => {
+    const user = userEvent.setup();
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await screen.findByText("Your work");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText(/attach at least one file before submitting/i);
+
+    await user.type(screen.getByRole("textbox"), "N");
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/attach at least one file before submitting/i),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * The submit button stays enabled by design (§7.1): disabling it would hide
+   * WHICH part of the form is unfinished.
+   */
+  it("keeps the submit button enabled on an empty form", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await screen.findByText("Your work");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+  });
+
+  it("routes a 500 to the system toast, not the form banner", async () => {
+    const user = userEvent.setup();
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ success: false, error: "Internal server error" }, { status: 500 }),
+      );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await screen.findByText("Your work");
+    await user.type(screen.getByRole("textbox"), "An answer");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
   });
 });

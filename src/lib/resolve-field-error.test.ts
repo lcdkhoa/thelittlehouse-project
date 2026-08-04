@@ -86,8 +86,48 @@ describe("serverErrorMessage", () => {
   });
 });
 
+/**
+ * DomainError codes get an i18n home under `errors.domain.<CODE>` (D-323).
+ * Before this, EVERY code fell through to the caller's contextual fallback, so
+ * a learner told "the class is full" and one told "this invite isn't yours"
+ * read the exact same sentence — the code carried the distinction and the UI
+ * threw it away.
+ */
+describe("serverErrorMessage — DomainError codes", () => {
+  it("resolves a code that has an errors.domain entry", () => {
+    const t = createTranslator("vi");
+    const msg = serverErrorMessage(t, new Error("CLASS_FULL"), "fallback");
+    expect(msg).toBe(viMsg.errors.domain.CLASS_FULL);
+    expect(msg).not.toBe("fallback");
+    expect(msg).not.toBe("CLASS_FULL");
+  });
+
+  it("still falls back to the caller's message for a code with no entry", () => {
+    const t = createTranslator("en");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(serverErrorMessage(t, new Error("ADMIN_GRANT_MONTHS_REQUIRED"), "Could not save")).toBe(
+      "Could not save",
+    );
+    warn.mockRestore();
+  });
+
+  it("never leaks the raw code onto the screen", () => {
+    const t = createTranslator("en");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const code of ["CLASS_FULL", "TOTALLY_UNKNOWN_CODE"]) {
+      expect(serverErrorMessage(t, new Error(code), "fallback")).not.toBe(code);
+      expect(serverErrorMessage(t, new Error(code), "fallback")).not.toBe(`errors.domain.${code}`);
+    }
+    warn.mockRestore();
+  });
+});
+
 describe("errors.field catalog parity", () => {
   it("keeps the same keys in vi and en", () => {
     expect(deepKeys(viMsg.errors.field).sort()).toEqual(deepKeys(en.errors.field).sort());
+  });
+
+  it("keeps the same errors.domain keys in vi and en", () => {
+    expect(deepKeys(viMsg.errors.domain).sort()).toEqual(deepKeys(en.errors.domain).sort());
   });
 });

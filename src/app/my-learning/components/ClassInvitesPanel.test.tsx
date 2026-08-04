@@ -104,6 +104,67 @@ describe("ClassInvitesPanel", () => {
     expect(container.querySelector('a[href*="/pricing"], a[href*="/upgrade"]')).toBeNull();
   });
 
+  /**
+   * D-323 — the handler branched on the 403 STATUS, so all four 403s that
+   * `acceptClassInvite` can throw printed the class-full copy.
+   */
+  it("on 403 CLASS_INVITE_NOT_YOURS states that reason, not class-full", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/class-invites") {
+          return { ok: true, json: async () => ({ success: true, data: [INVITE] }) };
+        }
+        if (String(url).includes("/accept") && init?.method === "POST") {
+          return Response.json(
+            { success: false, error: "CLASS_INVITE_NOT_YOURS" },
+            { status: 403 },
+          );
+        }
+        return { ok: true, json: async () => ({ success: true, data: {} }) };
+      }),
+    );
+    renderPanel();
+    await screen.findByRole("button", { name: "Accept" });
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+
+    expect(await screen.findByText(/not sent to your account/i)).toBeInTheDocument();
+    expect(screen.queryByText(/class is full/i)).not.toBeInTheDocument();
+  });
+
+  /**
+   * One shared error slot across a LIST is the obvious way to get this wrong:
+   * failing on one invite must not paint an error under a different one.
+   */
+  it("shows the failure only on the row that was acted on", async () => {
+    const user = userEvent.setup();
+    const second = { ...INVITE, id: "inv2", classTitle: "Evening class" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/class-invites") {
+          return { ok: true, json: async () => ({ success: true, data: [INVITE, second] }) };
+        }
+        if (String(url).includes("/inv2/accept") && init?.method === "POST") {
+          return Response.json({ success: false, error: "CLASS_ALREADY_ENDED" }, { status: 409 });
+        }
+        return { ok: true, json: async () => ({ success: true, data: {} }) };
+      }),
+    );
+    renderPanel();
+    await screen.findByText(/Evening class/);
+    // Second row's Accept button.
+    await user.click(screen.getAllByRole("button", { name: "Accept" })[1]);
+
+    const message = await screen.findByText(/class has ended/i);
+    // Exactly one message, and it sits in the Evening row's stack — the title
+    // and the error are siblings under the same alert body.
+    expect(screen.getAllByText(/class has ended/i)).toHaveLength(1);
+    expect(screen.getByText(/Evening class/).parentElement).toContainElement(message);
+    expect(screen.getByText(/Morning class/).parentElement).not.toContainElement(message);
+  });
+
   it("removes the row after a successful decline", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

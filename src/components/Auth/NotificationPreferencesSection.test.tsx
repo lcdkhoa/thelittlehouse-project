@@ -8,6 +8,20 @@ vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({ t: (k: string) => k, locale: "en" }),
 }));
 
+const snackbar = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+  show: vi.fn(),
+}));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 const renderT = () =>
   render(
     <ThemeProvider theme={appTheme}>
@@ -24,6 +38,9 @@ function mockFetch(impl: (url: string, init?: RequestInit) => Promise<unknown>) 
 describe("NotificationPreferencesSection", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // restoreAllMocks only restores SPIES — a hoisted vi.fn() keeps its call
+    // history, so an earlier test's toast would satisfy a later assertion.
+    snackbar.error.mockClear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -34,7 +51,8 @@ describe("NotificationPreferencesSection", () => {
     global.fetch = vi.fn(
       () =>
         new Promise((res) => {
-          resolve = () => res({ ok: true, json: () => ({ success: true, data: { marketingOptIn: true } }) });
+          resolve = () =>
+            res({ ok: true, json: () => ({ success: true, data: { marketingOptIn: true } }) });
         }),
     ) as unknown as typeof fetch;
     const { container } = renderT();
@@ -82,7 +100,10 @@ describe("NotificationPreferencesSection", () => {
       if (init?.method === "PATCH") {
         return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
       }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: { marketingOptIn: false } }) });
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: { marketingOptIn: false } }),
+      });
     }) as unknown as typeof fetch;
     renderT();
     const sw = await screen.findByRole("switch");
@@ -91,10 +112,61 @@ describe("NotificationPreferencesSection", () => {
     expect(call).toBeGreaterThanOrEqual(2);
   });
 
+  /**
+   * D-323 — reverting was the whole story: the switch flicked back and nothing
+   * explained it. Rate-limited (429, real prose from RateLimitError) looked
+   * exactly like a dead network, and both looked like the switch was broken.
+   */
+  it("states WHY the toggle failed, not just revert it", async () => {
+    global.fetch = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        return Promise.resolve(
+          Response.json(
+            { success: false, error: "Too many requests, try again in 60s" },
+            { status: 429 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        Response.json({ success: true, data: { marketingOptIn: false } }, { status: 200 }),
+      );
+    }) as unknown as typeof fetch;
+    renderT();
+    const sw = await screen.findByRole("switch");
+    fireEvent.click(sw);
+
+    // Business failure = tier 2 = banner in the panel, not a toast.
+    expect(await screen.findByText(/Too many requests/i)).toBeInTheDocument();
+    expect(snackbar.error).not.toHaveBeenCalled();
+    await waitFor(() => expect(sw).not.toBeChecked());
+  });
+
+  it("sends a 500 to the system toast, not the panel banner", async () => {
+    global.fetch = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        return Promise.resolve(
+          Response.json({ success: false, error: "errors.generic" }, { status: 500 }),
+        );
+      }
+      return Promise.resolve(
+        Response.json({ success: true, data: { marketingOptIn: false } }, { status: 200 }),
+      );
+    }) as unknown as typeof fetch;
+    renderT();
+    const sw = await screen.findByRole("switch");
+    fireEvent.click(sw);
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
+    await waitFor(() => expect(sw).not.toBeChecked());
+  });
+
   it("reverts the toggle when the PATCH throws", async () => {
     global.fetch = vi.fn((_url: string, init?: RequestInit) => {
       if (init?.method === "PATCH") return Promise.reject(new Error("boom"));
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data: { marketingOptIn: false } }) });
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: { marketingOptIn: false } }),
+      });
     }) as unknown as typeof fetch;
     renderT();
     const sw = await screen.findByRole("switch");

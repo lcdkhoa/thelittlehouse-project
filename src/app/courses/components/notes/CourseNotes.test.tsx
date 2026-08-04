@@ -94,9 +94,11 @@ describe("CourseNotes — grouping + lesson filter", () => {
 
 describe("CourseNotes — edit/delete", () => {
   it("edits a note's body, persists it, and reflects the update", async () => {
+    // `success: true` matters — the route answers with jsonOk, and submit()
+    // treats a 200 without it as a failure (and would revert the edit).
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonOk([note()]))
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response);
+      .mockResolvedValueOnce(jsonOk({ id: "n1" }));
     const u = userEvent.setup();
     renderWithProviders(<CourseNotes courseId="c1" courseSlug="course-1" />);
     await screen.findByText("My note text");
@@ -135,7 +137,7 @@ describe("CourseNotes — edit/delete", () => {
   it("deletes a note optimistically and persists the deletion", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonOk([note()]))
-      .mockResolvedValueOnce({ ok: true } as Response);
+      .mockResolvedValueOnce(jsonOk({ deleted: true }));
     const u = userEvent.setup();
     renderWithProviders(<CourseNotes courseId="c1" courseSlug="course-1" />);
     await screen.findByText("My note text");
@@ -145,7 +147,7 @@ describe("CourseNotes — edit/delete", () => {
     expect(fetch).toHaveBeenLastCalledWith("/api/notes/n1", { method: "DELETE" });
   });
 
-  it("rolls back a failed delete and shows the error toast", async () => {
+  it("rolls back a failed delete and names the DELETE action, not 'save'", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonOk([note()]))
       .mockResolvedValueOnce({ ok: false } as Response);
@@ -155,6 +157,34 @@ describe("CourseNotes — edit/delete", () => {
 
     await u.click(screen.getByRole("button", { name: /delete/i }));
     expect(await screen.findByText("My note text")).toBeInTheDocument();
-    expect(await screen.findByText(/couldn't save your note/i)).toBeInTheDocument();
+    // D-323: save and delete carry their own fallback; a failed delete saying
+    // "couldn't save your note" pointed the learner at the wrong action.
+    expect(await screen.findByText(/couldn't delete your note/i)).toBeInTheDocument();
+  });
+
+  /**
+   * D-323 — the body used to be thrown away (`if (!res.ok) throw new Error()`),
+   * so a note deleted in another tab (404 "Note not found") and a 500 produced
+   * the identical toast. A business failure now states its reason, in the
+   * banner rather than a toast.
+   */
+  it("shows the server's reason in a banner for a business failure", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonOk([note()]))
+      .mockResolvedValueOnce(
+        Response.json({ success: false, error: "Note not found" }, { status: 404 }),
+      );
+    const u = userEvent.setup();
+    renderWithProviders(<CourseNotes courseId="c1" courseSlug="course-1" />);
+    await screen.findByText("My note text");
+
+    await u.click(screen.getByRole("button", { name: /delete/i }));
+
+    const banner = await screen.findByText("Note not found");
+    expect(banner).toBeInTheDocument();
+    // Not swallowed into the generic copy.
+    expect(screen.queryByText(/couldn't delete your note/i)).not.toBeInTheDocument();
+    // And the optimistic removal is undone.
+    expect(screen.getByText("My note text")).toBeInTheDocument();
   });
 });

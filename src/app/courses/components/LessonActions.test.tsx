@@ -7,6 +7,20 @@ import LessonActions from "./LessonActions";
 const refresh = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ refresh }) }));
 
+const snackbar = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+  show: vi.fn(),
+}));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbar };
+});
+
 const baseProps = {
   courseId: "c1",
   lessonId: "l1",
@@ -74,6 +88,37 @@ describe("LessonActions — enroll flow", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
+  /**
+   * D-323 — `enroll` awaited the fetch and called `router.refresh()` without
+   * ever looking at `res.ok`. A teacher account (403 TEACHERS_CANNOT_ENROLL) or
+   * a course that 404s got a page refresh and NOTHING else: the button came
+   * back exactly as before, so the learner had no way to tell the click had
+   * failed rather than done nothing.
+   */
+  it("reports a failed enrol instead of silently refreshing", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ success: false, error: "TEACHERS_CANNOT_ENROLL" }, { status: 403 }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} />);
+    await u.click(screen.getByRole("button", { name: /^enroll in course$/i }));
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
+    expect(String(snackbar.error.mock.calls[0][0])).toMatch(/Teacher accounts do not enrol/i);
+    // Nothing changed server-side, so re-rendering the player is misleading.
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("reports a network failure during enrol", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("network down"));
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} />);
+    await u.click(screen.getByRole("button", { name: /^enroll in course$/i }));
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("shows the enroll button alongside mark-complete for a preview viewer", () => {
     // preview implies enrolled=false is irrelevant — preview always skips the
     // gate that would otherwise hide mark-complete for the unenrolled case.
@@ -100,7 +145,12 @@ describe("LessonActions — mark complete", () => {
   });
 
   it("rolls back the optimistic flip when the server rejects the write", async () => {
-    vi.mocked(fetch).mockResolvedValue({ ok: false } as Response);
+    // A REAL Response, not `{ ok: false }`: readApiError calls res.clone(), so a
+    // plain object turns a rejected write into a fake network error and the
+    // assertion below would pass for the wrong reason.
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ success: false, error: "errors.generic" }, { status: 500 }),
+    );
     const u = userEvent.setup();
     renderWithProviders(<LessonActions {...baseProps} />);
     await u.click(screen.getByRole("button", { name: /mark as complete/i }));
@@ -109,6 +159,25 @@ describe("LessonActions — mark complete", () => {
       expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument(),
     );
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  /**
+   * D-323 — the rollback above was the ENTIRE failure handling: the checkmark
+   * un-flipped and nothing said why. A locked module (403) and a lost
+   * connection looked identical, and both looked like a UI glitch.
+   */
+  it("says why the write failed, not just un-flip the checkmark", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ success: false, error: "This module is locked" }, { status: 403 }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
+    // Server prose is written for the user — it must survive intact.
+    expect(String(snackbar.error.mock.calls[0][0])).toMatch(/module is locked/i);
+    expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument();
   });
 
   it("rolls back the optimistic flip when the request throws", async () => {
@@ -120,6 +189,7 @@ describe("LessonActions — mark complete", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument(),
     );
+    expect(snackbar.error).toHaveBeenCalled();
   });
 
   it("in preview mode, flips the checkmark locally without calling the API", async () => {

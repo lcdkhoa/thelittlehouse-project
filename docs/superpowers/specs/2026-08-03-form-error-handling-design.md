@@ -202,6 +202,20 @@ Form hiện **không truyền `id`** ⇒ trình đọc màn hình biết ô "inv
 6. **Lỗi tầng 1 KHÔNG kèm toast.** Đỏ ở field là đủ; thêm toast là nhiễu (`ProfileSection.tsx:234-235`
    đã làm đúng — có comment "no toast needed").
 
+### 7.2 Ca suy biến: surface không có form (D-323)
+
+Một surface **chỉ gồm nút hành động**, không có ô nhập và không có chỗ đặt banner mà không phá bố
+cục, thì **tầng 2 cũng đi toast**. Ca đầu tiên là `LessonActions`: cặp nút _Ghi danh_ / _Đánh dấu
+hoàn thành_ nằm trong footer ghim (D-244), nhét `ModernAlert` vào đó là đẩy nội dung bài học.
+
+Đây **không phải** giấy phép bỏ banner cho tiện. Điều kiện: (a) không có ô nhập nào ⇒ không có
+tầng 1 để nhắm; (b) không có vùng form để banner sống mà không làm hỏng bố cục. Panel, dialog, hay
+bất cứ thứ gì có tiêu đề riêng thì **vẫn phải** có banner — `ResetProgressDialog` và
+`PendingInvitesList` (D-322) cũng thuần hành động nhưng đều có chỗ, nên đều dùng banner.
+
+> **Bất biến vẫn nguyên giá trị:** ca suy biến này đổi _chỗ hiện_, không bao giờ đổi _có hiện hay
+> không_. `LessonActions` trước D-323 không hiện gì cả — đó mới là thứ bị cấm.
+
 ## 8. Kế hoạch retrofit — 22 file / 33 chỗ
 
 Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứng được và test được:
@@ -229,8 +243,13 @@ Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứn
   **Lưu ý:** bảy file này **không** dùng stopgap `serverErrorText` — chúng ở mức tệ hơn
   (`if (!res.ok) throw new Error()`, vứt sạch body = class (a) ở §1), nên đừng đo tiến độ epic bằng
   `grep serverErrorText`.
-- **Pha 4 — Learner.** `CourseNotes`, `MyNotesList`, `ClassInvitesPanel`, `ClassInviteBanner`,
-  `AssignmentSubmit`, `LessonActions`, `NotificationPreferencesSection`.
+- **Pha 4 — Learner.** _Đã giao (D-323):_ `CourseNotes`, `MyNotesList`, `ClassInvitesPanel`,
+  `ClassInviteBanner`, `AssignmentSubmit`, `LessonActions`, `NotificationPreferencesSection`.
+  Chỉ `AssignmentSubmit` có đích **tầng 1** (`ModernField` cho vùng làm bài + dropzone); hai màn
+  ghi chú cố ý **không** có (ô nhập nằm trong `NoteCard`, thẻ đã đóng chế độ sửa trước khi lỗi về
+  ⇒ bất biến §9b tự đẩy lên banner). **`LessonActions` chỉ toast** — xem §7.2.
+  Kèm namespace i18n mới **`errors.domain.<CODE>`** cho mã `DomainError` (đóng một phần nợ ghi ở
+  §10): `serverErrorText` tra namespace này thay vì tra key top-level.
 - **Pha 5 — Dọn.** `ProfileSection` chuyển sang `useFormErrors` (bỏ `applyServerFieldErrors` viết
   tay); xoá `details` khỏi wire format khi hết chỗ đọc; `ChangePasswordSection` bỏ heuristic
   `.includes("current")` dựa trên câu tiếng Anh cũ.

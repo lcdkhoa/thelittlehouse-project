@@ -8,6 +8,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 
 type InviteRow = {
   id: string;
@@ -21,7 +22,14 @@ type InviteRow = {
  * Pending class invites for the signed-in learner. Lives on /my-learning so
  * PRIVATE-course invitees (who cannot open the overview) still have a path
  * to accept. On 403 CLASS_FULL: plain text only — never an upgrade CTA
- * (§5.3 — learner cannot change the teacher's plan).
+ * (§5.3 — learner cannot change the teacher's plan). Plain `fetch` on purpose,
+ * for the same reason — see the note in ClassInviteBanner.
+ *
+ * D-323: the reason comes from the CODE, not the status (every 403 used to read
+ * "this class is full"). The hook holds ONE message, so `errorRowId` records
+ * which invite it belongs to — a list must never paint a failure under a row
+ * the learner did not touch. Safe because only one action runs at a time
+ * (`pendingId`).
  */
 export default function ClassInvitesPanel() {
   const { t } = useTranslation();
@@ -30,6 +38,13 @@ export default function ClassInvitesPanel() {
   const [invites, setInvites] = useState<InviteRow[] | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [fullById, setFullById] = useState<Record<string, boolean>>({});
+  const [errorRowId, setErrorRowId] = useState<string | null>(null);
+  const { formError, formErrorProps, applyError, reset } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    idPrefix: "class-invite",
+    fallbacks: { form: t("courses.classInvite.failed"), system: t("courses.classInvite.failed") },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -54,42 +69,47 @@ export default function ClassInvitesPanel() {
   // Hooks above must run before any early return (Rules of Hooks).
   if (invites === null || invites.length === 0) return null;
 
-  const accept = async (invite: InviteRow) => {
+  /** Point the single shared message at this row, then clear the old one. */
+  const beginAction = (invite: InviteRow) => {
     setPendingId(invite.id);
+    setErrorRowId(invite.id);
+    reset();
+  };
+
+  const accept = async (invite: InviteRow) => {
+    beginAction(invite);
     setFullById((prev) => ({ ...prev, [invite.id]: false }));
     try {
       const res = await fetch(`/api/class-invites/${invite.id}/accept`, { method: "POST" });
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 403) {
-        // CLASS_FULL — plain copy, NO /pricing|/upgrade link.
-        setFullById((prev) => ({ ...prev, [invite.id]: true }));
-        return;
-      }
-      if (!res.ok || json.success === false) {
-        snackbar.error(t("courses.classInvite.failed"));
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success !== true) {
+        // The one seat block with its own copy — no /pricing|/upgrade link.
+        if (json?.error === "CLASS_FULL") setFullById((prev) => ({ ...prev, [invite.id]: true }));
+        else applyError(json, res.status);
         return;
       }
       snackbar.success(t("courses.classInvite.accepted"));
       router.refresh();
     } catch {
-      snackbar.error(t("courses.classInvite.failed"));
+      snackbar.error(t("errors.network"));
     } finally {
       setPendingId(null);
     }
   };
 
   const decline = async (invite: InviteRow) => {
-    setPendingId(invite.id);
+    beginAction(invite);
     try {
       const res = await fetch(`/api/class-invites/${invite.id}/decline`, { method: "POST" });
-      if (!res.ok) {
-        snackbar.error(t("courses.classInvite.failed"));
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success !== true) {
+        applyError(json, res.status);
         return;
       }
       setInvites((prev) => (prev ?? []).filter((r) => r.id !== invite.id));
       snackbar.success(t("courses.classInvite.declined"));
     } catch {
-      snackbar.error(t("courses.classInvite.failed"));
+      snackbar.error(t("errors.network"));
     } finally {
       setPendingId(null);
     }
@@ -112,23 +132,30 @@ export default function ClassInvitesPanel() {
               {fullById[invite.id] ? (
                 <Typography variant="body2">{t("courses.classInvite.full")}</Typography>
               ) : (
-                <Stack direction="row" spacing={1}>
-                  <ModernButton
-                    size="small"
-                    disabled={pendingId === invite.id}
-                    onClick={() => accept(invite)}
-                  >
-                    {t("courses.classInvite.accept")}
-                  </ModernButton>
-                  <ModernButton
-                    size="small"
-                    buttonVariant="ghost"
-                    disabled={pendingId === invite.id}
-                    onClick={() => decline(invite)}
-                  >
-                    {t("courses.classInvite.decline")}
-                  </ModernButton>
-                </Stack>
+                <>
+                  {formError && errorRowId === invite.id ? (
+                    <Typography variant="body2" color="error" {...formErrorProps} role="alert">
+                      {formError}
+                    </Typography>
+                  ) : null}
+                  <Stack direction="row" spacing={1}>
+                    <ModernButton
+                      size="small"
+                      disabled={pendingId === invite.id}
+                      onClick={() => accept(invite)}
+                    >
+                      {t("courses.classInvite.accept")}
+                    </ModernButton>
+                    <ModernButton
+                      size="small"
+                      buttonVariant="ghost"
+                      disabled={pendingId === invite.id}
+                      onClick={() => decline(invite)}
+                    >
+                      {t("courses.classInvite.decline")}
+                    </ModernButton>
+                  </Stack>
+                </>
               )}
             </Stack>
           </ModernAlert>
