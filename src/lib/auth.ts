@@ -26,6 +26,8 @@ export interface AuthUser {
   tierExpiresAt: Date | null;
   /** Chosen theme skin id (D-181); null = follow the host brand. */
   themePreset: string | null;
+  /** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth) — D-326. */
+  roleChosenAt: Date | null;
 }
 
 export interface AuthContext {
@@ -82,6 +84,17 @@ function normalizeRole(role: string | null | undefined): Role {
   return role === "admin" || role === "teacher" ? role : "student";
 }
 
+/**
+ * Better Auth trả `additionalFields` kiểu `date` qua JSON dưới dạng CHUỖI (y hệt
+ * `tierExpiresAt` ngay cạnh), nên đừng gán thẳng vào `Date | null`. Dùng chung
+ * cho cả `getAuthContext` và `getCurrentUser` — hai chỗ cùng dựng `AuthUser`,
+ * lệch nhau một chỗ là cổng D-326 mở/đóng khác nhau giữa route API và page.
+ */
+function readRoleChosenAt(user: unknown): Date | null {
+  const raw = (user as { roleChosenAt?: string | Date | null }).roleChosenAt;
+  return raw ? new Date(raw) : null;
+}
+
 /** Resolve the auth context for a request from the Better Auth session. */
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -95,6 +108,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       tier: (session.user as { tier?: string }).tier ?? "free",
       tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
       themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+      roleChosenAt: readRoleChosenAt(session.user),
     },
   };
 }
@@ -251,5 +265,6 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     tier: (session.user as { tier?: string }).tier ?? "free",
     tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
     themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+    roleChosenAt: readRoleChosenAt(session.user),
   };
 });
