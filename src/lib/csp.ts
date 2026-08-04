@@ -16,8 +16,17 @@ export function buildContentSecurityPolicy(): string {
   const hosts = embedHosts();
   const frameSrc = [
     "'self'",
-    // Khối video sẵn có (VideoEmbed.tsx:26,31) — thiếu là chết tính năng đang chạy.
+    // Xem trước chứng chỉ dựng iframe từ URL.createObjectURL(blob)
+    // (CertificateSettings.tsx:166-169) ⇒ scheme blob: phải khai tường minh.
+    "blob:",
+    // Khối video trong bài đọc (VideoEmbed.tsx:26,31) — nocookie.
     "https://www.youtube-nocookie.com",
+    // VideoLessonPlayer.tsx:724-729 đi đường KHÁC: YouTube IFrame API
+    // (www.youtube.com/iframe_api → new YT.Player) dựng iframe ở www.youtube.com,
+    // KHÔNG phải nocookie. Thiếu dòng này = bài học VIDEO hiện "This content is
+    // blocked" (bug production 2026-08-04). Hai đường phát video khác nhau,
+    // đừng giả định chỉ có VideoEmbed.
+    "https://www.youtube.com",
     "https://player.vimeo.com",
     ...hosts.map((h) => `https://${h}`),
     // Nhiều nguồn phục vụ nội dung qua subdomain (vd. www.geogebra.org).

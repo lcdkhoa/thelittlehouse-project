@@ -35,6 +35,26 @@ describe("buildContentSecurityPolicy", () => {
     expect(csp).toContain("https://player.vimeo.com");
   });
 
+  /**
+   * Bug production 2026-08-04: bài học loại VIDEO hiện "This content is blocked".
+   * VideoLessonPlayer.tsx:724-729 KHÔNG dùng VideoEmbed mà dùng **YouTube IFrame
+   * API** (`https://www.youtube.com/iframe_api` → `new YT.Player`), và API đó
+   * dựng iframe ở `https://www.youtube.com` — KHÔNG phải nocookie. Bản CSP đầu
+   * chỉ cho nocookie nên chặn đúng đường xem video của học sinh.
+   */
+  it("cho phép www.youtube.com — YouTube IFrame API của VideoLessonPlayer", () => {
+    expect(csp).toContain("https://www.youtube.com");
+  });
+
+  /**
+   * Cùng đợt bug: CertificateSettings.tsx:166-169 xem trước chứng chỉ bằng
+   * `URL.createObjectURL(blob)` ⇒ iframe scheme `blob:`, mà frame-src không cho
+   * blob: nếu không khai tường minh.
+   */
+  it("cho phép blob: — xem trước chứng chỉ ở /teach", () => {
+    expect(csp).toContain("blob:");
+  });
+
   it("cho phép chính mình (blob/self) để không chặn iframe nội bộ", () => {
     expect(csp).toContain("frame-src 'self'");
   });
