@@ -3,6 +3,8 @@
 import {
   Code,
   DataObject,
+  IntegrationInstructionsOutlined,
+  LockOutlined,
   FormatAlignCenter,
   FormatAlignLeft,
   FormatAlignRight,
@@ -24,10 +26,14 @@ import {
 } from "@mui/icons-material";
 import { Box, Divider, IconButton, ToggleButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
+import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useState } from "react";
+import EmbedUrlDialog from "@/components/Media/EmbedUrlDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
+import { FEATURES } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import ColorMenu from "./richText/ColorMenu";
 import MathButton from "./richText/MathButton";
 import SymbolPicker from "./richText/SymbolPicker";
@@ -35,8 +41,14 @@ import SymbolPicker from "./richText/SymbolPicker";
 /** MUI toolbar for the block editor. Reflects active marks/nodes reactively. */
 export default function Toolbar({ editor }: { editor: Editor | null }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [, force] = useReducer((x) => x + 1, 0);
-  const [media, setMedia] = useState<null | "image" | "video">(null);
+  const [media, setMedia] = useState<null | "image" | "video" | "embed">(null);
+  // Gate THƯƠNG MẠI, resolve trên tier CHỦ KHOÁ (D-219) — không phải actor, nếu
+  // không thì co-teacher tier khác chủ khoá sẽ thấy ổ khoá sai. Server KHÔNG
+  // kiểm key này (quyết định owner, spec 2026-08-04 §6.2/§9.6); server chỉ kiểm
+  // allowlist. Fail-closed false khi không có provider.
+  const canEmbed = useOwnerFeature(FEATURES.EXTERNAL_EMBED);
 
   useEffect(() => {
     if (!editor) return;
@@ -274,6 +286,16 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       >
         <HorizontalRuleIcon fontSize="small" />
       </Btn>
+      <Btn
+        title={canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
+        onClick={() => (canEmbed ? setMedia("embed") : router.push("/upgrade"))}
+      >
+        {canEmbed ? (
+          <IntegrationInstructionsOutlined fontSize="small" />
+        ) : (
+          <LockOutlined fontSize="small" />
+        )}
+      </Btn>
 
       <ImagePickerDialog
         open={media === "image"}
@@ -299,6 +321,21 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
             .chain()
             .focus()
             .insertContent({ type: "videoEmbed", attrs: { url: v.url, caption: v.caption } })
+            .run();
+          setMedia(null);
+        }}
+      />
+      <EmbedUrlDialog
+        open={media === "embed"}
+        onClose={() => setMedia(null)}
+        onSelect={(v) => {
+          editor
+            .chain()
+            .focus()
+            .insertContent({
+              type: "externalEmbed",
+              attrs: { url: v.url, title: v.title, caption: v.caption },
+            })
             .run();
           setMedia(null);
         }}
