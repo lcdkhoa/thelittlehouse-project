@@ -75,7 +75,7 @@ function LinkDeviceInner() {
 
   if (!req) {
     return (
-      <AuthShell title={t("auth.link.invalidTitle")}>
+      <AuthShell panel="link" title={t("auth.link.invalidTitle")}>
         <ModernAlert severity="error">{t("auth.link.missingReq")}</ModernAlert>
       </AuthShell>
     );
@@ -83,7 +83,7 @@ function LinkDeviceInner() {
 
   if (isLoading) {
     return (
-      <AuthShell title={t("common.loading")}>
+      <AuthShell panel="link" title={t("common.loading")}>
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress />
         </Box>
@@ -93,7 +93,11 @@ function LinkDeviceInner() {
 
   if (!isAuthenticated) {
     return (
-      <AuthShell title={t("auth.link.approveTitle")} subtitle={t("auth.link.signInFirst")}>
+      <AuthShell
+        panel="link"
+        title={t("auth.link.approveTitle")}
+        subtitle={t("auth.link.signInFirst")}
+      >
         <Button component={Link} href={AUTH.routes.signIn} variant="contained" fullWidth>
           {t("common.signIn")}
         </Button>
@@ -102,7 +106,11 @@ function LinkDeviceInner() {
   }
 
   return (
-    <AuthShell title={t("auth.link.approveTitle")} subtitle={t("auth.link.approveSubtitle")}>
+    <AuthShell
+      panel="link"
+      title={t("auth.link.approveTitle")}
+      subtitle={t("auth.link.approveSubtitle")}
+    >
       <Stack spacing={2}>
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {userAgent ? (

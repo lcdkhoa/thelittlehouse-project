@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
-import ModernTextField from "@/components/ModernTextField";
+import AuthTextField from "@/components/Auth/AuthTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useState } from "react";
@@ -38,6 +38,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
+      panel="forgot"
       title={t("auth.forgot.title")}
       subtitle={t("auth.forgot.subtitle")}
       footer={
@@ -57,14 +58,13 @@ export default function ForgotPasswordPage() {
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-            <ModernTextField
+            <AuthTextField
               label={t("common.email")}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="email"
-              fullWidth
             />
             <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
               {pending ? t("auth.forgot.sending") : t("auth.forgot.sendLink")}

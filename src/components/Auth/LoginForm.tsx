@@ -10,7 +10,7 @@ import SocialButtons from "@/components/Auth/SocialButtons";
 import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import ModernTextField from "@/components/ModernTextField";
+import AuthTextField from "@/components/Auth/AuthTextField";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
@@ -145,24 +145,22 @@ export default function LoginForm() {
       ) : null}
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
-          <ModernTextField
+          <AuthTextField
             label={t("common.email")}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            fullWidth
           />
           {mode === "password" ? (
-            <ModernTextField
+            <AuthTextField
               label={t("common.password")}
               kind="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-              fullWidth
             />
           ) : null}
           <ModernButton

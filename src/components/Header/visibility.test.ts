@@ -43,6 +43,29 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/pricing")).toBe(false);
   });
 
+  it.each([
+    "/login",
+    "/signup",
+    "/onboarding",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/link-device",
+  ])("hides on the auth route %s (AuthShell is full-viewport chrome)", (route) => {
+    expect(isHeaderHidden(route)).toBe(true);
+  });
+
+  it("hides on a child of an auth route (/onboarding/role)", () => {
+    expect(isHeaderHidden("/onboarding/role")).toBe(true);
+  });
+
+  it("SHOWS on a route that merely starts with an auth route's name", () => {
+    // Prefix matching must respect the segment boundary, or a future
+    // "/loginhelp" silently loses its header.
+    expect(isHeaderHidden("/loginhelp")).toBe(false);
+    expect(isHeaderHidden("/signup-terms")).toBe(false);
+  });
+
   it("exposes the fixed overlay height", () => {
     expect(HEADER_HEIGHT).toBe(64);
   });

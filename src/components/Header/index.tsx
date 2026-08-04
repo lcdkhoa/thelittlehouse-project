@@ -25,12 +25,13 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * Layout: logo + weather/clock on the left; language · theme · notifications ·
  * account on the right via UtilityControls.
  *
- * Hidden on the landing ("/") and inside the course player ("/courses/<slug>"),
- * which carry their own chrome.
+ * Hidden on the landing ("/"), inside the course player ("/courses/<slug>") and
+ * on the auth routes, which all carry their own chrome. Because the auth routes
+ * no longer render this bar at all, the old "/login" trimming (hide
+ * my-learning/search/account) is gone — it was unreachable, not a rule.
  */
 const Header = () => {
   const pathname = usePathname();
-  const isLoginPage = pathname === "/login" || pathname === "/signup";
   const { t } = useTranslation();
   const brand = useBrand();
 
@@ -133,20 +134,18 @@ const Header = () => {
         <Box sx={{ display: "flex", alignItems: "center" }}>
           <HeaderClockWidget />
         </Box>
-        {!isLoginPage && <HeaderMyLearningLink />}
+        <HeaderMyLearningLink />
       </Box>
 
       {/* ── Middle — search bar ── */}
-      {!isLoginPage && (
-        <Box sx={{ pointerEvents: "auto" }}>
-          <Suspense fallback={null}>
-            <HeaderSearchBar />
-          </Suspense>
-        </Box>
-      )}
+      <Box sx={{ pointerEvents: "auto" }}>
+        <Suspense fallback={null}>
+          <HeaderSearchBar />
+        </Suspense>
+      </Box>
 
       {/* ── Right — language · theme · notifications · account ── */}
-      <UtilityControls weather={false} account={!isLoginPage} sx={{ pointerEvents: "auto" }} />
+      <UtilityControls weather={false} account sx={{ pointerEvents: "auto" }} />
     </Box>
   );
 };

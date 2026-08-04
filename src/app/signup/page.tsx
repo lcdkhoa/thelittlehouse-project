@@ -1,22 +1,15 @@
 "use client";
 
-import {
-  Box,
-  Button,
-  FormControlLabel,
-  Link as MuiLink,
-  Radio,
-  RadioGroup,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { useBrand } from "@/brands/BrandContext";
-import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
+import AuthTextField from "@/components/Auth/AuthTextField";
+import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -62,6 +55,7 @@ export default function SignupPage() {
 
   return (
     <AuthShell
+      panel="signup"
       title={t("auth.signup.title")}
       subtitle={t("auth.signup.subtitle")}
       footer={
@@ -84,25 +78,23 @@ export default function SignupPage() {
         </ModernAlert>
       ) : null}
       <Box component="form" onSubmit={submit}>
-        <Stack spacing={2}>
-          <ModernTextField
+        <Stack spacing={2.25}>
+          <AuthTextField
             label={t("common.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
             autoComplete="name"
-            fullWidth
           />
-          <ModernTextField
+          <AuthTextField
             label={t("common.email")}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            fullWidth
           />
-          <ModernTextField
+          <AuthTextField
             label={t("common.password")}
             kind="password"
             value={password}
@@ -110,35 +102,48 @@ export default function SignupPage() {
             required
             autoComplete="new-password"
             helperText={t("auth.signup.passwordHint")}
-            fullWidth
           />
 
           <Box>
-            <Typography variant="caption" component="div" sx={{ mb: 1 }}>
+            <Typography
+              variant="caption"
+              component="div"
+              id="signup-role-label"
+              sx={{ mb: 1, fontWeight: 500, color: "text.secondary" }}
+            >
               {t("auth.signup.youAre")}
             </Typography>
-            <RadioGroup
-              row
-              value={role}
-              onChange={(e) => setRole(e.target.value as SignupRole)}
-              sx={{ gap: 1 }}
+            {/* Two cards, radio semantics — the group needs its own role so the
+                pair is announced as one choice, not two loose buttons. */}
+            <Box
+              role="radiogroup"
+              aria-labelledby="signup-role-label"
+              sx={{ display: "flex", gap: 1.25 }}
             >
-              <FormControlLabel
-                value="student"
-                control={<Radio />}
-                label={t("auth.signup.student")}
-              />
-              <FormControlLabel
-                value="teacher"
-                control={<Radio />}
-                label={t("auth.signup.teacher")}
-              />
-            </RadioGroup>
+              {(["student", "teacher"] as const).map((r) => (
+                <RoleChoiceCard
+                  key={r}
+                  role={r}
+                  selectable
+                  name="signup-role"
+                  selected={role === r}
+                  onSelect={(next) => setRole(next as SignupRole)}
+                  title={t(`auth.signup.${r}`)}
+                  description={t(`auth.signup.${r}Hint`)}
+                />
+              ))}
+            </Box>
           </Box>
 
-          <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
+          <ModernButton
+            type="submit"
+            buttonVariant="primary"
+            size="large"
+            disabled={pending}
+            fullWidth
+          >
             {pending ? t("auth.signup.creating") : t("common.signUp")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Box>
     </AuthShell>

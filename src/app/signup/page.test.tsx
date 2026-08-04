@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import SignupPage from "./page";
@@ -28,9 +28,17 @@ vi.mock("@/lib/auth-client", () => ({
   authClient: { signUp: { email: (...args: unknown[]) => signUpEmail(...args) } },
 }));
 
+// AuthShell reads the brand for the logo + site name in its top row, so the
+// stub has to be a whole-enough brand, not just the flags this file cares about.
+const brandStub = (socialLogin: boolean) => ({
+  siteName: "Ngôi Nhà Nhỏ",
+  assets: { favicon: "/icon.ico" },
+  flags: { socialLogin },
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
-  useBrand.mockReturnValue({ flags: { socialLogin: true } });
+  useBrand.mockReturnValue(brandStub(true));
   signUpEmail.mockResolvedValue({ error: null });
 });
 
@@ -41,7 +49,7 @@ describe("SignupPage — gate OAuth theo brand", () => {
   });
 
   it("brand tắt socialLogin thì KHÔNG hiện (bug trước D-326)", () => {
-    useBrand.mockReturnValue({ flags: { socialLogin: false } });
+    useBrand.mockReturnValue(brandStub(false));
     renderWithProviders(<SignupPage />);
     expect(screen.queryByTestId("social-buttons")).toBeNull();
   });
@@ -85,5 +93,24 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await fillAndSubmit();
     expect(await screen.findByText(/Email already taken/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("SignupPage — cặp thẻ vai trò", () => {
+  it("hai thẻ nằm trong MỘT nhóm radio, mặc định chọn học sinh", () => {
+    renderWithProviders(<SignupPage />);
+    const group = screen.getByRole("radiogroup");
+    const radios = within(group).getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    expect(radios[0]).toBeChecked();
+    expect(radios[1]).not.toBeChecked();
+  });
+
+  it("bấm thẻ giáo viên thì đổi thẻ được đánh dấu — chỉ một thẻ được chọn", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SignupPage />);
+    await user.click(screen.getByRole("radio", { name: /teacher/i }));
+    expect(screen.getByRole("radio", { name: /teacher/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /student/i })).not.toBeChecked();
   });
 });

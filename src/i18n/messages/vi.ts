@@ -129,6 +129,46 @@ export const vi = {
     },
   },
   auth: {
+    // Bảng chữ cho panel trái (AuthShell split-panel). Mỗi trang auth một cặp
+    // tagline + mô tả; khoá phải khớp `AUTH_PANELS` trong
+    // src/components/Auth/authPanels.ts.
+    panel: {
+      login: {
+        tagline: "Chào mừng trở lại!",
+        description:
+          "Tiếp tục hành trình học tập của bạn tại {site} — nơi kiến thức được chia sẻ với tình yêu thương.",
+      },
+      signup: {
+        tagline: "Bắt đầu hành trình!",
+        description:
+          "Gia nhập nền tảng học tập — chọn vai trò phù hợp và khám phá những khóa học chất lượng.",
+      },
+      onboarding: {
+        tagline: "Chào mừng bạn mới!",
+        description:
+          "Chọn vai trò phù hợp để chúng tôi mở đúng công cụ cho bạn. Có thể đổi lại sau.",
+      },
+      forgot: {
+        tagline: "Đừng lo, ai cũng quên!",
+        description:
+          "Nhập email đã đăng ký, chúng tôi sẽ gửi ngay một liên kết để bạn đặt lại mật khẩu.",
+      },
+      reset: {
+        tagline: "Tạo mật khẩu mới",
+        description:
+          "Chọn một mật khẩu đủ mạnh và dễ nhớ với bạn. Đặt xong là quay lại học ngay được.",
+      },
+      verify: {
+        tagline: "Chỉ còn một bước!",
+        description:
+          "Xác minh email để kích hoạt tài khoản. Kiểm tra hộp thư — cả thư mục Spam — rồi nhấn vào liên kết.",
+      },
+      link: {
+        tagline: "Phê duyệt thiết bị",
+        description:
+          "Một thiết bị đang xin đăng nhập vào tài khoản của bạn. Chỉ phê duyệt nếu đó đúng là thiết bị của bạn.",
+      },
+    },
     login: {
       subtitle: "Chào mừng trở lại. Tiếp tục hành trình học tập của bạn.",
       noAccount: "Chưa có tài khoản?",
@@ -150,7 +190,9 @@ export const vi = {
       passwordHint: "Mật khẩu cần có ít nhất 8 ký tự.",
       youAre: "Bạn là :",
       student: "Học sinh",
+      studentHint: "Tham gia học tập",
       teacher: "Giáo viên",
+      teacherHint: "Tạo và quản lý khóa học",
       creating: "Đang tạo tài khoản…",
       signUpFailed: "Đăng ký thất bại.",
     },
