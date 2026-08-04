@@ -14,6 +14,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser, type Role } from "@/lib/auth";
+import { needsRoleChoice, ONBOARDING_ROLE_PATH } from "./needsRoleChoice";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -37,6 +38,14 @@ export default async function AuthGuard({
     const path = (await headers()).get("x-pathname");
     const next = path ? `?next=${encodeURIComponent(path)}` : "";
     redirect(`${signInPath}${next}`);
+  }
+
+  // Cổng chọn vai trò (D-326). Đặt TRƯỚC khối `roles` có chủ đích: một tài khoản
+  // OAuth luôn mang role="student" mặc định, nên nếu để sau, giáo viên đăng ký
+  // bằng Google vào /teach sẽ bị đá về /courses bởi khối roles và KHÔNG BAO GIỜ
+  // tới được màn hỏi vai trò — đúng cái bế tắc cổng này sinh ra để gỡ.
+  if (needsRoleChoice(user)) {
+    redirect(ONBOARDING_ROLE_PATH);
   }
 
   if (roles && !roles.includes(user.role)) {

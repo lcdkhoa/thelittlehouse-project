@@ -214,6 +214,18 @@ export const vi = {
       continueMicrosoft: "Tiếp tục với Microsoft",
       or: "hoặc",
     },
+    onboarding: {
+      title: "Bạn dùng Nhà Nhỏ với vai trò nào?",
+      subtitle:
+        "Chọn một lần để chúng tôi mở đúng công cụ cho bạn. Có thể đổi lại sau ở trang tài khoản.",
+      student: "Học viên",
+      studentHint: "Tôi vào đây để học các khoá học.",
+      teacher: "Giáo viên",
+      teacherHint: "Tôi tạo khoá học và dạy học viên của mình.",
+      saving: "Đang lưu…",
+      failed: "Không lưu được lựa chọn. Vui lòng thử lại.",
+      signOut: "Đăng xuất",
+    },
     qr: {
       createFailed: "Không thể tạo mã QR.",
       instruction:

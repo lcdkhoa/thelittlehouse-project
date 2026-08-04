@@ -216,6 +216,18 @@ export const en: Messages = {
       continueMicrosoft: "Continue with Microsoft",
       or: "or",
     },
+    onboarding: {
+      title: "How will you use Nhà Nhỏ?",
+      subtitle:
+        "Pick once so we open the right tools for you. You can change this later in your account.",
+      student: "Learner",
+      studentHint: "I'm here to take courses.",
+      teacher: "Teacher",
+      teacherHint: "I create courses and teach my own learners.",
+      saving: "Saving…",
+      failed: "Couldn't save your choice. Please try again.",
+      signOut: "Sign out",
+    },
     qr: {
       createFailed: "Could not generate the QR code.",
       instruction:
