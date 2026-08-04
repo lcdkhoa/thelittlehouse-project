@@ -211,7 +211,6 @@ export const vi = {
     social: {
       redirecting: "Đang chuyển hướng…",
       continueGoogle: "Tiếp tục với Google",
-      continueMicrosoft: "Tiếp tục với Microsoft",
       or: "hoặc",
     },
     onboarding: {

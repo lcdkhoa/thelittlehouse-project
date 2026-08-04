@@ -213,7 +213,6 @@ export const en: Messages = {
     social: {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
-      continueMicrosoft: "Continue with Microsoft",
       or: "or",
     },
     onboarding: {

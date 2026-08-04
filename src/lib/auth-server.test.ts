@@ -626,12 +626,13 @@ describe("env-driven optional providers (Upstash + social)", () => {
     vi.resetModules();
   });
 
-  it("wires Upstash secondary storage + Google/Microsoft providers when their env is present", async () => {
+  it("wires Upstash secondary storage + the Google provider when their env is present", async () => {
     vi.resetModules();
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok");
     vi.stubEnv("GOOGLE_CLIENT_ID", "gid");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "gsecret");
+    // Microsoft đã gỡ hẳn (D-326): env còn sót cũng KHÔNG được sinh provider.
     vi.stubEnv("MICROSOFT_CLIENT_ID", "mid");
     vi.stubEnv("MICROSOFT_CLIENT_SECRET", "msecret");
 
@@ -649,11 +650,11 @@ describe("env-driven optional providers (Upstash + social)", () => {
     const mod = await import("./auth-server");
     const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
 
-    // rateLimit switches to shared secondary storage; both social providers wire up.
+    // rateLimit switches to shared secondary storage; Google wires up, Microsoft never.
     expect((options.rateLimit as { storage: string }).storage).toBe("secondary-storage");
     const social = options.socialProviders as Record<string, unknown>;
     expect(social.google).toBeDefined();
-    expect(social.microsoft).toMatchObject({ tenantId: "common" });
+    expect(Object.keys(social)).toEqual(["google"]);
 
     // Exercise the secondaryStorage adapter (get / set-with-ttl / set-without-ttl / delete).
     const ss = options.secondaryStorage as {

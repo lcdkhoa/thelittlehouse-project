@@ -24,7 +24,7 @@ import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
  * credentials. Configuration is driven by env so optional providers (Google,
- * Microsoft, Upstash, Resend) light up only when their keys are present; the
+ * Upstash, Resend) light up only when their keys are present; the
  * core email/password + magic-link flow works with zero external config (emails
  * print to the console — see src/lib/email).
  *
@@ -104,13 +104,8 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
   };
 }
-if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
-  socialProviders.microsoft = {
-    clientId: process.env.MICROSOFT_CLIENT_ID,
-    clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-    tenantId: process.env.MICROSOFT_TENANT_ID ?? "common",
-  };
-}
+// Google là provider OAuth DUY NHẤT. Microsoft đã gỡ hẳn theo quyết định của
+// owner (D-326) — không phải tắt bằng env, mà xoá khỏi code. Đừng thêm lại.
 
 export const auth = betterAuth({
   baseURL: appUrl,

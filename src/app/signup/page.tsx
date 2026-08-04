@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useBrand } from "@/brands/BrandContext";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
@@ -26,6 +27,7 @@ type SignupRole = "student" | "teacher";
 export default function SignupPage() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { flags } = useBrand();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +73,11 @@ export default function SignupPage() {
         </>
       }
     >
-      <SocialButtons disabled={pending} />
+      {/* Cùng điều kiện với LoginForm.tsx:120. Trước D-326 trang này render vô
+          điều kiện, nên brand nào tắt socialLogin (Học Vui Online — redirect URI
+          chưa đăng ký cho domain của họ) vẫn hiện nút Google ở trang ĐĂNG KÝ mà
+          trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch. */}
+      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
