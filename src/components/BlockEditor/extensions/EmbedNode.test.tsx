@@ -1,10 +1,14 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { Editor } from "@tiptap/core";
+import { EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { appTheme } from "@/styles/theme";
 import { renderDoc } from "../render/renderDoc";
+import { EmbedNode } from "./EmbedNode";
 import { buildExtensions } from "./index";
 
 const PHET =
@@ -49,6 +53,58 @@ describe("externalEmbed — đường của HỌC SINH (renderDoc)", () => {
   it("node không có url thì không nổ", () => {
     renderThemed(renderDoc({ type: "doc", content: [{ type: "externalEmbed", attrs: {} }] }));
     expect(document.querySelector("iframe")).toBeNull();
+  });
+});
+
+/**
+ * NodeView chỉ chạy khi EditorContent được mount thật (tiền lệ VideoNode.test).
+ * Không mount thì các nhánh của EmbedView không bao giờ được thực thi.
+ */
+function mountEditor(attrs: Record<string, unknown> = {}) {
+  const editor = new Editor({
+    extensions: [StarterKit, EmbedNode],
+    content: {
+      type: "doc",
+      content: [{ type: "externalEmbed", attrs: { url: PHET, ...attrs } }, { type: "paragraph" }],
+    },
+  });
+  const view = render(
+    <ThemeProvider theme={appTheme}>
+      <LocaleProvider initialLocale="en">
+        <EditorContent editor={editor} />
+      </LocaleProvider>
+    </ThemeProvider>,
+  );
+  return { editor, ...view };
+}
+
+describe("externalEmbed — NodeView trong editor", () => {
+  it("giáo viên thấy khối nhúng khi có url", async () => {
+    const { editor, container } = mountEditor();
+    await waitFor(() => expect(container.textContent).toContain("phet.colorado.edu"));
+    editor.destroy();
+  });
+
+  it("url rỗng thì không dựng khối nào", async () => {
+    const { editor, container } = mountEditor({ url: "" });
+    await waitFor(() => expect(container.querySelector(".ProseMirror")).toBeInTheDocument());
+    expect(container.textContent).not.toContain("phet.colorado.edu");
+    expect(container.querySelector("iframe")).not.toBeInTheDocument();
+    editor.destroy();
+  });
+
+  it("viền nổi bật khi node được chọn", async () => {
+    const { editor, container } = mountEditor();
+    await waitFor(() => expect(container.textContent).toContain("phet.colorado.edu"));
+    editor.commands.setNodeSelection(0);
+    await waitFor(() => expect(container.innerHTML).toContain("outline: 2px solid"));
+    editor.destroy();
+  });
+
+  it("serialise ra div mang data-embed với url", () => {
+    const { editor } = mountEditor();
+    expect(editor.getHTML()).toContain(`data-embed="${PHET}"`);
+    editor.destroy();
   });
 });
 

@@ -1,7 +1,8 @@
 # Thiết kế: Khối nhúng nội dung ngoài (external embed) trong bài đọc
 
-> Ngày: 2026-08-04 · Trạng thái: **đã chốt thiết kế, CHƯA implement**
-> Quyết định của owner trong phiên 2026-08-04 (5 lựa chọn, xem §9).
+> Ngày: 2026-08-04 · Trạng thái: **ĐÃ IMPLEMENT pha 1 (D-325)** — chưa merge, chưa kiểm tay production.
+> Quyết định của owner trong phiên 2026-08-04 (7 lựa chọn, xem §9).
+> Kế hoạch thi hành: `docs/superpowers/plans/2026-08-04-external-embed-block.md`.
 
 ## 1. Vấn đề — có chứng cứ, không suy đoán
 
@@ -57,13 +58,13 @@ Same-origin policy chặn cứng. Nó không "hack" được app.
 
 Rủi ro **thật**, xếp theo mức độ:
 
-| Rủi ro | Cơ chế | Biện pháp |
-| --- | --- | --- |
-| **Phishing trong khung** | Học sinh không phân biệt vùng nào là của brand; iframe hiện form "phiên hết hạn, nhập lại mật khẩu" | Allowlist + **nhãn nguồn luôn hiển thị** ("Nội dung từ `phet.colorado.edu`") |
-| **Top-navigation hijack** | iframe gán `top.location` đẩy cả trang đi nơi khác; popup / auto-download | `sandbox` **không** có `allow-top-navigation`, `allow-popups`, `allow-downloads`, `allow-modals` |
-| **`postMessage` không kiểm `origin`** | Chưa dùng hôm nay; sẽ là lỗ hổng kinh điển nếu sau này nhận tín hiệu từ H5P/LTI | Ghi vào spec ngay: **cấm** thêm listener `message` không kiểm `event.origin` |
-| **Tracking bên thứ ba trên học sinh vị thành niên** | Quyền riêng tư hơn là bảo mật; khách hàng trường học sẽ hỏi | `referrerpolicy="no-referrer"` |
-| **App bị nhúng ngược (clickjacking)** | Chưa có `frame-ancestors` — xem §1.3 | `frame-ancestors 'self'` — nên vá **bất kể** có làm tính năng này hay không |
+| Rủi ro                                              | Cơ chế                                                                                              | Biện pháp                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Phishing trong khung**                            | Học sinh không phân biệt vùng nào là của brand; iframe hiện form "phiên hết hạn, nhập lại mật khẩu" | Allowlist + **nhãn nguồn luôn hiển thị** ("Nội dung từ `phet.colorado.edu`")                     |
+| **Top-navigation hijack**                           | iframe gán `top.location` đẩy cả trang đi nơi khác; popup / auto-download                           | `sandbox` **không** có `allow-top-navigation`, `allow-popups`, `allow-downloads`, `allow-modals` |
+| **`postMessage` không kiểm `origin`**               | Chưa dùng hôm nay; sẽ là lỗ hổng kinh điển nếu sau này nhận tín hiệu từ H5P/LTI                     | Ghi vào spec ngay: **cấm** thêm listener `message` không kiểm `event.origin`                     |
+| **Tracking bên thứ ba trên học sinh vị thành niên** | Quyền riêng tư hơn là bảo mật; khách hàng trường học sẽ hỏi                                         | `referrerpolicy="no-referrer"`                                                                   |
+| **App bị nhúng ngược (clickjacking)**               | Chưa có `frame-ancestors` — xem §1.3                                                                | `frame-ancestors 'self'` — nên vá **bất kể** có làm tính năng này hay không                      |
 
 **Ghi chú về `sandbox`:** PhET/GeoGebra cần JS nên bắt buộc `allow-scripts`. Cặp
 `allow-scripts allow-same-origin` chỉ nguy hiểm khi iframe **cùng origin** với trang cha; với nguồn
@@ -88,17 +89,17 @@ script cần nonce, thêm vào là vỡ toàn app.
 
 #### Kết quả kiểm header thật (curl, 2026-08-04)
 
-| URL đã thử | `X-Frame-Options` / `frame-ancestors` | Kết luận |
-| --- | --- | --- |
-| `phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html` | không có | nhúng được |
-| `www.geogebra.org/classic` | có CSP nhưng **không có `frame-ancestors`** | nhúng được |
-| `www.desmos.com/calculator/<hash>?embed` | không có | nhúng được |
-| `scratch.mit.edu/projects/10128407/embed` | không có | nhúng được |
-| `padlet.com/` | chỉ `CSP-Report-Only`, không XFO | nhúng được |
-| `wordwall.net/`, `quizizz.com/`, `azota.vn/`, `azota.vn/de-thi` | không có | **chưa đủ kết luận** — mới thử trang gốc, chưa thử URL bài/trò chơi thật |
-| `docs.google.com/` (trang gốc) | **`X-Frame-Options: SAMEORIGIN`** | phải giới hạn theo **path nhúng** (`/embed`, `?embedded=true`), không phải cả domain |
-| `view.genially.com/` (trang gốc) | **`X-Frame-Options: SAMEORIGIN`** (do redirect về trang chủ) | chưa xác minh — cần URL có id thật |
-| `codepen.io/team/codepen/embed/PNaGbb` | curl không trả header | chưa xác minh |
+| URL đã thử                                                                       | `X-Frame-Options` / `frame-ancestors`                        | Kết luận                                                                             |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html` | không có                                                     | nhúng được                                                                           |
+| `www.geogebra.org/classic`                                                       | có CSP nhưng **không có `frame-ancestors`**                  | nhúng được                                                                           |
+| `www.desmos.com/calculator/<hash>?embed`                                         | không có                                                     | nhúng được                                                                           |
+| `scratch.mit.edu/projects/10128407/embed`                                        | không có                                                     | nhúng được                                                                           |
+| `padlet.com/`                                                                    | chỉ `CSP-Report-Only`, không XFO                             | nhúng được                                                                           |
+| `wordwall.net/`, `quizizz.com/`, `azota.vn/`, `azota.vn/de-thi`                  | không có                                                     | **chưa đủ kết luận** — mới thử trang gốc, chưa thử URL bài/trò chơi thật             |
+| `docs.google.com/` (trang gốc)                                                   | **`X-Frame-Options: SAMEORIGIN`**                            | phải giới hạn theo **path nhúng** (`/embed`, `?embedded=true`), không phải cả domain |
+| `view.genially.com/` (trang gốc)                                                 | **`X-Frame-Options: SAMEORIGIN`** (do redirect về trang chủ) | chưa xác minh — cần URL có id thật                                                   |
+| `codepen.io/team/codepen/embed/PNaGbb`                                           | curl không trả header                                        | chưa xác minh                                                                        |
 
 **Bài học rút ra và phải ghi vào quy trình:** _header ở trang gốc KHÔNG đại diện cho URL nhúng._
 Mỗi nguồn phải được xác minh bằng **URL nhúng thật** trước khi vào allowlist, và entry của Google
@@ -150,18 +151,18 @@ Mỗi entry mang: `id`, `label` (tên hiển thị), `hosts` (danh sách host ch
 subdomain), `pathPattern` (tuỳ chọn — bắt buộc với nguồn chỉ cho nhúng ở một số đường dẫn),
 `aspectRatio` mặc định, `sandboxExtra` (ví dụ `allow-forms`), `note` (giấy phép / lưu ý).
 
-| id | Nguồn | Dùng cho | Lưu ý |
-| --- | --- | --- | --- |
-| `phet` | `phet.colorado.edu` | Mô phỏng Lý/Hoá/Sinh/Toán | CC-BY; có bản tiếng Việt (hậu tố `_vi`) |
-| `geogebra` | `geogebra.org` | Toán, hình học động | |
-| `desmos` | `desmos.com` | Đồ thị, máy tính | nên chuẩn hoá sang URL có `?embed` |
-| `scratch` | `scratch.mit.edu` | Tin học, tư duy lập trình | path phải là `/projects/<id>/embed` |
-| `google-docs` | `docs.google.com` | Slides/Docs/Sheets/Forms | **bắt buộc `pathPattern`** (`/embed`, `?embedded=true`); cần `allow-forms` |
-| `padlet` | `padlet.com` | Bảng thảo luận nhóm | |
-| `wordwall` | `wordwall.net` | Trò chơi ôn tập | rất phổ biến với GV phổ thông VN |
-| `quizizz` | `quizizz.com` | Ôn tập | |
-| `genially` | `view.genially.com` | Nội dung tương tác | **chưa xác minh** — phải thử URL có id thật |
-| `codepen` | `codepen.io` | Tin học / demo web | **chưa xác minh** — path `/embed/` |
+| id            | Nguồn               | Dùng cho                  | Lưu ý                                                                      |
+| ------------- | ------------------- | ------------------------- | -------------------------------------------------------------------------- |
+| `phet`        | `phet.colorado.edu` | Mô phỏng Lý/Hoá/Sinh/Toán | CC-BY; có bản tiếng Việt (hậu tố `_vi`)                                    |
+| `geogebra`    | `geogebra.org`      | Toán, hình học động       |                                                                            |
+| `desmos`      | `desmos.com`        | Đồ thị, máy tính          | nên chuẩn hoá sang URL có `?embed`                                         |
+| `scratch`     | `scratch.mit.edu`   | Tin học, tư duy lập trình | path phải là `/projects/<id>/embed`                                        |
+| `google-docs` | `docs.google.com`   | Slides/Docs/Sheets/Forms  | **bắt buộc `pathPattern`** (`/embed`, `?embedded=true`); cần `allow-forms` |
+| `padlet`      | `padlet.com`        | Bảng thảo luận nhóm       |                                                                            |
+| `wordwall`    | `wordwall.net`      | Trò chơi ôn tập           | rất phổ biến với GV phổ thông VN                                           |
+| `quizizz`     | `quizizz.com`       | Ôn tập                    |                                                                            |
+| `genially`    | `view.genially.com` | Nội dung tương tác        | **chưa xác minh** — phải thử URL có id thật                                |
+| `codepen`     | `codepen.io`        | Tin học / demo web        | **chưa xác minh** — path `/embed/`                                         |
 
 **Hoãn sang pha sau:** `azota.vn` (đề thi / bài kiểm tra VN). Owner muốn có, nhưng chưa xác minh
 được bằng URL đề thi thật nên **không đưa vào pha 1** (§9.7). Thêm ngay khi có link mẫu.
@@ -177,13 +178,13 @@ nút mở tab mới) kèm dòng "nguồn này chưa được hỗ trợ nhúng".
 
 ### 6.1 Node + renderer (bám đúng tiền lệ `VideoNode`)
 
-| Việc | Nơi | Tiền lệ |
-| --- | --- | --- |
-| Component chung (editor + player dùng chung) | `src/components/content/ExternalEmbed.tsx` | `content/VideoEmbed.tsx` |
-| Node Tiptap (atom, draggable) | `src/components/BlockEditor/extensions/EmbedNode.tsx` | `extensions/VideoNode.tsx` |
-| Khai vào schema | `extensions/index.ts` (cạnh `VideoNode`, dòng 42) | — |
-| **Khai vào renderer học sinh** | `render/renderDoc.tsx` — thêm `case "externalEmbed"` cạnh `case "videoEmbed"` (dòng 259) | — |
-| Nút chèn | `BlockEditor/Toolbar.tsx` (cạnh `insertContent` của video, dòng 301) | — |
+| Việc                                         | Nơi                                                                                      | Tiền lệ                    |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| Component chung (editor + player dùng chung) | `src/components/content/ExternalEmbed.tsx`                                               | `content/VideoEmbed.tsx`   |
+| Node Tiptap (atom, draggable)                | `src/components/BlockEditor/extensions/EmbedNode.tsx`                                    | `extensions/VideoNode.tsx` |
+| Khai vào schema                              | `extensions/index.ts` (cạnh `VideoNode`, dòng 42)                                        | —                          |
+| **Khai vào renderer học sinh**               | `render/renderDoc.tsx` — thêm `case "externalEmbed"` cạnh `case "videoEmbed"` (dòng 259) | —                          |
+| Nút chèn                                     | `BlockEditor/Toolbar.tsx` (cạnh `insertContent` của video, dòng 301)                     | —                          |
 
 > **Bẫy chết người:** quên `renderDoc` ⇒ giáo viên preview thấy đủ, học sinh thấy trống (§1.2).
 > Test bắt buộc phải so **hai đường** (NodeView vs `renderDoc`) tới cùng một kết quả — chuẩn D-213.
@@ -199,10 +200,10 @@ en**.
 
 **Hai gate độc lập, đừng lẫn:**
 
-| Gate | Bản chất | Thực thi ở đâu |
-| --- | --- | --- |
-| `external_embed` (tier) | **thương mại** — ai được bán tính năng này | **chỉ client** |
-| allowlist domain | **an toàn** — nội dung nào được phép nhúng | **server + renderer**, vô điều kiện |
+| Gate                    | Bản chất                                   | Thực thi ở đâu                      |
+| ----------------------- | ------------------------------------------ | ----------------------------------- |
+| `external_embed` (tier) | **thương mại** — ai được bán tính năng này | **chỉ client**                      |
+| allowlist domain        | **an toàn** — nội dung nào được phép nhúng | **server + renderer**, vô điều kiện |
 
 - **Client:** `useOwnerFeature` từ `OwnerEntitlementContext` — **không** dùng `useFeature` của
   actor. Dùng nhầm ⇒ co-teacher tier khác chủ khoá thấy ổ khoá sai (D-219). Chủ khoá `free` ⇒ nút
