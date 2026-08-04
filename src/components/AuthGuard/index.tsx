@@ -15,6 +15,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser, type Role } from "@/lib/auth";
 import { needsRoleChoice, ONBOARDING_ROLE_PATH } from "./needsRoleChoice";
+import SessionSentinel from "./SessionSentinel";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -52,5 +53,14 @@ export default async function AuthGuard({
     redirect(noAccessPath);
   }
 
-  return <>{children}</>;
+  // Kiểm ở trên chỉ chạy lúc server render. `SessionSentinel` là vế client: nếu
+  // session mất đi khi người dùng ĐANG đứng trên trang (đăng xuất ở tab khác,
+  // hết hạn, bị đuổi bởi trần thiết bị) thì nó đá về /login thay vì để họ ngồi
+  // lại trên một trang lẽ ra phải đăng nhập.
+  return (
+    <>
+      <SessionSentinel />
+      {children}
+    </>
+  );
 }

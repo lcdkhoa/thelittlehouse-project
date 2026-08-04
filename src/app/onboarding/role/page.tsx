@@ -6,9 +6,9 @@ import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { DEFAULT_ROUTE, HOME } from "@/configs/constants";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { authClient } from "@/lib/auth-client";
 
 type Choice = "student" | "teacher";
 
@@ -22,8 +22,23 @@ type Choice = "student" | "teacher";
 export default function OnboardingRolePage() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { signOut } = useAuth();
   const [pending, setPending] = useState<Choice | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * Đăng xuất PHẢI kèm điều hướng. Chỉ gọi `signOut()` rồi đứng lại là bug đã
+   * gặp thật: session bị xoá nên header đổi sang "Đăng nhập", nhưng URL vẫn là
+   * /onboarding/role và trang vẫn hiện câu hỏi vai trò — không có request mới nào
+   * để layout server kịp đá đi. Theo đúng khuôn `HeaderAuth.handleSignOut`:
+   * chờ session xoá xong, về trang chủ, rồi `refresh()` để server component vẽ
+   * lại theo trạng thái đã đăng xuất.
+   */
+  const handleSignOut = async () => {
+    await signOut();
+    router.push(HOME);
+    router.refresh();
+  };
 
   const choose = async (role: Choice) => {
     // Chốt chống double-click: hai lần bấm = hai lần đóng dấu thừa, và lần thứ
@@ -76,11 +91,7 @@ export default function OnboardingRolePage() {
         ))}
       </Stack>
       <Box sx={{ mt: 3, textAlign: "center" }}>
-        <ModernButton
-          buttonVariant="ghost"
-          disabled={pending !== null}
-          onClick={() => authClient.signOut()}
-        >
+        <ModernButton buttonVariant="ghost" disabled={pending !== null} onClick={handleSignOut}>
           {t("auth.onboarding.signOut")}
         </ModernButton>
       </Box>

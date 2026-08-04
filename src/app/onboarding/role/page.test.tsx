@@ -10,10 +10,13 @@ import OnboardingRolePage from "./page";
  */
 
 const push = vi.fn();
-vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push }) }));
+const refresh = vi.fn();
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push, refresh }) }));
 
+// Đăng xuất đi qua AuthContext (không gọi thẳng authClient) để nó đánh dấu
+// "chủ động đăng xuất" cho SessionSentinel biết mà không giành đường điều hướng.
 const signOut = vi.fn();
-vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: () => signOut() } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signOut }) }));
 
 function renderPage() {
   return render(
@@ -87,5 +90,26 @@ describe("OnboardingRolePage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
     await waitFor(() => expect(signOut).toHaveBeenCalled());
+  });
+
+  it("đăng xuất rồi ĐIỀU HƯỚNG về trang chủ — chỉ xoá session mà đứng lại là bug đã gặp", async () => {
+    signOut.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("điều hướng SAU khi session đã xoá xong — đi sớm là server vẫn thấy đăng nhập", async () => {
+    const order: string[] = [];
+    signOut.mockImplementation(async () => {
+      order.push("signOut");
+    });
+    push.mockImplementation(() => {
+      order.push("push");
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
+    await waitFor(() => expect(order).toEqual(["signOut", "push"]));
   });
 });

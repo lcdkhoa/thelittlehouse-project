@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
+import { beginIntentionalSignOut } from "@/lib/signout-intent";
 
 /**
  * AuthContext — client-side session state, backed by Better Auth.
@@ -98,6 +99,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(extUser),
       isLoading: isPending,
       signOut: async () => {
+        // Đánh dấu TRƯỚC khi session biến mất: `SessionSentinel` đá về /login
+        // ngay khi thấy mất session, còn luồng đăng xuất có đích riêng (trang
+        // chủ). Không đánh dấu là hai bên giành đường điều hướng.
+        // Mọi chỗ đăng xuất phải đi qua đây, đừng gọi `authClient.signOut()` thẳng.
+        beginIntentionalSignOut();
         await authClient.signOut();
       },
       refetchSession: async () => {
