@@ -44,6 +44,12 @@ model User {
   // /account is deferred; never expose email alongside it.
   bio                    String?
   role                   String?                 @default("student")
+  // Mốc "đã thực sự được hỏi vai trò". `role` một mình KHÔNG phân biệt được
+  // "đã chọn học viên" với "chưa bao giờ được hỏi", vì nó @default("student").
+  // Đăng ký bằng email+mật khẩu: form hỏi vai trò ⇒ đóng dấu ngay lúc tạo.
+  // Đăng ký qua OAuth: không có bước hỏi ⇒ null ⇒ AuthGuard đá sang
+  // /onboarding/role. Người dùng có trước D-326 được backfill = createdAt.
+  roleChosenAt           DateTime?
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
   tier                   String?                 @default("free")

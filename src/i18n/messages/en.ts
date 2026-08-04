@@ -213,8 +213,21 @@ export const en: Messages = {
     social: {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
-      continueMicrosoft: "Continue with Microsoft",
+      accountNotLinked:
+        "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
       or: "or",
+    },
+    onboarding: {
+      title: "How will you use Nhà Nhỏ?",
+      subtitle:
+        "Pick once so we open the right tools for you. You can change this later in your account.",
+      student: "Learner",
+      studentHint: "I'm here to take courses.",
+      teacher: "Teacher",
+      teacherHint: "I create courses and teach my own learners.",
+      saving: "Saving…",
+      failed: "Couldn't save your choice. Please try again.",
+      signOut: "Sign out",
     },
     qr: {
       createFailed: "Could not generate the QR code.",
@@ -295,6 +308,7 @@ export const en: Messages = {
       changed: "Password updated.",
       changeFailed: "Could not update password.",
       changing: "Updating…",
+      oauthOnly: "This account signs in with Google, so there's no password to change.",
     },
     payment: {
       subtitle: "Review your active plan details and transaction logs.",

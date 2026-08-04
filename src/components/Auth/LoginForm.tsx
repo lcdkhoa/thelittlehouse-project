@@ -3,7 +3,7 @@
 import { Box, CircularProgress, Link as MuiLink, Stack } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import QrLogin from "@/components/Auth/QrLogin";
 import SocialButtons from "@/components/Auth/SocialButtons";
@@ -49,6 +49,21 @@ export default function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
+
+  // Better Auth chuyển hướng thất bại về `errorCallbackURL` kèm ?error=<code>
+  // (oauth2/errors.mjs; khoảng trắng thành `_`). `account_not_linked` là ca duy
+  // nhất người dùng tự gỡ được, nên chỉ dịch mã đó; mã khác im lặng để không doạ
+  // người dùng bằng chuỗi máy móc. Danh sách trắng, không phải catch-all.
+  //
+  // Đọc bằng `new URLSearchParams(window.location.search)` theo tiền lệ
+  // `nextTarget()` ở trên, KHÔNG dùng `useSearchParams` (App Router bắt phải có
+  // ranh giới Suspense bao ngoài). Đặt trong useEffect vì đọc `window` lúc render
+  // gây lệch hydrate.
+  const [oauthError, setOauthError] = useState<string | null>(null);
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code === "account_not_linked") setOauthError(t("auth.social.accountNotLinked"));
+  }, [t]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +133,11 @@ export default function LoginForm() {
   return (
     <>
       {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
+      {oauthError ? (
+        <ModernAlert severity="warning" sx={{ mb: 2 }}>
+          {oauthError}
+        </ModernAlert>
+      ) : null}
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}

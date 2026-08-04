@@ -211,8 +211,24 @@ export const vi = {
     social: {
       redirecting: "Đang chuyển hướng…",
       continueGoogle: "Tiếp tục với Google",
-      continueMicrosoft: "Tiếp tục với Microsoft",
+      // Cố ý KHÔNG nói rõ email nào: trang lỗi không biết email (nó nằm trong
+      // vòng OAuth), và nói ra sẽ biến trang đăng nhập thành công cụ dò xem
+      // email nào đã đăng ký.
+      accountNotLinked:
+        "Email này đã được đăng ký bằng mật khẩu nhưng chưa xác minh. Hãy đăng nhập bằng mật khẩu để nhận lại liên kết xác minh, rồi thử lại với Google.",
       or: "hoặc",
+    },
+    onboarding: {
+      title: "Bạn dùng Nhà Nhỏ với vai trò nào?",
+      subtitle:
+        "Chọn một lần để chúng tôi mở đúng công cụ cho bạn. Có thể đổi lại sau ở trang tài khoản.",
+      student: "Học viên",
+      studentHint: "Tôi vào đây để học các khoá học.",
+      teacher: "Giáo viên",
+      teacherHint: "Tôi tạo khoá học và dạy học viên của mình.",
+      saving: "Đang lưu…",
+      failed: "Không lưu được lựa chọn. Vui lòng thử lại.",
+      signOut: "Đăng xuất",
     },
     qr: {
       createFailed: "Không thể tạo mã QR.",
@@ -293,6 +309,7 @@ export const vi = {
       changed: "Đã cập nhật mật khẩu.",
       changeFailed: "Cập nhật mật khẩu thất bại.",
       changing: "Đang cập nhật…",
+      oauthOnly: "Tài khoản này đăng nhập bằng Google nên không có mật khẩu để đổi.",
     },
     payment: {
       subtitle: "Xem lại thông tin gói dịch vụ và lịch sử giao dịch của bạn.",

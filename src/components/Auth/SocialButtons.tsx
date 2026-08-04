@@ -2,62 +2,57 @@
 
 import { Box, Divider, Typography } from "@mui/material";
 import { useState } from "react";
+import { ONBOARDING_ROLE_PATH } from "@/components/AuthGuard/needsRoleChoice";
 import ModernButton from "@/components/ModernButton";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 /**
- * OAuth sign-in buttons. Each provider renders only when its public flag is set
- * (`NEXT_PUBLIC_AUTH_GOOGLE` / `NEXT_PUBLIC_AUTH_MICROSOFT` = "true"), which must
- * mirror the server-side credentials in src/lib/auth-server.ts. Renders nothing
- * (and no divider) when neither is enabled.
+ * Nút đăng nhập Google. Chỉ render khi `NEXT_PUBLIC_AUTH_GOOGLE === "true"`,
+ * cờ này phải khớp với credentials phía server ở src/lib/auth-server.ts.
+ *
+ * Microsoft đã bị gỡ hẳn theo quyết định của owner (D-326) — đừng thêm lại
+ * "cho đủ bộ".
+ *
+ * Ba URL, ba đường khác nhau, đừng gộp:
+ * - `callbackURL`        — người dùng CŨ đăng nhập lại.
+ * - `newUserCallbackURL` — người dùng MỚI (better-auth callback.mjs:172 chọn nó
+ *   khi `result.isRegister`). Đây là đường vào cổng chọn vai trò.
+ * - `errorCallbackURL`   — thất bại; better-auth gắn `?error=<code>` vào
+ *   (oauth2/errors.mjs). Trỏ về /login để LoginForm dịch mã đó ra tiếng người.
  */
 export default function SocialButtons({ disabled, label }: { disabled?: boolean; label?: string }) {
   const { t } = useTranslation();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  const google = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "true";
-  const microsoft = process.env.NEXT_PUBLIC_AUTH_MICROSOFT === "true";
-  if (!google && !microsoft) return null;
+  if (process.env.NEXT_PUBLIC_AUTH_GOOGLE !== "true") return null;
 
-  const handle = async (provider: "google" | "microsoft") => {
-    setPending(provider);
+  const handle = async () => {
+    setPending(true);
     try {
-      await authClient.signIn.social({ provider, callbackURL: DEFAULT_ROUTE });
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: DEFAULT_ROUTE,
+        newUserCallbackURL: ONBOARDING_ROLE_PATH,
+        errorCallbackURL: "/login",
+      });
     } finally {
-      setPending(null);
+      setPending(false);
     }
   };
 
   return (
     <Box>
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        {google ? (
-          <ModernButton
-            buttonVariant="secondary"
-            fullWidth
-            disabled={disabled || pending !== null}
-            onClick={() => handle("google")}
-            sx={{ color: "text.primary", borderColor: "divider" }}
-          >
-            {pending === "google" ? t("auth.social.redirecting") : t("auth.social.continueGoogle")}
-          </ModernButton>
-        ) : null}
-        {microsoft ? (
-          <ModernButton
-            buttonVariant="secondary"
-            fullWidth
-            disabled={disabled || pending !== null}
-            onClick={() => handle("microsoft")}
-            sx={{ color: "text.primary", borderColor: "divider" }}
-          >
-            {pending === "microsoft"
-              ? t("auth.social.redirecting")
-              : t("auth.social.continueMicrosoft")}
-          </ModernButton>
-        ) : null}
-      </Box>
+      <ModernButton
+        buttonVariant="secondary"
+        fullWidth
+        disabled={disabled || pending}
+        onClick={handle}
+        sx={{ color: "text.primary", borderColor: "divider" }}
+      >
+        {pending ? t("auth.social.redirecting") : t("auth.social.continueGoogle")}
+      </ModernButton>
       <Divider sx={{ my: 2.5 }}>
         <Typography variant="caption" color="text.secondary">
           {label ?? t("auth.social.or")}

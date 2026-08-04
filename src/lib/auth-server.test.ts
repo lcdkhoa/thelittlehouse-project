@@ -192,6 +192,67 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
     );
     expect((result as { data: { brandId: string | null } }).data.brandId).toBe(otherBrandId);
   });
+
+  it("đóng dấu roleChosenAt khi đăng ký bằng email (form đã hỏi vai trò)", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = (await before(
+      { email: "a@test.dev" },
+      { body: { intendedRole: "teacher" }, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    )) as { data: { role: string; roleChosenAt: Date | null } };
+
+    expect(result.data.role).toBe("teacher");
+    expect(result.data.roleChosenAt).toBeInstanceOf(Date);
+  });
+
+  it("KHÔNG đóng dấu khi không có intendedRole (luồng OAuth) — đây là thứ cổng vai trò bắt", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = (await before(
+      { email: "a@test.dev" },
+      { body: {}, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    )) as { data: { role: string; roleChosenAt: Date | null } };
+
+    expect(result.data.role).toBe("student");
+    expect(result.data.roleChosenAt).toBeNull();
+  });
+
+  it("intendedRole=admin bị kẹp về student NHƯNG vẫn đóng dấu — form đã hỏi, không được đá vào cổng", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = (await before(
+      { email: "a@test.dev" },
+      { body: { intendedRole: "admin" }, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    )) as { data: { role: string; roleChosenAt: Date | null } };
+
+    expect(result.data.role).toBe("student");
+    expect(result.data.roleChosenAt).toBeInstanceOf(Date);
+  });
+
+  it("khai roleChosenAt là input:false — client không được tự đóng dấu để né cổng", async () => {
+    const options = await loadAuthOptions();
+    const fields = (
+      options.user as {
+        additionalFields: Record<string, { input?: boolean; type?: string }>;
+      }
+    ).additionalFields;
+    expect(fields.roleChosenAt).toMatchObject({ type: "date", input: false });
+  });
 });
 
 describe("databaseHooks.user.create.after — invite→notification backfill", () => {
@@ -565,12 +626,13 @@ describe("env-driven optional providers (Upstash + social)", () => {
     vi.resetModules();
   });
 
-  it("wires Upstash secondary storage + Google/Microsoft providers when their env is present", async () => {
+  it("wires Upstash secondary storage + the Google provider when their env is present", async () => {
     vi.resetModules();
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok");
     vi.stubEnv("GOOGLE_CLIENT_ID", "gid");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "gsecret");
+    // Microsoft đã gỡ hẳn (D-326): env còn sót cũng KHÔNG được sinh provider.
     vi.stubEnv("MICROSOFT_CLIENT_ID", "mid");
     vi.stubEnv("MICROSOFT_CLIENT_SECRET", "msecret");
 
@@ -588,11 +650,11 @@ describe("env-driven optional providers (Upstash + social)", () => {
     const mod = await import("./auth-server");
     const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
 
-    // rateLimit switches to shared secondary storage; both social providers wire up.
+    // rateLimit switches to shared secondary storage; Google wires up, Microsoft never.
     expect((options.rateLimit as { storage: string }).storage).toBe("secondary-storage");
     const social = options.socialProviders as Record<string, unknown>;
     expect(social.google).toBeDefined();
-    expect(social.microsoft).toMatchObject({ tenantId: "common" });
+    expect(Object.keys(social)).toEqual(["google"]);
 
     // Exercise the secondaryStorage adapter (get / set-with-ttl / set-without-ttl / delete).
     const ss = options.secondaryStorage as {

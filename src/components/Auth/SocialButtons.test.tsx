@@ -3,7 +3,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import SocialButtons from "./SocialButtons";
 
-/** OAuth sign-in buttons — render only when their public flag is set. */
+/** Nút đăng nhập Google — chỉ render khi cờ public được bật. Microsoft đã gỡ hẳn (D-326). */
 
 const social = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social } } }));
@@ -22,31 +22,48 @@ afterEach(() => {
 });
 
 describe("SocialButtons", () => {
-  it("renders nothing when no provider is enabled", () => {
+  it("renders nothing when Google is not enabled", () => {
     const { container } = renderWithProviders(<SocialButtons />, { locale: "en" });
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders only the Google button when only Google is enabled", () => {
+  it("renders the Google button when the flag is on", () => {
     process.env[G] = "true";
     renderWithProviders(<SocialButtons />, { locale: "en" });
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Continue with Microsoft" })).toBeNull();
   });
 
-  it("starts an OAuth redirect for Microsoft and disables both buttons while pending", async () => {
+  it("người dùng MỚI qua Google được đá thẳng sang cổng chọn vai trò", async () => {
     process.env[G] = "true";
+    renderWithProviders(<SocialButtons />, { locale: "en" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "google",
+        callbackURL: "/courses",
+        newUserCallbackURL: "/onboarding/role",
+        errorCallbackURL: "/login",
+      }),
+    );
+  });
+
+  it("không còn nút Microsoft dù cờ env có bật", () => {
+    process.env[G] = "false";
     process.env[M] = "true";
+    const { container } = renderWithProviders(<SocialButtons />, { locale: "en" });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("đang chuyển hướng thì khoá nút lại — bấm hai lần là hai vòng OAuth", async () => {
+    process.env[G] = "true";
     let resolve!: () => void;
     social.mockImplementationOnce(() => new Promise<void>((r) => (resolve = r)));
     renderWithProviders(<SocialButtons />, { locale: "en" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Continue with Microsoft" }));
-    expect(social).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: "microsoft" }),
-    );
-    // While pending, the Google button is disabled too.
-    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(screen.getByRole("button", { name: "Redirecting…" })).toBeDisabled();
     resolve();
   });
 

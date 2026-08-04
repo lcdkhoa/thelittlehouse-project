@@ -24,7 +24,7 @@ import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
  * credentials. Configuration is driven by env so optional providers (Google,
- * Microsoft, Upstash, Resend) light up only when their keys are present; the
+ * Upstash, Resend) light up only when their keys are present; the
  * core email/password + magic-link flow works with zero external config (emails
  * print to the console — see src/lib/email).
  *
@@ -104,13 +104,8 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
   };
 }
-if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
-  socialProviders.microsoft = {
-    clientId: process.env.MICROSOFT_CLIENT_ID,
-    clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-    tenantId: process.env.MICROSOFT_TENANT_ID ?? "common",
-  };
-}
+// Google là provider OAuth DUY NHẤT. Microsoft đã gỡ hẳn theo quyết định của
+// owner (D-326) — không phải tắt bằng env, mà xoá khỏi code. Đừng thêm lại.
 
 export const auth = betterAuth({
   baseURL: appUrl,
@@ -161,6 +156,12 @@ export const auth = betterAuth({
       dateOfBirth: { type: "date", required: false, defaultValue: null },
       gender: { type: "string", required: false, defaultValue: null },
       role: { type: "string", required: false, defaultValue: "student" },
+      // Server-only: client KHÔNG được tự đóng dấu để né cổng chọn vai trò.
+      // input:false ⇒ `auth.api.updateUser` sẽ VỨT BỎ nó (parseUserInput ở
+      // better-auth/dist/api/routes/update-user.mjs:54), nên chỗ nào cần ghi
+      // phải ghi bằng prisma TRƯỚC rồi mới gọi updateUser — xem
+      // src/app/api/account/role/route.ts để biết vì sao thứ tự đó bắt buộc.
+      roleChosenAt: { type: "date", required: false, defaultValue: null, input: false },
       // tier / tierExpiresAt are billing-controlled: they must never be
       // settable by the account owner via the public update-user endpoint.
       // Only server billing code (applySubscriptionForOrder, admin APIs) may
@@ -188,6 +189,15 @@ export const auth = betterAuth({
         before: async (user, ctx) => {
           const requested = (ctx?.body as { intendedRole?: string } | undefined)?.intendedRole;
           const role = requested === "teacher" ? "teacher" : "student";
+          // Chỉ luồng đăng ký bằng email+mật khẩu mới gửi `intendedRole` (trang
+          // /signup hỏi bằng RadioGroup). Vòng callback OAuth KHÔNG có body đó,
+          // nên `requested` là undefined và mốc để null — đó chính là tín hiệu
+          // cho AuthGuard biết người này chưa bao giờ được hỏi (D-326). Đừng
+          // "dọn dẹp" thành `new Date()` vô điều kiện: làm thế là vô hiệu hoá cả
+          // cổng. Lưu ý mốc bám vào SỰ CÓ MẶT của `intendedRole`, không phải giá
+          // trị đã kẹp: `intendedRole=admin` bị kẹp về student nhưng form vẫn đã
+          // hỏi, nên vẫn đóng dấu.
+          const roleChosenAt = requested ? new Date() : null;
           // White-label brand capture (D-154): resolved ONLY from the request
           // Host against the code-owned allowlist (never client input — the
           // field is input:false, like tier). Unknown hosts → default → null.
@@ -195,7 +205,12 @@ export const auth = betterAuth({
           const host = headers?.get?.("x-forwarded-host") ?? headers?.get?.("host");
           const brandId = resolveBrandIdFromHost(host);
           return {
-            data: { ...user, role, brandId: brandId === DEFAULT_BRAND_ID ? null : brandId },
+            data: {
+              ...user,
+              role,
+              roleChosenAt,
+              brandId: brandId === DEFAULT_BRAND_ID ? null : brandId,
+            },
           };
         },
         // After a user signs up, turn any course invites that were sent to their

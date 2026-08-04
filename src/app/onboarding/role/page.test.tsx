@@ -1,0 +1,91 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "@/contexts/LocaleContext";
+import OnboardingRolePage from "./page";
+
+/**
+ * Cổng chọn vai trò (D-326). Bọc `LocaleProvider` là bắt buộc — thiếu nó `t()`
+ * trả về chính cái key và mọi assertion theo chữ tiếng Việt sẽ trượt (bẫy đã
+ * trả giá ở D-325).
+ */
+
+const push = vi.fn();
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push }) }));
+
+const signOut = vi.fn();
+vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: () => signOut() } }));
+
+function renderPage() {
+  return render(
+    <LocaleProvider>
+      <OnboardingRolePage />
+    </LocaleProvider>,
+  );
+}
+
+describe("OnboardingRolePage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { id: "u1", role: "teacher" } }),
+    }) as unknown as typeof fetch;
+  });
+
+  it("gửi đúng vai trò giáo viên rồi mới điều hướng", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Giáo viên/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/teach"));
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/account/role",
+      expect.objectContaining({ body: JSON.stringify({ role: "teacher" }) }),
+    );
+  });
+
+  it("chọn học viên thì về trang khoá học", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/account/role",
+      expect.objectContaining({ body: JSON.stringify({ role: "student" }) }),
+    );
+  });
+
+  it("lỗi mạng thì hiện banner và KHÔNG điều hướng — nếu không người dùng bị đá về đây ngay", async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) as never;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("sau lỗi vẫn bấm lại được — không được kẹt ở trạng thái đang lưu", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("offline")) as never;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { id: "u1", role: "student" } }),
+    }) as never;
+    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+  });
+
+  it("double-click chỉ gửi một lần — hai lần đóng dấu là hai lần ghi thừa", async () => {
+    renderPage();
+    const btn = screen.getByRole("button", { name: /^Giáo viên/ });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("luôn còn đường đăng xuất — cổng không được khoá kín", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+  });
+});
