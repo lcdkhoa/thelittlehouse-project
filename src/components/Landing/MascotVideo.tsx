@@ -54,8 +54,15 @@ export default function MascotVideo({
       typeof window !== "undefined" &&
       window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) v.pause();
-    else void v.play().catch(() => {});
+    if (reduce) {
+      v.pause();
+      return;
+    }
+    // `play()` is only promise-returning in newer engines — jsdom and older
+    // Safari hand back `undefined`, and chaining `.catch` on that throws out of
+    // the effect and unmounts whatever page embedded the clip.
+    const started: unknown = v.play();
+    if (started instanceof Promise) void started.catch(() => {});
   }, [current, mounted]);
 
   // Server (and first client render) render nothing; the sized parent reserves

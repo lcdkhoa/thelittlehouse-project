@@ -14,6 +14,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
+      panel="login"
       title={t("common.signIn")}
       subtitle={t("auth.login.subtitle")}
       footer={

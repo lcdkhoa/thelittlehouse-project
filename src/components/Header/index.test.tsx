@@ -45,13 +45,19 @@ describe("Header visibility", () => {
     expect(screen.getByTestId("utility")).toBeInTheDocument();
   });
 
-  it("trims the my-learning link and search on the login page", () => {
+  it("renders nothing on the auth routes — AuthShell carries its own chrome", () => {
+    // Before the split-panel redesign the header stayed on /login with its
+    // my-learning link and search trimmed away; now the whole bar is gone, and
+    // the shell re-offers the logo + language toggle itself.
     setPath("/login");
-    renderWithProviders(<Header />, { locale: "en" });
-    expect(screen.queryByTestId("my-learning")).toBeNull();
-    expect(screen.queryByTestId("search")).toBeNull();
-    // The utility cluster still renders (account control is toggled off internally).
-    expect(screen.getByTestId("utility")).toBeInTheDocument();
+    const { container } = renderWithProviders(<Header />, { locale: "en" });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing on a nested auth route (/onboarding/role)", () => {
+    setPath("/onboarding/role");
+    const { container } = renderWithProviders(<Header />, { locale: "en" });
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("responds to scroll without crashing (glassy chrome toggle)", () => {

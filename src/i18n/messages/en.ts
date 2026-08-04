@@ -129,6 +129,41 @@ export const en: Messages = {
     },
   },
   auth: {
+    panel: {
+      login: {
+        tagline: "Welcome back!",
+        description:
+          "Pick up your learning journey at {site} — where knowledge is shared with care.",
+      },
+      signup: {
+        tagline: "Start your journey!",
+        description: "Join the platform — pick the role that fits and explore quality courses.",
+      },
+      onboarding: {
+        tagline: "Welcome aboard!",
+        description:
+          "Pick the role that fits so we open the right tools for you. You can change it later.",
+      },
+      forgot: {
+        tagline: "It happens to everyone",
+        description:
+          "Enter the email you signed up with and we'll send a link to reset your password.",
+      },
+      reset: {
+        tagline: "Set a new password",
+        description: "Choose something strong that you'll remember. Then get straight back to it.",
+      },
+      verify: {
+        tagline: "One last step!",
+        description:
+          "Verify your email to activate the account. Check your inbox — and the spam folder — then open the link.",
+      },
+      link: {
+        tagline: "Approve this device",
+        description:
+          "A device is asking to sign in to your account. Only approve it if the device is yours.",
+      },
+    },
     login: {
       subtitle: "Welcome back. Continue your learning journey.",
       noAccount: "Don't have an account?",
@@ -150,7 +185,9 @@ export const en: Messages = {
       passwordHint: "At least 8 characters.",
       youAre: "You are a",
       student: "Student",
+      studentHint: "Here to learn",
       teacher: "Teacher",
+      teacherHint: "Create and run courses",
       creating: "Creating account…",
       signUpFailed: "Sign-up failed.",
     },

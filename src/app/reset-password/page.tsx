@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
-import ModernTextField from "@/components/ModernTextField";
+import AuthTextField from "@/components/Auth/AuthTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -50,6 +50,7 @@ function ResetPasswordInner() {
   if (tokenError || !token) {
     return (
       <AuthShell
+        panel="reset"
         title={t("auth.reset.invalidTitle")}
         footer={
           <MuiLink component={Link} href="/forgot-password">
@@ -63,11 +64,11 @@ function ResetPasswordInner() {
   }
 
   return (
-    <AuthShell title={t("auth.reset.title")} subtitle={t("auth.reset.subtitle")}>
+    <AuthShell panel="reset" title={t("auth.reset.title")} subtitle={t("auth.reset.subtitle")}>
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-          <ModernTextField
+          <AuthTextField
             label={t("auth.reset.newPassword")}
             kind="password"
             value={password}
@@ -77,7 +78,7 @@ function ResetPasswordInner() {
             helperText={t("auth.signup.passwordHint")}
             fullWidth
           />
-          <ModernTextField
+          <AuthTextField
             label={t("auth.reset.confirmPassword")}
             kind="password"
             value={confirm}

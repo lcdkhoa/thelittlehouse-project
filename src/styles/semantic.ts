@@ -59,6 +59,11 @@ export function semanticCssVars(
     // Brand gradients (hero band, media placeholder).
     "--lh-hero-gradient": `linear-gradient(135deg, ${ramps.primary[50]} 0%, ${ramps.accent[50]} 100%)`,
     "--lh-media-gradient": `linear-gradient(135deg, ${ramps.primary[50]} 0%, ${ramps.primary[100]} 100%)`,
+    // Deep brand wash behind the auth split-panel (AuthBrandPanel). Needs the
+    // 500→700 end of the ramp, which no semantic role exposes — hence a token
+    // here rather than raw ramp access from the component (tier-1 is off-limits
+    // to components).
+    "--lh-auth-gradient": `linear-gradient(155deg, ${ramps.primary[700]} 0%, ${ramps.primary[600]} 45%, ${ramps.primary[500]} 100%)`,
     // Solid card surface.
     "--lh-card-glass": neutral[0],
   };

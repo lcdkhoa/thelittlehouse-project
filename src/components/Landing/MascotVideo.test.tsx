@@ -50,6 +50,19 @@ describe("MascotVideo", () => {
     expect(onUnavailable).toHaveBeenCalled();
   });
 
+  // `HTMLMediaElement.play()` only became promise-returning later in the spec —
+  // jsdom (and old Safari) still return undefined. Chaining `.catch` on that
+  // throws and takes the whole page down, which is exactly what happened when
+  // the auth split-panel started mounting this clip on every auth route.
+  it("survives a play() that returns undefined instead of a promise", () => {
+    window.HTMLMediaElement.prototype.play = vi.fn(
+      () => undefined,
+    ) as unknown as () => Promise<void>;
+    expect(() => render(<MascotVideo src="https://cdn/clip.mp4" />)).not.toThrow();
+    expect(screen.getByLabelText("Mascot")).toBeInTheDocument();
+    window.HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
+  });
+
   it("holds the first frame (pause) when the visitor prefers reduced motion", () => {
     window.matchMedia = vi.fn().mockReturnValue({
       matches: true,

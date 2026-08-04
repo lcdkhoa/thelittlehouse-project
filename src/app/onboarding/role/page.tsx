@@ -1,9 +1,10 @@
 "use client";
 
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
+import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { DEFAULT_ROUTE, HOME } from "@/configs/constants";
@@ -65,29 +66,29 @@ export default function OnboardingRolePage() {
   };
 
   return (
-    <AuthShell title={t("auth.onboarding.title")} subtitle={t("auth.onboarding.subtitle")}>
+    <AuthShell
+      panel="onboarding"
+      title={t("auth.onboarding.title")}
+      subtitle={t("auth.onboarding.subtitle")}
+    >
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
         </ModernAlert>
       ) : null}
-      <Stack spacing={2}>
+      <Stack spacing={1.75}>
         {(["student", "teacher"] as const).map((role) => (
-          <ModernButton
+          <RoleChoiceCard
             key={role}
-            buttonVariant="secondary"
-            fullWidth
+            role={role}
+            size="lg"
             disabled={pending !== null}
-            onClick={() => choose(role)}
-            sx={{ py: 2, flexDirection: "column", alignItems: "flex-start", textAlign: "left" }}
-          >
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              {pending === role ? t("auth.onboarding.saving") : t(`auth.onboarding.${role}`)}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {t(`auth.onboarding.${role}Hint`)}
-            </Typography>
-          </ModernButton>
+            onSelect={choose}
+            // Chữ "Đang lưu…" thay CHỖ TIÊU ĐỀ của đúng thẻ đang gửi, không phải
+            // của cả hai — người dùng phải thấy mình vừa bấm cái nào.
+            title={pending === role ? t("auth.onboarding.saving") : t(`auth.onboarding.${role}`)}
+            description={t(`auth.onboarding.${role}Hint`)}
+          />
         ))}
       </Stack>
       <Box sx={{ mt: 3, textAlign: "center" }}>

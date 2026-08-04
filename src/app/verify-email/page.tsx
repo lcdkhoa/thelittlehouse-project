@@ -39,6 +39,7 @@ function VerifyEmailInner() {
 
   return (
     <AuthShell
+      panel="verify"
       title={t("auth.verify.title")}
       subtitle={email ? undefined : t("auth.verify.subtitleNoEmail")}
       footer={
