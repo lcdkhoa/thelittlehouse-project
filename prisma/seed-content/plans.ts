@@ -334,6 +334,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: "MB",
   },
+  {
+    key: "external_embed",
+    name: "Nhúng nội dung tương tác từ nguồn ngoài (PhET, GeoGebra…)",
+    category: "Soạn thảo",
+    icon: "IntegrationInstructionsOutlined",
+    order: 29,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /**
@@ -387,6 +397,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     co_teachers_per_course: { enabled: true, value: "1" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
+    external_embed: { enabled: true },
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },
     // Both were switched on for Premium by hand in /admin/plans, outside the
@@ -424,6 +435,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     co_teachers_per_course: { enabled: true, value: "5" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
+    external_embed: { enabled: true },
     interactive_chart: { enabled: true },
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },

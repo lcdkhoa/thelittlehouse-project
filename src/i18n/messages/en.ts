@@ -3091,6 +3091,7 @@ export const en: Messages = {
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
       quiz_media: "Attach images/videos to questions & answers",
+      external_embed: "Embed interactive content from allowed sources",
       interactive_chart: "Interactive chart questions (pie / bar / area)",
       interactive_classification: "Drag-and-drop questions (classification & ordering)",
       question_groups: "Question groups (shared stimulus + sub-exercises)",

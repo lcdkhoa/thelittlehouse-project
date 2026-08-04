@@ -3084,6 +3084,7 @@ export const vi = {
       question_bank_size: "Dung lượng Ngân hàng câu hỏi",
       quiz_random_pool: "Cơ chế trộn & rút đề thi ngẫu nhiên",
       quiz_media: "Đính kèm đa phương tiện (ảnh/video) vào đề thi",
+      external_embed: "Nhúng nội dung tương tác từ nguồn ngoài",
       interactive_chart: "Biểu đồ câu hỏi tương tác (Tròn / Cột / Miền chồng)",
       interactive_classification: "Câu hỏi kéo-thả (phân loại & sắp xếp thứ tự)",
       question_groups: "Câu hỏi chùm (1 ngữ cảnh chung kèm nhiều ý phụ)",

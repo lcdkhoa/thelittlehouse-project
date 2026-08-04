@@ -122,6 +122,16 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Whether a teacher may embed allowlisted third-party interactive content
+  // (PhET/GeoGebra/Desmos/…) into a reading lesson body. Gated on the course
+  // OWNER's tier, and — by owner decision — enforced CLIENT-SIDE ONLY; the
+  // server only enforces the allowlist. See the 2026-08-04 embed spec §6.2/§9.6.
+  external_embed: {
+    key: "external_embed",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
   // General "customize" umbrella. Currently gates the course player's content
   // background (color/image); more personalization may attach to it later.
   customize_appearance: {
