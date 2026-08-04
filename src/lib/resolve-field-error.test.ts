@@ -32,6 +32,29 @@ describe("resolveFieldError", () => {
     expect(resolveFieldError(t, "errors.field.doesNotExist")).not.toBe("errors.field.doesNotExist");
     warn.mockRestore();
   });
+
+  /**
+   * A tier-1 error can arrive as a `DomainError` CODE, not just an
+   * `errors.field.*` key: `handleApiError` puts `error.message` — the code — into
+   * `error`, and the client routes it onto the field named by `field`. Without
+   * the `errors.domain.*` lookup that `serverErrorText` already does, every such
+   * code painted the field with the generic "Invalid data", throwing away the one
+   * thing the server bothered to say.
+   */
+  it("resolves a DomainError code through errors.domain", () => {
+    const t = createTranslator("vi");
+    expect(resolveFieldError(t, "INVALID_PASSWORD")).toBe(viMsg.errors.domain.INVALID_PASSWORD);
+  });
+
+  it("falls back to errors.validation for a code with no errors.domain entry", () => {
+    const t = createTranslator("en");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const msg = resolveFieldError(t, "TOTALLY_UNKNOWN_CODE");
+    expect(msg).toBe(en.errors.validation);
+    expect(msg).not.toBe("TOTALLY_UNKNOWN_CODE");
+    expect(msg).not.toBe("errors.domain.TOTALLY_UNKNOWN_CODE");
+    warn.mockRestore();
+  });
 });
 
 /**

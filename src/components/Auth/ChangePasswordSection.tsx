@@ -2,17 +2,28 @@
 
 import { Box, Stack } from "@mui/material";
 import { useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { serverErrorText } from "@/lib/resolve-field-error";
+import { useFormErrors } from "@/hooks/useFormErrors";
+
+const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Change-password section on the /account page.
  * Validates confirm-match client-side; delegates verification + update to
  * POST /api/account/password → Better Auth changePassword.
+ *
+ * Three-tier errors: a wrong current password / too-short new password paint the
+ * offending box (the route turns Better Auth's `code` into a `DomainError` with
+ * a `field`), an account-level refusal shows the banner, and only 5xx/network
+ * reach the toast. The old build sniffed `json.error.includes("current")` to
+ * spot a wrong password — a heuristic that matched NOTHING once D-317 made the
+ * zod branch return `errors.validation`, because Better Auth's own wording is
+ * "Invalid password". A Vietnamese user simply read that English sentence.
  */
 export default function ChangePasswordSection() {
   const { t } = useTranslation();
@@ -24,41 +35,88 @@ export default function ChangePasswordSection() {
     confirm: "",
   });
   const [changing, setChanging] = useState(false);
-  const [mismatch, setMismatch] = useState(false);
+  const {
+    fieldProps,
+    formError,
+    formErrorProps,
+    fieldErrors,
+    submit,
+    clearField,
+    setFieldError,
+    applyError,
+    reset,
+  } = useFormErrors({
+    t,
+    idPrefix: "password",
+    onSystemError: (message) => snackbar.error(message),
+    fallbacks: {
+      form: t("account.password.changeFailed"),
+      system: t("account.password.changeFailed"),
+    },
+  });
+
+  /**
+   * The one place each rule lives, so the submit check and the re-validate-while-
+   * typing check can never disagree. Returns an i18n key, or null when fine.
+   */
+  const ruleFor = (field: keyof typeof form, value: string, next = form.newPassword) => {
+    if (!value) return "errors.field.required";
+    if (field === "newPassword" && value.length < MIN_PASSWORD_LENGTH) {
+      return "errors.field.passwordMin";
+    }
+    if (field === "confirm" && value !== next) return "account.password.mismatch";
+    return null;
+  };
+
+  const validateClient = () => {
+    const fields: Record<string, string> = {};
+    for (const key of ["currentPassword", "newPassword", "confirm"] as const) {
+      const message = ruleFor(key, form[key]);
+      if (message) fields[key] = message;
+    }
+    if (Object.keys(fields).length === 0) return true;
+    // Routed through applyError (not setFieldError) so the shared hook focuses
+    // and scrolls to the first offending box, and raises the banner for anything
+    // it cannot locate — the §9b invariant, for client-side errors too.
+    applyError({ success: false, error: "errors.validation", fields }, 400);
+    return false;
+  };
+
+  /** Re-validate a box that is ALREADY red as the user types (spec §7.2). */
+  const handleField = (field: keyof typeof form, value: string) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    const nextPassword = field === "newPassword" ? value : form.newPassword;
+    // Editing the NEW password also decides whether the confirmation still
+    // matches. Re-checking only the edited box would leave `confirm` red after
+    // the two boxes were made to agree — the class of bug Phase 2 closed.
+    const recheck =
+      field === "newPassword" ? (["newPassword", "confirm"] as const) : ([field] as const);
+    for (const key of recheck) {
+      if (!fieldErrors[key]) continue;
+      const message = ruleFor(key, key === field ? value : form[key], nextPassword);
+      if (message) setFieldError(key, message);
+      else clearField(key);
+    }
+  };
 
   const handleChange = async () => {
-    setMismatch(false);
-    if (form.newPassword !== form.confirm) {
-      setMismatch(true);
-      return;
-    }
+    if (!validateClient()) return;
     setChanging(true);
     try {
-      const res = await fetch("/api/account/password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          currentPassword: form.currentPassword,
-          newPassword: form.newPassword,
+      const result = await submit(() =>
+        fetch("/api/account/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            currentPassword: form.currentPassword,
+            newPassword: form.newPassword,
+          }),
         }),
-      });
-      const json = await res.json();
-      if (json.success) {
+      );
+      if (result.ok) {
         snackbar.success(t("account.password.changed"));
         setForm({ currentPassword: "", newPassword: "", confirm: "" });
-      } else {
-        // Temporary until this form is retrofitted to useFormErrors (Phase 2+).
-        // handleApiError now returns i18n keys — never show the raw key.
-        const msg =
-          res.status === 400 &&
-          typeof json.error === "string" &&
-          json.error.toLowerCase().includes("current")
-            ? t("account.password.wrongCurrent")
-            : serverErrorText(t, json.error, t("account.password.changeFailed"));
-        snackbar.error(msg);
       }
-    } catch {
-      snackbar.error(t("account.password.changeFailed"));
     } finally {
       setChanging(false);
     }
@@ -89,11 +147,19 @@ export default function ChangePasswordSection() {
             p: { xs: 2, sm: 2.5 },
           }}
         >
+          {formError && (
+            <Box sx={{ gridColumn: { sm: "span 2" } }}>
+              <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+                {formError}
+              </ModernAlert>
+            </Box>
+          )}
           <ModernTextField
             kind="password"
             label={t("account.password.current")}
             value={form.currentPassword}
-            onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
+            {...fieldProps("currentPassword")}
+            onChange={(e) => handleField("currentPassword", e.target.value)}
             required
             autoComplete="new-password"
             fullWidth
@@ -103,7 +169,8 @@ export default function ChangePasswordSection() {
             kind="password"
             label={t("account.password.newPassword")}
             value={form.newPassword}
-            onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
+            {...fieldProps("newPassword")}
+            onChange={(e) => handleField("newPassword", e.target.value)}
             required
             autoComplete="new-password"
             fullWidth
@@ -112,9 +179,8 @@ export default function ChangePasswordSection() {
             kind="password"
             label={t("account.password.confirm")}
             value={form.confirm}
-            onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
-            error={mismatch}
-            helperText={mismatch ? t("account.password.mismatch") : undefined}
+            {...fieldProps("confirm")}
+            onChange={(e) => handleField("confirm", e.target.value)}
             required
             autoComplete="new-password"
             fullWidth
@@ -132,11 +198,11 @@ export default function ChangePasswordSection() {
             borderColor: "divider",
           }}
         >
-          <ModernButton
-            buttonVariant="primary"
-            onClick={handleChange}
-            disabled={changing || !form.currentPassword || !form.newPassword || !form.confirm}
-          >
+          {/* Never disabled on "form incomplete" (spec §7.1): a grey button says
+              nothing about WHICH box is wrong. Submit always works; the empty
+              boxes go red and the first one takes focus. `changing` still
+              disables — that is in-flight, not validation. */}
+          <ModernButton buttonVariant="primary" onClick={handleChange} disabled={changing}>
             {changing ? t("account.password.changing") : t("account.password.title")}
           </ModernButton>
         </Stack>

@@ -250,18 +250,27 @@ Owner chọn **retrofit toàn bộ**. Chia đợt để mỗi đợt tự đứn
   ⇒ bất biến §9b tự đẩy lên banner). **`LessonActions` chỉ toast** — xem §7.2.
   Kèm namespace i18n mới **`errors.domain.<CODE>`** cho mã `DomainError` (đóng một phần nợ ghi ở
   §10): `serverErrorText` tra namespace này thay vì tra key top-level.
-- **Pha 5 — Dọn.** `ProfileSection` chuyển sang `useFormErrors` (bỏ `applyServerFieldErrors` viết
-  tay); xoá `details` khỏi wire format khi hết chỗ đọc; `ChangePasswordSection` bỏ heuristic
-  `.includes("current")` dựa trên câu tiếng Anh cũ.
+- **Pha 5 — Dọn.** _Đã giao (D-324):_ `ProfileSection` chuyển sang `useFormErrors` (bỏ
+  `applyServerFieldErrors` viết tay); xoá `details: z.treeifyError` khỏi nhánh ZodError khi hết chỗ
+  đọc (**tham số thứ 3 của `jsonError` vẫn dùng thật** — `NOTE_LIMIT`, `TRANSFER_*`, `IN_USE` — nên
+  `ApiErrorBody.details` giữ nguyên); `ChangePasswordSection` bỏ heuristic `.includes("current")`.
+  Kèm hai chỗ hạ tầng mà việc dọn phơi ra:
+  1. `resolveFieldError` tra `errors.domain.<CODE>` cho chuỗi khớp `DOMAIN_CODE_SHAPE`, giống
+     `serverErrorText`. Trước đó **mọi** `DomainError` có `field` đều tô ô đỏ bằng "Dữ liệu không
+     hợp lệ" — vứt đúng cái mã mà server gửi.
+  2. `handleApiError` nhánh 500 trả **key** `errors.generic` thay cho câu tiếng Anh
+     `"Internal server error"` (§9b phân loại theo **hình dạng**, nên câu đó bị coi là prose và
+     truyền thẳng lên màn hình người dùng Việt, đồng thời **đè** cả fallback ngữ cảnh của surface).
 
 > **Đo lại phạm vi còn lại (2026-08-03).** Có **HAI** nhóm nợ khác nhau, đừng nhầm:
 >
 > 1. **Vứt sạch body** (class (a) ở §1) — `if (!res.ok) throw new Error()` rồi một toast chung.
 >    Đây là nhóm **tệ hơn** và là nhóm Pha 3 vừa đóng (7 file `/teach`).
-> 2. **Dùng stopgap** `serverErrorText`/`serverErrorMessage` — `grep -rln` ra **21 file**
+> 2. **Dùng stopgap** `serverErrorText`/`serverErrorMessage` — sau Pha 5 còn **19 surface**
 >    (`QuizEditor`, `CourseEditor`, `BankManager`, `DiscussionThread`, `QuizRunner`, `BlockEditor`,
->    `AssignmentSubmit`, `ProfileSection`, `ChangePasswordSection`…). Nhóm này **đã** hiển thị đúng
->    prose/key, chỉ chưa có tầng 1.
+>    `LessonEditor`, `SubmissionsManager`…). Nhóm này **đã** hiển thị đúng prose/key, chỉ chưa có
+>    tầng 1 — **không thuộc phạm vi 22 file/33 chỗ mà owner đã chốt**, nên epic đóng ở đây; muốn
+>    retrofit tiếp thì đó là một đợt mới, cần owner duyệt phạm vi.
 >
 > Hai nhóm **không giao nhau**. Vì vậy `grep serverErrorText` **không** đo được tiến độ epic —
 > quét cả `if (!res.ok)` trước khi bắt đầu mỗi pha.

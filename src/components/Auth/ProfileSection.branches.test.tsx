@@ -39,8 +39,9 @@ function baseUser(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function jsonResponse(body: unknown, ok = true) {
-  return { ok, json: async () => body } as Response;
+/** A REAL Response — a plain `{ ok, json }` object has no `status`/`clone()`. */
+function jsonResponse(body: unknown, status = 200) {
+  return Response.json(body, { status });
 }
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
@@ -150,47 +151,51 @@ describe("ProfileSection — extra branch coverage", () => {
     );
   });
 
-  it("falls back to a toast on a 400 whose field-level details don't match any form field", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          success: false,
-          error: "errors.validation",
-          details: { properties: { someUnrelatedField: { errors: ["bad"] } } },
-        }),
-      })),
-    );
+  it("clears a red box only when the new value is actually valid", async () => {
     renderProfile();
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "" } });
     fireEvent.click(saveBtn());
-    // No key in `form` matched -> applyServerFieldErrors returns false -> generic toast.
-    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
+    expect(await screen.findByText("Please enter your full name.")).toBeInTheDocument();
+
+    // Whitespace is still empty by the rule — the box must stay red rather than
+    // going green on the first keystroke ("reward early" is not "reward wrong").
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "   " } });
+    expect(screen.getByText("Please enter your full name.")).toBeInTheDocument();
   });
 
-  it("falls back to the generic save-failed toast when the server gives no error text", async () => {
+  it("catches an over-long phone number on the client, before the round trip", async () => {
+    renderProfile();
+    fireEvent.change(screen.getByLabelText(/phone number/i), {
+      target: { value: "0".repeat(21) },
+    });
+    fireEvent.click(saveBtn());
+
+    expect(
+      await screen.findByText("Phone number must be 20 characters or fewer."),
+    ).toBeInTheDocument();
+    // Chrome's password manager fills the saved sign-in email here; that value
+    // used to reach the server and come back as a bare "Invalid data".
+    expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
+  });
+
+  it("falls back to the contextual message when the server gives no error text", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 500,
-        json: async () => ({ success: false }),
-      })),
+      vi.fn(async () => jsonResponse({ success: false }, 500)),
     );
     renderProfile();
     fireEvent.click(saveBtn());
     expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
   });
 
-  it("falls back to the generic save-failed toast when avatar persist fails with no error text", async () => {
+  it("uses the avatar's own wording when the avatar persist fails with no error text", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({ success: false }),
     );
     renderProfile();
     fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
     fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
-    expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not update your profile photo.")).toBeInTheDocument();
     expect(refetchSession).not.toHaveBeenCalled();
   });
 

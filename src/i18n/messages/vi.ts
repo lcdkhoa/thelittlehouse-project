@@ -90,6 +90,11 @@ export const vi = {
       transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
       tooManyFiles: "Vượt quá số tệp cho phép. Những tệp thừa đã không được tải lên.",
       assignmentEmpty: "Hãy nhập câu trả lời hoặc đính kèm ít nhất một tệp trước khi nộp.",
+      passwordMin: "Mật khẩu mới cần ít nhất 8 ký tự.",
+      profilePhoneTooLong: "Số điện thoại không được vượt quá 20 ký tự.",
+      profileGenderInvalid: "Chọn một giới tính trong danh sách.",
+      profileDateInvalid: "Chọn một ngày hợp lệ.",
+      profileImageInvalid: "Đường dẫn ảnh không hợp lệ.",
     },
     /**
      * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở
@@ -107,6 +112,12 @@ export const vi = {
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khóa học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
+      // Mã của Better Auth, ánh xạ ở `/api/account/password`.
+      INVALID_PASSWORD: "Mật khẩu hiện tại không chính xác.",
+      PASSWORD_TOO_SHORT: "Mật khẩu mới quá ngắn.",
+      PASSWORD_TOO_LONG: "Mật khẩu mới quá dài.",
+      CREDENTIAL_ACCOUNT_NOT_FOUND:
+        "Tài khoản này chưa đặt mật khẩu nên không đổi được. Hãy dùng cách đăng nhập bạn vẫn dùng.",
     },
     subscription: {
       noActivePlan: "Không có gói dịch vụ nào đang hoạt động để hạ cấp.",
@@ -260,6 +271,7 @@ export const vi = {
       avatarTooLarge: "Ảnh quá lớn. Tối đa 1MB.",
       saved: "Đã cập nhật hồ sơ.",
       saveFailed: "Lưu hồ sơ thất bại.",
+      avatarFailed: "Không cập nhật được ảnh đại diện.",
       nameRequired: "Vui lòng nhập họ và tên.",
       saving: "Đang lưu…",
       tierFree: "Gói Cơ bản",
@@ -278,7 +290,6 @@ export const vi = {
       mismatch: "Mật khẩu không khớp.",
       changed: "Đã cập nhật mật khẩu.",
       changeFailed: "Cập nhật mật khẩu thất bại.",
-      wrongCurrent: "Mật khẩu hiện tại không chính xác.",
       changing: "Đang cập nhật…",
     },
     payment: {

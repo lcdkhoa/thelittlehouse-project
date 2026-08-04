@@ -90,6 +90,11 @@ export const en: Messages = {
       transcriptTooLong: "The transcript is longer than the allowed limit.",
       tooManyFiles: "That is more files than allowed. The extra ones were not uploaded.",
       assignmentEmpty: "Write an answer or attach at least one file before submitting.",
+      passwordMin: "The new password needs at least 8 characters.",
+      profilePhoneTooLong: "Phone number must be 20 characters or fewer.",
+      profileGenderInvalid: "Pick one of the listed options.",
+      profileDateInvalid: "Pick a valid date.",
+      profileImageInvalid: "That image address is not valid.",
     },
     /**
      * `DomainError` codes (server sends the CODE, client resolves — D-323).
@@ -107,6 +112,12 @@ export const en: Messages = {
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
+      // Better Auth codes, mapped in `/api/account/password`.
+      INVALID_PASSWORD: "Current password is incorrect.",
+      PASSWORD_TOO_SHORT: "The new password is too short.",
+      PASSWORD_TOO_LONG: "The new password is too long.",
+      CREDENTIAL_ACCOUNT_NOT_FOUND:
+        "This account has no password to change. Sign in the way you normally do.",
     },
     subscription: {
       noActivePlan: "You do not have an active subscription to downgrade.",
@@ -262,6 +273,7 @@ export const en: Messages = {
       avatarTooLarge: "Image is too large. Max 1MB.",
       saved: "Profile updated.",
       saveFailed: "Could not save profile.",
+      avatarFailed: "Could not update your profile photo.",
       nameRequired: "Please enter your full name.",
       saving: "Saving…",
       tierFree: "Free",
@@ -280,7 +292,6 @@ export const en: Messages = {
       mismatch: "Passwords do not match.",
       changed: "Password updated.",
       changeFailed: "Could not update password.",
-      wrongCurrent: "Current password is incorrect.",
       changing: "Updating…",
     },
     payment: {

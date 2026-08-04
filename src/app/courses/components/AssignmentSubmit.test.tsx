@@ -341,7 +341,7 @@ describe("AssignmentSubmit", () => {
         }),
       )
       .mockResolvedValueOnce(
-        Response.json({ success: false, error: "Internal server error" }, { status: 500 }),
+        Response.json({ success: false, error: "errors.generic" }, { status: 500 }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");

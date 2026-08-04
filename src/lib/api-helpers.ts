@@ -58,7 +58,7 @@ export function flattenZodFields(error: z.ZodError): Record<string, string> {
  *  - AuthError              → 401/403
  *  - RateLimitError         → 429
  *  - Better Auth APIError   → its own status (e.g. admin guard 401/403, 404)
- *  - ZodError               → 400 with `fields` (+ `details` kept for ProfileSection)
+ *  - ZodError               → 400 with `fields` (path → i18n key)
  *  - Prisma P2025 (no row)  → 404
  *  - Prisma P2002 (unique)  → 409; form-visible column → `field`, else tier-2 key
  *  - everything else        → 500 (logged, message hidden)
@@ -114,8 +114,6 @@ export function handleApiError(error: unknown, context: string) {
         success: false,
         error: "errors.validation",
         ...(Object.keys(fields).length > 0 ? { fields } : {}),
-        // Kept temporarily for ProfileSection.applyServerFieldErrors (removed in phase 5).
-        details: z.treeifyError(error),
       },
       { status: 400 },
     );
@@ -138,5 +136,14 @@ export function handleApiError(error: unknown, context: string) {
   }
 
   console.error(`[${context}]`, error);
-  return jsonError(500, "Internal server error");
+  // An i18n KEY, not the English sentence this used to send. The stopgap
+  // classifies a server string by SHAPE, so "Internal server error" read as real
+  // prose written for the user and was passed through untouched — a Vietnamese
+  // user's every 500 was an English sentence, and `useFormErrors` could never
+  // reach the caller's contextual message because prose outranks a fallback.
+  // `errors.generic` is a PLACEHOLDER, so a surface with its own wording ("Could
+  // not save profile.") now wins, and one without gets a localized generic.
+  // Verified safe: no code branches on the old string, and all 38 remaining
+  // raw-error call sites resolve through serverErrorText/serverErrorMessage.
+  return jsonError(500, "errors.generic");
 }

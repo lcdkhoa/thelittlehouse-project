@@ -58,20 +58,24 @@ export const selfRoleSchema = z.object({
 });
 
 // Self-service profile update (PATCH /api/account/profile). All fields optional.
+// Messages are i18n KEYS (D-317): handleApiError flattens them into `fields`,
+// and the client resolves each through `resolveFieldError` onto the matching
+// input. Leaving zod's English defaults here would paint the field with
+// "Too small: expected string to have >=1 characters".
 export const updateProfileSchema = z
   .object({
-    name: z.string().trim().min(1).max(120),
-    phone: z.string().trim().max(20).nullable(),
-    dateOfBirth: z.coerce.date().nullable(),
-    gender: z.enum(["male", "female", "other"]).nullable(),
-    image: z.string().trim().url().nullable(),
+    name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
+    phone: z.string().trim().max(20, "errors.field.profilePhoneTooLong").nullable(),
+    dateOfBirth: z.coerce.date("errors.field.profileDateInvalid").nullable(),
+    gender: z.enum(["male", "female", "other"], "errors.field.profileGenderInvalid").nullable(),
+    image: z.string().trim().url("errors.field.profileImageInvalid").nullable(),
   })
   .partial();
 
 // Self-service password change (POST /api/account/password).
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "current password is required"),
-  newPassword: z.string().min(8, "password must be at least 8 characters"),
+  currentPassword: z.string().min(1, "errors.field.required"),
+  newPassword: z.string().min(8, "errors.field.passwordMin"),
 });
 
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────

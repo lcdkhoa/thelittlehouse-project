@@ -1,19 +1,28 @@
 import type { Translator } from "@/i18n";
 
-/**
- * Resolve an i18n key for a form-field / form-banner error. translate() returns
- * the key itself when the message is missing (src/i18n/index.ts) — never show
- * that raw key in the UI; fall back to errors.validation.
- */
-export function resolveFieldError(t: Translator, key: string): string {
-  const resolved = t(key);
-  return resolved === key ? t("errors.validation") : resolved;
-}
-
 /** `errors.field.minOrderMin` — an i18n key path. */
 const I18N_KEY_SHAPE = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/;
 /** `DISCOUNT_IN_USE` — a DomainError code. */
 const DOMAIN_CODE_SHAPE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
+
+/**
+ * Resolve the token a tier-1 error carries into text for the field's helper line.
+ * translate() returns the key itself when the message is missing
+ * (src/i18n/index.ts) — never show that raw token in the UI; fall back to
+ * errors.validation.
+ *
+ * The token is usually an `errors.field.*` key (what the zod schemas emit), but a
+ * `DomainError` thrown with a `field` puts its CODE here instead — handleApiError
+ * forwards `error.message`, which for a DomainError IS the code. Those resolve
+ * through `errors.domain.<CODE>`, the same namespace `serverErrorText` uses
+ * (D-323); without it every such code painted the field with the generic
+ * "Invalid data" and discarded the one distinction the server sent.
+ */
+export function resolveFieldError(t: Translator, key: string): string {
+  const lookup = DOMAIN_CODE_SHAPE.test(key) ? `errors.domain.${key}` : key;
+  const resolved = t(lookup);
+  return resolved === lookup ? t("errors.validation") : resolved;
+}
 
 /**
  * Message for a caught failure whose text may have come from the server.

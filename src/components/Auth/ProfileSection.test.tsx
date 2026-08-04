@@ -42,8 +42,10 @@ function baseUser(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function jsonResponse(body: unknown, ok = true) {
-  return { ok, json: async () => body } as Response;
+/** A REAL Response — a plain `{ ok, json }` object has no `status`/`clone()`, and
+ *  those gaps have twice turned a business failure into a fake network error. */
+function jsonResponse(body: unknown, status = 200) {
+  return Response.json(body, { status });
 }
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
@@ -191,49 +193,76 @@ describe("ProfileSection", () => {
   });
 
   // Username was the only unique field here, so 409 lost its special case with
-  // it (D-313): a conflict is now just another server error, never an inline
-  // field message.
+  // it (D-313): a conflict belongs to no box, so it is a tier-2 banner.
   it("no longer special-cases a 409 as an inline field error", async () => {
-    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ok: false,
-      status: 409,
-      json: async () => ({ success: false, error: "conflict" }),
-    });
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({ success: false, error: "errors.conflict" }, 409),
+    );
     const u = userEvent.setup();
     renderProfile();
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("This already exists.");
     // Nothing is marked invalid, and a failed save never refreshes the session.
     expect(screen.getByLabelText(/full name/i)).not.toBeInvalid();
     expect(screen.getByLabelText(/phone number/i)).not.toBeInvalid();
     expect(refetchSession).not.toHaveBeenCalled();
   });
 
-  // A server field error on a field with no client-side rule of its own (phone)
-  // must fall back to the generic message rather than borrowing another field's.
-  it("shows the generic message for a server error on a field with no client rule", async () => {
+  /**
+   * The old build re-derived every message from the CLIENT's own rules, so a
+   * field with no local rule (phone, date of birth) got a bare "Invalid data"
+   * even though the server had said precisely what was wrong. The server's key
+   * now reaches the box it names.
+   */
+  it("paints the box the server names, with the server's own message", async () => {
     const u = userEvent.setup();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          success: false,
-          error: "errors.validation",
-          details: { properties: { phone: { errors: ["Too long"] } } },
-        }),
-      })),
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            success: false,
+            error: "errors.validation",
+            fields: { phone: "errors.field.profilePhoneTooLong" },
+          },
+          400,
+        ),
+      ),
     );
     renderProfile();
 
-    await u.type(screen.getByLabelText(/phone number/i), "0900000000");
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
-    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Phone number must be 20 characters or fewer."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/phone number/i)).toBeInvalid();
+    // Tier 1 never also raises the banner when the box was found (§7.6).
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // §9b: a `field` naming something not on the page would paint nothing at all,
+  // so the banner has to catch it — never a silent API error.
+  it("raises the banner when the server names a field this form does not render", async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            success: false,
+            error: "errors.validation",
+            fields: { someUnrelatedField: "errors.field.required" },
+          },
+          400,
+        ),
+      ),
+    );
+    renderProfile();
+    await u.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save profile.");
   });
 
   it("persists a picked avatar URL via PATCH /api/account/profile", async () => {
@@ -313,19 +342,42 @@ describe("ProfileSection", () => {
 describe("ProfileSection — error & edge branches", () => {
   const saveBtn = () => screen.getByRole("button", { name: /^save$/i });
 
-  it("shows a toast and keeps the session when the avatar PATCH is rejected server-side", async () => {
-    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ success: false, error: "bad file" }),
-    });
+  it("banners a rejected avatar PATCH with its own wording and keeps the session", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({ success: false, error: "errors.validation" }, 400),
+    );
     renderProfile();
     fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
     fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
+
+    // The avatar action overrides the form-level fallback per call: "could not
+    // save profile" would be wrong — nothing about the profile was being saved.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not update your profile photo.",
     );
     // A failed upload never refreshes the session.
     expect(refetchSession).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A successful avatar PATCH must NOT clear a still-valid red box: the name is
+   * still empty. This is why the avatar path uses `applyError` rather than
+   * `submit()`, whose success branch resets the whole hook.
+   */
+  it("keeps an unrelated red field when the avatar save succeeds", async () => {
+    renderProfile();
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    expect(await screen.findByText("Please enter your full name.")).toBeInTheDocument();
+
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({ success: true, data: { image: "https://cdn/picked.png" } }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /upload profile photo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pick-image/i }));
+
+    await waitFor(() => expect(refetchSession).toHaveBeenCalled());
+    expect(screen.getByText("Please enter your full name.")).toBeInTheDocument();
   });
 
   it("swallows a network error during avatar persist", async () => {
@@ -342,36 +394,44 @@ describe("ProfileSection — error & edge branches", () => {
     expect(refetchSession).not.toHaveBeenCalled();
   });
 
-  it("shows a generic toast when the profile save returns a non-validation error", async () => {
+  // Tier 3: a 5xx is a system failure, not something a box can explain.
+  it("sends a 500 to the toast, never to a box or the banner", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 500,
-        json: async () => ({ success: false, error: "server exploded" }),
-      })),
+      vi.fn(async () => jsonResponse({ success: false, error: "errors.generic" }, 500)),
     );
     renderProfile();
     fireEvent.click(saveBtn());
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
-    );
+    expect(await screen.findByText("Could not save profile.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/full name/i)).not.toBeInvalid();
     expect(refetchSession).not.toHaveBeenCalled();
   });
 
-  it("falls back to a toast on a 400 with no field-level details", async () => {
+  it("banners a 400 that names no field", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 400,
-        json: async () => ({ success: false, error: "errors.validation", details: {} }),
-      })),
+      vi.fn(async () => jsonResponse({ success: false, error: "errors.validation" }, 400)),
     );
     renderProfile();
     fireEvent.click(saveBtn());
-    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
+    // `errors.validation` is a PLACEHOLDER — it yields to the caller's own
+    // contextual wording rather than the useless "Invalid data." (D-321).
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save profile.");
     expect(refetchSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps server PROSE intact in the banner instead of a generic fallback", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({ success: false, error: "Too many attempts, try again in 60s" }, 429),
+      ),
+    );
+    renderProfile();
+    fireEvent.click(saveBtn());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts, try again in 60s",
+    );
   });
 
   it("swallows a network error during profile save", async () => {

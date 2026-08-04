@@ -191,8 +191,11 @@ describe("handleApiError", () => {
     expect(json.error).toBe("errors.validation");
     expect(json.fields.name).toBeDefined();
     expect(json.fields.minOrderAmount).toBe("errors.field.minOrderMin");
-    // Kept temporarily so ProfileSection.applyServerFieldErrors still works (phase 5 deletes).
-    expect(json.details).toBeDefined();
+    // `details` (zod's treeified tree) existed for ONE reader —
+    // ProfileSection.applyServerFieldErrors — which is gone. `fields` is the
+    // whole tier-1 contract now, so shipping the tree as well would be a second,
+    // richer shape nobody parses and every new form could drift onto.
+    expect(json.details).toBeUndefined();
   });
 
   it("flattens nested Zod paths with dot notation and keeps the first issue per field", async () => {
@@ -265,7 +268,14 @@ describe("handleApiError", () => {
   it("falls back to 500 for an unknown/unmapped error (message hidden)", async () => {
     const res = handleApiError(new Error("boom secret"), "t");
     expect(res.status).toBe(500);
-    expect(await body(res)).toEqual({ success: false, error: "Internal server error" });
+    // A KEY, not an English sentence: the client classifies server strings by
+    // shape, so prose is passed through verbatim and would reach a Vietnamese
+    // user as "Internal server error" — while also outranking the surface's own
+    // contextual message. The thrown message itself stays hidden either way.
+    expect(await body(res)).toEqual({ success: false, error: "errors.generic" });
+    expect(await body(handleApiError(new Error("boom secret"), "t"))).not.toMatchObject({
+      error: expect.stringContaining("boom secret"),
+    });
   });
 
   it("falls back to 500 for a non-P2025/P2002 Prisma code", async () => {
