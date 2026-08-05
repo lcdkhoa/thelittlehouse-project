@@ -12,6 +12,7 @@ import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-di
 import type { AttachmentTone } from "@/lib/attachment-display";
 import type { Translator } from "@/i18n";
 import { tokens } from "@/styles/color";
+import AttachmentManager from "./AttachmentManager";
 
 export interface HubLesson {
   id: string;
@@ -109,7 +110,6 @@ export default function CourseFileHub({
     void load();
   }, [load]);
 
-  const courseFiles = files.filter((f) => f.lessonId === null);
   const byLesson = useMemo(() => {
     const map = new Map<string, Attachment[]>();
     for (const f of files) {
@@ -293,11 +293,12 @@ export default function CourseFileHub({
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
               {t("teach.attachments.courseScopeHint")}
             </Typography>
-            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
-              {courseFiles.map((f) => (
-                <FileChip key={f.id} file={f} t={t} />
-              ))}
-            </Stack>
+            {/* Dùng lại AttachmentManager thay vì vẽ chip tĩnh: D-331 thay ngăn kéo
+                AttachmentManager → CourseFileHub và làm MẤT luôn đường upload/đổi
+                tên tệp cấp khoá (audit 2026-08-05, H1). Đây là chỗ đúng để trả nó
+                về — khối này CHÍNH LÀ phạm vi khoá. `onChanged` để lưới + thanh
+                dung lượng của hub không bị cũ sau lần upload đầu. */}
+            <AttachmentManager courseId={courseId} lessonId={null} onChanged={load} />
           </Box>
 
           {modules.map((m) => {

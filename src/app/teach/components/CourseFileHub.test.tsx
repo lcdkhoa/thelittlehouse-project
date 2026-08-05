@@ -6,6 +6,19 @@ import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import CourseFileHub from "./CourseFileHub";
 
+// Con nặng: nó tự fetch danh sách của RIÊNG phạm vi khoá, và vì map fetch ở dưới
+// bỏ query string nên nó sẽ nhận cả tệp của bài — làm nhoè phép assert "tách khối".
+// Hành vi thật của nó được phủ ở AttachmentManager.test.tsx.
+vi.mock("./AttachmentManager", () => ({
+  default: ({ lessonId, onChanged }: { lessonId: string | null; onChanged?: () => void }) => (
+    <div data-testid="attachment-manager" data-scope={lessonId === null ? "course" : lessonId}>
+      <button type="button" onClick={() => onChanged?.()}>
+        giả-lập-đã-đổi
+      </button>
+    </div>
+  ),
+}));
+
 const MODULES = [
   { id: "m1", title: "Chương 1", lessons: [{ id: "l1", title: "Bài mở đầu" }] },
   { id: "m2", title: "Chương 2", lessons: [{ id: "l2", title: "Bài hai" }] },
@@ -57,10 +70,14 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("CourseFileHub", () => {
   it("tách tệp cấp khoá lên khối riêng, không trộn vào cây bài", async () => {
+    // Danh sách tệp THẬT của khối này giờ do AttachmentManager tự quản (H1) —
+    // được stub ở đầu file, và hành vi render tên tệp/upload/xoá đã phủ ở
+    // AttachmentManager.test.tsx. Ở đây chỉ còn kiểm phần WIRING của hub: đúng
+    // heading + đúng phạm vi (course, không lẫn lessonId).
     mockFetch({ "GET /api/courses/c1/attachments": listOk() });
     render(<CourseFileHub courseId="c1" modules={MODULES} />);
     expect(await screen.findByText("Tệp chung của khoá")).toBeInTheDocument();
-    expect(screen.getByText("Đề cương")).toBeInTheDocument();
+    expect(screen.getByTestId("attachment-manager")).toHaveAttribute("data-scope", "course");
   });
 
   it("nói rõ tệp khoá hiện ở bao nhiêu bài", async () => {
@@ -169,5 +186,27 @@ describe("CourseFileHub", () => {
     await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
     await userEvent.click(await screen.findByRole("button", { name: "Xoá 1 tệp" }));
     expect(await screen.findByText("1 tệp đang chọn")).toBeInTheDocument();
+  });
+});
+
+describe("CourseFileHub — upload tệp cấp khoá (H1)", () => {
+  it("khối tệp cấp khoá có trình quản lý tệp ở ĐÚNG phạm vi khoá", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+
+    const mgr = await screen.findByTestId("attachment-manager");
+    expect(mgr).toHaveAttribute("data-scope", "course");
+  });
+
+  it("con báo đã đổi ⇒ hub tải lại danh sách + dung lượng", async () => {
+    const list = vi.fn(listOk());
+    mockFetch({ "GET /api/courses/c1/attachments": list });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await screen.findByTestId("attachment-manager");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "giả-lập-đã-đổi" }));
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 });
