@@ -1,0 +1,65 @@
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requirePermission } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { deleteAttachmentObject } from "@/utils/attachment-content";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+const patchSchema = z.object({ name: z.string().trim().min(1).max(300) });
+
+// ─── PATCH /api/attachments/[id] ─────────────────────────────────────────────
+// Đổi tên HIỂN THỊ. `fileName` (tên lúc tải về) và `r2Key` không đổi được: đổi
+// fileName sẽ làm tên tải về lệch khỏi tệp thật, còn r2Key là handle nội bộ.
+export async function PATCH(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const row = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { courseId: true, r2Key: true },
+    });
+    if (!row) return jsonError(404, "Attachment not found");
+    await requirePermission(req, "update", "lesson", { courseId: row.courseId });
+
+    const { name } = patchSchema.parse(await req.json());
+    const attachment = await prisma.lessonAttachment.update({
+      where: { id },
+      data: { name },
+      select: { id: true, name: true },
+    });
+    return jsonOk({ attachment });
+  } catch (error) {
+    return handleApiError(error, "PATCH /api/attachments/[id]");
+  }
+}
+
+// ─── DELETE /api/attachments/[id] ────────────────────────────────────────────
+// Xoá bits trên R2 TRƯỚC, rồi xoá row. Nếu R2 lỗi ta vẫn xoá row: để row lại sẽ
+// khiến giáo viên thấy một tệp không xoá được và vẫn bị tính quota mãi. Đánh đổi
+// là rò bits trên R2 — tốn tiền lưu trữ nhưng KHÔNG làm lệch quota (quota cộng
+// theo row), và không rò dữ liệu vì key không đoán được và không có đường public.
+export async function DELETE(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const row = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { courseId: true, r2Key: true },
+    });
+    if (!row) return jsonError(404, "Attachment not found");
+    await requirePermission(req, "delete", "lesson", { courseId: row.courseId });
+
+    try {
+      await deleteAttachmentObject(row.r2Key);
+    } catch (err) {
+      console.error("[attachments] R2 delete failed, removing row anyway", row.r2Key, err);
+    }
+    await prisma.lessonAttachment.delete({ where: { id } });
+    return jsonOk({ deleted: true });
+  } catch (error) {
+    return handleApiError(error, "DELETE /api/attachments/[id]");
+  }
+}

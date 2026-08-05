@@ -1,0 +1,97 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { requirePermission: vi.fn(), AuthError };
+});
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    lessonAttachment: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  },
+}));
+vi.mock("@/utils/attachment-content", () => ({
+  deleteAttachmentObject: vi.fn(async () => undefined),
+}));
+
+import { PATCH, DELETE } from "./route";
+import { requirePermission } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { deleteAttachmentObject } from "@/utils/attachment-content";
+
+const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
+const params = { params: Promise.resolve({ id: "a1" }) };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  asMock(deleteAttachmentObject).mockResolvedValue(undefined);
+  asMock(requirePermission).mockResolvedValue({
+    user: { id: "owner-1", role: "teacher", tier: "free" },
+  });
+  asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+    id: "a1",
+    courseId: "c1",
+    r2Key: "courses/c1/attachments/abc.pdf",
+  });
+  asMock(prisma.lessonAttachment.update).mockResolvedValue({ id: "a1", name: "Mới" });
+});
+
+describe("PATCH /api/attachments/[id]", () => {
+  const req = (b: unknown) =>
+    new Request("http://x/api/attachments/a1", {
+      method: "PATCH",
+      body: JSON.stringify(b),
+    }) as never;
+
+  it("đổi tên hiển thị được", async () => {
+    const res = await PATCH(req({ name: "Mới" }), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("404 khi tệp không tồn tại", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue(null);
+    const res = await PATCH(req({ name: "Mới" }), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("kiểm quyền theo courseId của chính tệp đó", async () => {
+    await PATCH(req({ name: "Mới" }), params);
+    expect(asMock(requirePermission).mock.calls[0][3]).toEqual({ courseId: "c1" });
+  });
+
+  it("từ chối tên rỗng ở tầng field", async () => {
+    const res = await PATCH(req({ name: "   " }), params);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("DELETE /api/attachments/[id]", () => {
+  const req = () => new Request("http://x/api/attachments/a1", { method: "DELETE" }) as never;
+
+  it("xoá bits trên R2 rồi mới xoá row", async () => {
+    const res = await DELETE(req(), params);
+    expect(res.status).toBe(200);
+    expect(deleteAttachmentObject).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
+    expect(prisma.lessonAttachment.delete).toHaveBeenCalled();
+  });
+
+  it("vẫn xoá row khi R2 báo lỗi — không để row treo vĩnh viễn", async () => {
+    asMock(deleteAttachmentObject).mockRejectedValue(new Error("R2 down"));
+    const res = await DELETE(req(), params);
+    expect(res.status).toBe(200);
+    expect(prisma.lessonAttachment.delete).toHaveBeenCalled();
+  });
+
+  it("404 khi tệp không tồn tại", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue(null);
+    const res = await DELETE(req(), params);
+    expect(res.status).toBe(404);
+  });
+});
