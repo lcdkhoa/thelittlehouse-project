@@ -247,15 +247,22 @@ export default function AttachmentManager({
         </ModernAlert>
       ) : null}
 
-      <ModernField {...fieldProps("file")}>
-        <ModernDropzone
-          onFiles={(list) => void handleFiles(list)}
-          busy={uploading}
-          disabled={uploading}
-          label={uploading ? t("teach.attachments.uploading") : t("teach.attachments.add")}
-          hint={t("teach.attachments.hint", { size: maxMb })}
-        />
-      </ModernField>
+      {/* Ẩn dropzone khi đang xem thẻ readonly "Tệp của khoá học" —
+          handleFiles luôn gửi `lessonId` cố định của prop nên thả tệp lúc đó
+          sẽ vào BÀI trong khi danh sách đang xem là khoá, gây hiểu lầm "upload
+          không tác dụng" (M9, audit 2026-08-05; hub course-scope không có 2
+          thẻ nên không bị ảnh hưởng). */}
+      {lessonId && scopeTab === "course" ? null : (
+        <ModernField {...fieldProps("file")}>
+          <ModernDropzone
+            onFiles={(list) => void handleFiles(list)}
+            busy={uploading}
+            disabled={uploading}
+            label={uploading ? t("teach.attachments.uploading") : t("teach.attachments.add")}
+            hint={t("teach.attachments.hint", { size: maxMb })}
+          />
+        </ModernField>
+      )}
 
       {!loading && files.length === 0 && !lessonId ? (
         <Typography variant="body2" sx={{ color: "text.secondary", mt: 1.5 }}>

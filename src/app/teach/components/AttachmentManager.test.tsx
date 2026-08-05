@@ -215,6 +215,24 @@ describe("panel tệp nâng cấp (D-331)", () => {
     expect(screen.queryByRole("button", { name: "Xoá" })).not.toBeInTheDocument();
   });
 
+  it("ẩn dropzone khi đang xem thẻ readonly 'Tệp của khoá học' (M9)", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({
+        success: true,
+        data: { attachments: [LESSON_ROW] },
+      }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId="l1" />);
+    await screen.findByRole("button", { name: /Tệp của bài này/ });
+    expect(document.querySelector('input[type="file"]')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Tệp của khoá học/ }));
+    expect(document.querySelector('input[type="file"]')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Tệp của bài này/ }));
+    expect(document.querySelector('input[type="file"]')).toBeInTheDocument();
+  });
+
   it("hiện nhãn loại tệp và dung lượng", async () => {
     mockFetch({
       "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
