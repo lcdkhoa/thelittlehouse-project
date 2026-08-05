@@ -1,0 +1,111 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
+
+const SUMMARY: CourseOpsSummary = {
+  coTeachers: 2,
+  announcements: 3,
+  certEnabled: true,
+  certIssued: 8,
+  proctorEnabled: false,
+  attachments: 14,
+};
+
+const handlers = () => ({
+  onOpenClassroom: vi.fn(),
+  onOpenCert: vi.fn(),
+  onOpenProctor: vi.fn(),
+  onOpenBackup: vi.fn(),
+});
+
+const render = (props: Partial<Parameters<typeof CourseActionMenu>[0]> = {}) => {
+  const h = handlers();
+  renderWithProviders(<CourseActionMenu isOwner summary={SUMMARY} {...h} {...props} />, {
+    locale: "vi",
+  });
+  return h;
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("CourseActionMenu", () => {
+  it("bảng đóng lúc đầu — không mục nào lộ ra", () => {
+    render();
+    expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument();
+  });
+
+  it("bấm nút thì mở bảng và hiện đủ 4 mục cho chủ khoá", async () => {
+    render();
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
+    expect(screen.getByText("Chứng chỉ hoàn thành")).toBeInTheDocument();
+    expect(screen.getByText("Giám sát bài kiểm tra")).toBeInTheDocument();
+    expect(screen.getByText("Sao lưu & Khôi phục")).toBeInTheDocument();
+  });
+
+  it("hiện dòng trạng thái lấy từ summary", async () => {
+    render();
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    expect(await screen.findByText("2 trợ giảng · 3 thông báo")).toBeInTheDocument();
+    expect(screen.getByText("Đang bật · 8 chứng chỉ đã cấp")).toBeInTheDocument();
+  });
+
+  it("chứng chỉ tắt thì nói 'Đang tắt', không nói số đã cấp", async () => {
+    render({ summary: { ...SUMMARY, certEnabled: false } });
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    await screen.findByText("Chứng chỉ hoàn thành");
+    expect(screen.queryByText(/chứng chỉ đã cấp/)).not.toBeInTheDocument();
+  });
+
+  it("CO-TEACHER: không thấy 3 mục chỉ-chủ-khoá, vẫn thấy Thông báo & trợ giảng", async () => {
+    render({ isOwner: false });
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
+    expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument();
+    expect(screen.queryByText("Giám sát bài kiểm tra")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sao lưu & Khôi phục")).not.toBeInTheDocument();
+  });
+
+  it("CO-TEACHER: nói rõ vì sao thiếu mục, không im lặng", async () => {
+    render({ isOwner: false });
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    expect(await screen.findByText(/chỉ chủ khoá mở được/)).toBeInTheDocument();
+  });
+
+  it("summary chưa về thì ô vẫn bấm được, chỉ không có dòng trạng thái", async () => {
+    const h = render({ summary: null });
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    await userEvent.click(await screen.findByText("Chứng chỉ hoàn thành"));
+    expect(h.onOpenCert).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/trợ giảng ·/)).not.toBeInTheDocument();
+  });
+
+  it("chọn một ô thì gọi đúng handler và ĐÓNG bảng lại", async () => {
+    const h = render();
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    await userEvent.click(await screen.findByText("Giám sát bài kiểm tra"));
+    expect(h.onOpenProctor).toHaveBeenCalledTimes(1);
+    expect(h.onOpenCert).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByText("Giám sát bài kiểm tra")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("Escape đóng bảng", async () => {
+    render();
+    await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
+    await screen.findByText("Chứng chỉ hoàn thành");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument());
+  });
+
+  it("nút khai báo trạng thái mở/đóng cho trình đọc màn hình", async () => {
+    render();
+    const btn = screen.getByRole("button", { name: /Quản lí khoá/ });
+    expect(btn).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("aria-expanded", "true"));
+  });
+});
