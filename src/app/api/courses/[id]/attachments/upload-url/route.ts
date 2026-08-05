@@ -37,6 +37,10 @@ const bodySchema = z.object({
 // (nested), còn classifyApiError (src/lib/api-error.ts) chỉ đọc `body.field` ở
 // cấp gốc để định tuyến lỗi vào đúng ô — lệch chỗ này là lỗi field rơi xuống
 // tầng banner thay vì tô đỏ đúng ô.
+//
+// LƯU Ý: cổng ở đây chạy trên `size` do CLIENT khai (chỉ để chặn sớm, tiết kiệm
+// một upload vô ích). Cổng THẬT nằm ở POST /attachments, chạy trên kích cỡ R2 báo
+// về (H3, audit 2026-08-05).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;

@@ -21,10 +21,13 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/utils/attachment-content", () => ({
-  attachmentObjectExists: vi.fn(async () => true),
+  attachmentObjectSize: vi.fn(async () => 1024),
   deleteAttachmentObject: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/media-storage", () => ({ usedBytesForOwner: vi.fn() }));
+vi.mock("@/lib/media-storage", () => ({
+  usedBytesForOwner: vi.fn(),
+  assertStorageWithin: vi.fn(),
+}));
 vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
 vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "premium") }));
 
@@ -32,8 +35,8 @@ import { GET, POST } from "./route";
 import { requirePermission, getCurrentUser } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
-import { attachmentObjectExists } from "@/utils/attachment-content";
-import { usedBytesForOwner } from "@/lib/media-storage";
+import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
+import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
@@ -55,7 +58,7 @@ beforeEach(() => {
   // clearAllMocks chỉ xoá lịch sử gọi, KHÔNG xoá implementation đã set bằng
   // mockResolvedValue — nạp lại default ở đây để test sau không dính override
   // (false) của một test trước.
-  asMock(attachmentObjectExists).mockResolvedValue(true);
+  asMock(attachmentObjectSize).mockResolvedValue(1024);
   asMock(getCurrentUser).mockResolvedValue({ id: "s1", role: "student", email: "s@x" });
   asMock(getCourseViewAccess).mockResolvedValue({
     isOwnerOrAdmin: false,
@@ -152,11 +155,11 @@ describe("POST /api/courses/[id]/attachments", () => {
   it("tạo row sau khi xác nhận object có trên R2", async () => {
     const res = await POST(req(body), params);
     expect(res.status).toBe(200);
-    expect(attachmentObjectExists).toHaveBeenCalledWith(body.key);
+    expect(attachmentObjectSize).toHaveBeenCalledWith(body.key);
   });
 
   it("từ chối 400 khi object CHƯA có trên R2 (không tạo row mồ côi)", async () => {
-    asMock(attachmentObjectExists).mockResolvedValue(false);
+    asMock(attachmentObjectSize).mockResolvedValue(null);
     const res = await POST(req(body), params);
     expect(res.status).toBe(400);
     expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
@@ -182,5 +185,92 @@ describe("POST /api/courses/[id]/attachments", () => {
       ownerId: "owner-1",
       uploadedById: "co-1",
     });
+  });
+});
+
+describe("POST — kích cỡ lấy từ R2, không tin client (H3)", () => {
+  beforeEach(() => {
+    asMock(requirePermission).mockResolvedValue({ user: { id: "t1", role: "teacher" } });
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      ownerId: "t1",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    asMock(getLimitForTier).mockResolvedValue(10); // 10 MB/tệp
+    asMock(usedBytesForOwner).mockResolvedValue(0);
+  });
+
+  const body = {
+    key: "courses/c1/attachments/abc.pdf",
+    fileName: "de-cuong.pdf",
+    name: "Đề cương",
+    mime: "application/pdf",
+    sizeBytes: 1024, // client khai 1 KB…
+  };
+  const req = (b: unknown) =>
+    new Request("http://x/api/courses/c1/attachments", {
+      method: "POST",
+      body: JSON.stringify(b),
+    }) as never;
+
+  it("ghi kích cỡ THẬT của R2 vào DB, bỏ qua con số client khai", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(5 * 1024 * 1024); // …thật ra 5 MB
+    asMock(prisma.lessonAttachment.create).mockResolvedValue({
+      ...ROW,
+      sizeBytes: 5 * 1024 * 1024,
+    });
+
+    const res = await POST(req(body), params);
+
+    expect(res.status).toBe(200);
+    const created = asMock(prisma.lessonAttachment.create).mock.calls[0][0].data;
+    expect(created.sizeBytes).toBe(5 * 1024 * 1024);
+  });
+
+  it("413 khi tệp THẬT vượt hạn mức mỗi tệp dù client khai nhỏ — và xoá object mồ côi", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(500 * 1024 * 1024); // 500 MB > 10 MB
+
+    const res = await POST(req(body), params);
+    const json = await res.json();
+
+    expect(res.status).toBe(413);
+    expect(json.field).toBe("file");
+    expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
+    expect(deleteAttachmentObject).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
+  });
+
+  it("object chưa có trên R2 (size null) ⇒ vẫn là attachmentUploadIncomplete", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(null);
+
+    const res = await POST(req(body), params);
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe("errors.field.attachmentUploadIncomplete");
+    expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
+  });
+
+  it("admin bỏ qua hạn mức nhưng VẪN ghi kích cỡ thật", async () => {
+    asMock(requirePermission).mockResolvedValue({ user: { id: "ad", role: "admin" } });
+    asMock(attachmentObjectSize).mockResolvedValue(500 * 1024 * 1024);
+    asMock(prisma.lessonAttachment.create).mockResolvedValue(ROW);
+
+    const res = await POST(req(body), params);
+
+    expect(res.status).toBe(200);
+    expect(asMock(prisma.lessonAttachment.create).mock.calls[0][0].data.sizeBytes).toBe(
+      500 * 1024 * 1024,
+    );
+  });
+
+  it("hạn mức mỗi tệp OK nhưng vượt QUOTA TỔNG ⇒ 4xx và xoá object mồ côi", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(2 * 1024 * 1024); // 2 MB, dưới cap 10 MB/tệp
+    asMock(assertStorageWithin).mockRejectedValue(
+      Object.assign(new Error("Storage limit reached"), { status: 403, code: "FEATURE_LOCKED" }),
+    );
+
+    const res = await POST(req(body), params);
+
+    expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
+    expect(deleteAttachmentObject).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
   });
 });

@@ -5,10 +5,10 @@ import { getCurrentUser, requirePermission } from "@/lib/auth";
 import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
-import { usedBytesForOwner } from "@/lib/media-storage";
+import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
-import { attachmentObjectExists } from "@/utils/attachment-content";
+import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -176,15 +176,41 @@ export async function POST(req: NextRequest, { params }: Params) {
         throw new DomainError("errors.validation", 400, "file");
       }
     }
-    if (!(await attachmentObjectExists(body.key))) {
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+    });
+    if (!course) return jsonError(404, "Course not found");
+
+    // ── Kích cỡ: chân lý là R2, KHÔNG phải body (H3, audit 2026-08-05) ──
+    // presign chỉ ký Key + ContentType nên presigned PUT không ràng buộc
+    // content-length; `sizeBytes` client gửi trước đây được ghi thẳng vào DB, tức
+    // một request khai 1 KB cho tệp 500 MB vừa vượt hạn mức gói, vừa làm lệch
+    // `usedBytesForOwner` (cột này chính là cột quota).
+    const realSize = await attachmentObjectSize(body.key);
+    if (realSize == null) {
       throw new DomainError("errors.field.attachmentUploadIncomplete", 400, "file");
     }
 
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { ownerId: true },
-    });
-    if (!course) return jsonError(404, "Course not found");
+    // Kiểm lại CẢ HAI hạn mức trên số thật. Admin bỏ qua, giống route upload-url.
+    if (user!.role !== "admin") {
+      const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+      const capMb = await getLimitForTier(ownerTier, "lesson_attachment_max_mb");
+      if (realSize > capMb * 1024 * 1024) {
+        await discardOrphanObject(body.key);
+        throw new DomainError("errors.field.attachmentTooLarge", 413, "file");
+      }
+      try {
+        await assertStorageWithin({
+          ownerId: course.ownerId!,
+          ownerTier,
+          addBytes: realSize,
+        });
+      } catch (err) {
+        await discardOrphanObject(body.key);
+        throw err;
+      }
+    }
 
     const row = await prisma.lessonAttachment.create({
       data: {
@@ -194,7 +220,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         fileName: body.fileName,
         r2Key: body.key,
         mime: body.mime,
-        sizeBytes: body.sizeBytes,
+        sizeBytes: realSize,
         // Quota theo CHỦ KHOÁ, không theo người bấm upload (co-teacher).
         ownerId: course.ownerId,
         uploadedById: user!.id,
@@ -204,5 +230,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     return jsonOk({ attachment: toAttachmentDto(row) });
   } catch (error) {
     return handleApiError(error, "POST /api/courses/[id]/attachments");
+  }
+}
+
+/**
+ * Xoá bits của một upload bị từ chối. Best-effort: không xoá được thì chỉ log —
+ * đã từ chối rồi, không có row nào ăn quota, nên đừng để lỗi dọn rác biến thành
+ * lỗi trả về cho giáo viên.
+ */
+async function discardOrphanObject(key: string): Promise<void> {
+  try {
+    await deleteAttachmentObject(key);
+  } catch (err) {
+    console.error("[attachments] không xoá được object bị từ chối", key, err);
   }
 }
