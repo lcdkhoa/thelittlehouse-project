@@ -283,6 +283,19 @@ export const FEATURE_REGISTRY = {
     unit: "MB",
     category: FeatureCategory.Authoring,
   },
+  // Dung lượng tối đa (MB) của MỘT tệp đính kèm bài học/khoá học (D-329).
+  // free 10 / premium 50 / ultra 200. Resolve trên tier của course OWNER (một
+  // co-teacher tier thấp hơn vẫn upload được theo hạn mức của chủ khoá).
+  // CỐ Ý KHÔNG có boolean gate: đính kèm tài liệu là tính năng Moodle-parity —
+  // chặn hẳn ở free làm sản phẩm trông tệ hơn Moodle ở đúng điểm khách so sánh.
+  // Tổng dung lượng vẫn bị chặn bởi storage_max_mb.
+  lesson_attachment_max_mb: {
+    key: "lesson_attachment_max_mb",
+    type: "number",
+    default: 10,
+    unit: "MB",
+    category: FeatureCategory.Authoring,
+  },
   // Max size (MB) of a single video a teacher may upload to Bunny Stream for a
   // VIDEO lesson (D-193). free 0 (= no upload; YouTube/Vimeo embeds stay free).
   // Resolved on the course-OWNER tier. Direct-link/embed video is never gated.

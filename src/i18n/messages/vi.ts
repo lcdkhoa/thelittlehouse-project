@@ -3155,6 +3155,7 @@ export const vi = {
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
       audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
+      lesson_attachment_max_mb: "Dung lượng tối đa mỗi tệp đính kèm",
       video_upload_max_mb: "Dung lượng tối đa mỗi file video tải lên",
       video_upload_max_resolution: "Độ phân giải tối đa khi tải video lên",
       storage_max_mb: "Tổng dung lượng lưu trữ media",

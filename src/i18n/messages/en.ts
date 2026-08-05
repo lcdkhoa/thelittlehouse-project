@@ -3154,6 +3154,7 @@ export const en: Messages = {
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
       audio_upload_max_mb: "Max size per uploaded audio file",
+      lesson_attachment_max_mb: "Max size per attached file",
       video_upload_max_mb: "Max size per uploaded video file",
       video_upload_max_resolution: "Max upload resolution",
       storage_max_mb: "Total media storage",

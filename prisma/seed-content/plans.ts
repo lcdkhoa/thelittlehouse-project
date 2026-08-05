@@ -346,6 +346,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "lesson_attachment_max_mb",
+    name: "Dung lượng tối đa mỗi tệp đính kèm",
+    category: "Soạn thảo",
+    icon: "AttachFileOutlined",
+    order: 31,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "MB",
+  },
 ] as const;
 
 /**
@@ -375,6 +385,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     video_upload_max_resolution: { enabled: false },
     storage_max_mb: { enabled: true, value: "500" },
     bandwidth_gb_per_month: { enabled: true, value: "5" },
+    lesson_attachment_max_mb: { enabled: true, value: "10" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -414,6 +425,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     video_upload_max_resolution: { enabled: true, value: "1080p" },
     storage_max_mb: { enabled: true, value: "10000" },
     bandwidth_gb_per_month: { enabled: true, value: "60" },
+    lesson_attachment_max_mb: { enabled: true, value: "50" },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -450,6 +462,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     video_upload_max_resolution: { enabled: true, value: "1440p" },
     storage_max_mb: { enabled: true, value: "60000" },
     bandwidth_gb_per_month: { enabled: true, value: "300" },
+    lesson_attachment_max_mb: { enabled: true, value: "200" },
   },
 };
 
