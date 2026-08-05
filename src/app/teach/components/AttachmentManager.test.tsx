@@ -175,3 +175,137 @@ describe("AttachmentManager", () => {
     ).toBeInTheDocument();
   });
 });
+
+const LESSON_ROW = { ...ROW, id: "a2", name: "Slide bài 1", lessonId: "l1" };
+
+describe("panel tệp nâng cấp (D-331)", () => {
+  it("bài học: có 2 thẻ phạm vi", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({
+        success: true,
+        data: { attachments: [LESSON_ROW] },
+      }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId="l1" />);
+    // ModernTabs renders a MUI ToggleButtonGroup — accessible role is "button",
+    // not "tab" (no `role="tab"` in that shared component).
+    expect(await screen.findByRole("button", { name: /Tệp của bài này/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tệp của khoá học/ })).toBeInTheDocument();
+  });
+
+  it("cấp khoá: KHÔNG có thẻ phạm vi (đang ở chính phạm vi đó rồi)", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await screen.findByText("Syllabus");
+    expect(screen.queryByRole("group", { name: "Tệp của bài học" })).not.toBeInTheDocument();
+  });
+
+  it("thẻ Tệp của khoá học chỉ đọc — không có nút xoá", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({
+        success: true,
+        data: { attachments: [LESSON_ROW] },
+      }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId="l1" />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tệp của khoá học/ }));
+    await screen.findByText(/hiện ở mọi bài/i);
+    expect(screen.queryByRole("button", { name: "Xoá" })).not.toBeInTheDocument();
+  });
+
+  it("hiện nhãn loại tệp và dung lượng", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    expect(await screen.findByText("PDF")).toBeInTheDocument();
+    expect(screen.getByText(/2 KB/)).toBeInTheDocument();
+  });
+
+  it("có đường tải về trỏ qua route download, KHÔNG trỏ thẳng R2", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    const link = await screen.findByRole("link", { name: /Tải về/ });
+    expect(link).toHaveAttribute("href", "/api/attachments/a1/download");
+  });
+
+  it("đổi tên tại chỗ rồi lưu qua PATCH", async () => {
+    const patch = vi.fn(() => ({
+      success: true,
+      data: { attachment: { id: "a1", name: "Đề cương", lessonId: null, sortOrder: 0 } },
+    }));
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+      "PATCH /api/attachments/a1": patch,
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Đổi tên/ }));
+    const input = screen.getByRole("textbox", { name: /Đổi tên/ });
+    await userEvent.clear(input);
+    await userEvent.type(input, "Đề cương");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect(await screen.findByText("Đề cương")).toBeInTheDocument();
+  });
+
+  it("huỷ đổi tên thì giữ tên cũ và không gọi API", async () => {
+    const patch = vi.fn();
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+      "PATCH /api/attachments/a1": patch,
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Đổi tên/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(patch).not.toHaveBeenCalled();
+    expect(screen.getByText("Syllabus")).toBeInTheDocument();
+  });
+
+  it("tên rỗng không lưu được", async () => {
+    const patch = vi.fn();
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+      "PATCH /api/attachments/a1": patch,
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Đổi tên/ }));
+    await userEvent.clear(screen.getByRole("textbox", { name: /Đổi tên/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("xoá hỏi ngay tại dòng, KHÔNG dùng window.confirm", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm");
+    // `remove()` không đọc body của response DELETE (giống hành vi D-329 gốc),
+    // nên `mockFetch`'s lazy `json()` không phải cách quan sát được gọi hay
+    // chưa — khẳng định hành vi NGƯỜI DÙNG THẤY (dòng biến mất) thay vì chi
+    // tiết triển khai (mock có bị gọi hay không).
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+      "DELETE /api/attachments/a1": () => ({ success: true, data: { deleted: true } }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá" }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText("Xoá tệp này?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    await waitFor(() => expect(screen.queryByText("Syllabus")).not.toBeInTheDocument());
+  });
+
+  it("bấm Giữ lại thì không xoá", async () => {
+    const del = vi.fn();
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [ROW] } }),
+      "DELETE /api/attachments/a1": del,
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Giữ lại" }));
+    expect(del).not.toHaveBeenCalled();
+    expect(screen.getByText("Syllabus")).toBeInTheDocument();
+  });
+});
