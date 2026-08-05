@@ -268,7 +268,7 @@ describe("POST — kích cỡ lấy từ R2, không tin client (H3)", () => {
       Object.assign(new Error("Storage limit reached"), { status: 403, code: "FEATURE_LOCKED" }),
     );
 
-    const res = await POST(req(body), params);
+    await POST(req(body), params);
 
     expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
     expect(deleteAttachmentObject).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
