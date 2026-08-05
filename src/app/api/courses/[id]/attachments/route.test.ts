@@ -16,7 +16,7 @@ vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     course: { findUnique: vi.fn() },
-    lesson: { findUnique: vi.fn() },
+    lesson: { findUnique: vi.fn(), findMany: vi.fn() },
     lessonAttachment: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
   },
 }));
@@ -100,6 +100,63 @@ describe("GET /api/courses/[id]/attachments", () => {
     asMock(getCourseViewAccess).mockResolvedValue(null);
     const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
     expect(res.status).toBe(404);
+  });
+
+  it("học sinh KHÔNG thấy tệp của bài trong module đang KHOÁ (M4)", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { ...ROW, id: "a1", lessonId: null },
+      { ...ROW, id: "a2", lessonId: "l-locked" },
+    ]);
+    asMock(prisma.lesson.findMany).mockResolvedValue([
+      {
+        id: "l-locked",
+        module: {
+          passwordHash: "hash",
+          availableFrom: null,
+          availableUntil: null,
+          unlocks: [],
+        },
+      },
+    ]);
+    const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+    const json = await res.json();
+    const ids = json.data.attachments.map((a: { id: string }) => a.id);
+    expect(ids).toEqual(["a1"]);
+  });
+
+  it("module đã mở khoá (đã unlock) thì học sinh vẫn thấy tệp của bài đó (M4)", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { ...ROW, id: "a2", lessonId: "l-unlocked" },
+    ]);
+    asMock(prisma.lesson.findMany).mockResolvedValue([
+      {
+        id: "l-unlocked",
+        module: {
+          passwordHash: "hash",
+          availableFrom: null,
+          availableUntil: null,
+          unlocks: [{ id: "u1" }],
+        },
+      },
+    ]);
+    const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+    const json = await res.json();
+    expect(json.data.attachments.map((a: { id: string }) => a.id)).toEqual(["a2"]);
+  });
+
+  it("chủ khoá/admin/co-teacher (isOwnerOrAdmin) thấy MỌI tệp, không lọc theo khoá — và không truy vấn lock", async () => {
+    asMock(getCourseViewAccess).mockResolvedValue({
+      isOwnerOrAdmin: true,
+      canViewContent: true,
+      ownerId: "owner-1",
+    });
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { ...ROW, id: "a2", lessonId: "l-locked" },
+    ]);
+    const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+    const json = await res.json();
+    expect(json.data.attachments.map((a: { id: string }) => a.id)).toEqual(["a2"]);
+    expect(prisma.lesson.findMany).not.toHaveBeenCalled();
   });
 });
 

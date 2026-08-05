@@ -6,6 +6,7 @@ import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
+import { computeModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
 import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
@@ -101,6 +102,49 @@ export async function GET(req: NextRequest, { params }: Params) {
       select: DTO_SELECT,
     });
 
+    // Player (get-course-player.ts:289) che rỗng attachments của bài trong module
+    // đang khoá; route này (dùng cho cả Trung tâm tệp của giáo viên) trước đây
+    // KHÔNG lọc, nên gọi trực tiếp lộ tên/dung lượng/id của tệp thuộc module
+    // chưa tới hạn mở (M4, audit 2026-08-05). Tệp cấp khoá (lessonId null)
+    // không thuộc module nào nên không bị lọc — khớp quy tắc của player.
+    let visibleRows = rows;
+    if (!access.isOwnerOrAdmin) {
+      const lessonIds = [...new Set(rows.map((r) => r.lessonId).filter((v): v is string => !!v))];
+      if (lessonIds.length > 0) {
+        const lessons = await prisma.lesson.findMany({
+          where: { id: { in: lessonIds } },
+          select: {
+            id: true,
+            module: {
+              select: {
+                passwordHash: true,
+                availableFrom: true,
+                availableUntil: true,
+                unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+              },
+            },
+          },
+        });
+        const lockedLessonIds = new Set(
+          lessons
+            .filter(
+              (l) =>
+                computeModuleLock({
+                  passwordHash: l.module.passwordHash,
+                  availableFrom: l.module.availableFrom,
+                  availableUntil: l.module.availableUntil,
+                  isUnlocked: l.module.unlocks.length > 0,
+                  isOwnerOrAdmin: false,
+                }).locked,
+            )
+            .map((l) => l.id),
+        );
+        if (lockedLessonIds.size > 0) {
+          visibleRows = rows.filter((r) => !r.lessonId || !lockedLessonIds.has(r.lessonId));
+        }
+      }
+    }
+
     // Dung lượng chỉ tính khi Trung tâm tệp hỏi (?withStorage=1). Panel trong
     // trình soạn bài gọi route này liên tục, không nên bắt nó trả giá cho hai
     // truy vấn tổng hợp mà nó không hiển thị.
@@ -136,7 +180,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     }
 
     return jsonOk({
-      attachments: rows.map(toAttachmentDto),
+      attachments: visibleRows.map(toAttachmentDto),
       ...(storage === undefined ? {} : { storage }),
     });
   } catch (error) {
