@@ -1,0 +1,109 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("@/lib/auth", () => ({
+  requirePermission: vi.fn(),
+  AuthError: class AuthError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  },
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    lessonAttachment: { findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
+    lesson: { findUnique: vi.fn() },
+  },
+}));
+vi.mock("@/utils/attachment-content", () => ({
+  deleteAttachmentObject: vi.fn(async () => undefined),
+}));
+
+import { POST } from "./route";
+import { requirePermission } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { deleteAttachmentObject } from "@/utils/attachment-content";
+
+const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
+const req = (body: unknown) =>
+  new Request("http://x/api/attachments/bulk", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as never;
+
+const ROWS = [
+  { id: "a1", courseId: "c1", r2Key: "courses/c1/attachments/1.pdf" },
+  { id: "a2", courseId: "c1", r2Key: "courses/c1/attachments/2.pdf" },
+];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  asMock(requirePermission).mockResolvedValue({ user: { id: "owner-1", role: "teacher" } });
+  asMock(prisma.lessonAttachment.findMany).mockResolvedValue(ROWS);
+  asMock(prisma.lessonAttachment.deleteMany).mockResolvedValue({ count: 2 });
+  asMock(prisma.lessonAttachment.updateMany).mockResolvedValue({ count: 2 });
+});
+
+describe("POST /api/attachments/bulk", () => {
+  it("xoá nhiều tệp: gỡ bits trên R2 rồi xoá row", async () => {
+    const res = await POST(req({ ids: ["a1", "a2"], action: "delete" }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.affected).toBe(2);
+    expect(deleteAttachmentObject).toHaveBeenCalledTimes(2);
+  });
+
+  it("R2 hỏng vẫn xoá row — không để lại tệp ma không xoá được", async () => {
+    asMock(deleteAttachmentObject).mockRejectedValue(new Error("R2 down"));
+    const res = await POST(req({ ids: ["a1", "a2"], action: "delete" }));
+    expect(res.status).toBe(200);
+    expect(prisma.lessonAttachment.deleteMany).toHaveBeenCalled();
+  });
+
+  it("đổi phạm vi lên cấp khoá", async () => {
+    const res = await POST(req({ ids: ["a1", "a2"], action: "move", lessonId: null }));
+    expect(res.status).toBe(200);
+    expect(asMock(prisma.lessonAttachment.updateMany).mock.calls[0][0].data).toEqual({
+      lessonId: null,
+    });
+  });
+
+  it("TỪ CHỐI khi các tệp không thuộc cùng một khoá", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { id: "a1", courseId: "c1", r2Key: "k1" },
+      { id: "a2", courseId: "c2", r2Key: "k2" },
+    ]);
+    const res = await POST(req({ ids: ["a1", "a2"], action: "delete" }));
+    expect(res.status).toBe(400);
+    expect(prisma.lessonAttachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("TỪ CHỐI chuyển sang bài của khoá khác", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([ROWS[0]]);
+    asMock(prisma.lesson.findUnique).mockResolvedValue({ module: { courseId: "c2" } });
+    const res = await POST(req({ ids: ["a1"], action: "move", lessonId: "l9" }));
+    expect(res.status).toBe(400);
+    expect(prisma.lessonAttachment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("kiểm quyền trên khoá của các tệp, không tin courseId client gửi", async () => {
+    await POST(req({ ids: ["a1", "a2"], action: "delete" }));
+    expect(asMock(requirePermission).mock.calls[0][3]).toEqual({ courseId: "c1" });
+  });
+
+  it("id không tồn tại thì 404, không âm thầm xoá phần còn lại", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([ROWS[0]]);
+    const res = await POST(req({ ids: ["a1", "khong-co"], action: "delete" }));
+    expect(res.status).toBe(404);
+    expect(prisma.lessonAttachment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("danh sách rỗng bị từ chối", async () => {
+    expect((await POST(req({ ids: [], action: "delete" }))).status).toBe(400);
+  });
+
+  it("chặn danh sách quá dài để một request không khoá bảng", async () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `a${i}`);
+    expect((await POST(req({ ids, action: "delete" }))).status).toBe(400);
+  });
+});
