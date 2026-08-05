@@ -72,6 +72,7 @@ function mockCurrentState(modules: unknown[] = []) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  prismaMock.course.findUniqueOrThrow.mockResolvedValue({ ownerId: "owner-1" });
 });
 
 describe("previewCourseBackupRestore", () => {
@@ -397,6 +398,75 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
 
     expect(consoleErrorSpy).toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
+  });
+
+  it("khôi phục tệp đính kèm của bài học và của khoá học (D-329)", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: null, assignment: null }],
+      },
+    ]);
+
+    const backupWithAttachments = backup([
+      mod({
+        lessons: [
+          lesson({
+            attachments: [
+              {
+                id: "a1",
+                name: "Syllabus",
+                fileName: "syllabus.pdf",
+                r2Key: "courses/c1/attachments/abc.pdf",
+                mime: "application/pdf",
+                sizeBytes: 1024,
+                sortOrder: 0,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+    (backupWithAttachments as Record<string, unknown>).courseAttachments = [
+      {
+        id: "a2",
+        name: "Nội quy",
+        fileName: "nq.pdf",
+        r2Key: "courses/c1/attachments/def.pdf",
+        mime: "application/pdf",
+        sizeBytes: 2048,
+        sortOrder: 0,
+      },
+    ];
+
+    await restoreCourseBackup("c1", backupWithAttachments);
+
+    expect(prismaMock.lessonAttachment.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({ id: "a1", lessonId: "l1", courseId: "c1", ownerId: "owner-1" }),
+        expect.objectContaining({ id: "a2", lessonId: null, courseId: "c1", ownerId: "owner-1" }),
+      ]),
+    });
+  });
+
+  it("xoá tệp cũ của khoá trước khi tạo lại — tránh vi phạm unique r2Key", async () => {
+    mockCurrentState([]);
+
+    await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.lessonAttachment.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ courseId: "c1" }) }),
+    );
+  });
+
+  it("không gọi createMany khi backup không có tệp đính kèm nào", async () => {
+    mockCurrentState([]);
+
+    await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.lessonAttachment.createMany).not.toHaveBeenCalled();
   });
 
   it("runs all DB writes inside a single $transaction call", async () => {

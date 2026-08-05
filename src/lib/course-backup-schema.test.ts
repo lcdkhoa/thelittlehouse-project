@@ -232,6 +232,42 @@ describe("courseBackupSchema — quiz + questions + options", () => {
   });
 });
 
+describe("courseBackupSchema — tệp đính kèm (D-329)", () => {
+  const validAttachment = {
+    id: "a1",
+    name: "Syllabus",
+    fileName: "syllabus.pdf",
+    r2Key: "courses/c1/attachments/abc.pdf",
+    mime: "application/pdf",
+    sizeBytes: 1024,
+    sortOrder: 0,
+  };
+
+  it("chấp nhận tệp đính kèm ở cấp bài học", () => {
+    const b = clone(validBackup);
+    (b.modules[0].lessons[0] as Record<string, unknown>).attachments = [clone(validAttachment)];
+    expect(ok(b)).toBe(true);
+  });
+
+  it("chấp nhận tệp cấp khoá học ở gốc file", () => {
+    const b = clone(validBackup) as Record<string, unknown> & typeof validBackup;
+    b.courseAttachments = [clone(validAttachment)];
+    expect(ok(b)).toBe(true);
+  });
+
+  it("file backup cũ (không có khoá attachments/courseAttachments) vẫn parse được", () => {
+    expect(ok(clone(validBackup))).toBe(true);
+  });
+
+  it("từ chối khoá lạ trên attachment (strict)", () => {
+    const b = clone(validBackup);
+    (b.modules[0].lessons[0] as Record<string, unknown>).attachments = [
+      { ...clone(validAttachment), nope: true },
+    ];
+    expect(ok(b)).toBe(false);
+  });
+});
+
 describe("courseBackupSchema — assignment", () => {
   it("accepts a lesson carrying a valid assignment", () => {
     const b = clone(validBackup);

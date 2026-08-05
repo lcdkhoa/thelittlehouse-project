@@ -135,6 +135,63 @@ describe("buildCourseBackup", () => {
     expect(reading).toHaveProperty("content", null);
   });
 
+  it("xuất tệp đính kèm của bài học và tệp cấp khoá học (D-329)", async () => {
+    const lessonAttachment = {
+      id: "a1",
+      name: "Syllabus",
+      fileName: "syllabus.pdf",
+      r2Key: "courses/c1/attachments/abc.pdf",
+      mime: "application/pdf",
+      sizeBytes: 1024,
+      sortOrder: 0,
+    };
+    const courseAttachment = {
+      id: "a2",
+      name: "Nội quy",
+      fileName: "nq.pdf",
+      r2Key: "courses/c1/attachments/def.pdf",
+      mime: "application/pdf",
+      sizeBytes: 2048,
+      sortOrder: 0,
+    };
+    prismaMock.course.findUniqueOrThrow.mockResolvedValue(
+      baseCourse({
+        modules: [
+          {
+            id: "m1",
+            title: "Module 1",
+            summary: null,
+            sortOrder: 0,
+            passwordHash: null,
+            availableFrom: null,
+            availableUntil: null,
+            sections: [],
+            lessons: [
+              {
+                id: "l-reading",
+                type: "READING",
+                title: "Reading",
+                quiz: null,
+                assignment: null,
+                attachments: [lessonAttachment],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    mockedReadContent.mockResolvedValue(null);
+    prismaMock.lessonAttachment.findMany.mockResolvedValue([courseAttachment]);
+
+    const backup = await buildCourseBackup("c1");
+
+    expect(backup.modules[0].lessons[0].attachments).toEqual([lessonAttachment]);
+    expect(backup.courseAttachments).toEqual([courseAttachment]);
+    expect(prismaMock.lessonAttachment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { courseId: "c1", lessonId: null } }),
+    );
+  });
+
   it("propagates a not-found course as a rejection (findUniqueOrThrow)", async () => {
     prismaMock.course.findUniqueOrThrow.mockRejectedValue(new Error("Course not found"));
 

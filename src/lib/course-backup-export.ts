@@ -100,10 +100,37 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
                   questions: true,
                 },
               },
+              attachments: {
+                orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+                select: {
+                  id: true,
+                  name: true,
+                  fileName: true,
+                  r2Key: true,
+                  mime: true,
+                  sizeBytes: true,
+                  sortOrder: true,
+                },
+              },
             },
           },
         },
       },
+    },
+  });
+
+  // Tệp cấp KHOÁ HỌC (D-329) — lessonId null, không nằm trong cây modules ở trên.
+  const courseAttachments = await prisma.lessonAttachment.findMany({
+    where: { courseId, lessonId: null },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      fileName: true,
+      r2Key: true,
+      mime: true,
+      sizeBytes: true,
+      sortOrder: true,
     },
   });
 
@@ -133,5 +160,6 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
     courseTitle: course.title,
     exportedAt: new Date().toISOString(),
     modules,
+    courseAttachments,
   } as CourseBackup;
 }

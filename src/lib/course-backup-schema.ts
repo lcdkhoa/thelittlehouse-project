@@ -76,6 +76,26 @@ const backupQuizSchema = z
 // Reuse the live assignment shape (no business-rule drift) + an id.
 const backupAssignmentSchema = assignmentSchema.extend({ id }).strict();
 
+/**
+ * Tệp đính kèm trong file backup (D-329).
+ *
+ * LƯU Ý QUAN TRỌNG: chỉ lưu `r2Key`, KHÔNG lưu bits. Restore trỏ lại đúng object
+ * R2 cũ — giống cách videoUrl/audioUrl vẫn làm. Nghĩa là file backup KHÔNG phải
+ * bản lưu trữ độc lập: xoá object trên R2 thì bản restore cũng mất tệp. Đổi lại
+ * backup vẫn nhẹ (JSON) thay vì phình thành archive vài trăm MB.
+ */
+const backupAttachmentSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1),
+    fileName: z.string().trim().min(1),
+    r2Key: z.string().trim().min(1),
+    mime: z.string().trim().min(1),
+    sizeBytes: z.number().int().nonnegative(),
+    sortOrder: z.number().int(),
+  })
+  .strict();
+
 const backupLessonSchema = z
   .object({
     id,
@@ -94,6 +114,8 @@ const backupLessonSchema = z
     content: z.unknown().optional(),
     quiz: backupQuizSchema.nullable().optional(),
     assignment: backupAssignmentSchema.nullable().optional(),
+    // `.optional()`: file backup tạo trước D-329 không có khoá này.
+    attachments: z.array(backupAttachmentSchema).max(50).optional(),
   })
   .strict();
 
@@ -128,6 +150,8 @@ export const courseBackupSchema = z
     courseTitle: z.string(),
     exportedAt: z.string(),
     modules: z.array(backupModuleSchema).max(MAX_MODULES),
+    // Tệp cấp khoá học (lessonId = null). Optional vì backup cũ không có.
+    courseAttachments: z.array(backupAttachmentSchema).max(50).optional(),
   })
   .strict();
 

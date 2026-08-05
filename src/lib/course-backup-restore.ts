@@ -108,6 +108,12 @@ export async function restoreCourseBackup(
 ): Promise<CourseBackupDiff> {
   const state = await fetchRestoreState(courseId);
   const diff = diffCourseBackup(state.currentTree, backup);
+  // Quota của tệp đính kèm phục hồi luôn tính cho CHỦ KHOÁ hiện tại, không phải
+  // ai đó đã upload lúc backup được tạo (D-329).
+  const { ownerId } = await prisma.course.findUniqueOrThrow({
+    where: { id: courseId },
+    select: { ownerId: true },
+  });
 
   // R2 writes BEFORE the DB transaction: idempotent (same key), so a failure
   // here aborts before any Postgres row is touched (fail-fast, no partial DB
@@ -135,6 +141,12 @@ export async function restoreCourseBackup(
           where: { id: { in: diff.lessons.removed.map((l) => l.id) } },
         });
       }
+
+      // Tệp đính kèm: xoá hết của khoá rồi tạo lại từ file. Xoá trước là BẮT
+      // BUỘC — `r2Key` là unique, nên tạo lại một row cùng key khi row cũ còn
+      // sống sẽ P2002. Chỉ xoá ROW, KHÔNG xoá object R2: file backup trỏ lại
+      // đúng object đó, xoá bits là tự phá bản restore của chính mình.
+      await tx.lessonAttachment.deleteMany({ where: { courseId } });
 
       for (const mod of backup.modules) {
         const moduleData = {
@@ -267,6 +279,28 @@ export async function restoreCourseBackup(
             await tx.assignment.deleteMany({ where: { lessonId: lesson.id } });
           }
         }
+      }
+
+      // Tạo lại SAU khi module/lesson đã tồn tại (FK courseId/lessonId).
+      const attachmentRows = [
+        ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null as string | null })),
+        ...backup.modules.flatMap((m) =>
+          m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
+        ),
+      ].map((a) => ({
+        id: a.id,
+        courseId,
+        lessonId: a.lessonId,
+        name: a.name,
+        fileName: a.fileName,
+        r2Key: a.r2Key,
+        mime: a.mime,
+        sizeBytes: a.sizeBytes,
+        sortOrder: a.sortOrder,
+        ownerId,
+      }));
+      if (attachmentRows.length > 0) {
+        await tx.lessonAttachment.createMany({ data: attachmentRows });
       }
     },
     { timeout: 30_000 },
