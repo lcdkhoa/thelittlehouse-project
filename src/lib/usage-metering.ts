@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getSeatStatus } from "@/lib/class-seats";
 import { getLimitForTier } from "@/lib/entitlements";
+import { usedBytesForOwner } from "@/lib/media-storage";
 import { FEATURES } from "@/configs/features";
 import { effectiveTier } from "@/lib/subscription-core";
 import {
@@ -79,16 +80,23 @@ export async function getUsageSummary(
   });
   const tier = effectiveTier(owner?.tier, owner?.tierExpiresAt, now);
 
-  const [seats, bandwidthBytes, storageAgg, bandwidthLimitGb, storageLimitMb] = await Promise.all([
-    getSeatStatus(ownerId, now),
-    getMonthlyBandwidthBytes(ownerId, now),
-    prisma.mediaAsset.aggregate({ where: { ownerId }, _sum: { sizeBytes: true } }),
-    getLimitForTier(tier, FEATURES.BANDWIDTH_GB_PER_MONTH),
-    getLimitForTier(tier, FEATURES.STORAGE_MAX_MB),
-  ]);
+  const [seats, bandwidthBytes, storageBytes, bandwidthLimitGb, storageLimitMb] = await Promise.all(
+    [
+      getSeatStatus(ownerId, now),
+      getMonthlyBandwidthBytes(ownerId, now),
+      // Dùng usedBytesForOwner (KHÔNG tự aggregate mediaAsset) để con số hiển thị
+      // luôn khớp với cổng chặn upload — assertStorageWithin cũng gọi đúng hàm này.
+      // Trước D-331 chỗ này chỉ cộng mediaAsset, nên từ khi có tệp đính kèm (D-329)
+      // trang Mức sử dụng báo thiếu và giáo viên bị chặn upload ở một con số khác
+      // với con số họ nhìn thấy.
+      usedBytesForOwner(ownerId),
+      getLimitForTier(tier, FEATURES.BANDWIDTH_GB_PER_MONTH),
+      getLimitForTier(tier, FEATURES.STORAGE_MAX_MB),
+    ],
+  );
 
   const usedGb = bytesToGb(bandwidthBytes);
-  const usedMb = (storageAgg._sum.sizeBytes ?? 0) / (1024 * 1024);
+  const usedMb = storageBytes / (1024 * 1024);
 
   return {
     seats: {

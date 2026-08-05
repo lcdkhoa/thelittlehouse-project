@@ -47,6 +47,8 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   seatStatus();
+  // Default: no attachments. Individual tests override to assert the D-331 fix.
+  prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
 });
 
 describe("getMonthlyBandwidthBytes", () => {
@@ -160,6 +162,26 @@ describe("getUsageSummary", () => {
 
     expect(summary.seats).toEqual({ used: 0, limit: 15, pct: 0 });
     expect(mockedGetLimitForTier.mock.calls.every(([tier]) => tier === "free")).toBe(true);
+  });
+
+  // D-331: getUsageSummary tính riêng mediaAsset.aggregate, bỏ sót lessonAttachment
+  // (D-329) — trang Mức sử dụng báo thiếu trong khi assertStorageWithin (qua
+  // usedBytesForOwner) đã cộng cả hai. Con số hiển thị phải khớp con số chặn upload.
+  it("dung lượng hiển thị phải khớp cổng chặn upload — cộng cả tệp đính kèm", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.ownerUsage.findUnique.mockResolvedValue(null);
+    // 50 MB media + 50 MB attachment = 100 MB, không phải 50.
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({
+      _sum: { sizeBytes: 50 * 1024 * 1024 },
+    });
+    prismaMock.lessonAttachment.aggregate.mockResolvedValue({
+      _sum: { sizeBytes: 50 * 1024 * 1024 },
+    });
+    limits({ bandwidth_gb_per_month: 5, storage_max_mb: 500 });
+
+    const summary = await getUsageSummary("owner-1", NOW);
+
+    expect(summary.storageMb.used).toBe(100);
   });
 });
 
