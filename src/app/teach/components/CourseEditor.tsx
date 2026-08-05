@@ -55,9 +55,6 @@ import {
   PublishIcon,
   CheckCircleIcon,
   GearIcon,
-  ChatIcon,
-  MedalIcon,
-  EyeIcon,
   RestoreIcon,
   ChartBarIcon,
   ExternalLinkIcon,
@@ -78,7 +75,7 @@ import {
   GlobeIcon,
   CheckIcon,
   ImageIcon,
-  FileIcon,
+  PaperclipIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -91,6 +88,7 @@ import ShareCourseDialog from "./ShareCourseDialog";
 import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import AttachmentManager from "./AttachmentManager";
+import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
@@ -396,6 +394,26 @@ export default function CourseEditor({
   const [backupOpen, setBackupOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
 
+  // Số liệu cho bảng "Quản lí khoá" (D-330). Tải một lần, KHÔNG chặn render:
+  // thanh vẽ ngay, dòng trạng thái điền sau. Hỏng thì để null — bảng vẫn bấm
+  // được, chỉ thiếu mấy con số tham khảo.
+  const [ops, setOps] = useState<CourseOpsSummary | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/courses/${course.id}/ops-summary`);
+        const json = await res.json();
+        if (alive && res.ok && json.success) setOps(json.data as CourseOpsSummary);
+      } catch {
+        // Im lặng có chủ đích: đây là số liệu trang trí cho một cái menu.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [course.id]);
+
   // ── Series picker (D-147, owner-only) ──
   const [seriesOptions, setSeriesOptions] = useState<
     { id: string; title: string; _count?: { courses: number } }[] | null
@@ -660,7 +678,13 @@ export default function CourseEditor({
             )}
           </Stack>
         </Box>
-        {/* Soft action bar: structural entry points · divider · external links. */}
+        {/* ── Thanh quản lí khoá (D-330) ──
+            Trước đây là 8 nút ngang hàng ngăn nhau bằng Divider, tự xuống dòng ở
+            ~1230px. Nay còn 5: hai việc chạm khi SOẠN bài ở trái, hai lối rời
+            khỏi trình soạn ở phải, bốn việc chỉ làm lúc DỰNG khoá gom vào bảng
+            CourseActionMenu (ở đó mỗi ô nói luôn trạng thái).
+            Tệp KHÔNG bọc `isOwner ?` — route ghi tệp cấp khoá đã cho co-teacher
+            ACCEPTED ghi, nên UI phải khớp quyền server. */}
         <Paper
           variant="outlined"
           sx={{
@@ -699,69 +723,50 @@ export default function CourseEditor({
               </Box>
             ) : null}
           </ModernButton>
-          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+
           <ModernButton
             buttonVariant="ghost"
             size="small"
-            startIcon={<ChatIcon size={18} />}
-            onClick={() => setClassroomOpen(true)}
-          >
-            {t("teach.classroom.title")}
-          </ModernButton>
-          {isOwner ? (
-            <>
-              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<MedalIcon size={18} />}
-                onClick={() => setCertOpen(true)}
-              >
-                {t("certs.sectionTitle")}
-              </ModernButton>
-            </>
-          ) : null}
-          {isOwner ? (
-            <>
-              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<EyeIcon size={18} />}
-                onClick={() => setProctorOpen(true)}
-              >
-                {t("proctor.title")}
-              </ModernButton>
-            </>
-          ) : null}
-          {isOwner ? (
-            <>
-              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<RestoreIcon size={18} />}
-                onClick={() => setBackupOpen(true)}
-              >
-                {t("teach.backup.sectionTitle")}
-              </ModernButton>
-            </>
-          ) : null}
-          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-          {/* ── Tệp của khoá học (D-329) ──
-              CỐ Ý KHÔNG bọc `isOwner ?`: khác với Sao lưu/Chứng chỉ (owner-only
-              thật sự cả UI lẫn server), route ghi tệp cấp khoá đã cho co-teacher
-              ACCEPTED ghi qua `requirePermission` (không `requireOwner`) — quyết
-              định owner 2026-08-05 là để UI khớp với quyền server thay vì ẩn đi. */}
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<FileIcon size={18} />}
+            startIcon={<PaperclipIcon size={18} />}
             onClick={() => setFilesOpen(true)}
           >
-            {t("teach.attachments.courseTitle")}
+            {t("teach.courseMenu.filesCount")}
+            {ops && ops.attachments > 0 ? (
+              <Box
+                component="span"
+                sx={{
+                  ml: 0.75,
+                  px: 0.5,
+                  minWidth: 16,
+                  display: "inline-block",
+                  textAlign: "center",
+                  borderRadius: `${tokens.radius.pill}px`,
+                  bgcolor: "action.selected",
+                  color: "text.secondary",
+                  fontSize: 10,
+                  lineHeight: "16px",
+                }}
+              >
+                {ops.attachments}
+              </Box>
+            ) : null}
           </ModernButton>
+
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+
+          <CourseActionMenu
+            isOwner={isOwner}
+            summary={ops}
+            onOpenClassroom={() => setClassroomOpen(true)}
+            onOpenCert={() => setCertOpen(true)}
+            onOpenProctor={() => setProctorOpen(true)}
+            onOpenBackup={() => setBackupOpen(true)}
+          />
+
+          {/* Đẩy hai lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
+              wrap thì phần tử này co về 0 và hai nút xuống dòng bình thường. */}
+          <Box sx={{ flex: 1, minWidth: 8 }} />
+
           <ModernButton
             component={Link}
             href={`/teach/classroom/${course.id}/gradebook`}
@@ -771,7 +776,6 @@ export default function CourseEditor({
           >
             {t("teach.gradebook.link")}
           </ModernButton>
-          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
             component={Link}
             href={`/courses/${course.slug}/learn?preview=1`}

@@ -100,7 +100,8 @@ describe("CourseEditor action bar (Batch B)", () => {
   it("renders the structural + external action entry points", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Announcements & co-teachers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
   });
@@ -286,5 +287,65 @@ describe("CourseEditor lesson deletion", () => {
       ),
     );
     vi.unstubAllGlobals();
+  });
+});
+
+describe("course management menu (D-330)", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            coTeachers: 2,
+            announcements: 3,
+            certEnabled: true,
+            certIssued: 8,
+            proctorEnabled: false,
+            attachments: 14,
+          },
+        }),
+      })),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("collapses cert/proctor/backup into the Manage course menu, not flat buttons", () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Completion certificate/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Quiz proctoring/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Backup & Restore/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the 4 everyday entry points outside the menu", () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
+  });
+
+  it("opens the backup dialog from inside the menu", async () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    await userEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    await userEvent.click(await screen.findByText("Backup & Restore"));
+    expect(await screen.findByRole("heading", { name: /Backup/ })).toBeInTheDocument();
+  });
+
+  it("stays usable when the ops-summary fetch fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({ success: false }) })),
+    );
+    renderEditor(courseFixture({ ownerId: null }));
+    await userEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
   });
 });
