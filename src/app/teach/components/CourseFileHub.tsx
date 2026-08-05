@@ -100,10 +100,12 @@ export default function CourseFileHub({
       if (res.ok && json.success && Array.isArray(json.data?.attachments)) {
         setFiles(json.data.attachments);
         setStorage((json.data.storage ?? null) as Storage);
+        return json.data.attachments as Attachment[];
       }
     } catch {
       // Danh sách hỏng không nên làm trắng cả ngăn kéo.
     }
+    return null;
   }, [courseId]);
 
   useEffect(() => {
@@ -148,8 +150,16 @@ export default function CourseFileHub({
       const json = await res.json();
       if (!res.ok || !json.success) {
         // GIỮ nguyên lựa chọn: người dùng vừa mất công chọn, bắt chọn lại sau
-        // một lỗi mạng là hình phạt vô cớ.
+        // một lỗi mạng là hình phạt vô cớ. Nhưng nếu lỗi là do một id đã bị
+        // xoá ở tab khác, nạp lại danh sách và bỏ id không còn tồn tại khỏi
+        // `selected` — không thì bấm lại sẽ dùng đúng bộ id cũ (gồm id hỏng)
+        // và lỗi mãi, không có cách tự thoát (L10, audit 2026-08-05).
         snackbar.error(t("teach.attachments.bulkFailed"));
+        const fresh = await load();
+        if (fresh) {
+          const freshIds = new Set(fresh.map((f) => f.id));
+          setSelected((prev) => new Set([...prev].filter((id) => freshIds.has(id))));
+        }
         return;
       }
       setSelected(new Set());

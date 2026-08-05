@@ -191,6 +191,37 @@ describe("CourseFileHub", () => {
     expect(within(dialog).getByText("Slide bài mở đầu")).toBeInTheDocument();
   });
 
+  it("bulk lỗi vì id đã bị xoá ở tab khác ⇒ nạp lại và bỏ id hỏng khỏi lựa chọn (L10)", async () => {
+    let getCount = 0;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ success: false, error: "Attachment not found" }),
+        } as never;
+      }
+      getCount++;
+      // Lần nạp lại (sau khi bulk lỗi) trả danh sách KHÔNG còn "a1" — mô phỏng
+      // nó đã bị xoá ở tab khác trong lúc đang chọn ở tab này.
+      const attachments = getCount === 1 ? FILES : FILES.filter((f) => f.id !== "a1");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: { attachments, storage: null } }),
+      } as never;
+    }) as never;
+
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá 1 tệp" }));
+
+    await waitFor(() => expect(getCount).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByText(/tệp đang chọn/)).not.toBeInTheDocument());
+  });
+
   it("bulk hỏng thì báo lỗi và GIỮ nguyên lựa chọn để thử lại", async () => {
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST")
