@@ -235,6 +235,24 @@ describe("CourseFileHub", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Xoá 1 tệp" }));
     expect(await screen.findByText("1 tệp đang chọn")).toBeInTheDocument();
   });
+
+  it("tệp của bài trong CÂY có nút tải về (L16)", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await screen.findByText("Bài mở đầu");
+    expect(await screen.findByRole("link", { name: /Tải về/ })).toHaveAttribute(
+      "href",
+      "/api/attachments/a2/download",
+    );
+  });
+
+  it("tệp trong LƯỚI có nút tải về, bấm không làm đổi lựa chọn (L16)", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    const link = await screen.findByRole("link", { name: /Tải về Đề cương/ });
+    expect(link).toHaveAttribute("href", "/api/attachments/a1/download");
+  });
 });
 
 describe("CourseFileHub — upload tệp cấp khoá (H1)", () => {

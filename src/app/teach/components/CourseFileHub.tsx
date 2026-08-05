@@ -1,11 +1,11 @@
 "use client";
 
-import { Box, IconButton, Popover, Stack, Typography } from "@mui/material";
+import { Box, IconButton, Link as MuiLink, Popover, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
-import { ChevronIcon, TrashIcon, XIcon } from "@/components/icons";
+import { ChevronIcon, DownloadIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
@@ -411,52 +411,73 @@ export default function CourseFileHub({
           {visible.map((f) => {
             const isSel = selected.has(f.id);
             return (
-              <Stack
-                key={f.id}
-                component="button"
-                type="button"
-                aria-pressed={isSel}
-                onClick={() => toggle(f.id)}
-                sx={{
-                  p: 1.5,
-                  gap: 0.75,
-                  alignItems: "flex-start",
-                  textAlign: "left",
-                  border: "1.5px solid",
-                  borderColor: isSel ? "primary.main" : "divider",
-                  borderRadius: `${tokens.radius.md}px`,
-                  bgcolor: "background.paper",
-                  cursor: "pointer",
-                  font: "inherit",
-                  color: "text.primary",
-                }}
-              >
-                <TypeChip mime={f.mime} fileName={f.fileName} />
-                <Typography variant="body2" sx={{ fontWeight: 600, width: "100%" }} noWrap>
-                  {f.name}
-                </Typography>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  {formatSize(f.sizeBytes, t)}
-                </Typography>
-                <Typography
-                  variant="caption"
+              <Box key={f.id} sx={{ position: "relative" }}>
+                <Stack
+                  component="button"
+                  type="button"
+                  aria-pressed={isSel}
+                  onClick={() => toggle(f.id)}
                   sx={{
-                    px: 0.75,
-                    borderRadius: `${tokens.radius.xs}px`,
-                    bgcolor: "action.hover",
-                    color: f.lessonId ? "text.secondary" : "primary.main",
-                    fontWeight: 700,
-                    maxWidth: "100%",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
+                    p: 1.5,
+                    gap: 0.75,
+                    alignItems: "flex-start",
+                    textAlign: "left",
+                    border: "1.5px solid",
+                    borderColor: isSel ? "primary.main" : "divider",
+                    borderRadius: `${tokens.radius.md}px`,
+                    bgcolor: "background.paper",
+                    cursor: "pointer",
+                    font: "inherit",
+                    color: "text.primary",
+                    width: "100%",
                   }}
                 >
-                  {f.lessonId
-                    ? (lessonTitle.get(f.lessonId) ?? f.lessonId)
-                    : t("teach.attachments.moveToCourse")}
-                </Typography>
-              </Stack>
+                  <TypeChip mime={f.mime} fileName={f.fileName} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, width: "100%" }} noWrap>
+                    {f.name}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {formatSize(f.sizeBytes, t)}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      px: 0.75,
+                      borderRadius: `${tokens.radius.xs}px`,
+                      bgcolor: "action.hover",
+                      color: f.lessonId ? "text.secondary" : "primary.main",
+                      fontWeight: 700,
+                      maxWidth: "100%",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {f.lessonId
+                      ? (lessonTitle.get(f.lessonId) ?? f.lessonId)
+                      : t("teach.attachments.moveToCourse")}
+                  </Typography>
+                </Stack>
+                {/* Anh em, KHÔNG lồng trong <button> ở trên — bấm không kích
+                    hoạt chọn/bỏ chọn (L16, audit 2026-08-05). */}
+                <IconButton
+                  size="small"
+                  component={MuiLink}
+                  href={`/api/attachments/${f.id}/download`}
+                  aria-label={`${t("teach.attachments.download")} ${f.name}`}
+                  sx={{
+                    position: "absolute",
+                    top: 6,
+                    right: 6,
+                    bgcolor: "background.paper",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    "&:hover": { bgcolor: "action.hover" },
+                  }}
+                >
+                  <DownloadIcon size={13} />
+                </IconButton>
+              </Box>
             );
           })}
         </Box>
@@ -614,6 +635,16 @@ function FileChip({ file, t }: { file: Attachment; t: Translator }) {
       <Typography variant="caption" sx={{ color: "text.disabled" }}>
         {formatSize(file.sizeBytes, t)}
       </Typography>
+      {/* L16 (audit 2026-08-05): trước đây phải mở bài rồi vào thẻ readonly
+          mới tải được tệp của bài — thêm thẳng vào đây. */}
+      <IconButton
+        size="small"
+        component={MuiLink}
+        href={`/api/attachments/${file.id}/download`}
+        aria-label={`${t("teach.attachments.download")} ${file.name}`}
+      >
+        <DownloadIcon size={13} />
+      </IconButton>
     </Stack>
   );
 }
