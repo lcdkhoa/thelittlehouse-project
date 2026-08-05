@@ -3,6 +3,7 @@
 import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { DownloadIcon, FileIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import type { Translator } from "@/i18n";
 import { tokens } from "@/styles/color";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 
@@ -97,7 +98,7 @@ function Row({ file }: { file: PlayerAttachment }) {
 }
 
 /** KB dưới 1 MB, còn lại MB — làm tròn 0/1 chữ số cho gọn trong rail hẹp. */
-function formatSize(bytes: number, t: (k: string, v?: Record<string, unknown>) => string): string {
+function formatSize(bytes: number, t: Translator): string {
   const mb = bytes / (1024 * 1024);
   if (mb < 1)
     return t("courses.attachments.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) });
