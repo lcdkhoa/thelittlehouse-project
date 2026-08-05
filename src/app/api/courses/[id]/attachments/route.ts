@@ -1,0 +1,167 @@
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { getCurrentUser, requirePermission } from "@/lib/auth";
+import { isAllowedAttachment } from "@/lib/attachment-mime";
+import { getCourseViewAccess } from "@/lib/course-access";
+import { prisma } from "@/lib/prisma";
+import { attachmentObjectExists } from "@/utils/attachment-content";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+/** Hình dạng gửi ra client. KHÔNG có r2Key — handle nội bộ, không lộ. */
+const DTO_SELECT = {
+  id: true,
+  name: true,
+  fileName: true,
+  mime: true,
+  sizeBytes: true,
+  lessonId: true,
+  sortOrder: true,
+  createdAt: true,
+} as const;
+
+type AttachmentRow = {
+  id: string;
+  name: string;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+  lessonId: string | null;
+  sortOrder: number;
+  createdAt: Date;
+};
+
+/**
+ * Map tường minh sang DTO thay vì chỉ tin `select` ở query. `select` chặn r2Key
+ * lộ ra khi chạy thật (Prisma áp select ở tầng DB), nhưng nếu ai đó lỡ đổi
+ * `DTO_SELECT` hoặc join thêm cột, phép map này là lớp chặn thứ hai không phụ
+ * thuộc vào việc query có đúng hay không.
+ */
+function toAttachmentDto(row: AttachmentRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    fileName: row.fileName,
+    mime: row.mime,
+    sizeBytes: row.sizeBytes,
+    lessonId: row.lessonId,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt,
+  };
+}
+
+const registerSchema = z.object({
+  key: z.string().trim().min(1).max(600),
+  fileName: z.string().trim().min(1).max(300),
+  name: z.string().trim().min(1).max(300),
+  mime: z.string().trim().min(1),
+  sizeBytes: z.number().int().positive(),
+  lessonId: z.string().min(1).nullable().optional(),
+});
+
+// ─── GET /api/courses/[id]/attachments ───────────────────────────────────────
+// Danh sách tệp của khoá. `?lessonId=<id>` giới hạn về đúng bài đó; không truyền
+// thì trả CẢ tệp cấp khoá lẫn tệp mọi bài (dùng cho màn quản lý của giáo viên).
+//
+// CỐ Ý dùng canViewContent (không phải canView): tệp đính kèm là NỘI DUNG bài
+// học, nên với khoá PRIVATE chỉ được mời là chưa đủ — phải đã ghi danh (§1.4).
+// Route này KHÔNG xét module lock: nó phục vụ màn quản lý và tab Tệp, còn việc
+// che tệp của module đang khoá do get-course-player làm, và mọi lượt tải thật
+// đều đi qua route download vốn tự kiểm lock.
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const { id: courseId } = await params;
+    const user = await getCurrentUser();
+    const access = await getCourseViewAccess(courseId, user);
+    if (!access) return jsonError(404, "Course not found");
+    if (!access.canViewContent) return jsonError(403, "You do not have access to this course");
+
+    const url = new URL(req.url);
+    // getAll().at(-1): `searchParams.get()` lấy giá trị ĐẦU còn nơi khác trong
+    // repo lấy giá trị CUỐI — chốt về "cuối" cho nhất quán.
+    const lessonId = url.searchParams.getAll("lessonId").at(-1);
+
+    const rows = await prisma.lessonAttachment.findMany({
+      where: {
+        courseId,
+        ...(lessonId === undefined
+          ? {}
+          : lessonId === "course"
+            ? { lessonId: null }
+            : { lessonId }),
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: DTO_SELECT,
+    });
+    return jsonOk({ attachments: rows.map(toAttachmentDto) });
+  } catch (error) {
+    return handleApiError(error, "GET /api/courses/[id]/attachments");
+  }
+}
+
+// ─── POST /api/courses/[id]/attachments ──────────────────────────────────────
+// Ghi nhận một tệp SAU KHI client đã PUT xong lên R2. Hai lớp chống giả mạo:
+//   1. `key` phải nằm trong prefix `courses/<courseId>/attachments/` — chặn một
+//      giáo viên trỏ row của khoá mình sang object của khoá khác.
+//   2. object phải TỒN TẠI thật trên R2 — chặn việc đăng ký một row (ăn quota,
+//      hiện trong danh sách) cho tệp chưa bao giờ được upload.
+//
+// Lỗi tầng field ném DomainError(code, status, "file") — jsonError(status, msg,
+// {field}) sẽ lồng field dưới `details`, không lộ ở cấp gốc mà classifyApiError
+// (src/lib/api-error.ts) cần để tô đỏ đúng ô (xem route upload-url).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id: courseId } = await params;
+    const { user } = await requirePermission(req, "create", "lesson", { courseId });
+    const body = registerSchema.parse(await req.json());
+
+    const prefix = `courses/${courseId}/attachments/`;
+    if (!body.key.startsWith(prefix) || body.key.includes("..")) {
+      throw new DomainError("errors.validation", 400, "file");
+    }
+    if (!isAllowedAttachment(body.mime, body.fileName)) {
+      throw new DomainError("errors.field.attachmentTypeNotAllowed", 400, "file");
+    }
+    if (body.lessonId) {
+      const lesson = await prisma.lesson.findUnique({
+        where: { id: body.lessonId },
+        select: { module: { select: { courseId: true } } },
+      });
+      if (lesson?.module.courseId !== courseId) {
+        throw new DomainError("errors.validation", 400, "file");
+      }
+    }
+    if (!(await attachmentObjectExists(body.key))) {
+      throw new DomainError("errors.field.attachmentUploadIncomplete", 400, "file");
+    }
+
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { ownerId: true },
+    });
+    if (!course) return jsonError(404, "Course not found");
+
+    const row = await prisma.lessonAttachment.create({
+      data: {
+        courseId,
+        lessonId: body.lessonId ?? null,
+        name: body.name,
+        fileName: body.fileName,
+        r2Key: body.key,
+        mime: body.mime,
+        sizeBytes: body.sizeBytes,
+        // Quota theo CHỦ KHOÁ, không theo người bấm upload (co-teacher).
+        ownerId: course.ownerId,
+        uploadedById: user!.id,
+      },
+      select: DTO_SELECT,
+    });
+    return jsonOk({ attachment: toAttachmentDto(row) });
+  } catch (error) {
+    return handleApiError(error, "POST /api/courses/[id]/attachments");
+  }
+}
