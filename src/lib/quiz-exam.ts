@@ -29,6 +29,37 @@ export function isExamQuiz(q: ExamOptions): boolean {
   );
 }
 
+/**
+ * Ân hạn cho một lượt nộp bài thi tới sau hạn (H2, audit 2026-08-05).
+ *
+ * Đồng hồ đếm ngược sống ở CLIENT (`QuizTimerContext`) và nó tự nộp khi về 0, nên
+ * một lượt nộp TRUNG THỰC luôn tới sau hạn vài giây: lệch đồng hồ máy học sinh +
+ * độ trễ mạng + thời gian gói tin đi. Không có ân hạn thì chính người dùng thật
+ * bị phạt, còn kẻ can thiệp client thì vẫn chỉ cần lùi 1 giây.
+ */
+export const EXAM_SUBMIT_GRACE_SECONDS = 120;
+
+/**
+ * Lượt làm bài đã quá hạn CHƯA (tính từ `startedAt` do SERVER ghi lúc /start).
+ *
+ * Trả false một cách có chủ ý ở ba trường hợp, vì không có căn cứ để phạt:
+ *   - quiz không đặt giới hạn (`null` hoặc `0` — cùng nghĩa "không giới hạn",
+ *     đúng như `isExamQuiz` đang hiểu);
+ *   - attempt không có `startedAt` (dữ liệu cũ) — không có mốc để so;
+ *   - `now` trước `startedAt` (đồng hồ server/DB lệch) — elapsed âm.
+ */
+export function isAttemptOverdue(
+  startedAt: Date | null,
+  timeLimitSeconds: number | null,
+  now: Date,
+): boolean {
+  if (!startedAt) return false;
+  if (timeLimitSeconds == null || timeLimitSeconds <= 0) return false;
+  const elapsedSec = (now.getTime() - startedAt.getTime()) / 1000;
+  if (elapsedSec < 0) return false;
+  return elapsedSec > timeLimitSeconds + EXAM_SUBMIT_GRACE_SECONDS;
+}
+
 /** Fisher–Yates shuffle (server-side draw; the result is persisted, so reproducible). */
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { drawServed, ExamOptions, isExamQuiz, parseServed } from "./quiz-exam";
+import {
+  drawServed,
+  EXAM_SUBMIT_GRACE_SECONDS,
+  ExamOptions,
+  isAttemptOverdue,
+  isExamQuiz,
+  parseServed,
+} from "./quiz-exam";
 
 const opts = (over: Partial<ExamOptions> = {}): ExamOptions => ({
   timeLimitSeconds: null,
@@ -79,5 +86,36 @@ describe("parseServed", () => {
       { questionId: "q1", optionIds: ["a", "b"] },
       { questionId: "q2", optionIds: [] },
     ]);
+  });
+});
+
+describe("isAttemptOverdue (H2)", () => {
+  const t0 = new Date("2026-08-05T10:00:00Z");
+  const at = (sec: number) => new Date(t0.getTime() + sec * 1000);
+
+  it("chưa hết giờ ⇒ false", () => {
+    expect(isAttemptOverdue(t0, 600, at(599))).toBe(false);
+  });
+
+  it("vừa hết giờ, còn trong grace ⇒ false (client auto-submit luôn tới muộn vài giây)", () => {
+    expect(isAttemptOverdue(t0, 600, at(600))).toBe(false);
+    expect(isAttemptOverdue(t0, 600, at(600 + EXAM_SUBMIT_GRACE_SECONDS))).toBe(false);
+  });
+
+  it("quá grace một giây ⇒ true", () => {
+    expect(isAttemptOverdue(t0, 600, at(600 + EXAM_SUBMIT_GRACE_SECONDS + 1))).toBe(true);
+  });
+
+  it("quiz không giới hạn thời gian (null hoặc 0) ⇒ không bao giờ quá hạn", () => {
+    expect(isAttemptOverdue(t0, null, at(99_999))).toBe(false);
+    expect(isAttemptOverdue(t0, 0, at(99_999))).toBe(false);
+  });
+
+  it("không có startedAt (attempt legacy) ⇒ không quá hạn, vì không có mốc để so", () => {
+    expect(isAttemptOverdue(null, 600, at(99_999))).toBe(false);
+  });
+
+  it("đồng hồ lệch âm (now trước startedAt) ⇒ không quá hạn", () => {
+    expect(isAttemptOverdue(t0, 600, at(-5_000))).toBe(false);
   });
 });
