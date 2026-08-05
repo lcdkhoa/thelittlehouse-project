@@ -10,11 +10,19 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const patchSchema = z.object({ name: z.string().trim().min(1).max(300) });
+// Cả ba trường đều tuỳ chọn, nhưng phải có ÍT NHẤT một — xem kiểm tra dưới.
+// `lessonId: null` là giá trị có nghĩa (chuyển lên cấp khoá), nên không được
+// dùng `?? undefined` ở đâu trong đường xử lý này.
+const patchSchema = z.object({
+  name: z.string().trim().min(1).max(300).optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+  lessonId: z.string().min(1).nullable().optional(),
+});
 
 // ─── PATCH /api/attachments/[id] ─────────────────────────────────────────────
-// Đổi tên HIỂN THỊ. `fileName` (tên lúc tải về) và `r2Key` không đổi được: đổi
-// fileName sẽ làm tên tải về lệch khỏi tệp thật, còn r2Key là handle nội bộ.
+// Đổi tên HIỂN THỊ, thứ tự sắp xếp, hoặc phạm vi (bài ↔ khoá).
+// `fileName` (tên lúc tải về) và `r2Key` KHÔNG đổi được: đổi fileName sẽ làm tên
+// tải về lệch khỏi tệp thật, còn r2Key là handle nội bộ.
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -25,11 +33,36 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!row) return jsonError(404, "Attachment not found");
     await requirePermission(req, "update", "lesson", { courseId: row.courseId });
 
-    const { name } = patchSchema.parse(await req.json());
+    const body = patchSchema.parse(await req.json());
+
+    // Phân biệt "không gửi" với "gửi null": lessonId === null là chuyển lên cấp
+    // khoá, còn vắng mặt là không đụng tới phạm vi.
+    const data: { name?: string; sortOrder?: number; lessonId?: string | null } = {};
+    if (body.name !== undefined) data.name = body.name;
+    if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
+    if (body.lessonId !== undefined) data.lessonId = body.lessonId;
+
+    if (Object.keys(data).length === 0) {
+      return jsonError(400, "errors.validation", { field: "name" });
+    }
+
+    // Bài đích phải thuộc ĐÚNG khoá của tệp. Thiếu chốt này thì một giáo viên có
+    // quyền trên khoá A đẩy được tệp sang bài của khoá B — POST register đã chặn
+    // y hệt, PATCH là đường thứ hai đặt lessonId nên phải chặn lại.
+    if (typeof data.lessonId === "string") {
+      const lesson = await prisma.lesson.findUnique({
+        where: { id: data.lessonId },
+        select: { module: { select: { courseId: true } } },
+      });
+      if (lesson?.module.courseId !== row.courseId) {
+        return jsonError(400, "errors.validation", { field: "lessonId" });
+      }
+    }
+
     const attachment = await prisma.lessonAttachment.update({
       where: { id },
-      data: { name },
-      select: { id: true, name: true },
+      data,
+      select: { id: true, name: true, lessonId: true, sortOrder: true },
     });
     return jsonOk({ attachment });
   } catch (error) {

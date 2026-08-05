@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     lessonAttachment: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    lesson: { findUnique: vi.fn() },
   },
 }));
 vi.mock("@/utils/attachment-content", () => ({
@@ -69,6 +70,93 @@ describe("PATCH /api/attachments/[id]", () => {
   it("từ chối tên rỗng ở tầng field", async () => {
     const res = await PATCH(req({ name: "   " }), params);
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PATCH đổi phạm vi (D-331)", () => {
+  const req = (b: unknown) =>
+    new Request("http://x/api/attachments/a1", {
+      method: "PATCH",
+      body: JSON.stringify(b),
+    }) as never;
+
+  it("chuyển tệp lên cấp khoá bằng lessonId: null", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    asMock(prisma.lessonAttachment.update).mockResolvedValue({
+      id: "a1",
+      name: "X",
+      lessonId: null,
+      sortOrder: 0,
+    });
+    const res = await PATCH(req({ lessonId: null }), params);
+    expect(res.status).toBe(200);
+    expect(asMock(prisma.lessonAttachment.update).mock.calls[0][0].data).toEqual({
+      lessonId: null,
+    });
+  });
+
+  it("TỪ CHỐI chuyển sang bài của khoá khác", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    asMock(prisma.lesson.findUnique).mockResolvedValue({ module: { courseId: "KHOA-KHAC" } });
+    const res = await PATCH(req({ lessonId: "l9" }), params);
+    expect(res.status).toBe(400);
+    expect(prisma.lessonAttachment.update).not.toHaveBeenCalled();
+  });
+
+  it("TỪ CHỐI khi bài đích không tồn tại", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    asMock(prisma.lesson.findUnique).mockResolvedValue(null);
+    expect((await PATCH(req({ lessonId: "khong-co" }), params)).status).toBe(400);
+  });
+
+  it("nhận sortOrder để sắp lại thứ tự", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    asMock(prisma.lessonAttachment.update).mockResolvedValue({
+      id: "a1",
+      name: "X",
+      lessonId: null,
+      sortOrder: 3,
+    });
+    const res = await PATCH(req({ sortOrder: 3 }), params);
+    expect(res.status).toBe(200);
+    expect(asMock(prisma.lessonAttachment.update).mock.calls[0][0].data).toEqual({ sortOrder: 3 });
+  });
+
+  it("body rỗng không ghi gì và báo 400 — tránh update rỗng vô nghĩa", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    expect((await PATCH(req({}), params)).status).toBe(400);
+    expect(prisma.lessonAttachment.update).not.toHaveBeenCalled();
+  });
+
+  it("đổi tên vẫn chạy như cũ (không hồi quy)", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+    });
+    asMock(prisma.lessonAttachment.update).mockResolvedValue({
+      id: "a1",
+      name: "Tên mới",
+      lessonId: null,
+      sortOrder: 0,
+    });
+    const res = await PATCH(req({ name: "Tên mới" }), params);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.attachment.name).toBe("Tên mới");
   });
 });
 
