@@ -98,6 +98,8 @@ export const vi = {
       attachmentTooLarge: "Tệp này vượt quá dung lượng cho phép của gói bạn đang dùng.",
       attachmentTypeNotAllowed: "Định dạng tệp này không được phép tải lên.",
       attachmentUploadIncomplete: "Tệp chưa tải lên xong. Hãy thử lại.",
+      attachmentNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
+      attachmentFileNameRequired: "Tên tệp không hợp lệ (tối đa 300 ký tự).",
     },
     /**
      * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở

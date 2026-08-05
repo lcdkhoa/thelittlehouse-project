@@ -98,6 +98,8 @@ export const en: Messages = {
       attachmentTooLarge: "This file is larger than your plan allows.",
       attachmentTypeNotAllowed: "This file type is not allowed.",
       attachmentUploadIncomplete: "The upload did not finish. Please try again.",
+      attachmentNameRequired: "Enter a name for this file (300 characters or fewer).",
+      attachmentFileNameRequired: "That file name is not valid (300 characters or fewer).",
     },
     /**
      * `DomainError` codes (server sends the CODE, client resolves — D-323).

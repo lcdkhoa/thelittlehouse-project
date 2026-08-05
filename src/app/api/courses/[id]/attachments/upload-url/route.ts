@@ -15,7 +15,11 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 const bodySchema = z.object({
-  fileName: z.string().trim().min(1).max(300),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, "errors.field.attachmentFileNameRequired")
+    .max(300, "errors.field.attachmentFileNameRequired"),
   contentType: z.string().trim().min(1),
   size: z.number().int().positive(),
   /** null/absent = tệp cấp khoá học. */

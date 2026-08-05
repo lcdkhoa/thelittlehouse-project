@@ -222,6 +222,20 @@ describe("POST /api/courses/[id]/attachments", () => {
     expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
   });
 
+  it("tên tệp > 300 ký tự trả key i18n, không câu tiếng Anh của zod (L12)", async () => {
+    const res = await POST(req({ ...body, name: "a".repeat(301) }), params);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.fields?.name).toBe("errors.field.attachmentNameRequired");
+  });
+
+  it("fileName rỗng trả key i18n (L12)", async () => {
+    const res = await POST(req({ ...body, fileName: "" }), params);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.fields?.fileName).toBe("errors.field.attachmentFileNameRequired");
+  });
+
   it("từ chối key không nằm trong prefix của khoá này", async () => {
     const res = await POST(req({ ...body, key: "courses/OTHER/attachments/x.pdf" }), params);
     expect(res.status).toBe(400);

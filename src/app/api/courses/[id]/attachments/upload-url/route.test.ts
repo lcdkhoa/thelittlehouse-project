@@ -87,6 +87,13 @@ describe("POST /api/courses/[id]/attachments/upload-url", () => {
     expect(res.status).toBe(400);
   });
 
+  it("fileName > 300 ký tự trả key i18n (L12)", async () => {
+    const res = await POST(req({ ...ok, fileName: `${"a".repeat(297)}.pdf` }), params);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.fields?.fileName).toBe("errors.field.attachmentFileNameRequired");
+  });
+
   it("admin bỏ qua hạn mức tệp và quota", async () => {
     asMock(requirePermission).mockResolvedValue({
       user: { id: "a1", role: "admin", tier: "free" },

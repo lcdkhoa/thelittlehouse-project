@@ -71,6 +71,13 @@ describe("PATCH /api/attachments/[id]", () => {
     const res = await PATCH(req({ name: "   " }), params);
     expect(res.status).toBe(400);
   });
+
+  it("tên > 300 ký tự trả key i18n, không câu tiếng Anh của zod (L12)", async () => {
+    const res = await PATCH(req({ name: "a".repeat(301) }), params);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.fields?.name).toBe("errors.field.attachmentNameRequired");
+  });
 });
 
 describe("PATCH đổi phạm vi (D-331)", () => {

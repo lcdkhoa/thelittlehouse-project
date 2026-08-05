@@ -60,8 +60,16 @@ function toAttachmentDto(row: AttachmentRow) {
 
 const registerSchema = z.object({
   key: z.string().trim().min(1).max(600),
-  fileName: z.string().trim().min(1).max(300),
-  name: z.string().trim().min(1).max(300),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, "errors.field.attachmentFileNameRequired")
+    .max(300, "errors.field.attachmentFileNameRequired"),
+  name: z
+    .string()
+    .trim()
+    .min(1, "errors.field.attachmentNameRequired")
+    .max(300, "errors.field.attachmentNameRequired"),
   mime: z.string().trim().min(1),
   sizeBytes: z.number().int().positive(),
   lessonId: z.string().min(1).nullable().optional(),

@@ -14,7 +14,12 @@ type Params = { params: Promise<{ id: string }> };
 // `lessonId: null` là giá trị có nghĩa (chuyển lên cấp khoá), nên không được
 // dùng `?? undefined` ở đâu trong đường xử lý này.
 const patchSchema = z.object({
-  name: z.string().trim().min(1).max(300).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "errors.field.attachmentNameRequired")
+    .max(300, "errors.field.attachmentNameRequired")
+    .optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
   lessonId: z.string().min(1).nullable().optional(),
 });
