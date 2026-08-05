@@ -134,9 +134,8 @@ export default function CourseFileHub({
       return next;
     });
 
-  const selectedTotal = files
-    .filter((f) => selected.has(f.id))
-    .reduce((n, f) => n + f.sizeBytes, 0);
+  const selectedFiles = files.filter((f) => selected.has(f.id));
+  const selectedTotal = selectedFiles.reduce((n, f) => n + f.sizeBytes, 0);
 
   const runBulk = async (action: "delete" | "move", lessonId?: string | null) => {
     setBusy(true);
@@ -545,6 +544,16 @@ export default function CourseFileHub({
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
           {t("teach.attachments.deleteManyBody")}
         </Typography>
+        {/* M6 (audit 2026-08-05): liệt kê tên từ `files`, KHÔNG phải `visible` —
+            tìm kiếm chỉ ẩn khỏi lưới, không bỏ khỏi lựa chọn, nên hộp xoá phải
+            nói rõ ĐANG xoá gì kể cả phần đang bị lọc ẩn. */}
+        <Stack sx={{ gap: 0.5, mt: 1, maxHeight: 160, overflowY: "auto" }}>
+          {selectedFiles.map((f) => (
+            <Typography key={f.id} variant="caption" sx={{ fontWeight: 600 }} noWrap>
+              {f.name}
+            </Typography>
+          ))}
+        </Stack>
         <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
           {t("teach.attachments.deleteManyTotal", { size: formatSize(selectedTotal, t) })}
         </Typography>

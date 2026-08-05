@@ -174,6 +174,23 @@ describe("CourseFileHub", () => {
     await waitFor(() => expect(bulk).toHaveBeenCalled());
   });
 
+  it("hộp xoá liệt kê ĐÚNG tên tệp đã chọn, kể cả tệp đang bị tìm kiếm ẩn đi (M6)", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Slide bài mở đầu/ }));
+
+    await userEvent.type(screen.getByRole("textbox", { name: /Tìm theo tên/ }), "Đề cương");
+    await waitFor(() => expect(screen.queryByText("Slide bài mở đầu")).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Đề cương")).toBeInTheDocument();
+    // Vẫn liệt kê được — dù đang bị tìm kiếm ẩn khỏi lưới ở phía sau.
+    expect(within(dialog).getByText("Slide bài mở đầu")).toBeInTheDocument();
+  });
+
   it("bulk hỏng thì báo lỗi và GIỮ nguyên lựa chọn để thử lại", async () => {
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST")
