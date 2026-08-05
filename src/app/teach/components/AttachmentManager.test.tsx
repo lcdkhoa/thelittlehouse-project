@@ -52,6 +52,14 @@ describe("AttachmentManager", () => {
     expect(await screen.findByText("Chưa có tệp nào.")).toBeInTheDocument();
   });
 
+  it("không crash khi response thiếu attachments (mock lỏng ở nơi khác trả data:{})", async () => {
+    mockFetch({
+      "GET /api/courses/c1/attachments": () => ({ success: true, data: {} }),
+    });
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    expect(await screen.findByText("Chưa có tệp nào.")).toBeInTheDocument();
+  });
+
   it("hiện hạn mức MB theo tier của CHỦ KHOÁ trong dòng gợi ý", async () => {
     mockFetch({
       "GET /api/courses/c1/attachments": () => ({ success: true, data: { attachments: [] } }),

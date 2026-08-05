@@ -69,7 +69,11 @@ export default function AttachmentManager({
         `/api/courses/${courseId}/attachments?lessonId=${encodeURIComponent(scope)}`,
       );
       const json = await res.json();
-      if (res.ok && json.success) setFiles(json.data.attachments);
+      // Đề phòng response không đúng khuôn (mock lỏng lẻo ở nơi gọi khác, hay
+      // API đổi hình dạng) — không tin thẳng `json.data.attachments` là mảng.
+      if (res.ok && json.success && Array.isArray(json.data?.attachments)) {
+        setFiles(json.data.attachments);
+      }
     } catch {
       // Danh sách không tải được không nên chặn cả trình soạn bài; dropzone vẫn dùng được.
     } finally {

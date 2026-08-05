@@ -76,6 +76,7 @@ import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
+import AttachmentManager from "./AttachmentManager";
 import QuizEditor from "./QuizEditor";
 
 // Lesson types whose duration can be auto-derived (reading time, video/audio
@@ -1736,6 +1737,15 @@ export default function LessonEditor({
           />
         </Stack>
       ) : /* v8 ignore stop */ null}
+
+      {/* ── Tệp đính kèm (D-329) ──
+          Hiện cho MỌI loại bài theo quyết định owner 2026-08-05: giáo viên toàn
+          quyền trong khoá của mình và tự chịu trách nhiệm gắn tệp nào vào bài
+          nào; nền tảng chỉ dựng khung. Kể cả bài QUIZ — một bảng công thức đính
+          kèm là hợp lệ, và ta không đoán thay giáo viên. */}
+      <Box sx={{ mb: 3 }}>
+        <AttachmentManager courseId={lesson.courseId} lessonId={lesson.id} />
+      </Box>
 
       <Zoom in={showScrollTop}>
         <Tooltip title={t("common.scrollToTop")} placement="left">

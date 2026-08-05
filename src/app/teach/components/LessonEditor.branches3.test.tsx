@@ -28,7 +28,11 @@ vi.mock("./QuizEditor", () => {
   function QuizEditorStub({
     onStats,
   }: {
-    onStats?: (s: { questions: number; passingScore: number; byType: Record<string, number> }) => void;
+    onStats?: (s: {
+      questions: number;
+      passingScore: number;
+      byType: Record<string, number>;
+    }) => void;
   }) {
     useEffect(() => {
       onStats?.({ questions: 0, passingScore: 70, byType: {} });
@@ -37,7 +41,13 @@ vi.mock("./QuizEditor", () => {
   }
   return { default: QuizEditorStub };
 });
-vi.mock("./AssignmentConfigPanel", () => ({ default: () => <div data-testid="assignment-config" /> }));
+vi.mock("./AssignmentConfigPanel", () => ({
+  default: () => <div data-testid="assignment-config" />,
+}));
+// AttachmentManager (D-329) fetches on mount for every lesson type — stub it
+// like the other heavy children so it doesn't pollute this file's fetch-call
+// assertions with an extra unrelated request.
+vi.mock("./AttachmentManager", () => ({ default: () => <div data-testid="attachment-manager" /> }));
 vi.mock("@/components/Media/MediaSourceDialog", () => ({
   default: () => <div data-testid="media-source-dialog" />,
 }));
@@ -79,7 +89,10 @@ function renderEditor(lesson: LessonProp) {
 }
 
 function okFetch() {
-  const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: null }) }));
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ success: true, data: null }),
+  }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -138,9 +151,7 @@ describe("LessonEditor — VIDEO metadata", () => {
         estimatedMinutes: 3,
       }),
     );
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/media/video/bv1/status"),
-    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/media/video/bv1/status"));
   });
 
   it("does not probe an HLS source that has no bunnyVideoId", async () => {
@@ -164,7 +175,11 @@ describe("LessonEditor — AUDIO metadata", () => {
     const fetchMock = okFetch();
     const user = userEvent.setup();
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3", estimatedMinutes: 5 }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://cdn.example.com/a.mp3",
+        estimatedMinutes: 5,
+      }),
     );
     await openDetails(user);
     fireEvent.change(screen.getByDisplayValue("5"), { target: { value: "6" } });
@@ -188,8 +203,6 @@ describe("LessonEditor — validation guards (D-199)", () => {
     await openDetails(user);
     fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "0" } });
     // Inline validation error, not a generic toast; Save is disabled.
-    expect(
-      screen.getByRole("button", { name: /save lesson configuration/i }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
   });
 });

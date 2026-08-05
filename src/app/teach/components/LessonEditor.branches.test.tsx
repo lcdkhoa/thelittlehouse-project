@@ -40,6 +40,12 @@ vi.mock("./QuizEditor", () => {
 vi.mock("./AssignmentConfigPanel", () => ({
   default: () => <div data-testid="assignment-config" />,
 }));
+// AttachmentManager (D-329) fetches on mount for every lesson type — stub it
+// like the other heavy children so it doesn't pollute this file's fetch-call
+// assertions with an extra unrelated request.
+vi.mock("./AttachmentManager", () => ({
+  default: () => <div data-testid="attachment-manager" />,
+}));
 vi.mock("@/components/Media/MediaSourceDialog", () => ({
   default: () => <div data-testid="media-source-dialog" />,
 }));

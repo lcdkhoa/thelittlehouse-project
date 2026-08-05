@@ -49,7 +49,11 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => ({
 
 interface QuizEditorStubProps {
   onDirtyChange?: (v: boolean) => void;
-  onStats?: (s: { questions: number; passingScore: number; byType: Record<string, number> }) => void;
+  onStats?: (s: {
+    questions: number;
+    passingScore: number;
+    byType: Record<string, number>;
+  }) => void;
   onRequiredChange?: (v: boolean) => void;
 }
 const quizEditorProps = vi.hoisted(() => ({
@@ -64,6 +68,13 @@ vi.mock("./QuizEditor", () => ({
 
 vi.mock("./AssignmentConfigPanel", () => ({
   default: () => <div data-testid="assignment-config" />,
+}));
+
+// AttachmentManager (D-329) fetches on mount for every lesson type — stub it
+// like the other heavy children so it doesn't pollute this file's fetch-call
+// assertions with an extra unrelated request.
+vi.mock("./AttachmentManager", () => ({
+  default: () => <div data-testid="attachment-manager" />,
 }));
 
 interface MediaDialogStubProps {
@@ -252,9 +263,7 @@ describe("LessonEditor — quiz stats (passing score seed-once + VIDEO/QUIZ badg
     expect(screen.getByText("True / False")).toBeInTheDocument();
 
     // A second report must not clobber the teacher-visible passing score.
-    act(() =>
-      quizEditorProps.current!.onStats!({ questions: 5, passingScore: 55, byType: {} }),
-    );
+    act(() => quizEditorProps.current!.onStats!({ questions: 5, passingScore: 55, byType: {} }));
     expect(screen.getByText("80%")).toBeInTheDocument();
     expect(screen.queryByText("55%")).not.toBeInTheDocument();
   });
@@ -295,9 +304,14 @@ describe("LessonEditor — video source detection (youtube/vimeo)", () => {
   it("falls back to no length when the duration route returns a non-numeric value", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { seconds: "n/a" } }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { seconds: "n/a" } }),
+      })),
     );
-    renderEditor(lessonFixture({ type: "VIDEO", videoUrl: "https://www.youtube.com/watch?v=abc123" }));
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: "https://www.youtube.com/watch?v=abc123" }),
+    );
     await screen.findByText("YouTube", { selector: ".MuiChip-label" });
     expect(screen.getByText("—")).toBeInTheDocument();
   });
@@ -329,9 +343,7 @@ describe("LessonEditor — direct video native probing", () => {
 
   it("shows the real length once the detached probe video reports metadata", async () => {
     const { created, spy } = spyCreateVideo();
-    renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }),
-    );
+    renderEditor(lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }));
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
       if (!p) throw new Error("probe not created yet");
@@ -345,9 +357,7 @@ describe("LessonEditor — direct video native probing", () => {
 
   it("falls back to no length when the probed duration is not finite", async () => {
     const { created, spy } = spyCreateVideo();
-    renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }),
-    );
+    renderEditor(lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }));
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
       if (!p) throw new Error("probe not created yet");
@@ -361,9 +371,7 @@ describe("LessonEditor — direct video native probing", () => {
 
   it("clears the length when the probe video errors", async () => {
     const { created, spy } = spyCreateVideo();
-    renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }),
-    );
+    renderEditor(lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/direct.mp4" }));
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
       if (!p) throw new Error("probe not created yet");
@@ -429,7 +437,11 @@ describe("LessonEditor — direct audio native probing", () => {
   it("auto-fills the duration from the probed audio length", async () => {
     const { created, spy } = spyCreateAudio();
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3", estimatedMinutes: null }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://cdn.example.com/a.mp3",
+        estimatedMinutes: null,
+      }),
     );
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
@@ -446,7 +458,11 @@ describe("LessonEditor — direct audio native probing", () => {
   it("does not crash when the probed audio duration is not finite or errors", async () => {
     const { created, spy } = spyCreateAudio();
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3", estimatedMinutes: null }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://cdn.example.com/a.mp3",
+        estimatedMinutes: null,
+      }),
     );
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
@@ -486,7 +502,10 @@ describe("LessonEditor — direct audio native probing", () => {
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: null }));
 
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/new.mp3",
+        bunnyVideoId: null,
+      });
     });
 
     const probe = await waitFor(() => {
@@ -541,7 +560,10 @@ describe("LessonEditor — async cleanup races (unmount before fetch settles)", 
 
   it("does not set state when the video-duration route resolves after unmount", async () => {
     const gate = deferred<{ ok: boolean; json: () => Promise<unknown> }>();
-    vi.stubGlobal("fetch", vi.fn(async () => gate.promise));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => gate.promise),
+    );
     const { unmount } = renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: "https://www.youtube.com/watch?v=abc123" }),
     );
@@ -554,7 +576,10 @@ describe("LessonEditor — async cleanup races (unmount before fetch settles)", 
 
   it("does not set state when the video-duration route rejects after unmount", async () => {
     const gate = deferred<never>();
-    vi.stubGlobal("fetch", vi.fn(async () => gate.promise));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => gate.promise),
+    );
     const { unmount } = renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: "https://vimeo.com/123456789" }),
     );
@@ -587,7 +612,10 @@ describe("LessonEditor — save failures where the request succeeds but the API 
   it("deleteLesson: surfaces the error when res.ok but success:false", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: false, error: "Delete rejected" }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: false, error: "Delete rejected" }),
+      })),
     );
     renderEditor();
     openDetails();
@@ -599,7 +627,10 @@ describe("LessonEditor — save failures where the request succeeds but the API 
   it("saveMeta: surfaces the error when res.ok but success:false", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: false, error: "Meta rejected" }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: false, error: "Meta rejected" }),
+      })),
     );
     renderEditor();
     openDetails();
@@ -611,11 +642,17 @@ describe("LessonEditor — save failures where the request succeeds but the API 
   it("handleVideoChange: surfaces the error when res.ok but success:false", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: false, error: "Video rejected" }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: false, error: "Video rejected" }),
+      })),
     );
     renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/x.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/x.mp4",
+        bunnyVideoId: null,
+      });
     });
     expect(await screen.findByText("Video rejected")).toBeInTheDocument();
   });
@@ -623,7 +660,10 @@ describe("LessonEditor — save failures where the request succeeds but the API 
   it("handleAudioChange: surfaces the error when res.ok but success:false", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: false, error: "Audio rejected" }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: false, error: "Audio rejected" }),
+      })),
     );
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
@@ -633,7 +673,10 @@ describe("LessonEditor — save failures where the request succeeds but the API 
 
 describe("LessonEditor — generic fallback messages (no server error field)", () => {
   it("deleteLesson: falls back to the generic save-error message when the API sends none", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })),
+    );
     renderEditor();
     openDetails();
     fireEvent.click(screen.getByRole("button", { name: /delete lesson/i }));
@@ -642,7 +685,10 @@ describe("LessonEditor — generic fallback messages (no server error field)", (
   });
 
   it("saveMeta: falls back to the generic save-error message when the API sends none", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })),
+    );
     renderEditor();
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "New" } });
@@ -651,16 +697,25 @@ describe("LessonEditor — generic fallback messages (no server error field)", (
   });
 
   it("handleVideoChange: falls back to the generic save-error message when the API sends none", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })),
+    );
     renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/x.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/x.mp4",
+        bunnyVideoId: null,
+      });
     });
     expect(await screen.findByText("Failed to save.")).toBeInTheDocument();
   });
 
   it("handleAudioChange: falls back to the generic save-error message when the API sends none", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: false }) })),
+    );
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("Failed to save.")).toBeInTheDocument();
@@ -703,7 +758,10 @@ describe("LessonEditor — generic fallback messages (no server error field)", (
     );
     renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/x.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/x.mp4",
+        bunnyVideoId: null,
+      });
     });
     expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
@@ -725,7 +783,11 @@ describe("LessonEditor — handleAudioChange preserves a manually-set duration",
   it("keeps a truthy `minutes` estimate when removing the audio source", async () => {
     const fetchMock = okFetch();
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3", estimatedMinutes: 8 }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://cdn.example.com/a.mp3",
+        estimatedMinutes: 8,
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -776,7 +838,9 @@ describe("LessonEditor — resolveVideoSeconds catch (status lookup throws mid v
         bunnyVideoId: "k",
       });
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     const body = JSON.parse((patch![1] as RequestInit).body as string);
     expect(body.estimatedMinutes).toBe(20);
   });
@@ -813,9 +877,14 @@ describe("LessonEditor — completion threshold persisted through media-change s
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/x.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/x.mp4",
+        bunnyVideoId: null,
+      });
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     const body = JSON.parse((patch![1] as RequestInit).body as string);
     expect(body.completionThreshold).toBe(75);
   });
@@ -841,7 +910,10 @@ describe("LessonEditor — completion threshold persisted through media-change s
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/new.mp3",
+        bunnyVideoId: null,
+      });
     });
     const probe = await waitFor(() => {
       const p = created.find((e) => !document.body.contains(e));
@@ -876,7 +948,9 @@ describe("LessonEditor — resolveVideoSeconds duration sourcing", () => {
     // resolveVideoSeconds must use the directly-provided duration (180s → 3min)
     // rather than deriving it from a status lookup (which, if hit, would see
     // okFetch's generic `data: null` and resolve to a different value).
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     const body = JSON.parse((patch![1] as RequestInit).body as string);
     expect(body.estimatedMinutes).toBe(3);
   });
@@ -895,7 +969,9 @@ describe("LessonEditor — resolveVideoSeconds duration sourcing", () => {
         bunnyVideoId: "j",
       });
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     const body = JSON.parse((patch![1] as RequestInit).body as string);
     // autoDuration is off (a stored estimate existed) and the resolved duration is
     // null, so the manual estimate is preserved.
@@ -906,7 +982,11 @@ describe("LessonEditor — resolveVideoSeconds duration sourcing", () => {
 describe("LessonEditor — video replace/remove", () => {
   it("opens the media dialog on Change video and closes it via the dialog's onClose", () => {
     renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: "https://cdn.example.com/v.mp4", estimatedMinutes: 5 }),
+      lessonFixture({
+        type: "VIDEO",
+        videoUrl: "https://cdn.example.com/v.mp4",
+        estimatedMinutes: 5,
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: /change video/i }));
     expect(screen.getByTestId("media-dialog-video")).toHaveAttribute("data-open", "true");
@@ -932,7 +1012,10 @@ describe("LessonEditor — video replace/remove", () => {
     const fetchMock = okFetch();
     renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/reused.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/reused.mp4",
+        bunnyVideoId: null,
+      });
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   });
@@ -940,11 +1023,17 @@ describe("LessonEditor — video replace/remove", () => {
   it("surfaces an error banner when saving a video change fails", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: "Video save failed" }) })),
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ success: false, error: "Video save failed" }),
+      })),
     );
     renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/x.mp4", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/x.mp4",
+        bunnyVideoId: null,
+      });
     });
     expect(await screen.findByText("Video save failed")).toBeInTheDocument();
   });
@@ -959,9 +1048,14 @@ describe("LessonEditor — video replace/remove", () => {
     // A stored estimate starts auto-duration OFF (D-197).
     renderEditor(lessonFixture({ type: "VIDEO", videoUrl: null, estimatedMinutes: 12 }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://vz-y.b-cdn.net/h/playlist.m3u8", bunnyVideoId: "h" });
+      mediaDialogProps.current!.onSelect({
+        url: "https://vz-y.b-cdn.net/h/playlist.m3u8",
+        bunnyVideoId: "h",
+      });
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     const body = JSON.parse((patch![1] as RequestInit).body as string);
     // autoDuration is off, so the manually-set 12 must be preserved, not overwritten by 600s (10min).
     expect(body.estimatedMinutes).toBe(12);
@@ -994,19 +1088,26 @@ describe("LessonEditor — audio replace/remove", () => {
     // that probing path has its own dedicated coverage (BUG #7 above).
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: 5 }));
     await act(async () => {
-      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
+      mediaDialogProps.current!.onSelect({
+        url: "https://cdn.example.com/new.mp3",
+        bunnyVideoId: null,
+      });
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const body = JSON.parse(
-      (fetchMock.mock.calls[0][1] as RequestInit).body as string,
-    ) as Record<string, unknown>;
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string) as Record<
+      string,
+      unknown
+    >;
     expect(body.audioUrl).toBe("https://cdn.example.com/new.mp3");
   });
 
   it("surfaces an error banner when saving an audio change fails", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: "Audio save failed" }) })),
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ success: false, error: "Audio save failed" }),
+      })),
     );
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: "https://cdn.example.com/a.mp3" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
@@ -1018,7 +1119,10 @@ describe("LessonEditor — delete-lesson failure", () => {
   it("shows the server error and stays on the page when delete fails", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: "Cannot delete" }) })),
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ success: false, error: "Cannot delete" }),
+      })),
     );
     renderEditor();
     openDetails();
@@ -1058,7 +1162,10 @@ describe("LessonEditor — error banner dismiss", () => {
   it("dismisses the metadata save error banner via its close control", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: "Save failed hard" }) })),
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ success: false, error: "Save failed hard" }),
+      })),
     );
     const { container } = renderEditor();
     openDetails();
@@ -1125,7 +1232,9 @@ describe("LessonEditor — autosave locked (free plan)", () => {
     entitlementState.allowed = false;
     renderEditor();
     openDetails();
-    expect(screen.getByText("Autosave is a paid-plan feature — upgrade to enable")).toBeInTheDocument();
+    expect(
+      screen.getByText("Autosave is a paid-plan feature — upgrade to enable"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Save every")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Autosave is a paid-plan feature — upgrade to enable"));
     expect(openUpgradeMock).toHaveBeenCalledWith(FEATURES.AUTOSAVE);
