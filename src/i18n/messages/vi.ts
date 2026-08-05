@@ -1494,6 +1494,19 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     nav: { courses: "Khóa học", students: "Học sinh", media: "Thư viện media" },
+    courseMenu: {
+      trigger: "Quản lí khoá",
+      heading: "Dựng & vận hành khoá",
+      rare: "Ít dùng hằng ngày",
+      coTeachersState: "{teachers} trợ giảng · {posts} thông báo",
+      certOn: "Đang bật · {count} chứng chỉ đã cấp",
+      certOff: "Đang tắt",
+      proctorOn: "Đang bật",
+      proctorOff: "Đang tắt",
+      backupHint: "Tải bản .zip hoặc khôi phục từ tệp",
+      ownerOnly: "Chứng chỉ, giám sát và sao lưu chỉ chủ khoá mở được.",
+      filesCount: "Tệp",
+    },
     attachments: {
       lessonTitle: "Tệp của bài học",
       courseTitle: "Tệp của khoá học",

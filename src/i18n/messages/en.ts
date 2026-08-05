@@ -1495,6 +1495,19 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students", media: "Media library" },
+    courseMenu: {
+      trigger: "Manage course",
+      heading: "Set up & run the course",
+      rare: "Not needed every day",
+      coTeachersState: "{teachers} co-teachers · {posts} announcements",
+      certOn: "On · {count} certificates issued",
+      certOff: "Off",
+      proctorOn: "On",
+      proctorOff: "Off",
+      backupHint: "Download a .zip or restore from a file",
+      ownerOnly: "Only the course owner can open certificates, proctoring and backup.",
+      filesCount: "Files",
+    },
     attachments: {
       lessonTitle: "Lesson files",
       courseTitle: "Course files",
