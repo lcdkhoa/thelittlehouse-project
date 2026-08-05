@@ -68,3 +68,22 @@ describe("contentDispositionAttachment", () => {
     expect(contentDispositionAttachment("")).toContain('filename="file"');
   });
 });
+
+describe("isAllowedAttachment — quirk MIME của Windows/Excel (M8)", () => {
+  it("chấp nhận .csv khai application/vnd.ms-excel (Excel cũ trên Windows)", () => {
+    expect(isAllowedAttachment("application/vnd.ms-excel", "data.csv")).toBe(true);
+  });
+
+  it("vẫn chấp nhận .xls khai application/vnd.ms-excel như trước — không đổi hành vi cũ", () => {
+    expect(isAllowedAttachment("application/vnd.ms-excel", "so-lieu.xls")).toBe(true);
+  });
+
+  it("chấp nhận .zip khai application/x-zip-compressed (bộ nén Windows)", () => {
+    expect(isAllowedAttachment("application/x-zip-compressed", "bai.zip")).toBe(true);
+  });
+
+  it("KHÔNG nới lỏng thành chặn theo đuôi bất kỳ — đuôi lạ với hai MIME trên vẫn bị từ chối", () => {
+    expect(isAllowedAttachment("application/vnd.ms-excel", "payload.exe")).toBe(false);
+    expect(isAllowedAttachment("application/x-zip-compressed", "payload.exe")).toBe(false);
+  });
+});

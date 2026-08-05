@@ -27,15 +27,23 @@ export const ATTACHMENT_MIME: Record<string, string> = {
   "text/plain": "txt",
   "text/csv": "csv",
   "application/zip": "zip",
+  // Bộ nén tích hợp của Windows Explorer khai MIME này cho cùng loại tệp
+  // (M8, audit 2026-08-05) — kiến thức nền đã biết rộng rãi, không đo trên
+  // máy Windows thật trong môi trường này.
+  "application/x-zip-compressed": "zip",
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
 };
 
-/** Đuôi khác cũng chấp nhận cho cùng một MIME (Word/Excel cũ, jpeg). */
+/** Đuôi khác cũng chấp nhận cho cùng một MIME (Word/Excel cũ, jpeg, csv). */
 const EXTRA_EXT: Record<string, string[]> = {
   "image/jpeg": ["jpeg"],
   "application/zip": [],
+  "application/x-zip-compressed": [],
+  // Excel cũ trên Windows liên kết .csv với chính nó nên khai MIME .xls cho
+  // một tệp .csv thật (M8, audit 2026-08-05).
+  "application/vnd.ms-excel": ["csv"],
 };
 
 /** Đuôi chuẩn của một MIME được phép; null nếu MIME không nằm trong allowlist. */
