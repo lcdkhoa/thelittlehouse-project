@@ -159,3 +159,34 @@ describe("LessonSideRail", () => {
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
   });
 });
+
+describe("LessonSideRail — khách xem qua share-link (M5, audit 2026-08-05)", () => {
+  const FILE = {
+    id: "a1",
+    name: "Đề cương",
+    fileName: "de-cuong.pdf",
+    mime: "application/pdf",
+    sizeBytes: 1024,
+  };
+
+  it("chỉ hiện tab Tệp — ẩn Ghi chú/Gợi ý/Phụ đề khi isGuest", () => {
+    setup({
+      isGuest: true,
+      courseFiles: [FILE],
+      hintsLessonId: "l1",
+      transcript: "một đoạn phụ đề",
+    });
+    expect(screen.getByRole("button", { name: "Files" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Transcript" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hints" })).not.toBeInTheDocument();
+  });
+
+  it("mở tab Tệp cho khách thì tên tệp vẫn hiện, link tải trỏ về loginHref", async () => {
+    const user = userEvent.setup();
+    setup({ isGuest: true, courseFiles: [FILE], loginHref: "/login?next=%2Ffoo" });
+    await user.click(screen.getByRole("button", { name: "Files" }));
+    expect(screen.getByText("Đề cương")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/login?next=%2Ffoo");
+  });
+});

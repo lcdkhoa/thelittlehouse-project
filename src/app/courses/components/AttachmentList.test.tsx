@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import AttachmentList from "./AttachmentList";
 
@@ -65,5 +66,33 @@ describe("AttachmentList", () => {
     });
     expect(screen.getByText(/khi chương được mở theo lịch/)).toBeInTheDocument();
     expect(screen.queryByText("Bài này chưa có tệp nào.")).not.toBeInTheDocument();
+  });
+
+  it("khách (share-link) thấy TÊN tệp nhưng nút tải trỏ sang đăng nhập (M5)", () => {
+    renderWithProviders(
+      <AttachmentList
+        lessonFiles={[F()]}
+        courseFiles={[]}
+        isGuest
+        loginHref="/login?next=%2Ffoo"
+      />,
+      { locale: "vi" },
+    );
+    // Tên tệp vẫn hiện (Tooltip của MUI đặt aria-label = lời nhắc đăng nhập
+    // lên chính link, nên tên truy cập không còn là "Syllabus" — kiểm nội
+    // dung nhìn thấy riêng, và link bằng role không kèm tên).
+    expect(screen.getByText("Syllabus")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/login?next=%2Ffoo");
+  });
+
+  it("hover vào nút tải khoá của khách hiện lời nhắc đăng nhập (M5)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest loginHref="/login" />,
+      { locale: "vi" },
+    );
+    await user.hover(screen.getByRole("link"));
+    expect(await screen.findByText("Đăng nhập để tải tệp này.")).toBeInTheDocument();
   });
 });

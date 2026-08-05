@@ -1439,6 +1439,7 @@ export const en: Messages = {
       filesCourse: "Course files",
       filesEmpty: "No files for this lesson yet.",
       filesLocked: "Files for this section appear once it unlocks on schedule.",
+      filesGuestLocked: "Log in to download this file.",
       perLessonType: "Shown depending on lesson type",
       sidebarEmpty: "Tap “Save note” to add — your notes appear here.",
       saveVideoNote: "Save a note at the current time",

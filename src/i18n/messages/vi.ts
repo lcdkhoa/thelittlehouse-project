@@ -1438,6 +1438,7 @@ export const vi = {
       filesCourse: "Tệp của khoá học",
       filesEmpty: "Bài này chưa có tệp nào.",
       filesLocked: "Tệp của chương sẽ xuất hiện khi chương được mở theo lịch.",
+      filesGuestLocked: "Đăng nhập để tải tệp này.",
       perLessonType: "Sẽ hiển thị tùy loại bài học",
       sidebarEmpty: "Bấm “Tạo ghi chú” để thêm — ghi chú của bạn sẽ hiện ở đây.",
       saveVideoNote: "Tạo ghi chú tại thời điểm này",

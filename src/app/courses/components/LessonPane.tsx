@@ -117,6 +117,12 @@ export default function LessonPane({
   // One notes store per lesson, shared by the reading annotator, the video
   // composer and the free-standing notes section. Off for guests/preview/locked.
   const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !module?.lock.locked);
+  // Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
+  // cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
+  // (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
+  const railEnabled = Boolean(
+    lesson?.id && !preview && !module?.lock.locked && (isAuthenticated || isGuest),
+  );
   const {
     notes,
     create: createNote,
@@ -676,9 +682,10 @@ export default function LessonPane({
         />
       </Box>
 
-      {/* Right side rail — Notes for every lesson type (D-221). Desktop-only;
-          mobile keeps the rail's full-page "My notes" link. */}
-      {notesEnabled && lesson && !module.lock.locked ? (
+      {/* Right side rail — Notes for every lesson type (D-221), Files also for
+          a share-link guest (M5, audit 2026-08-05). Desktop-only; mobile keeps
+          the rail's full-page "My notes" link. */}
+      {railEnabled && lesson ? (
         <LessonSideRail
           notes={notes}
           onUpdate={(id, patch) => void updateNote(id, patch)}
@@ -686,12 +693,15 @@ export default function LessonPane({
           controls={videoControls}
           // Already resolved + lock-filtered by the player loader (D-251).
           transcript={lesson.audioTranscript ?? null}
-          // Sample answers for a writing assignment (D-256). The rail is already
-          // off for guests and for preview (see `notesEnabled`), so the hints tab
-          // cannot appear on either path.
-          hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}
+          // Sample answers for a writing assignment (D-256). The rail hides
+          // every tab except Files for a guest, so the hints tab still can't
+          // appear on that path even though the rail now mounts for them —
+          // and skip the fetch entirely instead of doing it for nothing.
+          hintsLessonId={!isGuest && lesson.type === "ASSIGNMENT" ? lesson.id : null}
           lessonFiles={lesson.attachments ?? []}
           courseFiles={courseAttachments ?? []}
+          isGuest={isGuest}
+          loginHref={loginHref}
         />
       ) : null}
 

@@ -30,8 +30,18 @@ vi.mock("./LessonActions", () => ({
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
+// Props captured so M5 (audit 2026-08-05) can assert LessonPane's OWN wiring
+// decision (mount for a guest? which isGuest/loginHref/courseFiles it hands
+// down) without depending on LessonSideRail's internal rendering — that is
+// covered separately in LessonSideRail.test.tsx.
+const lessonSideRailProps = vi.hoisted(
+  () => ({ current: null }) as { current: null | Record<string, unknown> },
+);
 vi.mock("./LessonSideRail", () => ({
-  default: () => <div data-testid="lesson-side-rail" />,
+  default: (props: Record<string, unknown>) => {
+    lessonSideRailProps.current = props;
+    return <div data-testid="lesson-side-rail" />;
+  },
 }));
 vi.mock("./notes/useLessonNotes", () => ({
   useLessonNotes: () => ({
@@ -157,6 +167,7 @@ describe("LessonPane", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
     // jsdom doesn't implement Element.scrollTo — LessonPane calls it on lesson change.
     Element.prototype.scrollTo = vi.fn();
+    lessonSideRailProps.current = null;
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -628,6 +639,56 @@ describe("LessonPane", () => {
       await user.click(screen.getByTestId("lesson-actions"));
       const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
       expect(stored.completedLessonIds).toContain("read-1");
+    });
+
+    it("mount rail cho khách và trao đúng isGuest/loginHref/courseFiles (M5)", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      const files = [
+        {
+          id: "att-1",
+          name: "Đề cương",
+          fileName: "de-cuong.pdf",
+          mime: "application/pdf",
+          sizeBytes: 1024,
+        },
+      ];
+      // Trước M5, rail (LessonSideRail — nơi có tab Tệp) chỉ mount khi
+      // `notesEnabled`, đòi isAuthenticated — guest KHÔNG BAO GIỜ thấy tab
+      // Tệp. `railEnabled` giờ cũng mở cho guest; hành vi hiện/ẩn từng tab và
+      // khoá nút tải là trách nhiệm của LessonSideRail (đã test riêng).
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule()}
+          courseAttachments={files}
+        />,
+      );
+      expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
+      expect(lessonSideRailProps.current?.isGuest).toBe(true);
+      expect(lessonSideRailProps.current?.loginHref).toMatch(/^\/login/);
+      expect(lessonSideRailProps.current?.courseFiles).toEqual(files);
+      // ASSIGNMENT hints bị bỏ qua HOÀN TOÀN cho guest — không tốn một lượt
+      // fetch cho một tab mà LessonSideRail đằng nào cũng lọc bỏ.
+      expect(lessonSideRailProps.current?.hintsLessonId).toBeNull();
+    });
+
+    it("KHÔNG mount rail cho guest khi module đang khoá", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule({ lock: { ...NO_LOCK, locked: true } })}
+        />,
+      );
+      expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
     });
   });
 });

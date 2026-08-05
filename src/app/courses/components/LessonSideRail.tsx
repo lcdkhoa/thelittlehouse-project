@@ -54,6 +54,8 @@ export default function LessonSideRail({
   hintsLessonId = null,
   lessonFiles = [],
   courseFiles = [],
+  isGuest = false,
+  loginHref,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -77,10 +79,20 @@ export default function LessonSideRail({
   lessonFiles?: PlayerAttachment[];
   /** Tệp cấp khoá học — hiện ở mọi bài. */
   courseFiles?: PlayerAttachment[];
+  /**
+   * Anonymous share-link guest (M5, audit 2026-08-05). Narrows the strip to
+   * ONLY the Files tab (Notes/Hints/Transcript stay authenticated-only, D-145)
+   * and tells `AttachmentList` to render locked downloads instead of live links.
+   */
+  isGuest?: boolean;
+  /** Where a guest's locked download link sends them. Forwarded to AttachmentList. */
+  loginHref?: string;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const [tab, setTab] = useState<TabKey>("notes");
+  // Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
+  // Tệp thay vì một tab họ không chạm tới được.
+  const [tab, setTab] = useState<TabKey>(isGuest ? "files" : "notes");
   const [hints, setHints] = useState<HintsPayload | null>(null);
 
   useEffect(() => {
@@ -144,6 +156,10 @@ export default function LessonSideRail({
       ready: lessonFiles.length > 0 || courseFiles.length > 0,
     },
   ];
+
+  // M5 (audit 2026-08-05): khách chỉ được thấy Tệp — Ghi chú/Gợi ý/Phụ đề vẫn
+  // chỉ dành người đã đăng nhập (D-145).
+  const visibleTabs = isGuest ? TABS.filter((it) => it.key === "files") : TABS;
 
   return (
     <Box
@@ -335,7 +351,12 @@ export default function LessonSideRail({
                   <XIcon size={16} />
                 </IconButton>
               </Stack>
-              <AttachmentList lessonFiles={lessonFiles} courseFiles={courseFiles} />
+              <AttachmentList
+                lessonFiles={lessonFiles}
+                courseFiles={courseFiles}
+                isGuest={isGuest}
+                loginHref={loginHref}
+              />
             </>
           ) : (
             <Box sx={{ textAlign: "center", color: "text.secondary", py: 5, px: 1 }}>
@@ -371,7 +392,7 @@ export default function LessonSideRail({
           py: 1.5,
         }}
       >
-        {TABS.map((it) => {
+        {visibleTabs.map((it) => {
           const selected = open && tab === it.key;
           return (
             <Box
