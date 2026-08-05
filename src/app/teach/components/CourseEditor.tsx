@@ -397,6 +397,12 @@ export default function CourseEditor({
   // Số liệu cho bảng "Quản lí khoá" (D-330). Tải một lần, KHÔNG chặn render:
   // thanh vẽ ngay, dòng trạng thái điền sau. Hỏng thì để null — bảng vẫn bấm
   // được, chỉ thiếu mấy con số tham khảo.
+  //
+  // `opsRefreshKey` bump khi đóng một ngăn kéo có số liệu SỐNG trong bảng
+  // (Chứng chỉ/Giám sát/Lớp học) — router.refresh() không đổi course.id nên
+  // effect theo course.id không tự chạy lại, làm dòng trạng thái cũ ngay sau
+  // khi người dùng vừa đổi (M7, audit 2026-08-05).
+  const [opsRefreshKey, setOpsRefreshKey] = useState(0);
   const [ops, setOps] = useState<CourseOpsSummary | null>(null);
   useEffect(() => {
     let alive = true;
@@ -412,7 +418,7 @@ export default function CourseEditor({
     return () => {
       alive = false;
     };
-  }, [course.id]);
+  }, [course.id, opsRefreshKey]);
 
   // ── Series picker (D-147, owner-only) ──
   const [seriesOptions, setSeriesOptions] = useState<
@@ -444,6 +450,21 @@ export default function CourseEditor({
     }, t("teach.series.created"));
   const [classroomOpen, setClassroomOpen] = useState(false);
   const [classroomTab, setClassroomTab] = useState(0);
+  // Đóng 3 ngăn kéo có số liệu SỐNG trong bảng "Quản lí khoá" thì bump
+  // opsRefreshKey (M7, audit 2026-08-05). Sao lưu/Tệp không có số liệu sống
+  // trong bảng nên cố ý không cần bump.
+  const closeCertDrawer = () => {
+    setCertOpen(false);
+    setOpsRefreshKey((k) => k + 1);
+  };
+  const closeProctorDrawer = () => {
+    setProctorOpen(false);
+    setOpsRefreshKey((k) => k + 1);
+  };
+  const closeClassroomDrawer = () => {
+    setClassroomOpen(false);
+    setOpsRefreshKey((k) => k + 1);
+  };
   const [coverPicker, setCoverPicker] = useState(false);
   const [moduleDialog, setModuleDialog] = useState<null | {
     mode: "create" | "edit";
@@ -1222,11 +1243,11 @@ export default function CourseEditor({
       {/* ── Certificate settings drawer ── */}
       <ModernFormDrawer
         open={certOpen}
-        onClose={() => setCertOpen(false)}
+        onClose={closeCertDrawer}
         title={t("certs.sectionTitle")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" onClick={() => setCertOpen(false)}>
+            <Button variant="outlined" onClick={closeCertDrawer}>
               {t("common.close")}
             </Button>
           </Stack>
@@ -1238,11 +1259,11 @@ export default function CourseEditor({
       {/* ── Quiz proctoring drawer (owner-only, D-182) ── */}
       <ModernFormDrawer
         open={proctorOpen}
-        onClose={() => setProctorOpen(false)}
+        onClose={closeProctorDrawer}
         title={t("proctor.title")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" onClick={() => setProctorOpen(false)}>
+            <Button variant="outlined" onClick={closeProctorDrawer}>
               {t("common.close")}
             </Button>
           </Stack>
@@ -1300,11 +1321,11 @@ export default function CourseEditor({
       {/* ── Classroom drawer ── */}
       <ModernFormDrawer
         open={classroomOpen}
-        onClose={() => setClassroomOpen(false)}
+        onClose={closeClassroomDrawer}
         title={t("teach.classroom.title")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" onClick={() => setClassroomOpen(false)}>
+            <Button variant="outlined" onClick={closeClassroomDrawer}>
               {t("common.close")}
             </Button>
           </Stack>

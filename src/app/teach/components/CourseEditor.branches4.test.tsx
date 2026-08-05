@@ -1242,3 +1242,40 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
     await waitFor(() => expect(screen.getByText("No one invited yet.")).toBeInTheDocument());
   });
 });
+
+describe("CourseEditor — bảng Quản lí khoá tải lại sau khi đóng ngăn kéo (M7)", () => {
+  it("đóng ngăn kéo Chứng chỉ ⇒ ops-summary được gọi lại", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/ops-summary")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              coTeachers: 0,
+              announcements: 0,
+              certEnabled: false,
+              certIssued: 0,
+              proctorEnabled: false,
+              attachments: 0,
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: [] }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderEditor(courseFixture({ ownerId: null }));
+
+    const opsCalls = () =>
+      fetchMock.mock.calls.filter((c) => String(c[0]).includes("ops-summary")).length;
+    await waitFor(() => expect(opsCalls()).toBe(1));
+
+    await user.click(screen.getByRole("button", { name: "Manage course" }));
+    await user.click(await screen.findByRole("button", { name: /Completion certificate/ }));
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(opsCalls()).toBe(2));
+  });
+});
