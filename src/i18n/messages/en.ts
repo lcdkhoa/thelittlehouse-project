@@ -95,6 +95,9 @@ export const en: Messages = {
       profileGenderInvalid: "Pick one of the listed options.",
       profileDateInvalid: "Pick a valid date.",
       profileImageInvalid: "That image address is not valid.",
+      attachmentTooLarge: "This file is larger than your plan allows.",
+      attachmentTypeNotAllowed: "This file type is not allowed.",
+      attachmentUploadIncomplete: "The upload did not finish. Please try again.",
     },
     /**
      * `DomainError` codes (server sends the CODE, client resolves — D-323).
@@ -1492,6 +1495,17 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students", media: "Media library" },
+    attachments: {
+      lessonTitle: "Lesson files",
+      courseTitle: "Course files",
+      description: "Students download these from the “Files” tab while learning.",
+      add: "Choose files to upload",
+      hint: "PDF, Word, Excel, PowerPoint, images, ZIP — up to {size} MB per file",
+      uploading: "Uploading…",
+      empty: "No files yet.",
+      deleteConfirm: "Delete this file? Students will no longer be able to download it.",
+      uploadFailed: "Upload failed. Please try again.",
+    },
     usage: {
       eyebrow: "Usage",
       title: "Usage",

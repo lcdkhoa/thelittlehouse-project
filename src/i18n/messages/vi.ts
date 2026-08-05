@@ -95,6 +95,9 @@ export const vi = {
       profileGenderInvalid: "Chọn một giới tính trong danh sách.",
       profileDateInvalid: "Chọn một ngày hợp lệ.",
       profileImageInvalid: "Đường dẫn ảnh không hợp lệ.",
+      attachmentTooLarge: "Tệp này vượt quá dung lượng cho phép của gói bạn đang dùng.",
+      attachmentTypeNotAllowed: "Định dạng tệp này không được phép tải lên.",
+      attachmentUploadIncomplete: "Tệp chưa tải lên xong. Hãy thử lại.",
     },
     /**
      * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở
@@ -1491,6 +1494,17 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     nav: { courses: "Khóa học", students: "Học sinh", media: "Thư viện media" },
+    attachments: {
+      lessonTitle: "Tệp của bài học",
+      courseTitle: "Tệp của khoá học",
+      description: "Học sinh tải các tệp này về từ tab “Tệp” khi học.",
+      add: "Chọn tệp để tải lên",
+      hint: "PDF, Word, Excel, PowerPoint, ảnh, ZIP — tối đa {size} MB mỗi tệp",
+      uploading: "Đang tải lên…",
+      empty: "Chưa có tệp nào.",
+      deleteConfirm: "Xoá tệp này? Học sinh sẽ không tải về được nữa.",
+      uploadFailed: "Không tải được tệp lên. Hãy thử lại.",
+    },
     usage: {
       eyebrow: "Hạn mức",
       title: "Mức sử dụng",
