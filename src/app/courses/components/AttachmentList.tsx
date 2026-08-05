@@ -3,7 +3,7 @@
 import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { DownloadIcon, FileIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import type { Translator } from "@/i18n";
+import { formatSize } from "@/lib/attachment-display";
 import { tokens } from "@/styles/color";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 
@@ -95,12 +95,4 @@ function Row({ file }: { file: PlayerAttachment }) {
       <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
     </MuiLink>
   );
-}
-
-/** KB dưới 1 MB, còn lại MB — làm tròn 0/1 chữ số cho gọn trong rail hẹp. */
-function formatSize(bytes: number, t: Translator): string {
-  const mb = bytes / (1024 * 1024);
-  if (mb < 1)
-    return t("courses.attachments.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) });
-  return t("courses.attachments.sizeMb", { size: Math.round(mb * 10) / 10 });
 }
