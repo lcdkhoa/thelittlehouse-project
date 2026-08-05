@@ -4,7 +4,7 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
 
-import { assertStorageWithin } from "./media-storage";
+import { assertStorageWithin, usedBytesForOwner } from "./media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
 
 const mockedLimit = vi.mocked(getLimitForTier);
@@ -13,6 +13,7 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedLimit.mockResolvedValue(200); // 200 MB cap
+  prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
 });
 
 describe("assertStorageWithin", () => {
@@ -35,5 +36,19 @@ describe("assertStorageWithin", () => {
     await expect(
       assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 10 * 1024 * 1024 }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("usedBytesForOwner", () => {
+  it("cộng cả dung lượng tệp đính kèm vào tổng đã dùng", async () => {
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 100 } });
+    prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 40 } });
+    await expect(usedBytesForOwner("owner-1")).resolves.toBe(140);
+  });
+
+  it("coi tổng attachment rỗng là 0 chứ không phải NaN", async () => {
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
+    prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
+    await expect(usedBytesForOwner("owner-1")).resolves.toBe(0);
   });
 });

@@ -3,13 +3,27 @@ import { prisma } from "@/lib/prisma";
 import { getLimitForTier } from "@/lib/entitlements";
 import { FeatureError } from "@/lib/entitlements-core";
 
-/** Total bytes an owner's media already occupies (excludes FAILED rows). */
+/**
+ * Tổng byte media của một owner. Cộng CẢ HAI nguồn:
+ *   - MediaAsset (video/audio/ảnh)
+ *   - LessonAttachment (tệp tài liệu, D-329) — bảng riêng theo quyết định owner,
+ *     nên PHẢI cộng tay ở đây; bỏ quên thì tệp đính kèm không tính vào quota và
+ *     một giáo viên free upload PDF không giới hạn.
+ * Loại FAILED khỏi MediaAsset; attachment không có trạng thái (row chỉ được tạo
+ * SAU khi object đã có thật trên R2 — xem route register).
+ */
 export async function usedBytesForOwner(ownerId: string): Promise<number> {
-  const agg = await prisma.mediaAsset.aggregate({
-    where: { ownerId, status: { not: "FAILED" } },
-    _sum: { sizeBytes: true },
-  });
-  return agg._sum.sizeBytes ?? 0;
+  const [assets, attachments] = await Promise.all([
+    prisma.mediaAsset.aggregate({
+      where: { ownerId, status: { not: "FAILED" } },
+      _sum: { sizeBytes: true },
+    }),
+    prisma.lessonAttachment.aggregate({
+      where: { ownerId },
+      _sum: { sizeBytes: true },
+    }),
+  ]);
+  return (assets._sum.sizeBytes ?? 0) + (attachments._sum.sizeBytes ?? 0);
 }
 
 /**
