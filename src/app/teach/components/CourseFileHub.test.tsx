@@ -1,0 +1,173 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { ReactNode } from "react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import CourseFileHub from "./CourseFileHub";
+
+const MODULES = [
+  { id: "m1", title: "Chương 1", lessons: [{ id: "l1", title: "Bài mở đầu" }] },
+  { id: "m2", title: "Chương 2", lessons: [{ id: "l2", title: "Bài hai" }] },
+];
+
+const FILES = [
+  {
+    id: "a1",
+    name: "Đề cương",
+    fileName: "de-cuong.pdf",
+    mime: "application/pdf",
+    sizeBytes: 1024 * 1024,
+    lessonId: null,
+    sortOrder: 0,
+    createdAt: "2026-08-01T00:00:00.000Z",
+  },
+  {
+    id: "a2",
+    name: "Slide bài mở đầu",
+    fileName: "slide.pptx",
+    mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    sizeBytes: 2 * 1024 * 1024,
+    lessonId: "l1",
+    sortOrder: 0,
+    createdAt: "2026-08-02T00:00:00.000Z",
+  },
+];
+
+function mockFetch(handlers: Record<string, () => unknown>) {
+  global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
+    const handler = handlers[key];
+    if (!handler) throw new Error(`unmocked: ${key}`);
+    return { ok: true, status: 200, json: async () => handler() } as never;
+  }) as never;
+}
+
+const listOk =
+  (storage: unknown = { usedMb: 96.5, limitMb: 200 }) =>
+  () => ({
+    success: true,
+    data: { attachments: FILES, storage },
+  });
+
+const render = (node: ReactNode) =>
+  renderWithProviders(<SnackbarProvider>{node}</SnackbarProvider>, { locale: "vi" });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("CourseFileHub", () => {
+  it("tách tệp cấp khoá lên khối riêng, không trộn vào cây bài", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    expect(await screen.findByText("Tệp chung của khoá")).toBeInTheDocument();
+    expect(screen.getByText("Đề cương")).toBeInTheDocument();
+  });
+
+  it("nói rõ tệp khoá hiện ở bao nhiêu bài", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    expect(await screen.findByText(/Hiện ở cả 2 bài/)).toBeInTheDocument();
+  });
+
+  it("hiện dung lượng của CHỦ KHOÁ", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    expect(await screen.findByText(/96.5/)).toBeInTheDocument();
+    expect(screen.getByText(/200/)).toBeInTheDocument();
+  });
+
+  it("khoá mồ côi (storage null) thì ẩn thanh dung lượng, không hiện 0/0", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk(null) });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await screen.findByText("Tệp chung của khoá");
+    expect(screen.queryByText(/Dung lượng đã dùng/)).not.toBeInTheDocument();
+  });
+
+  it("chương không có tệp vẫn hiện, kèm nhãn cho biết trống", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    expect(await screen.findByText("Chương 2")).toBeInTheDocument();
+    expect(screen.getByText("Chưa có tệp")).toBeInTheDocument();
+  });
+
+  it("đổi sang lưới thì thấy mọi tệp kèm nhãn phạm vi", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    expect(await screen.findByText("Cả khoá học")).toBeInTheDocument();
+    expect(screen.getByText("Bài mở đầu")).toBeInTheDocument();
+  });
+
+  it("tìm kiếm lọc theo tên tệp", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.type(screen.getByRole("textbox", { name: /Tìm theo tên/ }), "slide");
+    await waitFor(() => expect(screen.queryByText("Đề cương")).not.toBeInTheDocument());
+    expect(screen.getByText("Slide bài mở đầu")).toBeInTheDocument();
+  });
+
+  it("chọn tệp thì hiện thanh hàng loạt kèm số lượng", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    expect(await screen.findByText("1 tệp đang chọn")).toBeInTheDocument();
+  });
+
+  it("đổi phạm vi KHÔNG hỏi lại lần hai — bảng chọn đích đã là bước cân nhắc", async () => {
+    const bulk = vi.fn(() => ({ success: true, data: { affected: 1 } }));
+    mockFetch({
+      "GET /api/courses/c1/attachments": listOk(),
+      "POST /api/attachments/bulk": bulk,
+    });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Slide bài mở đầu/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Đổi phạm vi/ }));
+    // "Cả khoá học" cũng là nhãn phạm vi của thẻ "Đề cương" trong lưới — thu hẹp
+    // truy vấn về đúng Popover đích để không đụng nhãn đó.
+    const popover = await screen.findByText("Chuyển 1 tệp sang");
+    await userEvent.click(within(popover.parentElement!).getByText("Cả khoá học"));
+    await waitFor(() => expect(bulk).toHaveBeenCalled());
+  });
+
+  it("bảng chọn đích nói ra hệ quả trước khi bấm", async () => {
+    mockFetch({ "GET /api/courses/c1/attachments": listOk() });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Slide bài mở đầu/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Đổi phạm vi/ }));
+    expect(await screen.findByText(/Sẽ hiện ở cả 2 bài/)).toBeInTheDocument();
+  });
+
+  it("xoá hàng loạt CÓ hỏi lại, kèm số lượng — việc này không đảo ngược được", async () => {
+    const bulk = vi.fn(() => ({ success: true, data: { affected: 1 } }));
+    mockFetch({
+      "GET /api/courses/c1/attachments": listOk(),
+      "POST /api/attachments/bulk": bulk,
+    });
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    expect(await screen.findByText("Xoá 1 tệp?")).toBeInTheDocument();
+    expect(bulk).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Xoá 1 tệp" }));
+    await waitFor(() => expect(bulk).toHaveBeenCalled());
+  });
+
+  it("bulk hỏng thì báo lỗi và GIỮ nguyên lựa chọn để thử lại", async () => {
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST")
+        return { ok: false, status: 500, json: async () => ({ success: false }) } as never;
+      return { ok: true, status: 200, json: async () => listOk()() } as never;
+    }) as never;
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá 1 tệp" }));
+    expect(await screen.findByText("1 tệp đang chọn")).toBeInTheDocument();
+  });
+});
