@@ -23,6 +23,7 @@ function lesson(overrides: Partial<Record<string, unknown>> = {}) {
     completionThreshold: null,
     completionEnforced: false,
     quiz: null,
+    attachments: [],
     ...overrides,
   };
 }
@@ -58,6 +59,7 @@ function baseCourse(overrides: Partial<Record<string, unknown>> = {}) {
     teachers: [],
     enrollments: [],
     modules: [moduleRow()],
+    attachments: [],
     ...overrides,
   };
 }
@@ -240,5 +242,108 @@ describe("getCoursePlayerData", () => {
       guest: { kind: "guest", courseId: "OTHER", slug: "course-1" },
     });
     expect(data).toBeNull();
+  });
+
+  it("trả tệp đính kèm của bài khi module KHÔNG khoá", async () => {
+    const attachedLesson = lesson({
+      attachments: [
+        {
+          id: "a1",
+          name: "Syllabus",
+          fileName: "syllabus.pdf",
+          mime: "application/pdf",
+          sizeBytes: 1024,
+          r2Key: "courses/c1/attachments/abc.pdf",
+        },
+      ],
+    });
+    const mod = moduleRow({ lessons: [attachedLesson] });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [mod] }));
+    const data = await getCoursePlayerData("course-1", null);
+    expect(data!.modules[0].groups[0].lessons[0].attachments).toHaveLength(1);
+    expect(data!.modules[0].groups[0].lessons[0].attachments[0].name).toBe("Syllabus");
+  });
+
+  it("che sạch tệp của bài khi module đang khoá — đúng như audioUrl", async () => {
+    const attachedLesson = lesson({
+      attachments: [
+        {
+          id: "a1",
+          name: "Syllabus",
+          fileName: "syllabus.pdf",
+          mime: "application/pdf",
+          sizeBytes: 1024,
+          r2Key: "courses/c1/attachments/abc.pdf",
+        },
+      ],
+    });
+    const locked = moduleRow({ passwordHash: "hash", lessons: [attachedLesson] });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const data = await getCoursePlayerData("course-1", student);
+    expect(data!.modules[0].lock.locked).toBe(true);
+    expect(data!.modules[0].groups[0].lessons[0].attachments).toEqual([]);
+  });
+
+  it("KHÔNG che tệp cấp khoá học khi một module bị khoá", async () => {
+    const locked = moduleRow({ passwordHash: "hash" });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({
+        modules: [locked],
+        attachments: [
+          {
+            id: "a2",
+            name: "Nội quy",
+            fileName: "nq.pdf",
+            mime: "application/pdf",
+            sizeBytes: 2048,
+            r2Key: "courses/c1/attachments/def.pdf",
+          },
+        ],
+      }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const data = await getCoursePlayerData("course-1", student);
+    expect(data!.modules[0].lock.locked).toBe(true);
+    expect(data!.courseAttachments).toHaveLength(1);
+  });
+
+  it("không trả r2Key xuống client", async () => {
+    const attachedLesson = lesson({
+      attachments: [
+        {
+          id: "a1",
+          name: "Syllabus",
+          fileName: "syllabus.pdf",
+          mime: "application/pdf",
+          sizeBytes: 1024,
+          r2Key: "courses/c1/attachments/abc.pdf",
+        },
+      ],
+    });
+    const mod = moduleRow({ lessons: [attachedLesson] });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({
+        modules: [mod],
+        attachments: [
+          {
+            id: "a2",
+            name: "Nội quy",
+            fileName: "nq.pdf",
+            mime: "application/pdf",
+            sizeBytes: 2048,
+            r2Key: "courses/c1/attachments/def.pdf",
+          },
+        ],
+      }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const data = await getCoursePlayerData("course-1", owner);
+    expect(JSON.stringify(data)).not.toContain("r2Key");
+    expect(JSON.stringify(data)).not.toContain("abc.pdf");
+    expect(JSON.stringify(data)).not.toContain("def.pdf");
   });
 });

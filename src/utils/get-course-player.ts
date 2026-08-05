@@ -20,6 +20,15 @@ import { resolveTranscript } from "@/lib/audio-transcript";
 
 export type LessonStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
 
+/** Tệp đính kèm đã lược bỏ handle nội bộ (r2Key không bao giờ xuống client). */
+export interface PlayerAttachment {
+  id: string;
+  name: string;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+}
+
 export interface PlayerLesson {
   id: string;
   title: string;
@@ -42,6 +51,12 @@ export interface PlayerLesson {
   completionEnforced: boolean;
   status: LessonStatus;
   hasRequiredQuiz?: boolean;
+  /**
+   * Tệp đính kèm của bài (D-329). Rỗng khi module đang khoá, đúng như `audioUrl`
+   * và `audioTranscript` — nếu không thì đính kèm thành cửa sau đọc nội dung của
+   * module chưa tới hạn mở.
+   */
+  attachments: PlayerAttachment[];
 }
 
 /** A lesson group within a module. `id`/`title` null = the ungrouped lessons. */
@@ -92,9 +107,29 @@ export interface CoursePlayerData {
     byType: { type: string; total: number; completed: number }[];
   };
   modules: PlayerModule[];
+  /**
+   * Tệp cấp KHOÁ HỌC (D-329) — hiện ở mọi bài, nhóm "Tệp của khoá học". CỐ Ý
+   * không chịu module lock: nó không thuộc module nào, và syllabus là thứ học
+   * sinh cần đọc được ngay từ đầu.
+   */
+  courseAttachments: PlayerAttachment[];
 }
 
 const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"];
+
+/**
+ * Map tường minh sang DTO thay vì chỉ tin `select` ở query — lớp chặn thứ hai
+ * chống r2Key lộ ra client nếu ai đó lỡ đổi select ở trên (D-329).
+ */
+function toPlayerAttachment(a: {
+  id: string;
+  name: string;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+}): PlayerAttachment {
+  return { id: a.id, name: a.name, fileName: a.fileName, mime: a.mime, sizeBytes: a.sizeBytes };
+}
 
 export async function getCoursePlayerData(
   slug: string,
@@ -112,6 +147,12 @@ export async function getCoursePlayerData(
         select: { id: true },
       },
       enrollments: { where: { userId: user?.id ?? "" }, select: { lastLessonId: true } },
+      // Tệp cấp KHOÁ HỌC (D-329): lessonId null, hiện ở mọi bài.
+      attachments: {
+        where: { lessonId: null },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, fileName: true, mime: true, sizeBytes: true },
+      },
       modules: {
         orderBy: { sortOrder: "asc" },
         include: {
@@ -126,6 +167,16 @@ export async function getCoursePlayerData(
                       id: true,
                     },
                   },
+                },
+              },
+              attachments: {
+                orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+                select: {
+                  id: true,
+                  name: true,
+                  fileName: true,
+                  mime: true,
+                  sizeBytes: true,
                 },
               },
             },
@@ -235,6 +286,7 @@ export async function getCoursePlayerData(
         audioTranscript: lock.locked
           ? null
           : resolveTranscript(l.audioTranscript, assetTranscripts.get(l.audioUrl ?? "")),
+        attachments: lock.locked ? [] : l.attachments.map(toPlayerAttachment),
         completionRule: l.completionRule,
         completionThreshold: l.completionThreshold,
         completionEnforced: l.completionEnforced,
@@ -295,5 +347,6 @@ export async function getCoursePlayerData(
       })),
     },
     modules,
+    courseAttachments: course.attachments.map(toPlayerAttachment),
   };
 }
