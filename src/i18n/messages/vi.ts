@@ -114,6 +114,8 @@ export const vi = {
       CLASS_INVITE_ALREADY_ANSWERED: "Lời mời này đã được trả lời rồi.",
       CLASS_OPEN_IMMUTABLE: "Không thể dùng lời mời để vào lớp học tự do.",
       CLASS_ALREADY_ENDED: "Lớp này đã kết thúc.",
+      QUIZ_TIME_EXPIRED:
+        "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khóa học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",

@@ -114,6 +114,8 @@ export const en: Messages = {
       CLASS_INVITE_ALREADY_ANSWERED: "This invitation has already been answered.",
       CLASS_OPEN_IMMUTABLE: "The self-study class cannot be joined by invitation.",
       CLASS_ALREADY_ENDED: "This class has ended.",
+      QUIZ_TIME_EXPIRED:
+        "The time limit for this attempt has passed, so it was not graded. Contact your teacher if you hit a technical problem.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",

@@ -556,7 +556,8 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
   it("finalizes the pending attempt against its served snapshot", async () => {
     prismaMock.quizAttempt.findFirst.mockResolvedValue({
       id: "a1",
-      startedAt: new Date("2026-01-01T00:00:00Z"),
+      // H2: startedAt phải là mốc TƯƠNG ĐỐI, không được cắm ngày cứng, vì route giờ so hạn giờ thật.
+      startedAt: new Date(Date.now() - 60_000), // 60s trước — trong hạn 600s
       servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
     });
     prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
@@ -636,6 +637,60 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     expect(persisted).toBeGreaterThanOrEqual(89);
     expect(persisted).toBeLessThanOrEqual(95);
     expect(body.data.durationSeconds).toBe(persisted);
+  });
+
+  it("409 QUIZ_TIME_EXPIRED khi nộp quá hạn + grace, và KHÔNG ghi tiến độ (H2)", async () => {
+    // 600s giới hạn, bắt đầu 2 tiếng trước ⇒ quá hạn xa.
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+      servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
+    });
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] }, attemptId: "a1" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("QUIZ_TIME_EXPIRED");
+    // Attempt bị đóng lại thành 0 điểm để không nộp lại được…
+    const call = prismaMock.quizAttempt.updateMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ id: "a1", score: null });
+    expect(call.data).toMatchObject({ score: 0, passed: false });
+    // …nhưng KHÔNG có tiến độ, KHÔNG có chứng chỉ.
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("vẫn chấm bình thường khi nộp trong khoảng ân hạn (H2)", async () => {
+    // Hết giờ 30s trước → còn trong grace 120s.
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date(Date.now() - (600 + 30) * 1000),
+      servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
+    });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] }, attemptId: "a1" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+  });
+
+  it("owner xem trước KHÔNG bị chặn bởi hạn giờ (không có attempt để so) (H2)", async () => {
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    asUser({ id: "u-teacher", role: "teacher" });
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, servedQuestionIds: ["que1"] }, "?preview=1"),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
   });
 });
 

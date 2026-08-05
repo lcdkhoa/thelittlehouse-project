@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { Prisma, type ProgressStatus } from "@prisma/client";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { verifyShareToken } from "@/lib/share-access";
@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcript";
-import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
+import { isAttemptOverdue, isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { summarizeIntegrity, type ProctorReport } from "@/lib/quiz-proctor";
 import { RateLimitError } from "@/lib/rate-limit";
@@ -77,6 +77,28 @@ export async function POST(req: NextRequest, { params }: Params) {
         parseServed(pendingAttempt.servedQuestions).map((s) => s.questionId),
       );
       gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
+
+      // ── Hạn giờ: chốt Ở SERVER (H2, audit 2026-08-05) ──
+      // Đồng hồ đếm ngược chỉ sống ở client (QuizTimerContext), nên trước đây một
+      // lượt nộp muộn hàng giờ vẫn được chấm như thường. `startedAt` là mốc SERVER
+      // ghi lúc /start, không giả được từ client.
+      //
+      // Semantics = Moodle `autoabandon`: đóng attempt lại thành 0 điểm để nó
+      // không nộp lại được (và hiện ra trong sổ điểm với durationSeconds tố giác),
+      // rồi trả 409. KHÔNG ghi LessonProgress, KHÔNG phát chứng chỉ.
+      if (isAttemptOverdue(pendingAttempt.startedAt, quiz.timeLimitSeconds, new Date())) {
+        await prisma.quizAttempt.updateMany({
+          where: { id: pendingAttempt.id, score: null },
+          data: {
+            score: 0,
+            passed: false,
+            durationSeconds: pendingAttempt.startedAt
+              ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
+              : null,
+          },
+        });
+        throw new DomainError("QUIZ_TIME_EXPIRED", 409);
+      }
     } else if (exam && preview0 && servedQuestionIds && servedQuestionIds.length > 0) {
       // Preview of a pooled/shuffled exam (D-227): there is no persisted attempt to
       // read the served set from, so grade only the questions the client was served
