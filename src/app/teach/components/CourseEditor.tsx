@@ -78,6 +78,7 @@ import {
   GlobeIcon,
   CheckIcon,
   ImageIcon,
+  FileIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -89,6 +90,7 @@ import CertificateSettings from "./CertificateSettings";
 import ShareCourseDialog from "./ShareCourseDialog";
 import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
+import AttachmentManager from "./AttachmentManager";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
@@ -392,6 +394,7 @@ export default function CourseEditor({
   const [certOpen, setCertOpen] = useState(false);
   const [proctorOpen, setProctorOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
 
   // ── Series picker (D-147, owner-only) ──
   const [seriesOptions, setSeriesOptions] = useState<
@@ -744,6 +747,20 @@ export default function CourseEditor({
               </ModernButton>
             </>
           ) : null}
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+          {/* ── Tệp của khoá học (D-329) ──
+              CỐ Ý KHÔNG bọc `isOwner ?`: khác với Sao lưu/Chứng chỉ (owner-only
+              thật sự cả UI lẫn server), route ghi tệp cấp khoá đã cho co-teacher
+              ACCEPTED ghi qua `requirePermission` (không `requireOwner`) — quyết
+              định owner 2026-08-05 là để UI khớp với quyền server thay vì ẩn đi. */}
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<FileIcon size={18} />}
+            onClick={() => setFilesOpen(true)}
+          >
+            {t("teach.attachments.courseTitle")}
+          </ModernButton>
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
             component={Link}
@@ -1244,6 +1261,24 @@ export default function CourseEditor({
         }
       >
         <CourseBackupSettings courseId={course.id} />
+      </ModernFormDrawer>
+
+      {/* ── Tệp của khoá học (D-329) ──
+          Phạm vi KHÓA: lessonId = null. Những tệp này hiện ở nhóm "Tệp của khoá
+          học" trong tab Tệp của MỌI bài, nên syllabus không bị chôn ở Bài 1. */}
+      <ModernFormDrawer
+        open={filesOpen}
+        onClose={() => setFilesOpen(false)}
+        title={t("teach.attachments.courseTitle")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setFilesOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </Stack>
+        }
+      >
+        <AttachmentManager courseId={course.id} lessonId={null} />
       </ModernFormDrawer>
 
       {/* ── Classroom drawer ── */}
