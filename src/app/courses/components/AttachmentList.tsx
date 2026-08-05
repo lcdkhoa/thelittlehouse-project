@@ -1,11 +1,22 @@
 "use client";
 
 import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
-import { DownloadIcon, FileIcon } from "@/components/icons";
+import { DownloadIcon, FileIcon, LockIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { formatSize } from "@/lib/attachment-display";
+import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
+import type { AttachmentTone } from "@/lib/attachment-display";
 import { tokens } from "@/styles/color";
 import type { PlayerAttachment } from "@/utils/get-course-player";
+
+const TONE_COLOR: Record<AttachmentTone, string> = {
+  pdf: "error.main",
+  doc: "info.main",
+  sheet: "success.main",
+  slides: "secondary.main",
+  archive: "warning.main",
+  image: "primary.main",
+  plain: "text.secondary",
+};
 
 /**
  * Danh sách tệp tải về ở tab "Tệp" của rail phải (D-329). Hai nhóm theo quyết
@@ -18,11 +29,26 @@ import type { PlayerAttachment } from "@/utils/get-course-player";
 export default function AttachmentList({
   lessonFiles,
   courseFiles,
+  locked = false,
 }: {
   lessonFiles: PlayerAttachment[];
   courseFiles: PlayerAttachment[];
+  locked?: boolean;
 }) {
   const { t } = useTranslation();
+
+  // Chương bị khoá thì tệp cũng khoá — nhưng phải nói vì sao. Hiện "chưa có tệp
+  // nào" ở đây là nói dối: tệp có, chỉ chưa tới lúc.
+  if (locked) {
+    return (
+      <Box sx={{ textAlign: "center", color: "text.secondary", py: 4, px: 1 }}>
+        <LockIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
+        <Typography variant="body2" sx={{ maxWidth: "26ch", mx: "auto" }}>
+          {t("courses.notes.filesLocked")}
+        </Typography>
+      </Box>
+    );
+  }
 
   if (lessonFiles.length === 0 && courseFiles.length === 0) {
     return (
@@ -83,7 +109,23 @@ function Row({ file }: { file: PlayerAttachment }) {
         "&:hover": { bgcolor: "action.selected" },
       }}
     >
-      <FileIcon size={18} sx={{ color: "text.secondary", flexShrink: 0 }} />
+      <Box
+        aria-hidden
+        sx={{
+          width: 28,
+          height: 28,
+          flexShrink: 0,
+          display: "grid",
+          placeItems: "center",
+          borderRadius: `${tokens.radius.xs}px`,
+          bgcolor: "background.paper",
+          color: TONE_COLOR[attachmentTone(file.mime)],
+          fontSize: 8.5,
+          fontWeight: 700,
+        }}
+      >
+        {attachmentLabel(file.mime, file.fileName)}
+      </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
           {file.name}

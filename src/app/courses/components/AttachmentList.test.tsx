@@ -51,4 +51,19 @@ describe("AttachmentList", () => {
     );
     expect(screen.getByText(/3 MB/)).toBeInTheDocument();
   });
+
+  it("hiện nhãn loại tệp cạnh mỗi dòng", () => {
+    renderWithProviders(<AttachmentList lessonFiles={[F()]} courseFiles={[]} />, {
+      locale: "vi",
+    });
+    expect(screen.getByText("PDF")).toBeInTheDocument();
+  });
+
+  it("chương đang khoá thì nói rõ vì sao, không hiện danh sách rỗng", () => {
+    renderWithProviders(<AttachmentList lessonFiles={[]} courseFiles={[]} locked />, {
+      locale: "vi",
+    });
+    expect(screen.getByText(/khi chương được mở theo lịch/)).toBeInTheDocument();
+    expect(screen.queryByText("Bài này chưa có tệp nào.")).not.toBeInTheDocument();
+  });
 });
