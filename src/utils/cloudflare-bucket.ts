@@ -129,6 +129,33 @@ export async function objectExists(key: string): Promise<boolean> {
 }
 
 /**
+ * Kích cỡ thật của object trên R2, hoặc null nếu object không tồn tại (H3).
+ *
+ * `objectExists` ngay trên đã gọi HeadObject rồi **bỏ luôn `ContentLength`** —
+ * chính chỗ đó khiến route register tệp đính kèm phải tin con số client khai và
+ * quota trả phí vượt được. Tách hàm riêng thay vì đổi `objectExists` vì hàm đó
+ * còn dùng ở get-course-readiness.ts và không cần biết kích cỡ.
+ *
+ * Lỗi KHÁC 404 được ném lại: coi "mất quyền" thành "không có tệp" sẽ biến một sự
+ * cố hạ tầng thành thông báo sai cho giáo viên.
+ */
+export async function objectSize(key: string): Promise<number | null> {
+  try {
+    const head = await getR2Client().send(
+      new HeadObjectCommand({ Bucket: getR2Bucket(), Key: key }),
+    );
+    return typeof head.ContentLength === "number" ? head.ContentLength : null;
+  } catch (error) {
+    if (error instanceof Error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+        ?.httpStatusCode;
+      if (error.name === "NoSuchKey" || error.name === "NotFound" || status === 404) return null;
+    }
+    throw error;
+  }
+}
+
+/**
  * Public base for browser-fetchable media (audio, D-192). A Cloudflare-fronted
  * public R2 domain → free egress + native HTTP Range (so `<audio>` seeking works).
  */

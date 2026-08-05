@@ -9,6 +9,7 @@ import {
   getR2Bucket,
   getR2Client,
   objectExists,
+  objectSize,
 } from "./cloudflare-bucket";
 
 /**
@@ -61,6 +62,14 @@ export function presignAttachmentGet(key: string, fileName: string): Promise<str
 /** Object đã thực sự nằm trên R2 chưa (dùng trước khi tạo row DB). */
 export function attachmentObjectExists(key: string): Promise<boolean> {
   return objectExists(key);
+}
+
+/**
+ * Kích cỡ THẬT của object (byte), null nếu chưa có. Route register dùng con số
+ * này làm chân lý thay cho `sizeBytes` client gửi (H3).
+ */
+export function attachmentObjectSize(key: string): Promise<number | null> {
+  return objectSize(key);
 }
 
 /** Xoá bits trên R2. Idempotent. */

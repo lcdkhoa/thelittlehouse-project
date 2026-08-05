@@ -212,6 +212,42 @@ describe("objectExists", () => {
   });
 });
 
+describe("objectSize (H3)", () => {
+  it("trả ContentLength khi object tồn tại", async () => {
+    setValidEnv();
+    send.mockResolvedValue({ ContentLength: 5_242_880 });
+    const { objectSize } = await import("./cloudflare-bucket");
+    await expect(objectSize("courses/c1/attachments/a.pdf")).resolves.toBe(5_242_880);
+  });
+
+  it("trả null khi object không tồn tại (404/NotFound), không ném", async () => {
+    setValidEnv();
+    const err = new Error("nope") as Error & { $metadata: { httpStatusCode: number } };
+    err.name = "NotFound";
+    err.$metadata = { httpStatusCode: 404 };
+    send.mockRejectedValue(err);
+    const { objectSize } = await import("./cloudflare-bucket");
+    await expect(objectSize("khong-co")).resolves.toBeNull();
+  });
+
+  it("trả null khi R2 không cho biết ContentLength", async () => {
+    setValidEnv();
+    send.mockResolvedValue({});
+    const { objectSize } = await import("./cloudflare-bucket");
+    await expect(objectSize("courses/c1/attachments/a.pdf")).resolves.toBeNull();
+  });
+
+  it("ném lại lỗi KHÁC 404 (mất quyền, mạng) — không được lặng lẽ coi là 'không có'", async () => {
+    setValidEnv();
+    const err = new Error("access denied") as Error & { $metadata: { httpStatusCode: number } };
+    err.name = "AccessDenied";
+    err.$metadata = { httpStatusCode: 403 };
+    send.mockRejectedValue(err);
+    const { objectSize } = await import("./cloudflare-bucket");
+    await expect(objectSize("courses/c1/attachments/a.pdf")).rejects.toThrow();
+  });
+});
+
 describe("getObjectText", () => {
   it("returns null when the object has no body", async () => {
     setValidEnv();
@@ -307,10 +343,7 @@ describe("listObjects", () => {
   it("maps Contents to key/size, defaulting a missing Size to 0", async () => {
     setValidEnv();
     send.mockResolvedValue({
-      Contents: [
-        { Key: "a.mp3", Size: 100 },
-        { Key: "b.mp3" },
-      ],
+      Contents: [{ Key: "a.mp3", Size: 100 }, { Key: "b.mp3" }],
     });
     const { listObjects } = await import("./cloudflare-bucket");
     expect(await listObjects("prefix/")).toEqual([
