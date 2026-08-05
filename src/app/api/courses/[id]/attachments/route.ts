@@ -4,7 +4,10 @@ import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helper
 import { getCurrentUser, requirePermission } from "@/lib/auth";
 import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
+import { getLimitForTier } from "@/lib/entitlements";
+import { usedBytesForOwner } from "@/lib/media-storage";
 import { prisma } from "@/lib/prisma";
+import { effectiveTier } from "@/lib/subscription-core";
 import { attachmentObjectExists } from "@/utils/attachment-content";
 
 export const runtime = "nodejs";
@@ -97,7 +100,45 @@ export async function GET(req: NextRequest, { params }: Params) {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: DTO_SELECT,
     });
-    return jsonOk({ attachments: rows.map(toAttachmentDto) });
+
+    // Dung lượng chỉ tính khi Trung tâm tệp hỏi (?withStorage=1). Panel trong
+    // trình soạn bài gọi route này liên tục, không nên bắt nó trả giá cho hai
+    // truy vấn tổng hợp mà nó không hiển thị.
+    //
+    // Tính trên CHỦ KHOÁ chứ không phải người gọi: /api/teach/usage trả quota
+    // của chính người đăng nhập, nên một co-teacher sẽ thấy con số của mình —
+    // sai, và sai theo kiểu khó phát hiện. Cổng upload cũng tính trên chủ khoá.
+    let storage: { usedMb: number; limitMb: number } | null | undefined;
+    if (url.searchParams.get("withStorage") === "1") {
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+      });
+      if (!course?.ownerId) {
+        // Khoá mồ côi (chủ đã bị xoá): không có ai để tính quota. Trả null để
+        // client ẩn thanh dung lượng, thay vì hiện 0/0 trông như hết chỗ.
+        storage = null;
+      } else {
+        const ownerTier = effectiveTier(
+          course.owner?.tier,
+          course.owner?.tierExpiresAt,
+          new Date(),
+        );
+        const [usedBytes, limitMb] = await Promise.all([
+          usedBytesForOwner(course.ownerId),
+          getLimitForTier(ownerTier, "storage_max_mb"),
+        ]);
+        storage = {
+          usedMb: Math.round((usedBytes / (1024 * 1024)) * 100) / 100,
+          limitMb,
+        };
+      }
+    }
+
+    return jsonOk({
+      attachments: rows.map(toAttachmentDto),
+      ...(storage === undefined ? {} : { storage }),
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/courses/[id]/attachments");
   }

@@ -24,12 +24,17 @@ vi.mock("@/utils/attachment-content", () => ({
   attachmentObjectExists: vi.fn(async () => true),
   deleteAttachmentObject: vi.fn(async () => undefined),
 }));
+vi.mock("@/lib/media-storage", () => ({ usedBytesForOwner: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
+vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "premium") }));
 
 import { GET, POST } from "./route";
 import { requirePermission, getCurrentUser } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { attachmentObjectExists } from "@/utils/attachment-content";
+import { usedBytesForOwner } from "@/lib/media-storage";
+import { getLimitForTier } from "@/lib/entitlements";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const params = { params: Promise.resolve({ id: "c1" }) };
@@ -92,6 +97,41 @@ describe("GET /api/courses/[id]/attachments", () => {
     asMock(getCourseViewAccess).mockResolvedValue(null);
     const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET ?withStorage=1 (D-331)", () => {
+  it("không truyền cờ thì KHÔNG có khối storage và không tính quota", async () => {
+    const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+    const json = await res.json();
+    expect(json.data.storage).toBeUndefined();
+    expect(usedBytesForOwner).not.toHaveBeenCalled();
+  });
+
+  it("có cờ thì trả dung lượng tính trên CHỦ KHOÁ, không phải người gọi", async () => {
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      ownerId: "owner-1",
+      owner: { tier: "premium", tierExpiresAt: null },
+    });
+    asMock(usedBytesForOwner).mockResolvedValue(50 * 1024 * 1024);
+    asMock(getLimitForTier).mockResolvedValue(200);
+    const res = await GET(
+      new Request("http://x/api/courses/c1/attachments?withStorage=1") as never,
+      params,
+    );
+    const json = await res.json();
+    expect(usedBytesForOwner).toHaveBeenCalledWith("owner-1");
+    expect(json.data.storage).toEqual({ usedMb: 50, limitMb: 200 });
+  });
+
+  it("khoá mồ côi (ownerId null) không làm sập route", async () => {
+    asMock(prisma.course.findUnique).mockResolvedValue({ ownerId: null, owner: null });
+    const res = await GET(
+      new Request("http://x/api/courses/c1/attachments?withStorage=1") as never,
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.storage).toBeNull();
   });
 });
 
