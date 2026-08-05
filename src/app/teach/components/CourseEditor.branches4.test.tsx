@@ -1279,3 +1279,41 @@ describe("CourseEditor — bảng Quản lí khoá tải lại sau khi đóng ng
     await waitFor(() => expect(opsCalls()).toBe(2));
   });
 });
+
+describe("CourseEditor — không ghi đè phần đang gõ dở khi router.refresh() về muộn (L15)", () => {
+  it("giữ giá trị MỚI người dùng gõ tiếp sau khi bấm lưu, nhưng vẫn rebase field khác không bị đụng", async () => {
+    const fetchMock = okFetch();
+    const { rerender } = renderEditor(
+      courseFixture({ ownerId: null, title: "Khoá gốc", tags: ["a", "b"] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+    fireEvent.change(screen.getByDisplayValue("Khoá gốc"), { target: { value: "Khoá đã lưu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => c[0] === "/api/courses/c1")).toBe(true),
+    );
+
+    // Người dùng gõ tiếp TRONG LÚC router.refresh() còn đang round-trip.
+    fireEvent.change(screen.getByDisplayValue("Khoá đã lưu"), {
+      target: { value: "Khoá đang gõ tiếp" },
+    });
+
+    // router.refresh() về, course prop mới khớp ĐÚNG cái vừa gửi lên (không bị
+    // server normalize khác) — mô phỏng round-trip hoàn tất muộn.
+    rerender(
+      withSnackbar(
+        <CourseEditor
+          course={courseFixture({ ownerId: null, title: "Khoá đã lưu", tags: ["a", "b"] })}
+          readiness={null}
+          categories={[]}
+        />,
+      ),
+    );
+
+    // Field đang gõ dở KHÔNG bị ghi đè về giá trị đã lưu.
+    expect(screen.getByDisplayValue("Khoá đang gõ tiếp")).toBeInTheDocument();
+    // "Save details" vẫn enabled vì title giờ khác course.title mới nhất.
+    expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
+  });
+});

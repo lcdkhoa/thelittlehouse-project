@@ -181,6 +181,52 @@ type CategoryOption = {
   groupName: LocalizedString;
 };
 
+function metaFromCourse(course: SafeCourseDetail) {
+  return {
+    title: course.title,
+    slug: course.slug,
+    excerpt: course.excerpt,
+    description: course.description ?? "",
+    coverImage: course.coverImage ?? "",
+    coverPosition: course.coverPosition ?? "50% 50%",
+    categoryId: course.categoryId ?? "",
+    level: course.level,
+    tags: course.tags.join(", "),
+    visibility: course.visibility,
+    accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
+    // Content background — course-level since 2026-07-28 (owner-only).
+    bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
+    bgColor: course.bgColor ?? null,
+    bgImage: course.bgImage ?? null,
+    // "Bạn sẽ học được gì" bullets + series membership (D-147).
+    outcomes: (course.outcomes ?? []) as string[],
+    seriesId: course.seriesId ?? "",
+    seriesOrder: course.seriesOrder ?? 0,
+  };
+}
+
+function metaFieldEqual(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+  return a === b;
+}
+
+/**
+ * Rebase field-by-field sau một `saveMeta()` round-trip (L15, audit
+ * 2026-08-05). Chỉ lấy giá trị SERVER cho field nào `prev` vẫn còn khớp với
+ * cái đã GỬI LÊN (`submitted`) — field đó chưa bị ai đụng lại từ lúc bấm lưu.
+ * Field nào `prev` đã khác `submitted` (người dùng gõ tiếp trong lúc
+ * router.refresh() round-trip) thì GIỮ `prev`, không ghi đè.
+ */
+function mergeMetaAfterSave<T extends Record<string, unknown>>(prev: T, submitted: T, fresh: T): T {
+  const next = { ...prev };
+  for (const key of Object.keys(fresh) as (keyof T)[]) {
+    if (metaFieldEqual(prev[key], submitted[key])) {
+      next[key] = fresh[key];
+    }
+  }
+  return next;
+}
+
 export default function CourseEditor({
   course,
   readiness,
@@ -228,27 +274,7 @@ export default function CourseEditor({
   };
 
   // ── Meta form ──
-  const [meta, setMeta] = useState({
-    title: course.title,
-    slug: course.slug,
-    excerpt: course.excerpt,
-    description: course.description ?? "",
-    coverImage: course.coverImage ?? "",
-    coverPosition: course.coverPosition ?? "50% 50%",
-    categoryId: course.categoryId ?? "",
-    level: course.level,
-    tags: course.tags.join(", "),
-    visibility: course.visibility,
-    accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
-    // Content background — course-level since 2026-07-28 (owner-only).
-    bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
-    bgColor: course.bgColor ?? null,
-    bgImage: course.bgImage ?? null,
-    // "Bạn sẽ học được gì" bullets + series membership (D-147).
-    outcomes: (course.outcomes ?? []) as string[],
-    seriesId: course.seriesId ?? "",
-    seriesOrder: course.seriesOrder ?? 0,
-  });
+  const [meta, setMeta] = useState(() => metaFromCourse(course));
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
@@ -273,30 +299,21 @@ export default function CourseEditor({
   // so this only rebases after a save this component itself triggered — never
   // on a `course` prop refresh caused by an unrelated mutation (creating a
   // lesson, reordering, …), which would otherwise clobber in-progress edits.
+  //
+  // L15 (audit 2026-08-05): rebase THEO TỪNG FIELD qua `mergeMetaAfterSave`,
+  // không ghi đè toàn bộ `meta` — nếu người dùng gõ tiếp một field trong lúc
+  // `router.refresh()` còn đang round-trip, field đó khác `metaSnapshotRef`
+  // (giá trị lúc bấm lưu) nên được GIỮ, chỉ field chưa bị đụng lại mới lấy
+  // giá trị server.
   const pendingMetaSyncRef = useRef(false);
+  const metaSnapshotRef = useRef<ReturnType<typeof metaFromCourse> | null>(null);
   useEffect(() => {
     if (!pendingMetaSyncRef.current) return;
     pendingMetaSyncRef.current = false;
-    setMeta({
-      title: course.title,
-      slug: course.slug,
-      excerpt: course.excerpt,
-      description: course.description ?? "",
-      coverImage: course.coverImage ?? "",
-      coverPosition: course.coverPosition ?? "50% 50%",
-      categoryId: course.categoryId ?? "",
-      level: course.level,
-      tags: course.tags.join(", "),
-      visibility: course.visibility,
-      accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
-      // Content background — course-level since 2026-07-28 (owner-only).
-      bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
-      bgColor: course.bgColor ?? null,
-      bgImage: course.bgImage ?? null,
-      outcomes: (course.outcomes ?? []) as string[],
-      seriesId: course.seriesId ?? "",
-      seriesOrder: course.seriesOrder ?? 0,
-    });
+    const submitted = metaSnapshotRef.current;
+    metaSnapshotRef.current = null;
+    const fresh = metaFromCourse(course);
+    setMeta((prev) => (submitted ? mergeMetaAfterSave(prev, submitted, fresh) : fresh));
   }, [course]);
 
   const getChangedFields = () => {
@@ -357,6 +374,7 @@ export default function CourseEditor({
 
   const saveMeta = () =>
     run(async () => {
+      metaSnapshotRef.current = meta;
       await api(`/api/courses/${course.id}`, "PATCH", {
         title: meta.title,
         slug: meta.slug,
