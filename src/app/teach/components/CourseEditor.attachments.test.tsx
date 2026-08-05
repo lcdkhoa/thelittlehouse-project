@@ -34,6 +34,11 @@ vi.mock("./AttachmentManager", () => ({
     <div data-testid="attachment-manager" data-lesson={String(lessonId)} />
   ),
 }));
+vi.mock("./CourseFileHub", () => ({
+  default: ({ courseId }: { courseId: string }) => (
+    <div data-testid="course-file-hub" data-course={courseId} />
+  ),
+}));
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
@@ -75,19 +80,20 @@ function renderEditor(course: SafeCourseDetail) {
 describe("CourseEditor — tệp của khoá học", () => {
   it("hiện nút mở drawer tệp (owner-view mặc định của fixture)", () => {
     renderEditor(courseFixture());
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
+    // D-330: nút này đổi nhãn từ "Course files" sang "Files" (teach.courseMenu.filesCount).
+    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
   });
 
-  it("mở drawer thì AttachmentManager chạy ở phạm vi KHOÁ (lessonId null)", async () => {
+  it("mở drawer thì CourseFileHub chạy đúng courseId (D-331: thay AttachmentManager)", async () => {
     const user = userEvent.setup();
     renderEditor(courseFixture());
-    await user.click(screen.getByRole("button", { name: /Course files/ }));
-    const el = await waitFor(() => screen.getByTestId("attachment-manager"));
-    expect(el).toHaveAttribute("data-lesson", "null");
+    await user.click(screen.getByRole("button", { name: /Files/ }));
+    const el = await waitFor(() => screen.getByTestId("course-file-hub"));
+    expect(el).toHaveAttribute("data-course", "c1");
   });
 
   it("co-teacher (không phải owner) VẪN thấy nút — quyết định owner 2026-08-05: co-teacher đã ghi được tệp cấp khoá qua API nên không ẩn UI", () => {
     renderEditor(courseFixture({ ownerId: "someone-else" }));
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
   });
 });

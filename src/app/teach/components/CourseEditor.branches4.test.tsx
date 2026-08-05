@@ -64,7 +64,10 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   }),
   useFeature: (key: string) =>
     key === FEATURES.MODULE_ACCESS_LOCK
-      ? { allowed: entState.moduleLockAllowed, requiredPlan: entState.moduleLockAllowed ? null : "premium" }
+      ? {
+          allowed: entState.moduleLockAllowed,
+          requiredPlan: entState.moduleLockAllowed ? null : "premium",
+        }
       : { allowed: true, requiredPlan: null },
   useLimit: (key: string) => (key === FEATURES.MAX_PRIVATE_COURSES ? entState.privateLimit : 999),
   useFeatureValue: () => "",
@@ -111,7 +114,8 @@ vi.mock("./CourseBackupSettings", () => ({ default: () => <div data-testid="back
 // `useSortable` is stubbed to a static object (with a configurable
 // `isDragging` for the presentational drag-state branches).
 const dragEndRegistry = vi.hoisted(
-  () => ({}) as Record<string, (e: { active: { id: string }; over: { id: string } | null }) => void>,
+  () =>
+    ({}) as Record<string, (e: { active: { id: string }; over: { id: string } | null }) => void>,
 );
 const sortableMock = vi.hoisted(() => ({ isDragging: false }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
@@ -258,7 +262,11 @@ describe("CourseEditor — category grouping", () => {
     const user = userEvent.setup();
     renderWithProviders(
       withSnackbar(
-        <CourseEditor course={courseFixture({ ownerId: null })} readiness={null} categories={categories} />,
+        <CourseEditor
+          course={courseFixture({ ownerId: null })}
+          readiness={null}
+          categories={categories}
+        />,
       ),
       { locale: "en" },
     );
@@ -282,18 +290,27 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     expect(save).toBeEnabled();
     fireEvent.click(save);
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/courses/c1", expect.objectContaining({ method: "PATCH" })),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/courses/c1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
     );
     const call = fetchMock.mock.calls.find((c) => c[0] === "/api/courses/c1")!;
     expect(JSON.parse((call[1] as RequestInit).body as string).slug).toBe("new-slug");
   });
 
   it("detects a category change", async () => {
-    const categories = [{ id: "cat1", slug: "a", name: "Algebra", group: "math", groupName: "Math" }];
+    const categories = [
+      { id: "cat1", slug: "a", name: "Algebra", group: "math", groupName: "Math" },
+    ];
     okFetch([]);
     renderWithProviders(
       withSnackbar(
-        <CourseEditor course={courseFixture({ ownerId: null })} readiness={null} categories={categories} />,
+        <CourseEditor
+          course={courseFixture({ ownerId: null })}
+          readiness={null}
+          categories={categories}
+        />,
       ),
       { locale: "en" },
     );
@@ -318,7 +335,9 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     okFetch([]);
     renderEditor(courseFixture({ ownerId: null, tags: ["algebra"] }));
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.change(screen.getByDisplayValue("algebra"), { target: { value: "algebra, geometry" } });
+    fireEvent.change(screen.getByDisplayValue("algebra"), {
+      target: { value: "algebra, geometry" },
+    });
     expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
   });
 
@@ -399,7 +418,13 @@ describe("CourseEditor — dirty-field detection & save body", () => {
       ok: true,
       json: async () =>
         url === "/api/series"
-          ? { success: true, data: [{ id: "s1", title: "Series A" }, { id: "s2", title: "Series B", _count: { courses: 3 } }] }
+          ? {
+              success: true,
+              data: [
+                { id: "s1", title: "Series A" },
+                { id: "s2", title: "Series B", _count: { courses: 3 } },
+              ],
+            }
           : { success: true, data: {} },
     }));
     vi.stubGlobal("fetch", fetchMock);
@@ -484,7 +509,11 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("clears coverPosition to null when coverImage is removed", async () => {
     const fetchMock = okFetch([]);
     renderEditor(
-      courseFixture({ ownerId: null, coverImage: "https://example.com/cover.jpg", coverPosition: "" }),
+      courseFixture({
+        ownerId: null,
+        coverImage: "https://example.com/cover.jpg",
+        coverPosition: "",
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -513,7 +542,10 @@ describe("CourseEditor — create series", () => {
         return new Promise(() => {}); // never resolves
       }
       if (url === "/api/series" && method === "POST") {
-        return { ok: true, json: async () => ({ success: true, data: { id: "s-new", title: "New Series" } }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { id: "s-new", title: "New Series" } }),
+        };
       }
       return { ok: true, json: async () => ({ success: true, data: {} }) };
     });
@@ -526,7 +558,11 @@ describe("CourseEditor — create series", () => {
     fireEvent.change(screen.getByLabelText(/Series name/), { target: { value: "New Series" } });
     fireEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.some((c) => c[0] === "/api/series" && (c[1] as RequestInit)?.method === "POST")).toBe(true),
+      expect(
+        fetchMock.mock.calls.some(
+          (c) => c[0] === "/api/series" && (c[1] as RequestInit)?.method === "POST",
+        ),
+      ).toBe(true),
     );
     const call = fetchMock.mock.calls.find(
       (c) => c[0] === "/api/series" && (c[1] as RequestInit)?.method === "POST",
@@ -537,34 +573,39 @@ describe("CourseEditor — create series", () => {
 
 // ── Role matrix: owner / co-teacher / admin (D-213) ─────────────────────────
 describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
-  it("admin bypasses ownership: sees owner-only actions even on someone else's course", () => {
+  it("admin bypasses ownership: sees owner-only actions even on someone else's course", async () => {
     authState.user = { id: "admin-1", role: "admin" };
     renderEditor(courseFixture({ ownerId: "other-teacher", visibility: "DRAFT" }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Completion certificate" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quiz proctoring" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Backup & Restore" })).toBeInTheDocument();
+    // D-330: cert/proctor/backup moved off the flat bar into the "Manage course" menu.
+    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
+    expect(screen.getByText("Quiz proctoring")).toBeInTheDocument();
+    expect(screen.getByText("Backup & Restore")).toBeInTheDocument();
   });
 
-  it("the true owner (matching user id) sees owner-only actions", () => {
+  it("the true owner (matching user id) sees owner-only actions", async () => {
     authState.user = { id: "u1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "u1", visibility: "DRAFT" }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Completion certificate" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
   });
 
   it("a co-teacher (different id, not the owner) does not see owner-only actions and CoTeachersManager gets isOwner=false", async () => {
     authState.user = { id: "co-1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "the-owner", visibility: "DRAFT" }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Completion certificate" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Quiz proctoring" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Backup & Restore" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
+    expect(screen.queryByText("Completion certificate")).not.toBeInTheDocument();
+    expect(screen.queryByText("Quiz proctoring")).not.toBeInTheDocument();
+    expect(screen.queryByText("Backup & Restore")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Announcements & co-teachers" }));
-    const dialog = (await screen.findByRole("heading", { name: "Announcements & co-teachers" })).closest(
-      "[role='dialog']",
-    ) as HTMLElement;
+    fireEvent.click(screen.getByText("Announcements & co-teachers"));
+    const dialog = (
+      await screen.findByRole("heading", { name: "Announcements & co-teachers" })
+    ).closest("[role='dialog']") as HTMLElement;
     fireEvent.click(within(dialog).getByRole("button", { name: "Co-teachers" }));
     expect(coTeachersProps.current).toEqual({ courseId: "c1", isOwner: false });
   });
@@ -574,10 +615,13 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
 describe("CourseEditor — classroom tabs", () => {
   it("switches between announcements / co-teachers / live-sessions tabs", async () => {
     renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Announcements & co-teachers" }));
-    const dialog = (await screen.findByRole("heading", { name: "Announcements & co-teachers" })).closest(
-      "[role='dialog']",
-    ) as HTMLElement;
+    // D-330: "Announcements & co-teachers" is a tile inside the "Manage course"
+    // popover now, not a flat toolbar button.
+    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    fireEvent.click(await screen.findByText("Announcements & co-teachers"));
+    const dialog = (
+      await screen.findByRole("heading", { name: "Announcements & co-teachers" })
+    ).closest("[role='dialog']") as HTMLElement;
     expect(within(dialog).getByTestId("announcements-stub")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Co-teachers" }));
     expect(within(dialog).getByTestId("co-teachers-stub")).toBeInTheDocument();
@@ -590,7 +634,21 @@ describe("CourseEditor — classroom tabs", () => {
 describe("CourseEditor — summary stats & readiness edge cases", () => {
   it("shows a duration stat + formatted lesson-minutes label when a lesson has estimated minutes", () => {
     const course = courseFixture({
-      modules: [moduleObj({ lessons: [{ id: "l1", title: "Bài 1", type: "READING", sortOrder: 0, estimatedMinutes: 15, sectionId: null, videoUrl: null }] })],
+      modules: [
+        moduleObj({
+          lessons: [
+            {
+              id: "l1",
+              title: "Bài 1",
+              type: "READING",
+              sortOrder: 0,
+              estimatedMinutes: 15,
+              sectionId: null,
+              videoUrl: null,
+            },
+          ],
+        }),
+      ],
     });
     renderEditor(course, { l1: true });
     expect(screen.getByText("Total length")).toBeInTheDocument();
@@ -601,7 +659,16 @@ describe("CourseEditor — summary stats & readiness edge cases", () => {
     const course = courseFixture({
       modules: [
         moduleObj({
-          lessons: [{ id: "l1", title: "Bài 1", type: "READING", sortOrder: 0, sectionId: null, videoUrl: null }],
+          lessons: [
+            {
+              id: "l1",
+              title: "Bài 1",
+              type: "READING",
+              sortOrder: 0,
+              sectionId: null,
+              videoUrl: null,
+            },
+          ],
         }),
       ],
     });
@@ -662,7 +729,8 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     await waitFor(() => expect(closeBtn).toBeEnabled());
     await user.click(closeBtn);
     await waitFor(
-      () => expect(screen.queryByRole("heading", { name: "Course settings" })).not.toBeInTheDocument(),
+      () =>
+        expect(screen.queryByRole("heading", { name: "Course settings" })).not.toBeInTheDocument(),
       { timeout: 5000 },
     );
     await user.click(myCoursesCrumb());
@@ -674,7 +742,9 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     await user.click(screen.getByRole("button", { name: "Stay" }));
     await waitFor(() => expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument());
     // Its accessible name becomes "Settings1" once the badge text is appended.
-    expect(within(screen.getByRole("button", { name: /settings/i })).getByText("1")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: /settings/i })).getByText("1"),
+    ).toBeInTheDocument();
 
     await user.click(myCoursesCrumb());
     await user.click(await screen.findByRole("button", { name: "Leave" }));
@@ -751,7 +821,10 @@ describe("CourseEditor — module access-lock gating", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Remove password" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/modules/m1", expect.objectContaining({ method: "PATCH" })),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/modules/m1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
     );
     const call = fetchMock.mock.calls.find((c) => c[0] === "/api/modules/m1")!;
     const body = JSON.parse((call[1] as RequestInit).body as string);
@@ -845,7 +918,9 @@ describe("CourseEditor — section edit + stale-module race", () => {
   it("PATCHes an existing section's title from the edit dialog", async () => {
     const fetchMock = okFetch();
     renderEditor(
-      courseFixture({ modules: [moduleObj({ sections: [{ id: "s1", title: "Phần A", sortOrder: 0 }] })] }),
+      courseFixture({
+        modules: [moduleObj({ sections: [{ id: "s1", title: "Phần A", sortOrder: 0 }] })],
+      }),
       { l1: true },
     );
     fireEvent.click(screen.getByRole("button", { name: "Edit sub-module" }));
@@ -853,7 +928,10 @@ describe("CourseEditor — section edit + stale-module race", () => {
     fireEvent.change(screen.getByDisplayValue("Phần A"), { target: { value: "Phần A (sửa)" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/sections/s1", expect.objectContaining({ method: "PATCH" })),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/sections/s1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
     );
   });
 
@@ -863,9 +941,13 @@ describe("CourseEditor — section edit + stale-module race", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add lesson" }));
     await screen.findByRole("heading", { name: "Add lesson" });
     rerender(
-      withSnackbar(<CourseEditor course={courseFixture({ modules: [] })} readiness={null} categories={[]} />),
+      withSnackbar(
+        <CourseEditor course={courseFixture({ modules: [] })} readiness={null} categories={[]} />,
+      ),
     );
-    fireEvent.change(screen.getByRole("textbox", { name: /Title/ }), { target: { value: "Bài mới" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Title/ }), {
+      target: { value: "Bài mới" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
     await waitFor(() =>
       expect(fetchMock.mock.calls.some((c) => c[0] === "/api/modules/m1/lessons")).toBe(true),
@@ -880,7 +962,9 @@ describe("CourseEditor — section edit + stale-module race", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add sub-module" }));
     await screen.findByRole("heading", { name: "Add sub-module" });
     rerender(
-      withSnackbar(<CourseEditor course={courseFixture({ modules: [] })} readiness={null} categories={[]} />),
+      withSnackbar(
+        <CourseEditor course={courseFixture({ modules: [] })} readiness={null} categories={[]} />,
+      ),
     );
     fireEvent.change(screen.getByRole("textbox", { name: /Sub-module title/ }), {
       target: { value: "Phần mới" },
@@ -899,7 +983,11 @@ describe("CourseEditor — cover reposition drag math", () => {
   it("drags the cover to a new focal point (pointerdown -> pointermove)", async () => {
     okFetch();
     renderEditor(
-      courseFixture({ ownerId: null, coverImage: "https://example.com/cover.jpg", coverPosition: "" }),
+      courseFixture({
+        ownerId: null,
+        coverImage: "https://example.com/cover.jpg",
+        coverPosition: "",
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findByRole("button", { name: "Change cover" });
@@ -945,7 +1033,10 @@ describe("CourseEditor — drag reorder business logic", () => {
     renderEditor(twoModules());
     act(() => dragEndRegistry["dnd-modules-c1"]({ active: { id: "m1" }, over: { id: "m1" } }));
     await Promise.resolve();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-330: mount fires a background GET /ops-summary unconditionally (for the
+    // course-menu status lines), so "no fetch at all" no longer holds — assert
+    // the thing this test actually cares about: no reorder PATCH went out.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/modules/"))).toBe(false);
   });
 
   it("is a no-op when dropped outside any droppable (over is null)", async () => {
@@ -953,7 +1044,10 @@ describe("CourseEditor — drag reorder business logic", () => {
     renderEditor(twoModules());
     act(() => dragEndRegistry["dnd-modules-c1"]({ active: { id: "m1" }, over: null }));
     await Promise.resolve();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-330: mount fires a background GET /ops-summary unconditionally (for the
+    // course-menu status lines), so "no fetch at all" no longer holds — assert
+    // the thing this test actually cares about: no reorder PATCH went out.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/modules/"))).toBe(false);
   });
 
   it("is a no-op when neither id resolves inside the list (both indices -1)", async () => {
@@ -963,7 +1057,10 @@ describe("CourseEditor — drag reorder business logic", () => {
       dragEndRegistry["dnd-modules-c1"]({ active: { id: "ghost-a" }, over: { id: "ghost-b" } }),
     );
     await Promise.resolve();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-330: mount fires a background GET /ops-summary unconditionally (for the
+    // course-menu status lines), so "no fetch at all" no longer holds — assert
+    // the thing this test actually cares about: no reorder PATCH went out.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/modules/"))).toBe(false);
   });
 
   it("is a no-op when the target id is missing from the list (newIndex -1)", async () => {
@@ -971,7 +1068,10 @@ describe("CourseEditor — drag reorder business logic", () => {
     renderEditor(twoModules());
     act(() => dragEndRegistry["dnd-modules-c1"]({ active: { id: "m1" }, over: { id: "ghost" } }));
     await Promise.resolve();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-330: mount fires a background GET /ops-summary unconditionally (for the
+    // course-menu status lines), so "no fetch at all" no longer holds — assert
+    // the thing this test actually cares about: no reorder PATCH went out.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/modules/"))).toBe(false);
   });
 
   it("is a no-op when the resulting slot assignment doesn't change anything (duplicate sortOrder)", async () => {
@@ -979,7 +1079,10 @@ describe("CourseEditor — drag reorder business logic", () => {
     renderEditor(twoModules([5, 5]));
     act(() => dragEndRegistry["dnd-modules-c1"]({ active: { id: "m1" }, over: { id: "m2" } }));
     await Promise.resolve();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-330: mount fires a background GET /ops-summary unconditionally (for the
+    // course-menu status lines), so "no fetch at all" no longer holds — assert
+    // the thing this test actually cares about: no reorder PATCH went out.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/modules/"))).toBe(false);
   });
 
   it("PATCHes the swapped sortOrders for a real reorder (no success toast — run() called without a message)", async () => {
@@ -987,7 +1090,9 @@ describe("CourseEditor — drag reorder business logic", () => {
     renderEditor(twoModules());
     act(() => dragEndRegistry["dnd-modules-c1"]({ active: { id: "m2" }, over: { id: "m1" } }));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.filter((c) => (c[1] as RequestInit)?.method === "PATCH").length).toBe(2),
+      expect(
+        fetchMock.mock.calls.filter((c) => (c[1] as RequestInit)?.method === "PATCH").length,
+      ).toBe(2),
     );
     const m1Call = fetchMock.mock.calls.find((c) => c[0] === "/api/modules/m1")!;
     const m2Call = fetchMock.mock.calls.find((c) => c[0] === "/api/modules/m2")!;
@@ -1017,13 +1122,17 @@ describe("CourseEditor — course outline scroll fades", () => {
     renderEditor(courseFixture({ modules: [moduleObj()] }));
     const heading = screen.getByText("Course outline");
     const scrollBox = heading.nextElementSibling!.firstElementChild as HTMLElement;
-    const [topFade, bottomFade] = Array.from(
-      heading.nextElementSibling!.children,
-    ).slice(1) as HTMLElement[];
+    const [topFade, bottomFade] = Array.from(heading.nextElementSibling!.children).slice(
+      1,
+    ) as HTMLElement[];
     // jsdom never computes real layout — force an overflowing scroll state.
     Object.defineProperty(scrollBox, "clientHeight", { value: 100, configurable: true });
     Object.defineProperty(scrollBox, "scrollHeight", { value: 500, configurable: true });
-    Object.defineProperty(scrollBox, "scrollTop", { value: 50, configurable: true, writable: true });
+    Object.defineProperty(scrollBox, "scrollTop", {
+      value: 50,
+      configurable: true,
+      writable: true,
+    });
     expect(getComputedStyle(topFade).opacity).toBe("0");
     expect(getComputedStyle(bottomFade).opacity).toBe("0");
     fireEvent.scroll(scrollBox);
@@ -1100,7 +1209,8 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
       if (url === "/api/courses/c1/invites" && method === "POST") {
         postCount += 1;
         if (postCount === 1) return { ok: false, json: async () => ({ success: false }) };
-        if (postCount === 2) return { ok: false, json: async () => ({ success: false, error: "Already invited" }) };
+        if (postCount === 2)
+          return { ok: false, json: async () => ({ success: false, error: "Already invited" }) };
         invites = [...invites, { id: "inv1", email: "a@b.com" }];
         return { ok: true, json: async () => ({ success: true, data: {} }) };
       }
