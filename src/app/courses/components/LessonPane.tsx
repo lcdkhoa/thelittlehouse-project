@@ -31,7 +31,7 @@ import {
 } from "@/lib/course-settings";
 import { formatTimestamp } from "@/utils/format-timestamp";
 import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
-import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
+import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
 import AssignmentSubmit from "./AssignmentSubmit";
@@ -62,6 +62,7 @@ export default function LessonPane({
   nextHref,
   progressCompleted,
   progressTotal,
+  courseAttachments,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -82,6 +83,8 @@ export default function LessonPane({
   nextHref: string | null;
   progressCompleted?: number;
   progressTotal?: number;
+  /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
+  courseAttachments?: PlayerAttachment[];
 }) {
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
@@ -687,6 +690,8 @@ export default function LessonPane({
           // off for guests and for preview (see `notesEnabled`), so the hints tab
           // cannot appear on either path.
           hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}
+          lessonFiles={lesson.attachments ?? []}
+          courseFiles={courseAttachments ?? []}
         />
       ) : null}
 

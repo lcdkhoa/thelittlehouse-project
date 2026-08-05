@@ -164,6 +164,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
               nextHref={nextHref}
               progressCompleted={data.progress.completed}
               progressTotal={data.progress.total}
+              courseAttachments={data.courseAttachments}
             />
           )
         }

@@ -107,6 +107,21 @@ describe("LessonSideRail", () => {
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
   });
 
+  it("disables the Files tab when there are no files at all", () => {
+    setup({ lessonFiles: [], courseFiles: [] });
+    expect(screen.getByRole("button", { name: "Files" })).toBeDisabled();
+  });
+
+  it("enables the Files tab when the course has files even if this lesson does not", () => {
+    setup({
+      lessonFiles: [],
+      courseFiles: [
+        { id: "a1", name: "Rules", fileName: "rules.pdf", mime: "application/pdf", sizeBytes: 10 },
+      ],
+    });
+    expect(screen.getByRole("button", { name: "Files" })).not.toBeDisabled();
+  });
+
   it("collapses the panel down to just the icon strip on close (X), and reopens it from the strip", async () => {
     const user = userEvent.setup();
     setup({ notes: [note({ body: "Remember Bayes' theorem" })] });

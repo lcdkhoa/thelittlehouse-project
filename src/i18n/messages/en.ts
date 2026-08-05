@@ -1428,6 +1428,9 @@ export const en: Messages = {
       saveNote: "Save note",
       transcript: "Transcript",
       files: "Files",
+      filesLesson: "Files for this lesson",
+      filesCourse: "Course files",
+      filesEmpty: "No files for this lesson yet.",
       perLessonType: "Shown depending on lesson type",
       sidebarEmpty: "Tap “Save note” to add — your notes appear here.",
       saveVideoNote: "Save a note at the current time",
@@ -1447,6 +1450,11 @@ export const en: Messages = {
         blue: "Blue",
         pink: "Pink",
       },
+    },
+    attachments: {
+      download: "Download",
+      sizeKb: "{size} KB",
+      sizeMb: "{size} MB",
     },
     video: {
       checkpointTitle: "Quick question",

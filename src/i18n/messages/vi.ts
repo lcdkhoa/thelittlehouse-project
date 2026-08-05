@@ -1427,6 +1427,9 @@ export const vi = {
       saveNote: "Tạo ghi chú",
       transcript: "Phụ đề",
       files: "Tệp",
+      filesLesson: "Tệp của bài này",
+      filesCourse: "Tệp của khoá học",
+      filesEmpty: "Bài này chưa có tệp nào.",
       perLessonType: "Sẽ hiển thị tùy loại bài học",
       sidebarEmpty: "Bấm “Tạo ghi chú” để thêm — ghi chú của bạn sẽ hiện ở đây.",
       saveVideoNote: "Tạo ghi chú tại thời điểm này",
@@ -1446,6 +1449,11 @@ export const vi = {
         blue: "Xanh dương",
         pink: "Hồng",
       },
+    },
+    attachments: {
+      download: "Tải về",
+      sizeKb: "{size} KB",
+      sizeMb: "{size} MB",
     },
     video: {
       checkpointTitle: "Câu hỏi chớp nhoáng",

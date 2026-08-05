@@ -15,6 +15,8 @@ import {
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
+import type { PlayerAttachment } from "@/utils/get-course-player";
+import AttachmentList from "./AttachmentList";
 import type { PlayerControls } from "./VideoLessonPlayer";
 import NoteCard from "./notes/NoteCard";
 import type { LessonNoteDto } from "./notes/useLessonNotes";
@@ -50,6 +52,8 @@ export default function LessonSideRail({
   controls,
   transcript = null,
   hintsLessonId = null,
+  lessonFiles = [],
+  courseFiles = [],
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -69,6 +73,10 @@ export default function LessonSideRail({
    * come with them.
    */
   hintsLessonId?: string | null;
+  /** Tệp của bài đang xem (D-329). Đã bị che rỗng nếu module khoá. */
+  lessonFiles?: PlayerAttachment[];
+  /** Tệp cấp khoá học — hiện ở mọi bài. */
+  courseFiles?: PlayerAttachment[];
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
@@ -127,7 +135,14 @@ export default function LessonSideRail({
       icon: <StickyNoteIcon size={20} />,
       ready: true,
     },
-    { key: "files", label: t("courses.notes.files"), icon: <FileIcon size={20} />, ready: false },
+    {
+      key: "files",
+      label: t("courses.notes.files"),
+      icon: <FileIcon size={20} />,
+      // Sống khi khoá học hoặc bài này có tệp (D-329); vẫn là placeholder khi
+      // không có tệp nào, đúng như tab Phụ đề.
+      ready: lessonFiles.length > 0 || courseFiles.length > 0,
+    },
   ];
 
   return (
@@ -302,6 +317,25 @@ export default function LessonSideRail({
               >
                 {transcript}
               </Typography>
+            </>
+          ) : tab === "files" ? (
+            <>
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+              >
+                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  {t("courses.notes.files")}
+                </Typography>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.close")}
+                  onClick={() => setOpen(false)}
+                >
+                  <XIcon size={16} />
+                </IconButton>
+              </Stack>
+              <AttachmentList lessonFiles={lessonFiles} courseFiles={courseFiles} />
             </>
           ) : (
             <Box sx={{ textAlign: "center", color: "text.secondary", py: 5, px: 1 }}>
