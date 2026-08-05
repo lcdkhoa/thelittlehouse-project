@@ -309,3 +309,122 @@ describe("panel tệp nâng cấp (D-331)", () => {
     expect(screen.getByText("Syllabus")).toBeInTheDocument();
   });
 });
+
+describe("AttachmentManager — onChanged (H1)", () => {
+  it("gọi onChanged sau khi upload xong một tệp ở phạm vi KHOÁ", async () => {
+    const onChanged = vi.fn();
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/upload-url")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { uploadUrl: "https://r2.example/put", key: "courses/c1/attachments/x.pdf" },
+          }),
+        } as never;
+      }
+      if (u === "https://r2.example/put") return { ok: true, status: 200 } as never;
+      if (init?.method === "POST") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: {
+              attachment: {
+                id: "a9",
+                name: "moi.pdf",
+                fileName: "moi.pdf",
+                mime: "application/pdf",
+                sizeBytes: 10,
+                lessonId: null,
+              },
+            },
+          }),
+        } as never;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: { attachments: [] } }),
+      } as never;
+    }) as never;
+
+    render(<AttachmentManager courseId="c1" lessonId={null} onChanged={onChanged} />);
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "moi.pdf", { type: "application/pdf" }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it("gọi onChanged sau khi xoá xong", async () => {
+    const onChanged = vi.fn();
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") return { ok: true, status: 200 } as never;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            attachments: [
+              {
+                id: "a1",
+                name: "Đề cương",
+                fileName: "de-cuong.pdf",
+                mime: "application/pdf",
+                sizeBytes: 1024,
+                lessonId: null,
+              },
+            ],
+          },
+        }),
+      } as never;
+    }) as never;
+
+    render(<AttachmentManager courseId="c1" lessonId={null} onChanged={onChanged} />);
+    await screen.findByText("Đề cương");
+
+    await userEvent.click(screen.getByLabelText("Xoá"));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it("KHÔNG gọi onChanged khi thao tác thất bại (xoá lỗi)", async () => {
+    const onChanged = vi.fn();
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") return { ok: false, status: 500 } as never;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            attachments: [
+              {
+                id: "a1",
+                name: "Đề cương",
+                fileName: "de-cuong.pdf",
+                mime: "application/pdf",
+                sizeBytes: 1024,
+                lessonId: null,
+              },
+            ],
+          },
+        }),
+      } as never;
+    }) as never;
+
+    render(<AttachmentManager courseId="c1" lessonId={null} onChanged={onChanged} />);
+    await screen.findByText("Đề cương");
+    await userEvent.click(screen.getByLabelText("Xoá"));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+
+    await waitFor(() => expect(screen.getByText("Đề cương")).toBeInTheDocument());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});

@@ -52,9 +52,17 @@ interface AttachmentDto {
 export default function AttachmentManager({
   courseId,
   lessonId,
+  onChanged,
 }: {
   courseId: string;
   lessonId: string | null;
+  /**
+   * Gọi sau MỖI lần dữ liệu tệp đổi thật. Cha (CourseFileHub) dùng để tải lại
+   * lưới + thanh dung lượng, vì hai component giữ hai bản danh sách riêng và
+   * bản của cha sẽ cũ ngay sau lần upload đầu (H1, audit 2026-08-05).
+   * Tuỳ chọn: LessonEditor không có gì để làm mới nên không truyền.
+   */
+  onChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -140,6 +148,7 @@ export default function AttachmentManager({
       }
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
       setRenaming(null);
+      onChanged?.();
     } catch {
       snackbar.error(t("teach.attachments.uploadFailed"));
     }
@@ -201,6 +210,7 @@ export default function AttachmentManager({
           break;
         }
         setFiles((prev) => [...prev, reg.data.attachment]);
+        onChanged?.();
       }
     } finally {
       setUploading(false);
@@ -213,8 +223,10 @@ export default function AttachmentManager({
     setConfirming(null);
     try {
       const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
-      if (res.ok) setFiles((prev) => prev.filter((f) => f.id !== id));
-      else snackbar.error(t("teach.attachments.uploadFailed"));
+      if (res.ok) {
+        setFiles((prev) => prev.filter((f) => f.id !== id));
+        onChanged?.();
+      } else snackbar.error(t("teach.attachments.uploadFailed"));
     } catch {
       snackbar.error(t("teach.attachments.uploadFailed"));
     }
