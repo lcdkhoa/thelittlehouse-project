@@ -10,6 +10,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
 import type { AttachmentTone } from "@/lib/attachment-display";
+import type { Translator } from "@/i18n";
 import { tokens } from "@/styles/color";
 
 export interface HubLesson {
@@ -571,13 +572,7 @@ export default function CourseFileHub({
   );
 }
 
-function FileChip({
-  file,
-  t,
-}: {
-  file: Attachment;
-  t: (key: string, vars?: Record<string, unknown>) => string;
-}) {
+function FileChip({ file, t }: { file: Attachment; t: Translator }) {
   return (
     <Stack
       direction="row"
@@ -597,7 +592,7 @@ function FileChip({
         {file.name}
       </Typography>
       <Typography variant="caption" sx={{ color: "text.disabled" }}>
-        {formatSize(file.sizeBytes, t as never)}
+        {formatSize(file.sizeBytes, t)}
       </Typography>
     </Stack>
   );

@@ -87,7 +87,7 @@ import CertificateSettings from "./CertificateSettings";
 import ShareCourseDialog from "./ShareCourseDialog";
 import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
-import AttachmentManager from "./AttachmentManager";
+import CourseFileHub from "./CourseFileHub";
 import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
@@ -1267,13 +1267,15 @@ export default function CourseEditor({
         <CourseBackupSettings courseId={course.id} />
       </ModernFormDrawer>
 
-      {/* ── Tệp của khoá học (D-329) ──
-          Phạm vi KHÓA: lessonId = null. Những tệp này hiện ở nhóm "Tệp của khoá
-          học" trong tab Tệp của MỌI bài, nên syllabus không bị chôn ở Bài 1. */}
+      {/* ── Trung tâm tệp của khoá (D-329 → D-331) ──
+          840px thay vì 520 mặc định: cây chương→bài và lưới thẻ đều cần bề
+          ngang. `width` là prop có sẵn của ModernFormDrawer và nó tự thu về
+          100% dưới breakpoint sm, nên máy nhỏ không bị tràn. */}
       <ModernFormDrawer
         open={filesOpen}
         onClose={() => setFilesOpen(false)}
-        title={t("teach.attachments.courseTitle")}
+        width={840}
+        title={t("teach.attachments.hubTitle")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
             <Button variant="outlined" onClick={() => setFilesOpen(false)}>
@@ -1282,7 +1284,17 @@ export default function CourseEditor({
           </Stack>
         }
       >
-        <AttachmentManager courseId={course.id} lessonId={null} />
+        <CourseFileHub
+          courseId={course.id}
+          modules={course.modules.map((m) => ({
+            id: m.id,
+            title: m.title,
+            lessons: m.lessons.map((l) => ({
+              id: l.id,
+              title: l.title,
+            })),
+          }))}
+        />
       </ModernFormDrawer>
 
       {/* ── Classroom drawer ── */}
