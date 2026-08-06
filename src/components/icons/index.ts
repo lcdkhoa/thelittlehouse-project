@@ -109,3 +109,8 @@ export { default as MarkAllReadIcon } from "./MarkAllReadIcon";
 export { default as LogInIcon } from "./LogInIcon";
 export { default as UserCircleIcon } from "./UserCircleIcon";
 export { default as ChalkboardIcon } from "./ChalkboardIcon";
+export { default as AlertCircleIcon } from "./AlertCircleIcon";
+export { default as CancelCircleIcon } from "./CancelCircleIcon";
+export { default as VerifiedBadgeIcon } from "./VerifiedBadgeIcon";
+export { default as EyeOffIcon } from "./EyeOffIcon";
+export { default as ChevronDoubleIcon } from "./ChevronDoubleIcon";

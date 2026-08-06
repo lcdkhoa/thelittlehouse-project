@@ -123,4 +123,9 @@ export type IconName =
   | "mark-all-read"
   | "log-in"
   | "user-circle"
-  | "chalkboard";
+  | "chalkboard"
+  | "alert-circle"
+  | "cancel-circle"
+  | "verified-badge"
+  | "eye-off"
+  | "chevron-double";

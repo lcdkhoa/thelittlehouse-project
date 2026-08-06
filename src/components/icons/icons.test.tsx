@@ -104,6 +104,11 @@ import MarkAllReadIcon from "./MarkAllReadIcon";
 import LogInIcon from "./LogInIcon";
 import UserCircleIcon from "./UserCircleIcon";
 import ChalkboardIcon from "./ChalkboardIcon";
+import AlertCircleIcon from "./AlertCircleIcon";
+import CancelCircleIcon from "./CancelCircleIcon";
+import VerifiedBadgeIcon from "./VerifiedBadgeIcon";
+import EyeOffIcon from "./EyeOffIcon";
+import ChevronDoubleIcon from "./ChevronDoubleIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -664,5 +669,51 @@ describe("icon batch Q (notifications + account)", () => {
         BATCH_P.length +
         BATCH_Q.length,
     ).toBe(104);
+  });
+});
+
+const BATCH_R: Array<[string, IconComp, string]> = [
+  ["alert-circle", AlertCircleIcon, "M12 9.5v4.25"],
+  ["cancel-circle", CancelCircleIcon, "M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5"],
+  ["verified-badge", VerifiedBadgeIcon, "M12 3.5 5.5 6V12"],
+  ["eye-off", EyeOffIcon, "M4.5 4.5 19.5 19.5"],
+  ["chevron-double", ChevronDoubleIcon, "m6 5 6 6 6-6"],
+];
+
+describe("icon batch R (feedback/status)", () => {
+  it.each(BATCH_R)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 109 across eighteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length +
+        BATCH_O.length +
+        BATCH_P.length +
+        BATCH_Q.length +
+        BATCH_R.length,
+    ).toBe(109);
+  });
+
+  it("VerifiedBadgeIcon marks a [data-draw] stroke for self-draw", () => {
+    expect(
+      renderWithProviders(<VerifiedBadgeIcon />).container.querySelector("[data-draw]"),
+    ).not.toBeNull();
   });
 });
