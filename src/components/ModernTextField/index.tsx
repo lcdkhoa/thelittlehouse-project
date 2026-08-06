@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Close as CloseIcon,
-  Search as SearchIcon,
-  VisibilityOffOutlined,
-  VisibilityOutlined,
-} from "@mui/icons-material";
+import { EyeIcon, EyeOffIcon, SearchIcon, XIcon } from "@/components/icons";
 import {
   Box,
   IconButton,
@@ -131,11 +126,7 @@ export default function ModernTextField({
                   size="small"
                   onClick={() => setShowPassword((s) => !s)}
                 >
-                  {showPassword ? (
-                    <VisibilityOffOutlined fontSize="small" />
-                  ) : (
-                    <VisibilityOutlined fontSize="small" />
-                  )}
+                  {showPassword ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
                 </IconButton>
               </InputAdornment>
             ),
@@ -159,7 +150,7 @@ export default function ModernTextField({
             ...(slotProps?.input as object),
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
+                <SearchIcon size={20} />
               </InputAdornment>
             ),
             endAdornment:
@@ -171,7 +162,7 @@ export default function ModernTextField({
                     size="small"
                     onClick={onClear}
                   >
-                    <CloseIcon fontSize="small" />
+                    <XIcon size={20} />
                   </IconButton>
                 </InputAdornment>
               ) : undefined,

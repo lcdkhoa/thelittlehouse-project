@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleRounded } from "@mui/icons-material";
+import { CheckCircleIcon } from "@/components/icons";
 import { Box, Stack, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -32,7 +32,7 @@ export default function SaveStatus({
 
   return (
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-      <CheckCircleRounded sx={{ fontSize: 16, color: "success.main" }} />
+      <CheckCircleIcon size={16} data-testid="check-circle-icon" sx={{ color: "success.main" }} />
       <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
         {savedAt ? t("editor.block.savedAt", { time: savedAt }) : t("editor.block.synced")}
       </Typography>

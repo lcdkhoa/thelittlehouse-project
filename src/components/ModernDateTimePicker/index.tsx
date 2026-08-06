@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  CalendarTodayOutlined,
-  KeyboardArrowDown,
-  KeyboardArrowLeft,
-  KeyboardArrowRight,
-  KeyboardArrowUp,
-  KeyboardDoubleArrowLeft,
-  KeyboardDoubleArrowRight,
-  ScheduleOutlined,
-} from "@mui/icons-material";
+import { CalendarIcon, ChevronDoubleIcon, ChevronIcon, ClockIcon } from "@/components/icons";
 import {
   Box,
   Button,
@@ -231,7 +222,7 @@ function TimeWheel({
         onClick={() => step(-1)}
         sx={{ borderRadius: 1.5, py: 0 }}
       >
-        <KeyboardArrowUp fontSize="small" />
+        <ChevronIcon size={20} sx={{ transform: "rotate(180deg)" }} />
       </IconButton>
       <Box
         ref={scrollRef}
@@ -280,7 +271,7 @@ function TimeWheel({
         onClick={() => step(1)}
         sx={{ borderRadius: 1.5, py: 0 }}
       >
-        <KeyboardArrowDown fontSize="small" />
+        <ChevronIcon size={20} />
       </IconButton>
     </Stack>
   );
@@ -741,14 +732,14 @@ export default function ModernDateTimePicker({
         aria-label={t("datetimePicker.prevMonth")}
         onClick={() => setView(addMonths(view, -1))}
       >
-        <KeyboardArrowLeft fontSize="small" />
+        <ChevronIcon size={20} sx={{ transform: "rotate(90deg)" }} />
       </IconButton>
       <IconButton
         size="small"
         aria-label={t("datetimePicker.nextMonth")}
         onClick={() => setView(addMonths(view, 1))}
       >
-        <KeyboardArrowRight fontSize="small" />
+        <ChevronIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
       </IconButton>
     </Stack>
   );
@@ -807,15 +798,9 @@ export default function ModernDateTimePicker({
           {displayText || ph}
         </Box>
         {mode === "time" ? (
-          <ScheduleOutlined
-            fontSize="small"
-            sx={{ color: open ? "primary.main" : "text.secondary" }}
-          />
+          <ClockIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
         ) : (
-          <CalendarTodayOutlined
-            fontSize="small"
-            sx={{ color: open ? "primary.main" : "text.secondary" }}
-          />
+          <CalendarIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
         )}
         {label && (
           <Typography
@@ -915,14 +900,14 @@ export default function ModernDateTimePicker({
                 aria-label={t("datetimePicker.prevYear")}
                 onClick={() => setView(addMonths(view, -12))}
               >
-                <KeyboardDoubleArrowLeft fontSize="small" />
+                <ChevronDoubleIcon size={20} sx={{ transform: "rotate(90deg)" }} />
               </IconButton>
               <IconButton
                 size="small"
                 aria-label={t("datetimePicker.prevMonth")}
                 onClick={() => setView(addMonths(view, -1))}
               >
-                <KeyboardArrowLeft fontSize="small" />
+                <ChevronIcon size={20} sx={{ transform: "rotate(90deg)" }} />
               </IconButton>
               {monthTitle(view)}
               {numberOfMonths === 2 && monthTitle(addMonths(view, 1))}
@@ -931,14 +916,14 @@ export default function ModernDateTimePicker({
                 aria-label={t("datetimePicker.nextMonth")}
                 onClick={() => setView(addMonths(view, 1))}
               >
-                <KeyboardArrowRight fontSize="small" />
+                <ChevronIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
               </IconButton>
               <IconButton
                 size="small"
                 aria-label={t("datetimePicker.nextYear")}
                 onClick={() => setView(addMonths(view, 12))}
               >
-                <KeyboardDoubleArrowRight fontSize="small" />
+                <ChevronDoubleIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
               </IconButton>
             </Stack>
             <Stack direction="row" divider={<Divider orientation="vertical" flexItem />}>

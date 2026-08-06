@@ -1,6 +1,6 @@
 "use client";
 
-import { IosShareOutlined } from "@mui/icons-material";
+import { SendIcon } from "@/components/icons";
 import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -50,7 +50,7 @@ export default function ModernShareButton({
   return (
     <Tooltip title={t("common.share")}>
       <IconButton size={size} aria-label={t("common.share")} onClick={() => void share()} sx={sx}>
-        <IosShareOutlined sx={{ fontSize: size === "small" ? 18 : 22 }} />
+        <SendIcon size={size === "small" ? 18 : 22} />
       </IconButton>
     </Tooltip>
   );

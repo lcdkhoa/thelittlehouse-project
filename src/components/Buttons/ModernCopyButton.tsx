@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import CheckIcon from "@mui/icons-material/Check";
+import { CheckIcon, CopyIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -58,7 +57,11 @@ export default function ModernCopyButton({
           ...sx,
         }}
       >
-        {copied ? <CheckIcon fontSize="small" /> : <ContentCopyIcon fontSize="small" />}
+        {copied ? (
+          <CheckIcon size={20} data-testid="check-icon" />
+        ) : (
+          <CopyIcon size={20} data-testid="copy-icon" />
+        )}
       </IconButton>
     </Tooltip>
   );

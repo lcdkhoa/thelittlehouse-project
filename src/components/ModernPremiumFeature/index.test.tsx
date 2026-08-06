@@ -13,7 +13,7 @@ describe("<ModernPremiumFeature />", () => {
       <ModernPremiumFeature allowed icon={<span data-testid="the-icon">★</span>} />,
     );
     expect(screen.getByTestId("the-icon")).toBeInTheDocument();
-    expect(container.querySelector('[data-testid="LockOutlinedIcon"]')).toBeNull();
+    expect(container.querySelector('[data-testid="lock-icon"]')).toBeNull();
   });
 
   it("overlays a lock badge when not allowed", () => {
@@ -21,6 +21,6 @@ describe("<ModernPremiumFeature />", () => {
       <ModernPremiumFeature allowed={false} icon={<span data-testid="the-icon">★</span>} />,
     );
     expect(screen.getByTestId("the-icon")).toBeInTheDocument();
-    expect(container.querySelector('[data-testid="LockOutlinedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="lock-icon"]')).not.toBeNull();
   });
 });

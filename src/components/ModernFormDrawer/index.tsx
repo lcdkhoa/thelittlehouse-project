@@ -1,6 +1,6 @@
 "use client";
 
-import { Close } from "@mui/icons-material";
+import { XIcon } from "@/components/icons";
 import { Box, Drawer, IconButton, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
@@ -62,7 +62,7 @@ export default function ModernFormDrawer({
         <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexShrink: 0 }}>
           {headerAction}
           <IconButton onClick={onClose}>
-            <Close />
+            <XIcon />
           </IconButton>
         </Stack>
       </Stack>

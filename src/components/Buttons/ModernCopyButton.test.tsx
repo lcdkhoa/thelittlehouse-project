@@ -21,11 +21,11 @@ describe("ModernCopyButton", () => {
   it("copies the value and swaps to the success icon", async () => {
     writeText.mockResolvedValue(undefined);
     renderWithProviders(withSnackbar(<ModernCopyButton value="hello" />), { locale: "en" });
-    expect(screen.getByTestId("ContentCopyIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("copy-icon")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button"));
     expect(writeText).toHaveBeenCalledWith("hello");
-    await waitFor(() => expect(screen.getByTestId("CheckIcon")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("check-icon")).toBeInTheDocument());
   });
 
   it("keeps the copy icon and logs when the clipboard write fails", async () => {
@@ -33,7 +33,7 @@ describe("ModernCopyButton", () => {
     renderWithProviders(withSnackbar(<ModernCopyButton value="x" />), { locale: "en" });
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(console.error).toHaveBeenCalled());
-    expect(screen.getByTestId("ContentCopyIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("copy-icon")).toBeInTheDocument();
   });
 
   it("uses a custom tooltip label for the accessible name", () => {

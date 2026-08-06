@@ -2,16 +2,16 @@
 
 import type { ReactNode, ComponentProps } from "react";
 import { Badge, type BadgeProps } from "@mui/material";
-import { LockOutlined } from "@mui/icons-material";
+import { LockIcon } from "@/components/icons";
 
 export interface ModernPremiumFeatureProps extends Omit<BadgeProps, "children" | "badgeContent"> {
   icon: ReactNode;
   allowed: boolean;
-  lockIconProps?: ComponentProps<typeof LockOutlined>;
+  lockIconProps?: ComponentProps<typeof LockIcon>;
 }
 
 /**
- * ModernPremiumFeature wraps an icon or content with a LockOutlined badge
+ * ModernPremiumFeature wraps an icon or content with a lock badge
  * when a premium feature is not allowed/entitled for the current plan.
  */
 export default function ModernPremiumFeature({
@@ -27,8 +27,10 @@ export default function ModernPremiumFeature({
   return (
     <Badge
       badgeContent={
-        <LockOutlined
-          sx={{ fontSize: 10, color: "warning.main", ...lockIconProps?.sx }}
+        <LockIcon
+          size={10}
+          data-testid="lock-icon"
+          sx={{ color: "warning.main", ...lockIconProps?.sx }}
           {...lockIconProps}
         />
       }

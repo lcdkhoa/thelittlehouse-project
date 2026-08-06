@@ -13,13 +13,13 @@ import {
   Typography,
   Zoom,
 } from "@mui/material";
-import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import {
   ChevronIcon,
   ClipboardCheckIcon,
   ClockIcon,
+  CopyIcon,
   ExternalLinkIcon,
   GearIcon,
   ImageIcon,
@@ -2000,7 +2000,7 @@ function VideoPreview({
               snackbar.success(t("teach.lesson.urlCopied"));
             }}
           >
-            <ContentCopyOutlinedIcon sx={{ fontSize: 16 }} />
+            <CopyIcon size={16} />
           </IconButton>
         </Tooltip>
       </Stack>

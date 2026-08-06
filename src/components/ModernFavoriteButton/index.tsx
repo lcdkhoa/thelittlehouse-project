@@ -1,6 +1,6 @@
 "use client";
 
-import { Favorite, FavoriteBorder } from "@mui/icons-material";
+import { HeartIcon } from "@/components/icons";
 import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -74,11 +74,10 @@ export default function ModernFavoriteButton({
         }}
         sx={sx}
       >
-        {favorited ? (
-          <Favorite sx={{ fontSize: iconSize, color: "secondary.main" }} />
-        ) : (
-          <FavoriteBorder sx={{ fontSize: iconSize }} />
-        )}
+        <HeartIcon
+          size={iconSize}
+          sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
+        />
       </IconButton>
     </Tooltip>
   );

@@ -11,19 +11,19 @@ import SaveStatus from "./index";
 describe("<SaveStatus />", () => {
   it("shows the unsaved indicator when dirty (no check icon)", () => {
     const { container } = renderWithProviders(<SaveStatus dirty />);
-    expect(container.querySelector('[data-testid="CheckCircleRoundedIcon"]')).toBeNull();
+    expect(container.querySelector('[data-testid="check-circle-icon"]')).toBeNull();
     // an amber dot (Box) precedes the label
     expect(container.querySelectorAll("span, div").length).toBeGreaterThan(0);
   });
 
   it("shows the synced check when clean without a savedAt", () => {
     const { container } = renderWithProviders(<SaveStatus dirty={false} />);
-    expect(container.querySelector('[data-testid="CheckCircleRoundedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="check-circle-icon"]')).not.toBeNull();
   });
 
   it("renders the saved-at variant when a time is provided", () => {
     const { container } = renderWithProviders(<SaveStatus dirty={false} savedAt="10:30" />);
-    expect(container.querySelector('[data-testid="CheckCircleRoundedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="check-circle-icon"]')).not.toBeNull();
     // the formatted time appears in the label
     expect(screen.getByText(/10:30/)).toBeInTheDocument();
   });
