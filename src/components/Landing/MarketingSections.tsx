@@ -1,17 +1,17 @@
 "use client";
 
 import {
-  ArrowForward,
-  OndemandVideoOutlined,
-  TranslateOutlined,
-  TrendingUpOutlined,
-  WorkspacePremiumOutlined,
-  SchoolOutlined,
-} from "@mui/icons-material";
+  ArrowIcon,
+  CrownIcon,
+  GlobeIcon,
+  GraduationCapIcon,
+  TrendingUpIcon,
+  VideoIcon,
+  type IconProps,
+} from "@/components/icons";
 import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import type { ComponentType } from "react";
-import type { SvgIconProps } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import { AUTH } from "@/configs/constants";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
@@ -33,11 +33,11 @@ export interface LandingPlan {
   monthlyAmount: number | null;
 }
 
-const FEATURES: { key: string; icon: ComponentType<SvgIconProps> }[] = [
-  { key: "interactive", icon: OndemandVideoOutlined },
-  { key: "progress", icon: TrendingUpOutlined },
-  { key: "certificate", icon: WorkspacePremiumOutlined },
-  { key: "bilingual", icon: TranslateOutlined },
+const FEATURES: { key: string; icon: ComponentType<IconProps> }[] = [
+  { key: "interactive", icon: VideoIcon },
+  { key: "progress", icon: TrendingUpIcon },
+  { key: "certificate", icon: CrownIcon },
+  { key: "bilingual", icon: GlobeIcon },
 ];
 
 function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) {
@@ -106,7 +106,7 @@ export default function MarketingSections({
                   bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
                 })}
               >
-                <Icon sx={{ fontSize: 24 }} />
+                <Icon size={24} />
               </Box>
               <Typography variant="h5" sx={{ mb: 1 }}>
                 {t(`landing.features.${key}.title`)}
@@ -179,7 +179,7 @@ export default function MarketingSections({
                           color: "primary.main",
                         }}
                       >
-                        <SchoolOutlined sx={{ fontSize: 40, opacity: 0.5 }} />
+                        <GraduationCapIcon size={40} sx={{ opacity: 0.5 }} />
                       </Box>
                     )}
                   </Box>
@@ -209,7 +209,7 @@ export default function MarketingSections({
             </Box>
             <Box sx={{ textAlign: "center", mt: 5 }}>
               <Link href="/courses" style={{ textDecoration: "none" }}>
-                <Button variant="outlined" endIcon={<ArrowForward />} sx={{ borderRadius: "10px" }}>
+                <Button variant="outlined" endIcon={<ArrowIcon />} sx={{ borderRadius: "10px" }}>
                   {t("landing.featured.viewAll")}
                 </Button>
               </Link>
@@ -285,7 +285,7 @@ export default function MarketingSections({
           </Box>
           <Box sx={{ textAlign: "center", mt: 4 }}>
             <Link href="/pricing" style={{ textDecoration: "none" }}>
-              <Button variant="text" endIcon={<ArrowForward />} sx={{ fontWeight: 700 }}>
+              <Button variant="text" endIcon={<ArrowIcon />} sx={{ fontWeight: 700 }}>
                 {t("landing.pricing.compare")}
               </Button>
             </Link>

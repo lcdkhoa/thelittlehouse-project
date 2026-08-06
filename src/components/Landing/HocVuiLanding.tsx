@@ -7,12 +7,12 @@
 // Shares the real auth logic via <LoginForm/> — presentation only here.
 
 import {
-  AutoStoriesOutlined,
-  EmojiEventsOutlined,
-  LockOutlined,
-  SportsEsportsOutlined,
-  VerifiedUserOutlined,
-} from "@mui/icons-material";
+  BookOpenIcon,
+  GamepadIcon,
+  LockIcon,
+  TrophyIcon,
+  VerifiedBadgeIcon,
+} from "@/components/icons";
 import { Avatar, Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import Image from "next/image";
@@ -26,10 +26,10 @@ import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const FEATURES = [
-  { icon: AutoStoriesOutlined, title: "feature1Title", desc: "feature1Desc", color: "primary" },
-  { icon: SportsEsportsOutlined, title: "feature2Title", desc: "feature2Desc", color: "success" },
-  { icon: EmojiEventsOutlined, title: "feature3Title", desc: "feature3Desc", color: "secondary" },
-  { icon: VerifiedUserOutlined, title: "feature4Title", desc: "feature4Desc", color: "warning" },
+  { icon: BookOpenIcon, title: "feature1Title", desc: "feature1Desc", color: "primary" },
+  { icon: GamepadIcon, title: "feature2Title", desc: "feature2Desc", color: "success" },
+  { icon: TrophyIcon, title: "feature3Title", desc: "feature3Desc", color: "secondary" },
+  { icon: VerifiedBadgeIcon, title: "feature4Title", desc: "feature4Desc", color: "warning" },
 ] as const;
 
 export default function HocVuiLanding() {
@@ -164,7 +164,7 @@ export default function HocVuiLanding() {
             <Avatar
               sx={{ bgcolor: alpha(theme.palette.primary.main, 0.12), width: 52, height: 52 }}
             >
-              <LockOutlined sx={{ color: "primary.main" }} />
+              <LockIcon sx={{ color: "primary.main" }} />
             </Avatar>
             <Typography variant="h4">{t("landing.hocVui.signInTitle")}</Typography>
           </Stack>
@@ -207,7 +207,7 @@ export default function HocVuiLanding() {
                   height: 44,
                 }}
               >
-                <Icon sx={{ color: `${color}.main`, fontSize: 24 }} />
+                <Icon size={24} sx={{ color: `${color}.main` }} />
               </Avatar>
               <Box>
                 <Typography variant="caption" component="div" sx={{ fontWeight: 700 }}>
