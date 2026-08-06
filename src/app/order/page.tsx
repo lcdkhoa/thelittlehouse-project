@@ -3,8 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider } from "@mui/material";
-import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
-import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
+import { AlertCircleIcon, CheckCircleIcon } from "@/components/icons";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
@@ -184,7 +183,7 @@ function OrderDetailInner() {
     return (
       <PageContainer tier="reading">
         <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
-          <ErrorOutlinedIcon sx={{ fontSize: 60, color: "error.main", mb: 2 }} />
+          <AlertCircleIcon size={60} sx={{ color: "error.main", mb: 2 }} />
           <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
             {t("payment.order.errorTitle")}
           </Typography>
@@ -458,7 +457,7 @@ function OrderDetailInner() {
                 justifyContent: "center",
               }}
             >
-              <CheckCircleOutlinedIcon sx={{ fontSize: 56, color: "success.main" }} />
+              <CheckCircleIcon size={56} sx={{ color: "success.main" }} />
             </Box>
             <Stack spacing={1}>
               <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
@@ -487,7 +486,7 @@ function OrderDetailInner() {
                 justifyContent: "center",
               }}
             >
-              <ErrorOutlinedIcon sx={{ fontSize: 56, color: "error.main" }} />
+              <AlertCircleIcon size={56} sx={{ color: "error.main" }} />
             </Box>
             <Stack spacing={1}>
               <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>

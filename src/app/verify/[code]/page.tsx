@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
+import { BanIcon, VerifiedBadgeIcon } from "@/components/icons";
 import { Box, Chip, Container, Paper, Stack, Typography } from "@mui/material";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import { getLocale, getT } from "@/i18n/server";
@@ -51,7 +50,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
       >
         {!cert ? (
           <Stack spacing={1} sx={{ alignItems: "center" }}>
-            <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
+            <BanIcon size={48} sx={{ color: "error.main" }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {t("verify.notFound")}
             </Typography>
@@ -64,7 +63,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
           </Stack>
         ) : cert.revoked ? (
           <Stack spacing={1.5} sx={{ alignItems: "center" }}>
-            <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
+            <BanIcon size={48} sx={{ color: "error.main" }} />
             <Chip color="error" label={t("verify.revoked")} />
             <Typography variant="h5" sx={{ fontWeight: 700 }}>
               {cert.studentName}
@@ -76,7 +75,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
           </Stack>
         ) : (
           <Stack spacing={1.5} sx={{ alignItems: "center" }}>
-            <VerifiedOutlinedIcon color="success" sx={{ fontSize: 48 }} />
+            <VerifiedBadgeIcon size={48} sx={{ color: "success.main" }} />
             <Chip color="success" label={t("verify.valid")} />
             <Typography variant="h5" sx={{ fontWeight: 700, textAlign: "center" }}>
               {cert.studentName}

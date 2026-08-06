@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
+import { ArrowIcon, TagIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
@@ -363,10 +362,7 @@ export default function UpgradeForm({
                       slotProps={{
                         input: {
                           startAdornment: (
-                            <LocalOfferOutlinedIcon
-                              fontSize="small"
-                              sx={{ mr: 1, color: "text.secondary" }}
-                            />
+                            <TagIcon size={20} sx={{ mr: 1, color: "text.secondary" }} />
                           ),
                         },
                       }}
@@ -509,7 +505,7 @@ export default function UpgradeForm({
                 variant="contained"
                 onClick={handleCheckout}
                 disabled={submitting}
-                endIcon={<ArrowForwardIcon />}
+                endIcon={<ArrowIcon />}
                 sx={{ py: 1.5, fontWeight: 600 }}
               >
                 {submitting ? t("upgrade.processing") : t("upgrade.checkoutButton")}

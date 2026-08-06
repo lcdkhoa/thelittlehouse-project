@@ -1,6 +1,6 @@
 "use client";
 
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { ExternalLinkIcon } from "@/components/icons";
 import { Box, Button, Chip, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { EMBED_SANDBOX_BASE } from "@/configs/embed-allowlist";
@@ -37,7 +37,7 @@ export default function ExternalEmbed({
       variant="caption"
       sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
     >
-      <OpenInNewIcon sx={{ fontSize: 14 }} />
+      <ExternalLinkIcon size={14} />
       {t("editor.embed.openNewTab")}
     </MuiLink>
   );

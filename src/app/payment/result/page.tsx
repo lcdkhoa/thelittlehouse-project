@@ -3,9 +3,7 @@
 import { Suspense, useEffect, useState, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider } from "@mui/material";
-import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
-import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
-import PendingOutlinedIcon from "@mui/icons-material/PendingOutlined";
+import { AlertCircleIcon, CheckCircleIcon, HourglassIcon } from "@/components/icons";
 
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -183,7 +181,7 @@ function PaymentResultInner() {
                 justifyContent: "center",
               }}
             >
-              <CheckCircleOutlinedIcon sx={{ fontSize: 56, color: "success.main" }} />
+              <CheckCircleIcon size={56} sx={{ color: "success.main" }} />
             </Box>
           )}
 
@@ -199,7 +197,7 @@ function PaymentResultInner() {
                 justifyContent: "center",
               }}
             >
-              <ErrorOutlinedIcon sx={{ fontSize: 56, color: "error.main" }} />
+              <AlertCircleIcon size={56} sx={{ color: "error.main" }} />
             </Box>
           )}
 
@@ -215,7 +213,7 @@ function PaymentResultInner() {
                 justifyContent: "center",
               }}
             >
-              <PendingOutlinedIcon sx={{ fontSize: 56, color: "warning.main" }} />
+              <HourglassIcon size={56} sx={{ color: "warning.main" }} />
             </Box>
           )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import { GearIcon } from "@/components/icons";
 import { IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -56,7 +56,7 @@ export default function QualityMenu({ hls }: { hls: import("hls.js").default | n
           onClick={(e) => setAnchor(e.currentTarget)}
           aria-label={t("courses.player.quality")}
         >
-          <SettingsOutlinedIcon fontSize="small" />
+          <GearIcon size={20} />
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>

@@ -11,8 +11,7 @@
 import { useEffect, useState } from "react";
 import type { SxProps, Theme } from "@mui/material";
 import { Box, Chip, Stack, Typography } from "@mui/material";
-import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
-import HourglassBottomOutlinedIcon from "@mui/icons-material/HourglassBottomOutlined";
+import { HourglassIcon, TagIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 
@@ -66,7 +65,7 @@ export default function CampaignBadge({ name, label, endsAt, sx }: CampaignBadge
           border: `1px solid ${theme.palette.primary.main}`,
         })}
       >
-        <LocalOfferOutlinedIcon sx={{ fontSize: 16 }} />
+        <TagIcon size={16} />
         <Typography variant="caption" sx={{ fontWeight: 700 }}>
           {name}
         </Typography>
@@ -74,7 +73,7 @@ export default function CampaignBadge({ name, label, endsAt, sx }: CampaignBadge
       </Stack>
       {countdown && (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: "text.secondary" }}>
-          <HourglassBottomOutlinedIcon sx={{ fontSize: 14 }} />
+          <HourglassIcon size={14} />
           <Typography variant="caption" sx={{ fontFamily: "var(--font-mono)" }}>
             {countdown}
           </Typography>

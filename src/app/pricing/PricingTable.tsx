@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import CheckIcon from "@mui/icons-material/Check";
-import RemoveIcon from "@mui/icons-material/Remove";
+import { CheckIcon, MinusIcon } from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
 import {
   Box,
@@ -492,9 +491,17 @@ export default function PricingTable({
                       >
                         {f.valueType === "boolean" ? (
                           cells.has(cellKey) ? (
-                            <CheckIcon color="success" fontSize="small" />
+                            <CheckIcon
+                              size={20}
+                              data-testid="check-icon"
+                              sx={{ color: "success.main" }}
+                            />
                           ) : (
-                            <RemoveIcon color="disabled" fontSize="small" />
+                            <MinusIcon
+                              size={20}
+                              data-testid="minus-icon"
+                              sx={{ color: "text.disabled" }}
+                            />
                           )
                         ) : (
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>

@@ -1,14 +1,10 @@
 "use client";
 
-import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
-import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
+import { AlertCircleIcon, AlertIcon, HelpIcon, InfoIcon, type IconProps } from "@/components/icons";
 import {
   Box,
   IconButton,
   Tooltip,
-  type SvgIconProps,
   type SxProps,
   type Theme,
   type TooltipProps,
@@ -17,11 +13,11 @@ import type { ComponentType, ReactNode } from "react";
 
 export type ModernHelpTooltipVariant = "help" | "info" | "warning" | "error";
 
-const VARIANT_ICON: Record<ModernHelpTooltipVariant, ComponentType<SvgIconProps>> = {
-  help: HelpOutlineRoundedIcon,
-  info: InfoRoundedIcon,
-  warning: WarningRoundedIcon,
-  error: ErrorRoundedIcon,
+const VARIANT_ICON: Record<ModernHelpTooltipVariant, ComponentType<IconProps>> = {
+  help: HelpIcon,
+  info: InfoIcon,
+  warning: AlertIcon,
+  error: AlertCircleIcon,
 };
 
 // "help" has no MUI palette entry → fall back to the info palette for its accent.
@@ -125,7 +121,7 @@ export default function ModernHelpTooltip({
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        <Icon sx={{ fontSize: iconSize }} />
+        <Icon size={iconSize} />
       </IconButton>
     </Tooltip>
   );

@@ -275,8 +275,8 @@ describe("PricingTable — plan cards", () => {
 describe("PricingTable — comparison table", () => {
   it("shows a check icon for an enabled boolean feature and a dash for a disabled one", () => {
     const { container } = renderWithProviders(<PricingTable {...baseProps} />);
-    expect(container.querySelectorAll('[data-testid="CheckIcon"]')).toHaveLength(2);
-    expect(container.querySelectorAll('[data-testid="RemoveIcon"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-testid="check-icon"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-testid="minus-icon"]')).toHaveLength(1);
   });
 
   it("renders a numeric feature value with its localized unit", () => {

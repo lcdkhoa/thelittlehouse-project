@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import CheckIcon from "@mui/icons-material/Check";
+import { CheckIcon } from "@/components/icons";
 import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -95,7 +95,7 @@ function BenefitValue({ benefit }: { benefit: PlanBenefit }) {
 
   if (benefit.valueType === "boolean") {
     return benefit.value ? (
-      <CheckIcon color="success" fontSize="small" />
+      <CheckIcon size={20} sx={{ color: "success.main" }} />
     ) : (
       <Typography variant="body2" color="text.disabled" sx={{ fontWeight: 600 }}>
         {t("account.payment.benefitNone")}

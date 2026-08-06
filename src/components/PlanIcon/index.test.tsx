@@ -10,17 +10,17 @@ import PlanIcon from "./index";
 describe("<PlanIcon />", () => {
   it("renders the premium icon", () => {
     const { container } = renderWithProviders(<PlanIcon tier="premium" />);
-    expect(container.querySelector('[data-testid="AutoAwesomeOutlinedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="sparkle-icon"]')).not.toBeNull();
   });
 
   it("renders the ultra icon", () => {
     const { container } = renderWithProviders(<PlanIcon tier="ultra" />);
-    expect(container.querySelector('[data-testid="DiamondOutlinedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="crown-icon"]')).not.toBeNull();
   });
 
   it("falls back to the free (School) icon for any other tier", () => {
     const { container } = renderWithProviders(<PlanIcon tier="free" />);
-    expect(container.querySelector('[data-testid="SchoolOutlinedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="graduation-cap-icon"]')).not.toBeNull();
   });
 
   it("applies the size prop as fontSize", () => {
