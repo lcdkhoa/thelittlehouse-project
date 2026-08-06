@@ -1,6 +1,6 @@
 "use client";
 
-import { CalculateOutlined } from "@mui/icons-material";
+import { CalculatorIcon } from "@/components/icons";
 import { IconButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -50,7 +50,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
             },
           }}
         >
-          <ModernPremiumFeature allowed={allowed} icon={<CalculateOutlined />} />
+          <ModernPremiumFeature allowed={allowed} icon={<CalculatorIcon />} />
         </IconButton>
       </span>
     </Tooltip>

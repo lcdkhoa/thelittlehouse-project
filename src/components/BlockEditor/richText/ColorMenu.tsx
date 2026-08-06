@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  FormatColorReset,
-  FormatColorText,
-  BorderColor as HighlightIcon,
-} from "@mui/icons-material";
+import { ColorResetIcon, PaletteIcon } from "@/components/icons";
 import { Box, Divider, IconButton, Popover, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useState } from "react";
@@ -64,11 +60,7 @@ export default function ColorMenu({
               bgcolor: anyActive ? "action.selected" : "transparent",
             }}
           >
-            {kind === "text" ? (
-              <FormatColorText fontSize="small" />
-            ) : (
-              <HighlightIcon fontSize="small" />
-            )}
+            <PaletteIcon size={20} />
           </IconButton>
         </span>
       </Tooltip>
@@ -133,7 +125,7 @@ export default function ColorMenu({
             "&:hover": { bgcolor: "action.hover" },
           }}
         >
-          <FormatColorReset fontSize="small" />
+          <ColorResetIcon size={20} />
           {clearTitle}
         </Box>
       </Popover>

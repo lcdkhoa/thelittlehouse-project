@@ -1,18 +1,18 @@
 "use client";
 
 import {
-  Add,
-  AspectRatio,
-  DeleteOutlined,
-  Flip,
-  FormatAlignCenter,
-  FormatAlignLeft,
-  FormatAlignRight,
-  Remove,
-  RotateLeft,
-  RotateRight,
-  SwapHoriz,
-} from "@mui/icons-material";
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  AspectRatioIcon,
+  FlipIcon,
+  MinusIcon,
+  PlusIcon,
+  RotateLeftIcon,
+  RotateRightIcon,
+  SwapHorizontalIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { Box, Divider, IconButton, Paper, Slider, Tooltip, Typography } from "@mui/material";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
@@ -153,7 +153,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={() => updateAttributes({ align: "left" })}
                 sx={{ color: align === "left" ? "primary.main" : "text.secondary" }}
               >
-                <FormatAlignLeft fontSize="small" />
+                <AlignLeftIcon size={20} />
               </IconButton>
             </Tooltip>
             <Tooltip title={t("editor.imageMenu.alignCenter")}>
@@ -162,7 +162,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={() => updateAttributes({ align: "center" })}
                 sx={{ color: align === "center" ? "primary.main" : "text.secondary" }}
               >
-                <FormatAlignCenter fontSize="small" />
+                <AlignCenterIcon size={20} />
               </IconButton>
             </Tooltip>
             <Tooltip title={t("editor.imageMenu.alignRight")}>
@@ -171,7 +171,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={() => updateAttributes({ align: "right" })}
                 sx={{ color: align === "right" ? "primary.main" : "text.secondary" }}
               >
-                <FormatAlignRight fontSize="small" />
+                <AlignRightIcon size={20} />
               </IconButton>
             </Tooltip>
             <Sep />
@@ -180,7 +180,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 size="small"
                 onClick={() => updateAttributes({ rotation: rotate(rotation, -1) })}
               >
-                <RotateLeft fontSize="small" />
+                <RotateLeftIcon size={20} />
               </IconButton>
             </Tooltip>
             <Tooltip title={t("editor.imageMenu.rotateRight")}>
@@ -188,7 +188,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 size="small"
                 onClick={() => updateAttributes({ rotation: rotate(rotation, 1) })}
               >
-                <RotateRight fontSize="small" />
+                <RotateRightIcon size={20} />
               </IconButton>
             </Tooltip>
             <Sep />
@@ -198,7 +198,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={() => updateAttributes({ flipH: !flipH })}
                 sx={{ color: flipH ? "primary.main" : "text.secondary" }}
               >
-                <Flip fontSize="small" />
+                <FlipIcon size={20} />
               </IconButton>
             </Tooltip>
             <Tooltip title={t("editor.imageMenu.flipVertical")}>
@@ -207,7 +207,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={() => updateAttributes({ flipV: !flipV })}
                 sx={{ color: flipV ? "primary.main" : "text.secondary" }}
               >
-                <Flip fontSize="small" sx={{ transform: "rotate(90deg)" }} />
+                <FlipIcon size={20} sx={{ transform: "rotate(90deg)" }} />
               </IconButton>
             </Tooltip>
             <Sep />
@@ -217,18 +217,18 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                 onClick={toggleResize}
                 sx={{ color: resizeOpen ? "primary.main" : "text.secondary" }}
               >
-                <AspectRatio fontSize="small" />
+                <AspectRatioIcon size={20} />
               </IconButton>
             </Tooltip>
             <Tooltip title={t("editor.imageMenu.replace")}>
               <IconButton size="small" onClick={() => setReplaceOpen(true)}>
-                <SwapHoriz fontSize="small" />
+                <SwapHorizontalIcon size={20} />
               </IconButton>
             </Tooltip>
             <Sep />
             <Tooltip title={t("editor.imageMenu.delete")}>
               <IconButton size="small" color="error" onClick={() => deleteNode()}>
-                <DeleteOutlined fontSize="small" />
+                <TrashIcon size={20} />
               </IconButton>
             </Tooltip>
           </Box>
@@ -266,7 +266,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                       disabled={width <= WIDTH_MIN}
                       aria-label={t("editor.imageMenu.decreaseWidth")}
                     >
-                      <Remove fontSize="small" />
+                      <MinusIcon size={20} />
                     </IconButton>
                   </span>
                 </Tooltip>
@@ -295,7 +295,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                       disabled={width >= WIDTH_MAX}
                       aria-label={t("editor.imageMenu.increaseWidth")}
                     >
-                      <Add fontSize="small" />
+                      <PlusIcon size={20} />
                     </IconButton>
                   </span>
                 </Tooltip>

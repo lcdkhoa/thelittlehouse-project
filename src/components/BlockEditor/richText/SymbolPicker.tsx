@@ -1,6 +1,6 @@
 "use client";
 
-import { Functions } from "@mui/icons-material";
+import { CalculatorIcon } from "@/components/icons";
 import { Box, IconButton, Popover, Tooltip } from "@mui/material";
 import ModernTabs from "@/components/ModernTabs";
 import type { Editor } from "@tiptap/react";
@@ -51,7 +51,7 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
             onClick={handleOpenPopover}
             sx={{ color: "text.secondary" }}
           >
-            <ModernPremiumFeature allowed={allowed} icon={<Functions />} />
+            <ModernPremiumFeature allowed={allowed} icon={<CalculatorIcon />} />
           </IconButton>
         </span>
       </Tooltip>

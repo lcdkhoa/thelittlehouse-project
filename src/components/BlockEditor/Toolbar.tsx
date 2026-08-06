@@ -1,29 +1,29 @@
 "use client";
 
 import {
-  Code,
-  DataObject,
-  IntegrationInstructionsOutlined,
-  LockOutlined,
-  FormatAlignCenter,
-  FormatAlignLeft,
-  FormatAlignRight,
-  FormatBold,
-  FormatItalic,
-  FormatListBulleted,
-  FormatListNumbered,
-  FormatQuote,
-  HorizontalRule as HorizontalRuleIcon,
-  ImageOutlined,
-  LightbulbOutlined,
-  Redo,
-  StrikethroughS,
-  Subscript as SubscriptIcon,
-  Superscript as SuperscriptIcon,
-  TableChartOutlined,
-  Undo,
-  VideocamOutlined,
-} from "@mui/icons-material";
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  BoldIcon,
+  BulletListIcon,
+  CodeIcon,
+  BracesIcon,
+  DividerIcon,
+  ExternalLinkIcon,
+  ImageIcon,
+  ItalicIcon,
+  LightbulbIcon,
+  LockIcon,
+  NumberedListIcon,
+  QuoteIcon,
+  RedoIcon,
+  StrikethroughIcon,
+  SubscriptIcon,
+  SuperscriptIcon,
+  TableIcon,
+  UndoIcon,
+  VideoIcon,
+} from "@/components/icons";
 import { Box, Divider, IconButton, ToggleButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
@@ -120,14 +120,14 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
       >
-        <Undo fontSize="small" />
+        <UndoIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.redo")}
         onClick={() => editor.chain().focus().redo().run()}
         disabled={!editor.can().redo()}
       >
-        <Redo fontSize="small" />
+        <RedoIcon size={20} />
       </Btn>
       <Sep />
 
@@ -152,42 +152,42 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         active={editor.isActive("bold")}
         onClick={() => editor.chain().focus().toggleBold().run()}
       >
-        <FormatBold fontSize="small" />
+        <BoldIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.italic")}
         active={editor.isActive("italic")}
         onClick={() => editor.chain().focus().toggleItalic().run()}
       >
-        <FormatItalic fontSize="small" />
+        <ItalicIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.strike")}
         active={editor.isActive("strike")}
         onClick={() => editor.chain().focus().toggleStrike().run()}
       >
-        <StrikethroughS fontSize="small" />
+        <StrikethroughIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.inlineCode")}
         active={editor.isActive("code")}
         onClick={() => editor.chain().focus().toggleCode().run()}
       >
-        <Code fontSize="small" />
+        <CodeIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.subscript")}
         active={editor.isActive("subscript")}
         onClick={() => editor.chain().focus().toggleSubscript().run()}
       >
-        <SubscriptIcon fontSize="small" />
+        <SubscriptIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.superscript")}
         active={editor.isActive("superscript")}
         onClick={() => editor.chain().focus().toggleSuperscript().run()}
       >
-        <SuperscriptIcon fontSize="small" />
+        <SuperscriptIcon size={20} />
       </Btn>
       <Sep />
 
@@ -202,28 +202,28 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         active={editor.isActive("bulletList")}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
       >
-        <FormatListBulleted fontSize="small" />
+        <BulletListIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.orderedList")}
         active={editor.isActive("orderedList")}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
       >
-        <FormatListNumbered fontSize="small" />
+        <NumberedListIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.blockquote")}
         active={editor.isActive("blockquote")}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
       >
-        <FormatQuote fontSize="small" />
+        <QuoteIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.codeBlock")}
         active={editor.isActive("codeBlock")}
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
       >
-        <DataObject fontSize="small" />
+        <BracesIcon size={20} />
       </Btn>
       <Sep />
 
@@ -232,21 +232,21 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         active={editor.isActive({ textAlign: "left" })}
         onClick={() => editor.chain().focus().setTextAlign("left").run()}
       >
-        <FormatAlignLeft fontSize="small" />
+        <AlignLeftIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.alignCenter")}
         active={editor.isActive({ textAlign: "center" })}
         onClick={() => editor.chain().focus().setTextAlign("center").run()}
       >
-        <FormatAlignCenter fontSize="small" />
+        <AlignCenterIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.alignRight")}
         active={editor.isActive({ textAlign: "right" })}
         onClick={() => editor.chain().focus().setTextAlign("right").run()}
       >
-        <FormatAlignRight fontSize="small" />
+        <AlignRightIcon size={20} />
       </Btn>
       <Sep />
 
@@ -264,13 +264,13 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
             .run()
         }
       >
-        <LightbulbOutlined fontSize="small" />
+        <LightbulbIcon size={20} />
       </Btn>
       <Btn title={t("editor.toolbar.image")} onClick={() => setMedia("image")}>
-        <ImageOutlined fontSize="small" />
+        <ImageIcon size={20} />
       </Btn>
       <Btn title={t("editor.toolbar.video")} onClick={() => setMedia("video")}>
-        <VideocamOutlined fontSize="small" />
+        <VideoIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.table")}
@@ -278,23 +278,19 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
           editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         }
       >
-        <TableChartOutlined fontSize="small" />
+        <TableIcon size={20} />
       </Btn>
       <Btn
         title={t("editor.toolbar.horizontalRule")}
         onClick={() => editor.chain().focus().setHorizontalRule().run()}
       >
-        <HorizontalRuleIcon fontSize="small" />
+        <DividerIcon size={20} />
       </Btn>
       <Btn
         title={canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
         onClick={() => (canEmbed ? setMedia("embed") : router.push("/upgrade"))}
       >
-        {canEmbed ? (
-          <IntegrationInstructionsOutlined fontSize="small" />
-        ) : (
-          <LockOutlined fontSize="small" />
-        )}
+        {canEmbed ? <ExternalLinkIcon size={20} /> : <LockIcon size={20} />}
       </Btn>
 
       <ImagePickerDialog
