@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { Chip, Tooltip } from "@mui/material";
+import { LockIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 
@@ -34,7 +34,7 @@ export default function FeatureGate({
   return (
     <Tooltip title={t("subscription.upgradeTitle")}>
       <Chip
-        icon={<LockOutlinedIcon />}
+        icon={<LockIcon size={18} data-testid="lock-icon" />}
         label={label}
         size="small"
         onClick={() => openUpgrade(feature)}

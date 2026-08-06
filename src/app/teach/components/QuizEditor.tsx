@@ -36,9 +36,9 @@ import {
   PencilIcon,
   StackIcon,
   FileIcon,
+  HeadphonesIcon,
 } from "@/components/icons";
 import { tokens } from "@/styles/color";
-import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import MediaSourceDialog from "@/components/Media/MediaSourceDialog";
@@ -230,7 +230,11 @@ function InsertMenu({
         {mediaEnabled ? (
           <MenuItem onClick={() => run(canMedia ? onAudio : onLockedMedia)}>
             <ListItemIcon>
-              {canMedia ? <AudiotrackOutlinedIcon sx={{ fontSize: 18 }} /> : <LockIcon size={18} />}
+              {canMedia ? (
+                <HeadphonesIcon size={18} data-testid="headphones-icon" />
+              ) : (
+                <LockIcon size={18} />
+              )}
             </ListItemIcon>
             <ListItemText>{t("teach.quiz.insert.audio")}</ListItemText>
           </MenuItem>
@@ -289,7 +293,11 @@ function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () 
       ) : (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}>
           {media.kind === "AUDIO" ? (
-            <AudiotrackOutlinedIcon sx={{ fontSize: 18, color: "primary.main", flexShrink: 0 }} />
+            <HeadphonesIcon
+              size={18}
+              sx={{ color: "primary.main", flexShrink: 0 }}
+              data-testid="headphones-icon"
+            />
           ) : (
             <VideoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
           )}

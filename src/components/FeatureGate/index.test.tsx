@@ -43,7 +43,7 @@ describe("<FeatureGate />", () => {
     );
     expect(screen.queryByTestId("gated")).toBeNull();
     expect(container.querySelector(".MuiChip-root")).not.toBeNull();
-    expect(container.querySelector('[data-testid="LockOutlinedIcon"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="lock-icon"]')).not.toBeNull();
   });
 
   it("renders a custom fallback instead of the badge when provided", () => {

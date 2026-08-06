@@ -11,7 +11,6 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
@@ -25,7 +24,7 @@ import ModernTextField from "@/components/ModernTextField";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { UsersIcon } from "@/components/icons";
+import { UsersIcon, MoreVertIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
@@ -262,7 +261,7 @@ export default function RosterTable({
                 setMenu({ anchor: e.currentTarget, row: r });
               }}
             >
-              <MoreVertIcon fontSize="small" />
+              <MoreVertIcon size={20} />
             </IconButton>
           ) : null}
         </Stack>
