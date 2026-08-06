@@ -93,6 +93,12 @@ import TableIcon from "./TableIcon";
 import CodeIcon from "./CodeIcon";
 import BracesIcon from "./BracesIcon";
 import ColorResetIcon from "./ColorResetIcon";
+import AspectRatioIcon from "./AspectRatioIcon";
+import FlipIcon from "./FlipIcon";
+import RotateLeftIcon from "./RotateLeftIcon";
+import RotateRightIcon from "./RotateRightIcon";
+import SwapHorizontalIcon from "./SwapHorizontalIcon";
+import MinusIcon from "./MinusIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -575,5 +581,44 @@ describe("icon batch O (editor text-formatting)", () => {
     expect(
       renderWithProviders(<DividerIcon />).container.querySelector("[data-draw]"),
     ).not.toBeNull();
+  });
+});
+
+const BATCH_P: Array<[string, IconComp, string]> = [
+  ["aspect-ratio", AspectRatioIcon, "M4 9V6a2 2 0 0 1 2-2h3"],
+  ["flip", FlipIcon, "M12 4v16"],
+  ["rotate-left", RotateLeftIcon, "M14.5 4.5 11.5 6.5l1.5 3.3"],
+  ["rotate-right", RotateRightIcon, "M9.5 4.5 12.5 6.5l-1.5 3.3"],
+  ["swap-horizontal", SwapHorizontalIcon, "M5 9h12M13.5 5.5 17 9l-3.5 3.5"],
+  ["minus", MinusIcon, "M5 12h14"],
+];
+
+describe("icon batch P (image-node toolbar)", () => {
+  it.each(BATCH_P)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 99 across sixteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length +
+        BATCH_O.length +
+        BATCH_P.length,
+    ).toBe(99);
   });
 });

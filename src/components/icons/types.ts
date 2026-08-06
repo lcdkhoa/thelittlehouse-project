@@ -112,4 +112,10 @@ export type IconName =
   | "table"
   | "code"
   | "braces"
-  | "color-reset";
+  | "color-reset"
+  | "aspect-ratio"
+  | "flip"
+  | "rotate-left"
+  | "rotate-right"
+  | "swap-horizontal"
+  | "minus";
