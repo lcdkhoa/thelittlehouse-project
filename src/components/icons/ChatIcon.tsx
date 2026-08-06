@@ -4,7 +4,7 @@ import type { IconProps } from "./types";
 export default function ChatIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M20 12a7.5 7.5 0 0 1-10.8 6.7L4 20l1.3-4A7.5 7.5 0 1 1 20 12Z" />
+      <path d="M20.5 11.75a8.5 8.5 0 0 1-11.85 7.45l-4.2 1.28a.85.85 0 0 1-1.06-1.06l1.28-4.2A8.5 8.5 0 1 1 20.5 11.75Z" />
     </IconBase>
   );
 }

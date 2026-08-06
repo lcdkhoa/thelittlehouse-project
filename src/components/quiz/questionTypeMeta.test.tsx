@@ -1,21 +1,35 @@
 import { describe, expect, it } from "vitest";
+import type { ComponentType } from "react";
 import { renderWithProviders } from "../../../test/render";
+import { PieIcon, RadioDotIcon, type IconProps } from "@/components/icons";
 import { QuestionTypeIcon, QUESTION_TYPE_META } from "./questionTypeMeta";
+
+/**
+ * These assert *which glyph* a question type maps to. Read the expected markup off
+ * the icon component itself rather than pasting a copy of its path data here: the
+ * whole set was redrawn in bản soát 02 and every hard-coded copy broke silently.
+ */
+function glyphOf(Comp: ComponentType<IconProps>) {
+  const { container, unmount } = renderWithProviders(<Comp />);
+  const html = container.querySelector("svg")?.innerHTML ?? "";
+  unmount();
+  return html;
+}
 
 describe("QuestionTypeIcon", () => {
   it("renders the radio-dot glyph for SINGLE_CHOICE", () => {
     const { container } = renderWithProviders(<QuestionTypeIcon type="SINGLE_CHOICE" />);
-    expect(container.querySelector("svg")?.innerHTML).toContain('cx="12" cy="12" r="8.5"');
+    expect(container.querySelector("svg")?.innerHTML).toBe(glyphOf(RadioDotIcon));
   });
 
   it("renders the pie glyph for CHART", () => {
     const { container } = renderWithProviders(<QuestionTypeIcon type="CHART" />);
-    expect(container.querySelector("svg")?.innerHTML).toContain("M12 12V3.5M12 12l7.5 4");
+    expect(container.querySelector("svg")?.innerHTML).toBe(glyphOf(PieIcon));
   });
 
   it("falls back to SINGLE_CHOICE for an unknown type", () => {
     const { container } = renderWithProviders(<QuestionTypeIcon type="NOPE" />);
-    expect(container.querySelector("svg")?.innerHTML).toContain('cx="12" cy="12" r="8.5"');
+    expect(container.querySelector("svg")?.innerHTML).toBe(glyphOf(RadioDotIcon));
   });
 
   it("keeps the palette map stable (lesson-stats consumer relies on it)", () => {

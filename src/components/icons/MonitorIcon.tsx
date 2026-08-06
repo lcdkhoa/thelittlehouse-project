@@ -4,8 +4,8 @@ import type { IconProps } from "./types";
 export default function MonitorIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
+      <rect x="2.5" y="4" width="19" height="13" rx="3" />
+      <path d="M12 17v3.5M8 20.5h8" />
     </IconBase>
   );
 }

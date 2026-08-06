@@ -4,8 +4,9 @@ import type { IconProps } from "./types";
 export default function CreditCardIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 10h18M7 15h4" />
+      <rect x="2.5" y="5" width="19" height="14" rx="3.5" />
+      <path d="M2.5 10h19" />
+      <path d="M6.5 14.5h4" />
     </IconBase>
   );
 }

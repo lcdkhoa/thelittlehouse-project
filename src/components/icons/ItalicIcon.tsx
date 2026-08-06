@@ -4,7 +4,7 @@ import type { IconProps } from "./types";
 export default function ItalicIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M10 5h8M6 19h8M14 5l-4 14" />
+      <path d="M10 5.5h8.5M5.5 18.5H14M14.75 5.5 9.25 18.5" />
     </IconBase>
   );
 }

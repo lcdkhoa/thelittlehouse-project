@@ -5,9 +5,9 @@ export default function HeadphonesIcon(props: IconProps) {
   return (
     <IconBase {...props}>
       {/* Headband + two ear cups — the audio-lesson glyph (D-192). */}
-      <path data-draw d="M4 14v-2a8 8 0 0 1 16 0v2" />
-      <path d="M4 14a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2v-2Z" fill="currentColor" stroke="none" />
-      <path d="M20 14a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2v-2Z" fill="currentColor" stroke="none" />
+      <path data-draw pathLength="24" d="M5.25 13V11a6.75 6.75 0 0 1 13.5 0v2" />
+      <rect x="3" y="12.5" width="4.5" height="8" rx="2.25" />
+      <rect x="16.5" y="12.5" width="4.5" height="8" rx="2.25" />
     </IconBase>
   );
 }

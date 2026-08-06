@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
+import { CheckCircleIcon, XIcon } from "@/components/icons";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 
 /**
@@ -11,8 +12,24 @@ import ChoiceOptionCard from "./ChoiceOptionCard";
  * callback, and the graded correct/wrong affordances (icon + only-own-picks).
  */
 
-const CHECK_PATH = "m8.5 12 2.4 2.4L16 9";
-const X_PATH = "m6 6 12 12M18 6 6 18";
+/**
+ * The graded state is only visible as an icon, so these tests key off the icon's own
+ * path data — read from the components at run time rather than pasted here, because
+ * the whole set was redrawn in bản soát 02 and hard-coded copies broke silently.
+ */
+let CHECK_PATH = "";
+let X_PATH = "";
+
+beforeAll(() => {
+  const check = renderWithProviders(<CheckCircleIcon />);
+  CHECK_PATH = check.container.querySelector("path[data-draw]")?.getAttribute("d") ?? "";
+  check.unmount();
+  const x = renderWithProviders(<XIcon />);
+  X_PATH = x.container.querySelector("path")?.getAttribute("d") ?? "";
+  x.unmount();
+  expect(CHECK_PATH).not.toBe("");
+  expect(X_PATH).not.toBe("");
+});
 
 function baseProps(overrides: Partial<Parameters<typeof ChoiceOptionCard>[0]> = {}) {
   return {

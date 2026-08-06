@@ -4,7 +4,7 @@ import type { IconProps } from "./types";
 export default function GradeIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L2.6 9.6l5.8-.8Z" />
+      <path d="M12 3.65 14.32 9.15 20.27 9.66 15.76 13.57 17.11 19.39 12 16.3 6.89 19.39 8.24 13.57 3.73 9.66 9.68 9.15Z" />
     </IconBase>
   );
 }

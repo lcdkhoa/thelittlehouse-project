@@ -4,8 +4,9 @@ import type { IconProps } from "./types";
 export default function GlobeIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.5 12h17M12 3.5c2.5 2.3 2.5 14.7 0 17M12 3.5c-2.5 2.3-2.5 14.7 0 17" />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.45 2.5 2.45 15.5 0 18M12 3c-2.45 2.5-2.45 15.5 0 18" />
     </IconBase>
   );
 }

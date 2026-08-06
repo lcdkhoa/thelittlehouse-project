@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
+import { CheckCircleIcon, XIcon } from "@/components/icons";
 import QuizQuestionItem, { type QResult, type Question } from "./QuizQuestionItem";
 import { encodeClassificationPlacement } from "@/lib/classification-question";
 
@@ -15,17 +16,27 @@ import { encodeClassificationPlacement } from "@/lib/classification-question";
 
 // Same CheckCircleIcon/XIcon path data ChoiceOptionCard.test.tsx keys off of — the
 // icons render with no accessible name, so a `path[d="…"]` query is the only way to
-// tell "correct" from "wrong" state from the DOM without reaching into styles.
-const CHECK_PATH = "m8.5 12 2.4 2.4L16 9";
-const X_PATH = "m6 6 12 12M18 6 6 18";
+// tell "correct" from "wrong" state from the DOM without reaching into styles. Read
+// off the components at run time, not pasted: the set was redrawn in bản soát 02 and
+// every hard-coded copy of a path broke silently.
+let CHECK_PATH = "";
+let X_PATH = "";
+
+beforeAll(() => {
+  const check = renderWithProviders(<CheckCircleIcon />);
+  CHECK_PATH = check.container.querySelector("path[data-draw]")?.getAttribute("d") ?? "";
+  check.unmount();
+  const x = renderWithProviders(<XIcon />);
+  X_PATH = x.container.querySelector("path")?.getAttribute("d") ?? "";
+  x.unmount();
+  expect(CHECK_PATH).not.toBe("");
+  expect(X_PATH).not.toBe("");
+});
 
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
 
-function baseProps(
-  q: Question,
-  overrides: Partial<Parameters<typeof QuizQuestionItem>[0]> = {},
-) {
+function baseProps(q: Question, overrides: Partial<Parameters<typeof QuizQuestionItem>[0]> = {}) {
   return {
     q,
     qi: 0,
@@ -96,9 +107,7 @@ describe("R1 review reveal — SINGLE_CHOICE / MULTIPLE_CHOICE", () => {
       explanation: null,
     };
     const { container } = renderWithProviders(
-      <QuizQuestionItem
-        {...baseProps(q, { selected: ["o2"], result: overallResult, r })}
-      />,
+      <QuizQuestionItem {...baseProps(q, { selected: ["o2"], result: overallResult, r })} />,
     );
     // o1 (correct) was NOT picked -> must still reveal as "correct" (check icon).
     // o2 (picked) is wrong -> keeps its "wrong" (X icon). (The header's own
@@ -127,9 +136,7 @@ describe("R1 review reveal — SINGLE_CHOICE / MULTIPLE_CHOICE", () => {
       explanation: null,
     };
     const { container } = renderWithProviders(
-      <QuizQuestionItem
-        {...baseProps(q, { selected: ["o1"], result: overallResult, r })}
-      />,
+      <QuizQuestionItem {...baseProps(q, { selected: ["o1"], result: overallResult, r })} />,
     );
     // Both o1 (picked+correct) and o2 (unpicked+correct) reveal as "correct";
     // o3 (unpicked, not correct) stays neutral — no icon at all. (The header's
@@ -157,9 +164,7 @@ describe("R1 review reveal — TRUE_FALSE", () => {
     };
     // Learner picked FALSE — the wrong value.
     const { container } = renderWithProviders(
-      <QuizQuestionItem
-        {...baseProps(q, { selected: ["o1:false"], result: overallResult, r })}
-      />,
+      <QuizQuestionItem {...baseProps(q, { selected: ["o1:false"], result: overallResult, r })} />,
     );
     // The TRUE option was NOT picked, yet reveals as "correct" (answer key);
     // the FALSE option was picked and is "wrong". Neither row renders an icon

@@ -4,8 +4,8 @@ import type { IconProps } from "./types";
 export default function CheckSquareIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
-      <path data-draw d="m8 12 2.5 2.5 4.5-5" />
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <path data-draw pathLength="24" d="M7.5 12.5 10.5 15 16.5 9" />
     </IconBase>
   );
 }
