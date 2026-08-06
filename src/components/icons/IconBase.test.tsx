@@ -62,6 +62,15 @@ describe("<IconBase />", () => {
     expect(svg).toHaveAttribute("height", "40");
   });
 
+  it("forwards data-testid to the root svg", () => {
+    const { container } = renderWithProviders(
+      <IconBase data-testid="my-icon">
+        <path d="M0 0h1" />
+      </IconBase>,
+    );
+    expect(container.querySelector('[data-testid="my-icon"]')?.tagName.toLowerCase()).toBe("svg");
+  });
+
   it("reflects the animation via data-animate when motion is allowed", () => {
     stubMatchMedia(false);
     const { container } = renderWithProviders(

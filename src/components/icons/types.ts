@@ -11,6 +11,9 @@ export interface IconProps {
   animate?: IconAnimation;
   className?: string;
   sx?: SxProps<Theme>;
+  /** Escape hatch for tests to target a specific icon after a swap away from
+   *  MUI (which auto-injects a testid); forwarded verbatim to the root svg. */
+  "data-testid"?: string;
 }
 
 export type IconName =

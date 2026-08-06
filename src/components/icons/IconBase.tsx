@@ -30,6 +30,7 @@ export default function IconBase({
   animate,
   className,
   sx,
+  "data-testid": dataTestId,
   children,
 }: IconProps & { children: ReactNode }) {
   const reduced = useReducedMotion();
@@ -39,6 +40,7 @@ export default function IconBase({
     <Box
       component="svg"
       className={className}
+      data-testid={dataTestId}
       viewBox="0 0 24 24"
       width={size}
       height={size}
