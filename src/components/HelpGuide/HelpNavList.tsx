@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
-import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
+import { ChevronIcon } from "@/components/icons";
 import { GROUP_ICONS } from "./groupIcons";
 import HelpSearch from "./HelpSearch";
 import { useActiveHeading } from "@/hooks/useActiveHeading";
@@ -93,7 +93,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           },
                         }}
                       >
-                        {Icon ? <Icon sx={{ fontSize: 18, opacity: 0.75 }} /> : null}
+                        {Icon ? <Icon size={18} sx={{ opacity: 0.75 }} /> : null}
                         <Typography
                           component="span"
                           sx={{ fontSize: "inherit", fontWeight: "inherit" }}
@@ -119,7 +119,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                             transition: (theme) => theme.transitions.create("transform"),
                           }}
                         >
-                          <ExpandMoreOutlined sx={{ fontSize: 18 }} />
+                          <ChevronIcon size={18} />
                         </IconButton>
                       ) : null}
                     </Stack>

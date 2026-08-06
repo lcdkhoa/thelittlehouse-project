@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Box, Button, Drawer } from "@mui/material";
-import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import { BookOpenIcon } from "@/components/icons";
 import HelpNavList from "./HelpNavList";
 import { HELP_RAIL_WIDTH } from "./constants";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -23,7 +23,7 @@ export default function HelpMobileNav({ categories, searchIndex }: HelpMobileNav
       <Button
         variant="outlined"
         size="small"
-        startIcon={<MenuBookOutlined />}
+        startIcon={<BookOpenIcon />}
         onClick={() => setIsOpen(true)}
         sx={{ borderColor: "divider", color: "text.primary" }}
       >

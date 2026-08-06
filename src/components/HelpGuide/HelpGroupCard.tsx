@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Chip, Paper, Stack, Typography } from "@mui/material";
-import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
+import { ArrowIcon } from "@/components/icons";
 import Link from "next/link";
 import { GROUP_ICONS } from "./groupIcons";
 import { resolveLocale } from "@/utils/resolve-locale";
@@ -54,7 +54,7 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
             flexShrink: 0,
           }}
         >
-          {Icon ? <Icon sx={{ fontSize: 20 }} /> : null}
+          {Icon ? <Icon size={20} /> : null}
         </Box>
         {group.status === "comingSoon" ? (
           <Chip size="small" label={t("help.comingSoon")} sx={{ fontSize: 11, fontWeight: 700 }} />
@@ -79,7 +79,7 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
         }}
       >
         {t("help.readGuide")}
-        <ArrowForwardOutlined sx={{ fontSize: 14 }} />
+        <ArrowIcon size={14} />
       </Stack>
     </Paper>
   );

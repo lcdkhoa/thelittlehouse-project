@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { Box, Paper, Stack, Typography } from "@mui/material";
-import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
-import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
+import { ArrowIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { resolveLocale } from "@/utils/resolve-locale";
 import type { HelpGroupMeta } from "@/lib/help-content";
@@ -41,7 +40,7 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
             direction="row"
             sx={{ alignItems: "center", gap: 0.5, color: "text.disabled", mb: 0.25 }}
           >
-            <ArrowBackOutlined sx={{ fontSize: 14 }} />
+            <ArrowIcon size={14} sx={{ transform: "rotate(180deg)" }} />
             <Typography sx={{ fontSize: 11, fontWeight: 700 }}>
               {t("help.pager.previous")}
             </Typography>
@@ -72,7 +71,7 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
             }}
           >
             <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{t("help.pager.next")}</Typography>
-            <ArrowForwardOutlined sx={{ fontSize: 14 }} />
+            <ArrowIcon size={14} />
           </Stack>
           <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>
             {resolveLocale(next.title, locale)}

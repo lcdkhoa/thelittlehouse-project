@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Box, Button, Drawer } from "@mui/material";
-import ListOutlined from "@mui/icons-material/ListOutlined";
+import { MenuIcon } from "@/components/icons";
 import HelpTableOfContents from "./HelpTableOfContents";
 import { HELP_TOC_WIDTH } from "./constants";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -17,7 +17,7 @@ export default function HelpTocDrawer() {
       <Button
         variant="outlined"
         size="small"
-        startIcon={<ListOutlined />}
+        startIcon={<MenuIcon />}
         onClick={() => setIsOpen(true)}
         sx={{ borderColor: "divider", color: "text.primary" }}
       >

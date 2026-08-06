@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Box, InputAdornment, Paper, TextField, Typography } from "@mui/material";
-import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import { SearchIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { searchHelp, type HelpSearchResult } from "@/lib/help-search";
 import type { HelpSearchEntry } from "@/lib/help-content";
@@ -84,7 +84,7 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
           input: {
             startAdornment: (
               <InputAdornment position="start">
-                <SearchOutlined sx={{ fontSize: 18, color: "text.disabled" }} />
+                <SearchIcon size={18} sx={{ color: "text.disabled" }} />
               </InputAdornment>
             ),
           },

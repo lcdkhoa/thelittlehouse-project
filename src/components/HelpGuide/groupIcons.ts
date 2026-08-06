@@ -1,25 +1,28 @@
-import type SvgIcon from "@mui/material/SvgIcon";
-import RocketLaunchOutlined from "@mui/icons-material/RocketLaunchOutlined";
-import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
-import QuizOutlined from "@mui/icons-material/QuizOutlined";
-import AssignmentTurnedInOutlined from "@mui/icons-material/AssignmentTurnedInOutlined";
-import ForumOutlined from "@mui/icons-material/ForumOutlined";
-import WorkspacePremiumOutlined from "@mui/icons-material/WorkspacePremiumOutlined";
-import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
-import CreditCardOutlined from "@mui/icons-material/CreditCardOutlined";
-import BackupOutlined from "@mui/icons-material/BackupOutlined";
+import type { ComponentType } from "react";
+import {
+  BookOpenIcon,
+  ChatIcon,
+  ClipboardCheckIcon,
+  CreditCardIcon,
+  CrownIcon,
+  ListCheckIcon,
+  PaletteIcon,
+  PublishIcon,
+  RestoreIcon,
+  type IconProps,
+} from "@/components/icons";
 
-export type IconComponent = typeof SvgIcon;
+export type IconComponent = ComponentType<IconProps>;
 
 /** Keyed by `HelpGroupMeta.slug` (src/lib/help-content.ts). */
 export const GROUP_ICONS: Record<string, IconComponent> = {
-  getStarted: RocketLaunchOutlined,
-  authoring: MenuBookOutlined,
-  quiz: QuizOutlined,
-  grading: AssignmentTurnedInOutlined,
-  classroom: ForumOutlined,
-  certificates: WorkspacePremiumOutlined,
-  appearance: PaletteOutlined,
-  billing: CreditCardOutlined,
-  backup: BackupOutlined,
+  getStarted: PublishIcon,
+  authoring: BookOpenIcon,
+  quiz: ListCheckIcon,
+  grading: ClipboardCheckIcon,
+  classroom: ChatIcon,
+  certificates: CrownIcon,
+  appearance: PaletteIcon,
+  billing: CreditCardIcon,
+  backup: RestoreIcon,
 };

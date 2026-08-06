@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Fab } from "@mui/material";
-import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
+import { ArrowIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const SHOW_AFTER = 600;
@@ -29,7 +29,7 @@ export default function HelpScrollTop() {
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       sx={{ position: "fixed", right: 24, bottom: 24, zIndex: (theme) => theme.zIndex.speedDial }}
     >
-      <ArrowUpwardOutlined fontSize="small" />
+      <ArrowIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
     </Fab>
   );
 }

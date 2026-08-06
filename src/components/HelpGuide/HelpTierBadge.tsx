@@ -1,7 +1,7 @@
 "use client";
 
 import { Chip } from "@mui/material";
-import WorkspacePremiumOutlined from "@mui/icons-material/WorkspacePremiumOutlined";
+import { CrownIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface HelpTierBadgeProps {
@@ -19,7 +19,7 @@ export default function HelpTierBadge({ tier }: HelpTierBadgeProps) {
     <Chip
       component="span"
       size="small"
-      icon={<WorkspacePremiumOutlined sx={{ fontSize: "14px !important" }} />}
+      icon={<CrownIcon size={14} />}
       label={t(`help.tierBadge.${tier}`)}
       sx={{
         bgcolor: "warning.light",
