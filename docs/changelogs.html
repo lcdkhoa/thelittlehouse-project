@@ -3554,6 +3554,15 @@
         '`FeatureGate/index.test.tsx` có đúng cái bẫy D-340 đã cảnh: assert cứng `querySelector([data-testid="LockOutlinedIcon"])` (testid MUI tự sinh) — phải thêm `data-testid="lock-icon"` tường minh + sửa assertion, đúng pattern đã lặp lại suốt Phase 3. **Phát hiện ngoài phạm vi epic, không phải do epic gây ra**: `npm run test:coverage` báo ĐỎ ngưỡng cứng functions 90% (`vitest.config.ts`) — nhưng đo lại trên `master` (worktree tạm + junction `node_modules`, không cài lại) cho functions **89.89%**, còn thấp hơn số của branch này (**89.96%** sau khi thêm test cho `FacebookIcon`/`MessengerIcon` — hai brand icon D-339 vẽ nhưng cố ý chưa gắn đâu nên trước đó nằm ở 0% coverage, kéo tụt). Vậy đây là **nợ trôi từ trước** (repo đã sát rất mỏng ngay từ mốc 90.33% ghi trong comment `vitest.config.ts`, không phải do epic này gây ra) — branch này thực ra nhúc nhích cao hơn baseline một chút, không phải quay đầu. Không hạ floor/bank theo đúng luật `CLAUDE.md`; để lại làm nợ test riêng, KHÔNG chặn merge epic này. `lcov.info` cho thấy khoảng trống rải khắp hàng chục file không liên quan tới icon (routes, dialog...) — sửa hết ngoài phạm vi task này.',
       tags: ["Icons", "Refactor", "Design System", "Testing"],
     },
+    {
+      id: "D-342",
+      date: "2026-08-06",
+      decision:
+        '**Redo/Undo/RotateLeft/RotateRight/Restore vẽ lại lần 2 — bỏ hình bản soát 02, port thẳng từ lucide (nguồn icon mặc định của shadcn/ui).** Lần vẽ đầu (arc tự tính + chevron gắn tangent) qua được `geometry.test.ts` và nhìn "sạch" trên trang test riêng, nhưng owner soát tay thấy **góc quay vẫn sai/khó hiểu** — bằng chứng hình học một mình không đủ, đúng như *Iron Law* của skill `icon-design` cảnh báo. Theo yêu cầu owner, bỏ hẳn hướng tự vẽ, copy nguyên `d` từ 5 icon lucide thật (`undo-2`, `redo-2`, `rotate-ccw`, `rotate-cw`, `undo-dot` cho Restore — lucide không có icon "restore" riêng, chọn `undo-dot` để KHÔNG trùng hình với `rotate-ccw`) — lucide dùng đúng `viewBox 0 0 24 24`, `stroke-width 2`, `round` cap/join giống `IconBase` nên copy thẳng không cần quy đổi.',
+      notes:
+        '5 file này **cố ý lệch quy tắc "0.5 grid"** của bản soát 02 (vài toạ độ lucide như `9.75`, `6.74`, `2.74` không tròn 0.5) — chấp nhận được vì đây là **port trung thực từ nguồn tham chiếu**, không phải vẽ tay; đừng "sửa lại cho tròn 0.5" ở phiên sau, sẽ làm lệch khỏi bản gốc lucide mà không có lý do. `geometry.test.ts` vẫn xanh (không có rule cứng chặn số lẻ, chỉ chặn ra ngoài khung 24 / chord vượt đường kính — cả hai đều qua). `icons.test.tsx` đổi fragment kỳ vọng theo `d` mới. Tiện thể dựng `icon-showcase.html` + `generate-icon-data.js` (scan `*Icon.tsx` → `icons-data.js`) làm trang xem/tra icon động (search, đổi màu/size, copy tên import) — bước đệm trước khi làm Storybook thật.',
+      tags: ["Icons", "Design System", "Testing"],
+    },
   ];
   // <</DECISIONS>>
 

@@ -224,7 +224,7 @@ const BATCH_D: Array<[string, IconComp, string]> = [
   ["plus", PlusIcon, "M12 5v14M5 12h14"],
   ["folder", FolderIcon, "M3.5 6.5A2 2 0 0 1"],
   ["publish", PublishIcon, "M12 2.5c2.75 2.6 4.25"],
-  ["restore", RestoreIcon, "M3.5 12a8.5 8.5 0 1"],
+  ["restore", RestoreIcon, "M21 17a9 9 0 0 0-15-6.7L3 13"],
 ];
 
 describe("icon batch D (course authoring)", () => {
@@ -548,8 +548,8 @@ describe("icon batch N (player navigation)", () => {
 
 const BATCH_O: Array<[string, IconComp, string]> = [
   ["copy", CopyIcon, "M16 8V6a2 2 0 0 0-2-2"],
-  ["undo", UndoIcon, "M8.5 7.5 4.5 11.5l4 4"],
-  ["redo", RedoIcon, "M15.5 7.5 19.5 11.5l-4 4"],
+  ["undo", UndoIcon, "M9 14 4 9l5-5"],
+  ["redo", RedoIcon, "m15 14 5-5-5-5"],
   ["align-left", AlignLeftIcon, "M4 6h16M4 12h10M4 18h13"],
   ["align-center", AlignCenterIcon, "M4 6h16M7 12h10M5.5 18h13"],
   ["align-right", AlignRightIcon, "M4 6h16M10 12h10M7 18h13"],
@@ -601,8 +601,8 @@ describe("icon batch O (editor text-formatting)", () => {
 const BATCH_P: Array<[string, IconComp, string]> = [
   ["aspect-ratio", AspectRatioIcon, "M4 9V6a2 2 0 0 1 2-2h3"],
   ["flip", FlipIcon, "M12 4v16"],
-  ["rotate-left", RotateLeftIcon, "M14.5 4.5 11.5 6.5l1.5 3.3"],
-  ["rotate-right", RotateRightIcon, "M9.5 4.5 12.5 6.5l-1.5 3.3"],
+  ["rotate-left", RotateLeftIcon, "M3 3v5h5"],
+  ["rotate-right", RotateRightIcon, "M21 3v5h-5"],
   ["swap-horizontal", SwapHorizontalIcon, "M5 9h12M13.5 5.5 17 9l-3.5 3.5"],
   ["minus", MinusIcon, "M5 12h14"],
 ];
