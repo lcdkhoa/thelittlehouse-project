@@ -79,6 +79,20 @@ import LogOutIcon from "./LogOutIcon";
 import BanIcon from "./BanIcon";
 import TagIcon from "./TagIcon";
 import HomeIcon from "./HomeIcon";
+import CopyIcon from "./CopyIcon";
+import UndoIcon from "./UndoIcon";
+import RedoIcon from "./RedoIcon";
+import AlignLeftIcon from "./AlignLeftIcon";
+import AlignCenterIcon from "./AlignCenterIcon";
+import AlignRightIcon from "./AlignRightIcon";
+import DividerIcon from "./DividerIcon";
+import StrikethroughIcon from "./StrikethroughIcon";
+import SubscriptIcon from "./SubscriptIcon";
+import SuperscriptIcon from "./SuperscriptIcon";
+import TableIcon from "./TableIcon";
+import CodeIcon from "./CodeIcon";
+import BracesIcon from "./BracesIcon";
+import ColorResetIcon from "./ColorResetIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -509,5 +523,57 @@ describe("icon batch N (player navigation)", () => {
         BATCH_M.length +
         BATCH_N.length,
     ).toBe(79);
+  });
+});
+
+const BATCH_O: Array<[string, IconComp, string]> = [
+  ["copy", CopyIcon, "M16 8V6a2 2 0 0 0-2-2"],
+  ["undo", UndoIcon, "M8.5 7.5 4.5 11.5l4 4"],
+  ["redo", RedoIcon, "M15.5 7.5 19.5 11.5l-4 4"],
+  ["align-left", AlignLeftIcon, "M4 6h16M4 12h10M4 18h13"],
+  ["align-center", AlignCenterIcon, "M4 6h16M7 12h10M5.5 18h13"],
+  ["align-right", AlignRightIcon, "M4 6h16M10 12h10M7 18h13"],
+  ["divider", DividerIcon, "M4 12h16"],
+  ["strikethrough", StrikethroughIcon, "M15.5 6.5H10a2.5 2.5 0 0 0 0 5"],
+  ["subscript", SubscriptIcon, "M5 9 11 15M11 9 5 15"],
+  ["superscript", SuperscriptIcon, "M14 4a1.2 1.2 0 0 1 2.06.825"],
+  ["table", TableIcon, "M4 12h16M12 4v16"],
+  ["code", CodeIcon, "M9 6.5 3.5 12 9 17.5"],
+  ["braces", BracesIcon, "M8.5 5a2 2 0 0 0-2 2"],
+  ["color-reset", ColorResetIcon, "M12 5.5 7.5 14a5 5 0 1 0 9 0Z"],
+];
+
+describe("icon batch O (editor text-formatting)", () => {
+  it.each(BATCH_O)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 93 across fifteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length +
+        BATCH_O.length,
+    ).toBe(93);
+  });
+
+  it("DividerIcon marks a [data-draw] stroke for self-draw", () => {
+    expect(
+      renderWithProviders(<DividerIcon />).container.querySelector("[data-draw]"),
+    ).not.toBeNull();
   });
 });
