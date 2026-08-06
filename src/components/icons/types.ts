@@ -20,6 +20,8 @@ export type IconName =
   | "book-open"
   | "book"
   | "play"
+  | "pause"
+  | "headphones"
   | "help"
   | "chat"
   | "clock"
@@ -45,6 +47,7 @@ export type IconName =
   | "pencil"
   | "sparkle"
   | "search"
+  | "filter"
   | "eye"
   | "trash"
   | "gear"
@@ -94,4 +97,5 @@ export type IconName =
   | "credit-card"
   | "log-out"
   | "ban"
+  | "home"
   | "tag";
