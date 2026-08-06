@@ -128,4 +128,8 @@ export type IconName =
   | "cancel-circle"
   | "verified-badge"
   | "eye-off"
-  | "chevron-double";
+  | "chevron-double"
+  | "trending-up"
+  | "trophy"
+  | "list-check"
+  | "gamepad";

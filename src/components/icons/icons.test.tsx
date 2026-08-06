@@ -109,6 +109,10 @@ import CancelCircleIcon from "./CancelCircleIcon";
 import VerifiedBadgeIcon from "./VerifiedBadgeIcon";
 import EyeOffIcon from "./EyeOffIcon";
 import ChevronDoubleIcon from "./ChevronDoubleIcon";
+import TrendingUpIcon from "./TrendingUpIcon";
+import TrophyIcon from "./TrophyIcon";
+import ListCheckIcon from "./ListCheckIcon";
+import GamepadIcon from "./GamepadIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -715,5 +719,45 @@ describe("icon batch R (feedback/status)", () => {
     expect(
       renderWithProviders(<VerifiedBadgeIcon />).container.querySelector("[data-draw]"),
     ).not.toBeNull();
+  });
+});
+
+const BATCH_S: Array<[string, IconComp, string]> = [
+  ["trending-up", TrendingUpIcon, "M4 17 9.5 12 13 14.5 20 7"],
+  ["trophy", TrophyIcon, "M6 4h12v5a6 6 0 0 1-12 0V4Z"],
+  ["list-check", ListCheckIcon, "M2.5 12.8 5 15 8.5 8.5"],
+  ["gamepad", GamepadIcon, "M6.5 10.5v3M5 12h3"],
+];
+
+describe("icon batch S (marketing/misc)", () => {
+  it.each(BATCH_S)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 113 across nineteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length +
+        BATCH_O.length +
+        BATCH_P.length +
+        BATCH_Q.length +
+        BATCH_R.length +
+        BATCH_S.length,
+    ).toBe(113);
   });
 });

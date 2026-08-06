@@ -114,3 +114,7 @@ export { default as CancelCircleIcon } from "./CancelCircleIcon";
 export { default as VerifiedBadgeIcon } from "./VerifiedBadgeIcon";
 export { default as EyeOffIcon } from "./EyeOffIcon";
 export { default as ChevronDoubleIcon } from "./ChevronDoubleIcon";
+export { default as TrendingUpIcon } from "./TrendingUpIcon";
+export { default as TrophyIcon } from "./TrophyIcon";
+export { default as ListCheckIcon } from "./ListCheckIcon";
+export { default as GamepadIcon } from "./GamepadIcon";
