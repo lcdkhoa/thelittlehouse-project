@@ -1168,6 +1168,7 @@ export const vi = {
     visibility: {
       draft: "Bản nháp",
       private: "Riêng tư",
+      public: "Công khai",
     },
     // dịch xong tới đây
     player: {

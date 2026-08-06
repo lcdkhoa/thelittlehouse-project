@@ -1,6 +1,15 @@
 "use client";
 
-import { Avatar, Box, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  Card,
+  CardContent,
+  LinearProgress,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import Link from "next/link";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -723,12 +732,23 @@ function CourseCard({
     0,
   );
 
+  // Resolved once: it's both the chip label and the tooltip that recovers the
+  // full name when the chip truncates.
+  const categoryName = course.category ? resolveLocale(course.category.name, locale) : "";
+
+  // Every course carries a status chip, public included. The two exceptional
+  // states get a color; "public" is the unremarkable one and takes the neutral
+  // tone, so a catalog of public courses stays quiet and a draft still jumps
+  // out at the teacher scanning for it.
   const visChip =
     course.visibility === "DRAFT"
-      ? { color: "warning" as const, label: t("courses.visibility.draft") }
+      ? { tone: "warning" as const, label: t("courses.visibility.draft") }
       : course.visibility === "PRIVATE"
-        ? { color: "info" as const, label: t("courses.visibility.private") }
-        : null;
+        ? { tone: "info" as const, label: t("courses.visibility.private") }
+        : { tone: "neutral" as const, label: t("courses.visibility.public") };
+
+  // MOI_CAP ("all levels") says nothing worth a chip.
+  const showLevel = Boolean(course.level) && course.level !== "MOI_CAP";
 
   // Teacher-chosen course accent (customize_appearance): a slim top trim so
   // the course carries its color from the catalog into the player.
@@ -800,51 +820,118 @@ function CourseCard({
             </Box>
           )}
 
-          {/* Favorite heart — glass circle over the cover, top-right. */}
-          {canFavorite ? (
-            <Box sx={{ position: "absolute", top: 8, right: 8 }}>
-              <ModernFavoriteButton
-                courseId={course.id}
-                initialFavorited={favorited}
-                sx={{
-                  bgcolor: "rgba(0,0,0,0.35)",
-                  color: "common.white",
-                  backdropFilter: "blur(4px)",
-                  "&:hover": { bgcolor: "rgba(0,0,0,0.5)" },
-                }}
-              />
-            </Box>
-          ) : null}
+          {/* The cover carries two overlay tracks, top and bottom, built the
+              same way: a shrinkable descriptor on the left, a fixed-width item
+              pinned right by `ml:auto` + `flexShrink:0`. Letting flex do the
+              arithmetic — rather than reserving a guessed pixel gutter — is
+              what keeps the left item from running over the right one at every
+              card width (rails are 240/280/320) and in every combination.
+              Chips are data, the round button is the action; the shapes say
+              which is which, so the two never share a corner.
 
-          {/* Overlaid Badges */}
-          <Stack direction="row" spacing={1} sx={{ position: "absolute", top: 12, left: 12 }}>
+              Box + gap rather than Stack + spacing on purpose: Stack defaults
+              to useFlexGap:false, which implements spacing by writing
+              margin-left onto every child through a higher-specificity
+              selector (`createStack.js` — "relies on each child to give up
+              control of the margin"). That silently overwrites the `ml: auto`
+              these tracks depend on, leaving the right-hand member merely
+              adjacent to its neighbour instead of pinned to the edge. */}
+          <Box
+            sx={{
+              position: "absolute",
+              top: 8,
+              left: 12,
+              right: 8,
+              display: "flex",
+              gap: 1,
+              alignItems: "center",
+            }}
+          >
             {course.category && (
-              <ModernChip
-                tone="brand"
-                label={resolveLocale(course.category.name, locale)}
-                sx={{ fontSize: "0.75rem" }}
-              />
+              <Tooltip title={categoryName}>
+                {/* Span slot because ModernChip doesn't forward a ref (same
+                    wrapper pattern as CoTeachersManager/QuizEditor). Both
+                    minWidth:0 are load-bearing and neither substitutes for the
+                    other: the slot's lets it shrink inside the row, the chip's
+                    lets it shrink inside the slot. Without the second one the
+                    chip is a flex item with min-width:auto — the content size —
+                    and min-width beats max-width, so MUI's own maxWidth:100% on
+                    the Chip root would never bite and the chip would spill over
+                    the status badge. */}
+                <Box component="span" sx={{ display: "flex", minWidth: 0 }}>
+                  <ModernChip
+                    tone="brand"
+                    label={categoryName}
+                    sx={{ fontSize: "0.75rem", minWidth: 0 }}
+                  />
+                </Box>
+              </Tooltip>
             )}
-            {course.level && course.level !== "MOI_CAP" && (
-              <ModernChip
-                tone="neutral"
-                label={levelLabel(course.level)}
-                sx={{
-                  fontSize: "0.75rem",
-                  bgcolor: "var(--lh-card-glass)",
-                  color: "text.primary",
-                  backdropFilter: "blur(4px)",
-                }}
-              />
-            )}
-            {visChip && (
-              <ModernChip
-                tone={course.visibility === "DRAFT" ? "warning" : "info"}
-                label={visChip.label}
-                sx={{ fontSize: "0.75rem" }}
-              />
-            )}
-          </Stack>
+            <ModernChip
+              tone={visChip.tone}
+              label={visChip.label}
+              // A tone's own 14–16%-opacity wash is built for a white card, not
+              // for a cover photo — over a busy image the artwork reads straight
+              // through it. Solid surface instead; the tone still supplies the
+              // (ramp-700) text color, so straw vs lake still tells draft from
+              // private at a glance.
+              sx={{
+                ml: "auto",
+                flexShrink: 0,
+                fontSize: "0.75rem",
+                bgcolor: "var(--lh-card-glass)",
+                boxShadow: 1,
+              }}
+            />
+          </Box>
+
+          {(showLevel || canFavorite) && (
+            <Box
+              sx={{
+                position: "absolute",
+                bottom: 8,
+                left: 12,
+                right: 8,
+                display: "flex",
+                gap: 1,
+                alignItems: "center",
+              }}
+            >
+              {showLevel && (
+                <ModernChip
+                  tone="neutral"
+                  label={levelLabel(course.level)}
+                  // Reads as a caption to the title just below it. `boxShadow`
+                  // replaces a `backdropFilter: blur(4px)` that never did
+                  // anything: --lh-card-glass is solid #FFFFFF (semantic.ts
+                  // calls it "Solid card surface"), so there was nothing behind
+                  // the chip to blur — a white chip over a bright cover needs a
+                  // real edge instead.
+                  sx={{
+                    minWidth: 0,
+                    fontSize: "0.75rem",
+                    bgcolor: "var(--lh-card-glass)",
+                    color: "text.primary",
+                    boxShadow: 1,
+                  }}
+                />
+              )}
+              {canFavorite && (
+                <Box sx={{ ml: "auto", flexShrink: 0, display: "flex" }}>
+                  <ModernFavoriteButton
+                    courseId={course.id}
+                    initialFavorited={favorited}
+                    sx={{
+                      bgcolor: "rgba(0,0,0,0.35)",
+                      color: "common.white",
+                      backdropFilter: "blur(4px)",
+                      "&:hover": { bgcolor: "rgba(0,0,0,0.5)" },
+                    }}
+                  />
+                </Box>
+              )}
+            </Box>
+          )}
         </Box>
 
         <CardContent sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}>

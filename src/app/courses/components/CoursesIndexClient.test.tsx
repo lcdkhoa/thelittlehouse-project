@@ -259,9 +259,7 @@ describe("CoursesIndexClient", () => {
   });
 
   it("uses the son (active) tone for the favorites chip when favFilter is on", () => {
-    renderWithProviders(
-      <CoursesIndexClient {...baseProps} isSignedIn={true} favFilter={true} />,
-    );
+    renderWithProviders(<CoursesIndexClient {...baseProps} isSignedIn={true} favFilter={true} />);
     // Toggling the chip off drops "fav" from the URL — proves the active branch rendered.
     const favLink = screen.getByText(/favorites/i).closest("a");
     expect(favLink).toHaveAttribute("href", "/courses?");
@@ -334,10 +332,11 @@ describe("CoursesIndexClient — CourseCard", () => {
     expect(screen.getByText("Private")).toBeInTheDocument();
   });
 
-  it("shows no visibility badge for a PUBLIC course", () => {
+  it("badges a PUBLIC course as public rather than leaving it unlabelled", () => {
     renderWithProviders(
       <CoursesIndexClient {...baseProps} courses={[course({ visibility: "PUBLIC" })]} />,
     );
+    expect(screen.getByText("Public")).toBeInTheDocument();
     expect(screen.queryByText("Draft")).not.toBeInTheDocument();
     expect(screen.queryByText("Private")).not.toBeInTheDocument();
   });
@@ -469,5 +468,157 @@ describe("CoursesIndexClient — CourseCard", () => {
       </ThemeProvider>,
     );
     expect(screen.getByText(/unlimited learning/i)).toBeInTheDocument();
+  });
+});
+
+// The cover overlay used to be two independent absolute boxes — a badge row at
+// left:12 and the heart at right:8 — neither aware of the other's width, so a
+// long teacher-authored category name grew straight across the heart. The cover
+// now carries two flex tracks instead: category ↔ status along the top, level ↔
+// favorite along the bottom. Each track has exactly one shrinkable member, which
+// is what makes an overlap impossible; the sizes themselves are CSS.
+// Chips are data and the round button is an action, so they never share a corner.
+describe("CoursesIndexClient — CourseCard cover badge layout", () => {
+  /** MUI renders the label in a child span — walk up to the Chip root. */
+  function chipRoot(label: string) {
+    const root = screen.getByText(label).closest(".MuiChip-root");
+    if (!root) throw new Error(`no chip rendered for "${label}"`);
+    return root as HTMLElement;
+  }
+
+  const LONG_CATEGORY = "Economics & Law Education";
+
+  /** The flex slot the category chip sits in — the member flex is allowed to shrink. */
+  const categorySlot = () => chipRoot(LONG_CATEGORY).parentElement as HTMLElement;
+  const topRow = () => categorySlot().parentElement as HTMLElement;
+  const bottomRow = () => chipRoot("Upper secondary").parentElement as HTMLElement;
+
+  function categorized(overrides: Partial<Record<string, unknown>> = {}) {
+    return course({
+      category: { slug: "gdktpl", name: LONG_CATEGORY },
+      level: "THPT",
+      ...overrides,
+    });
+  }
+
+  it("pairs the category chip with the status badge along the top of the cover", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[categorized()]} isSignedIn={true} />,
+    );
+    const row = topRow();
+    expect(row).toContainElement(chipRoot("Public"));
+
+    // It must be a badge row, not the whole cover. If the cover media is inside
+    // it, the two chips are still independent overlays and neither has a shared
+    // track to be squeezed by.
+    expect(row.querySelector(".course-cover-image")).toBeNull();
+  });
+
+  it("lets the category chip shrink so a long name truncates instead of running over the status badge", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[categorized()]} isSignedIn={true} />,
+    );
+    // A flex item defaults to min-width:auto — its content size — and refuses to
+    // shrink below it; that default is what let the badges overflow. Both levels
+    // need clearing, and neither covers for the other: the slot shrinks inside
+    // the row, the chip shrinks inside the slot. min-width beats max-width in the
+    // cascade, so while either one is still `auto` MUI's maxWidth:100% on the
+    // Chip root never bites and the label never reaches its ellipsis.
+    expect(getComputedStyle(categorySlot()).minWidth).toBe("0px");
+    expect(getComputedStyle(chipRoot(LONG_CATEGORY)).minWidth).toBe("0px");
+    expect(getComputedStyle(chipRoot(LONG_CATEGORY)).maxWidth).toBe("100%");
+  });
+
+  it("exposes the full category name as a tooltip so truncation loses nothing", () => {
+    renderWithProviders(<CoursesIndexClient {...baseProps} courses={[categorized()]} />);
+    expect(screen.getByLabelText(LONG_CATEGORY)).toBeInTheDocument();
+  });
+
+  it("labels every course's visibility, public included", () => {
+    const { rerender } = renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[categorized({ visibility: "PUBLIC" })]} />,
+    );
+    expect(screen.getByText("Public")).toBeInTheDocument();
+
+    rerender(
+      <CoursesIndexClient {...baseProps} courses={[categorized({ visibility: "DRAFT" })]} />,
+    );
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.queryByText("Public")).not.toBeInTheDocument();
+  });
+
+  it("keeps the favorite button out of the status corner, on the opposite track", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[categorized({ visibility: "DRAFT" })]}
+        isSignedIn={true}
+      />,
+    );
+    const fav = screen.getByLabelText("favorite-c1");
+    // An action must not sit in the row of status chips…
+    expect(topRow()).not.toContainElement(fav);
+    // …it belongs to the bottom track, opposite the level chip.
+    expect(bottomRow()).toContainElement(fav);
+    expect(bottomRow()).not.toBe(topRow());
+  });
+
+  it("actually pins each track's fixed member to the right edge", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[categorized()]} isSignedIn={true} />,
+    );
+    // `ml: auto` is the only thing holding the right-hand member against the
+    // right edge, and it is easy to lose silently: MUI's Stack defaults to
+    // useFlexGap:false, which implements spacing by writing margin-left onto
+    // every child through a higher-specificity selector — quietly overwriting
+    // the auto and leaving the chip merely adjacent to its neighbour instead of
+    // right-aligned. Assert the used value, not the intent.
+    expect(getComputedStyle(chipRoot("Public")).marginLeft).toBe("auto");
+    expect(
+      getComputedStyle(screen.getByLabelText("favorite-c1").parentElement as HTMLElement)
+        .marginLeft,
+    ).toBe("auto");
+  });
+
+  it("gives every chip that sits over the cover the same opaque surface", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[categorized({ visibility: "DRAFT" })]} />,
+    );
+    // A tone's default wash is 14–16% opacity — fine on a white card, unreadable
+    // over a photo. Both cover overlays must share the solid surface instead.
+    expect(getComputedStyle(chipRoot("Draft")).backgroundColor).toBe(
+      getComputedStyle(chipRoot("Upper secondary")).backgroundColor,
+    );
+  });
+
+  it("drops the bottom track entirely for a guest on an all-levels course", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[categorized({ level: "MOI_CAP" })]}
+        isSignedIn={false}
+      />,
+    );
+    expect(screen.queryByLabelText("favorite-c1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Upper secondary")).not.toBeInTheDocument();
+    // Nothing to show ⇒ no empty absolutely-positioned row left over the cover.
+    // The cover should hold just the media and the top track.
+    expect(topRow().parentElement?.children).toHaveLength(2);
+  });
+
+  it("still right-aligns each track's fixed member when its shrinkable partner is missing", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[categorized({ category: null, level: "MOI_CAP", visibility: "PRIVATE" })]}
+        isSignedIn={true}
+      />,
+    );
+    // `ml: auto` does the aligning, so each track holds only its fixed member —
+    // no placeholder standing in for the missing chip.
+    expect(chipRoot("Private").parentElement?.children).toHaveLength(1);
+    expect(
+      screen.getByLabelText("favorite-c1").parentElement?.parentElement?.children,
+    ).toHaveLength(1);
   });
 });

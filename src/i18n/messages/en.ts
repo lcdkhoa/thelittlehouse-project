@@ -1169,6 +1169,7 @@ export const en: Messages = {
     visibility: {
       draft: "Draft",
       private: "Private",
+      public: "Public",
     },
     player: {
       backToCourses: "All courses",
