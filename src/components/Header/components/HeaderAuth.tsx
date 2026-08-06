@@ -1,17 +1,17 @@
 "use client";
 
 import {
-  AccountCircleOutlined,
-  AdminPanelSettingsOutlined,
-  Check,
-  HelpOutlineOutlined,
-  LockOutlined,
-  Login,
-  MenuBookOutlined,
-  NotificationsNoneOutlined,
-  PaletteOutlined,
-  SchoolOutlined,
-} from "@mui/icons-material";
+  BellIcon,
+  BookOpenIcon,
+  CheckIcon,
+  GearIcon,
+  GraduationCapIcon,
+  HelpIcon,
+  LockIcon,
+  LogInIcon,
+  PaletteIcon,
+  UserCircleIcon,
+} from "@/components/icons";
 import {
   Avatar,
   Badge,
@@ -65,7 +65,7 @@ export default function HeaderAuth() {
         href={AUTH.routes.signIn}
         size="small"
         variant="outlined"
-        startIcon={<Login sx={{ fontSize: 16 }} />}
+        startIcon={<LogInIcon size={16} />}
         sx={{ borderColor: "divider", color: "text.primary" }}
       >
         {t("common.signIn")}
@@ -168,7 +168,7 @@ export default function HeaderAuth() {
             }}
           >
             <ListItemIcon>
-              <AdminPanelSettingsOutlined fontSize="small" />
+              <GearIcon size={20} />
             </ListItemIcon>
             {t("header.admin")}
           </MenuItem>
@@ -181,7 +181,7 @@ export default function HeaderAuth() {
             }}
           >
             <ListItemIcon>
-              <SchoolOutlined fontSize="small" />
+              <GraduationCapIcon size={20} />
             </ListItemIcon>
             {t("header.manageTeaching")}
           </MenuItem>
@@ -194,7 +194,7 @@ export default function HeaderAuth() {
             }}
           >
             <ListItemIcon>
-              <MenuBookOutlined fontSize="small" />
+              <BookOpenIcon size={20} />
             </ListItemIcon>
             {t("header.myLearning")}
           </MenuItem>
@@ -206,7 +206,7 @@ export default function HeaderAuth() {
           }}
         >
           <ListItemIcon>
-            <NotificationsNoneOutlined fontSize="small" />
+            <BellIcon size={20} />
           </ListItemIcon>
           {t("notifications.title")}
         </MenuItem>
@@ -217,7 +217,7 @@ export default function HeaderAuth() {
           }}
         >
           <ListItemIcon>
-            <AccountCircleOutlined fontSize="small" />
+            <UserCircleIcon size={20} />
           </ListItemIcon>
           {t("header.account")}
         </MenuItem>
@@ -228,7 +228,7 @@ export default function HeaderAuth() {
           }}
         >
           <ListItemIcon>
-            <HelpOutlineOutlined fontSize="small" />
+            <HelpIcon size={20} />
           </ListItemIcon>
           {t("header.help")}
         </MenuItem>
@@ -245,11 +245,11 @@ export default function HeaderAuth() {
               color: "text.secondary",
             }}
           >
-            <PaletteOutlined sx={{ fontSize: 16 }} />
+            <PaletteIcon size={16} />
             {t("themes.label")}
             {!canSelect && (
               <Tooltip title={t("themes.upsellTooltip")}>
-                <LockOutlined sx={{ fontSize: 13, ml: "auto", color: "warning.main" }} />
+                <LockIcon size={13} sx={{ ml: "auto", color: "warning.main" }} />
               </Tooltip>
             )}
           </ListSubheader>
@@ -262,7 +262,7 @@ export default function HeaderAuth() {
             dense
           >
             <ListItemIcon>
-              {!themePreset ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}
+              {!themePreset ? <CheckIcon size={20} /> : <Radio size="small" checked={false} />}
             </ListItemIcon>
             <ListItemText>{t("themes.default")}</ListItemText>
           </MenuItem>
@@ -278,7 +278,7 @@ export default function HeaderAuth() {
             >
               <ListItemIcon>
                 {themePreset === id ? (
-                  <Check fontSize="small" />
+                  <CheckIcon size={20} />
                 ) : (
                   <Radio size="small" checked={false} />
                 )}
@@ -289,7 +289,7 @@ export default function HeaderAuth() {
         {isStaff && <Divider />}
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
-            <Login fontSize="small" />
+            <LogInIcon size={20} />
           </ListItemIcon>
           {t("common.signOut")}
         </MenuItem>

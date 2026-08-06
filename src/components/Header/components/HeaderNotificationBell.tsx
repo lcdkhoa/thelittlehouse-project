@@ -1,6 +1,6 @@
 "use client";
 
-import { DoneAll, NotificationsNoneOutlined, NotificationsOutlined } from "@mui/icons-material";
+import { BellIcon, MarkAllReadIcon } from "@/components/icons";
 import {
   Badge,
   Box,
@@ -181,11 +181,7 @@ export default function HeaderNotificationBell() {
             overlap="circular"
             sx={{ "& .MuiBadge-badge": { fontSize: 10, height: 16, minWidth: 16 } }}
           >
-            {unread > 0 ? (
-              <NotificationsOutlined sx={{ fontSize: 18 }} />
-            ) : (
-              <NotificationsNoneOutlined sx={{ fontSize: 18 }} />
-            )}
+            <BellIcon size={18} />
           </Badge>
         </IconButton>
       </Tooltip>
@@ -211,7 +207,7 @@ export default function HeaderNotificationBell() {
           {unread > 0 ? (
             <Button
               size="small"
-              startIcon={<DoneAll sx={{ fontSize: 16 }} />}
+              startIcon={<MarkAllReadIcon size={16} />}
               onClick={markAllRead}
               sx={{ textTransform: "none" }}
             >

@@ -1,6 +1,6 @@
 "use client";
 
-import { CloseRounded } from "@mui/icons-material";
+import { XIcon } from "@/components/icons";
 import { Box, IconButton, ListItemButton, Tooltip, Typography } from "@mui/material";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
@@ -99,7 +99,7 @@ export default function NotificationListItem({
             }}
             sx={{ mt: -0.25, color: "text.disabled", "&:hover": { color: "text.secondary" } }}
           >
-            <CloseRounded sx={{ fontSize: 16 }} />
+            <XIcon size={16} />
           </IconButton>
         </Tooltip>
       ) : null}

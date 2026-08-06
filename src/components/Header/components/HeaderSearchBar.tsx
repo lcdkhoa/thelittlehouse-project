@@ -1,6 +1,6 @@
 "use client";
 
-import { CloseOutlined, SearchOutlined } from "@mui/icons-material";
+import { SearchIcon, XIcon } from "@/components/icons";
 import { Box, IconButton, InputBase } from "@mui/material";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -63,9 +63,11 @@ export default function HeaderSearchBar() {
         },
       })}
     >
-      <SearchOutlined
+      <Box
+        component="span"
+        onClick={handleSubmit}
         sx={{
-          fontSize: 18,
+          display: "inline-flex",
           color: "text.secondary",
           cursor: "pointer",
           transition: "color 0.2s ease",
@@ -73,8 +75,9 @@ export default function HeaderSearchBar() {
             color: "primary.main",
           },
         }}
-        onClick={handleSubmit}
-      />
+      >
+        <SearchIcon size={18} />
+      </Box>
       <InputBase
         placeholder={t("courses.index.searchPlaceholder")}
         value={value}
@@ -103,7 +106,7 @@ export default function HeaderSearchBar() {
             },
           }}
         >
-          <CloseOutlined sx={{ fontSize: 16 }} />
+          <XIcon size={16} />
         </IconButton>
       ) : null}
     </Box>

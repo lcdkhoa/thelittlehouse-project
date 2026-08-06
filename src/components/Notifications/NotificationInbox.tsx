@@ -1,6 +1,6 @@
 "use client";
 
-import { DoneAll } from "@mui/icons-material";
+import { MarkAllReadIcon } from "@/components/icons";
 import { Box, Button, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
@@ -122,7 +122,7 @@ export default function NotificationInbox() {
         {unread > 0 ? (
           <Button
             size="small"
-            startIcon={<DoneAll sx={{ fontSize: 16 }} />}
+            startIcon={<MarkAllReadIcon size={16} />}
             onClick={markAllRead}
             sx={{ textTransform: "none" }}
           >
