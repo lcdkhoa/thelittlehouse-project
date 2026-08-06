@@ -1,6 +1,6 @@
 "use client";
 
-import IntegrationInstructionsOutlinedIcon from "@mui/icons-material/IntegrationInstructionsOutlined";
+import { ExternalLinkIcon } from "@/components/icons";
 import { Button, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernDialog from "@/components/ModernDialog";
@@ -58,7 +58,7 @@ export default function EmbedUrlDialog({
       onClose={onClose}
       maxWidth="sm"
       title={t("editor.embed.dialogTitle")}
-      icon={<IntegrationInstructionsOutlinedIcon />}
+      icon={<ExternalLinkIcon />}
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>

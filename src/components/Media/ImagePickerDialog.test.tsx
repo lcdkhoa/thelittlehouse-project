@@ -130,7 +130,7 @@ describe("ImagePickerDialog — choosing a file", () => {
 
     // The only icon-button in the body is the file's remove (×).
     await user.click(
-      screen.getAllByRole("button").find((b) => b.querySelector("svg[data-testid='CloseIcon']"))!,
+      screen.getAllByRole("button").find((b) => b.querySelector("svg[data-testid='x-icon']"))!,
     );
 
     expect(screen.queryByText("anh.png")).not.toBeInTheDocument();

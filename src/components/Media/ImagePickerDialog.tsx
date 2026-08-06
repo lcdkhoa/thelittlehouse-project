@@ -1,7 +1,6 @@
 "use client";
 
-import { Close, CloudUploadOutlined, LinkOutlined } from "@mui/icons-material";
-import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
+import { ExternalLinkIcon, FolderIcon, UploadIcon, XIcon } from "@/components/icons";
 import {
   Box,
   Button,
@@ -137,19 +136,19 @@ export default function ImagePickerDialog({
     {
       value: 0,
       label: t("editor.image.tabUpload"),
-      icon: <CloudUploadOutlined />,
+      icon: <UploadIcon />,
     },
     {
       value: 1,
       label: t("editor.image.tabUrl"),
-      icon: <LinkOutlined />,
+      icon: <ExternalLinkIcon />,
     },
     ...(showLibrary
       ? [
           {
             value: 2,
             label: t("editor.image.tabLibrary"),
-            icon: <PermMediaOutlinedIcon />,
+            icon: <FolderIcon />,
           },
         ]
       : []),
@@ -163,7 +162,7 @@ export default function ImagePickerDialog({
       }}
       maxWidth="sm"
       title={t("editor.image.title")}
-      icon={<CloudUploadOutlined />}
+      icon={<UploadIcon />}
       footer={
         <>
           <Button onClick={close} disabled={uploading}>
@@ -220,7 +219,7 @@ export default function ImagePickerDialog({
                   "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" },
                 }}
               >
-                <CloudUploadOutlined sx={{ fontSize: 40, color: "text.disabled", mb: 1 }} />
+                <UploadIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
                 <Typography variant="body2" color="text.secondary">
                   {t("editor.image.dropzone")}
                 </Typography>
@@ -257,7 +256,7 @@ export default function ImagePickerDialog({
                   }}
                   disabled={uploading}
                 >
-                  <Close fontSize="small" />
+                  <XIcon size={20} data-testid="x-icon" />
                 </IconButton>
               </Box>
             )}

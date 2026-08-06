@@ -1,6 +1,6 @@
 "use client";
 
-import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
+import { HeadphonesIcon } from "@/components/icons";
 import { Box, Button, Stack } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -82,7 +82,7 @@ export default function AudioSourceDialog({
       onClose={onClose}
       maxWidth="sm"
       title={t("editor.audio.title")}
-      icon={<AudiotrackOutlinedIcon />}
+      icon={<HeadphonesIcon />}
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>

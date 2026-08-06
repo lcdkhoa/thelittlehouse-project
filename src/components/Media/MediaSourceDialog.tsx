@@ -1,10 +1,6 @@
 "use client";
 
-import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
-import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import LinkOutlined from "@mui/icons-material/LinkOutlined";
-import VideoFileOutlinedIcon from "@mui/icons-material/VideoFileOutlined";
-import VideoLibraryOutlined from "@mui/icons-material/VideoLibraryOutlined";
+import { ExternalLinkIcon, HeadphonesIcon, UploadIcon, VideoIcon } from "@/components/icons";
 import { Box, Button, LinearProgress, Stack } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -130,7 +126,7 @@ export default function MediaSourceDialog({
       onClose={busy ? () => {} : onClose}
       maxWidth="sm"
       title={t(`${ns}.title`)}
-      icon={isVideo ? <VideoFileOutlinedIcon /> : <AudiotrackOutlinedIcon />}
+      icon={isVideo ? <VideoIcon /> : <HeadphonesIcon />}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
@@ -162,19 +158,19 @@ export default function MediaSourceDialog({
             {
               value: "upload",
               label: t("editor.media.tabUpload"),
-              icon: <CloudUploadOutlined />,
+              icon: <UploadIcon />,
               disabled: busy,
             },
             {
               value: "link",
               label: t("editor.media.tabLink"),
-              icon: <LinkOutlined />,
+              icon: <ExternalLinkIcon />,
               disabled: busy,
             },
             {
               value: "library" as TabKey,
               label: t("editor.media.tabLibrary"),
-              icon: <VideoLibraryOutlined />,
+              icon: <VideoIcon />,
               disabled: busy,
             },
           ]}

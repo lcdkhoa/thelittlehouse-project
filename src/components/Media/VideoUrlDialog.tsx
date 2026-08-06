@@ -1,6 +1,6 @@
 "use client";
 
-import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
+import { VideoIcon } from "@/components/icons";
 import { Box, Button, Chip, Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import { useEffect, useState } from "react";
@@ -63,7 +63,7 @@ export default function VideoUrlDialog({
       onClose={onClose}
       maxWidth="sm"
       title={t("editor.video.title")}
-      icon={<VideocamOutlinedIcon />}
+      icon={<VideoIcon />}
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>

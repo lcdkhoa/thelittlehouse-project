@@ -1,9 +1,6 @@
 "use client";
 
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CloseIcon from "@mui/icons-material/Close";
-import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import { AlertCircleIcon, CheckCircleIcon, UploadIcon, XIcon } from "@/components/icons";
 import {
   Box,
   Button,
@@ -169,7 +166,7 @@ export default function MediaUploadDialog({
       onClose={close}
       maxWidth="sm"
       title={t("teach.media.uploadTitle")}
-      icon={<CloudUploadOutlined />}
+      icon={<UploadIcon />}
       footer={
         <>
           <ModernButton buttonVariant="ghost" onClick={close} disabled={busy}>
@@ -219,7 +216,7 @@ export default function MediaUploadDialog({
             "&:hover": { borderColor: busy ? "divider" : "primary.main" },
           }}
         >
-          <CloudUploadOutlined sx={{ fontSize: 40, color: "text.disabled", mb: 1 }} />
+          <UploadIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
           <Typography variant="body2" color="text.secondary">
             {t("teach.media.uploadDrop")}
           </Typography>
@@ -252,9 +249,9 @@ export default function MediaUploadDialog({
                     {st === "uploading" ? (
                       <CircularProgress size={14} />
                     ) : st === "done" ? (
-                      <CheckCircleIcon sx={{ fontSize: 16, color: "success.main" }} />
+                      <CheckCircleIcon size={16} sx={{ color: "success.main" }} />
                     ) : st === "error" ? (
-                      <ErrorOutlineIcon sx={{ fontSize: 16, color: "error.main" }} />
+                      <AlertCircleIcon size={16} sx={{ color: "error.main" }} />
                     ) : null}
                   </Box>
                   <Typography
@@ -276,7 +273,7 @@ export default function MediaUploadDialog({
                       onClick={() => removeFile(i)}
                       sx={{ flexShrink: 0 }}
                     >
-                      <CloseIcon fontSize="small" />
+                      <XIcon size={20} />
                     </IconButton>
                   ) : (
                     <Box sx={{ width: 30, flexShrink: 0 }} />

@@ -1,7 +1,6 @@
 "use client";
 
-import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
-import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
+import { FolderIcon, HeadphonesIcon } from "@/components/icons";
 import { Box, CircularProgress, Grid, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -168,7 +167,7 @@ export default function MediaLibraryPicker({
           : "editor.media.libraryEmptyImage";
     return (
       <ModernEmptyState
-        icon={kind === "AUDIO" ? <AudiotrackOutlinedIcon /> : <PermMediaOutlinedIcon />}
+        icon={kind === "AUDIO" ? <HeadphonesIcon /> : <FolderIcon />}
         title={t(emptyKey)}
         description={t("editor.media.libraryHint")}
       />
@@ -217,7 +216,7 @@ export default function MediaLibraryPicker({
                 "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" },
               }}
             >
-              <AudiotrackOutlinedIcon fontSize="small" />
+              <HeadphonesIcon size={20} />
               <Typography variant="body2" noWrap sx={{ flex: 1 }}>
                 {r.name}
               </Typography>
