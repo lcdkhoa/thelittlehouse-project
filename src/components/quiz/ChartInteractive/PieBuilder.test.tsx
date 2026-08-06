@@ -213,8 +213,8 @@ describe("PieBuilder", () => {
     );
     // In review, the interactive part-count selector is not rendered (only
     // label selects remain, which use combobox role too, so check icon svgs).
-    expect(container.querySelectorAll("svg[data-testid='CheckCircleIcon']").length).toBe(1);
-    expect(container.querySelectorAll("svg[data-testid='CancelIcon']").length).toBe(1);
+    expect(container.querySelectorAll("svg[data-testid='check-circle-icon']").length).toBe(1);
+    expect(container.querySelectorAll("svg[data-testid='cancel-circle-icon']").length).toBe(1);
     expect(getAllByRole("slider").length).toBe(2);
   });
 
@@ -365,8 +365,8 @@ describe("PieBuilder", () => {
         onChange={vi.fn()}
       />,
     );
-    expect(container.querySelectorAll("svg[data-testid='CheckCircleIcon']").length).toBe(0);
-    expect(container.querySelectorAll("svg[data-testid='CancelIcon']").length).toBe(2);
+    expect(container.querySelectorAll("svg[data-testid='check-circle-icon']").length).toBe(0);
+    expect(container.querySelectorAll("svg[data-testid='cancel-circle-icon']").length).toBe(2);
     // No expected data → no review-legend caption.
     expect(queryByText("quizChart.reviewLegend")).toBeNull();
   });
@@ -392,8 +392,8 @@ describe("PieBuilder", () => {
         onChange={vi.fn()}
       />,
     );
-    expect(container.querySelectorAll("svg[data-testid='CheckCircleIcon']").length).toBe(1);
-    expect(container.querySelectorAll("svg[data-testid='CancelIcon']").length).toBe(1);
+    expect(container.querySelectorAll("svg[data-testid='check-circle-icon']").length).toBe(1);
+    expect(container.querySelectorAll("svg[data-testid='cancel-circle-icon']").length).toBe(1);
   });
 
   it("falls back to 0 in the correct-answer hint when the expected value is missing", () => {

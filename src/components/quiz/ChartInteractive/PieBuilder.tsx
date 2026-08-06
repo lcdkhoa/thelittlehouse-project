@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle, Cancel } from "@mui/icons-material";
+import { CancelCircleIcon, CheckCircleIcon } from "@/components/icons";
 import { Box, MenuItem, Slider, Stack, Typography } from "@mui/material";
 import { useCallback } from "react";
 import ModernTextField from "@/components/ModernTextField";
@@ -232,9 +232,17 @@ export default function PieBuilder({
                 </Typography>
                 {st != null ? (
                   st === "correct" ? (
-                    <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
+                    <CheckCircleIcon
+                      size={18}
+                      data-testid="check-circle-icon"
+                      sx={{ color: "success.main" }}
+                    />
                   ) : (
-                    <Cancel sx={{ fontSize: 18, color: "error.main" }} />
+                    <CancelCircleIcon
+                      size={18}
+                      data-testid="cancel-circle-icon"
+                      sx={{ color: "error.main" }}
+                    />
                   )
                 ) : null}
               </Stack>

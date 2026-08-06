@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle, Cancel } from "@mui/icons-material";
+import { CancelCircleIcon, CheckCircleIcon } from "@/components/icons";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernTextField from "@/components/ModernTextField";
@@ -445,9 +445,9 @@ export default function ChartInteractive({
                         {unit}
                         {ok != null ? (
                           ok ? (
-                            <CheckCircle
+                            <CheckCircleIcon
+                              size={14}
                               sx={{
-                                fontSize: 14,
                                 color: "success.main",
                                 ml: 0.25,
                                 verticalAlign: "-2px",
@@ -455,9 +455,9 @@ export default function ChartInteractive({
                             />
                           ) : (
                             <>
-                              <Cancel
+                              <CancelCircleIcon
+                                size={14}
                                 sx={{
-                                  fontSize: 14,
                                   color: "error.main",
                                   ml: 0.25,
                                   verticalAlign: "-2px",
