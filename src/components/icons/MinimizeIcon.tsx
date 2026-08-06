@@ -1,11 +1,10 @@
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
 
-/** Minimize (corner arrows in) — exit the player's focus mode (S2, D-170). */
 export default function MinimizeIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
+      <path d="M3.5 9H7a2 2 0 0 0 2-2V3.5M20.5 9H17a2 2 0 0 1-2-2V3.5M3.5 15H7a2 2 0 0 1 2 2v3.5M20.5 15H17a2 2 0 0 0-2 2v3.5" />
     </IconBase>
   );
 }

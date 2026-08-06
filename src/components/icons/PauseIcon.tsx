@@ -1,11 +1,31 @@
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
 
-/** Sibling of PlayIcon — same box and weight, so a play/pause toggle doesn't jump. */
 export default function PauseIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path data-pulse d="M9 5.5v13M15 5.5v13" strokeWidth={2.5} strokeLinecap="round" />
+      {/* Filled bars to match PlayIcon's filled triangle; both keep the
+       [data-pulse] hook for parent-hover animation. */}
+      <rect
+        data-pulse
+        x="7.5"
+        y="5"
+        width="3.5"
+        height="14"
+        rx="1.5"
+        fill="currentColor"
+        stroke="none"
+      />
+      <rect
+        data-pulse
+        x="13"
+        y="5"
+        width="3.5"
+        height="14"
+        rx="1.5"
+        fill="currentColor"
+        stroke="none"
+      />
     </IconBase>
   );
 }

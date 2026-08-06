@@ -4,7 +4,7 @@ import type { IconProps } from "./types";
 export default function PaperclipIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M20 11.5 11.5 20a5 5 0 0 1-7-7l8.5-8.5a3.2 3.2 0 0 1 4.6 4.6l-8.6 8.5a1.5 1.5 0 0 1-2.1-2.1l7.8-7.8" />
+      <path d="M19.5 11.75 11 20.25a5.25 5.25 0 0 1-7.4-7.4l8.65-8.65a3.55 3.55 0 0 1 4.95 4.95l-8.65 8.65a1.75 1.75 0 0 1-2.45-2.45l7.65-7.65" />
     </IconBase>
   );
 }

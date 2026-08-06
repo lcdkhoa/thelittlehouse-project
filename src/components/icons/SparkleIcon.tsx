@@ -5,7 +5,7 @@ export default function SparkleIcon(props: IconProps) {
   return (
     <IconBase {...props}>
       <path
-        d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"
+        d="M12 3.5 13.94 10.06 20.5 12 13.94 13.94 12 20.5 10.06 13.94 3.5 12 10.06 10.06Z"
         fill="currentColor"
         stroke="none"
       />

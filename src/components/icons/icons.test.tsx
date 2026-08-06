@@ -85,16 +85,16 @@ type IconComp = (props: IconProps) => React.JSX.Element;
 
 // [name, Component, a distinctive path/attr fragment copied from the mockup markup]
 const BATCH_A: Array<[string, IconComp, string]> = [
-  ["book-open", BookOpenIcon, "M12 6.5C10.5 5.5 8 5 4 5v13"],
-  ["book", BookIcon, "M6 3h11a2 2 0 0 1 2 2v15"],
-  ["play", PlayIcon, "M8 5.5v13l11-6.5-11-6.5Z"],
-  ["help", HelpIcon, "M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"],
-  ["chat", ChatIcon, "M20 12a7.5 7.5 0 0 1-10.8 6.7L4 20l1.3-4A7.5 7.5 0 1 1 20 12Z"],
+  ["book-open", BookOpenIcon, "M12 6.75C10.3 5.6 7.7"],
+  ["book", BookIcon, "M6 3.5h13a1 1 0 0 1"],
+  ["play", PlayIcon, "M8 6.35a1.2 1.2 0 0"],
+  ["help", HelpIcon, "M9.4 9.6a3 3 0 0 1"],
+  ["chat", ChatIcon, "M20.5 11.75a8.5 8.5"],
   ["chevron", ChevronIcon, "m6 9 6 6 6-6"],
-  ["arrow", ArrowIcon, "M5 12h13M13 6l6 6-6 6"],
-  ["x", XIcon, "m6 6 12 12M18 6 6 18"],
-  ["check", CheckIcon, "m5 12.5 4.5 4.5L19 6.5"],
-  ["check-circle", CheckCircleIcon, "m8.5 12 2.4 2.4L16 9"],
+  ["arrow", ArrowIcon, "M5 12h14M13.5 6.5 19"],
+  ["x", XIcon, "M5.5 5.5 18.5 18.5M18.5"],
+  ["check", CheckIcon, "M4.5 12.5 9 17 19 6.5"],
+  ["check-circle", CheckCircleIcon, "M7.5 12.5 10.5 15 16.5"],
 ];
 
 describe("icon batch A", () => {
@@ -116,19 +116,29 @@ describe("icon batch A", () => {
     const circle = renderWithProviders(<CheckCircleIcon />);
     expect(circle.container.querySelector("[data-draw]")).not.toBeNull();
   });
+
+  it("carries pathLength=24 through to the DOM so the self-draw dash maths is exact", () => {
+    // IconBase hard-codes strokeDasharray:24 in user units, so a [data-draw] path
+    // only animates correctly if its own length is normalised onto that scale.
+    // Asserting on the rendered element (not the source) proves React actually
+    // emits the attribute — without it, HeadphonesIcon's 29-unit headband ends the
+    // animation with a permanent ~5-unit gap.
+    const { container } = renderWithProviders(<CheckIcon />);
+    expect(container.querySelector("[data-draw]")?.getAttribute("pathLength")).toBe("24");
+  });
 });
 
 const BATCH_B: Array<[string, IconComp, string]> = [
-  ["clock", ClockIcon, "M12 8v4.2l2.8 1.8"],
-  ["heart", HeartIcon, "M12 20s-7-4.4-9.3-8.6C1 8 2.8 4.5 6.2 4.5"],
-  ["users", UsersIcon, "M3.5 19a5.5 5.5 0 0 1 11 0"],
-  ["lock", LockIcon, "M8 10.5V7a4 4 0 0 1 8 0v3.5"],
-  ["globe", GlobeIcon, "M3.5 12h17M12 3.5c2.5 2.3 2.5 14.7 0 17"],
-  ["alert", AlertIcon, "M12 4 2.5 20h19L12 4Z"],
-  ["file", FileIcon, "M13 3v6h6"],
-  ["upload", UploadIcon, "M12 15V4M8 8l4-4 4 4"],
-  ["hourglass", HourglassIcon, "M7 3c0 5 5 6 5 9M17 3c0 5-5 6-5 9"],
-  ["target", TargetIcon, 'cx="12" cy="12" r="4.5"'],
+  ["clock", ClockIcon, "M12 7.5V12l3.25 2"],
+  ["heart", HeartIcon, "M12 19.6 4.9 12.5a5.05"],
+  ["users", UsersIcon, "M3.5 19.5a6 6 0 0 1"],
+  ["lock", LockIcon, "M8 10.5V7a4 4 0 0 1"],
+  ["globe", GlobeIcon, "M3 12h18"],
+  ["alert", AlertIcon, "M10.3 4.15 2.62 17.6A2"],
+  ["file", FileIcon, "M13.5 3.5H7.5a2 2 0"],
+  ["upload", UploadIcon, "M12 15.5V4M8 8l4-4"],
+  ["hourglass", HourglassIcon, "M6.5 3.5h11M6.5 20.5h11"],
+  ["target", TargetIcon, 'cx="12" cy="12" r="1.35"'],
 ];
 
 describe("icon batch B", () => {
@@ -141,13 +151,13 @@ describe("icon batch B", () => {
 });
 
 const BATCH_C: Array<[string, IconComp, string]> = [
-  ["flame", FlameIcon, "M12 3c1 3 4 4.5 4 8a4 4 0 0 1-8 0"],
-  ["medal", MedalIcon, "m8.5 9.5-3-6M15.5 9.5l3-6"],
-  ["crown", CrownIcon, "M4 18h16M4 18 3 8l5 4 4-7 4 7 5-4-1 10"],
-  ["stack", StackIcon, "M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"],
-  ["sprout", SproutIcon, "M12 13c0-3 2.5-5 6-5 0 3-2.5 5-6 5Z"],
-  ["pencil", PencilIcon, "M15.5 5.5 18.5 8.5M4 20l1-4L16 5a2 2 0 0 1 3 3L8 19l-4 1Z"],
-  ["sparkle", SparkleIcon, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17"],
+  ["flame", FlameIcon, "M9.25 14.75A2.75 2.75"],
+  ["medal", MedalIcon, "M8.5 3 11 8.75M15.5"],
+  ["crown", CrownIcon, "M4 18.5h16"],
+  ["stack", StackIcon, "M12 3.5 20.5 8 12 12.5"],
+  ["sprout", SproutIcon, "M12 20.5v-6.5"],
+  ["pencil", PencilIcon, "M15 5.5 18.5 9"],
+  ["sparkle", SparkleIcon, "M12 3.5 13.94 10.06"],
 ];
 
 describe("icon batch C", () => {
@@ -170,21 +180,17 @@ describe("icon batch C", () => {
 });
 
 const BATCH_D: Array<[string, IconComp, string]> = [
-  ["search", SearchIcon, "m21 21-4-4"],
-  ["eye", EyeIcon, "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"],
-  ["trash", TrashIcon, "M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"],
-  ["gear", GearIcon, "M19 12a7 7 0 0 0-.1-1.2"],
-  ["external-link", ExternalLinkIcon, "M14 4h6v6"],
-  ["chart-bar", ChartBarIcon, "M8 19v-6M12 19V8M16 19v-9"],
-  ["grip", GripIcon, 'cx="9" cy="6"'],
+  ["search", SearchIcon, "m15.25 15.25 4.75 4.75"],
+  ["eye", EyeIcon, "M2.75 12C5.5 8 8.5"],
+  ["trash", TrashIcon, "M4 7h16"],
+  ["gear", GearIcon, "M10.61 3.21A8.9 8.9"],
+  ["external-link", ExternalLinkIcon, "M14 4.5h5.5V10"],
+  ["chart-bar", ChartBarIcon, "M4 4v14.5a1.5 1.5 0"],
+  ["grip", GripIcon, 'cx="15" cy="18" r="1.2"'],
   ["plus", PlusIcon, "M12 5v14M5 12h14"],
-  [
-    "folder",
-    FolderIcon,
-    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
-  ],
-  ["publish", PublishIcon, "M12 3v12M8 7l4-4 4 4"],
-  ["restore", RestoreIcon, "M4 12a8 8 0 1 1 2.3 5.6"],
+  ["folder", FolderIcon, "M3.5 6.5A2 2 0 0 1"],
+  ["publish", PublishIcon, "M12 2.5c2.75 2.6 4.25"],
+  ["restore", RestoreIcon, "M3.5 12a8.5 8.5 0 1"],
 ];
 
 describe("icon batch D (course authoring)", () => {
@@ -201,9 +207,9 @@ describe("icon batch D (course authoring)", () => {
 });
 
 const BATCH_E: Array<[string, IconComp, string]> = [
-  ["text", TextIcon, "M4 6h16M4 12h16M4 18h10"],
-  ["image", ImageIcon, "m4 18 5-5 3 3 3-2 5 4"],
-  ["clipboard-check", ClipboardCheckIcon, "m9 14 2 2 4-4"],
+  ["text", TextIcon, "M4 6h16M4 12h16M4 18h11"],
+  ["image", ImageIcon, "M3.9 16.5 8 12.4a1.5"],
+  ["clipboard-check", ClipboardCheckIcon, "M9 4.5H7A2.5 2.5 0"],
 ];
 
 describe("icon batch E (lesson-editor stats)", () => {
@@ -222,14 +228,14 @@ describe("icon batch E (lesson-editor stats)", () => {
 });
 
 const BATCH_F: Array<[string, IconComp, string]> = [
-  ["radio-dot", RadioDotIcon, 'cx="12" cy="12" r="8.5"'],
-  ["check-square", CheckSquareIcon, "m8 12 2.5 2.5 4.5-5"],
-  ["true-false", TrueFalseIcon, 'x="3" y="8" width="18" height="8"'],
-  ["blank", BlankIcon, "M3 16h4M10 16h4M17 16h3"],
-  ["match", MatchIcon, "M6 9h11l-3-3"],
-  ["pie", PieIcon, "M12 12V3.5M12 12l7.5 4"],
-  ["calculator", CalculatorIcon, 'x="5" y="3" width="14" height="18"'],
-  ["video", VideoIcon, "m15 10 6-3v10l-6-3"],
+  ["radio-dot", RadioDotIcon, 'cx="12" cy="12" r="3.25"'],
+  ["check-square", CheckSquareIcon, "M7.5 12.5 10.5 15 16.5"],
+  ["true-false", TrueFalseIcon, "M3 8.75 6.25 12 12"],
+  ["blank", BlankIcon, "M4 7.5h16M4 12h10"],
+  ["match", MatchIcon, "M4.5 9h11m-3-3 3 3-3"],
+  ["pie", PieIcon, "M20 16.1A9 9 0 1 1"],
+  ["calculator", CalculatorIcon, 'cx="15" cy="17.25" r="1.05"'],
+  ["video", VideoIcon, "M15.5 13.5 20.5 16.25V7.75L15.5"],
 ];
 
 describe("icon batch F (quiz builder)", () => {
@@ -259,12 +265,12 @@ describe("icon batch F (quiz builder)", () => {
 });
 
 const BATCH_G: Array<[string, IconComp, string]> = [
-  ["download", DownloadIcon, "M12 15V3M8 11l4 4 4-4"],
-  ["palette", PaletteIcon, "M12 3a9 9 0 0 0 0 18"],
-  ["megaphone", MegaphoneIcon, "M20 9.5a3.5 3.5 0 0 1 0 5"],
-  ["user-plus", UserPlusIcon, "M18 8.5v6M15 11.5h6"],
-  ["user-minus", UserMinusIcon, "M15 11.5h6"],
-  ["paperclip", PaperclipIcon, "M20 11.5 11.5 20a5 5 0 0 1-7-7"],
+  ["download", DownloadIcon, "M12 4v11.5M8 11.5l4"],
+  ["palette", PaletteIcon, "M12 3a9 9 0 1 0 0 18c1.35"],
+  ["megaphone", MegaphoneIcon, "M4 10.75 19.5 6v12L4"],
+  ["user-plus", UserPlusIcon, "M3 19.5a6.25 6.25 0"],
+  ["user-minus", UserMinusIcon, "M3 19.5a6.25 6.25 0"],
+  ["paperclip", PaperclipIcon, "M19.5 11.75 11 20.25a5.25"],
 ];
 
 describe("icon batch G (gradebook + studio mop-up)", () => {
@@ -289,7 +295,7 @@ describe("icon batch G (gradebook + studio mop-up)", () => {
 });
 
 const BATCH_H: Array<[string, IconComp, string]> = [
-  ["graduation-cap", GraduationCapIcon, "M12 3.5 22 7.5 12 11.5 2 7.5 12 3.5Z"],
+  ["graduation-cap", GraduationCapIcon, "M12 4 21 8l-9 4-9-4"],
 ];
 
 describe("icon batch H (student discovery + overview)", () => {
@@ -315,18 +321,14 @@ describe("icon batch H (student discovery + overview)", () => {
 });
 
 const BATCH_I: Array<[string, IconComp, string]> = [
-  ["menu", MenuIcon, "M4 7h16M4 12h16M4 17h16"],
-  ["info", InfoIcon, "M12 11v5"],
-  [
-    "lightbulb",
-    LightbulbIcon,
-    "M12 3a6 6 0 0 1 4 10.5c-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2A6 6 0 0 1 12 3Z",
-  ],
-  ["key", KeyIcon, "m11 11 9 9M18 18l2-2M15 15l2-2"],
+  ["menu", MenuIcon, "M4 6h16M4 12h16M4 18h16"],
+  ["info", InfoIcon, "M12 11.25v5"],
+  ["lightbulb", LightbulbIcon, "M12 3.25a6.25 6.25"],
+  ["key", KeyIcon, "m11.75 11.75 8 8"],
   ["circle", CircleIcon, 'cx="12" cy="12" r="9"'],
-  ["calendar", CalendarIcon, "M4 9h16M9 3v4M15 3v4"],
-  ["maximize", MaximizeIcon, "M9 4H4v5M20 9V4h-5M4 15v5h5M15 20h5v-5"],
-  ["minimize", MinimizeIcon, "M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"],
+  ["calendar", CalendarIcon, "M3.5 10h17M8.5 3v4M15.5"],
+  ["maximize", MaximizeIcon, "M9 3.5H5.5a2 2 0 0"],
+  ["minimize", MinimizeIcon, "M3.5 9H7a2 2 0 0 0"],
 ];
 
 describe("icon batch I (student player)", () => {
@@ -353,14 +355,14 @@ describe("icon batch I (student player)", () => {
 });
 
 const BATCH_J: Array<[string, IconComp, string]> = [
-  ["send", SendIcon, "M21 4 3 11l7 3 3 7 8-17Z"],
-  ["quote", QuoteIcon, "M9 8H6a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a2 2 0 0 1-2 2"],
-  ["sticky-note", StickyNoteIcon, "M5 4h14v9l-6 6H5Z"],
-  ["grade", GradeIcon, "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9"],
-  ["bold", BoldIcon, "M7 5v14M7 5h6a3.5 3.5 0 0 1 0 7H7"],
-  ["italic", ItalicIcon, "M10 5h8M6 19h8M14 5l-4 14"],
+  ["send", SendIcon, "M20.5 3.5 3.6 10.35a.75.75"],
+  ["quote", QuoteIcon, "M4 15.5c0-3.5 1.6-6.1"],
+  ["sticky-note", StickyNoteIcon, "M4.5 6.5A2 2 0 0 1"],
+  ["grade", GradeIcon, "M12 3.65 14.32 9.15"],
+  ["bold", BoldIcon, "M7 5.5h5.75a3.75 3.75"],
+  ["italic", ItalicIcon, "M10 5.5h8.5M5.5 18.5H14M14.75"],
   ["bullet-list", BulletListIcon, "M9 6h11M9 12h11M9 18h11"],
-  ["numbered-list", NumberedListIcon, "M10 6h10M10 12h10M10 18h10"],
+  ["numbered-list", NumberedListIcon, "M10 6h10M10 12h10M10"],
 ];
 
 describe("icon batch J (student learning activities)", () => {
@@ -387,7 +389,9 @@ describe("icon batch J (student learning activities)", () => {
   });
 });
 
-const BATCH_K: Array<[string, IconComp, string]> = [["more-vert", MoreVertIcon, 'cx="12" cy="5"']];
+const BATCH_K: Array<[string, IconComp, string]> = [
+  ["more-vert", MoreVertIcon, 'cx="12" cy="18.5" r="1.35"'],
+];
 
 describe("icon batch K (student my-learning + momentum)", () => {
   it.each(BATCH_K)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
@@ -415,9 +419,9 @@ describe("icon batch K (student my-learning + momentum)", () => {
 });
 
 const BATCH_L: Array<[string, IconComp, string]> = [
-  ["monitor", MonitorIcon, "M8 20h8M12 16v4"],
-  ["credit-card", CreditCardIcon, "M3 10h18M7 15h4"],
-  ["log-out", LogOutIcon, "m16 17 5-5-5-5M21 12H9"],
+  ["monitor", MonitorIcon, "M12 17v3.5M8 20.5h8"],
+  ["credit-card", CreditCardIcon, "M2.5 10h19"],
+  ["log-out", LogOutIcon, "M9.5 21H6A2.5 2.5 0"],
 ];
 
 describe("icon batch L (account)", () => {
@@ -447,8 +451,8 @@ describe("icon batch L (account)", () => {
 });
 
 const BATCH_M: Array<[string, IconComp, string]> = [
-  ["ban", BanIcon, "m6.5 17.5 11-11"],
-  ["tag", TagIcon, "M12.5 3.5H6a2 2 0 0 0-2 2v6.5"],
+  ["ban", BanIcon, "M7 17 17 7"],
+  ["tag", TagIcon, "M12.5 3.5H6a2 2 0 0"],
 ];
 
 describe("icon batch M (admin)", () => {
@@ -478,7 +482,7 @@ describe("icon batch M (admin)", () => {
   });
 });
 
-const BATCH_N: Array<[string, IconComp, string]> = [["home", HomeIcon, "M6 9.5V20h12V9.5"]];
+const BATCH_N: Array<[string, IconComp, string]> = [["home", HomeIcon, "M3.5 10.75 10.85 4.6a1.8"]];
 
 describe("icon batch N (player navigation)", () => {
   it.each(BATCH_N)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {

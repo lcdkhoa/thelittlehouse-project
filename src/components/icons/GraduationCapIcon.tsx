@@ -1,18 +1,13 @@
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
 
-/**
- * Graduation cap (mortarboard) — the "school / course" identity for learner
- * surfaces (S1 discovery + overview), replacing the reused MUI `SchoolOutlined`
- * cover/placeholder glyph. Board + cap band + a small tassel bob.
- */
 export default function GraduationCapIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 3.5 22 7.5 12 11.5 2 7.5 12 3.5Z" />
-      <path d="M6 9.1v3.9c0 1.7 2.7 3 6 3s6-1.3 6-3V9.1" />
-      <path d="M22 7.5v5.2" />
-      <circle cx="22" cy="13.7" r="1" fill="currentColor" stroke="none" />
+      <path d="M12 4 21 8l-9 4-9-4 9-4Z" />
+      <path d="M6.5 9.5V13c0 1.6 2.45 2.75 5.5 2.75s5.5-1.15 5.5-2.75V9.5" />
+      <path d="M19 9.25V13" />
+      <circle data-dot cx="19" cy="14.75" r="1.2" fill="currentColor" stroke="none" />
     </IconBase>
   );
 }

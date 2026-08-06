@@ -56,12 +56,23 @@ export default function IconBase({
           strokeWidth: 2,
           strokeLinecap: "round",
           strokeLinejoin: "round",
+          // A [data-dot] element is a solid dot, never a ring. Centralised here
+          // because six glyphs used to draw dots as bare <circle r="1.3"/>, which
+          // inherits the 2-unit stroke and renders a Ø4.6 ring with a pinhole
+          // centre instead of a Ø2.6 dot (see geometry.test.ts).
+          "& [data-dot]": { fill: "currentColor", stroke: "none" },
         },
         effectiveAnimate === "flicker" && {
           transformOrigin: "center bottom",
           animation: `${flick} 1.6s ease-in-out infinite`,
         },
         effectiveAnimate === "draw" && {
+          // The dash values below are in *user units*, so every [data-draw] path
+          // must also carry pathLength={24} to rescale its own length onto that
+          // 24-unit scale. Without it the dash maths depends on the path's real
+          // length: a 20-unit tick finishes drawing early, and a path longer than
+          // 24 (HeadphonesIcon's 29-unit headband) keeps a permanent gap once the
+          // animation ends, because the dash is shorter than the path it covers.
           "& [data-draw]": {
             strokeDasharray: 24,
             strokeDashoffset: 24,
