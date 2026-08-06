@@ -99,6 +99,11 @@ import RotateLeftIcon from "./RotateLeftIcon";
 import RotateRightIcon from "./RotateRightIcon";
 import SwapHorizontalIcon from "./SwapHorizontalIcon";
 import MinusIcon from "./MinusIcon";
+import BellIcon from "./BellIcon";
+import MarkAllReadIcon from "./MarkAllReadIcon";
+import LogInIcon from "./LogInIcon";
+import UserCircleIcon from "./UserCircleIcon";
+import ChalkboardIcon from "./ChalkboardIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -620,5 +625,44 @@ describe("icon batch P (image-node toolbar)", () => {
         BATCH_O.length +
         BATCH_P.length,
     ).toBe(99);
+  });
+});
+
+const BATCH_Q: Array<[string, IconComp, string]> = [
+  ["bell", BellIcon, "M17.5 8.5a5.5 5.5 0 1 0-11 0"],
+  ["mark-all-read", MarkAllReadIcon, "M3.5 12.5 6.5 15 12.5 9"],
+  ["log-in", LogInIcon, "m14 16.5-4.5-4.5L14 7.5"],
+  ["user-circle", UserCircleIcon, 'cx="12" cy="10" r="2.5"'],
+  ["chalkboard", ChalkboardIcon, "M7.5 14 5 20M16.5 14 19 20"],
+];
+
+describe("icon batch Q (notifications + account)", () => {
+  it.each(BATCH_Q)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 104 across seventeen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length +
+        BATCH_O.length +
+        BATCH_P.length +
+        BATCH_Q.length,
+    ).toBe(104);
   });
 });

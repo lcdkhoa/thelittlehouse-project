@@ -104,3 +104,8 @@ export { default as RotateLeftIcon } from "./RotateLeftIcon";
 export { default as RotateRightIcon } from "./RotateRightIcon";
 export { default as SwapHorizontalIcon } from "./SwapHorizontalIcon";
 export { default as MinusIcon } from "./MinusIcon";
+export { default as BellIcon } from "./BellIcon";
+export { default as MarkAllReadIcon } from "./MarkAllReadIcon";
+export { default as LogInIcon } from "./LogInIcon";
+export { default as UserCircleIcon } from "./UserCircleIcon";
+export { default as ChalkboardIcon } from "./ChalkboardIcon";

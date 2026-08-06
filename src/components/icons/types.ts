@@ -118,4 +118,9 @@ export type IconName =
   | "rotate-left"
   | "rotate-right"
   | "swap-horizontal"
-  | "minus";
+  | "minus"
+  | "bell"
+  | "mark-all-read"
+  | "log-in"
+  | "user-circle"
+  | "chalkboard";
