@@ -11,7 +11,7 @@
 // the redesign. Faking the role would have quietly dropped both.
 "use client";
 
-import { ChevronRight, CoPresentOutlined, SchoolOutlined } from "@mui/icons-material";
+import { ChalkboardIcon, ChevronIcon, GraduationCapIcon } from "@/components/icons";
 import { Box, Typography } from "@mui/material";
 import { alpha, useTheme, type SxProps, type Theme } from "@mui/material/styles";
 
@@ -45,7 +45,7 @@ export default function RoleChoiceCard({
 }: RoleChoiceCardProps) {
   const theme = useTheme();
   const large = size === "lg";
-  const Icon = role === "student" ? SchoolOutlined : CoPresentOutlined;
+  const Icon = role === "student" ? GraduationCapIcon : ChalkboardIcon;
   // Student reads as the "lake" info hue, teacher as the straw/premium hue —
   // the same two identities used for tier chrome elsewhere.
   const tone = role === "student" ? theme.palette.info : theme.palette.warning;
@@ -86,7 +86,7 @@ export default function RoleChoiceCard({
             },
             "&:hover .lh-role-arrow": {
               color: theme.palette.primary.main,
-              transform: "translateX(3px)",
+              transform: "rotate(-90deg) translateX(3px)",
             },
           },
         }),
@@ -112,7 +112,7 @@ export default function RoleChoiceCard({
           backgroundColor: alpha(tone.main, 0.16),
         }}
       >
-        <Icon sx={{ fontSize: large ? 22 : 18 }} />
+        <Icon size={large ? 22 : 18} />
       </Box>
 
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -189,13 +189,14 @@ export default function RoleChoiceCard({
       sx={surfaceSx}
     >
       {body}
-      <ChevronRight
+      <ChevronIcon
         className="lh-role-arrow"
-        aria-hidden
+        size={20}
         sx={{
           ml: "auto",
           flexShrink: 0,
           color: "text.disabled",
+          transform: "rotate(-90deg)",
           transition: "color .15s ease, transform .15s ease",
         }}
       />
