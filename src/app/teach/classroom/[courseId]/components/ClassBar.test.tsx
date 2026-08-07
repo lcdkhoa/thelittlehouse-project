@@ -199,6 +199,11 @@ describe("ClassBar", () => {
     const buttons = await screen.findAllByRole("button", { name: /^Create class$/i });
     await user.click(buttons[buttons.length - 1]!);
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    // D-347/D6: the verb comes back alongside the spinner (owner's call), so the
+    // button now reads "Creating…" rather than hiding its label under a spinner.
+    const creating = await screen.findByRole("button", { name: /Creating/i });
+    expect(creating.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(creating).color).not.toBe("rgba(0, 0, 0, 0)");
     resolveCreate({ id: "cls-new" });
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
