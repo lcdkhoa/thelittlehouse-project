@@ -207,7 +207,10 @@ export default function AssignmentSubmit({
   // (`role === "teacher"`). They see exactly the student's surface, with every
   // input inert and no submit button. `preview` is kept in the condition rather
   // than trusting `role` alone so a preview can never post a real submission.
-  const readOnly = preview || role === "teacher";
+  // Mở form KHI VÀ CHỈ KHI đang mô phỏng chặt (D-349): tác giả phải đi hết được
+  // luồng nộp bài của chính mình. `preview` cố ý VẪN nằm trong biểu thức thay vì
+  // chỉ tin `role` — một lượt xem thử LỎNG không bao giờ được POST bài nộp thật.
+  const readOnly = (preview && !simulate) || (role === "teacher" && !simulate);
 
   const now = new Date();
   const due = assignment.dueAt ? new Date(assignment.dueAt) : null;
@@ -234,6 +237,25 @@ export default function AssignmentSubmit({
 
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;
+    // `submissions/upload` chỉ có `requireAuth` (KHÔNG có assertLearner), nên nếu
+    // để nguyên thì một lượt mô phỏng sẽ ghi file THẬT lên R2 — phá đúng lời hứa
+    // "không lưu gì" (D-349). Đính kèm giả lập, không upload.
+    if (simulate) {
+      const room = Math.max(assignment.maxFiles - files.length, 0);
+      setFiles((f) => [
+        ...f,
+        ...Array.from(list)
+          .slice(0, room)
+          .map((file) => ({
+            key: `sim-${file.name}`,
+            name: file.name,
+            size: file.size,
+            mime: file.type,
+            url: null,
+          })),
+      ]);
+      return;
+    }
     setUploading(true);
     clearField("attachments");
     try {
@@ -281,6 +303,21 @@ export default function AssignmentSubmit({
       if (typeof target?.scrollIntoView === "function") {
         target.scrollIntoView({ block: "center" });
       }
+      return;
+    }
+    // Nộp thử: dựng trạng thái "đã nộp" từ state cục bộ, KHÔNG một request nào.
+    if (simulate) {
+      setSubmission({
+        status: "SUBMITTED",
+        grade: null,
+        feedback: null,
+        rubricScores: null,
+        content: allowsText && !hasQuestions ? content : null,
+        answers: allowsText && hasQuestions ? answers : undefined,
+        attachments: allowsFile ? files : null,
+        submittedAt: new Date().toISOString(),
+      });
+      setEditing(false);
       return;
     }
     setBusy(true);

@@ -74,6 +74,81 @@ describe("AssignmentSubmit", () => {
     expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
   });
 
+  // ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────
+  describe("simulate", () => {
+    function armStudentSurface() {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "teacher", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+        }),
+      );
+    }
+
+    it("mở form cho giáo viên đang mô phỏng và 'nộp thử' KHÔNG gọi mạng lần nào", async () => {
+      armStudentSurface();
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate />,
+      );
+
+      const box = await screen.findByRole("textbox");
+      await userEvent.type(box, "bài làm thử");
+
+      const callsBefore = (fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+      // Bất biến cứng: không một request nào rời khỏi trình duyệt.
+      expect((fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBefore);
+      expect((await screen.findAllByText(/Submitted/i)).length).toBeGreaterThan(0);
+    });
+
+    it("vẫn chặn nộp rỗng như học sinh (validate tầng 1 không bị bỏ qua)", async () => {
+      armStudentSurface();
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate />,
+      );
+
+      await screen.findByRole("textbox");
+      const callsBefore = (fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+      expect((fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBefore);
+      expect(screen.queryAllByText(/Submitted/i)).toHaveLength(0);
+    });
+
+    it("XEM THỬ LỎNG vẫn chỉ đọc, không có nút nộp (D-276 không hồi quy)", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "student", assignment: ASSIGNMENT, submission: null },
+        }),
+      );
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate={false} />,
+      );
+      await screen.findByText(
+        "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
+      );
+      expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
+    });
+
+    it("giáo viên xem khoá bình thường (không xem thử) vẫn chỉ đọc", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "teacher", assignment: ASSIGNMENT, submission: null },
+        }),
+      );
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} simulate={false} />,
+      );
+      await screen.findByText(
+        "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
+      );
+      expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
+    });
+  });
+
   it("shows a sign-in prompt for guests", () => {
     renderWithProviders(
       <AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview={false} />,
