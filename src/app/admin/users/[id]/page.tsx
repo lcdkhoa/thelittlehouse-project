@@ -43,6 +43,8 @@ export default async function AdminUserDetailPage({ params }: Params) {
       banReason: true,
       emailVerified: true,
       createdAt: true,
+      isDemo: true,
+      demoFirstLoginAt: true,
     },
   });
   if (!user) notFound();
@@ -84,6 +86,8 @@ export default async function AdminUserDetailPage({ params }: Params) {
           banReason: user.banReason,
           emailVerified: Boolean(user.emailVerified),
           createdAt: user.createdAt.toISOString(),
+          isDemo: Boolean(user.isDemo),
+          demoFirstLoginAt: user.demoFirstLoginAt?.toISOString() ?? null,
         }}
         sessions={sessions}
         audit={audit.map((a) => ({

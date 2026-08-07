@@ -4,6 +4,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import { formatDate } from "@/utils/format";
 import UserActionsPanel from "./UserActionsPanel";
 
 const push = vi.fn();
@@ -42,6 +43,8 @@ function user(overrides: Partial<Parameters<typeof UserActionsPanel>[0]["user"]>
     banReason: null,
     emailVerified: true,
     createdAt: "2026-01-01T00:00:00.000Z",
+    isDemo: false,
+    demoFirstLoginAt: null,
     ...overrides,
   };
 }
@@ -543,5 +546,24 @@ describe("UserActionsPanel", () => {
       sessions: [{ token: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
     });
     expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("shows a Demo chip and the auto-lock date for a demo account with a first login", () => {
+    renderPanel({
+      user: user({
+        isDemo: true,
+        demoFirstLoginAt: "2026-08-01T00:00:00.000Z", // → hết hạn 2026-08-15
+      }),
+    });
+    const expiry = formatDate(new Date("2026-08-15T00:00:00.000Z"), "en");
+    expect(screen.getByText("Demo")).toBeInTheDocument();
+    expect(
+      screen.getAllByText((_, el) => el?.tagName === "P" && !!el.textContent?.includes(expiry)),
+    ).not.toHaveLength(0);
+  });
+
+  it("shows a Demo chip without an auto-lock date when never logged in", () => {
+    renderPanel({ user: user({ isDemo: true, demoFirstLoginAt: null }) });
+    expect(screen.getByText("Demo")).toBeInTheDocument();
   });
 });

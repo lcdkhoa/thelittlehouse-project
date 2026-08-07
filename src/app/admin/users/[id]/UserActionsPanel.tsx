@@ -51,6 +51,8 @@ interface PanelUser {
   banReason: string | null;
   emailVerified: boolean;
   createdAt: string;
+  isDemo: boolean;
+  demoFirstLoginAt: string | null;
 }
 
 async function call(path: string, method: string, body?: unknown) {
@@ -267,10 +269,25 @@ export default function UserActionsPanel({
         <ModernChip tone={roleTone(user.role)} label={roleLabel(user.role)} />
         {user.banned ? <ModernChip tone="warning" label={t("admin.users.banned")} /> : null}
         {isSelf ? <ModernChip tone="neutral" label={t("admin.detail.self")} /> : null}
+        {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ mb: user.isDemo && user.demoFirstLoginAt ? 0.5 : 3 }}
+      >
         {user.email}
       </Typography>
+      {user.isDemo && user.demoFirstLoginAt ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          {t("admin.demoAccounts.autoLockOn", {
+            date: formatDate(
+              new Date(new Date(user.demoFirstLoginAt).getTime() + 14 * 24 * 60 * 60 * 1000),
+              locale,
+            ),
+          })}
+        </Typography>
+      ) : null}
 
       {formError ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
