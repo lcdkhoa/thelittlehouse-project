@@ -151,6 +151,28 @@ describe("ProctorSettings — entitled teacher", () => {
     expect(await screen.findByText("Proctoring settings saved")).toBeInTheDocument();
   });
 
+  it("shows a spinner on Save settings while the PUT is in flight", async () => {
+    const user = userEvent.setup();
+    let resolvePut!: (v: unknown) => void;
+    const fetchMock = vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "PUT") {
+        return new Promise((resolve) => {
+          resolvePut = () => resolve({ ok: true, json: async () => ({ success: true }) });
+        });
+      }
+      return { ok: true, json: async () => ({ success: true, data: { enabled: true } }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render();
+    await screen.findByText("Quiz proctoring");
+
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolvePut(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("reports a failed save instead of pretending it worked", async () => {
     const user = userEvent.setup();
     mockProctor({ enabled: true }, { putOk: false });
@@ -316,6 +338,29 @@ describe("ProctorSettings — not entitled", () => {
     await user.click(screen.getByRole("button", { name: "Turn off proctoring" }));
 
     expect(await screen.findByText("Upgrade to proctor quizzes")).toBeInTheDocument();
+  });
+
+  it("shows a spinner on the turn-off button while the request is in flight", async () => {
+    const user = userEvent.setup();
+    flags.proctorAllowed = false;
+    let resolvePut!: (v: unknown) => void;
+    const fetchMock = vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "PUT") {
+        return new Promise((resolve) => {
+          resolvePut = () => resolve({ ok: true, json: async () => ({ success: true }) });
+        });
+      }
+      return { ok: true, json: async () => ({ success: true, data: { enabled: true } }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render();
+    await screen.findByText("Your plan no longer includes proctoring");
+
+    await user.click(screen.getByRole("button", { name: "Turn off proctoring" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolvePut(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 
   it("keeps the escape hatch when the turn-off request fails", async () => {

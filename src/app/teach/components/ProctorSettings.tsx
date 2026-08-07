@@ -151,7 +151,7 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
           </Typography>
           <ModernButton
             buttonVariant="secondary"
-            disabled={saving}
+            loading={saving}
             onClick={() => save({ enabled: false })}
             sx={{ alignSelf: "flex-start" }}
           >
@@ -245,7 +245,7 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
 
         <ModernButton
           buttonVariant="primary"
-          disabled={saving}
+          loading={saving}
           onClick={() => save()}
           sx={{ alignSelf: "flex-start" }}
         >
