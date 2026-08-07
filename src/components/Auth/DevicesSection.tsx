@@ -95,7 +95,13 @@ export default function DevicesSection() {
                     <Button
                       size="small"
                       color="error"
-                      startIcon={<LogOutIcon size={18} />}
+                      startIcon={
+                        busy === s.token ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <LogOutIcon size={18} />
+                        )
+                      }
                       disabled={busy === s.token}
                       onClick={() => revoke(s.token)}
                     >
