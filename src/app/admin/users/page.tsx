@@ -8,7 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
-import { buildUsersWhere, isOverSeatsFilter } from "./build-where";
+import { buildUsersWhere, isDemoOnlyFilter, isOverSeatsFilter } from "./build-where";
 import { parsePageSize } from "@/components/ModernTable/constants";
 
 export const runtime = "nodejs";
@@ -41,8 +41,9 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
 
   // §13.8 luật 5: overSeats must be computed for ALL owners BEFORE paging.
   const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
+  const demoOnly = isDemoOnlyFilter(filter);
 
-  const where = buildUsersWhere({ q, role, status, tier, overSeatIds });
+  const where = buildUsersWhere({ q, role, status, tier, overSeatIds, demoOnly });
 
   const [users, total] = await Promise.all([
     prisma.user.findMany({
@@ -58,6 +59,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         banned: true,
         createdAt: true,
         tier: true,
+        isDemo: true,
       },
     }),
     prisma.user.count({ where }),

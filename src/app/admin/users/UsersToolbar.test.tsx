@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, userEvent } from "../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import UsersToolbar from "./UsersToolbar";
 
 const push = vi.hoisted(() => vi.fn());
@@ -10,14 +11,16 @@ vi.mock("nextjs-toploader/app", () => ({
 
 function renderToolbar(over: Partial<React.ComponentProps<typeof UsersToolbar>> = {}) {
   return renderWithProviders(
-    <UsersToolbar
-      initialQuery=""
-      initialRole=""
-      initialStatus=""
-      initialFilter=""
-      initialTier=""
-      {...over}
-    />,
+    <SnackbarProvider>
+      <UsersToolbar
+        initialQuery=""
+        initialRole=""
+        initialStatus=""
+        initialFilter=""
+        initialTier=""
+        {...over}
+      />
+    </SnackbarProvider>,
     { locale: "en" },
   );
 }

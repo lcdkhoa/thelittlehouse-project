@@ -1,0 +1,68 @@
+import type { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+import { GET } from "./route";
+
+function makeReq(auth?: string): NextRequest {
+  const headers = new Headers();
+  if (auth) headers.set("authorization", auth);
+  return { headers } as unknown as NextRequest;
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+  vi.stubEnv("CRON_SECRET", "sekret");
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("GET /api/cron/demo-accounts", () => {
+  it("bans every demo account whose first login is 14+ days old", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1" }, { id: "u2" }]);
+    prismaMock.user.update.mockResolvedValue({});
+
+    const res = await GET(makeReq("Bearer sekret"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ success: true, expiredCount: 2 });
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith({
+      where: {
+        isDemo: true,
+        banned: { not: true },
+        demoFirstLoginAt: { lte: expect.any(Date) },
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.user.update).toHaveBeenCalledTimes(2);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: expect.objectContaining({ banned: true }),
+    });
+  });
+
+  it("does nothing when no demo account has crossed 14 days", async () => {
+    prismaMock.user.findMany.mockResolvedValue([]);
+
+    const res = await GET(makeReq("Bearer sekret"));
+    const body = await res.json();
+
+    expect(body.expiredCount).toBe(0);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a wrong secret (401)", async () => {
+    const res = await GET(makeReq("Bearer nope"));
+    expect(res.status).toBe(401);
+    expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing secret env (401)", async () => {
+    vi.stubEnv("CRON_SECRET", "");
+    const res = await GET(makeReq("Bearer sekret"));
+    expect(res.status).toBe(401);
+  });
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { Typography } from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
@@ -16,6 +16,7 @@ interface Row {
   banned: boolean;
   createdAt: string;
   tier: string;
+  isDemo: boolean;
 }
 
 function roleTone(role: string | null): ChipTone {
@@ -85,7 +86,12 @@ export default function UsersTable({
     {
       key: "role",
       title: t("admin.users.colRole"),
-      renderFn: (row) => <ModernChip tone={roleTone(row.role)} label={roleLabel(row.role)} />,
+      renderFn: (row) => (
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <ModernChip tone={roleTone(row.role)} label={roleLabel(row.role)} />
+          {row.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
+        </Stack>
+      ),
     },
     {
       key: "createdAt",

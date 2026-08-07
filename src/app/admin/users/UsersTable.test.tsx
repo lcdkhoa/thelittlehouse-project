@@ -17,6 +17,7 @@ function user(over: Partial<React.ComponentProps<typeof UsersTable>["users"][num
     banned: false,
     createdAt: "2026-07-01T09:30:00.000Z",
     tier: "free",
+    isDemo: false,
     ...over,
   };
 }
@@ -153,5 +154,17 @@ describe("UsersTable — paging keeps the active filters", () => {
     renderTable({ users: [user()], page: 1, total: 1, pageSize: 20 });
 
     expect(screen.queryByRole("link", { name: /next/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("UsersTable — demo badge", () => {
+  it("shows a Demo chip for a demo account", () => {
+    renderTable({ users: [user({ isDemo: true })] });
+    expect(screen.getByText("Demo")).toBeInTheDocument();
+  });
+
+  it("does not show a Demo chip for a regular account", () => {
+    renderTable({ users: [user({ isDemo: false })] });
+    expect(screen.queryByText("Demo")).not.toBeInTheDocument();
   });
 });

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildUsersWhere, isOverSeatsFilter } from "./build-where";
+import { buildUsersWhere, isDemoOnlyFilter, isOverSeatsFilter } from "./build-where";
 
-const base = { q: "", role: "", status: "", tier: "", overSeatIds: null };
+const base = { q: "", role: "", status: "", tier: "", overSeatIds: null, demoOnly: false };
 
 // §6.2 — và phải khớp với popup: `UsersToolbar` khai ba nhóm này là `closedSet`,
 // nên `parseFilters` bỏ giá trị lạ. Nếu server VẪN lọc theo giá trị lạ thì badge
 // hiện 0 mà bảng trắng trơn — lời nói dối ngược, khó hiểu hơn cả lỗi cũ.
 describe("buildUsersWhere — giá trị lạ trong URL", () => {
-  const base = { q: "", role: "", status: "", tier: "", overSeatIds: null };
+  const base = { q: "", role: "", status: "", tier: "", overSeatIds: null, demoOnly: false };
 
   it("role lạ → không sinh khoá role", () => {
     const where = buildUsersWhere({ ...base, role: "khong-co-vai-nay" });
@@ -41,8 +41,8 @@ describe("buildUsersWhere — giá trị lạ trong URL", () => {
 });
 
 describe("buildUsersWhere", () => {
-  it("không tham số nào → không lọc gì", () => {
-    expect(buildUsersWhere(base)).toEqual({});
+  it("không tham số nào → không lọc gì (ngoại trừ ẩn demo mặc định)", () => {
+    expect(buildUsersWhere(base)).toEqual({ isDemo: false });
   });
 
   it("vai trò CSV → { in: [...] }", () => {
@@ -130,5 +130,40 @@ describe("isOverSeatsFilter", () => {
   // mà bộ lọc không chạy — đúng lỗi D-301, chỉ đổi chiều.
   it("giá trị lạ đứng TRƯỚC vẫn bật lọc ghế — khớp cách popup đọc sau khi có closedSet", () => {
     expect(isOverSeatsFilter("linhTinh,overSeats")).toBe(true);
+  });
+});
+
+describe("isDemoOnlyFilter", () => {
+  it("is true only when 'demoOnly' is the (single) selected filter value", () => {
+    expect(isDemoOnlyFilter("demoOnly")).toBe(true);
+    expect(isDemoOnlyFilter("overSeats")).toBe(false);
+    expect(isDemoOnlyFilter("")).toBe(false);
+    expect(isDemoOnlyFilter("linhTinh")).toBe(false);
+  });
+});
+
+describe("buildUsersWhere — demoOnly", () => {
+  it("excludes demo accounts by default (demoOnly: false)", () => {
+    const where = buildUsersWhere({
+      q: "",
+      role: "",
+      status: "",
+      tier: "",
+      overSeatIds: null,
+      demoOnly: false,
+    });
+    expect(where.isDemo).toBe(false);
+  });
+
+  it("shows only demo accounts when demoOnly: true", () => {
+    const where = buildUsersWhere({
+      q: "",
+      role: "",
+      status: "",
+      tier: "",
+      overSeatIds: null,
+      demoOnly: true,
+    });
+    expect(where.isDemo).toBe(true);
   });
 });

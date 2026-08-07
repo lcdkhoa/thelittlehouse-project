@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEMO_ACCOUNT_DOMAIN,
+  DEMO_ACCOUNT_MAX_PER_ROLE,
+  demoEmail,
+  demoEmailPrefix,
+  demoName,
+  generateDemoPassword,
+  nextDemoNumbers,
+  parseDemoNumber,
+} from "./demo-accounts";
+
+describe("demoEmailPrefix", () => {
+  it("returns the fixed Vietnamese prefix per role", () => {
+    expect(demoEmailPrefix("teacher")).toBe("giaovien");
+    expect(demoEmailPrefix("student")).toBe("hocsinh");
+  });
+});
+
+describe("parseDemoNumber", () => {
+  it("extracts the numeric suffix from a matching demo email", () => {
+    expect(parseDemoNumber(`giaovien07@${DEMO_ACCOUNT_DOMAIN}`, "teacher")).toBe(7);
+    expect(parseDemoNumber(`hocsinh01@${DEMO_ACCOUNT_DOMAIN}`, "student")).toBe(1);
+  });
+
+  it("returns null for a non-matching email (wrong role, wrong domain, real user)", () => {
+    expect(parseDemoNumber(`hocsinh01@${DEMO_ACCOUNT_DOMAIN}`, "teacher")).toBeNull();
+    expect(parseDemoNumber("giaovien07@gmail.com", "teacher")).toBeNull();
+    expect(parseDemoNumber("khoa@example.com", "teacher")).toBeNull();
+  });
+});
+
+describe("nextDemoNumbers", () => {
+  it("starts at 1 when no demo account exists yet for the role", () => {
+    expect(nextDemoNumbers([], "teacher", 3)).toEqual([1, 2, 3]);
+  });
+
+  it("continues after the highest existing number, ignoring the other role", () => {
+    const existing = [
+      `giaovien01@${DEMO_ACCOUNT_DOMAIN}`,
+      `giaovien02@${DEMO_ACCOUNT_DOMAIN}`,
+      `hocsinh05@${DEMO_ACCOUNT_DOMAIN}`, // other role — must not shift the teacher counter
+    ];
+    expect(nextDemoNumbers(existing, "teacher", 2)).toEqual([3, 4]);
+  });
+
+  it("ignores emails that don't match the demo pattern at all", () => {
+    const existing = ["random-teacher@example.com"];
+    expect(nextDemoNumbers(existing, "teacher", 1)).toEqual([1]);
+  });
+});
+
+describe("demoEmail / demoName", () => {
+  it("pads the number to 2 digits", () => {
+    expect(demoEmail("teacher", 7)).toBe(`giaovien07@${DEMO_ACCOUNT_DOMAIN}`);
+    expect(demoEmail("student", 12)).toBe(`hocsinh12@${DEMO_ACCOUNT_DOMAIN}`);
+  });
+
+  it("builds a Vietnamese display name with the same padding", () => {
+    expect(demoName("teacher", 7)).toBe("Giáo viên demo 07");
+    expect(demoName("student", 12)).toBe("Học sinh demo 12");
+  });
+});
+
+describe("DEMO_ACCOUNT_MAX_PER_ROLE", () => {
+  it("is 99 (2-digit suffix cap)", () => {
+    expect(DEMO_ACCOUNT_MAX_PER_ROLE).toBe(99);
+  });
+});
+
+describe("generateDemoPassword", () => {
+  it("returns a 12-character URL-safe string, different each call", () => {
+    const a = generateDemoPassword();
+    const b = generateDemoPassword();
+    expect(a).toHaveLength(12);
+    expect(a).toMatch(/^[A-Za-z0-9_-]{12}$/);
+    expect(a).not.toBe(b);
+  });
+});

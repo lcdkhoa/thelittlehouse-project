@@ -73,6 +73,14 @@ model User {
   banned                 Boolean?                @default(false)
   banReason              String?
   banExpires             DateTime?
+  // Đánh dấu tài khoản demo/marketing do admin cấp theo lô (D-343) — lọc riêng
+  // khỏi user thật ở /admin/users, không phải giá trị người dùng tự đặt được
+  // (input:false ở Better Auth additionalFields, xem auth-server.ts).
+  isDemo                 Boolean                 @default(false)
+  // Mốc đăng nhập THẬT đầu tiên (không tính lượt admin bấm Impersonate) — null
+  // = chưa ai đăng nhập, đồng hồ tự-khoá-sau-14-ngày chưa bắt đầu. Set đúng 1
+  // lần trong databaseHooks.session.create.after, không bị ghi đè lại.
+  demoFirstLoginAt       DateTime?
   accounts               Account[]
   sessions               Session[]
   courses                Course[]
@@ -117,6 +125,7 @@ model User {
 
   @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
   @@index([tier]) // /admin/users lọc theo gói đăng ký (D-311)
+  @@index([isDemo, demoFirstLoginAt]) // cron quét tài khoản demo quá hạn (D-343)
   @@map("users")
   @@schema("littlehouse")
 }
