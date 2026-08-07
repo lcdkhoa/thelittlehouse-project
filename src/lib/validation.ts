@@ -1515,6 +1515,12 @@ export const adminSetRoleSchema = z.object({
   role: z.enum(["student", "teacher"]),
 });
 
+// Tạo theo lô tài khoản demo/marketing (D-343) — chỉ 2 role, không có admin.
+export const adminCreateDemoAccountsSchema = z.object({
+  role: z.enum(["teacher", "student"]),
+  count: z.number().int().min(1).max(50),
+});
+
 // Editable profile fields. All optional → PATCH sends only what changed.
 // Profile-only. `tier` is deliberately NOT here: a paid tier must always carry an
 // expiry, so it can only be set through PATCH /api/admin/users/[id]/tier, which
