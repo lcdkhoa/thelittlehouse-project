@@ -172,7 +172,13 @@ export default function MediaUploadDialog({
           <ModernButton buttonVariant="ghost" onClick={close} disabled={busy}>
             {t("common.cancel")}
           </ModernButton>
-          <Button variant="contained" onClick={start} disabled={!canUpload}>
+          <Button
+            variant="contained"
+            onClick={start}
+            disabled={!canUpload}
+            loading={busy}
+            loadingPosition="start"
+          >
             {busy ? t("teach.media.uploadBusy") : t("teach.media.uploadStart")}
           </Button>
         </>

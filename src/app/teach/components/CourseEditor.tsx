@@ -2773,7 +2773,8 @@ function ModuleDialog({
           <Button
             variant="contained"
             onClick={submit}
-            disabled={busy || !title.trim() || scheduleWindowInvalid}
+            disabled={!title.trim() || scheduleWindowInvalid}
+            loading={busy}
           >
             {t("common.save")}
           </Button>
@@ -2895,7 +2896,8 @@ function LessonDialog({
           <Button
             variant="contained"
             onClick={() => onSubmit({ title, type })}
-            disabled={busy || !title.trim()}
+            disabled={!title.trim()}
+            loading={busy}
           >
             {t("teach.lesson.addSubmit")}
           </Button>
@@ -3020,7 +3022,8 @@ function SectionDialog({
           <Button
             variant="contained"
             onClick={() => onSubmit(title)}
-            disabled={busy || !title.trim()}
+            disabled={!title.trim()}
+            loading={busy}
           >
             {t("common.save")}
           </Button>

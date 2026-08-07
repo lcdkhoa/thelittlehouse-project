@@ -178,7 +178,7 @@ export default function MediaSourceDialog({
 
         {tab === "upload" ? (
           <Stack spacing={2}>
-            <Button component="label" variant="outlined" disabled={busy}>
+            <Button component="label" variant="outlined" loading={busy} loadingPosition="start">
               {phase === "uploading"
                 ? t(`${ns}.uploading`)
                 : phase === "processing"
