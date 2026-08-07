@@ -139,6 +139,87 @@ describe("ShareCourseDialog", () => {
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
+  it("shows a spinner on Invite while the request is in flight", async () => {
+    let resolveInvite!: (r: Response) => void;
+    vi.spyOn(global, "fetch").mockImplementation(async (url, init) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/invites") && method === "GET")
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      if (u.endsWith("/invites") && method === "POST") {
+        return new Promise((resolve) => {
+          resolveInvite = resolve;
+        });
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+    render(<ShareCourseDialog {...props} />);
+    fireEvent.change(screen.getByPlaceholderText("teach.share.invitePlaceholder"), {
+      target: { value: "learner@example.com" },
+    });
+    fireEvent.click(screen.getByText("teach.share.invite"));
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    resolveInvite(
+      new Response(JSON.stringify({ success: true, data: { id: "i1", email: "learner@example.com" } }), {
+        status: 200,
+      }),
+    );
+  });
+
+  it("shows a spinner on the segmented control while enabling 'anyone with link'", async () => {
+    let resolveShare!: (r: Response) => void;
+    vi.spyOn(global, "fetch").mockImplementation(async (url, init) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/invites") && method === "GET")
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      if (u.endsWith("/share") && method === "POST") {
+        return new Promise((resolve) => {
+          resolveShare = resolve;
+        });
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+    render(<ShareCourseDialog {...props} />);
+    fireEvent.click(screen.getByText("teach.share.anyone"));
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    resolveShare(
+      new Response(
+        JSON.stringify({ success: true, data: { token: "tok", url: "http://x/s" } }),
+        { status: 200 },
+      ),
+    );
+  });
+
+  it("keeps the rotate confirm open with a spinner while rotating, in flight, not closed early", async () => {
+    let resolveRotate!: (r: Response) => void;
+    vi.spyOn(global, "fetch").mockImplementation(async (url, init) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/invites") && method === "GET")
+        return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+      if (u.endsWith("/share") && method === "POST" && String(init?.body ?? "").includes("rotate")) {
+        return new Promise((resolve) => {
+          resolveRotate = resolve;
+        });
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    });
+    render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    fireEvent.click(await screen.findByText("teach.share.rotate"));
+    fireEvent.click(await screen.findByText("teach.share.rotateYes"));
+    // the confirm row must stay visible (not auto-close before the request resolves)
+    expect(screen.getByText("teach.share.rotateYes")).toBeInTheDocument();
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    resolveRotate(
+      new Response(
+        JSON.stringify({ success: true, data: { token: "tok2", url: "http://x/s2" } }),
+        { status: 200 },
+      ),
+    );
+    await waitFor(() => expect(screen.queryByText("teach.share.rotateYes")).not.toBeInTheDocument());
+  });
+
   it("does not post an empty invite", () => {
     render(<ShareCourseDialog {...props} />);
     fireEvent.click(screen.getByText("teach.share.invite"));

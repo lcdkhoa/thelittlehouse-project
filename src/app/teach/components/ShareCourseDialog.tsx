@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Stack, TextField, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import { CheckIcon, GlobeIcon, LockIcon, RestoreIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -44,6 +44,9 @@ export default function ShareCourseDialog({
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState(false);
   const [confirmingRotate, setConfirmingRotate] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [pendingAccessKey, setPendingAccessKey] = useState<"restricted" | "anyone" | null>(null);
+  const [rotating, setRotating] = useState(false);
   const anyone = token != null;
 
   // Load invites + derive the display URL for an already-enabled link on open.
@@ -60,35 +63,55 @@ export default function ShareCourseDialog({
   const addInvite = async () => {
     const value = email.trim().toLowerCase();
     if (!value) return;
+    setInviting(true);
     try {
       const inv = await api(`/api/courses/${courseId}/invites`, "POST", { email: value });
       setInvites((prev) => [inv, ...prev]);
       setEmail("");
     } catch {
       /* surfaced by the disabled state / no-op on failure */
+    } finally {
+      setInviting(false);
     }
   };
 
   const enable = async () => {
     if (anyone) return; // already on — the segmented control is idempotent
-    const data = await api(`/api/courses/${courseId}/share`, "POST");
-    setToken(data.token);
-    setUrl(data.url);
+    setPendingAccessKey("anyone");
+    try {
+      const data = await api(`/api/courses/${courseId}/share`, "POST");
+      setToken(data.token);
+      setUrl(data.url);
+    } finally {
+      setPendingAccessKey(null);
+    }
   };
   const disable = async () => {
     if (!anyone) return;
-    await api(`/api/courses/${courseId}/share`, "DELETE");
-    setToken(null);
-    setUrl("");
-    setConfirmingRotate(false);
+    setPendingAccessKey("restricted");
+    try {
+      await api(`/api/courses/${courseId}/share`, "DELETE");
+      setToken(null);
+      setUrl("");
+      setConfirmingRotate(false);
+    } finally {
+      setPendingAccessKey(null);
+    }
   };
   // Rotation kills every existing link, so it's confirmed in-dialog (not via a
   // native window.confirm) — first press reveals the confirm row, second rotates.
+  // The confirm row stays open (buttons disabled + spinner) until the request
+  // settles instead of closing eagerly, so the spinner has somewhere to render.
   const rotate = async () => {
-    setConfirmingRotate(false);
-    const data = await api(`/api/courses/${courseId}/share`, "POST", { rotate: true });
-    setToken(data.token);
-    setUrl(data.url);
+    setRotating(true);
+    try {
+      const data = await api(`/api/courses/${courseId}/share`, "POST", { rotate: true });
+      setToken(data.token);
+      setUrl(data.url);
+      setConfirmingRotate(false);
+    } finally {
+      setRotating(false);
+    }
   };
   const copy = async () => {
     try {
@@ -132,7 +155,12 @@ export default function ShareCourseDialog({
               }
             }}
           />
-          <Button variant="contained" onClick={addInvite}>
+          <Button
+            variant="contained"
+            onClick={addInvite}
+            disabled={inviting}
+            startIcon={inviting ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
             {t("teach.share.invite")}
           </Button>
         </Stack>
@@ -195,9 +223,14 @@ export default function ShareCourseDialog({
                   key={opt.key}
                   role="radio"
                   aria-checked={opt.active}
+                  aria-disabled={pendingAccessKey !== null}
                   tabIndex={0}
-                  onClick={() => void (opt.key === "anyone" ? enable() : disable())}
+                  onClick={() => {
+                    if (pendingAccessKey !== null) return;
+                    void (opt.key === "anyone" ? enable() : disable());
+                  }}
                   onKeyDown={(e) => {
+                    if (pendingAccessKey !== null) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       void (opt.key === "anyone" ? enable() : disable());
@@ -209,17 +242,33 @@ export default function ShareCourseDialog({
                     py: 0.75,
                     px: 1,
                     borderRadius: 999,
-                    cursor: "pointer",
+                    cursor: pendingAccessKey !== null ? "default" : "pointer",
                     fontSize: 13.5,
                     fontWeight: 700,
                     userSelect: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                     color: opt.active ? "primary.contrastText" : "text.secondary",
                     bgcolor: opt.active ? "primary.main" : "transparent",
                     transition: "background-color .15s, color .15s",
-                    "&:hover": { bgcolor: opt.active ? "primary.main" : "action.selected" },
+                    "&:hover": {
+                      bgcolor:
+                        pendingAccessKey !== null
+                          ? opt.active
+                            ? "primary.main"
+                            : "transparent"
+                          : opt.active
+                            ? "primary.main"
+                            : "action.selected",
+                    },
                   }}
                 >
-                  {opt.label}
+                  {pendingAccessKey === opt.key ? (
+                    <CircularProgress size={14} color="inherit" />
+                  ) : (
+                    opt.label
+                  )}
                 </Box>
               ))}
             </Box>
@@ -255,10 +304,22 @@ export default function ShareCourseDialog({
                   <Typography variant="caption" color="warning.main" sx={{ flex: 1, minWidth: 160 }}>
                     {t("teach.share.rotateConfirm")}
                   </Typography>
-                  <Button size="small" variant="contained" color="warning" onClick={rotate}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="warning"
+                    onClick={rotate}
+                    disabled={rotating}
+                    startIcon={rotating ? <CircularProgress size={14} color="inherit" /> : undefined}
+                  >
                     {t("teach.share.rotateYes")}
                   </Button>
-                  <Button size="small" variant="text" onClick={() => setConfirmingRotate(false)}>
+                  <Button
+                    size="small"
+                    variant="text"
+                    disabled={rotating}
+                    onClick={() => setConfirmingRotate(false)}
+                  >
                     {t("common.cancel")}
                   </Button>
                 </Stack>
