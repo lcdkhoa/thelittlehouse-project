@@ -314,6 +314,30 @@ describe("panel tệp nâng cấp (D-331)", () => {
     await waitFor(() => expect(screen.queryByText("Syllabus")).not.toBeInTheDocument());
   });
 
+  it("hiện spinner trên nút Xoá trong lúc DELETE đang chạy", async () => {
+    let resolveDelete!: (v: unknown) => void;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
+      if (key === "GET /api/courses/c1/attachments") {
+        return { ok: true, json: async () => ({ success: true, data: { attachments: [ROW] } }) } as never;
+      }
+      if (key === "DELETE /api/attachments/a1") {
+        return new Promise((resolve) => {
+          resolveDelete = () => resolve({ ok: true, json: async () => ({ success: true }) } as never);
+        }) as never;
+      }
+      throw new Error(`unmocked: ${key}`);
+    }) as never;
+
+    render(<AttachmentManager courseId="c1" lessonId={null} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    resolveDelete();
+    await waitFor(() => expect(screen.queryByText("Syllabus")).not.toBeInTheDocument());
+  });
+
   it("bấm Giữ lại thì không xoá", async () => {
     const del = vi.fn();
     mockFetch({
