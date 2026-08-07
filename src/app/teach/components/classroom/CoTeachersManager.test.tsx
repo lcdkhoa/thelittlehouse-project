@@ -256,6 +256,8 @@ describe("CoTeachersManager — error mappings & status tones", () => {
     const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
     fireEvent.click(backdrop);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
 
     resolveDelete(undefined);
     apiClientMock.mockResolvedValueOnce([]); // subsequent load() after removal
