@@ -40,7 +40,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const ctx = await getAuthContext(req);
     const user = ctx.user;
-    const gate = await getLessonGate(id, user);
+    // Mô phỏng học sinh chặt (D-349) — chốt thứ hai nằm ở guard khoá module bên
+    // dưới; thiếu nó thì khoá chỉ là trang trí, server vẫn phát đề.
+    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
+    const gate = await getLessonGate(id, user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
 
     // Guest via share token (D-233): an anonymous visitor whose token matches the
@@ -50,7 +53,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     const guest = !user && (await verifyShareToken(gate.courseId, shareToken));
     if (!user && !guest) return jsonError(401, "Authentication required");
     if (!guest && !gate.canView) return jsonError(404, "Lesson not found");
-    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+    if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
+      return jsonError(403, "This module is locked");
+    }
 
     // Full-simulation preview (D-227): an owner/admin previewing their own course
     // walks the exact student exam path to truly experience it — draws the served
@@ -146,7 +151,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         type: q.type,
         points: q.points,
         ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
-        ...(q.mediaKind === "AUDIO" && !ephemeral
+        // Mô phỏng chặt ĐƯỢC cấp ngân sách để giáo viên cảm nhận đúng giới hạn,
+        // dù vẫn ephemeral: số lượt đã dùng luôn 0 (không có attempt để đếm) và
+        // client tự đếm trong phiên mô phỏng (D-349). Preview LỎNG và guest thì
+        // vẫn không có ngân sách — giữ nguyên D-250.
+        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate)
           ? {
               audioMaxPlays: resolveAudioMaxPlays(q.data),
               audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,

@@ -30,7 +30,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const ctx = await getAuthContext(req);
     const user = ctx.user;
-    const gate = await getLessonGate(id, user);
+    // Mô phỏng học sinh chặt (D-349): khoá module phải chặn được cả đường chấm
+    // bài, nếu không giáo viên vẫn nộp được đề của module lẽ ra đang khoá.
+    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
+    const gate = await getLessonGate(id, user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
 
     // Guest via share token (D-233): grades through the same path but persists
@@ -39,7 +42,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     const guest = !user && (await verifyShareToken(gate.courseId, shareToken));
     if (!user && !guest) return jsonError(401, "Authentication required");
     if (!guest && !gate.canView) return jsonError(404, "Lesson not found");
-    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+    if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
+      return jsonError(403, "This module is locked");
+    }
 
     const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
       quizSubmitSchema.parse(await req.json());

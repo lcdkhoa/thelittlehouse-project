@@ -46,14 +46,16 @@ const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
-function makeReq(body?: unknown): NextRequest {
+function makeReq(body?: unknown, url = "http://localhost/api/lessons/l1/quiz"): NextRequest {
   return {
     headers: new Headers(),
     method: "PUT",
-    url: "http://localhost/api/lessons/l1/quiz",
+    url,
+    nextUrl: new URL(url),
     json: async () => body,
   } as unknown as NextRequest;
 }
+const SIM_URL = "http://localhost/api/lessons/l1/quiz?simulate=1";
 
 const params = { params: Promise.resolve({ id: "l1" }) };
 
@@ -138,6 +140,102 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(200);
     expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
     expect(body.data.questions[0].explanation).toBeNull();
+  });
+
+  // ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────
+  // Bẫy đắt nhất của cả epic: route này short-circuit cho nhân sự và trả NGUYÊN
+  // đáp án. Không chặn ở nhánh mô phỏng thì "màn hình học sinh" hiện luôn đáp án
+  // — đúng kiểu tách đường teacher/student đã đẻ ra D-213.
+  describe("simulate (D-349)", () => {
+    it("CHỦ KHÓA mô phỏng nhận payload ĐÃ STRIP: không isCorrect, không explanation", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(undefined, SIM_URL), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+      expect(body.data.questions[0].explanation).toBeNull();
+    });
+
+    it("truyền cờ simulate xuống getLessonGate để khoá module có hiệu lực", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      await GET(makeReq(undefined, SIM_URL), params);
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", expect.anything(), {
+        simulate: true,
+      });
+    });
+
+    it("từ chối quiz của module ĐANG KHOÁ với chủ khóa đang mô phỏng", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        ...ownerGate,
+        lock: { locked: true, reasons: ["password"] },
+      } as never);
+
+      const res = await GET(makeReq(undefined, SIM_URL), params);
+      expect(res.status).toBe(403);
+    });
+
+    it("KHÔNG mô phỏng thì chủ khóa vẫn nhận đủ đáp án (D-227 không hồi quy)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+      expect(body.data.questions[0].options[0].isCorrect).toBe(true);
+    });
+
+    it("TRỢ GIẢNG mô phỏng cũng bị strip", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "co-1", role: "teacher" } } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never); // trợ giảng ACCEPTED ⇒ isOwnerOrAdmin
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(undefined, SIM_URL), params);
+      const body = await res.json();
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+    });
+
+    it("ADMIN mô phỏng cũng bị strip", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(undefined, SIM_URL), params);
+      const body = await res.json();
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+    });
+
+    it("HỌC SINH không đổi gì khi có/không có cờ", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const plain = await (await GET(makeReq(), params)).json();
+      const simulated = await (await GET(makeReq(undefined, SIM_URL), params)).json();
+      expect(simulated.data.questions[0].options[0]).toEqual(plain.data.questions[0].options[0]);
+      expect(simulated.data.questions[0].explanation).toEqual(plain.data.questions[0].explanation);
+    });
   });
 
   // D-250 + D-213: the budget is a per-ROLE decision, so cover each branch. A guest
@@ -453,7 +551,11 @@ describe("GET /api/lessons/[id]/quiz", () => {
     const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
 
     // FILL_BLANK: count + which blanks want a formula, never the answers themselves.
-    expect(q.fb.data).toEqual({ blankCount: 2, mathBlanks: [false, true], blankOptions: [null, null] });
+    expect(q.fb.data).toEqual({
+      blankCount: 2,
+      mathBlanks: [false, true],
+      blankOptions: [null, null],
+    });
     expect(q.fb.explanation).toBeNull();
 
     // MATCHING: lefts keep order + media; rights are shuffled but same multiset.
