@@ -172,4 +172,57 @@ describe("LiveSessionsPanel", () => {
       expect(apiClientMock).toHaveBeenCalledWith("/api/sessions/s1", "DELETE");
     });
   });
+
+  it("shows a spinner on the schedule button while the save request is in flight", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([]); // initial load
+    let resolveSave!: (v: unknown) => void;
+    apiClientMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("No sessions scheduled.");
+
+    fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "New session" } });
+    fireEvent.change(screen.getByLabelText("Join link (https)"), {
+      target: { value: "https://meet.example/x" },
+    });
+    fireEvent.change(screen.getByLabelText("Starts at"), {
+      target: { value: "2026-08-01T10:00" },
+    });
+
+    const scheduleBtn = screen.getByRole("button", { name: "Schedule session" });
+    await waitFor(() => expect(scheduleBtn).toBeEnabled());
+    await user.click(scheduleBtn);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveSave(undefined);
+    apiClientMock.mockResolvedValueOnce([]); // load() after save
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the delete-confirm button while the DELETE request is in flight", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([SESSION]); // initial load
+    let resolveDelete!: (v: unknown) => void;
+    apiClientMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Kickoff call");
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Delete" });
+    await user.click(confirmBtn);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveDelete(undefined);
+    apiClientMock.mockResolvedValueOnce([]); // load() after remove
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });
