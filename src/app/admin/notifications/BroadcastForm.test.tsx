@@ -222,6 +222,29 @@ describe("BroadcastForm — sending", () => {
     });
   });
 
+  it("disables Send and shows a spinner while the broadcast is in flight", async () => {
+    const u = userEvent.setup();
+    let resolveSend!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSend = () =>
+              resolve({ ok: true, status: 200, json: async () => ({ success: true }) });
+          }),
+      ),
+    );
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+    await u.click(sendBtn());
+
+    expect(sendBtn()).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveSend();
+    await waitFor(() => expect(sendBtn()).not.toBeDisabled());
+  });
+
   it("omits an empty ctaUrl rather than sending an empty string", async () => {
     const u = userEvent.setup();
     const fetchMock = mockSend({});
