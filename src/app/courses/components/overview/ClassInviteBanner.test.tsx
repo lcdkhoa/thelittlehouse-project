@@ -118,6 +118,38 @@ describe("ClassInviteBanner", () => {
     expect(screen.queryByRole("button", { name: /upgrade/i })).not.toBeInTheDocument();
   });
 
+  it("shows a spinner only on the Accept button while accepting, not on Decline", async () => {
+    const user = userEvent.setup();
+    let resolveAccept!: (v: unknown) => void;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{ id: "i1", courseId: "c1", classTitle: "Kỳ 1" }],
+        }),
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveAccept = () => resolve({ ok: true, json: async () => ({ success: true }) });
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderBanner();
+    await screen.findByRole("button", { name: /Accept/i });
+    await user.click(screen.getByRole("button", { name: /Accept/i }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    // Decline is disabled (not spinning) while Accept is in flight, to avoid
+    // racing two mutations against the same invite.
+    expect(screen.getByRole("button", { name: /Decline/i })).toBeDisabled();
+    resolveAccept(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("shows the server's reason when declining fails, never a bare generic", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

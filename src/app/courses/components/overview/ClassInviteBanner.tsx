@@ -38,7 +38,7 @@ export default function ClassInviteBanner({ courseId }: { courseId: string }) {
   const router = useRouter();
   const [invite, setInvite] = useState<InviteRow | null | undefined>(undefined);
   const [full, setFull] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"accept" | "decline" | null>(null);
   const { formError, formErrorProps, applyError, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
@@ -71,7 +71,7 @@ export default function ClassInviteBanner({ courseId }: { courseId: string }) {
   if (invite === undefined || invite === null) return null;
 
   const accept = async () => {
-    setPending(true);
+    setPendingAction("accept");
     setFull(false);
     reset();
     try {
@@ -89,12 +89,12 @@ export default function ClassInviteBanner({ courseId }: { courseId: string }) {
     } catch {
       snackbar.error(t("errors.network"));
     } finally {
-      setPending(false);
+      setPendingAction(null);
     }
   };
 
   const decline = async () => {
-    setPending(true);
+    setPendingAction("decline");
     reset();
     try {
       const res = await fetch(`/api/class-invites/${invite.id}/decline`, { method: "POST" });
@@ -108,7 +108,7 @@ export default function ClassInviteBanner({ courseId }: { courseId: string }) {
     } catch {
       snackbar.error(t("errors.network"));
     } finally {
-      setPending(false);
+      setPendingAction(null);
     }
   };
 
@@ -128,10 +128,21 @@ export default function ClassInviteBanner({ courseId }: { courseId: string }) {
               </Typography>
             ) : null}
             <Stack direction="row" spacing={1}>
-              <ModernButton size="small" disabled={pending} onClick={accept}>
+              <ModernButton
+                size="small"
+                disabled={pendingAction === "decline"}
+                loading={pendingAction === "accept"}
+                onClick={accept}
+              >
                 {t("courses.classInvite.accept")}
               </ModernButton>
-              <ModernButton size="small" buttonVariant="ghost" disabled={pending} onClick={decline}>
+              <ModernButton
+                size="small"
+                buttonVariant="ghost"
+                disabled={pendingAction === "accept"}
+                loading={pendingAction === "decline"}
+                onClick={decline}
+              >
                 {t("courses.classInvite.decline")}
               </ModernButton>
             </Stack>
