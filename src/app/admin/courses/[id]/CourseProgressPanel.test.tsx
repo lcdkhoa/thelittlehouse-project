@@ -234,6 +234,22 @@ describe("CourseProgressPanel", () => {
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(within(dialog).getByRole("button", { name: "Reset" })).toBeDisabled();
 
+    // D-347/D5: and the confirm button says so. The teacher-side twin of this
+    // action (ResetProgressDialog) got a spinner in Phase B; the admin one did
+    // not, so the same click looked dead here. Only the confirm button runs a
+    // request — the four table buttons just open this dialog — so it is the
+    // only one that may spin.
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "Reset" })
+        .querySelector(".MuiCircularProgress-root"),
+    ).not.toBeNull();
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "Cancel" })
+        .querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+
     resolveFetch({
       ok: true,
       json: async () => ({ success: true, data: { deleted: 1 } }),
