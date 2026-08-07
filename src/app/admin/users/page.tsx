@@ -59,6 +59,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         banned: true,
         createdAt: true,
         tier: true,
+        isDemo: true,
       },
     }),
     prisma.user.count({ where }),
