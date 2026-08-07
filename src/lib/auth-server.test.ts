@@ -407,6 +407,97 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
     await after({ userId: "u1" }, ctx);
     expect(mockGetLimitForTier).toHaveBeenCalledWith("free", expect.any(String));
   });
+
+  it("stamps demoFirstLoginAt on a demo user's first real login", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: null,
+      isDemo: true,
+      demoFirstLoginAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(10);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1" }, ctx);
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { demoFirstLoginAt: expect.any(Date) },
+    });
+  });
+
+  it("does not re-stamp demoFirstLoginAt on a second login", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: null,
+      isDemo: true,
+      demoFirstLoginAt: new Date("2026-01-01"),
+    });
+    mockGetLimitForTier.mockResolvedValue(10);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1" }, ctx);
+
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not stamp demoFirstLoginAt for an admin-impersonated session", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: null,
+      isDemo: true,
+      demoFirstLoginAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(10);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1", impersonatedBy: "admin1" }, ctx);
+
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("does not stamp demoFirstLoginAt for a non-demo user", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "free",
+      tierExpiresAt: null,
+      isDemo: false,
+      demoFirstLoginAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1" }, ctx);
+
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificationEmail / magicLink.sendMagicLink", () => {

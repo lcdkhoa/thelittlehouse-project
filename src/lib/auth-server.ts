@@ -269,7 +269,7 @@ export const auth = betterAuth({
 
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
-            select: { tier: true, tierExpiresAt: true },
+            select: { tier: true, tierExpiresAt: true, isDemo: true, demoFirstLoginAt: true },
           });
           const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
           const limit = await getLimitForTier(tier, FEATURES.DEVICE_LIMIT);
@@ -281,6 +281,20 @@ export const auth = betterAuth({
               .slice(0, sessions.length - limit)
               .map((s) => s.token);
             await ia.deleteSessions(stale);
+          }
+
+          // Đồng hồ tự-khoá-14-ngày (D-343) bám lần đăng nhập THẬT đầu tiên —
+          // KHÔNG tính lượt admin bấm Impersonate. `impersonateUser` tạo session
+          // qua chính hook này với `impersonatedBy` = id admin (đã đọc
+          // node_modules/better-auth/dist/plugins/admin/routes.mjs:594-597), nên
+          // phải loại trừ rõ, nếu không admin tự vào xem trước khi phát account
+          // sẽ vô tình bấm giờ chạy sớm.
+          const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
+          if (!impersonatedBy && user?.isDemo && !user.demoFirstLoginAt) {
+            await prisma.user.update({
+              where: { id: session.userId },
+              data: { demoFirstLoginAt: new Date() },
+            });
           }
         },
       },
