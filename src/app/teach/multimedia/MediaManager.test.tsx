@@ -334,6 +334,96 @@ describe("MediaManager metadata + delete", () => {
     );
   });
 
+  it("shows a spinner on the delete-confirm button while the DELETE is in flight", async () => {
+    let resolveDelete!: () => void;
+    const fm = vi.fn((input: string, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "DELETE") {
+        return new Promise((resolve) => {
+          resolveDelete = () =>
+            resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        });
+      }
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "GET") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { asset: { ...VIDEO, usedCount: 0 }, usage: [] },
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [{ ...VIDEO, usedCount: 0 }],
+            total: 1,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 0,
+            facets: { courses: [{ id: "c1", title: "Course One" }] },
+          },
+        }),
+      });
+    });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
+    resolveDelete();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("shows a spinner on the bulk-delete confirm button while the request is in flight", async () => {
+    let resolveDelete!: () => void;
+    const fm = vi.fn((input: string, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "DELETE") {
+        return new Promise((resolve) => {
+          resolveDelete = () =>
+            resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [{ ...VIDEO, usedCount: 0 }],
+            total: 1,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 0,
+            facets: { courses: [{ id: "c1", title: "Course One" }] },
+          },
+        }),
+      });
+    });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
+    resolveDelete();
+    await waitFor(() => expect(fm.mock.calls.some((c) => String(c[0]).includes("/m1"))).toBe(true));
+  });
+
   it("an admin force-deletes an in-use file with the ?force=1 flag", async () => {
     const fm = mockFetchFree({ usedCount: 3 });
     vi.stubGlobal("fetch", fm);

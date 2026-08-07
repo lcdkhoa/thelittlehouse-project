@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Checkbox,
+  CircularProgress,
   FormControlLabel,
   InputAdornment,
   LinearProgress,
@@ -833,7 +834,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             >
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="error" onClick={doDelete} disabled={busy}>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={doDelete}
+              disabled={busy}
+              startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
               {t("common.delete")}
             </Button>
           </>
@@ -924,7 +931,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             >
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="error" onClick={doBulkDelete} disabled={bulkBusy}>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={doBulkDelete}
+              disabled={bulkBusy}
+              startIcon={bulkBusy ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
               {t("common.delete")}
             </Button>
           </>
