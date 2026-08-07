@@ -1,0 +1,908 @@
+# Loading Feedback Audit — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:executing-plans` (Inline Execution — this
+> repo's `CLAUDE.md` mandates Inline for every plan, never subagent-driven; do not ask which
+> approach to use). Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Every button that fires a mutating API call (delete/save/submit/upload/approve/revoke/…)
+gives the user visible in-flight feedback — a spinner (or, failing that, a disabled state) — instead
+of looking identical to "nothing happened" or "disabled because invalid".
+
+**Architecture:** No new subsystem. This is a sweep over existing screens: (1) add a `loading` prop
+to the shared `ModernButton` so most fixes become a one-line change, (2) wire a `busy`/`pending`
+state into every button found with **zero** protection (worst case — double-submit risk + silent
+UI), (3) add a spinner to every **destructive/irreversible** action currently stuck at
+"disabled-only" (has click protection, but looks the same whether busy or just invalid — the exact
+bug the user reported via screenshot, `MediaManager.tsx`'s bulk-delete dialog).
+
+**Tech Stack:** React 19, MUI 9 (`CircularProgress`, `Button`), the shared `ModernButton`
+(`src/components/ModernButton/`), Vitest + React Testing Library.
+
+## Audit method (already done, don't repeat)
+
+Four parallel read-only `Explore` agents swept `src/app/teach+admin`, `src/app/account+courses+my-
+learning+instructor`, `src/components/**`, and the remaining top-level routes, grepping every
+`onClick=` handler that calls `fetch("/api/...")`/`apiFetch(...)` and checking whether it's wired to
+a busy/pending/saving state and whether that state drives a spinner. Findings below were then
+re-verified by direct `Read` of each file (per this repo's "KHÔNG BỊA CODE" rule) before this plan
+was written.
+
+## Global Constraints
+
+- Do **not** run `npm run format` (reformats the whole repo). Only `npx prettier --write` on files
+  you actually touch.
+- No new i18n keys needed for Phase A/B — every button touched here already renders through `t(...)`
+  with an existing key; only the *icon slot* changes, not the copy. Do not hardcode strings.
+- Don't change any RBAC/gating/business logic — this plan only adds visual busy-state feedback
+  around already-correct handlers. If a handler is missing `disabled` entirely, add the minimal
+  `disabled={busy}` alongside the spinner (never disable-without-feedback, per the goal above).
+- Each task's test only needs to assert the **new** behavior (spinner present/absent by busy state);
+  don't re-test the whole component.
+- Follow the existing per-repo pattern exactly: `startIcon={busy ? <CircularProgress size={16}
+color="inherit" /> : <OriginalIcon />}` for icon-bearing buttons, or swap the whole label for
+  `<CircularProgress size={16} color="inherit" />` for label-only buttons — this is what
+  `CourseBackupSettings.tsx`, `CertificateSettings.tsx`, `ImagePickerDialog.tsx`, and `LoginForm.tsx`
+  already do. Don't invent a new visual style.
+
+---
+
+## Task 1: `ModernButton` gets a `loading` prop
+
+**Files:**
+- Modify: `src/components/ModernButton/index.tsx`
+- Test: `src/components/ModernButton/index.test.tsx`
+
+**Why first:** `ModernButton` is the canonical shared button (per `CLAUDE.md`: "reuse shared
+components, don't duplicate"). Roughly half the sites in Phase A/B already render a `ModernButton`;
+giving it a `loading` prop turns each of those fixes into a one-line change instead of hand-rolling
+`startIcon`/`disabled` wiring at every call site.
+
+**Design note (self-reviewed footgun):** `startIcon` must be **destructured out** of `props`, not
+left inside the `...props` rest spread. If it were left in the rest spread the way `endIcon` already
+is (`props.endIcon`, referenced but not destructured), then `{...props}` — which runs *after* the
+explicit `startIcon={...}` attribute in JSX — would silently overwrite the loading spinner with
+whatever `startIcon` the caller passed, for every caller that still passes a static icon alongside
+`loading`. Destructuring avoids this entirely.
+
+- [ ] **Step 1: Write the failing tests**
+
+```tsx
+// append inside describe("<ModernButton />") in src/components/ModernButton/index.test.tsx
+it("shows a spinner and disables the button when loading", () => {
+  const { container } = renderWithProviders(<ModernButton loading>Lưu</ModernButton>);
+  const button = container.querySelector("button");
+  expect(button).toBeDisabled();
+  expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+});
+
+it("does not render a spinner when loading is false", () => {
+  const { container } = renderWithProviders(<ModernButton>Lưu</ModernButton>);
+  expect(container.querySelector(".MuiCircularProgress-root")).toBeNull();
+});
+
+it("loading overrides a static startIcon instead of being overwritten by it", () => {
+  const { container } = renderWithProviders(
+    <ModernButton loading startIcon={<span data-testid="static-icon" />}>
+      Lưu
+    </ModernButton>,
+  );
+  expect(container.querySelector('[data-testid="static-icon"]')).toBeNull();
+  expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+});
+
+it("stays disabled when both disabled and loading are false-y combinations are respected", () => {
+  const { container } = renderWithProviders(
+    <ModernButton disabled loading={false}>
+      Lưu
+    </ModernButton>,
+  );
+  expect(container.querySelector("button")).toBeDisabled();
+});
+```
+
+- [ ] **Step 2: Run tests to verify they fail**
+
+Run: `npx vitest run src/components/ModernButton/index.test.tsx`
+Expected: the 3 new tests FAIL (`loading` prop doesn't exist yet, no spinner ever renders).
+
+- [ ] **Step 3: Implement**
+
+```tsx
+// src/components/ModernButton/index.tsx
+import { Button, CircularProgress, type ButtonProps } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import { ArrowIcon } from "@/components/icons";
+
+export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";
+
+export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> {
+  /** Visual intent. Defaults to "primary" (pine solid). */
+  buttonVariant?: ModernButtonVariant;
+  /** Append an arrow icon that slides on hover (the Playful-Editorial delight). */
+  withArrow?: boolean;
+  /** Anchor attributes, used when rendered as a link (`component={Link}` / `component="a"`). */
+  target?: string;
+  rel?: string;
+  sx?: SxProps<Theme>;
+  /**
+   * Shows an inline spinner in place of `startIcon` and forces `disabled` — the
+   * shared busy-state pattern (loading-feedback audit, 2026-08-07). Wire this to
+   * your local `busy`/`saving`/`deleting` state instead of hand-rolling
+   * `startIcon={busy ? <CircularProgress/> : <Icon/>}` at every call site.
+   */
+  loading?: boolean;
+}
+
+// ...variantSx / delightSx unchanged...
+
+export default function ModernButton({
+  buttonVariant = "primary",
+  withArrow = false,
+  loading = false,
+  sx,
+  children,
+  disabled,
+  startIcon,
+  ...props
+}: ModernButtonProps) {
+  return (
+    <Button
+      variant="text"
+      disableElevation
+      data-variant={buttonVariant}
+      disabled={disabled || loading}
+      startIcon={loading ? <CircularProgress size={16} color="inherit" /> : startIcon}
+      endIcon={withArrow ? <ArrowIcon size={18} className="lh-btn-arrow" /> : props.endIcon}
+      sx={[delightSx, variantSx[buttonVariant], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
+```
+
+(Only the prop interface, the destructuring, and the two changed JSX attributes — `disabled` and
+`startIcon` — are new; leave `variantSx`/`delightSx` and everything else in the file untouched.)
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run: `npx vitest run src/components/ModernButton/index.test.tsx`
+Expected: all tests PASS (old ones must still pass unchanged).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/ModernButton/index.tsx src/components/ModernButton/index.test.tsx
+git commit -m "feat(ModernButton): add loading prop for shared busy-state spinner"
+```
+
+---
+
+## Phase A — zero protection (double-submit risk, no feedback at all)
+
+### Task 2: `AttachmentManager.tsx` — delete a lesson/course attachment
+
+**Files:**
+- Modify: `src/app/teach/components/AttachmentManager.tsx` (component around line 130 for state, the
+  `remove` handler at `:222-233`, the confirm button at `:444-451`)
+- Test: `src/app/teach/components/AttachmentManager.test.tsx` (existing file — extend it)
+
+**Current gap:** `remove(id)` (line 222) has no busy state at all — `setConfirming(null)` fires
+immediately and the DELETE fetch runs with zero UI lock. A user double-clicking "Xoá" during a slow
+network can fire two DELETE requests for the same id, and there's no visual sign anything is
+happening between click and the row disappearing.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+// AttachmentManager.test.tsx — add near the existing delete-confirm tests
+it("shows a spinner on the delete button while the DELETE request is in flight", async () => {
+  let resolveDelete: (v: Response) => void;
+  vi.mocked(global.fetch).mockImplementation((url) => {
+    if (String(url).includes("/api/attachments/") && !String(url).includes("bulk")) {
+      return new Promise((resolve) => {
+        resolveDelete = resolve;
+      }) as unknown as Promise<Response>;
+    }
+    return Promise.resolve(new Response(JSON.stringify({ success: true, data: {} })));
+  });
+  renderWithProviders(<AttachmentManager /* existing required props */ />);
+  // ...open the row's delete-confirm state as the existing tests already do...
+  fireEvent.click(screen.getByText(/xoá$/i));
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  resolveDelete!(new Response(JSON.stringify({ success: true })));
+});
+```
+
+(Match this to whatever fetch-mocking convention the existing tests in this file already use —
+read the file first; don't introduce a second mocking style.)
+
+- [ ] **Step 2: Run it, confirm it fails** (`npx vitest run src/app/teach/components/AttachmentManager.test.tsx`) — no `role="progressbar"` exists yet.
+
+- [ ] **Step 3: Implement**
+
+```tsx
+// add alongside the other useState calls near the top of the component
+const [removingId, setRemovingId] = useState<string | null>(null);
+
+// replace the remove() handler
+const remove = async (id: string) => {
+  setConfirming(null);
+  setRemovingId(id);
+  try {
+    const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setFiles((prev) => prev.filter((f) => f.id !== id));
+      onChanged?.();
+    } else snackbar.error(t("teach.attachments.uploadFailed"));
+  } catch {
+    snackbar.error(t("teach.attachments.uploadFailed"));
+  } finally {
+    setRemovingId(null);
+  }
+};
+```
+
+`FileRow` needs the flag threaded through as a new prop (`isDeleting: boolean`) alongside the
+existing `isConfirming`/`onDelete` props, and its confirm button becomes:
+
+```tsx
+<ModernButton
+  size="small"
+  buttonVariant="primary"
+  sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
+  loading={isDeleting}
+  onClick={onDelete}
+>
+  {t("teach.attachments.deleteYes")}
+</ModernButton>
+```
+
+Pass `isDeleting={removingId === f.id}` at both `<FileRow>` call sites (`:319` course-readonly list
+and `:350` lesson list).
+
+- [ ] **Step 4: Run it, confirm it passes.**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/teach/components/AttachmentManager.tsx src/app/teach/components/AttachmentManager.test.tsx
+git commit -m "fix(teach): show spinner while deleting a lesson/course attachment"
+```
+
+### Task 3: `ShareCourseDialog.tsx` — invite / toggle access / rotate link
+
+**Files:**
+- Modify: `src/app/teach/components/ShareCourseDialog.tsx`
+- Test: create `src/app/teach/components/ShareCourseDialog.test.tsx` if it doesn't already exist
+  (check first — `Glob src/app/teach/components/ShareCourseDialog.test.tsx`), otherwise extend it.
+
+**Current gap:** the whole file has **no busy state at all**. Three destructive-ish actions have
+zero feedback: `addInvite` (`:60-70`, button `:135`), `enable`/`disable` (`:72-84`, the segmented
+control at `:199`), and `rotate` (`:87-92`, button `:258`) — the file's own comment says rotation
+"kills every existing link", yet a slow network gives no indication the click did anything.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+it("disables the rotate button and shows a spinner while rotating", async () => {
+  let resolveRotate: (v: unknown) => void;
+  // mock the `api()` helper's underlying fetch to hang until resolveRotate is called
+  renderWithProviders(<ShareCourseDialog open courseId="c1" courseSlug="s" courseTitle="T" initialShareToken="tok" />);
+  fireEvent.click(screen.getByText(/rotate|làm mới/i));
+  fireEvent.click(screen.getByText(/rotateYes|xác nhận/i));
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  resolveRotate!({});
+});
+```
+
+(Adapt the exact button text lookups to the real `vi.ts` strings for `teach.share.rotate` /
+`teach.share.rotateYes` — read `src/i18n/messages/vi.ts` first.)
+
+- [ ] **Step 2: Run it, confirm it fails.**
+
+- [ ] **Step 3: Implement** — add three independent busy flags (each action is a separate control,
+so don't collapse them into one shared boolean or clicking "invite" would visually block "rotate"):
+
+```tsx
+const [inviting, setInviting] = useState(false);
+const [togglingAccess, setTogglingAccess] = useState(false);
+const [rotating, setRotating] = useState(false);
+
+const addInvite = async () => {
+  const value = email.trim().toLowerCase();
+  if (!value) return;
+  setInviting(true);
+  try {
+    const inv = await api(`/api/courses/${courseId}/invites`, "POST", { email: value });
+    setInvites((prev) => [inv, ...prev]);
+    setEmail("");
+  } catch {
+    /* surfaced by the disabled state / no-op on failure */
+  } finally {
+    setInviting(false);
+  }
+};
+
+const enable = async () => {
+  if (anyone) return;
+  setTogglingAccess(true);
+  try {
+    const data = await api(`/api/courses/${courseId}/share`, "POST");
+    setToken(data.token);
+    setUrl(data.url);
+  } finally {
+    setTogglingAccess(false);
+  }
+};
+const disable = async () => {
+  if (!anyone) return;
+  setTogglingAccess(true);
+  try {
+    await api(`/api/courses/${courseId}/share`, "DELETE");
+    setToken(null);
+    setUrl("");
+    setConfirmingRotate(false);
+  } finally {
+    setTogglingAccess(false);
+  }
+};
+const rotate = async () => {
+  setConfirmingRotate(false);
+  setRotating(true);
+  try {
+    const data = await api(`/api/courses/${courseId}/share`, "POST", { rotate: true });
+    setToken(data.token);
+    setUrl(data.url);
+  } finally {
+    setRotating(false);
+  }
+};
+```
+
+Buttons (all three are plain MUI `Button`, not `ModernButton`, so apply the manual
+`startIcon`/label-swap recipe rather than Task 1's prop):
+
+```tsx
+// invite button, :135
+<Button variant="contained" onClick={addInvite} disabled={inviting}
+  startIcon={inviting ? <CircularProgress size={16} color="inherit" /> : undefined}>
+  {t("teach.share.invite")}
+</Button>
+
+// segmented control, :194-224 — disable the whole radiogroup while toggling and
+// swap the active option's inner text for a small spinner
+<Box
+  ...
+  onClick={() => { if (togglingAccess) return; void (opt.key === "anyone" ? enable() : disable()); }}
+  aria-disabled={togglingAccess}
+  sx={{ ...existingSx, opacity: togglingAccess ? 0.6 : 1, pointerEvents: togglingAccess ? "none" : "auto" }}
+>
+  {togglingAccess && opt.active ? <CircularProgress size={14} color="inherit" /> : opt.label}
+</Box>
+
+// rotate confirm button, :258
+<Button size="small" variant="contained" color="warning" onClick={rotate} disabled={rotating}
+  startIcon={rotating ? <CircularProgress size={16} color="inherit" /> : undefined}>
+  {t("teach.share.rotateYes")}
+</Button>
+```
+
+Import `CircularProgress` from `@mui/material` at the top of the file.
+
+- [ ] **Step 4: Run it, confirm it passes.**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/teach/components/ShareCourseDialog.tsx src/app/teach/components/ShareCourseDialog.test.tsx
+git commit -m "fix(teach): add busy feedback to share-dialog invite/toggle/rotate"
+```
+
+### Task 4: `ModernFavoriteButton` — surface the already-tracked `busy` state
+
+**Files:**
+- Modify: `src/components/ModernFavoriteButton/index.tsx`
+- Test: `src/components/ModernFavoriteButton/index.test.tsx` (existing — extend)
+
+**Current gap:** `busy` (line 35) is tracked and used for re-entrancy (`if (busy) return`, line 42),
+but it's never rendered — the `IconButton` is never `disabled` and the heart never shows a spinner.
+A user can spam-click and fire many overlapping POST/DELETE requests with zero visual sign anything
+is happening (the eventual optimistic heart flip is the only feedback, which can flicker oddly under
+rapid double-clicks racing each other).
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+it("disables the button and shows a spinner while the favorite request is in flight", async () => {
+  let resolveFetch: (v: Response) => void;
+  vi.mocked(global.fetch).mockReturnValue(
+    new Promise((resolve) => { resolveFetch = resolve; }) as unknown as Promise<Response>,
+  );
+  renderWithProviders(<ModernFavoriteButton courseId="c1" />);
+  fireEvent.click(screen.getByRole("button"));
+  expect(screen.getByRole("button")).toBeDisabled();
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  resolveFetch!(new Response(JSON.stringify({ success: true })));
+});
+```
+
+- [ ] **Step 2: Run it, confirm it fails.**
+
+- [ ] **Step 3: Implement**
+
+```tsx
+import { CircularProgress, IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
+// ...
+return (
+  <Tooltip title={label}>
+    <span>
+      <IconButton
+        size={size}
+        aria-label={label}
+        aria-pressed={favorited}
+        disabled={busy}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void toggle();
+        }}
+        sx={sx}
+      >
+        {busy ? (
+          <CircularProgress size={iconSize} color="inherit" />
+        ) : (
+          <HeartIcon
+            size={iconSize}
+            sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
+          />
+        )}
+      </IconButton>
+    </span>
+  </Tooltip>
+);
+```
+
+(Wrapping in `<span>` is required because MUI's `Tooltip` can't attach listeners to a `disabled`
+child directly — same reason `CoTeachersManager.tsx:140` already wraps its own disabled button.)
+
+- [ ] **Step 4: Run it, confirm it passes.**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/ModernFavoriteButton/index.tsx src/components/ModernFavoriteButton/index.test.tsx
+git commit -m "fix(favorite): surface the existing busy state as a spinner"
+```
+
+### Task 5: `ImpersonationBanner` — "Stop" button
+
+**Files:**
+- Modify: `src/components/ImpersonationBanner/index.tsx`
+- Test: create `src/components/ImpersonationBanner/index.test.tsx` if absent (check first), else extend.
+
+**Current gap:** `stop()` (line 22) has no busy state whatsoever — an admin double-clicking "Stop"
+during a slow round-trip can call `stopImpersonating()` twice.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+it("disables Stop and shows a spinner while stopping impersonation", async () => {
+  let resolveStop: (v: unknown) => void;
+  vi.spyOn(authClient.admin, "stopImpersonating").mockReturnValue(
+    new Promise((resolve) => { resolveStop = resolve; }) as never,
+  );
+  renderWithProviders(<ImpersonationBanner />); // with a session mock that has impersonatedBy set
+  fireEvent.click(screen.getByRole("button"));
+  expect(screen.getByRole("button")).toBeDisabled();
+  expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  resolveStop!(undefined);
+});
+```
+
+(Match whatever session-mocking convention other `Auth`-adjacent tests in this repo already use for
+`authClient.useSession` — grep for an existing test that mocks it before writing this one.)
+
+- [ ] **Step 2: Run it, confirm it fails.**
+
+- [ ] **Step 3: Implement**
+
+```tsx
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { useState } from "react";
+// ...
+const [stopping, setStopping] = useState(false);
+
+const stop = async () => {
+  setStopping(true);
+  try {
+    await authClient.admin.stopImpersonating();
+    router.push("/admin/users");
+    router.refresh();
+  } finally {
+    setStopping(false);
+  }
+};
+// ...
+<Button
+  size="small"
+  variant="outlined"
+  color="inherit"
+  onClick={stop}
+  disabled={stopping}
+  startIcon={stopping ? <CircularProgress size={14} color="inherit" /> : undefined}
+>
+  {t("admin.impersonating.stop")}
+</Button>
+```
+
+- [ ] **Step 4: Run it, confirm it passes.**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/ImpersonationBanner/index.tsx src/components/ImpersonationBanner/index.test.tsx
+git commit -m "fix(admin): add busy feedback to the stop-impersonation button"
+```
+
+---
+
+## Phase B — destructive/irreversible actions stuck at "disabled-only"
+
+Same recipe every time: the busy state **already exists** (that's why these are "disabled-only, not
+"none"") — the fix is purely additive (spinner), no new state needed except where noted. Each task:
+read the file, confirm the variable name still matches this plan (files can drift), add the spinner,
+add/extend one RTL assertion, commit.
+
+### Task 6: `MediaManager.tsx` — delete asset + bulk delete (**the exact screenshot bug**)
+
+**Files:** `src/app/teach/multimedia/MediaManager.tsx`, its `.test.tsx`.
+
+Two call sites, both already have a busy flag:
+- Single delete: button `:836` (`disabled={busy}`), handler `doDelete` `:346-367` (`busy`
+  set at `:351`/`:365`).
+- **Bulk delete — this is the dialog in the user's screenshot:** button `:927`
+  (`disabled={bulkBusy}`), handler `doBulkDelete` `:267-300` (`bulkBusy` set at `:268`/`:291`).
+
+- [ ] **Step 1: Write the failing test** (extend `MediaManager.test.tsx`) asserting
+`screen.getByRole("progressbar")` appears after clicking the bulk-delete confirm button and before
+the mocked `fetch` resolves — match the file's existing fetch-mocking convention.
+
+- [ ] **Step 2: Run it, confirm it fails.**
+
+- [ ] **Step 3: Implement.** Both buttons are plain MUI `Button` (not `ModernButton`), so:
+
+```tsx
+// single delete, :836
+<Button
+  variant="contained"
+  color="error"
+  onClick={doDelete}
+  disabled={busy}
+  startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+>
+  {t("common.delete")}
+</Button>
+
+// bulk delete, :927
+<Button
+  variant="contained"
+  color="error"
+  onClick={doBulkDelete}
+  disabled={bulkBusy}
+  startIcon={bulkBusy ? <CircularProgress size={16} color="inherit" /> : undefined}
+>
+  {t("common.delete")}
+</Button>
+```
+
+`CircularProgress` is likely already imported in this file (it renders MediaUploadDialog-adjacent
+UI) — check before adding a duplicate import.
+
+- [ ] **Step 4: Run it, confirm it passes.**
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/teach/multimedia/MediaManager.tsx src/app/teach/multimedia/MediaManager.test.tsx
+git commit -m "fix(media): show spinner on delete/bulk-delete confirm buttons"
+```
+
+### Task 7: `CourseFileHub.tsx` — bulk delete attachments (permanent R2 delete)
+
+**Files:** `src/app/teach/components/CourseFileHub.tsx`, its `.test.tsx`.
+
+Button at `:564-571` is a `ModernButton` with `disabled={busy}` already wired (handler `runBulk`,
+`:142-174`, `busy` set at `:143`/`:172`). Since it's a `ModernButton`, this is the one-line version
+of the fix, using Task 1's new prop:
+
+- [ ] **Step 1: Write the failing test** asserting a spinner shows while `runBulk("delete")` is in flight.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+<ModernButton
+  buttonVariant="primary"
+  loading={busy}
+  sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
+  onClick={() => void runBulk("delete")}
+>
+  {t("teach.attachments.deleteManyConfirm", { count: selected.size })}
+</ModernButton>
+```
+
+(Drop the old standalone `disabled={busy}` — `loading` now covers it.)
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/teach/components/CourseFileHub.tsx src/app/teach/components/CourseFileHub.test.tsx
+git commit -m "fix(teach): show spinner on the course-file-hub bulk delete button"
+```
+
+### Task 8: Admin plans — delete a plan
+
+**Files:** `src/app/admin/plans/ConfirmDialog.tsx`, `src/app/admin/plans/PlansManager.tsx`, their tests.
+
+`ConfirmDialog` is a small reusable wrapper already taking a `busy?: boolean` prop (used only for
+`disabled` today). Give it a `loading`-style confirm button:
+
+- [ ] **Step 1: Write the failing test** in `ConfirmDialog.test.tsx` (create if absent): render with
+`busy` and assert a spinner renders on the confirm button.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement** — in `ConfirmDialog.tsx`, replace the confirm `Button`:
+
+```tsx
+import { Button, CircularProgress, Typography } from "@mui/material";
+// ...
+<Button
+  onClick={onConfirm}
+  color="error"
+  variant="contained"
+  disabled={busy}
+  startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+>
+  {t("admin.plans.delete")}
+</Button>
+```
+
+No change needed in `PlansManager.tsx` — it already passes `busy={deleting}` (`:406`), and
+`deleting` is already toggled correctly around the `doDelete` call (`:105`/`:118`).
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/admin/plans/ConfirmDialog.tsx src/app/admin/plans/ConfirmDialog.test.tsx
+git commit -m "fix(admin): show spinner on the plan-delete confirm button"
+```
+
+### Task 9: Admin certificates — approve/reject a revocation request
+
+**Files:** `src/app/admin/certificates/RevocationQueue.tsx`, its test.
+
+Two buttons at `:124-133` (approve, plain `Button`) and `:134-141` (reject, `ModernButton`), both
+gated on `disabled={busyCode === item.code}` with the shared `resolve(code, action)` handler
+(`:47-69`, `busyCode` set at `:48`/`:67`). Since two different codes could theoretically both be
+mid-flight is impossible here (one `busyCode` for the whole list, matches existing behavior — don't
+change that), just add the spinner per-row, keyed on whether *this row's* code matches:
+
+- [ ] **Step 1: Write the failing test** asserting a spinner shows on the clicked row's button (and
+NOT on other rows) while `resolve` is in flight.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+const isBusy = busyCode === item.code;
+// ...
+<Button
+  variant="contained"
+  color="error"
+  startIcon={isBusy ? <CircularProgress size={16} color="inherit" /> : <BanIcon size={16} />}
+  disabled={isBusy}
+  onClick={() => resolve(item.code, "approve")}
+  sx={{ textTransform: "none", fontWeight: 600 }}
+>
+  {t("admin.certificates.approve")}
+</Button>
+<ModernButton
+  buttonVariant="secondary"
+  startIcon={<XIcon size={16} />}
+  loading={isBusy}
+  onClick={() => resolve(item.code, "reject")}
+>
+  {t("admin.certificates.reject")}
+</ModernButton>
+```
+
+(`XIcon` startIcon is dropped automatically by `loading` per Task 1's design — no manual ternary
+needed for the `ModernButton` one.)
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/admin/certificates/RevocationQueue.tsx src/app/admin/certificates/RevocationQueue.test.tsx
+git commit -m "fix(admin): show spinner on certificate approve/reject buttons"
+```
+
+### Task 10: `CoTeachersManager.tsx` — remove a co-teacher
+
+**Files:** `src/app/teach/components/classroom/CoTeachersManager.tsx`, its test.
+
+Confirm-dialog button `:229` (plain `Button`, `disabled={removing}`, handler `remove` `:93-110`,
+`removing` set at `:99`/`:108`) has no spinner and no label change at all — the weakest of the
+"disabled-only" cases in this batch.
+
+- [ ] **Step 1: Write the failing test** asserting a spinner on the Remove button while `remove()` is in flight.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+<Button
+  onClick={remove}
+  disabled={removing}
+  variant="contained"
+  color="error"
+  startIcon={removing ? <CircularProgress size={16} color="inherit" /> : undefined}
+>
+  {t("teach.classroom.coTeachers.remove")}
+</Button>
+```
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/teach/components/classroom/CoTeachersManager.tsx src/app/teach/components/classroom/CoTeachersManager.test.tsx
+git commit -m "fix(teach): show spinner on the remove-co-teacher confirm button"
+```
+
+### Task 11: `BroadcastForm.tsx` — send a broadcast notification (can't be un-sent)
+
+**Files:** `src/app/admin/notifications/BroadcastForm.tsx`, its test.
+
+Button `:185-192` (`ModernButton`, `disabled={submitting}`, handler `submit` `:65-94`, `submitting`
+set at `:71`/`:94`) — one-line fix via Task 1's prop:
+
+- [ ] **Step 1: Write the failing test** asserting a spinner shows while `submit()` is in flight.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+<ModernButton buttonVariant="primary" onClick={submit} loading={submitting} startIcon={<SendIcon size={16} />}>
+  {t("admin.notifications.send")}
+</ModernButton>
+```
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/admin/notifications/BroadcastForm.tsx src/app/admin/notifications/BroadcastForm.test.tsx
+git commit -m "fix(admin): show spinner on the broadcast-send button"
+```
+
+### Task 12: `DevicesSection.tsx` — revoke a device session
+
+**Files:** `src/components/Auth/DevicesSection.tsx`, its test.
+
+Button `:95-103` (plain `Button`, `disabled={busy === s.token}`, handler `revoke` `:49-61`, `busy`
+set at `:50`/`:59`):
+
+- [ ] **Step 1: Write the failing test** asserting a spinner shows on the clicked device's row only.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+<Button
+  size="small"
+  color="error"
+  startIcon={busy === s.token ? <CircularProgress size={16} color="inherit" /> : <LogOutIcon size={18} />}
+  disabled={busy === s.token}
+  onClick={() => revoke(s.token)}
+>
+  {t("common.signOut")}
+</Button>
+```
+
+`CircularProgress` is already imported in this file (used for the page-load spinner at `:69`).
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/components/Auth/DevicesSection.tsx src/components/Auth/DevicesSection.test.tsx
+git commit -m "fix(auth): show spinner on the revoke-device button"
+```
+
+### Task 13: `UpgradeForm.tsx` — confirm downgrade (billing-affecting)
+
+**Files:** `src/app/upgrade/UpgradeForm.tsx`, its test.
+
+Button `:528-536` (plain `Button`, `disabled={submitting}`, handler `handleDowngrade` `:183-209`,
+`submitting` set at `:184`/`:209` — shared with the main checkout flow, which already does the
+label-swap at `:511`; only the **dialog's** confirm button is missing it):
+
+- [ ] **Step 1: Write the failing test** asserting a spinner shows on the dialog's confirm button
+while `handleDowngrade()` is in flight.
+- [ ] **Step 2: Run it, confirm it fails.**
+- [ ] **Step 3: Implement**
+
+```tsx
+<Button
+  onClick={handleDowngrade}
+  variant="contained"
+  color="warning"
+  disabled={submitting}
+  autoFocus
+  startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+>
+  {t("upgrade.confirmDowngradeButton")}
+</Button>
+```
+
+- [ ] **Step 4: Run it, confirm it passes.**
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/app/upgrade/UpgradeForm.tsx src/app/upgrade/UpgradeForm.test.tsx
+git commit -m "fix(upgrade): show spinner on the downgrade-confirm button"
+```
+
+---
+
+## Self-Review
+
+**Spec coverage:** every "NONE-state" finding from the 4-agent audit has a task (Task 2-5). Every
+destructive/irreversible "disabled-only" finding has a task (Task 6-13), including the exact
+screenshot bug (Task 6, `MediaManager.tsx` bulk delete). Non-destructive / already-mitigated /
+already-text-swapped findings are intentionally deferred — see Backlog below — matching this repo's
+established practice of triaging test/UX debt into a maintenance pass (`D-234`) rather than blocking
+one epic on 100% of a long tail.
+
+**Type/name consistency:** `ModernButton`'s new `loading` prop name and behavior (Task 1) is reused
+identically in every task that touches a `ModernButton` call site (Tasks 7, 9, 11) — no renamed
+variant slipped in.
+
+**Placeholder scan:** no task says "add appropriate handling" without showing the code; every step
+either has a real code block or explicitly says which file's existing convention to match (e.g.
+"match the file's existing fetch-mocking style") because copying an untouched neighboring test's
+mocking setup verbatim without reading it first would itself violate this repo's "no fabricated
+code" rule.
+
+## Backlog — Phase C (defer to a maintenance pass, not blocking this epic)
+
+Lower urgency: either the action isn't destructive, or it already gives *some* feedback (a text
+label swap, e.g. "Đang xoá…", just not an animated spinner), or impact is mitigated by optimistic
+UI. Apply the same recipe (Task 1's `loading` prop for `ModernButton` sites, manual
+`startIcon`/spinner swap otherwise) when picked up:
+
+| File:line | Action | Current state |
+|---|---|---|
+| `ClassBar.tsx:456` | delete class member | TEXT-SWAP only (`teach.class.deleting`), no spinner |
+| `ClassBar.tsx:362/381/400` | create/edit/end class | DISABLED-ONLY |
+| `ResetProgressDialog.tsx:83` | reset student progress | TEXT-SWAP only (`teach.class.resetting`) |
+| `CoTeachersManager.tsx:144` | invite co-teacher | DISABLED-ONLY |
+| `LiveSessionsPanel.tsx:217/328` | save/remove live session | DISABLED-ONLY |
+| `AdmitByEmailField.tsx:127` | admit class members | DISABLED-ONLY |
+| `PlansManager.tsx:205/217/230` | toggle plan feature cell | DISABLED-ONLY |
+| `PlanFormDialog.tsx:221` | save plan form | DISABLED-ONLY |
+| `DiscountFormDialog.tsx:210` | save discount form | DISABLED-ONLY |
+| `GrantSeatsDialog.tsx:126` | grant bonus seats | DISABLED-ONLY |
+| `ProctorSettings.tsx:249` | save proctor settings | DISABLED-ONLY |
+| `MediaManager.tsx:701/903` | save asset metadata / replace source | DISABLED-ONLY |
+| `VideoLessonPlayer.tsx:1246` | confirm in-video quiz answer | DISABLED-ONLY |
+| `LessonPane.tsx:721` | save a note | DISABLED-ONLY |
+| `ClassInviteBanner.tsx:131/134` + `ClassInvitesPanel.tsx:142/149` | accept/decline class invite (duplicated logic, 2 files) | DISABLED-ONLY |
+| `NotificationPreferencesSection.tsx:91` | toggle marketing opt-in | DISABLED-ONLY, low |
+| `UpgradeForm.tsx:373` | apply discount code | DISABLED-ONLY, low |
+| `NotificationInbox.tsx:126` | mark all notifications read | NONE, low (optimistic UI hides the button on click) |
+
+## Note for the CLAUDE.md session close-out
+
+If Phase A/B ship, log a `D-###` Decision Log entry (new pattern: `ModernButton.loading` prop) and
+a memory file summarizing which phases shipped vs. deferred — per this repo's mandatory session
+close-out.
