@@ -35,6 +35,7 @@ export default function PlayerRail({
   courseSlug,
   courseTitle,
   preview = false,
+  simulate = false,
   guestShareToken,
   showNotes = false,
   notesActive = false,
@@ -46,6 +47,8 @@ export default function PlayerRail({
   courseSlug: string;
   courseTitle: string;
   preview?: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — dính theo mọi liên kết bài, như preview. */
+  simulate?: boolean;
   /** Guest share token (D-233) — kept on every lesson link so nav stays authorized. */
   guestShareToken?: string;
   /** Show the "My notes" entry (D-145 — authenticated, non-preview learners). */
@@ -59,7 +62,7 @@ export default function PlayerRail({
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
   // tracked as real progress.
-  const previewSuffix = preview ? "&preview=1" : "";
+  const previewSuffix = preview ? `&preview=1${simulate ? "&simulate=1" : ""}` : "";
   // A guest keeps the share token on every lesson link so navigation stays
   // authorized (the loader re-checks the token, D-233).
   const shareSuffix = guestShareToken ? `&share=${guestShareToken}` : "";

@@ -69,6 +69,13 @@ vi.mock("./QuizRunner", () => ({
     </button>
   ),
 }));
+// Stub PHẢI phơi prop ra DOM: một stub nuốt prop làm assert không bao giờ đỏ nổi.
+vi.mock("./SimulationToggle", () => ({
+  default: ({ simulate, courseSlug }: { simulate: boolean; courseSlug: string }) => (
+    <div data-testid="sim-toggle" data-simulate={String(simulate)} data-slug={courseSlug} />
+  ),
+}));
+
 vi.mock("./UnlockForm", () => ({
   default: ({ moduleId }: { moduleId: string }) => <div data-testid="unlock-form">{moduleId}</div>,
 }));
@@ -158,6 +165,7 @@ const BASE_PROPS = {
   currentUserId: "user-1",
   canModerate: false,
   preview: false,
+  courseSlug: "course-1",
   prevHref: null,
   nextHref: null,
 };
@@ -228,6 +236,27 @@ describe("LessonPane", () => {
     await waitFor(() => {
       expect(fetch).not.toHaveBeenCalledWith("/api/lessons/lesson-1/resume", expect.anything());
     });
+  });
+
+  // ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────
+  it("banner đổi chữ khi đang mô phỏng, và công tắc nhận đúng trạng thái", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} preview simulate lesson={makeLesson()} module={makeModule()} />,
+    );
+    expect(
+      screen.getByText("Simulating a student — every restriction applies, nothing is saved."),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("sim-toggle")).toHaveAttribute("data-simulate", "true");
+  });
+
+  it("công tắc CHỈ hiện trong chế độ xem thử — học sinh không bao giờ thấy nó", () => {
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+    expect(screen.queryByTestId("sim-toggle")).toBeNull();
+  });
+
+  it("xem thử LỎNG vẫn giữ banner cũ và công tắc ở trạng thái tắt", () => {
+    renderPane(<LessonPane {...BASE_PROPS} preview lesson={makeLesson()} module={makeModule()} />);
+    expect(screen.getByTestId("sim-toggle")).toHaveAttribute("data-simulate", "false");
   });
 
   it("posts a resume ping for an authenticated learner on an unlocked module", async () => {

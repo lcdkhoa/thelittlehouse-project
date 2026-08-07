@@ -39,6 +39,7 @@ import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
+import SimulationToggle from "./SimulationToggle";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
 import { useLessonNotes } from "./notes/useLessonNotes";
 import QuizRunner from "./QuizRunner";
@@ -56,6 +57,8 @@ export default function LessonPane({
   currentUserId,
   canModerate,
   preview,
+  simulate = false,
+  courseSlug,
   isGuest = false,
   shareToken = null,
   prevHref,
@@ -75,6 +78,10 @@ export default function LessonPane({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — mọi hạn chế có hiệu lực, không lưu gì. */
+  simulate?: boolean;
+  /** Slug khoá học — công tắc mô phỏng dựng lại URL trình phát từ nó. */
+  courseSlug: string;
   /** Anonymous guest via a share link (D-233) — grades but persists nothing. */
   isGuest?: boolean;
   /** The share token to carry on guest quiz/content fetches. */
@@ -391,7 +398,18 @@ export default function LessonPane({
           >
             {preview ? (
               <ModernAlert severity="info" sx={{ mb: 3 }}>
-                {t("courses.player.previewBanner")}
+                <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+                  <Box sx={{ flex: 1, minWidth: 200 }}>
+                    {simulate
+                      ? t("courses.player.simulate.banner")
+                      : t("courses.player.previewBanner")}
+                  </Box>
+                  <SimulationToggle
+                    simulate={simulate}
+                    lessonId={lesson?.id ?? null}
+                    courseSlug={courseSlug}
+                  />
+                </Stack>
               </ModernAlert>
             ) : null}
             {isGuest ? (
