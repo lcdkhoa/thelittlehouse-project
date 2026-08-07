@@ -6,6 +6,17 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 // @/lib/prisma covers it because both resolve to the same module id.
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
 
+// Cookie mở-khoá-mô-phỏng (D-349). Mặc định RỖNG để mọi test cũ không đổi nghĩa.
+const cookieValue = { current: undefined as string | undefined };
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "lh-sim-unlock-c1" && cookieValue.current != null
+        ? { value: cookieValue.current }
+        : undefined,
+  }),
+}));
+
 import {
   canEnrollByRole,
   canViewContent,
@@ -428,6 +439,10 @@ describe("getLessonGate", () => {
   describe("simulate (D-349)", () => {
     const future = () => new Date(Date.now() + 60 * 60 * 1000);
 
+    beforeEach(() => {
+      cookieValue.current = undefined;
+    });
+
     it("keeps a SCHEDULED module locked for the owner while simulating", async () => {
       prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
       const gate = await getLessonGate("l1", owner, { simulate: true });
@@ -488,6 +503,43 @@ describe("getLessonGate", () => {
     it("locks an ADMIN too while simulating", async () => {
       prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
       const gate = await getLessonGate("l1", admin, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+    });
+
+    it("treats a module listed in the sim-unlock cookie as unlocked while simulating", async () => {
+      cookieValue.current = "m1";
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({ id: "m1", passwordHash: "salt:hash" }),
+      );
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.lock.locked).toBe(false);
+    });
+
+    it("the cookie only clears PASSWORD — a scheduled module stays locked", async () => {
+      cookieValue.current = "m1";
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({ id: "m1", passwordHash: "salt:hash", availableFrom: future() }),
+      );
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+      expect(gate?.lock.reasons).toEqual(["schedule_before"]);
+    });
+
+    it("a cookie for ANOTHER module does not unlock this one", async () => {
+      cookieValue.current = "m-other";
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({ id: "m1", passwordHash: "salt:hash" }),
+      );
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+    });
+
+    it("ignores the cookie entirely when NOT simulating — no unlock leaks to a student", async () => {
+      cookieValue.current = "m1";
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({ id: "m1", passwordHash: "salt:hash" }),
+      );
+      const gate = await getLessonGate("l1", stranger);
       expect(gate?.lock.locked).toBe(true);
     });
 

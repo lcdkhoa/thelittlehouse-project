@@ -5,6 +5,7 @@ import { canViewContent } from "@/lib/course-access";
 import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { readSimUnlockedModuleIds } from "@/lib/sim-unlock";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { resolveTranscript } from "@/lib/audio-transcript";
@@ -227,6 +228,11 @@ export async function getCoursePlayerData(
     ]);
     unlocks.forEach((u) => unlockedModuleIds.add(u.moduleId));
     progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
+  }
+
+  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở `ModuleUnlock` (D-349).
+  if (opts.simulate) {
+    for (const id of await readSimUnlockedModuleIds(course.id)) unlockedModuleIds.add(id);
   }
 
   // Transcripts for every AUDIO lesson in the course, in ONE query rather than one

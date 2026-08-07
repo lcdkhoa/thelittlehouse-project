@@ -3,6 +3,17 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+// Cookie mở-khoá-mô-phỏng (D-349). Mặc định RỖNG để mọi test cũ giữ nguyên nghĩa.
+const cookieValue = { current: undefined as string | undefined };
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "lh-sim-unlock-c1" && cookieValue.current != null
+        ? { value: cookieValue.current }
+        : undefined,
+  }),
+}));
+
 import { getCoursePlayerData } from "./get-course-player";
 
 const admin = { id: "u-admin", email: "a@x.com", role: "admin" };
@@ -66,6 +77,7 @@ function baseCourse(overrides: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(() => {
   resetPrismaMock();
+  cookieValue.current = undefined;
 });
 
 describe("getCoursePlayerData", () => {
@@ -148,6 +160,20 @@ describe("getCoursePlayerData", () => {
     expect(result!.modules[0].lock.locked).toBe(true);
     expect(result!.modules[0].lock.reasons).toContain("password");
     expect(result!.modules[0].lessons[0].videoUrl).toBeNull();
+  });
+
+  it("opens a password module for a simulating owner once the sim-unlock cookie carries it", async () => {
+    cookieValue.current = "m1";
+    const locked = moduleRow({
+      passwordHash: "hash",
+      lessons: [lesson({ id: "l1", type: "VIDEO", videoUrl: "http://v" })],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", owner, { simulate: true });
+    expect(result!.modules[0].lock.locked).toBe(false);
+    expect(result!.modules[0].lessons[0].videoUrl).toBe("http://v");
   });
 
   it("keeps a scheduled module locked for an admin while simulating", async () => {
