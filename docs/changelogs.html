@@ -3563,6 +3563,15 @@
         '5 file này **cố ý lệch quy tắc "0.5 grid"** của bản soát 02 (vài toạ độ lucide như `9.75`, `6.74`, `2.74` không tròn 0.5) — chấp nhận được vì đây là **port trung thực từ nguồn tham chiếu**, không phải vẽ tay; đừng "sửa lại cho tròn 0.5" ở phiên sau, sẽ làm lệch khỏi bản gốc lucide mà không có lý do. `geometry.test.ts` vẫn xanh (không có rule cứng chặn số lẻ, chỉ chặn ra ngoài khung 24 / chord vượt đường kính — cả hai đều qua). `icons.test.tsx` đổi fragment kỳ vọng theo `d` mới. Tiện thể dựng `icon-showcase.html` + `generate-icon-data.js` (scan `*Icon.tsx` → `icons-data.js`) làm trang xem/tra icon động (search, đổi màu/size, copy tên import) — bước đệm trước khi làm Storybook thật.',
       tags: ["Icons", "Design System", "Testing"],
     },
+    {
+      id: "D-343",
+      date: "2026-08-07",
+      decision:
+        "**Tài khoản demo/marketing do admin cấp theo lô.** `/admin/users` có nút tạo N tài khoản `giaovien<NN>@`/`hocsinh<NN>@ngoinhanho.com.vn` (số tiếp nối, cap 99/role), mật khẩu hiện đúng 1 lần. Giáo viên demo = `ultra` 14 ngày; học sinh demo = `free`. Tự khoá (`banned=true`) sau 14 ngày kể từ **lần đăng nhập thật đầu tiên** (`User.demoFirstLoginAt`, đóng dấu trong `databaseHooks.session.create.after`) — không tính lượt admin bấm Impersonate.",
+      notes:
+        "Tái dùng toàn bộ ban/tier-grant/role-set/audit/impersonate đã có ở `/admin/users` — chỉ thêm route tạo lô + cron `/api/cron/demo-accounts` + 2 cột `User`. Cron ban trực tiếp bằng Prisma (không qua `auth.api.banUser`, API đó bắt buộc session admin); không tự huỷ một session đang sống sẵn có — chỉ chặn lượt đăng nhập kế tiếp (giới hạn đã biết, xem spec). `prisma migrate dev` không chạy được (shadow DB thiếu schema `auth` của Supabase mà một migration cũ tham chiếu — lỗi hạ tầng cũ, không do thay đổi này) — hand-author `migration.sql` + `db:migrate:deploy` như D-311 đã làm. Task 8/9/11 phải sửa thêm test có sẵn không nằm trong phạm vi plan gốc: `buildUsersWhere` đổi `demoOnly` thành tham số bắt buộc phá 2 assertion cũ; `UsersToolbar.test.tsx`/`CreateDemoAccountsDialog.test.tsx` thiếu `SnackbarProvider` wrapper; assertion ngày trong `UserActionsPanel.test.tsx` giả định sai thứ tự DD/MM cho locale `en-US` (thực ra MM/DD) — cả 4 đã sửa và xanh.",
+      tags: ["Admin", "Auth", "Testing"],
+    },
   ];
   // <</DECISIONS>>
 
