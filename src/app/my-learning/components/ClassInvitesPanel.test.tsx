@@ -165,6 +165,33 @@ describe("ClassInvitesPanel", () => {
     expect(screen.getByText(/Morning class/).parentElement).not.toContainElement(message);
   });
 
+  it("shows a spinner only on the Accept button while accepting, not on Decline", async () => {
+    const user = userEvent.setup();
+    let resolveAccept!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/class-invites") {
+          return { ok: true, json: async () => ({ success: true, data: [INVITE] }) };
+        }
+        if (String(url).includes("/accept") && init?.method === "POST") {
+          return new Promise((resolve) => {
+            resolveAccept = () => resolve({ ok: true, json: async () => ({ success: true }) });
+          });
+        }
+        return { ok: true, json: async () => ({ success: true, data: {} }) };
+      }),
+    );
+    renderPanel();
+    await screen.findByRole("button", { name: "Accept" });
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decline" })).toBeDisabled();
+    resolveAccept(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("removes the row after a successful decline", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
