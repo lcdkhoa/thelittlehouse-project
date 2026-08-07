@@ -62,7 +62,17 @@ export default function ModernFavoriteButton({
 
   return (
     <Tooltip title={label}>
-      <span>
+      <span
+        onClick={(e) => {
+          // The wrapper span exists so the Tooltip keeps a hover target while the IconButton is
+          // disabled. A disabled ButtonBase gets `pointer-events: none`, so a click on a busy
+          // heart lands HERE — swallow it, or it bubbles to the course card's <Link> and
+          // navigates away (D-347/D2). Deliberately NOT `pointer-events: none` on the span:
+          // that reopens the same hole by letting the click fall through to the card beneath.
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
         <IconButton
           size={size}
           aria-label={label}
