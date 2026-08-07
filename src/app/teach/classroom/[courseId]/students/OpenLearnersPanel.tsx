@@ -107,7 +107,7 @@ export default function OpenLearnersPanel({
       description={t("teach.class.seatsRemaining", { count: seatsRemaining })}
       sx={{ mb: 3 }}
       action={
-        <ModernButton size="small" disabled={n === 0 || pending} onClick={admit}>
+        <ModernButton size="small" disabled={n === 0} loading={pending} onClick={admit}>
           {t("teach.class.admitSelected", { count: n })}
         </ModernButton>
       }
