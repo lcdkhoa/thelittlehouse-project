@@ -107,7 +107,10 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
 
 const BASE_PROPS = {
   courseId: "course-1",
-  content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] },
+  content: {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+  },
   enrolled: true,
   isAuthenticated: true,
   isTeacher: false,
@@ -120,7 +123,12 @@ const BASE_PROPS = {
 
 describe("LessonPane — Save note trigger (D-222)", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ success: true, data: {} }) }));
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue({ ok: true, json: () => Promise.resolve({ success: true, data: {} }) }),
+    );
     Element.prototype.scrollTo = vi.fn();
     controllerReady.fire = null;
   });
@@ -178,5 +186,26 @@ describe("LessonPane — Save note trigger (D-222)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save note" }));
 
     expect(notesMock.create).toHaveBeenCalledWith({ body: "At the cut", timestampSec: 42 });
+  });
+
+  it("shows a spinner on the dialog's Save note button while the create request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveCreate!: (v: unknown) => void;
+    notesMock.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByPlaceholderText("Write your note…"), "Free note");
+    await user.click(within(dialog).getByRole("button", { name: "Save note" }));
+
+    expect(within(dialog).getByRole("progressbar")).toBeInTheDocument();
+    resolveCreate({ id: "new-note" });
+    await screen.findByRole("button", { name: "Save note" });
   });
 });

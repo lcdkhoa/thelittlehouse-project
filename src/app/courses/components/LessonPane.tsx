@@ -718,7 +718,7 @@ export default function LessonPane({
             <ModernButton buttonVariant="ghost" onClick={() => setNoteDialogOpen(false)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={savingNote || !noteBody.trim()} onClick={saveNote}>
+            <ModernButton disabled={!noteBody.trim()} loading={savingNote} onClick={saveNote}>
               {t("courses.notes.saveNote")}
             </ModernButton>
           </>
