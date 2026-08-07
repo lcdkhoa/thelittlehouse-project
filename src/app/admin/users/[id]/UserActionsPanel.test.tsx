@@ -566,4 +566,137 @@ describe("UserActionsPanel", () => {
     renderPanel({ user: user({ isDemo: true, demoFirstLoginAt: null }) });
     expect(screen.getByText("Demo")).toBeInTheDocument();
   });
+  // D-347/D5: every admin action here is irreversible or user-visible (delete, ban,
+  // role change, tier grant, session revoke) and all of them shared ONE `busy` flag.
+  // The panel does show a blocking LoadingOverlay, so it was never fully silent — but
+  // the overlay cannot say WHICH action is running. A spinner must therefore appear on
+  // the clicked button, and on that one only (the D4 gotcha).
+  describe("loading feedback (D-347/D5)", () => {
+    const hanging = () => {
+      let release!: () => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise((resolve) => {
+              release = () =>
+                resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+            }),
+        ),
+      );
+      return () => release();
+    };
+
+    const spins = (name: string) =>
+      screen.getByRole("button", { name }).querySelector(".MuiCircularProgress-root") !== null;
+
+    it("spins Save profile while the PATCH is in flight, and no other action button", async () => {
+      const release = hanging();
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+      await waitFor(() => expect(spins("Save profile")).toBe(true));
+      expect(spins("Update subscription")).toBe(false);
+      expect(spins("Send password reset")).toBe(false);
+      expect(screen.getByRole("button", { name: "Update subscription" })).toBeDisabled();
+      release();
+      await waitFor(() => expect(spins("Save profile")).toBe(false));
+    });
+
+    it("spins Update subscription only", async () => {
+      const release = hanging();
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Update subscription" }));
+
+      await waitFor(() => expect(spins("Update subscription")).toBe(true));
+      expect(spins("Save profile")).toBe(false);
+      release();
+      await waitFor(() => expect(spins("Update subscription")).toBe(false));
+    });
+
+    it("spins only the role button that was clicked", async () => {
+      const release = hanging();
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Make teacher" }));
+
+      await waitFor(() => expect(spins("Make teacher")).toBe(true));
+      expect(spins("Make student")).toBe(false);
+      release();
+      await waitFor(() => expect(spins("Make teacher")).toBe(false));
+    });
+
+    it("spins Send password reset only", async () => {
+      const release = hanging();
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Send password reset" }));
+
+      await waitFor(() => expect(spins("Send password reset")).toBe(true));
+      expect(spins("Impersonate")).toBe(false);
+      release();
+      await waitFor(() => expect(spins("Send password reset")).toBe(false));
+    });
+
+    it("spins Unban only", async () => {
+      const release = hanging();
+      renderPanel({ user: user({ banned: true }) });
+      await userEvent.click(screen.getByRole("button", { name: "Unban" }));
+
+      await waitFor(() => expect(spins("Unban")).toBe(true));
+      expect(spins("Send password reset")).toBe(false);
+      release();
+      await waitFor(() => expect(spins("Unban")).toBe(false));
+    });
+
+    it("spins the confirm button in the ban dialog, not its cancel", async () => {
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Ban" }));
+      const release = hanging();
+      // MUI aria-hides the page behind the dialog, so only the dialog's Ban remains.
+      await userEvent.click(screen.getByRole("button", { name: "Ban" }));
+
+      await waitFor(() => expect(spins("Ban")).toBe(true));
+      expect(spins("Cancel")).toBe(false);
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      release();
+    });
+
+    it("spins the delete confirm button — the irreversible one", async () => {
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+      const release = hanging();
+      await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+      await waitFor(() => expect(spins("Delete account")).toBe(true));
+      expect(spins("Cancel")).toBe(false);
+      release();
+    });
+
+    it("spins the impersonate confirm button", async () => {
+      renderPanel();
+      await userEvent.click(screen.getByRole("button", { name: "Impersonate" }));
+      const release = hanging();
+      await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      await waitFor(() => expect(spins("Confirm")).toBe(true));
+      expect(spins("Cancel")).toBe(false);
+      release();
+    });
+
+    it("spins only the session row being revoked", async () => {
+      const release = hanging();
+      renderPanel({
+        sessions: [
+          { token: "s1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" },
+          { token: "s2", userAgent: "Firefox", createdAt: "2026-01-02T00:00:00.000Z" },
+        ],
+      });
+      const [first, second] = screen.getAllByRole("button", { name: "Revoke" });
+      await userEvent.click(first);
+
+      await waitFor(() => expect(first.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+      expect(second.querySelector(".MuiCircularProgress-root")).toBeNull();
+      expect(second).toBeDisabled();
+      release();
+    });
+  });
 });
