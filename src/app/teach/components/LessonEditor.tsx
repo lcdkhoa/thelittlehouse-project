@@ -1029,7 +1029,8 @@ export default function LessonEditor({
               <ModernButton
                 buttonVariant="primary"
                 onClick={saveMeta}
-                disabled={busy || !metaDirty || !metaValid}
+                disabled={!metaDirty || !metaValid}
+                loading={busy}
               >
                 {t("teach.lesson.saveMeta")}
               </ModernButton>
@@ -1490,13 +1491,17 @@ export default function LessonEditor({
             <Button onClick={() => setConfirmDelete(false)} disabled={busy}>
               {t("common.cancel")}
             </Button>
+            {/* Held open until the DELETE settles (D-347/D5): closing first
+                unmounted the button before its spinner could render, and on
+                failure the dialog was gone with only a banner left behind. On
+                success the whole editor unmounts (router.push). */}
             <Button
               variant="contained"
               color="error"
-              disabled={busy}
-              onClick={() => {
+              loading={busy}
+              onClick={async () => {
+                await deleteLesson();
                 setConfirmDelete(false);
-                deleteLesson();
               }}
             >
               {t("common.delete")}

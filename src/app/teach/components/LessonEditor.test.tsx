@@ -480,6 +480,67 @@ describe("LessonEditor metadata save flow", () => {
     expect(body.title).toBe("New title");
   });
 
+  // D-347/D5: Save and the delete confirm only greyed out. The delete confirm
+  // additionally closed BEFORE the request, so its button unmounted instantly —
+  // it now stays open until the DELETE settles.
+  it("spins Save while the PATCH is in flight, and not the drawer's Close", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    let hold = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        if (hold)
+          return new Promise((resolve) => {
+            release = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: null }) });
+          });
+        return { ok: true, json: async () => ({ success: true, data: null }) };
+      }),
+    );
+    renderEditor();
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "New title");
+    hold = true;
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
+    await user.click(save);
+
+    await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Close" }).querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+    release();
+  });
+
+  it("keeps the delete confirm open with a spinner until the DELETE settles", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    let hold = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        if (hold)
+          return new Promise((resolve) => {
+            release = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: null }) });
+          });
+        return { ok: true, json: async () => ({ success: true, data: null }) };
+      }),
+    );
+    renderEditor();
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    await user.click(screen.getByRole("button", { name: /delete lesson/i }));
+    hold = true;
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    await user.click(confirm);
+
+    await waitFor(() => expect(confirm.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(confirm).toBeInTheDocument(); // not closed out from under the spinner
+    release();
+  });
+
   it("deletes the lesson and navigates back to the course on confirm", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async () => ({
