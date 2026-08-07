@@ -80,8 +80,8 @@ export default function ResetProgressDialog({
           <ModernButton buttonVariant="ghost" disabled={pending} onClick={onClose}>
             {t("common.cancel")}
           </ModernButton>
-          <ModernButton disabled={!matched || pending} onClick={submit}>
-            {pending ? t("teach.class.resetting") : t("teach.class.resetConfirm")}
+          <ModernButton disabled={!matched} loading={pending} onClick={submit}>
+            {t("teach.class.resetConfirm")}
           </ModernButton>
         </>
       }
