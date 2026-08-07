@@ -1,7 +1,7 @@
 "use client";
 
 import { HeartIcon } from "@/components/icons";
-import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
+import { CircularProgress, IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH } from "@/configs/constants";
@@ -62,23 +62,30 @@ export default function ModernFavoriteButton({
 
   return (
     <Tooltip title={label}>
-      <IconButton
-        size={size}
-        aria-label={label}
-        aria-pressed={favorited}
-        onClick={(e) => {
-          // Usable inside linked cards — never trigger the surrounding <Link>.
-          e.preventDefault();
-          e.stopPropagation();
-          void toggle();
-        }}
-        sx={sx}
-      >
-        <HeartIcon
-          size={iconSize}
-          sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
-        />
-      </IconButton>
+      <span>
+        <IconButton
+          size={size}
+          aria-label={label}
+          aria-pressed={favorited}
+          disabled={busy}
+          onClick={(e) => {
+            // Usable inside linked cards — never trigger the surrounding <Link>.
+            e.preventDefault();
+            e.stopPropagation();
+            void toggle();
+          }}
+          sx={sx}
+        >
+          {busy ? (
+            <CircularProgress size={iconSize} color="inherit" />
+          ) : (
+            <HeartIcon
+              size={iconSize}
+              sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
+            />
+          )}
+        </IconButton>
+      </span>
     </Tooltip>
   );
 }

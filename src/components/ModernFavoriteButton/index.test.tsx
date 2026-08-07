@@ -99,4 +99,21 @@ describe("ModernFavoriteButton", () => {
     resolveFetch();
     await waitFor(() => expect(btn).toHaveAttribute("aria-pressed", "true"));
   });
+
+  it("disables the button and shows a spinner while the request is in flight", async () => {
+    let resolveFetch!: () => void;
+    global.fetch = vi.fn(
+      () =>
+        new Promise((res) => {
+          resolveFetch = () => res({ ok: true, json: () => Promise.resolve({ success: true }) });
+        }),
+    ) as unknown as typeof fetch;
+    renderBtn();
+    const btn = screen.getByRole("button");
+    fireEvent.click(btn);
+    expect(btn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveFetch();
+    await waitFor(() => expect(btn).not.toBeDisabled());
+  });
 });
