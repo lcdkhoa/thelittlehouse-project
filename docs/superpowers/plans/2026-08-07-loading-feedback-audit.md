@@ -18,10 +18,12 @@ bug the user reported via screenshot, `MediaManager.tsx`'s bulk-delete dialog).
 **Tech Stack:** React 19, MUI 9 (`CircularProgress`, `Button`), the shared `ModernButton`
 (`src/components/ModernButton/`), Vitest + React Testing Library.
 
-> **⚠ STATUS (2026-08-07, updated after QA): Phase A/B/C code-complete but NOT mergeable.** A
-> strict-QA regression pass (D-347) found **10 findings**, two of them HIGH — including one that
-> breaks the epic's own deliverable on 18 of 23 sites. See **Phase D** at the bottom of this file;
-> owner has ruled: fix all 10, leave no debt. Everything below describes A/B/C as shipped.
+> **✅ STATUS (2026-08-07, after the Phase D remediation): all four phases complete, mergeable.**
+> The strict-QA pass (D-347) found 10 findings, two HIGH; **all 10 are now fixed** (D-348) across 22
+> commits, each with its own red→green test. Verified on the final tree: `npm run build` green,
+> `npm run lint` clean on every touched file (the 9 pre-existing errors in
+> `src/components/icons/generate-icon-data.js` / `icons-data.js` predate this branch and are
+> untouched), and the FULL suite green — **635 files / 7020 tests, 0 failures**.
 >
 > **STATUS (2026-08-07): Phase A + Phase B + Phase C all shipped.** Tasks 1–13 (Phase A/B) done in
 > the first session; the 18-row Backlog table below (Phase C) done in a follow-up session, each row
@@ -894,11 +896,76 @@ value). Fix: wrap unconditionally, and make only the spinner itself conditional 
 
 ---
 
-## Phase D — QA verification findings (2026-08-07, D-347) — **MUST FIX BEFORE MERGE**
+## Phase D — QA verification findings (2026-08-07, D-347) — **ALL FIXED (D-348)**
 
 A strict-QA regression pass over `0a16783..HEAD` (33 fix commits) found **10 findings**. Build is
 green and 131 files / 1619 tests in the touched areas pass — the defects below are ones the existing
 tests do not assert. Owner decision: **fix all of them, leave no debt.** Ordered by severity.
+
+**Resolution (D-348).** All ten are fixed, each with a test written red first:
+
+- [x] **D1** — scoped the disabled-colour override to `&.Mui-disabled:not(.MuiButton-loadingPositionCenter)`
+      in `ModernButton`. That class only exists while loading (`Button.js:42`), so
+      `loadingPosition="start"|"end"` — where MUI intends the label to stay visible — is untouched.
+      All 18 sites inherit the fix. The five `ModernButton` tests now assert
+      `getComputedStyle().color === "rgba(0, 0, 0, 0)"` per variant instead of merely finding a
+      spinner element, and the mis-named "MUI's native loading wins visually" test was renamed.
+- [x] **D2** — guarded the wrapper `<span>` with `preventDefault` + `stopPropagation`
+      (**not** `pointer-events: none`, which would reopen the hole). Tests click the span in both
+      the busy and idle states inside an `<a onClick>` and assert the handler never fires.
+- [x] **D3** — `enable`/`disable`/`rotate`/`addInvite` all have a `catch` now, routed per the 3-tier
+      rule: whole-dialog failures to a `ModernAlert` banner, an invite the server blames on the
+      email box to that field (`error` + `helperText` + `id`). `api()` stopped discarding the error
+      body so `fields` can reach tier 1. The rotate confirm row resets instead of hanging open.
+- [x] **D4** — `busyCode` → `{code, action}`; the row still blocks its other button but no longer
+      claims it is running. The `toHaveLength(2)` assertion that cemented the bug is replaced, and a
+      mirror test covers the Reject branch.
+- [x] **D5** — swept in full; see the table below for what was fixed and what was deliberately not.
+- [x] **D6** — owner chose the _keep-the-verb_ option: all five keys are referenced again via
+      `loadingPosition="start"` on their Phase B buttons. None deleted.
+- [x] **D7** — mark-all-read rolls back and reports (new `notifications.markAllReadFailed` in vi+en).
+      An existing test asserted the swallow — i.e. cemented the lie — and was rewritten.
+- [x] **D8** — `ImpersonationBanner` no longer clears its flag in a `finally`; it stays disabled
+      until the banner unmounts, and only rolls back on a genuine error.
+- [x] **D9** — decline-branch mirror tests added to `ClassInviteBanner` and `ClassInvitesPanel`.
+      Both passed on first run: the epic's `{id, action}` fix was right, it was merely unproven.
+- [x] **D10** — was already fixed by the QA edit itself.
+
+### D5 sweep — what was fixed, and what was deliberately left alone
+
+Re-running the scan over the final tree leaves 65 hits, and **every one is intentional**. The
+original "56 sites" count was a heuristic that could not tell an async action from a button that
+merely opens a dialog. The real rule that emerged:
+
+> A spinner belongs on the control that **fires the request** — never on the one that opens the
+> dialog containing it, and never on two buttons at once.
+
+**Fixed (spinner added), by area:**
+
+| Area           | Sites                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Admin          | `UserActionsPanel` (10 actions, keyed incl. per-session-row revoke), `CourseProgressPanel` reset confirm, `RevocationQueue`, order confirm ×2, demo-account create                                                                                                                                                                                                                                                                   |
+| Auth / account | forgot-password, reset-password, verify-email, signup, Google button, profile Save, change password                                                                                                                                                                                                                                                                                                                                  |
+| Learner        | enrol CTA, lesson Enroll, assignment submit, quiz submit + start gate, module unlock, unenroll, discussion Send (per composer) + delete confirm                                                                                                                                                                                                                                                                                      |
+| Teacher        | admit learners, invite revoke (per row), remove student, create/delete course, publish, save course info, create series, module/lesson/section dialogs, save lesson config, lesson delete confirm, bank save + delete, bulk file move, grading (keyed), announcements, certificate revoke, co-teacher add + per-row remove, invite accept/decline, owner-transfer accept/decline + check/send/cancel, checkout, three upload buttons |
+
+**Deliberately NOT changed — each with its reason:**
+
+| Site                                                                                                                                                                                                                                                                                            | Why not                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LessonActions` mark-complete                                                                                                                                                                                                                                                                   | Optimistic: flips to "Completed" (with confetti) in the same batch, so its `Saving…` branch is in fact unreachable. Now asserted by a test so nobody "fixes" it. |
+| `VideoLessonPlayer` Rewatch                                                                                                                                                                                                                                                                     | Entirely synchronous — seeks the player and closes the dialog. `disabled` only prevents a rewind mid-grade.                                                      |
+| `SubmissionsManager` prev/next                                                                                                                                                                                                                                                                  | Drawer navigation, no request.                                                                                                                                   |
+| Media dialogs' **Insert**                                                                                                                                                                                                                                                                       | Synchronous `onSelect()` + `onClose()`. Disabled during an upload only to stop a race.                                                                           |
+| `UpgradeForm` downgrade trigger, discount **Remove**                                                                                                                                                                                                                                            | The first opens a confirm dialog; the second only clears local state.                                                                                            |
+| Every `disabled={busy}` button that **opens a confirm** (`CourseProgressPanel` ×4, `UserActionsPanel` ban/impersonate/delete/seats triggers, `MediaManager` delete, `LessonEditor` delete trigger, `CourseFileHub` delete trigger, `DiscussionThread` trash, `OwnerTransferPanel` send trigger) | They fire nothing. The spinner lives on the confirm button inside the dialog they open.                                                                          |
+| All Cancel / Close buttons                                                                                                                                                                                                                                                                      | Excluded by the plan from the start.                                                                                                                             |
+| `DiscountsManager`, `MyNotesList`, `HeaderAuth`                                                                                                                                                                                                                                                 | Confirmed correct as the QA pass stated: inherits the shared `ConfirmDialog`; fully optimistic with rollback; the menu closes on click.                          |
+
+**Two adjacent silent-failure bugs were found while sweeping and fixed rather than logged as debt:**
+the discussion DELETE response was never checked (a 403 still announced "Comment deleted." and the
+comment reappeared on the next load), and the lesson delete confirm closed _before_ firing its
+request, so on failure the dialog was gone with only a banner left behind.
 
 ### D1 (HIGH) — `ModernButton loading` shows the label _under_ the spinner on 18 of 23 sites
 
