@@ -387,6 +387,9 @@ export default function UpgradeForm({
                       variant="outlined"
                       onClick={applyCode}
                       disabled={applying || codeInput.trim().length === 0}
+                      startIcon={
+                        applying ? <CircularProgress size={16} color="inherit" /> : undefined
+                      }
                       sx={{ flexShrink: 0, py: 1 }}
                     >
                       {t("upgrade.discount.apply")}

@@ -228,6 +228,24 @@ describe("UpgradeForm — discount code", () => {
     expect(await screen.findByText(/invalid or expired/i)).toBeInTheDocument();
   });
 
+  it("shows a spinner on Apply while the discount-validate request is in flight", async () => {
+    let resolveValidate!: (v: unknown) => void;
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveValidate = () => resolve(jsonResponse({ success: false }, false));
+        }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    await u.type(screen.getByPlaceholderText(/enter a code/i), "SOMECODE");
+    await u.click(screen.getByRole("button", { name: /^apply$/i }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveValidate(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("applies a code on Enter keypress, not just the Apply button", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({
