@@ -48,7 +48,9 @@ export default function SocialButtons({ disabled, label }: { disabled?: boolean;
       <ModernButton
         buttonVariant="secondary"
         fullWidth
-        disabled={disabled || pending}
+        disabled={disabled}
+        loading={pending}
+        loadingPosition="start"
         onClick={handle}
         startIcon={<GoogleIcon />}
         sx={{

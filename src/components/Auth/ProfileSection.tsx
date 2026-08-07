@@ -634,7 +634,8 @@ export default function ProfileSection() {
             type="button"
             buttonVariant="primary"
             onClick={handleSave}
-            disabled={saving}
+            loading={saving}
+            loadingPosition="start"
           >
             {saving ? t("account.profile.saving") : t("common.save")}
           </ModernButton>

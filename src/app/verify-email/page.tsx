@@ -57,7 +57,13 @@ function VerifyEmailInner() {
         <SpamFolderNotice />
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {email ? (
-          <Button variant="outlined" onClick={resend} disabled={pending} fullWidth>
+          <Button
+            variant="outlined"
+            onClick={resend}
+            loading={pending}
+            loadingPosition="start"
+            fullWidth
+          >
             {pending ? t("auth.forgot.sending") : t("auth.verify.resend")}
           </Button>
         ) : null}

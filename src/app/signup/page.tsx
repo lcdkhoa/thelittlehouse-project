@@ -139,7 +139,8 @@ export default function SignupPage() {
             type="submit"
             buttonVariant="primary"
             size="large"
-            disabled={pending}
+            loading={pending}
+            loadingPosition="start"
             fullWidth
           >
             {pending ? t("auth.signup.creating") : t("common.signUp")}

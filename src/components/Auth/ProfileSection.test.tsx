@@ -192,6 +192,29 @@ describe("ProfileSection", () => {
     expect(screen.getByLabelText(/full name/i)).toHaveValue("Jane Smith");
   });
 
+  // D-347/D5: Save swapped to "Saving…" with no spinner. Verb kept, spinner beside it.
+  it("spins beside the Saving… label while the PATCH is in flight", async () => {
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(jsonResponse({ success: true, data: {} }));
+          }),
+      ),
+    );
+    const u = userEvent.setup();
+    renderProfile();
+    await u.click(screen.getByRole("button", { name: /^save$/i }));
+
+    const btn = await screen.findByRole("button", { name: /Saving/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+  });
+
   // Username was the only unique field here, so 409 lost its special case with
   // it (D-313): a conflict belongs to no box, so it is a tier-2 banner.
   it("no longer special-cases a 409 as an inline field error", async () => {
