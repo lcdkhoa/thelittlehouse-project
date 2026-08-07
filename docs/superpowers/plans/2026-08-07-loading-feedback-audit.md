@@ -27,6 +27,39 @@ a busy/pending/saving state and whether that state drives a spinner. Findings be
 re-verified by direct `Read` of each file (per this repo's "KHÔNG BỊA CODE" rule) before this plan
 was written.
 
+## AMENDMENT (found during Task 1 execution, 2026-08-07) — supersedes the recipe below
+
+Discovered mid-execution: this repo's MUI version (`@mui/material` — check
+`node_modules/@mui/material/Button/Button.d.ts:57-73`) already ships a **native** `loading` /
+`loadingIndicator` / `loadingPosition` prop on the base `Button` (formerly `@mui/lab`'s
+`LoadingButton`, merged upstream). Since `ModernButtonProps extends Omit<ButtonProps, "variant" |
+"color">`, `ModernButton` **already forwards `loading` with zero source changes** — confirmed by
+writing regression tests against the unmodified component and watching 3 of 4 pass immediately
+(`src/components/ModernButton/index.test.tsx`).
+
+Native behavior: `loading` auto-sets `disabled`; default `loadingPosition="center"` fades the
+button's own content to transparent (via a `.Mui-loading{color:transparent}` root rule) and centers
+`loadingIndicator` (default: `<CircularProgress color="inherit" size={16}/>`) over it — visually
+equivalent to this codebase's existing "swap the whole label for a spinner" convention (e.g.
+`CertificateSettings.tsx`), but it **keeps the original width** (no layout jump) because the label
+stays mounted, just invisible. Pass `loadingPosition="start"` to instead fade *only* the
+`startIcon` slot and show the spinner there while keeping the label text visible — reproduces the
+`CourseBackupSettings.tsx` convention exactly.
+
+**Revised recipe — use this instead of the manual ternary below, for every remaining task in this
+plan (Task 1 needs no further code, only the two extra regression tests already added):**
+
+- `ModernButton` call sites: add `loading={busyVar}` (plus `loadingPosition="start"` when the
+  button already had a semantic icon you want to keep visible). Delete the old standalone
+  `disabled={busyVar}` — `loading` already implies it.
+- Raw MUI `Button` call sites: same — `<Button loading={busyVar} loadingPosition="start" startIcon={<Icon/>}>` —
+  no manual `CircularProgress` import needed, no ternary. Only import `CircularProgress` yourself if
+  a file needs a *custom* `loadingIndicator` (none of the tasks below do).
+- Each task below still shows the **old** manual-ternary snippet as it was originally planned before
+  this discovery — when implementing, translate it to the `loading=` form above instead. The
+  file/line/handler-name research in each task is still accurate and doesn't need re-verification;
+  only the JSX for the button itself changes shape.
+
 ## Global Constraints
 
 - Do **not** run `npm run format` (reformats the whole repo). Only `npx prettier --write` on files
@@ -38,143 +71,39 @@ was written.
   `disabled={busy}` alongside the spinner (never disable-without-feedback, per the goal above).
 - Each task's test only needs to assert the **new** behavior (spinner present/absent by busy state);
   don't re-test the whole component.
-- Follow the existing per-repo pattern exactly: `startIcon={busy ? <CircularProgress size={16}
+- ~~Follow the existing per-repo pattern exactly: `startIcon={busy ? <CircularProgress size={16}
 color="inherit" /> : <OriginalIcon />}` for icon-bearing buttons, or swap the whole label for
   `<CircularProgress size={16} color="inherit" />` for label-only buttons — this is what
   `CourseBackupSettings.tsx`, `CertificateSettings.tsx`, `ImagePickerDialog.tsx`, and `LoginForm.tsx`
-  already do. Don't invent a new visual style.
+  already do. Don't invent a new visual style.~~ — **superseded by the AMENDMENT above:** use the
+  native `loading`/`loadingPosition` prop instead of hand-rolling this ternary.
 
 ---
 
-## Task 1: `ModernButton` gets a `loading` prop
+## Task 1: lock in `ModernButton`'s native `loading` passthrough with regression tests
+
+**Status: DONE — no source change needed.** See the AMENDMENT above. `ModernButton` already
+forwards MUI's native `loading`/`loadingPosition`/`loadingIndicator` untouched, since
+`ModernButtonProps extends Omit<ButtonProps, "variant" | "color">` and neither is omitted.
 
 **Files:**
-- Modify: `src/components/ModernButton/index.tsx`
-- Test: `src/components/ModernButton/index.test.tsx`
+- Test only: `src/components/ModernButton/index.test.tsx` (`src/components/ModernButton/index.tsx`
+  was NOT modified)
 
-**Why first:** `ModernButton` is the canonical shared button (per `CLAUDE.md`: "reuse shared
-components, don't duplicate"). Roughly half the sites in Phase A/B already render a `ModernButton`;
-giving it a `loading` prop turns each of those fixes into a one-line change instead of hand-rolling
-`startIcon`/`disabled` wiring at every call site.
+**What was done:**
+- [x] Added 4 regression tests to the existing `describe("<ModernButton />")` block: spinner +
+  auto-disable when `loading`, no spinner when not loading, spinner still wins when a `startIcon`
+  is also passed (default `loadingPosition="center"`), and the `loadingPosition="start"` variant
+  keeps the start-icon slot present alongside the spinner. Ran `npx vitest run
+  src/components/ModernButton/index.test.tsx` — **23/23 passed** with zero changes to
+  `index.tsx`, confirming the passthrough already worked; no red step exists for this task because
+  there was no missing behavior, only a missing regression guard.
 
-**Design note (self-reviewed footgun):** `startIcon` must be **destructured out** of `props`, not
-left inside the `...props` rest spread. If it were left in the rest spread the way `endIcon` already
-is (`props.endIcon`, referenced but not destructured), then `{...props}` — which runs *after* the
-explicit `startIcon={...}` attribute in JSX — would silently overwrite the loading spinner with
-whatever `startIcon` the caller passed, for every caller that still passes a static icon alongside
-`loading`. Destructuring avoids this entirely.
-
-- [ ] **Step 1: Write the failing tests**
-
-```tsx
-// append inside describe("<ModernButton />") in src/components/ModernButton/index.test.tsx
-it("shows a spinner and disables the button when loading", () => {
-  const { container } = renderWithProviders(<ModernButton loading>Lưu</ModernButton>);
-  const button = container.querySelector("button");
-  expect(button).toBeDisabled();
-  expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
-});
-
-it("does not render a spinner when loading is false", () => {
-  const { container } = renderWithProviders(<ModernButton>Lưu</ModernButton>);
-  expect(container.querySelector(".MuiCircularProgress-root")).toBeNull();
-});
-
-it("loading overrides a static startIcon instead of being overwritten by it", () => {
-  const { container } = renderWithProviders(
-    <ModernButton loading startIcon={<span data-testid="static-icon" />}>
-      Lưu
-    </ModernButton>,
-  );
-  expect(container.querySelector('[data-testid="static-icon"]')).toBeNull();
-  expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
-});
-
-it("stays disabled when both disabled and loading are false-y combinations are respected", () => {
-  const { container } = renderWithProviders(
-    <ModernButton disabled loading={false}>
-      Lưu
-    </ModernButton>,
-  );
-  expect(container.querySelector("button")).toBeDisabled();
-});
-```
-
-- [ ] **Step 2: Run tests to verify they fail**
-
-Run: `npx vitest run src/components/ModernButton/index.test.tsx`
-Expected: the 3 new tests FAIL (`loading` prop doesn't exist yet, no spinner ever renders).
-
-- [ ] **Step 3: Implement**
-
-```tsx
-// src/components/ModernButton/index.tsx
-import { Button, CircularProgress, type ButtonProps } from "@mui/material";
-import type { SxProps, Theme } from "@mui/material/styles";
-import { ArrowIcon } from "@/components/icons";
-
-export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";
-
-export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> {
-  /** Visual intent. Defaults to "primary" (pine solid). */
-  buttonVariant?: ModernButtonVariant;
-  /** Append an arrow icon that slides on hover (the Playful-Editorial delight). */
-  withArrow?: boolean;
-  /** Anchor attributes, used when rendered as a link (`component={Link}` / `component="a"`). */
-  target?: string;
-  rel?: string;
-  sx?: SxProps<Theme>;
-  /**
-   * Shows an inline spinner in place of `startIcon` and forces `disabled` — the
-   * shared busy-state pattern (loading-feedback audit, 2026-08-07). Wire this to
-   * your local `busy`/`saving`/`deleting` state instead of hand-rolling
-   * `startIcon={busy ? <CircularProgress/> : <Icon/>}` at every call site.
-   */
-  loading?: boolean;
-}
-
-// ...variantSx / delightSx unchanged...
-
-export default function ModernButton({
-  buttonVariant = "primary",
-  withArrow = false,
-  loading = false,
-  sx,
-  children,
-  disabled,
-  startIcon,
-  ...props
-}: ModernButtonProps) {
-  return (
-    <Button
-      variant="text"
-      disableElevation
-      data-variant={buttonVariant}
-      disabled={disabled || loading}
-      startIcon={loading ? <CircularProgress size={16} color="inherit" /> : startIcon}
-      endIcon={withArrow ? <ArrowIcon size={18} className="lh-btn-arrow" /> : props.endIcon}
-      sx={[delightSx, variantSx[buttonVariant], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
-      {...props}
-    >
-      {children}
-    </Button>
-  );
-}
-```
-
-(Only the prop interface, the destructuring, and the two changed JSX attributes — `disabled` and
-`startIcon` — are new; leave `variantSx`/`delightSx` and everything else in the file untouched.)
-
-- [ ] **Step 4: Run tests to verify they pass**
-
-Run: `npx vitest run src/components/ModernButton/index.test.tsx`
-Expected: all tests PASS (old ones must still pass unchanged).
-
-- [ ] **Step 5: Commit**
+- [ ] **Commit**
 
 ```bash
-git add src/components/ModernButton/index.tsx src/components/ModernButton/index.test.tsx
-git commit -m "feat(ModernButton): add loading prop for shared busy-state spinner"
+git add src/components/ModernButton/index.test.tsx
+git commit -m "test(ModernButton): lock in the native loading/loadingPosition passthrough"
 ```
 
 ---

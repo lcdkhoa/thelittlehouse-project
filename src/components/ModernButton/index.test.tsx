@@ -66,6 +66,46 @@ describe("<ModernButton />", () => {
     expect(container.querySelector("button")).toBeInTheDocument();
   });
 
+  it("shows a spinner and disables the button when loading", () => {
+    const { container } = renderWithProviders(<ModernButton loading>Lưu</ModernButton>);
+    const button = container.querySelector("button");
+    expect(button).toBeDisabled();
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  it("does not render a spinner when loading is false", () => {
+    const { container } = renderWithProviders(<ModernButton>Lưu</ModernButton>);
+    expect(container.querySelector(".MuiCircularProgress-root")).toBeNull();
+  });
+
+  it("still shows the spinner when a startIcon is also passed (MUI's native loading wins visually)", () => {
+    const { container } = renderWithProviders(
+      <ModernButton loading startIcon={<span data-testid="static-icon" />}>
+        Lưu
+      </ModernButton>,
+    );
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  it("renders the spinner next to a kept startIcon slot with loadingPosition=start", () => {
+    const { container } = renderWithProviders(
+      <ModernButton loading loadingPosition="start" startIcon={<span data-testid="static-icon" />}>
+        Tải lên
+      </ModernButton>,
+    );
+    expect(container.querySelector(".MuiButton-startIcon")).not.toBeNull();
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  it("stays disabled via the disabled prop even when loading is false", () => {
+    const { container } = renderWithProviders(
+      <ModernButton disabled loading={false}>
+        Lưu
+      </ModernButton>,
+    );
+    expect(container.querySelector("button")).toBeDisabled();
+  });
+
   it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
     "resolves the %s variant's palette via the theme.vars-less fallback under a legacy theme",
     (variant: ModernButtonVariant) => {
