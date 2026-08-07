@@ -18,16 +18,22 @@ bug the user reported via screenshot, `MediaManager.tsx`'s bulk-delete dialog).
 **Tech Stack:** React 19, MUI 9 (`CircularProgress`, `Button`), the shared `ModernButton`
 (`src/components/ModernButton/`), Vitest + React Testing Library.
 
-> **STATUS (2026-08-07): Phase A + Phase B shipped.** Tasks 1–13 done, each with a red→green test
-> and its own commit on branch `feat/loading-feedback-audit`. 234 tests across the 13 touched files
-> pass; full `npm run build` is green; lint is clean on every touched file (pre-existing unrelated
-> errors remain in `src/components/icons/generate-icon-data.js` / `icons-data.js`, untouched by this
-> work). **Phase C (the Backlog table at the bottom) is intentionally deferred** to a maintenance
-> pass, per this repo's established debt-triage practice (D-234) — none of it is destructive/silent
-> the way Phase A/B were; most already show a text-swap or a disabled state.
+> **STATUS (2026-08-07): Phase A + Phase B + Phase C all shipped.** Tasks 1–13 (Phase A/B) done in
+> the first session; the 18-row Backlog table below (Phase C) done in a follow-up session, each row
+> with its own red→green test and its own commit on branch `feat/loading-feedback-audit`. Full
+> `npm run build` is green; the FULL test suite (not just touched files) is green — 632 files /
+> 6946 tests; lint is clean on every touched file (pre-existing unrelated errors remain in
+> `src/components/icons/generate-icon-data.js` / `icons-data.js`, untouched by this work).
+>
+> One row (`NotificationInbox.tsx:126`, mark-all-read) got **no code change**: the button already
+> unmounts the instant it's clicked (`unread > 0` flips to false optimistically), so there is no
+> window where the UI looks idle — adding a spinner would require delaying that optimistic hide
+> until the fire-and-forget POST settles, a bigger behavior change than this low-priority item
+> warranted. Logged here rather than silently dropped, per the "no silent caps" rule.
 >
 > Two corrections made **during** execution, not anticipated when this plan was first written —
 > read before resuming Phase C:
+>
 > 1. The AMENDMENT above (native MUI `loading` prop) — use it instead of the manual
 >    `startIcon`-ternary shown in each task's original code sample.
 > 2. **New gotcha found in Tasks 2/3/13 (generalize to any Phase C item with an inline/dialog
@@ -66,7 +72,7 @@ button's own content to transparent (via a `.Mui-loading{color:transparent}` roo
 `loadingIndicator` (default: `<CircularProgress color="inherit" size={16}/>`) over it — visually
 equivalent to this codebase's existing "swap the whole label for a spinner" convention (e.g.
 `CertificateSettings.tsx`), but it **keeps the original width** (no layout jump) because the label
-stays mounted, just invisible. Pass `loadingPosition="start"` to instead fade *only* the
+stays mounted, just invisible. Pass `loadingPosition="start"` to instead fade _only_ the
 `startIcon` slot and show the spinner there while keeping the label text visible — reproduces the
 `CourseBackupSettings.tsx` convention exactly.
 
@@ -78,7 +84,7 @@ plan (Task 1 needs no further code, only the two extra regression tests already 
   `disabled={busyVar}` — `loading` already implies it.
 - Raw MUI `Button` call sites: same — `<Button loading={busyVar} loadingPosition="start" startIcon={<Icon/>}>` —
   no manual `CircularProgress` import needed, no ternary. Only import `CircularProgress` yourself if
-  a file needs a *custom* `loadingIndicator` (none of the tasks below do).
+  a file needs a _custom_ `loadingIndicator` (none of the tasks below do).
 - Each task below still shows the **old** manual-ternary snippet as it was originally planned before
   this discovery — when implementing, translate it to the `loading=` form above instead. The
   file/line/handler-name research in each task is still accurate and doesn't need re-verification;
@@ -89,7 +95,7 @@ plan (Task 1 needs no further code, only the two extra regression tests already 
 - Do **not** run `npm run format` (reformats the whole repo). Only `npx prettier --write` on files
   you actually touch.
 - No new i18n keys needed for Phase A/B — every button touched here already renders through `t(...)`
-  with an existing key; only the *icon slot* changes, not the copy. Do not hardcode strings.
+  with an existing key; only the _icon slot_ changes, not the copy. Do not hardcode strings.
 - Don't change any RBAC/gating/business logic — this plan only adds visual busy-state feedback
   around already-correct handlers. If a handler is missing `disabled` entirely, add the minimal
   `disabled={busy}` alongside the spinner (never disable-without-feedback, per the goal above).
@@ -111,17 +117,19 @@ forwards MUI's native `loading`/`loadingPosition`/`loadingIndicator` untouched, 
 `ModernButtonProps extends Omit<ButtonProps, "variant" | "color">` and neither is omitted.
 
 **Files:**
+
 - Test only: `src/components/ModernButton/index.test.tsx` (`src/components/ModernButton/index.tsx`
   was NOT modified)
 
 **What was done:**
+
 - [x] Added 4 regression tests to the existing `describe("<ModernButton />")` block: spinner +
-  auto-disable when `loading`, no spinner when not loading, spinner still wins when a `startIcon`
-  is also passed (default `loadingPosition="center"`), and the `loadingPosition="start"` variant
-  keeps the start-icon slot present alongside the spinner. Ran `npx vitest run
-  src/components/ModernButton/index.test.tsx` — **23/23 passed** with zero changes to
-  `index.tsx`, confirming the passthrough already worked; no red step exists for this task because
-  there was no missing behavior, only a missing regression guard.
+      auto-disable when `loading`, no spinner when not loading, spinner still wins when a `startIcon`
+      is also passed (default `loadingPosition="center"`), and the `loadingPosition="start"` variant
+      keeps the start-icon slot present alongside the spinner. Ran `npx vitest run
+src/components/ModernButton/index.test.tsx` — **23/23 passed** with zero changes to
+      `index.tsx`, confirming the passthrough already worked; no red step exists for this task because
+      there was no missing behavior, only a missing regression guard.
 
 - [x] **Commit**
 
@@ -137,6 +145,7 @@ git commit -m "test(ModernButton): lock in the native loading/loadingPosition pa
 ### Task 2: `AttachmentManager.tsx` — delete a lesson/course attachment
 
 **Files:**
+
 - Modify: `src/app/teach/components/AttachmentManager.tsx` (component around line 130 for state, the
   `remove` handler at `:222-233`, the confirm button at `:444-451`)
 - Test: `src/app/teach/components/AttachmentManager.test.tsx` (existing file — extend it)
@@ -227,6 +236,7 @@ git commit -m "fix(teach): show spinner while deleting a lesson/course attachmen
 ### Task 3: `ShareCourseDialog.tsx` — invite / toggle access / rotate link
 
 **Files:**
+
 - Modify: `src/app/teach/components/ShareCourseDialog.tsx`
 - Test: create `src/app/teach/components/ShareCourseDialog.test.tsx` if it doesn't already exist
   (check first — `Glob src/app/teach/components/ShareCourseDialog.test.tsx`), otherwise extend it.
@@ -242,7 +252,9 @@ control at `:199`), and `rotate` (`:87-92`, button `:258`) — the file's own co
 it("disables the rotate button and shows a spinner while rotating", async () => {
   let resolveRotate: (v: unknown) => void;
   // mock the `api()` helper's underlying fetch to hang until resolveRotate is called
-  renderWithProviders(<ShareCourseDialog open courseId="c1" courseSlug="s" courseTitle="T" initialShareToken="tok" />);
+  renderWithProviders(
+    <ShareCourseDialog open courseId="c1" courseSlug="s" courseTitle="T" initialShareToken="tok" />,
+  );
   fireEvent.click(screen.getByText(/rotate|làm mới/i));
   fireEvent.click(screen.getByText(/rotateYes|xác nhận/i));
   expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -256,7 +268,7 @@ it("disables the rotate button and shows a spinner while rotating", async () => 
 - [x] **Step 2: Run it, confirm it fails.**
 
 - [x] **Step 3: Implement** — add three independent busy flags (each action is a separate control,
-so don't collapse them into one shared boolean or clicking "invite" would visually block "rotate"):
+      so don't collapse them into one shared boolean or clicking "invite" would visually block "rotate"):
 
 ```tsx
 const [inviting, setInviting] = useState(false);
@@ -356,6 +368,7 @@ git commit -m "fix(teach): add busy feedback to share-dialog invite/toggle/rotat
 ### Task 4: `ModernFavoriteButton` — surface the already-tracked `busy` state
 
 **Files:**
+
 - Modify: `src/components/ModernFavoriteButton/index.tsx`
 - Test: `src/components/ModernFavoriteButton/index.test.tsx` (existing — extend)
 
@@ -371,7 +384,9 @@ rapid double-clicks racing each other).
 it("disables the button and shows a spinner while the favorite request is in flight", async () => {
   let resolveFetch: (v: Response) => void;
   vi.mocked(global.fetch).mockReturnValue(
-    new Promise((resolve) => { resolveFetch = resolve; }) as unknown as Promise<Response>,
+    new Promise((resolve) => {
+      resolveFetch = resolve;
+    }) as unknown as Promise<Response>,
   );
   renderWithProviders(<ModernFavoriteButton courseId="c1" />);
   fireEvent.click(screen.getByRole("button"));
@@ -432,6 +447,7 @@ git commit -m "fix(favorite): surface the existing busy state as a spinner"
 ### Task 5: `ImpersonationBanner` — "Stop" button
 
 **Files:**
+
 - Modify: `src/components/ImpersonationBanner/index.tsx`
 - Test: create `src/components/ImpersonationBanner/index.test.tsx` if absent (check first), else extend.
 
@@ -444,7 +460,9 @@ during a slow round-trip can call `stopImpersonating()` twice.
 it("disables Stop and shows a spinner while stopping impersonation", async () => {
   let resolveStop: (v: unknown) => void;
   vi.spyOn(authClient.admin, "stopImpersonating").mockReturnValue(
-    new Promise((resolve) => { resolveStop = resolve; }) as never,
+    new Promise((resolve) => {
+      resolveStop = resolve;
+    }) as never,
   );
   renderWithProviders(<ImpersonationBanner />); // with a session mock that has impersonatedBy set
   fireEvent.click(screen.getByRole("button"));
@@ -487,7 +505,7 @@ const stop = async () => {
   startIcon={stopping ? <CircularProgress size={14} color="inherit" /> : undefined}
 >
   {t("admin.impersonating.stop")}
-</Button>
+</Button>;
 ```
 
 - [x] **Step 4: Run it, confirm it passes.**
@@ -513,14 +531,15 @@ add/extend one RTL assertion, commit.
 **Files:** `src/app/teach/multimedia/MediaManager.tsx`, its `.test.tsx`.
 
 Two call sites, both already have a busy flag:
+
 - Single delete: button `:836` (`disabled={busy}`), handler `doDelete` `:346-367` (`busy`
   set at `:351`/`:365`).
 - **Bulk delete — this is the dialog in the user's screenshot:** button `:927`
   (`disabled={bulkBusy}`), handler `doBulkDelete` `:267-300` (`bulkBusy` set at `:268`/`:291`).
 
 - [x] **Step 1: Write the failing test** (extend `MediaManager.test.tsx`) asserting
-`screen.getByRole("progressbar")` appears after clicking the bulk-delete confirm button and before
-the mocked `fetch` resolves — match the file's existing fetch-mocking convention.
+      `screen.getByRole("progressbar")` appears after clicking the bulk-delete confirm button and before
+      the mocked `fetch` resolves — match the file's existing fetch-mocking convention.
 
 - [x] **Step 2: Run it, confirm it fails.**
 
@@ -603,7 +622,7 @@ git commit -m "fix(teach): show spinner on the course-file-hub bulk delete butto
 `disabled` today). Give it a `loading`-style confirm button:
 
 - [x] **Step 1: Write the failing test** in `ConfirmDialog.test.tsx` (create if absent): render with
-`busy` and assert a spinner renders on the confirm button.
+      `busy` and assert a spinner renders on the confirm button.
 - [x] **Step 2: Run it, confirm it fails.**
 - [x] **Step 3: Implement** — in `ConfirmDialog.tsx`, replace the confirm `Button`:
 
@@ -618,7 +637,7 @@ import { Button, CircularProgress, Typography } from "@mui/material";
   startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
 >
   {t("admin.plans.delete")}
-</Button>
+</Button>;
 ```
 
 No change needed in `PlansManager.tsx` — it already passes `busy={deleting}` (`:406`), and
@@ -640,10 +659,10 @@ Two buttons at `:124-133` (approve, plain `Button`) and `:134-141` (reject, `Mod
 gated on `disabled={busyCode === item.code}` with the shared `resolve(code, action)` handler
 (`:47-69`, `busyCode` set at `:48`/`:67`). Since two different codes could theoretically both be
 mid-flight is impossible here (one `busyCode` for the whole list, matches existing behavior — don't
-change that), just add the spinner per-row, keyed on whether *this row's* code matches:
+change that), just add the spinner per-row, keyed on whether _this row's_ code matches:
 
 - [x] **Step 1: Write the failing test** asserting a spinner shows on the clicked row's button (and
-NOT on other rows) while `resolve` is in flight.
+      NOT on other rows) while `resolve` is in flight.
 - [x] **Step 2: Run it, confirm it fails.**
 - [x] **Step 3: Implement**
 
@@ -725,7 +744,12 @@ set at `:71`/`:94`) — one-line fix via Task 1's prop:
 - [x] **Step 3: Implement**
 
 ```tsx
-<ModernButton buttonVariant="primary" onClick={submit} loading={submitting} startIcon={<SendIcon size={16} />}>
+<ModernButton
+  buttonVariant="primary"
+  onClick={submit}
+  loading={submitting}
+  startIcon={<SendIcon size={16} />}
+>
   {t("admin.notifications.send")}
 </ModernButton>
 ```
@@ -753,7 +777,9 @@ set at `:50`/`:59`):
 <Button
   size="small"
   color="error"
-  startIcon={busy === s.token ? <CircularProgress size={16} color="inherit" /> : <LogOutIcon size={18} />}
+  startIcon={
+    busy === s.token ? <CircularProgress size={16} color="inherit" /> : <LogOutIcon size={18} />
+  }
   disabled={busy === s.token}
   onClick={() => revoke(s.token)}
 >
@@ -780,7 +806,7 @@ Button `:528-536` (plain `Button`, `disabled={submitting}`, handler `handleDowng
 label-swap at `:511`; only the **dialog's** confirm button is missing it):
 
 - [x] **Step 1: Write the failing test** asserting a spinner shows on the dialog's confirm button
-while `handleDowngrade()` is in flight.
+      while `handleDowngrade()` is in flight.
 - [x] **Step 2: Run it, confirm it fails.**
 - [x] **Step 3: Implement**
 
@@ -826,31 +852,40 @@ either has a real code block or explicitly says which file's existing convention
 mocking setup verbatim without reading it first would itself violate this repo's "no fabricated
 code" rule.
 
-## Backlog — Phase C (defer to a maintenance pass, not blocking this epic)
+## Backlog — Phase C (DONE — 2026-08-07 follow-up session)
 
-Lower urgency: either the action isn't destructive, or it already gives *some* feedback (a text
+Lower urgency: either the action isn't destructive, or it already gives _some_ feedback (a text
 label swap, e.g. "Đang xoá…", just not an animated spinner), or impact is mitigated by optimistic
-UI. Apply the same recipe (Task 1's `loading` prop for `ModernButton` sites, manual
-`startIcon`/spinner swap otherwise) when picked up:
+UI. Applied the same recipe (Task 1's `loading` prop for `ModernButton` sites, manual
+`startIcon`/spinner swap otherwise) to every row:
 
-| File:line | Action | Current state |
-|---|---|---|
-| `ClassBar.tsx:456` | delete class member | TEXT-SWAP only (`teach.class.deleting`), no spinner |
-| `ClassBar.tsx:362/381/400` | create/edit/end class | DISABLED-ONLY |
-| `ResetProgressDialog.tsx:83` | reset student progress | TEXT-SWAP only (`teach.class.resetting`) |
-| `CoTeachersManager.tsx:144` | invite co-teacher | DISABLED-ONLY |
-| `LiveSessionsPanel.tsx:217/328` | save/remove live session | DISABLED-ONLY |
-| `AdmitByEmailField.tsx:127` | admit class members | DISABLED-ONLY |
-| `PlansManager.tsx:205/217/230` | toggle plan feature cell | DISABLED-ONLY |
-| `PlanFormDialog.tsx:221` | save plan form | DISABLED-ONLY |
-| `DiscountFormDialog.tsx:210` | save discount form | DISABLED-ONLY |
-| `GrantSeatsDialog.tsx:126` | grant bonus seats | DISABLED-ONLY |
-| `ProctorSettings.tsx:249` | save proctor settings | DISABLED-ONLY |
-| `MediaManager.tsx:701/903` | save asset metadata / replace source | DISABLED-ONLY |
-| `VideoLessonPlayer.tsx:1246` | confirm in-video quiz answer | DISABLED-ONLY |
-| `LessonPane.tsx:721` | save a note | DISABLED-ONLY |
-| `ClassInviteBanner.tsx:131/134` + `ClassInvitesPanel.tsx:142/149` | accept/decline class invite (duplicated logic, 2 files) | DISABLED-ONLY |
-| `NotificationPreferencesSection.tsx:91` | toggle marketing opt-in | DISABLED-ONLY, low |
+| File:line                                                         | Action                                                  | Was                                                 | Now                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ClassBar.tsx:456`                                                | delete class member                                     | TEXT-SWAP only (`teach.class.deleting`), no spinner | DONE — `loading` prop, text-swap removed                                                                                                                                                                                                                                           |
+| `ClassBar.tsx:362/381/400`                                        | create/edit/end class                                   | DISABLED-ONLY                                       | DONE — `loading` prop on all three                                                                                                                                                                                                                                                 |
+| `ResetProgressDialog.tsx:83`                                      | reset student progress                                  | TEXT-SWAP only (`teach.class.resetting`)            | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `CoTeachersManager.tsx:144`                                       | invite co-teacher                                       | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `LiveSessionsPanel.tsx:217/328`                                   | save/remove live session                                | DISABLED-ONLY                                       | DONE — `loading` (save) + `startIcon` spinner (remove, plain `Button`)                                                                                                                                                                                                             |
+| `AdmitByEmailField.tsx:127`                                       | admit class members                                     | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `PlansManager.tsx:205/217/230`                                    | toggle plan feature cell                                | DISABLED-ONLY                                       | DONE — cell always wraps in a row + conditional `CircularProgress` (never conditionally wrap, or the control remounts and drops focus/checked state mid-test — see gotcha below)                                                                                                   |
+| `PlanFormDialog.tsx:221`                                          | save plan form                                          | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `DiscountFormDialog.tsx:210`                                      | save discount form                                      | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `GrantSeatsDialog.tsx:126`                                        | grant bonus seats                                       | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `ProctorSettings.tsx:249`                                         | save proctor settings                                   | DISABLED-ONLY                                       | DONE — `loading` prop on both save + downgraded-disable buttons                                                                                                                                                                                                                    |
+| `MediaManager.tsx:701/903`                                        | save asset metadata / replace source                    | DISABLED-ONLY                                       | DONE — `loading` (save-metadata, `ModernButton`) + `startIcon` spinner (replace-confirm, plain `Button`)                                                                                                                                                                           |
+| `VideoLessonPlayer.tsx:1246`                                      | confirm in-video quiz answer                            | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `LessonPane.tsx:721`                                              | save a note                                             | DISABLED-ONLY                                       | DONE — `loading` prop                                                                                                                                                                                                                                                              |
+| `ClassInviteBanner.tsx:131/134` + `ClassInvitesPanel.tsx:142/149` | accept/decline class invite (duplicated logic, 2 files) | DISABLED-ONLY                                       | DONE both files — split the shared `pending` boolean into a `{id, action}`-shaped state so only the clicked button spins; the other button disables (not spins) to avoid racing two mutations on the same invite                                                                   |
+| `NotificationPreferencesSection.tsx:91`                           | toggle marketing opt-in                                 | DISABLED-ONLY, low                                  | DONE — same always-wrap-plus-conditional-spinner pattern as `PlansManager`                                                                                                                                                                                                         |
+| `UpgradeForm.tsx:373`                                             | apply discount code                                     | DISABLED-ONLY, low                                  | DONE — `startIcon` spinner (plain `Button`)                                                                                                                                                                                                                                        |
+| `NotificationInbox.tsx:126`                                       | mark all notifications read                             | NONE, low (optimistic UI hides the button on click) | **NO CODE CHANGE** — the button unmounts the instant it's clicked (optimistic `unread=0`), so there is no window where the UI looks idle; adding a spinner would mean delaying that hide until the fire-and-forget POST settles, a bigger behavior change than this item warranted |
+
+**New gotcha found in this pass (generalizes beyond this plan):** a control that's only wrapped in
+an extra `<Stack>`/`<Box>` _while busy_ gets unmounted and remounted by React the instant `busy`
+flips (the tree shape changed), which drops focus and — worse — silently invalidates any DOM
+reference a test took before the click (`PlansManager.test.tsx`'s rollback tests broke this way,
+symptom: `expect(toggle).not.toBeChecked()` failing on a node that still reports the OLD checked
+value). Fix: wrap unconditionally, and make only the spinner itself conditional inside the wrapper.
 | `UpgradeForm.tsx:373` | apply discount code | DISABLED-ONLY, low |
 | `NotificationInbox.tsx:126` | mark all notifications read | NONE, low (optimistic UI hides the button on click) |
 
