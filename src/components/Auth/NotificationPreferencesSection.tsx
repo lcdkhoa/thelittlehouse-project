@@ -88,12 +88,15 @@ export default function NotificationPreferencesSection() {
         </Box>
       ) : (
         <Stack spacing={1}>
-          <ModernToggle
-            checked={optIn}
-            disabled={saving}
-            onChange={(e) => toggle(e.target.checked)}
-            label={t("account.notifications.marketing")}
-          />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <ModernToggle
+              checked={optIn}
+              disabled={saving}
+              onChange={(e) => toggle(e.target.checked)}
+              label={t("account.notifications.marketing")}
+            />
+            {saving ? <CircularProgress size={16} /> : null}
+          </Stack>
         </Stack>
       )}
     </ModernPanel>
