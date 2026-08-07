@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import NotificationInbox from "./NotificationInbox";
 import type { NotificationItem } from "./NotificationListItem";
 
@@ -40,33 +41,53 @@ afterEach(() => {
 describe("NotificationInbox", () => {
   it("shows a loading spinner, then the fetched items", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item()], 1) as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
     expect(await screen.findByText("Welcome")).toBeInTheDocument();
   });
 
   it("shows the empty state when there are no notifications", async () => {
     vi.mocked(fetch).mockResolvedValue(page([], 0) as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     expect(await screen.findByText(/you're all caught up/i)).toBeInTheDocument();
   });
 
   it("swallows a fetch failure and settles into the empty state, not a stuck spinner", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("network down"));
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
     expect(screen.getByText(/you're all caught up/i)).toBeInTheDocument();
   });
 
   it("shows Mark all as read only when there is an unread count", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item()], 1) as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     expect(await screen.findByRole("button", { name: /mark all as read/i })).toBeInTheDocument();
   });
 
   it("hides Mark all as read when nothing is unread", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ read: true })], 0) as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     expect(screen.queryByRole("button", { name: /mark all as read/i })).not.toBeInTheDocument();
   });
@@ -76,7 +97,11 @@ describe("NotificationInbox", () => {
       page([item(), item({ id: "n2", title: "Second" })], 2) as Response,
     );
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     await u.click(screen.getByRole("button", { name: /mark all as read/i }));
 
@@ -87,7 +112,11 @@ describe("NotificationInbox", () => {
   it("marks an item read and navigates when it has a ctaUrl", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ ctaUrl: "/courses/x" })], 1) as Response);
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await u.click(await screen.findByText("Welcome"));
 
     expect(push).toHaveBeenCalledWith("/courses/x");
@@ -100,7 +129,11 @@ describe("NotificationInbox", () => {
   it("does not navigate when the clicked item has no ctaUrl", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ ctaUrl: null })], 1) as Response);
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await u.click(await screen.findByText("Welcome"));
     expect(push).not.toHaveBeenCalled();
   });
@@ -108,7 +141,11 @@ describe("NotificationInbox", () => {
   it("dismisses an item, removing it from the list and firing the dismiss request", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item()], 1) as Response);
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     await u.click(screen.getByRole("button", { name: /dismiss/i }));
 
@@ -126,7 +163,11 @@ describe("NotificationInbox", () => {
         page([item({ id: "n2", title: "Second page item" })], 1, null) as Response,
       );
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     const loadMore = await screen.findByRole("button", { name: /load more/i });
 
     await u.click(loadMore);
@@ -137,7 +178,11 @@ describe("NotificationInbox", () => {
 
   it("hides Load more entirely when the first page has no nextCursor", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item()], 1, null) as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
   });
@@ -147,7 +192,11 @@ describe("NotificationInbox", () => {
       .mockResolvedValueOnce(page([item()], 1, "cursor-2") as Response)
       .mockRejectedValueOnce(new Error("network down"));
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     const loadMore = await screen.findByRole("button", { name: /load more/i });
     await u.click(loadMore);
 
@@ -158,7 +207,11 @@ describe("NotificationInbox", () => {
 
   it("settles into the empty state when the initial fetch resolves but the HTTP status is not ok", async () => {
     vi.mocked(fetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
     expect(screen.getByText(/you're all caught up/i)).toBeInTheDocument();
   });
@@ -168,7 +221,11 @@ describe("NotificationInbox", () => {
       ok: true,
       json: async () => ({ success: false }),
     } as Response);
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
     expect(screen.getByText(/you're all caught up/i)).toBeInTheDocument();
   });
@@ -181,7 +238,11 @@ describe("NotificationInbox", () => {
           resolveFetch = resolve;
         }),
     );
-    const { unmount } = renderWithProviders(<NotificationInbox />);
+    const { unmount } = renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     unmount();
     // Resolving after unmount must not attempt a state update on the unmounted
     // component (the `active` guard in both the .then and .finally handlers).
@@ -192,7 +253,11 @@ describe("NotificationInbox", () => {
   it("does not re-mark or re-PATCH an already-read item, but still navigates via its ctaUrl", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ read: true, ctaUrl: "/x" })], 0) as Response);
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await u.click(await screen.findByText("Welcome"));
 
     expect(push).toHaveBeenCalledWith("/x");
@@ -202,10 +267,17 @@ describe("NotificationInbox", () => {
 
   it("marking one item read leaves a second, still-unread item eligible for its own read PATCH", async () => {
     vi.mocked(fetch).mockResolvedValue(
-      page([item({ id: "n1", title: "First" }), item({ id: "n2", title: "Second" })], 2) as Response,
+      page(
+        [item({ id: "n1", title: "First" }), item({ id: "n2", title: "Second" })],
+        2,
+      ) as Response,
     );
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("First");
 
     await u.click(screen.getByText("First"));
@@ -229,7 +301,11 @@ describe("NotificationInbox", () => {
   it("dismisses an already-read item without decrementing the unread count further", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ read: true })], 0) as Response);
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     await u.click(screen.getByRole("button", { name: /dismiss/i }));
 
@@ -242,7 +318,11 @@ describe("NotificationInbox", () => {
       .mockResolvedValueOnce(page([item()], 1) as Response)
       .mockRejectedValueOnce(new Error("patch failed"));
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await u.click(await screen.findByText("Welcome"));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     // The item still shows as read locally despite the background PATCH failing.
@@ -254,22 +334,59 @@ describe("NotificationInbox", () => {
       .mockResolvedValueOnce(page([item()], 1) as Response)
       .mockRejectedValueOnce(new Error("patch failed"));
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     await u.click(screen.getByRole("button", { name: /dismiss/i }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Welcome")).not.toBeInTheDocument();
   });
 
-  it("swallows a failed mark-all-read POST request without crashing", async () => {
+  // Was "swallows a failed mark-all-read POST without crashing", and asserted the
+  // button STAYED gone — i.e. it cemented the silent lie D-347/D7 reported. A
+  // dropped connection must roll the optimistic flip back, same as a 4xx.
+  it("rolls back when the mark-all-read POST rejects outright", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(page([item()], 1) as Response)
       .mockRejectedValueOnce(new Error("post failed"));
     const u = userEvent.setup();
-    renderWithProviders(<NotificationInbox />);
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
     await screen.findByText("Welcome");
     await u.click(screen.getByRole("button", { name: /mark all as read/i }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole("button", { name: /mark all as read/i })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Could not mark everything as read/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /mark all as read/i })).toBeInTheDocument();
+  });
+  // D-347/D7: the read-all POST was `.catch(() => {})`, so a failure left the
+  // inbox claiming everything was read until the next reload. Optimistic is
+  // right here (the button unmounts on click, so no spinner is possible) — but
+  // it must roll back and say so.
+  it("rolls back and reports when the read-all request fails", async () => {
+    vi.mocked(fetch).mockImplementation(async (url: string | URL | Request) => {
+      if (String(url).includes("read-all"))
+        return { ok: false, json: async () => ({ success: false }) } as Response;
+      return page([item(), item({ id: "n2", title: "Second" })], 2) as Response;
+    });
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
+    await screen.findByText("Welcome");
+    await u.click(screen.getByRole("button", { name: /mark all as read/i }));
+
+    expect(await screen.findByText(/Could not mark everything as read/i)).toBeInTheDocument();
+    // The unread state is back, so the button the user needs is on screen again.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /mark all as read/i })).toBeInTheDocument(),
+    );
   });
 });

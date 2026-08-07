@@ -35,7 +35,12 @@ export default function OnboardingRolePage() {
    * chờ session xoá xong, về trang chủ, rồi `refresh()` để server component vẽ
    * lại theo trạng thái đã đăng xuất.
    */
+  const [signingOut, setSigningOut] = useState(false);
   const handleSignOut = async () => {
+    // Deliberately never reset: the redirect below unmounts this page, so
+    // clearing the flag in a `finally` would only flash the button back to life
+    // mid-navigation (the D8 shape).
+    setSigningOut(true);
     await signOut();
     router.push(HOME);
     router.refresh();
@@ -92,7 +97,12 @@ export default function OnboardingRolePage() {
         ))}
       </Stack>
       <Box sx={{ mt: 3, textAlign: "center" }}>
-        <ModernButton buttonVariant="ghost" disabled={pending !== null} onClick={handleSignOut}>
+        <ModernButton
+          buttonVariant="ghost"
+          disabled={pending !== null}
+          loading={signingOut}
+          onClick={handleSignOut}
+        >
           {t("auth.onboarding.signOut")}
         </ModernButton>
       </Box>

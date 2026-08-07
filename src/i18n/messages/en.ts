@@ -565,6 +565,7 @@ export const en: Messages = {
     subtitle: "Updates, reminders, and announcements from your courses.",
     empty: "You're all caught up.",
     markAllRead: "Mark all as read",
+    markAllReadFailed: "Could not mark everything as read. Please try again.",
     viewAll: "View all",
     loadMore: "Load more",
     dismiss: "Dismiss",

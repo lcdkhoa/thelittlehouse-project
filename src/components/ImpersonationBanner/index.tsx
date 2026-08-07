@@ -27,7 +27,12 @@ export default function ImpersonationBanner() {
       await authClient.admin.stopImpersonating();
       router.push("/admin/users");
       router.refresh();
-    } finally {
+      // Deliberately NOT cleared on success (D-347/D8): the navigation is still
+      // pending here, and a `finally` re-enabled the button mid-flight — long
+      // enough for a second click to fire stopImpersonating again. The banner
+      // unmounts once the session refresh lands.
+    } catch {
+      // The session is intact, so the banner stays: let the admin retry.
       setStopping(false);
     }
   };

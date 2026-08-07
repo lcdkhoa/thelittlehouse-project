@@ -566,6 +566,7 @@ export const vi = {
     subtitle: "Cập nhật, lời nhắc và tin tức từ khóa học của bạn.",
     empty: "Bạn đã xem hết thông báo.",
     markAllRead: "Đánh dấu tất cả đã đọc",
+    markAllReadFailed: "Chưa đánh dấu đã đọc được. Vui lòng thử lại.",
     viewAll: "Xem tất cả",
     loadMore: "Tải thêm",
     dismiss: "Bỏ qua",

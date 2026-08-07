@@ -522,7 +522,8 @@ export default function UpgradeForm({
               <Button
                 variant="contained"
                 onClick={handleCheckout}
-                disabled={submitting}
+                loading={submitting}
+                loadingPosition="start"
                 endIcon={<ArrowIcon />}
                 sx={{ py: 1.5, fontWeight: 600 }}
               >

@@ -122,7 +122,7 @@ export default function CreateDemoAccountsDialog({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={closeAndReset}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton buttonVariant="primary" disabled={pending} onClick={create}>
+            <ModernButton buttonVariant="primary" loading={pending} onClick={create}>
               {t("admin.demoAccounts.create")}
             </ModernButton>
           </>

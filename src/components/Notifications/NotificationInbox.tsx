@@ -5,6 +5,7 @@ import { Box, Button, CircularProgress, Divider, Paper, Stack, Typography } from
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import NotificationListItem, { type NotificationItem } from "./NotificationListItem";
 
 const PAGE_SIZE = 20;
@@ -21,6 +22,7 @@ export default function NotificationInbox() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
+  const snackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -97,10 +99,27 @@ export default function NotificationInbox() {
     }).catch(() => {});
   };
 
-  const markAllRead = () => {
+  /**
+   * Optimistic, and it has to be: the button is gated on `unread > 0`, so the
+   * synchronous `setUnread(0)` unmounts it on click and there is nowhere left to
+   * draw a spinner. But the write was `.catch(() => {})` — a failure left the
+   * inbox claiming "all read" until the next reload (D-347/D7). Roll back and
+   * say so, the same shape ModernFavoriteButton uses.
+   */
+  const markAllRead = async () => {
+    const prevItems = items;
+    const prevUnread = unread;
     setItems((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnread(0);
-    fetch("/api/notifications/read-all", { method: "POST" }).catch(() => {});
+    try {
+      const res = await fetch("/api/notifications/read-all", { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) throw new Error();
+    } catch {
+      setItems(prevItems);
+      setUnread(prevUnread);
+      snackbar.error(t("notifications.markAllReadFailed"));
+    }
   };
 
   return (
@@ -123,7 +142,7 @@ export default function NotificationInbox() {
           <Button
             size="small"
             startIcon={<MarkAllReadIcon size={16} />}
-            onClick={markAllRead}
+            onClick={() => void markAllRead()}
             sx={{ textTransform: "none" }}
           >
             {t("notifications.markAllRead")}
