@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { IconButton, MenuItem, Stack, Typography } from "@mui/material";
+import { CircularProgress, IconButton, MenuItem, Stack, Typography } from "@mui/material";
 import {
   FEATURE_CATEGORY_ORDER,
   FEATURE_REGISTRY,
@@ -197,46 +197,54 @@ export default function PlansManager({
 
   function renderCell(planId: string, f: FeatureRow) {
     const cellKey = `${planId}:${f.id}`;
+    const isSaving = saving.has(cellKey);
+    let control: ReactNode;
     if (f.valueType === "boolean") {
-      return (
+      control = (
         <ModernToggle
           width={88}
           checked={cells.has(cellKey)}
-          disabled={saving.has(cellKey)}
+          disabled={isSaving}
           onChange={(e) => toggle(planId, f.id, e.target.checked)}
         />
       );
-    }
-    if (f.valueType === "number") {
-      return (
+    } else if (f.valueType === "number") {
+      control = (
         <ModernTextField
           type="number"
           size="small"
           sx={{ width: 88 }}
           value={values[cellKey] ?? ""}
-          disabled={saving.has(cellKey)}
+          disabled={isSaving}
           placeholder={t("admin.plans.inherit")}
           onChange={(e) => setLocalValue(cellKey, e.target.value)}
           onBlur={(e) => setValue(planId, f.id, e.target.value)}
         />
       );
+    } else {
+      control = (
+        <ModernTextField
+          select
+          size="small"
+          sx={{ minWidth: 100 }}
+          value={values[cellKey] ?? ""}
+          disabled={isSaving}
+          onChange={(e) => setValue(planId, f.id, e.target.value)}
+        >
+          <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
+          {f.enumOptions.map((o) => (
+            <MenuItem key={o} value={o}>
+              {o}
+            </MenuItem>
+          ))}
+        </ModernTextField>
+      );
     }
     return (
-      <ModernTextField
-        select
-        size="small"
-        sx={{ minWidth: 100 }}
-        value={values[cellKey] ?? ""}
-        disabled={saving.has(cellKey)}
-        onChange={(e) => setValue(planId, f.id, e.target.value)}
-      >
-        <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
-        {f.enumOptions.map((o) => (
-          <MenuItem key={o} value={o}>
-            {o}
-          </MenuItem>
-        ))}
-      </ModernTextField>
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", justifyContent: "center" }}>
+        {control}
+        {isSaving ? <CircularProgress size={14} /> : null}
+      </Stack>
     );
   }
 

@@ -166,6 +166,30 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true });
   });
 
+  it("shows a spinner next to the toggle while a boolean cell save is in flight", async () => {
+    let resolveSave!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSave = () => resolve({ ok: true, json: async () => ({ success: true }) });
+          }),
+      ),
+    );
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+    ];
+    renderPanel({ features, enabledCells: [] });
+    const toggle = screen.getAllByRole("switch")[0];
+    await u.click(toggle);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveSave(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("rolls back a boolean toggle and shows a system error for an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
