@@ -3,6 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { QuizTimerProvider, useQuizTimer } from "@/contexts/QuizTimerContext";
+import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import QuizRunner from "./QuizRunner";
 
 vi.mock("nextjs-toploader/app", () => ({
@@ -612,5 +613,106 @@ describe("QuizRunner", () => {
     renderRunner();
     expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
     expect(screen.queryByText("Time taken")).toBeNull();
+  });
+});
+
+// ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────────
+// Trần lượt làm (D-226) do SERVER áp, nhưng lượt mô phỏng không tạo attempt nên
+// không có gì để server đếm. Ở chế độ mô phỏng, phiên ephemeral đếm thay — một
+// bản dựng lại phía client: nó MINH HOẠ hạn chế, không kiểm chứng server.
+describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
+  function renderSimulating(
+    quizOverrides: Record<string, unknown>,
+    props: Partial<Parameters<typeof QuizRunner>[0]> = {},
+  ) {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz(quizOverrides),
+      }),
+    });
+    return renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode="simulate">
+        <QuizTimerProvider>
+          <QuizRunner lessonId="lesson1" isAuthenticated preview simulate {...props} />
+        </QuizTimerProvider>
+      </SimulationSessionProvider>,
+    );
+  }
+
+  it("đếm lượt vào phiên khi bắt đầu làm", async () => {
+    const user = userEvent.setup();
+    renderSimulating({ maxAttempts: 2 });
+
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("sim-progress:c1")!).quizAttemptsUsed).toEqual({
+      lesson1: 1,
+    });
+  });
+
+  it("hết lượt thì KHÔNG bắt đầu được nữa và nói rõ lý do", async () => {
+    localStorage.setItem(
+      "sim-progress:c1",
+      JSON.stringify({ completedLessonIds: [], quizScores: {}, quizAttemptsUsed: { lesson1: 2 } }),
+    );
+    renderSimulating({ maxAttempts: 2 });
+
+    expect(await screen.findByText(/Simulated attempts: 2\/2/i)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start Quiz" })).toBeDisabled();
+  });
+
+  it("maxAttempts = null thì không bao giờ chặn", async () => {
+    localStorage.setItem(
+      "sim-progress:c1",
+      JSON.stringify({ completedLessonIds: [], quizScores: {}, quizAttemptsUsed: { lesson1: 9 } }),
+    );
+    renderSimulating({ maxAttempts: null });
+
+    expect(await screen.findByRole("button", { name: "Start Quiz" })).toBeEnabled();
+  });
+
+  it("XEM THỬ LỎNG không bị chặn (D-227 không hồi quy)", async () => {
+    localStorage.setItem(
+      "sim-progress:c1",
+      JSON.stringify({ completedLessonIds: [], quizScores: {}, quizAttemptsUsed: { lesson1: 5 } }),
+    );
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz({ maxAttempts: 2 }),
+      }),
+    });
+    renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode="simulate">
+        <QuizTimerProvider>
+          <QuizRunner lessonId="lesson1" isAuthenticated preview simulate={false} />
+        </QuizTimerProvider>
+      </SimulationSessionProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Start Quiz" })).toBeEnabled();
+  });
+
+  it("HỌC SINH thật đi theo con số của server, không theo phiên", async () => {
+    localStorage.setItem(
+      "sim-progress:c1",
+      JSON.stringify({ completedLessonIds: [], quizScores: {}, quizAttemptsUsed: { lesson1: 99 } }),
+    );
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz({ maxAttempts: 2, attemptsCount: 0 }),
+      }),
+    });
+    renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode={null}>
+        <QuizTimerProvider>
+          <QuizRunner lessonId="lesson1" isAuthenticated preview={false} />
+        </QuizTimerProvider>
+      </SimulationSessionProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Start Quiz" })).toBeEnabled();
   });
 });

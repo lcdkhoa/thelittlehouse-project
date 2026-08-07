@@ -28,6 +28,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
@@ -105,6 +106,8 @@ export default function QuizRunner({
   nextHref?: string | null;
 }) {
   const router = useRouter();
+  // Phiên ephemeral (D-233/349) — nguồn đếm lượt làm khi mô phỏng.
+  const session = useSimulationSessionContext();
   // Ephemeral = grade without persisting: owner preview OR anonymous guest.
   const ephemeral = preview || isGuest;
   // Build a quiz endpoint URL carrying the preview/guest query params. Stable so
@@ -113,11 +116,12 @@ export default function QuizRunner({
     (base: string) => {
       const params = new URLSearchParams();
       if (preview) params.set("preview", "1");
+      if (simulate) params.set("simulate", "1");
       if (isGuest && shareToken) params.set("share", shareToken);
       const qs = params.toString();
       return qs ? `${base}?${qs}` : base;
     },
-    [preview, isGuest, shareToken],
+    [preview, simulate, isGuest, shareToken],
   );
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -481,6 +485,8 @@ export default function QuizRunner({
       // Drive the shared player timer (header countdown) with the server's exact
       // limit — same path the teacher preview uses. No student-only in-body clock.
       if (json.data.timeLimitSeconds) startExamTimer(lessonId, json.data.timeLimitSeconds);
+      // Ghi lượt SAU khi rút đề thành công — rút hỏng thì không được đốt lượt.
+      if (simulate) session?.noteQuizAttempt(lessonId);
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
     } finally {
@@ -514,12 +520,14 @@ export default function QuizRunner({
   const handleStart = () => {
     startTimeRef.current = Date.now();
     startTimer();
+    if (simulate) session?.noteQuizAttempt(lessonId);
   };
 
   // Plain (untimed, non-exam) quiz: reveal the questions and start the clock.
   const beginPlain = () => {
     startTimeRef.current = Date.now();
     setStarted(true);
+    if (simulate) session?.noteQuizAttempt(lessonId);
   };
 
   if (loading) {
@@ -536,6 +544,12 @@ export default function QuizRunner({
 
   // Teacher-set attempt cap (D-226). null = unlimited; the server enforces it.
   const maxAttempts = quiz.maxAttempts ?? null;
+  // Khi MÔ PHỎNG (D-349), server không tạo attempt nên không có gì để nó đếm —
+  // phiên ephemeral đếm thay. Đây là bản dựng lại phía client của một luật do
+  // server áp: nó cho giáo viên THẤY đúng cái học sinh gặp, không kiểm chứng
+  // được server. "Bắt đầu lại" trong banner xem thử là cách reset.
+  const simAttemptsUsed = simulate ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
+  const simCapReached = simulate && maxAttempts != null && simAttemptsUsed >= maxAttempts;
 
   // A quiz is "timed" when it carries a non-exam duration (prop-derived, so it's
   // stable across the initTimer effect — unlike the timer's own `isActive`).
@@ -569,10 +583,14 @@ export default function QuizRunner({
       : null;
   // Show the teacher-set cap the same way the learner sees it — including in a
   // full-simulation preview (D-227), so the banner matches the student view.
+  // Khi mô phỏng, hiện luôn số lượt ĐÃ dùng trong phiên — nếu chỉ hiện trần thì
+  // giáo viên bấm mãi không được mà không hiểu vì sao (D-349).
   const attemptsFactValue =
-    maxAttempts != null
-      ? t("courses.quiz.facts.upTo", { n: maxAttempts })
-      : t("courses.quiz.facts.unlimited");
+    maxAttempts == null
+      ? t("courses.quiz.facts.unlimited")
+      : simulate
+        ? t("courses.player.simulate.attemptsUsed", { used: simAttemptsUsed, max: maxAttempts })
+        : t("courses.quiz.facts.upTo", { n: maxAttempts });
   const gateFacts: FactItem[] = [
     {
       icon: <ClockIcon size={17} />,
@@ -635,6 +653,7 @@ export default function QuizRunner({
           ctaLabel={gateBusy ? t("courses.quiz.loading") : t("courses.quiz.start")}
           onStart={gateOnStart}
           busy={gateBusy}
+          disabled={simCapReached}
           facts={gateFacts}
           factsTitle={t("courses.quiz.facts.title")}
         />
@@ -1053,6 +1072,7 @@ function QuizGateHero({
   ctaLabel,
   onStart,
   busy,
+  disabled = false,
   facts,
   factsTitle,
 }: {
@@ -1061,6 +1081,8 @@ function QuizGateHero({
   ctaLabel: string;
   onStart: () => void;
   busy: boolean;
+  /** Hết lượt trong phiên mô phỏng (D-349) — nút tắt, học sinh cũng gặp y vậy. */
+  disabled?: boolean;
   facts: FactItem[];
   factsTitle: string;
 }) {
@@ -1077,7 +1099,13 @@ function QuizGateHero({
         </Typography>
       }
       actions={
-        <ModernButton size="large" onClick={onStart} loading={busy} loadingPosition="start">
+        <ModernButton
+          size="large"
+          onClick={onStart}
+          loading={busy}
+          loadingPosition="start"
+          disabled={disabled}
+        >
           {ctaLabel}
         </ModernButton>
       }
