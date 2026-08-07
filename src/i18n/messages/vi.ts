@@ -1211,6 +1211,18 @@ export const vi = {
       lockClosedAt: "Đã đóng từ {date}",
       lockPassword: "Yêu cầu mật khẩu",
       previewBanner: "Chế độ xem thử — tiến độ học tập của bạn sẽ không được lưu.",
+      simulate: {
+        label: "Mô phỏng học sinh",
+        tooltip:
+          "Bật để trải nghiệm đúng như học sinh: khoá theo lịch và mật khẩu, chống tua video, giới hạn lượt nghe, giới hạn lượt làm bài, tiến độ mô phỏng. Không có gì được lưu lại.",
+        banner: "Đang mô phỏng học sinh — mọi hạn chế có hiệu lực, không có gì được lưu.",
+        help: "Mô phỏng học sinh là gì?",
+        restart: "Bắt đầu lại",
+        restarted: "Đã xoá phiên mô phỏng.",
+        notesOff:
+          "Ghi chú tắt trong lúc mô phỏng: ghi chú là dữ liệu thật, mà chế độ này không lưu gì.",
+        attemptsUsed: "Lượt mô phỏng: {used}/{max}",
+      },
       quality: "Chất lượng",
       qualityAuto: "Tự động",
       congratsTitle: "Chúc mừng bạn đã hoàn thành khóa học!",

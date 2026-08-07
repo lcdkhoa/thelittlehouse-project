@@ -199,6 +199,7 @@ export default function VideoLessonPlayer({
   completed,
   isAuthenticated,
   preview,
+  simulate = false,
   isGuest = false,
   shareToken = null,
   onWatchedEnough,
@@ -216,6 +217,8 @@ export default function VideoLessonPlayer({
   completed: boolean;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349): chống tua bật lại dù đang ở chế độ xem thử. */
+  simulate?: boolean;
   /** Guest mode (D-233): the end-of-video quiz submit carries the share token
    *  and grades ephemerally (no server refresh). */
   isGuest?: boolean;
@@ -236,8 +239,10 @@ export default function VideoLessonPlayer({
   const kind: VideoKind = mediaTag === "audio" ? "direct" : kindOf(url);
 
   // Strict playback: block forward seeks past the furthest genuinely watched
-  // point. Off for teacher preview and once the lesson is complete.
-  const strict = watchEnforced && !completed && !preview;
+  // point. Off for teacher preview and once the lesson is complete — nhưng BẬT
+  // LẠI khi giáo viên xin mô phỏng học sinh chặt (D-349): họ phải cảm nhận đúng
+  // cái hàng rào mình vừa dựng, nếu không thì xem thử không kiểm chứng được gì.
+  const strict = watchEnforced && !completed && (!preview || simulate);
   const strictRef = useRef(strict);
   useEffect(() => {
     strictRef.current = strict;

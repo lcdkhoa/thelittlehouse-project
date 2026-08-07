@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PauseIcon, PlayIcon } from "@/components/icons";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import { hasPlaysLeft, remainingPlays } from "@/lib/quiz-audio-plays";
 
 /**
@@ -54,6 +55,13 @@ export default function LimitedAudioPlayer({
   /** Furthest position genuinely played — the mark a stray seek is pulled back to. */
   const watched = useRef(0);
 
+  // Mô phỏng học sinh chặt (D-349): giáo viên phải CẢM NHẬN được giới hạn, nhưng
+  // route cấp lượt có `assertLearner` (403 với vai teacher) và ghi QuizAudioPlay
+  // thật. Nên khi mô phỏng, lượt được đếm trong phiên ephemeral. Đây là bản dựng
+  // lại phía client của một luật do server áp — nó minh hoạ, không kiểm chứng.
+  const session = useSimulationSessionContext();
+  const simulating = session?.mode === "simulate";
+
   const [playsUsed, setPlaysUsed] = useState(initialPlaysUsed);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
@@ -66,6 +74,12 @@ export default function LimitedAudioPlayer({
 
   /** Ask the server for one play. Returns true when playback may begin. */
   const claimPlay = useCallback(async (): Promise<boolean> => {
+    if (simulating) {
+      // Không fetch một lần nào: chế độ mô phỏng không để lại dấu vết nào.
+      session?.notePlay(questionId);
+      setPlaysUsed((n) => n + 1);
+      return true;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -90,7 +104,7 @@ export default function LimitedAudioPlayer({
     } finally {
       setLoading(false);
     }
-  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, shareToken, t]);
+  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, session, shareToken, simulating, t]);
 
   const onToggle = async () => {
     const el = audioRef.current;

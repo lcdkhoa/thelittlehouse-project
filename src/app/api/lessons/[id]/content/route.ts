@@ -20,7 +20,11 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const gate = await getLessonGate(id, ctx.user);
+    // Mô phỏng học sinh chặt (D-349). Chốt `if (gate.lock.locked)` bên dưới KHÔNG
+    // cần sửa: nó vốn không có đường vòng cho nhân sự, vì computeModuleLock đã
+    // trả sẵn câu trả lời đúng cho từng vai.
+    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
+    const gate = await getLessonGate(id, ctx.user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
     // Guest via share token (D-233): a valid token grants read access to a
     // shared (e.g. PRIVATE) course's bodies in place of canView.

@@ -46,10 +46,15 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const gate = await getLessonGate(id, ctx.user);
+    // Mô phỏng học sinh chặt (D-349): nhân sự tự nguyện bỏ mọi đường vòng của
+    // mình. `getLessonGate` áp cờ này vào cổng gating; `staffBypass` dưới đây là
+    // vế thứ hai — nếu quên, khoá module chỉ còn là trang trí.
+    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
+    const gate = await getLessonGate(id, ctx.user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");
-    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+    const staffBypass = gate.isOwnerOrAdmin && !simulate;
+    if (gate.lock.locked && !staffBypass) return jsonError(403, "This module is locked");
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -132,7 +137,9 @@ export async function GET(req: NextRequest, { params }: Params) {
       proctor: await getProctorPolicy(gate.courseId),
     };
 
-    if (gate.isOwnerOrAdmin) return jsonOk(responseData);
+    // Người đang MÔ PHỎNG phải đi tiếp xuống đường học sinh bên dưới — nếu
+    // return ở đây thì "màn hình học sinh" của họ hiện nguyên đáp án (D-349).
+    if (staffBypass) return jsonOk(responseData);
 
     // Audio play budget (D-250): how many plays this learner has already spent on
     // each question, in ONE query for the whole lesson. Only a signed-in learner

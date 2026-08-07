@@ -1211,6 +1211,18 @@ export const en: Messages = {
       lockClosedAt: "Closed {date}",
       lockPassword: "Password required",
       previewBanner: "Preview mode — your learning activity won't be saved.",
+      simulate: {
+        label: "Strict learner simulation",
+        tooltip:
+          "Turn on to experience exactly what a student does: schedule and password locks, video anti-seek, audio play limits, attempt limits, simulated progress. Nothing is saved.",
+        banner: "Simulating a student — every restriction applies, nothing is saved.",
+        help: "What is strict learner simulation?",
+        restart: "Restart",
+        restarted: "Simulation session cleared.",
+        notesOff:
+          "Notes are off while simulating: notes are real data, and this mode saves nothing.",
+        attemptsUsed: "Simulated attempts: {used}/{max}",
+      },
       quality: "Quality",
       qualityAuto: "Auto",
       congratsTitle: "Congratulations on completing the course!",

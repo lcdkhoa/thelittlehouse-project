@@ -1,6 +1,6 @@
 "use client";
 
-import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import PlayerProgressBar from "./PlayerProgressBar";
 
 // Same ordering the server uses in get-course-player.ts, so a guest's breakdown
@@ -8,9 +8,10 @@ import PlayerProgressBar from "./PlayerProgressBar";
 const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"];
 
 /**
- * Thin adapter (D-237): recomputes the top progress pill's completed / total /
- * by-type from the guest's localStorage completion set (the server sends 0 for a
- * guest). Real users pass through untouched.
+ * Thin adapter (D-237, mở rộng D-349): tính lại completed / total / theo-loại
+ * của thanh tiến độ TỪ phiên ephemeral (khách vào bằng link, hoặc giáo viên đang
+ * mô phỏng). Người dùng thật đi thẳng qua. Xem `GuestAwareRail` để biết vì sao
+ * phiên là nguồn sự thật chứ không phải lớp phủ.
  */
 export default function GuestAwareProgressBar({
   lessonIndex,
@@ -19,10 +20,10 @@ export default function GuestAwareProgressBar({
   /** Every lesson's id + type in the course, for recomputing guest aggregates. */
   lessonIndex: { id: string; type: string }[];
 }) {
-  const guest = useGuestSessionContext();
-  if (!guest?.isGuest) return <PlayerProgressBar {...props} />;
+  const session = useSimulationSessionContext();
+  if (!session?.mode) return <PlayerProgressBar {...props} />;
 
-  const done = new Set(guest.completedLessonIds);
+  const done = new Set(session.completedLessonIds);
   const total = lessonIndex.length;
   const completed = lessonIndex.filter((l) => done.has(l.id)).length;
 

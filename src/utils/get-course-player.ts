@@ -5,6 +5,7 @@ import { canViewContent } from "@/lib/course-access";
 import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { readSimUnlockedModuleIds } from "@/lib/sim-unlock";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { resolveTranscript } from "@/lib/audio-transcript";
@@ -134,7 +135,7 @@ function toPlayerAttachment(a: {
 export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
-  opts: { guest?: ShareGuest | null } = {},
+  opts: { guest?: ShareGuest | null; simulate?: boolean } = {},
 ): Promise<CoursePlayerData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -229,6 +230,11 @@ export async function getCoursePlayerData(
     progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
   }
 
+  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở `ModuleUnlock` (D-349).
+  if (opts.simulate) {
+    for (const id of await readSimUnlockedModuleIds(course.id)) unlockedModuleIds.add(id);
+  }
+
   // Transcripts for every AUDIO lesson in the course, in ONE query rather than one
   // per lesson (D-251). Locked modules are filtered out below, not here — the lock
   // is computed per module inside the map.
@@ -247,7 +253,9 @@ export async function getCoursePlayerData(
       availableFrom: m.availableFrom,
       availableUntil: m.availableUntil,
       isUnlocked: unlockedModuleIds.has(m.id),
-      isOwnerOrAdmin,
+      // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở
+      // course-access.ts `getLessonGate`. Chỉ cổng gating, không đụng quyền xem.
+      isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
       now,
     });
 

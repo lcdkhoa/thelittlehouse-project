@@ -905,3 +905,42 @@ describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () =
     expect(body.data.results[0].audioTranscript).toBeUndefined();
   });
 });
+
+// ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────────
+describe("POST /api/lessons/[id]/quiz/submit — simulate (D-349)", () => {
+  it("truyền cờ simulate xuống getLessonGate", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    await POST(makeReq({ answers: {} }, "?preview=1&simulate=1"), params);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", expect.anything(), { simulate: true });
+  });
+
+  it("từ chối chấm bài của module đang khoá khi mô phỏng", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({
+      ...learnerGate,
+      isOwnerOrAdmin: true,
+      lock: { locked: true, reasons: ["schedule_before"] },
+    } as never);
+
+    const res = await POST(makeReq({ answers: {} }, "?preview=1&simulate=1"), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("chủ khóa KHÔNG mô phỏng vẫn chấm được trên module khoá (D-227 không hồi quy)", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({
+      ...learnerGate,
+      isOwnerOrAdmin: true,
+      lock: { locked: true, reasons: ["schedule_before"] },
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: {} }, "?preview=1"), params);
+    expect(res.status).toBe(200);
+  });
+});

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GuestSessionProvider } from "@/contexts/GuestSessionContext";
+import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import { render, screen, waitFor } from "../../../../test/render";
 import GuestAwareProgressBar from "./GuestAwareProgressBar";
 
@@ -41,9 +41,9 @@ describe("GuestAwareProgressBar (D-237)", () => {
       JSON.stringify({ completedLessonIds: ["r1", "q1"], quizScores: {} }),
     );
     render(
-      <GuestSessionProvider courseId="c1" isGuest>
+      <SimulationSessionProvider courseId="c1" mode="guest">
         <GuestAwareProgressBar {...props} />
-      </GuestSessionProvider>,
+      </SimulationSessionProvider>,
     );
     // 2 of 3 done; READING 1/2, QUIZ 1/1 — ordered READING → QUIZ (server order).
     await waitFor(() =>
@@ -53,9 +53,9 @@ describe("GuestAwareProgressBar (D-237)", () => {
 
   it("passes the server aggregates straight through for a real user", () => {
     render(
-      <GuestSessionProvider courseId="c1" isGuest={false}>
+      <SimulationSessionProvider courseId="c1" mode={null}>
         <GuestAwareProgressBar {...props} />
-      </GuestSessionProvider>,
+      </SimulationSessionProvider>,
     );
     expect(screen.getByTestId("bar")).toHaveTextContent("0/3|");
   });

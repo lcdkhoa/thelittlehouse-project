@@ -28,6 +28,7 @@ type PageProps = {
   searchParams: Promise<{
     lesson?: string | string[];
     preview?: string | string[];
+    simulate?: string | string[];
     view?: string | string[];
     share?: string | string[];
   }>;
@@ -52,7 +53,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const user = await getCurrentUser();
   // Logged-in users ignore the share token and learn normally (persisted).
   const guest = !user && shareToken ? await resolveShareGuest(slug, shareToken) : null;
-  const data = await getCoursePlayerData(slug, user, { guest });
+  // Mô phỏng học sinh chặt (D-349). Truyền thẳng vào loader vì nó quyết định cổng
+  // gating; với người KHÔNG phải nhân sự, loader trả isOwnerOrAdmin=false nên cờ
+  // này vô nghĩa — họ vốn đã chịu mọi hạn chế. `preview` bên dưới chốt lại lần nữa.
+  const wantsSimulate = sp.preview === "1" && sp.simulate === "1";
+  const data = await getCoursePlayerData(slug, user, { guest, simulate: wantsSimulate });
   if (!data) notFound();
 
   const isGuest = !user && !!guest;
@@ -61,6 +66,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // button. Learning activity is not persisted. Honored only for owner/admin so
   // students can't append ?preview=1 to dodge their own progress tracking.
   const preview = sp.preview === "1" && data.isOwnerOrAdmin;
+  // Chỉ có nghĩa khi preview có nghĩa: học sinh gắn thêm cờ này không đổi được gì.
+  const simulate = preview && sp.simulate === "1";
   // Course-wide "My notes" pane (D-145): shown to authenticated, non-preview
   // learners in place of the lesson pane; the rail keeps the course structure.
   const showNotes = sp.view === "notes" && Boolean(user) && !preview;
@@ -80,7 +87,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const current = index >= 0 ? flat[index] : null;
   // Keep preview mode sticky across in-player navigation — otherwise clicking a
   // lesson drops ?preview=1 and the visit gets tracked as real progress.
-  const previewSuffix = preview ? "&preview=1" : "";
+  const previewSuffix = preview ? `&preview=1${simulate ? "&simulate=1" : ""}` : "";
   // A guest keeps the share token in every in-player link so navigation stays
   // authorized (D-233), mirroring how preview keeps ?preview=1 sticky.
   const guestSuffix = isGuest && shareToken ? `&share=${shareToken}` : "";
@@ -121,6 +128,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         resetDefaults={resetDefaults}
         courseBg={normalizeCourseBackground(data.course)}
         isGuest={isGuest}
+        simulate={simulate}
         progress={
           <GuestAwareProgressBar
             completed={data.progress.completed}
@@ -138,6 +146,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseSlug={slug}
             courseTitle={data.course.title}
             preview={preview}
+            simulate={simulate}
             guestShareToken={isGuest ? shareToken : undefined}
             backHref={`/courses/${slug}`}
           />
@@ -158,6 +167,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
               currentUserId={user?.id ?? null}
               canModerate={data.isOwnerOrAdmin}
               preview={preview}
+              simulate={simulate}
+              courseSlug={slug}
               isGuest={isGuest}
               shareToken={isGuest ? (shareToken ?? null) : null}
               prevHref={prevHref}

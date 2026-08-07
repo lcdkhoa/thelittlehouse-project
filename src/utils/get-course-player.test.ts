@@ -3,6 +3,17 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+// Cookie mở-khoá-mô-phỏng (D-349). Mặc định RỖNG để mọi test cũ giữ nguyên nghĩa.
+const cookieValue = { current: undefined as string | undefined };
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "lh-sim-unlock-c1" && cookieValue.current != null
+        ? { value: cookieValue.current }
+        : undefined,
+  }),
+}));
+
 import { getCoursePlayerData } from "./get-course-player";
 
 const admin = { id: "u-admin", email: "a@x.com", role: "admin" };
@@ -66,6 +77,7 @@ function baseCourse(overrides: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(() => {
   resetPrismaMock();
+  cookieValue.current = undefined;
 });
 
 describe("getCoursePlayerData", () => {
@@ -127,6 +139,72 @@ describe("getCoursePlayerData", () => {
     const result = await getCoursePlayerData("course-1", coTeacher);
     expect(result).not.toBeNull();
     expect(result!.isOwnerOrAdmin).toBe(true);
+  });
+
+  // ── Strict learner simulation (D-349) ──────────────────────────────────────
+  it("returns the DRAFT course to its owner while simulating, but with the module LOCKED", async () => {
+    const locked = moduleRow({
+      passwordHash: "hash",
+      lessons: [lesson({ id: "l1", type: "VIDEO", videoUrl: "http://v" })],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ visibility: "DRAFT", modules: [locked] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", owner, { simulate: true });
+    // Access is untouched — this is the trap the design calls out.
+    expect(result).not.toBeNull();
+    expect(result!.isOwnerOrAdmin).toBe(true);
+    // …but gating now applies, including the body strip a student gets.
+    expect(result!.modules[0].lock.locked).toBe(true);
+    expect(result!.modules[0].lock.reasons).toContain("password");
+    expect(result!.modules[0].lessons[0].videoUrl).toBeNull();
+  });
+
+  it("opens a password module for a simulating owner once the sim-unlock cookie carries it", async () => {
+    cookieValue.current = "m1";
+    const locked = moduleRow({
+      passwordHash: "hash",
+      lessons: [lesson({ id: "l1", type: "VIDEO", videoUrl: "http://v" })],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", owner, { simulate: true });
+    expect(result!.modules[0].lock.locked).toBe(false);
+    expect(result!.modules[0].lessons[0].videoUrl).toBe("http://v");
+  });
+
+  it("keeps a scheduled module locked for an admin while simulating", async () => {
+    const scheduled = moduleRow({ availableFrom: new Date(Date.now() + 3_600_000) });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [scheduled] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", admin, { simulate: true });
+    expect(result!.modules[0].lock.locked).toBe(true);
+    expect(result!.modules[0].lock.reasons).toContain("schedule_before");
+  });
+
+  it("leaves the owner unlocked when NOT simulating (D-227 unchanged)", async () => {
+    const locked = moduleRow({ passwordHash: "hash" });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", owner, { simulate: false });
+    expect(result!.modules[0].lock.locked).toBe(false);
+  });
+
+  it("is inert for a student: same lock with and without the flag", async () => {
+    const locked = moduleRow({ passwordHash: "hash" });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const plain = await getCoursePlayerData("course-1", student);
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    const simulated = await getCoursePlayerData("course-1", student, { simulate: true });
+    expect(simulated!.modules[0].lock.locked).toBe(plain!.modules[0].lock.locked);
+    expect(simulated!.isOwnerOrAdmin).toBe(plain!.isOwnerOrAdmin);
   });
 
   it("strips videoUrl for locked modules for a regular viewer", async () => {

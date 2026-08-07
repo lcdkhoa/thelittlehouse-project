@@ -33,12 +33,13 @@ import { formatTimestamp } from "@/utils/format-timestamp";
 import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
 import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
-import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import AssignmentSubmit from "./AssignmentSubmit";
 import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
+import SimulationToggle from "./SimulationToggle";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
 import { useLessonNotes } from "./notes/useLessonNotes";
 import QuizRunner from "./QuizRunner";
@@ -56,6 +57,8 @@ export default function LessonPane({
   currentUserId,
   canModerate,
   preview,
+  simulate = false,
+  courseSlug,
   isGuest = false,
   shareToken = null,
   prevHref,
@@ -75,6 +78,10 @@ export default function LessonPane({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — mọi hạn chế có hiệu lực, không lưu gì. */
+  simulate?: boolean;
+  /** Slug khoá học — công tắc mô phỏng dựng lại URL trình phát từ nó. */
+  courseSlug: string;
   /** Anonymous guest via a share link (D-233) — grades but persists nothing. */
   isGuest?: boolean;
   /** The share token to carry on guest quiz/content fetches. */
@@ -93,7 +100,7 @@ export default function LessonPane({
   // Guest mode (D-233/237): identity + progress live in a player-level provider
   // (localStorage-backed) so they survive lesson navigation. The entry gate is
   // hosted by PlayerShell, not here. `guest` is null for real users.
-  const guest = useGuestSessionContext();
+  const guest = useSimulationSessionContext();
   const loginHref =
     typeof window !== "undefined"
       ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
@@ -391,7 +398,18 @@ export default function LessonPane({
           >
             {preview ? (
               <ModernAlert severity="info" sx={{ mb: 3 }}>
-                {t("courses.player.previewBanner")}
+                <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+                  <Box sx={{ flex: 1, minWidth: 200 }}>
+                    {simulate
+                      ? t("courses.player.simulate.banner")
+                      : t("courses.player.previewBanner")}
+                  </Box>
+                  <SimulationToggle
+                    simulate={simulate}
+                    lessonId={lesson?.id ?? null}
+                    courseSlug={courseSlug}
+                  />
+                </Stack>
               </ModernAlert>
             ) : null}
             {isGuest ? (
@@ -502,6 +520,7 @@ export default function LessonPane({
                   currentUserId={currentUserId}
                   canModerate={canModerate}
                   preview={preview}
+                  simulate={simulate}
                   watchThresholdPct={watchPct}
                   watchEnforced={rule === "WATCH_END" && enforced}
                   onWatchedEnough={handleWatchedEnough}
@@ -762,6 +781,7 @@ function LessonBody({
   currentUserId,
   canModerate,
   preview,
+  simulate = false,
   watchThresholdPct,
   watchEnforced,
   onWatchedEnough,
@@ -789,6 +809,8 @@ function LessonBody({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — chảy tiếp xuống player/quiz/bài tập. */
+  simulate?: boolean;
   watchThresholdPct: number;
   /** WATCH_END + enforced — the video player blocks forward seeking (D-143). */
   watchEnforced: boolean;
@@ -864,6 +886,7 @@ function LessonBody({
             completed={status === "COMPLETED"}
             isAuthenticated={isAuthenticated}
             preview={preview}
+            simulate={simulate}
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
@@ -898,6 +921,7 @@ function LessonBody({
             completed={status === "COMPLETED"}
             isAuthenticated={isAuthenticated}
             preview={preview}
+            simulate={simulate}
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
@@ -916,6 +940,7 @@ function LessonBody({
         title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
+        simulate={simulate}
         isGuest={isGuest}
         shareToken={shareToken}
         onGuestScore={onGuestScore}
@@ -948,7 +973,12 @@ function LessonBody({
     return (
       <>
         {instructionsPanel(true)}
-        <AssignmentSubmit lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />
+        <AssignmentSubmit
+          lessonId={lessonId}
+          isAuthenticated={isAuthenticated}
+          preview={preview}
+          simulate={simulate}
+        />
       </>
     );
   }

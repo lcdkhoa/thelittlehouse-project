@@ -2,6 +2,7 @@ import "server-only";
 import type { LessonType, Visibility } from "@prisma/client";
 import { computeModuleLock, type ModuleLock } from "./module-gating";
 import { prisma } from "./prisma";
+import { readSimUnlockedModuleIds } from "./sim-unlock";
 import { effectiveTier } from "./subscription-core";
 
 export interface CourseViewer {
@@ -261,6 +262,7 @@ export async function getCourseViewAccess(
 export async function getLessonGate(
   lessonId: string,
   user: CourseViewer | null,
+  opts: { simulate?: boolean } = {},
 ): Promise<{
   courseId: string;
   ownerId: string | null;
@@ -277,6 +279,9 @@ export async function getLessonGate(
       completionRule: true,
       module: {
         select: {
+          // `id` phục vụ tra cookie mở-khoá-mô-phỏng (D-349). Thiếu nó thì
+          // `mod.id` là undefined và lần mở khoá im lặng không bao giờ ăn.
+          id: true,
           passwordHash: true,
           availableFrom: true,
           availableUntil: true,
@@ -314,12 +319,19 @@ export async function getLessonGate(
       invited: mod.course.invites.length > 0,
       enrolled: mod.course.enrollments.length > 0,
     });
+  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở `ModuleUnlock` (D-349).
+  const simUnlocked = opts.simulate
+    ? await readSimUnlockedModuleIds(mod.courseId)
+    : new Set<string>();
   const lock = computeModuleLock({
     passwordHash: mod.passwordHash,
     availableFrom: mod.availableFrom,
     availableUntil: mod.availableUntil,
-    isUnlocked: mod.unlocks.length > 0,
-    isOwnerOrAdmin,
+    isUnlocked: mod.unlocks.length > 0 || simUnlocked.has(mod.id),
+    // Mô phỏng học sinh chặt (D-349). `simulate` chỉ được phép chảy vào ĐÚNG
+    // chỗ này — cổng gating. Nhét nó vào bất kỳ phép kiểm visibility nào ở trên
+    // là chủ khóa bị 404 khỏi chính khóa DRAFT của mình.
+    isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
   });
 
   return {

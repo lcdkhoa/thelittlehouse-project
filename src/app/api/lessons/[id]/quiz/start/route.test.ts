@@ -776,3 +776,98 @@ describe("POST /api/lessons/[id]/quiz/start — audio transcript (D-251)", () =>
     expect(body.data.questions[0].audioTranscript).toBe("From the file");
   });
 });
+
+// ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────────
+// Lượt mô phỏng vẫn KHÔNG tạo attempt (như D-227), nhưng khác preview lỏng ở hai
+// điểm: khoá module có hiệu lực, và ngân sách nghe audio ĐƯỢC cấp để giáo viên
+// cảm nhận được giới hạn (số lượt đã dùng thì client tự đếm trong phiên).
+describe("POST /api/lessons/[id]/quiz/start — simulate (D-349)", () => {
+  const SIM = "?preview=1&simulate=1";
+
+  const audioQuiz = {
+    ...examQuiz,
+    questions: [
+      {
+        id: "que1",
+        type: "SINGLE_CHOICE",
+        prompt: "What did you hear?",
+        points: 1,
+        atSeconds: null,
+        data: { audioMaxPlays: 2 },
+        mediaUrl: "https://cdn.example/listening.mp3",
+        mediaKind: "AUDIO",
+        options: [{ id: "o1", text: "A" }],
+      },
+    ],
+  };
+
+  function armOwner(quiz: unknown = examQuiz, over: Record<string, unknown> = {}) {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...gate, isOwnerOrAdmin: true, ...over } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(quiz);
+  }
+
+  it("không tạo QuizAttempt nào cho chủ khóa đang mô phỏng", async () => {
+    armOwner();
+
+    const res = await POST(makeReq({}, SIM), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attemptId).toBeNull();
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("truyền cờ simulate xuống getLessonGate", async () => {
+    armOwner();
+    await POST(makeReq({}, SIM), params);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", expect.anything(), { simulate: true });
+  });
+
+  it("từ chối bắt đầu khi module đang khoá lúc mô phỏng", async () => {
+    armOwner(examQuiz, { lock: { locked: true, reasons: ["password"] } });
+
+    const res = await POST(makeReq({}, SIM), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("CẤP ngân sách audio khi mô phỏng, với audioPlaysUsed = 0 và không truy vấn QuizAudioPlay", async () => {
+    armOwner(audioQuiz);
+
+    const res = await POST(makeReq({}, SIM), params);
+    const body = await res.json();
+
+    expect(body.data.questions[0].audioMaxPlays).toBe(2);
+    expect(body.data.questions[0].audioPlaysUsed).toBe(0);
+    expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+  });
+
+  it("preview LỎNG vẫn KHÔNG có ngân sách audio (D-250 không hồi quy)", async () => {
+    armOwner(audioQuiz);
+
+    const res = await POST(makeReq({}, "?preview=1"), params);
+    const body = await res.json();
+
+    expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+  });
+
+  it("học sinh không đổi hành vi khi thêm cờ: vẫn tạo attempt thật", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
+
+    const res = await POST(makeReq({}, SIM), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attemptId).toBe("a1");
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalled();
+  });
+});

@@ -99,6 +99,38 @@ describe("GET /api/lessons/[id]/content", () => {
     expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
   });
 
+  // ── Mô phỏng học sinh chặt (D-349) ─────────────────────────────────────────
+  it("truyền cờ simulate xuống getLessonGate", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-owner", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    await GET(makeReq(undefined, "?simulate=1"), params);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", expect.anything(), { simulate: true });
+  });
+
+  it("giữ lại thân bài của module ĐANG KHOÁ với chủ khóa đang mô phỏng", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-owner", role: "teacher" } } as never);
+    // Khi mô phỏng, chính getLessonGate trả về locked cho chủ khóa (Task 1).
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({ isOwnerOrAdmin: true, lock: { locked: true, reasons: ["password"] } }),
+    );
+
+    const res = await GET(makeReq(undefined, "?simulate=1"), params);
+    expect(res.status).toBe(403);
+    expect(mockedRead).not.toHaveBeenCalled();
+  });
+
+  it("KHÔNG mô phỏng: chủ khóa vẫn đọc được (getLessonGate trả unlocked)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-owner", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", expect.anything(), { simulate: false });
+  });
+
   it("returns 403 when the module is locked", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
