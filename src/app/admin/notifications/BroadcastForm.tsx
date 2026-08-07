@@ -185,7 +185,7 @@ export default function BroadcastForm() {
           <ModernButton
             buttonVariant="primary"
             onClick={submit}
-            disabled={submitting}
+            loading={submitting}
             startIcon={<SendIcon size={16} />}
           >
             {t("admin.notifications.send")}

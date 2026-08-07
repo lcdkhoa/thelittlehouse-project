@@ -79,6 +79,27 @@ describe("CoTeachersManager owner view", () => {
     });
   });
 
+  it("shows a spinner on the invite button while the invite request is in flight", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // initial load
+    let resolveInvite!: (v: unknown) => void;
+    apiClientMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveInvite = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    await user.type(screen.getByLabelText("Teacher's email"), "new@example.com");
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveInvite(undefined);
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // load() after invite
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("disables invite when co_teachers_per_course limit is 0", async () => {
     limitVal.value = 0;
     renderPanel();
@@ -142,8 +163,18 @@ describe("CoTeachersManager — error mappings & status tones", () => {
   it("colours PENDING (warning) and DECLINED (neutral) status chips", async () => {
     apiClientMock.mockReset();
     apiClientMock.mockResolvedValue([
-      { ...COTEACHER, userId: "p1", status: "PENDING", user: { ...COTEACHER.user, email: "p@x.com" } },
-      { ...COTEACHER, userId: "d1", status: "DECLINED", user: { ...COTEACHER.user, email: "d@x.com" } },
+      {
+        ...COTEACHER,
+        userId: "p1",
+        status: "PENDING",
+        user: { ...COTEACHER.user, email: "p@x.com" },
+      },
+      {
+        ...COTEACHER,
+        userId: "d1",
+        status: "DECLINED",
+        user: { ...COTEACHER.user, email: "d@x.com" },
+      },
     ]);
     renderPanel();
     await screen.findByText("p@x.com");
@@ -181,7 +212,11 @@ describe("CoTeachersManager — error mappings & status tones", () => {
   it("falls back to the email initial/name when a co-teacher has no display name", async () => {
     apiClientMock.mockReset();
     apiClientMock.mockResolvedValue([
-      { ...COTEACHER, userId: "n1", user: { email: "noname@example.com", name: null, image: null } },
+      {
+        ...COTEACHER,
+        userId: "n1",
+        user: { email: "noname@example.com", name: null, image: null },
+      },
     ]);
     renderPanel();
     // The name column falls back to the email (rendered twice: once as the
@@ -220,10 +255,7 @@ describe("CoTeachersManager — error mappings & status tones", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(apiClientMock).not.toHaveBeenCalledWith(
-      "/api/courses/c1/teachers/u2",
-      "DELETE",
-    );
+    expect(apiClientMock).not.toHaveBeenCalledWith("/api/courses/c1/teachers/u2", "DELETE");
   });
 
   it("closes the remove-confirm dialog on backdrop click when not removing", async () => {
@@ -256,6 +288,8 @@ describe("CoTeachersManager — error mappings & status tones", () => {
     const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
     fireEvent.click(backdrop);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
 
     resolveDelete(undefined);
     apiClientMock.mockResolvedValueOnce([]); // subsequent load() after removal

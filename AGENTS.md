@@ -20,7 +20,7 @@ This file provides guidance to Codex and other coding agents when working with c
 > - **Commercials = neither.** Tiers (free/premium/ultra), **seats**, per-course caps — SaaS
 >   constructs Moodle has no concept of. See the `entitlements` skill.
 >
-> **When the two models disagree, Moodle wins.** Worked example — *capacity*: the Coursera answer is
+> **When the two models disagree, Moodle wins.** Worked example — _capacity_: the Coursera answer is
 > cumulative sign-ups, the Moodle answer is a concurrent roster. **D-288 deleted the 30-day enrolment
 > window; seats are now members of ACTIVE `MANAGED` classes.** The class spec called the old cap
 > _"mảnh Coursera cuối cùng còn sót lại"_.
@@ -240,6 +240,11 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
+- **Trả lời luôn bằng tiếng Anh, bất kể ngôn ngữ của tin nhắn user (sửa 2026-08-07, đảo quy tắc
+  cũ).** Phần văn bản trả lời cho user (không phải code/comment/commit message) LUÔN bằng tiếng
+  Anh — dù user gõ tiếng Việt, tiếng Anh, hay ngôn ngữ khác. Đừng suy ra ngôn ngữ trả lời từ ngôn
+  ngữ input. Code, tên biến, và các đoạn trích dẫn kỹ thuật (`file:line`, tên hàm) giữ nguyên như
+  trong repo.
 
 ## Session close-out (bắt buộc mỗi phiên — MỌI agent, không riêng Claude Code)
 

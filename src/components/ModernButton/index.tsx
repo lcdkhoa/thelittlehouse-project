@@ -25,6 +25,17 @@ export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"
  * (with `withArrow`) an arrow icon slides +3px — both suppressed under
  * prefers-reduced-motion. No heavy shadows. Supersedes the legacy ActionButton.
  */
+/**
+ * Disabled styling for the solid variants, scoped so it cannot beat MUI's
+ * `&.MuiButton-loading { color: transparent }` (`Button.js:277-288`) — same
+ * specificity (0,2,0), and `sx` is serialised after the root variants, so an
+ * unscoped `&.Mui-disabled` wins and leaves the label readable UNDER the spinner
+ * (D-347/D1). `MuiButton-loadingPositionCenter` is only present while loading
+ * (`Button.js:42`), so `loadingPosition="start"|"end"` — where MUI deliberately
+ * keeps the label visible next to the spinner — still gets the disabled colour.
+ */
+const DISABLED_NOT_LOADING = "&.Mui-disabled:not(.MuiButton-loadingPositionCenter)";
+
 const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
   primary: (theme) => {
     const p = (theme.vars || theme).palette;
@@ -32,7 +43,7 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
       color: p.primary.contrastText,
       backgroundColor: p.primary.main,
       "&:hover": { backgroundColor: p.primary.dark },
-      "&.Mui-disabled": { opacity: 0.5, color: p.primary.contrastText },
+      [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.primary.contrastText },
     };
   },
   secondary: (theme) => {
@@ -58,7 +69,7 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
       color: p.secondary.contrastText,
       backgroundColor: p.secondary.main,
       "&:hover": { backgroundColor: p.secondary.dark },
-      "&.Mui-disabled": { opacity: 0.5, color: p.secondary.contrastText },
+      [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.secondary.contrastText },
     };
   },
   straw: (theme) => {
@@ -67,7 +78,7 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
       color: p.warning.contrastText,
       backgroundColor: p.warning.main,
       "&:hover": { backgroundColor: p.warning.dark },
-      "&.Mui-disabled": { opacity: 0.5, color: p.warning.contrastText },
+      [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.warning.contrastText },
     };
   },
 };

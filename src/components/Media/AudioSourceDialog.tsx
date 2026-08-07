@@ -100,7 +100,9 @@ export default function AudioSourceDialog({
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
-        <Button component="label" variant="outlined" disabled={uploading}>
+        {/* Spinner beside the verb (D-347/D5): an upload is the slowest thing in
+            this dialog and the label swap alone was easy to miss. */}
+        <Button component="label" variant="outlined" loading={uploading} loadingPosition="start">
           {uploading ? t("editor.audio.uploading") : t("editor.audio.uploadButton")}
           <input
             type="file"

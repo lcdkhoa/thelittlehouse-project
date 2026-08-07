@@ -174,6 +174,70 @@ describe("CourseFileHub", () => {
     await waitFor(() => expect(bulk).toHaveBeenCalled());
   });
 
+  it("hiện spinner trên nút xác nhận xoá trong lúc request đang chạy", async () => {
+    let resolveBulk!: (v: unknown) => void;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
+      if (key === "GET /api/courses/c1/attachments")
+        return { ok: true, status: 200, json: async () => listOk()() } as never;
+      if (key === "POST /api/attachments/bulk") {
+        return new Promise((resolve) => {
+          resolveBulk = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ success: true, data: { affected: 1 } }),
+            });
+        }) as never;
+      }
+      throw new Error(`unmocked: ${key}`);
+    }) as never;
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá 1 tệp" }));
+
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    resolveBulk(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  // D-347/D5: một lệnh DI CHUYỂN hàng loạt bắn đi từ item trong menu, nên nút
+  // "Đổi phạm vi" phía sau là chỗ DUY NHẤT hiện được tiến trình — trước đây nó chỉ bị
+  // mờ đi. Cờ busy được khoá theo hành động để nó không quay khi đang XOÁ.
+  it("hiện spinner trên nút Đổi phạm vi trong lúc di chuyển hàng loạt", async () => {
+    let resolveBulk!: (v: unknown) => void;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
+      if (key === "GET /api/courses/c1/attachments")
+        return { ok: true, status: 200, json: async () => listOk()() } as never;
+      if (key === "POST /api/attachments/bulk") {
+        return new Promise((resolve) => {
+          resolveBulk = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ success: true, data: { affected: 1 } }),
+            });
+        }) as never;
+      }
+      throw new Error(`unmocked: ${key}`);
+    }) as never;
+    render(<CourseFileHub courseId="c1" modules={MODULES} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Tất cả/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Đề cương/ }));
+
+    const moveBtn = screen.getByRole("button", { name: "Đổi phạm vi" });
+    await userEvent.click(moveBtn);
+    // Chọn "Cả khoá học" trong menu — đây mới là cú bắn request.
+    const menuItems = await screen.findAllByRole("button", { name: /Cả khoá học/ });
+    await userEvent.click(menuItems[menuItems.length - 1]);
+
+    await waitFor(() => expect(moveBtn.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    resolveBulk(undefined);
+  });
+
   it("hộp xoá liệt kê ĐÚNG tên tệp đã chọn, kể cả tệp đang bị tìm kiếm ẩn đi (M6)", async () => {
     mockFetch({ "GET /api/courses/c1/attachments": listOk() });
     render(<CourseFileHub courseId="c1" modules={MODULES} />);

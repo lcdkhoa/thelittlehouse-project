@@ -155,7 +155,13 @@ export default function LessonActions({
   // A guest can't enroll (no account) — never show the enroll button for them.
   const enrollBtn =
     !enrolled && !preview && !isGuest ? (
-      <ModernButton buttonVariant="secondary" onClick={enroll} disabled={pending !== null}>
+      <ModernButton
+        buttonVariant="secondary"
+        onClick={enroll}
+        disabled={pending !== null}
+        loading={pending === "enroll"}
+        loadingPosition="start"
+      >
         {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
       </ModernButton>
     ) : null;
@@ -187,6 +193,11 @@ export default function LessonActions({
   return (
     <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
       {enrollBtn}
+      {/* NO spinner here on purpose (D-347/D5): mark-complete is OPTIMISTIC —
+          `setOptimisticDoneId` flips the button to "Completed" (with the confetti
+          burst) in the same batch as `setPending`, so the learner already has
+          instant feedback and the `pending === "complete"` label branch below is
+          unreachable. Same reasoning that excluded MyNotesList. */}
       <Button
         onClick={markComplete}
         disabled={pending !== null}

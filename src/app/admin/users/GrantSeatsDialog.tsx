@@ -123,7 +123,7 @@ export default function GrantSeatsDialog({
           <ModernButton buttonVariant="ghost" disabled={pending} onClick={onClose}>
             {t("common.cancel")}
           </ModernButton>
-          <ModernButton disabled={pending} onClick={submit}>
+          <ModernButton loading={pending} onClick={submit}>
             {t("admin.seats.save")}
           </ModernButton>
         </>

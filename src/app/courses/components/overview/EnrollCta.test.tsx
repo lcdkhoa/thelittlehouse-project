@@ -127,4 +127,27 @@ describe("EnrollCta enroll flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
     expect(await screen.findByText(/could not enroll/i)).toBeInTheDocument();
   });
+  // D-347/D5: the primary learner CTA of the whole overview page. It swapped to
+  // "Enrolling…" with no spinner. Owner's call: keep the verb, spinner beside it.
+  it("spins beside the Enrolling… label while the request is in flight", async () => {
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ ok: true, status: 200 });
+          }),
+      ),
+    );
+    render();
+    fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
+
+    const btn = await screen.findByRole("button", { name: /Enrolling/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+  });
 });

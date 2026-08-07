@@ -359,7 +359,11 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitCreate}>
+            {/* Verb + spinner, not spinner alone (owner, 2026-08-07 / D-347/D6):
+                keeps the five teach.class.* progress strings in use rather than
+                deleting them, and says WHAT is happening, not just that
+                something is. */}
+            <ModernButton loading={pending} loadingPosition="start" onClick={submitCreate}>
               {pending ? t("teach.class.creating") : t("teach.class.create")}
             </ModernButton>
           </>
@@ -378,7 +382,7 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitEdit}>
+            <ModernButton loading={pending} loadingPosition="start" onClick={submitEdit}>
               {pending ? t("teach.class.saving") : t("teach.class.save")}
             </ModernButton>
           </>
@@ -397,7 +401,7 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitEnd}>
+            <ModernButton loading={pending} loadingPosition="start" onClick={submitEnd}>
               {pending
                 ? t("teach.class.ending")
                 : active && active.seatCount > 0
@@ -453,7 +457,12 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} buttonVariant="secondary" onClick={submitDelete}>
+            <ModernButton
+              loading={pending}
+              loadingPosition="start"
+              buttonVariant="secondary"
+              onClick={submitDelete}
+            >
               {pending ? t("teach.class.deleting") : t("teach.class.deleteConfirm")}
             </ModernButton>
           </>

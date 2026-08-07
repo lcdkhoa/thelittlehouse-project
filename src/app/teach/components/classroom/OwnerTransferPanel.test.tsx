@@ -66,17 +66,23 @@ vi.mock("@/components/ModernAlert", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div role="alert">{children}</div>,
 }));
 
+// The stub must reflect `loading`, or a spinner assertion can never fail here
+// (D-347/D5). Real spinner rendering is covered by ModernButton's own suite;
+// what matters in THIS file is that only the clicked action gets the flag.
 vi.mock("@/components/ModernButton", () => ({
   default: ({
     children,
     onClick,
     disabled,
+    loading,
   }: {
     children: React.ReactNode;
     onClick?: () => void;
     disabled?: boolean;
+    loading?: boolean;
   }) => (
-    <button type="button" onClick={onClick} disabled={disabled}>
+    <button type="button" onClick={onClick} disabled={disabled || loading}>
+      {loading ? <span data-testid="btn-spinner" /> : null}
       {children}
     </button>
   ),
@@ -160,6 +166,34 @@ describe("OwnerTransferPanel invite form", () => {
       email: "t2@x.com",
       keepAsCoTeacher: true,
     });
+  });
+
+  // D-347/D5: Check and Send share this panel (and Cancel-invitation the pending
+  // branch), so the flag is keyed — only the clicked action spins.
+  it("spins Check only, leaving Send clean, while the preview runs", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    apiClientMock.mockResolvedValueOnce({
+      pending: null,
+      cooldown: { blocked: false, availableAt: null },
+    });
+    renderPanel();
+    await waitFor(() => expect(apiClientMock).toHaveBeenCalled());
+    await user.type(screen.getByLabelText("Recipient teacher's email"), "t2@x.com");
+
+    apiClientMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ blockers: [], warnings: [], effects: [] });
+        }),
+    );
+    const check = screen.getByRole("button", { name: "Check" });
+    const send = screen.getByRole("button", { name: "Send transfer invitation" });
+    await user.click(check);
+
+    await waitFor(() => expect(check.querySelector('[data-testid="btn-spinner"]')).not.toBeNull());
+    expect(send.querySelector('[data-testid="btn-spinner"]')).toBeNull();
+    release();
   });
 
   it("previews with keepAsCoTeacher false when Leave is selected", async () => {

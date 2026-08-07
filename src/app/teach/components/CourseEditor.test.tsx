@@ -250,6 +250,60 @@ describe("CourseEditor meta save flow", () => {
     expect(body.title).toBe("Đại số 11");
   });
 
+  // D-347/D5: Publish and Save details only greyed out. One `busy` drives every
+  // write in this editor, which is safe HERE because each of these buttons sits
+  // in its own drawer/dialog — no two are on screen together. (The co-teacher
+  // panel, where two ARE, keys its own flag; covered separately.)
+  it("spins Publish while the visibility PATCH is in flight", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ ok: true, json: async () => ({ success: true, data: [] }) });
+          }),
+      ),
+    );
+    renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));
+    const publish = screen.getByRole("button", { name: /Publish/ });
+    await user.click(publish);
+
+    await waitFor(() => expect(publish.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    release();
+  });
+
+  it("spins Save details while the PATCH is in flight, but not Close", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    let hold = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (hold && (init?.method ?? "GET") !== "GET")
+          return new Promise((resolve) => {
+            release = () => resolve({ ok: true, json: async () => ({ success: true, data: [] }) });
+          });
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+    renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const titleInput = screen.getByDisplayValue("Đại số 10");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Đại số 11");
+    hold = true;
+    const save = screen.getByRole("button", { name: "Save details" });
+    await user.click(save);
+
+    await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Close" }).querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+    release();
+  });
+
   it("marks Save dirty when picking a different visibility option", async () => {
     const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));

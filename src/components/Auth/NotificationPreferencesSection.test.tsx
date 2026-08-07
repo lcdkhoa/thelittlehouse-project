@@ -160,6 +160,29 @@ describe("NotificationPreferencesSection", () => {
     await waitFor(() => expect(sw).not.toBeChecked());
   });
 
+  it("shows a spinner next to the switch while the PATCH is in flight", async () => {
+    let resolvePatch!: (v: unknown) => void;
+    global.fetch = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        return new Promise((resolve) => {
+          resolvePatch = () =>
+            resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: { marketingOptIn: false } }),
+      });
+    }) as unknown as typeof fetch;
+    const { container } = renderT();
+    const sw = await screen.findByRole("switch");
+    fireEvent.click(sw);
+
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    resolvePatch(undefined);
+    await waitFor(() => expect(container.querySelector(".MuiCircularProgress-root")).toBeNull());
+  });
+
   it("reverts the toggle when the PATCH throws", async () => {
     global.fetch = vi.fn((_url: string, init?: RequestInit) => {
       if (init?.method === "PATCH") return Promise.reject(new Error("boom"));

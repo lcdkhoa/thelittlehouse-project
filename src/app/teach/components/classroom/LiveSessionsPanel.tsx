@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -215,7 +223,8 @@ export default function LiveSessionsPanel({
             buttonVariant="primary"
             startIcon={canCreate ? <VideoIcon size={18} /> : <LockIcon size={18} />}
             onClick={save}
-            disabled={busy || !title.trim() || !url.trim() || !startsAt || !canCreate}
+            disabled={!title.trim() || !url.trim() || !startsAt || !canCreate}
+            loading={busy}
             sx={{ alignSelf: "flex-start" }}
           >
             {editingId
@@ -325,7 +334,13 @@ export default function LiveSessionsPanel({
             <Button onClick={() => setConfirmTarget(null)} disabled={removing} color="inherit">
               {t("common.cancel")}
             </Button>
-            <Button onClick={remove} disabled={removing} variant="contained" color="error">
+            <Button
+              onClick={remove}
+              disabled={removing}
+              variant="contained"
+              color="error"
+              startIcon={removing ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
               {t("teach.classroom.liveSessions.remove")}
             </Button>
           </>

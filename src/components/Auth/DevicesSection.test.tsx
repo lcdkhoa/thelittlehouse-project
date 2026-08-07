@@ -210,6 +210,29 @@ describe("DevicesSection — revoke flow", () => {
     expect(listSessions).toHaveBeenCalledTimes(2);
   });
 
+  it("disables the clicked device's Sign out button and shows a spinner while revoking", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ token: "tok-other" }), session({ id: "s-other-2", token: "tok-other-2" })],
+      error: null,
+    });
+    let resolveRevoke!: () => void;
+    revokeSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRevoke = () => resolve({});
+      }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<DevicesSection />);
+    const buttons = await screen.findAllByRole("button", { name: /sign out/i });
+    await u.click(buttons[0]);
+
+    expect(buttons[0]).toBeDisabled();
+    expect(buttons[1]).not.toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveRevoke();
+    await waitFor(() => expect(buttons[0]).not.toBeDisabled());
+  });
+
   it("shows an error and re-enables the button when revoke fails", async () => {
     listSessions.mockResolvedValue({ data: [session({ token: "tok-other" })], error: null });
     revokeSession.mockRejectedValue(new Error("Revoke boom"));

@@ -87,6 +87,47 @@ describe("PendingInvitesList", () => {
     });
   });
 
+  // D-347/D5: Revoke only greyed out. The flag is already per-row (busyId), so
+  // one row's spinner must never appear on another's.
+  it("spins only the row being revoked", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [
+            { id: "inv1", email: "a@x.com", status: "PENDING", createdAt: "2026-01-01" },
+            { id: "inv2", email: "b@x.com", status: "PENDING", createdAt: "2026-01-01" },
+          ],
+        }),
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderWithProviders(
+      <SnackbarProvider>
+        <PendingInvitesList classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    await screen.findByText("a@x.com");
+    const [first, second] = screen.getAllByRole("button", { name: /Revoke/i });
+    await user.click(first);
+
+    await waitFor(() => expect(first.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(second.querySelector(".MuiCircularProgress-root")).toBeNull();
+    expect(second).not.toBeDisabled(); // a different invite is still revocable
+    release();
+  });
+
   /**
    * Revoking used one toast for every outcome, so "this invite was already
    * accepted" — the reason the teacher most needs — never reached them.

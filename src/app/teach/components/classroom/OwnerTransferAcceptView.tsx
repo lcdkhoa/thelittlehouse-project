@@ -60,7 +60,10 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
   const [detail, setDetail] = useState<TransferDetail | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Keyed by action (D-347/D5): Accept and Decline sit side by side, so one
+  // boolean would spin both and lie about which one is running.
+  const [busyAction, setBusyAction] = useState<"accept" | "decline" | null>(null);
+  const busy = busyAction !== null;
 
   const load = useCallback(async () => {
     try {
@@ -75,7 +78,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
   }, [load]);
 
   const respond = async (action: "accept" | "decline") => {
-    setBusy(true);
+    setBusyAction(action);
     try {
       const res = await apiClient<{ status: string; courseId?: string }>(
         `/api/owner-transfers/${transferId}/respond`,
@@ -98,7 +101,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
       // The invite may have died under us (expired, cancelled, owner changed):
       // reload so the screen stops offering an action that cannot succeed.
       await load();
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -274,6 +277,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
           buttonVariant="secondary"
           onClick={() => respond("decline")}
           disabled={busy}
+          loading={busyAction === "decline"}
           sx={{ flex: 1, maxWidth: 180 }}
         >
           {t("teach.classroom.ownerTransfer.accept.declineCta")}
@@ -282,6 +286,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
           buttonVariant="primary"
           onClick={() => respond("accept")}
           disabled={busy || blocked || !acknowledged}
+          loading={busyAction === "accept"}
         >
           {t("teach.classroom.ownerTransfer.accept.acceptCta")}
         </ModernButton>

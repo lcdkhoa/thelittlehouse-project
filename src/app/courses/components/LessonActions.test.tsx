@@ -88,6 +88,41 @@ describe("LessonActions — enroll flow", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
+  // D-347/D5: both buttons text-swapped ("Enrolling…" / "Saving…") with no
+  // spinner. `pending` is already keyed, so each spins only for its own action.
+  // (They never render together for an unenrolled learner — the enroll-only
+  // branch returns early — so this is two separate states, not one screen.)
+  it("spins beside the Enrolling… label", async () => {
+    const u = userEvent.setup();
+    let release!: () => void;
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(Response.json({ success: true, data: {} }));
+        }),
+    );
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} />);
+    await u.click(screen.getByRole("button", { name: /^enroll in course$/i }));
+
+    const btn = await screen.findByRole("button", { name: /enrolling/i });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    release();
+  });
+
+  // Mark-complete deliberately has NO spinner: it is optimistic, so the button
+  // flips straight to "Completed" and the "Saving…" branch never renders.
+  it("flips mark-complete to Completed immediately, with no spinner", async () => {
+    const u = userEvent.setup();
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+    renderWithProviders(<LessonActions {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    const btn = await screen.findByRole("button", { name: /completed/i });
+    expect(btn.querySelector(".MuiCircularProgress-root")).toBeNull();
+    expect(screen.queryByRole("button", { name: /saving/i })).toBeNull();
+  });
+
   /**
    * D-323 — `enroll` awaited the fetch and called `router.refresh()` without
    * ever looking at `res.ok`. A teacher account (403 TEACHERS_CANNOT_ENROLL) or

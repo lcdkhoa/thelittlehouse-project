@@ -83,7 +83,11 @@ export default function CourseFileHub({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [moveAnchor, setMoveAnchor] = useState<HTMLElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Keyed by action (D-347/D5): a bulk MOVE fires from a menu item, so the only
+  // control that can show its progress is the "Move" trigger behind the menu —
+  // and it must not also spin while a bulk DELETE runs from the other dialog.
+  const [busyAction, setBusyAction] = useState<"delete" | "move" | null>(null);
+  const busy = busyAction !== null;
   const [open, setOpen] = useState<Set<string>>(() => new Set(modules[0] ? [modules[0].id] : []));
 
   const lessonTitle = useMemo(() => {
@@ -140,7 +144,7 @@ export default function CourseFileHub({
   const selectedTotal = selectedFiles.reduce((n, f) => n + f.sizeBytes, 0);
 
   const runBulk = async (action: "delete" | "move", lessonId?: string | null) => {
-    setBusy(true);
+    setBusyAction(action);
     try {
       const res = await fetch(`/api/attachments/bulk`, {
         method: "POST",
@@ -169,7 +173,7 @@ export default function CourseFileHub({
     } catch {
       snackbar.error(t("teach.attachments.bulkFailed"));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -239,6 +243,7 @@ export default function CourseFileHub({
             size="small"
             buttonVariant="ghost"
             disabled={busy}
+            loading={busyAction === "move"}
             sx={{ color: "inherit" }}
             onClick={(e) => setMoveAnchor(e.currentTarget)}
           >
@@ -558,12 +563,16 @@ export default function CourseFileHub({
         icon={<TrashIcon size={20} />}
         footer={
           <>
-            <ModernButton buttonVariant="ghost" onClick={() => setConfirmDelete(false)}>
+            <ModernButton
+              buttonVariant="ghost"
+              disabled={busy}
+              onClick={() => setConfirmDelete(false)}
+            >
               {t("teach.attachments.deleteNo")}
             </ModernButton>
             <ModernButton
               buttonVariant="primary"
-              disabled={busy}
+              loading={busy}
               sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
               onClick={() => void runBulk("delete")}
             >

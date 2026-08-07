@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, screen, userEvent } from "../../../../../../test/render";
+import { renderWithProviders, screen, userEvent, waitFor } from "../../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import OpenLearnersPanel from "./OpenLearnersPanel";
 
@@ -88,5 +88,35 @@ describe("OpenLearnersPanel", () => {
     await user.click(screen.getByRole("button", { name: /Admit to class/i }));
     expect(await screen.findByText(/15\/15/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Upgrade/i })).toBeInTheDocument();
+  });
+  // D-347/D5: admitting learners hits the network (seat checks, membership writes)
+  // and the button only greyed out — no spinner. The count in the label stays put,
+  // so a teacher on a slow link sees nothing change.
+  it("spins the admit button while the request is in flight", async () => {
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () =>
+              resolve({
+                ok: true,
+                status: 200,
+                json: async () => ({ success: true, data: { admitted: ["u1"], skipped: [] } }),
+              });
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getAllByRole("checkbox")[1]!);
+    const btn = screen.getByRole("button", { name: /Admit to class \(1\)/i });
+    await user.click(btn);
+
+    await waitFor(() => expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(btn).toBeDisabled();
+    release();
+    await waitFor(() => expect(btn.querySelector(".MuiCircularProgress-root")).toBeNull());
   });
 });

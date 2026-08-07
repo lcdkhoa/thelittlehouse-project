@@ -166,6 +166,30 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true });
   });
 
+  it("shows a spinner next to the toggle while a boolean cell save is in flight", async () => {
+    let resolveSave!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSave = () => resolve({ ok: true, json: async () => ({ success: true }) });
+          }),
+      ),
+    );
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+    ];
+    renderPanel({ features, enabledCells: [] });
+    const toggle = screen.getAllByRole("switch")[0];
+    await u.click(toggle);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveSave(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("rolls back a boolean toggle and shows a system error for an invalid error body", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,
@@ -206,6 +230,29 @@ describe("PlansManager", () => {
     const body = JSON.parse(call![1].body);
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true, value: "5" });
   });
+
+  it("shows a spinner on the delete-confirm button while the DELETE is in flight", async () => {
+    const u = userEvent.setup();
+    let resolveDelete!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveDelete = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+          }),
+      ),
+    );
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await within(dialog).findByRole("progressbar")).toBeInTheDocument();
+    resolveDelete(undefined);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  }, 15000);
 
   it("cancels the delete-confirm dialog without deleting anything", async () => {
     const u = userEvent.setup();

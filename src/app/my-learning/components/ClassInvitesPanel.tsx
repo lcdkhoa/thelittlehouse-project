@@ -36,7 +36,10 @@ export default function ClassInvitesPanel() {
   const snackbar = useSnackbar();
   const router = useRouter();
   const [invites, setInvites] = useState<InviteRow[] | null>(null);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    action: "accept" | "decline";
+  } | null>(null);
   const [fullById, setFullById] = useState<Record<string, boolean>>({});
   const [errorRowId, setErrorRowId] = useState<string | null>(null);
   const { formError, formErrorProps, applyError, reset } = useFormErrors({
@@ -70,14 +73,14 @@ export default function ClassInvitesPanel() {
   if (invites === null || invites.length === 0) return null;
 
   /** Point the single shared message at this row, then clear the old one. */
-  const beginAction = (invite: InviteRow) => {
-    setPendingId(invite.id);
+  const beginAction = (invite: InviteRow, action: "accept" | "decline") => {
+    setPendingAction({ id: invite.id, action });
     setErrorRowId(invite.id);
     reset();
   };
 
   const accept = async (invite: InviteRow) => {
-    beginAction(invite);
+    beginAction(invite, "accept");
     setFullById((prev) => ({ ...prev, [invite.id]: false }));
     try {
       const res = await fetch(`/api/class-invites/${invite.id}/accept`, { method: "POST" });
@@ -93,12 +96,12 @@ export default function ClassInvitesPanel() {
     } catch {
       snackbar.error(t("errors.network"));
     } finally {
-      setPendingId(null);
+      setPendingAction(null);
     }
   };
 
   const decline = async (invite: InviteRow) => {
-    beginAction(invite);
+    beginAction(invite, "decline");
     try {
       const res = await fetch(`/api/class-invites/${invite.id}/decline`, { method: "POST" });
       const json = await res.json().catch(() => null);
@@ -111,7 +114,7 @@ export default function ClassInvitesPanel() {
     } catch {
       snackbar.error(t("errors.network"));
     } finally {
-      setPendingId(null);
+      setPendingAction(null);
     }
   };
 
@@ -141,7 +144,10 @@ export default function ClassInvitesPanel() {
                   <Stack direction="row" spacing={1}>
                     <ModernButton
                       size="small"
-                      disabled={pendingId === invite.id}
+                      disabled={
+                        pendingAction?.id === invite.id && pendingAction.action === "decline"
+                      }
+                      loading={pendingAction?.id === invite.id && pendingAction.action === "accept"}
                       onClick={() => accept(invite)}
                     >
                       {t("courses.classInvite.accept")}
@@ -149,7 +155,12 @@ export default function ClassInvitesPanel() {
                     <ModernButton
                       size="small"
                       buttonVariant="ghost"
-                      disabled={pendingId === invite.id}
+                      disabled={
+                        pendingAction?.id === invite.id && pendingAction.action === "accept"
+                      }
+                      loading={
+                        pendingAction?.id === invite.id && pendingAction.action === "decline"
+                      }
                       onClick={() => decline(invite)}
                     >
                       {t("courses.classInvite.decline")}

@@ -1234,6 +1234,9 @@ export default function VideoLessonPlayer({
         showClose={false}
         footer={
           <>
+            {/* Rewatch gets NO spinner on purpose (D-347/D5): rewatchCheckpoint is
+                entirely synchronous — it seeks the player back and closes the
+                dialog. `disabled` only stops a rewind mid-grade. */}
             {canRewatch ? (
               <ModernButton
                 buttonVariant="secondary"
@@ -1245,7 +1248,8 @@ export default function VideoLessonPlayer({
             ) : null}
             <ModernButton
               buttonVariant="primary"
-              disabled={!activeQ || submitting || unansweredKey(activeQ, answers) !== null}
+              disabled={!activeQ || unansweredKey(activeQ, answers) !== null}
+              loading={submitting}
               onClick={confirmAnswer}
             >
               {t(gradedCheckpoint ? "courses.video.answer" : "courses.video.continue")}

@@ -58,6 +58,10 @@ const Composer = memo(function Composer({
   const [value, setValue] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  // LOCAL to this composer on purpose (D-347/D5): the thread's `busy` is shared by
+  // the root composer, every open reply composer and the delete confirm, so keying
+  // the spinner off it would spin Send buttons nobody clicked.
+  const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const pickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -85,10 +89,17 @@ const Composer = memo(function Composer({
        empty (see the ModernButton disabled prop below), so this guard can
        never actually short-circuit via the UI; kept as defensive belt/braces. */
     if (!value.trim() && !imageUrl) return;
-    const ok = await onSubmit(value, imageUrl);
-    if (ok) {
-      setValue("");
-      setImageUrl(null);
+    setSubmitting(true);
+    try {
+      const ok = await onSubmit(value, imageUrl);
+      if (ok) {
+        setValue("");
+        setImageUrl(null);
+      }
+    } finally {
+      // A reply composer is unmounted by its own success (the parent clears
+      // replyTo), so this may land after unmount — a no-op in React 19.
+      setSubmitting(false);
     }
   };
 
@@ -118,6 +129,7 @@ const Composer = memo(function Composer({
         <ModernButton
           startIcon={<SendIcon size={18} />}
           disabled={busy || uploading || (!value.trim() && !imageUrl)}
+          loading={submitting}
           onClick={submit}
           sx={{ mt: 0.5, flexShrink: 0 }}
         >
@@ -391,9 +403,16 @@ export default function DiscussionThread({
       }
       setBusy(true);
       try {
-        await fetch(`/api/discussion/${id}`, { method: "DELETE" });
+        const res = await fetch(`/api/discussion/${id}`, { method: "DELETE" });
+        // Was unchecked: a 403/500 still announced "Comment deleted." and the
+        // comment simply reappeared on the next load with no explanation.
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.success === false)
+          throw new Error(json.error ?? t("courses.discussion.deleteError"));
         await load();
         snackbar.success(t("courses.discussion.deleted"));
+      } catch (e) {
+        snackbar.error(serverErrorMessage(t, e, t("courses.discussion.deleteError")));
       } finally {
         setBusy(false);
       }
@@ -496,15 +515,17 @@ export default function DiscussionThread({
             <ModernButton buttonVariant="ghost" onClick={() => setPendingDelete(null)}>
               {t("common.cancel")}
             </ModernButton>
+            {/* Stays open until the request settles (D-347/D5): closing eagerly
+                unmounted the button before its spinner could ever render. */}
             <Button
               variant="contained"
               color="error"
-              disabled={busy}
-              onClick={() => {
+              loading={busy}
+              onClick={async () => {
                 // The confirm dialog only opens when pendingDelete is set, so
                 // this button is never rendered/clickable with it null.
                 /* v8 ignore next */
-                if (pendingDelete) doRemove(pendingDelete);
+                if (pendingDelete) await doRemove(pendingDelete);
                 setPendingDelete(null);
               }}
             >

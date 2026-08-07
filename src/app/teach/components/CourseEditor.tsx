@@ -3,6 +3,7 @@
 import {
   Box,
   Button,
+  CircularProgress,
   Divider,
   IconButton,
   InputAdornment,
@@ -695,7 +696,8 @@ export default function CourseEditor({
                 buttonVariant="primary"
                 withArrow
                 startIcon={<PublishIcon size={18} />}
-                disabled={busy || !isOwner}
+                disabled={!isOwner}
+                loading={busy}
                 onClick={isOwner ? publish : undefined}
                 sx={{ flexShrink: 0 }}
               >
@@ -924,7 +926,12 @@ export default function CourseEditor({
             <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
               {t("common.close")}
             </Button>
-            <Button variant="contained" onClick={saveMeta} disabled={busy || !metaDirty}>
+            {/* Every write here flows through run(), which toggles ONE `busy`.
+                That is not the D4 lie: each of these buttons lives in its own
+                dialog/drawer, so no two spinnable buttons are ever on screen
+                together. The co-teacher panel below, where two ARE, keys its
+                own flag by action. */}
+            <Button variant="contained" onClick={saveMeta} disabled={!metaDirty} loading={busy}>
               {t("teach.course.saveInfo")}
             </Button>
           </Stack>
@@ -1405,7 +1412,8 @@ export default function CourseEditor({
             <Button
               variant="contained"
               onClick={createSeries}
-              disabled={busy || !newSeriesTitle.trim()}
+              disabled={!newSeriesTitle.trim()}
+              loading={busy}
             >
               {t("common.create")}
             </Button>
@@ -2765,7 +2773,8 @@ function ModuleDialog({
           <Button
             variant="contained"
             onClick={submit}
-            disabled={busy || !title.trim() || scheduleWindowInvalid}
+            disabled={!title.trim() || scheduleWindowInvalid}
+            loading={busy}
           >
             {t("common.save")}
           </Button>
@@ -2887,7 +2896,8 @@ function LessonDialog({
           <Button
             variant="contained"
             onClick={() => onSubmit({ title, type })}
-            disabled={busy || !title.trim()}
+            disabled={!title.trim()}
+            loading={busy}
           >
             {t("teach.lesson.addSubmit")}
           </Button>
@@ -3012,7 +3022,8 @@ function SectionDialog({
           <Button
             variant="contained"
             onClick={() => onSubmit(title)}
-            disabled={busy || !title.trim()}
+            disabled={!title.trim()}
+            loading={busy}
           >
             {t("common.save")}
           </Button>
@@ -3040,7 +3051,10 @@ function InvitesManager({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
   const [invites, setInvites] = useState<{ id: string; email: string }[] | null>(null);
   const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Keyed, not boolean (D-347/D5): Add and every invite's remove button are on
+  // screen together, so a shared flag would spin all of them at once.
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const busy = busyKey !== null;
   const [err, setErr] = useState<string | null>(null);
 
   const load = async () => {
@@ -3060,7 +3074,7 @@ function InvitesManager({ courseId }: { courseId: string }) {
   const add = async () => {
     const value = email.trim();
     if (!value) return;
-    setBusy(true);
+    setBusyKey("add");
     setErr(null);
     try {
       await api(`/api/courses/${courseId}/invites`, "POST", { email: value });
@@ -3069,12 +3083,12 @@ function InvitesManager({ courseId }: { courseId: string }) {
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setBusyKey(null);
     }
   };
 
   const remove = async (id: string) => {
-    setBusy(true);
+    setBusyKey(id);
     setErr(null);
     try {
       await api(`/api/courses/${courseId}/invites/${id}`, "DELETE");
@@ -3082,7 +3096,7 @@ function InvitesManager({ courseId }: { courseId: string }) {
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setBusyKey(null);
     }
   };
 
@@ -3106,7 +3120,13 @@ function InvitesManager({ courseId }: { courseId: string }) {
           fullWidth
           size="small"
         />
-        <Button variant="outlined" onClick={add} disabled={busy || !email.trim()} sx={{ mt: 0.25 }}>
+        <Button
+          variant="outlined"
+          onClick={add}
+          disabled={busy || !email.trim()}
+          loading={busyKey === "add"}
+          sx={{ mt: 0.25 }}
+        >
           {t("common.add")}
         </Button>
       </Stack>
@@ -3131,7 +3151,11 @@ function InvitesManager({ courseId }: { courseId: string }) {
                 {inv.email}
               </Typography>
               <IconButton size="small" color="error" disabled={busy} onClick={() => remove(inv.id)}>
-                <TrashIcon size={18} />
+                {busyKey === inv.id ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <TrashIcon size={18} />
+                )}
               </IconButton>
             </Stack>
           ))

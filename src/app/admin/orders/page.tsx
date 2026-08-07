@@ -538,7 +538,8 @@ function AdminOrdersInner() {
               <ModernButton
                 buttonVariant="primary"
                 onClick={handleConfirmAction}
-                disabled={actionLoading}
+                loading={actionLoading}
+                loadingPosition="start"
                 autoFocus
                 sx={{
                   backgroundColor: "success.main",
@@ -554,7 +555,8 @@ function AdminOrdersInner() {
                 onClick={handleConfirmAction}
                 variant="contained"
                 color="error"
-                disabled={actionLoading}
+                loading={actionLoading}
+                loadingPosition="start"
                 autoFocus
               >
                 {actionLoading

@@ -123,7 +123,8 @@ export default function AdmitByEmailField({ classId }: { classId: string | null 
           />
           <ModernButton
             size="small"
-            disabled={pending || (chips.length === 0 && !draft.trim())}
+            disabled={chips.length === 0 && !draft.trim()}
+            loading={pending}
             onClick={submit}
           >
             {t("teach.class.admitByEmailSubmit")}

@@ -78,7 +78,12 @@ export default function UserActionsPanel({
   const snackbar = useSnackbar();
   const { t, locale } = useTranslation();
 
-  const [busy, setBusy] = useState(false);
+  // WHICH action is running, not merely THAT one is (D-347/D5). Every button here
+  // blocks while any request is in flight — but only the clicked one may spin, or
+  // the spinner lies about what the server is doing. Session revoke is keyed per
+  // row (`revoke:<token>`) so one row's spinner cannot appear on its neighbours.
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const busy = busyAction !== null;
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
@@ -116,8 +121,13 @@ export default function UserActionsPanel({
     return false;
   };
 
-  const run = async (fn: () => Promise<Response>, successMsg?: string, onSuccess?: () => void) => {
-    setBusy(true);
+  const run = async (
+    action: string,
+    fn: () => Promise<Response>,
+    successMsg?: string,
+    onSuccess?: () => void,
+  ) => {
+    setBusyAction(action);
     reset();
     try {
       const result = await submit(fn);
@@ -127,7 +137,7 @@ export default function UserActionsPanel({
         router.refresh();
       }
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -142,7 +152,7 @@ export default function UserActionsPanel({
   // `run()` would reset the action hook instead.
   const saveProfile = async () => {
     if (!validateProfile()) return;
-    setBusy(true);
+    setBusyAction("profile");
     try {
       const result = await profileErrors.submit(() =>
         call(`/api/admin/users/${user.id}`, "PATCH", {
@@ -155,7 +165,7 @@ export default function UserActionsPanel({
         router.refresh();
       }
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -163,6 +173,7 @@ export default function UserActionsPanel({
   // (grantTierByAdmin) rather than the profile PATCH.
   const saveTier = () =>
     run(
+      "tier",
       () =>
         call(`/api/admin/users/${user.id}/tier`, "PATCH", {
           tier,
@@ -173,12 +184,14 @@ export default function UserActionsPanel({
 
   const setRole = (role: "teacher" | "student") =>
     run(
+      `role:${role}`,
       () => call(`/api/admin/users/${user.id}/role`, "PATCH", { role }),
       t("admin.actions.roleChanged"),
     );
 
   const ban = () =>
     run(
+      "ban",
       () =>
         call(`/api/admin/users/${user.id}/ban`, "POST", {
           reason: banReason.trim() || undefined,
@@ -191,16 +204,22 @@ export default function UserActionsPanel({
     );
 
   const unban = () =>
-    run(() => call(`/api/admin/users/${user.id}/ban`, "DELETE"), t("admin.actions.unbanned"));
+    run(
+      "unban",
+      () => call(`/api/admin/users/${user.id}/ban`, "DELETE"),
+      t("admin.actions.unbanned"),
+    );
 
   const sendReset = () =>
     run(
+      "sendReset",
       () => call(`/api/admin/users/${user.id}/reset-password`, "POST"),
       t("admin.actions.resetSent"),
     );
 
   const revoke = (sessionToken: string) =>
     run(
+      `revoke:${sessionToken}`,
       () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionToken }),
       t("admin.detail.sessionRevoked"),
     );
@@ -208,7 +227,7 @@ export default function UserActionsPanel({
   // Impersonation must set the caller's session cookie, so it runs client-side.
   // Record the audit entry first (while we're still the admin), then swap.
   const impersonate = async () => {
-    setBusy(true);
+    setBusyAction("impersonate");
     reset();
     try {
       const auditResult = await submit(() =>
@@ -241,12 +260,13 @@ export default function UserActionsPanel({
       router.push("/courses");
       router.refresh();
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const deleteUser = () =>
     run(
+      "delete",
       () => call(`/api/admin/users/${user.id}`, "DELETE"),
       undefined,
       () => {
@@ -342,7 +362,12 @@ export default function UserActionsPanel({
             {/* Never disabled on invalid input — a greyed button hides WHICH box
                 is wrong (spec §7.1). `busy` is a different thing: a request is
                 genuinely in flight. */}
-            <ModernButton buttonVariant="primary" onClick={saveProfile} disabled={busy}>
+            <ModernButton
+              buttonVariant="primary"
+              onClick={saveProfile}
+              disabled={busy}
+              loading={busyAction === "profile"}
+            >
               {t("admin.detail.saveProfile")}
             </ModernButton>
           </Box>
@@ -399,7 +424,12 @@ export default function UserActionsPanel({
           )}
         </Stack>
         <Box sx={{ mt: 2 }}>
-          <ModernButton buttonVariant="primary" onClick={saveTier} disabled={busy}>
+          <ModernButton
+            buttonVariant="primary"
+            onClick={saveTier}
+            disabled={busy}
+            loading={busyAction === "tier"}
+          >
             {t("admin.detail.saveTier")}
           </ModernButton>
         </Box>
@@ -432,6 +462,7 @@ export default function UserActionsPanel({
             buttonVariant="secondary"
             size="small"
             disabled={busy || isSelf || user.role === "teacher"}
+            loading={busyAction === "role:teacher"}
             onClick={() => setRole("teacher")}
           >
             {t("admin.actions.makeTeacher")}
@@ -440,6 +471,7 @@ export default function UserActionsPanel({
             buttonVariant="secondary"
             size="small"
             disabled={busy || isSelf || user.role === "student"}
+            loading={busyAction === "role:student"}
             onClick={() => setRole("student")}
           >
             {t("admin.actions.makeStudent")}
@@ -448,7 +480,14 @@ export default function UserActionsPanel({
         <Divider sx={{ mb: 2 }} />
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
           {user.banned ? (
-            <Button variant="outlined" size="small" color="success" disabled={busy} onClick={unban}>
+            <Button
+              variant="outlined"
+              size="small"
+              color="success"
+              disabled={busy}
+              loading={busyAction === "unban"}
+              onClick={unban}
+            >
               {t("admin.actions.unban")}
             </Button>
           ) : (
@@ -462,7 +501,13 @@ export default function UserActionsPanel({
               {t("admin.actions.ban")}
             </Button>
           )}
-          <ModernButton buttonVariant="secondary" size="small" disabled={busy} onClick={sendReset}>
+          <ModernButton
+            buttonVariant="secondary"
+            size="small"
+            disabled={busy}
+            loading={busyAction === "sendReset"}
+            onClick={sendReset}
+          >
             {t("admin.actions.sendReset")}
           </ModernButton>
           <ModernButton
@@ -506,7 +551,13 @@ export default function UserActionsPanel({
                     {s.createdAt.slice(0, 10)}
                   </Typography>
                 </Box>
-                <Button size="small" color="error" disabled={busy} onClick={() => revoke(s.token)}>
+                <Button
+                  size="small"
+                  color="error"
+                  disabled={busy}
+                  loading={busyAction === `revoke:${s.token}`}
+                  onClick={() => revoke(s.token)}
+                >
                   {t("admin.detail.revoke")}
                 </Button>
               </Stack>
@@ -560,7 +611,13 @@ export default function UserActionsPanel({
             <ModernButton buttonVariant="ghost" onClick={() => setBanDialog(false)} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="warning" onClick={ban} disabled={busy}>
+            <Button
+              variant="contained"
+              color="warning"
+              onClick={ban}
+              disabled={busy}
+              loading={busyAction === "ban"}
+            >
               {t("admin.actions.ban")}
             </Button>
           </>
@@ -594,7 +651,12 @@ export default function UserActionsPanel({
             >
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton buttonVariant="primary" onClick={impersonate} disabled={busy}>
+            <ModernButton
+              buttonVariant="primary"
+              onClick={impersonate}
+              disabled={busy}
+              loading={busyAction === "impersonate"}
+            >
               {t("admin.actions.confirm")}
             </ModernButton>
           </>
@@ -618,7 +680,13 @@ export default function UserActionsPanel({
             >
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="error" onClick={deleteUser} disabled={busy}>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={deleteUser}
+              disabled={busy}
+              loading={busyAction === "delete"}
+            >
               {t("admin.actions.deleteUser")}
             </Button>
           </>

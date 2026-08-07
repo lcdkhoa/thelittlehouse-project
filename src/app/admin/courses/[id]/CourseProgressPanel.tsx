@@ -414,10 +414,13 @@ export default function CourseProgressPanel({
             <ModernButton buttonVariant="ghost" onClick={() => setConfirm(null)} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
+            {/* The only async button on this panel — the four table buttons above
+                merely open this dialog, so they must NOT spin (D-347/D5). */}
             <Button
               variant="contained"
               color="error"
               disabled={busy}
+              loading={busy}
               onClick={() => confirm && run(confirm.payload)}
             >
               {t("admin.progress.reset")}

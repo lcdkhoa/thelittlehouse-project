@@ -67,7 +67,11 @@ export default function OwnerTransferPanel({
   const [keepAsCoTeacher, setKeep] = useState(true);
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Keyed by action (D-347/D5): the check and send buttons share this panel, and
+  // the cancel button lives in the pending branch — one boolean would spin them
+  // all at once.
+  const [busyAction, setBusyAction] = useState<"preview" | "send" | "cancel" | null>(null);
+  const busy = busyAction !== null;
   const [err, setErr] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -93,7 +97,7 @@ export default function OwnerTransferPanel({
 
   const runPreview = async () => {
     if (!email.trim()) return;
-    setBusy(true);
+    setBusyAction("preview");
     setErr(null);
     try {
       setPreview(
@@ -106,12 +110,12 @@ export default function OwnerTransferPanel({
       setPreview(null);
       setErr(messageFor(e));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const send = async () => {
-    setBusy(true);
+    setBusyAction("send");
     setErr(null);
     try {
       await apiClient(`/api/courses/${courseId}/transfer`, "POST", {
@@ -129,12 +133,12 @@ export default function OwnerTransferPanel({
       setConfirming(false);
       setErr(messageFor(e));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const cancel = async () => {
-    setBusy(true);
+    setBusyAction("cancel");
     try {
       await apiClient(`/api/courses/${courseId}/transfer`, "DELETE");
       snackbar.success(t("teach.classroom.ownerTransfer.cancelled"));
@@ -142,7 +146,7 @@ export default function OwnerTransferPanel({
     } catch {
       snackbar.error(t("teach.common.requestFailed"));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -184,7 +188,7 @@ export default function OwnerTransferPanel({
           <ModernButton
             buttonVariant="secondary"
             onClick={cancel}
-            disabled={busy}
+            loading={busyAction === "cancel"}
             sx={{ alignSelf: "flex-start" }}
           >
             {t("teach.classroom.ownerTransfer.cancel")}
@@ -246,6 +250,7 @@ export default function OwnerTransferPanel({
             buttonVariant="secondary"
             onClick={runPreview}
             disabled={busy || !email.trim()}
+            loading={busyAction === "preview"}
             sx={{ alignSelf: "flex-start" }}
           >
             {t("teach.classroom.ownerTransfer.check")}
@@ -314,7 +319,7 @@ export default function OwnerTransferPanel({
             <Button onClick={() => setConfirming(false)} disabled={busy} color="inherit">
               {t("common.cancel")}
             </Button>
-            <Button onClick={send} disabled={busy} variant="contained" color="error">
+            <Button onClick={send} loading={busy} variant="contained" color="error">
               {t("teach.classroom.ownerTransfer.send")}
             </Button>
           </>

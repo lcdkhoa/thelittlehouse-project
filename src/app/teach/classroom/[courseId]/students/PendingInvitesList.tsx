@@ -98,7 +98,7 @@ export default function PendingInvitesList({ classId }: { classId: string | null
               <ModernButton
                 size="small"
                 buttonVariant="ghost"
-                disabled={busyId === r.id}
+                loading={busyId === r.id}
                 onClick={() => revoke(r.id)}
               >
                 {t("teach.class.inviteRevoke")}

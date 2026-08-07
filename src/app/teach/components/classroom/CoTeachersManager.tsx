@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Avatar, Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -142,7 +151,8 @@ export default function CoTeachersManager({
               buttonVariant="primary"
               startIcon={canInvite ? <UserPlusIcon size={18} /> : <LockIcon size={18} />}
               onClick={invite}
-              disabled={busy || !email.trim() || !canInvite}
+              disabled={!email.trim() || !canInvite}
+              loading={busy}
               sx={{ whiteSpace: "nowrap" }}
             >
               {t("teach.classroom.coTeachers.invite")}
@@ -226,7 +236,13 @@ export default function CoTeachersManager({
             <Button onClick={() => setConfirmTarget(null)} disabled={removing} color="inherit">
               {t("common.cancel")}
             </Button>
-            <Button onClick={remove} disabled={removing} variant="contained" color="error">
+            <Button
+              onClick={remove}
+              disabled={removing}
+              variant="contained"
+              color="error"
+              startIcon={removing ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
               {t("teach.classroom.coTeachers.remove")}
             </Button>
           </>

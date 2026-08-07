@@ -191,7 +191,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
             <ModernButton
               buttonVariant="son"
               onClick={onDelete}
-              disabled={busy}
+              loading={busy}
               sx={(theme) => ({
                 backgroundColor: theme.palette.error.main,
                 color: theme.palette.error.contrastText,

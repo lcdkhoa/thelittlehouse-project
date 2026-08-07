@@ -66,6 +66,89 @@ describe("<ModernButton />", () => {
     expect(container.querySelector("button")).toBeInTheDocument();
   });
 
+  it("shows a spinner and disables the button when loading", () => {
+    const { container } = renderWithProviders(<ModernButton loading>Lưu</ModernButton>);
+    const button = container.querySelector("button");
+    expect(button).toBeDisabled();
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  it("does not render a spinner when loading is false", () => {
+    const { container } = renderWithProviders(<ModernButton>Lưu</ModernButton>);
+    expect(container.querySelector(".MuiCircularProgress-root")).toBeNull();
+  });
+
+  it("still shows the spinner when a startIcon is also passed", () => {
+    const { container } = renderWithProviders(
+      <ModernButton loading startIcon={<span data-testid="static-icon" />}>
+        Lưu
+      </ModernButton>,
+    );
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  // D1 (D-347): the disabled-state colour override on primary/son/straw used to beat MUI's
+  // `&.MuiButton-loading { color: transparent }` (same specificity, serialised later), so the
+  // label stayed READABLE underneath the spinner on 18 of 23 call sites. Assert what the user
+  // sees — the label must be transparent — not merely that a spinner element exists.
+  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+    "hides the %s variant's label under the spinner while loading",
+    (variant: ModernButtonVariant) => {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant} loading>
+          Lưu
+        </ModernButton>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      expect(window.getComputedStyle(button).color).toBe("rgba(0, 0, 0, 0)");
+    },
+  );
+
+  it.each(["primary", "son", "straw"] as const)(
+    "keeps the %s variant's label readable with loadingPosition=start (spinner sits beside it)",
+    (variant: ModernButtonVariant) => {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant} loading loadingPosition="start">
+          Tải lên
+        </ModernButton>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      expect(window.getComputedStyle(button).color).not.toBe("rgba(0, 0, 0, 0)");
+    },
+  );
+
+  it.each(["primary", "son", "straw"] as const)(
+    "keeps the %s variant's label readable when merely disabled (not loading)",
+    (variant: ModernButtonVariant) => {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant} disabled>
+          Lưu
+        </ModernButton>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      expect(window.getComputedStyle(button).color).not.toBe("rgba(0, 0, 0, 0)");
+    },
+  );
+
+  it("renders the spinner next to a kept startIcon slot with loadingPosition=start", () => {
+    const { container } = renderWithProviders(
+      <ModernButton loading loadingPosition="start" startIcon={<span data-testid="static-icon" />}>
+        Tải lên
+      </ModernButton>,
+    );
+    expect(container.querySelector(".MuiButton-startIcon")).not.toBeNull();
+    expect(container.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+  });
+
+  it("stays disabled via the disabled prop even when loading is false", () => {
+    const { container } = renderWithProviders(
+      <ModernButton disabled loading={false}>
+        Lưu
+      </ModernButton>,
+    );
+    expect(container.querySelector("button")).toBeDisabled();
+  });
+
   it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
     "resolves the %s variant's palette via the theme.vars-less fallback under a legacy theme",
     (variant: ModernButtonVariant) => {

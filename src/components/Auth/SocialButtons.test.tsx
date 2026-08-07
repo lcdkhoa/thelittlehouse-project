@@ -72,4 +72,23 @@ describe("SocialButtons", () => {
     renderWithProviders(<SocialButtons disabled />, { locale: "en" });
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
   });
+  // D-347/D5: the Google button swapped to "Redirecting…" with no spinner —
+  // and an OAuth redirect is exactly when a user is left staring at the screen.
+  it("spins beside the Redirecting… label while the redirect is being set up", async () => {
+    process.env[G] = "true";
+    let release!: () => void;
+    social.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(undefined);
+        }),
+    );
+    renderWithProviders(<SocialButtons />, { locale: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    const btn = await screen.findByRole("button", { name: /Redirecting/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(btn).toBeDisabled();
+    release();
+  });
 });

@@ -1,6 +1,13 @@
 "use client";
 
-import { Box, IconButton, Link as MuiLink, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  CircularProgress,
+  IconButton,
+  Link as MuiLink,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -75,6 +82,7 @@ export default function AttachmentManager({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const { fieldProps, formError, formErrorProps, clearField, applyError } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
@@ -221,6 +229,7 @@ export default function AttachmentManager({
   // duyệt không nói được tệp nào, không theo theme, và không test được tử tế.
   const remove = async (id: string) => {
     setConfirming(null);
+    setRemovingId(id);
     try {
       const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
       if (res.ok) {
@@ -229,6 +238,8 @@ export default function AttachmentManager({
       } else snackbar.error(t("teach.attachments.uploadFailed"));
     } catch {
       snackbar.error(t("teach.attachments.uploadFailed"));
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -314,6 +325,7 @@ export default function AttachmentManager({
                   onSaveRename={() => void saveRename(f.id)}
                   onCancelRename={() => setRenaming(null)}
                   isConfirming={confirming === f.id}
+                  isDeleting={removingId === f.id}
                   onConfirmDelete={() => setConfirming(f.id)}
                   onCancelDelete={() => setConfirming(null)}
                   onDelete={() => void remove(f.id)}
@@ -345,6 +357,7 @@ export default function AttachmentManager({
                 onSaveRename={() => void saveRename(f.id)}
                 onCancelRename={() => setRenaming(null)}
                 isConfirming={confirming === f.id}
+                isDeleting={removingId === f.id}
                 onConfirmDelete={() => setConfirming(f.id)}
                 onCancelDelete={() => setConfirming(null)}
                 onDelete={() => void remove(f.id)}
@@ -375,6 +388,7 @@ function FileRow({
   onSaveRename,
   onCancelRename,
   isConfirming,
+  isDeleting,
   onConfirmDelete,
   onCancelDelete,
   onDelete,
@@ -389,6 +403,7 @@ function FileRow({
   onSaveRename: () => void;
   onCancelRename: () => void;
   isConfirming: boolean;
+  isDeleting: boolean;
   onConfirmDelete: () => void;
   onCancelDelete: () => void;
   onDelete: () => void;
@@ -478,9 +493,14 @@ function FileRow({
                     size="small"
                     color="error"
                     aria-label={t("teach.attachments.deleteYes")}
+                    disabled={isDeleting}
                     onClick={onConfirmDelete}
                   >
-                    <TrashIcon size={16} />
+                    {isDeleting ? (
+                      <CircularProgress size={16} color="inherit" />
+                    ) : (
+                      <TrashIcon size={16} />
+                    )}
                   </IconButton>
                 </>
               )}

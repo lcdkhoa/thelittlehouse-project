@@ -114,6 +114,26 @@ describe("MediaUploadDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // D-347/D5: the button only swapped its label while an upload ran. Uploads are
+  // the slowest action in the app, so this is exactly where feedback matters.
+  it("spins beside the uploading label while files are going up", async () => {
+    let release!: () => void;
+    uploadImageFile.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ url: "/x.png" });
+        }),
+    );
+    renderDialog({ remainingBytes: 50 * 1024 * 1024 });
+    pick([file("a.png", 100, "image/png")]);
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+    const btn = await screen.findByRole("button", { name: /Uploading/i });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    release();
+  });
+
   it("partial failure reports via snackbar.error but still closes", async () => {
     uploadImageFile.mockRejectedValueOnce(new Error("boom"));
     const { onUploaded } = renderDialog({ remainingBytes: 50 * 1024 * 1024 });

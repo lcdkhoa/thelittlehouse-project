@@ -1,7 +1,7 @@
 "use client";
 
 import { HeartIcon } from "@/components/icons";
-import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
+import { CircularProgress, IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH } from "@/configs/constants";
@@ -62,23 +62,40 @@ export default function ModernFavoriteButton({
 
   return (
     <Tooltip title={label}>
-      <IconButton
-        size={size}
-        aria-label={label}
-        aria-pressed={favorited}
+      <span
         onClick={(e) => {
-          // Usable inside linked cards — never trigger the surrounding <Link>.
+          // The wrapper span exists so the Tooltip keeps a hover target while the IconButton is
+          // disabled. A disabled ButtonBase gets `pointer-events: none`, so a click on a busy
+          // heart lands HERE — swallow it, or it bubbles to the course card's <Link> and
+          // navigates away (D-347/D2). Deliberately NOT `pointer-events: none` on the span:
+          // that reopens the same hole by letting the click fall through to the card beneath.
           e.preventDefault();
           e.stopPropagation();
-          void toggle();
         }}
-        sx={sx}
       >
-        <HeartIcon
-          size={iconSize}
-          sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
-        />
-      </IconButton>
+        <IconButton
+          size={size}
+          aria-label={label}
+          aria-pressed={favorited}
+          disabled={busy}
+          onClick={(e) => {
+            // Usable inside linked cards — never trigger the surrounding <Link>.
+            e.preventDefault();
+            e.stopPropagation();
+            void toggle();
+          }}
+          sx={sx}
+        >
+          {busy ? (
+            <CircularProgress size={iconSize} color="inherit" />
+          ) : (
+            <HeartIcon
+              size={iconSize}
+              sx={favorited ? { fill: "currentColor", color: "secondary.main" } : undefined}
+            />
+          )}
+        </IconButton>
+      </span>
     </Tooltip>
   );
 }

@@ -20,10 +20,13 @@ export default function InviteAcceptanceView({
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  // Keyed by action (D-347/D5): Accept and Decline sit side by side, so one
+  // boolean would spin both and lie about which one is running.
+  const [busyAction, setBusyAction] = useState<"accept" | "decline" | null>(null);
+  const busy = busyAction !== null;
 
   const respond = async (action: "accept" | "decline") => {
-    setBusy(true);
+    setBusyAction(action);
     try {
       await apiClient(`/api/teacher-invites/${inviteId}/respond`, "POST", { action });
       if (action === "accept") {
@@ -36,7 +39,7 @@ export default function InviteAcceptanceView({
     } catch (e) {
       snackbar.error(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -146,11 +149,17 @@ export default function InviteAcceptanceView({
             buttonVariant="secondary"
             onClick={() => respond("decline")}
             disabled={busy}
+            loading={busyAction === "decline"}
             sx={{ px: 4, py: 1, borderRadius: 2.5, flex: 1, maxWidth: 180 }}
           >
             {t("teach.classroom.coTeachers.decline")}
           </ModernButton>
-          <ModernButton buttonVariant="primary" onClick={() => respond("accept")} disabled={busy}>
+          <ModernButton
+            buttonVariant="primary"
+            onClick={() => respond("accept")}
+            disabled={busy}
+            loading={busyAction === "accept"}
+          >
             {t("teach.classroom.coTeachers.accept")}
           </ModernButton>
         </Stack>

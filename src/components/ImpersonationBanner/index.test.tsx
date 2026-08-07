@@ -55,4 +55,39 @@ describe("ImpersonationBanner", () => {
     expect(push).toHaveBeenCalledWith("/admin/users");
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("disables Stop and shows a spinner while the request is in flight", async () => {
+    session = { session: { impersonatedBy: "admin1" }, user: { email: "victim@x.com" } };
+    let resolveStop!: () => void;
+    stopImpersonating.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStop = () => resolve(undefined);
+        }),
+    );
+    renderT();
+    const btn = screen.getByRole("button", { name: "admin.impersonating.stop" });
+    fireEvent.click(btn);
+    expect(btn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveStop();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+  });
+  // D-347/D8: the `finally` cleared `stopping` immediately after `router.push`,
+  // so the button came back to life while the navigation was still pending — a
+  // window in which a second click fires stopImpersonating again.
+  it("stays disabled after the request resolves, because navigation is still pending", async () => {
+    session = { session: { impersonatedBy: "admin1" }, user: { email: "victim@x.com" } };
+    stopImpersonating.mockImplementation(() => Promise.resolve());
+    renderT();
+    const btn = screen.getByRole("button", { name: "admin.impersonating.stop" });
+    fireEvent.click(btn);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/users"));
+    expect(btn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+
+    fireEvent.click(btn);
+    expect(stopImpersonating).toHaveBeenCalledTimes(1);
+  });
 });

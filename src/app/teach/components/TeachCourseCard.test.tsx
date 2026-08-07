@@ -87,9 +87,35 @@ describe("TeachCourseCard", () => {
     );
   });
 
+  // D-347/D5: deleting a course is irreversible and only greyed the button out.
+  it("spins the delete confirm while the DELETE is in flight", async () => {
+    let release!: () => void;
+    global.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
+        }),
+    ) as unknown as typeof fetch;
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete course" }));
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    await userEvent.click(confirm);
+
+    await waitFor(() => expect(confirm.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Cancel" }).querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+    release();
+  });
+
   it("surfaces a server error message on delete failure", async () => {
     global.fetch = vi.fn(() =>
-      Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "boom" }) }),
+      Promise.resolve({
+        ok: false,
+        json: () => Promise.resolve({ success: false, error: "boom" }),
+      }),
     ) as unknown as typeof fetch;
     renderWithProviders(
       withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),

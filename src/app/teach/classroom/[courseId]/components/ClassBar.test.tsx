@@ -164,4 +164,79 @@ describe("ClassBar", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/That didn't work/i)).not.toBeInTheDocument();
   });
+
+  it("shows a spinner on the delete-confirm button while the DELETE request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveDelete!: (v: unknown) => void;
+    apiClientMock.mockImplementation((_url: string, method?: string) => {
+      if (method === "DELETE") {
+        return new Promise((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      return Promise.resolve({});
+    });
+    renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveDelete({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the create-confirm button while the POST request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveCreate!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveCreate = resolve;
+      });
+    });
+    renderBar([open]);
+    await user.click(screen.getByRole("button", { name: /^Create class$/i }));
+    await user.type(screen.getByLabelText(/Class name/i), "Term 2");
+    const buttons = await screen.findAllByRole("button", { name: /^Create class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    // D-347/D6: the verb comes back alongside the spinner (owner's call), so the
+    // button now reads "Creating…" rather than hiding its label under a spinner.
+    const creating = await screen.findByRole("button", { name: /Creating/i });
+    expect(creating.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(creating).color).not.toBe("rgba(0, 0, 0, 0)");
+    resolveCreate({ id: "cls-new" });
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the save-confirm button while editing a class", async () => {
+    const user = userEvent.setup();
+    let resolveEdit!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveEdit = resolve;
+      });
+    });
+    renderBar([managedActive, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveEdit({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the end-confirm button while ending a class", async () => {
+    const user = userEvent.setup();
+    let resolveEnd!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveEnd = resolve;
+      });
+    });
+    renderBar([managedActive, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^End class$/i }));
+    await user.click(await screen.findByRole("button", { name: /^End · 3 learners$/i }));
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveEnd({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });

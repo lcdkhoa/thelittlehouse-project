@@ -103,7 +103,13 @@ export default function RemoveStudentButton({
             <Button onClick={() => setOpen(false)} disabled={pending} color="inherit">
               {t("common.cancel")}
             </Button>
-            <Button onClick={remove} disabled={pending} variant="contained" color="error">
+            <Button
+              onClick={remove}
+              loading={pending}
+              loadingPosition="start"
+              variant="contained"
+              color="error"
+            >
               {pending ? t("teach.students.removePending") : t("teach.students.remove")}
             </Button>
           </>

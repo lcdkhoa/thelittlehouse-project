@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import { renderWithProviders, screen, userEvent } from "../../../../../test/render";
+import { renderWithProviders, screen, userEvent, waitFor } from "../../../../../test/render";
 
 /**
  * InviteAcceptanceView — the accept/decline screen a PENDING co-teacher invitee
@@ -49,5 +49,41 @@ describe("<InviteAcceptanceView />", () => {
     expect(mockedApi).toHaveBeenCalledWith("/api/teacher-invites/inv-1/respond", "POST", {
       action: "decline",
     });
+  });
+  // D-347/D5 (and the D9 pattern): Accept and Decline share one flag, so both
+  // must be checked — the clicked one spins, the other stays clean.
+  it("spins only the button that was clicked, never its neighbour", async () => {
+    let release!: () => void;
+    mockedApi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({});
+        }),
+    );
+    render();
+    const [decline, accept] = screen.getAllByRole("button");
+    await userEvent.click(decline);
+
+    await waitFor(() => expect(decline.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(accept.querySelector(".MuiCircularProgress-root")).toBeNull();
+    expect(accept).toBeDisabled();
+    release();
+  });
+
+  it("spins Accept — not Decline — when Accept is the clicked action", async () => {
+    let release!: () => void;
+    mockedApi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({});
+        }),
+    );
+    render();
+    const [decline, accept] = screen.getAllByRole("button");
+    await userEvent.click(accept);
+
+    await waitFor(() => expect(accept.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(decline.querySelector(".MuiCircularProgress-root")).toBeNull();
+    release();
   });
 });

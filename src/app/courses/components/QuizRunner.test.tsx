@@ -231,6 +231,47 @@ describe("QuizRunner", () => {
     expect(body.durationSeconds).toBeGreaterThanOrEqual(0);
   });
 
+  // D-347/D5: Submit text-swapped to "Submitting…" with no spinner. Grading can
+  // be slow (server-side marking of every question), so this is exactly where a
+  // learner double-clicks. Verb kept, spinner beside it.
+  it("spins beside the Submitting… label while grading", async () => {
+    let release!: (v: unknown) => void;
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({ success: true, data: {} }),
+    });
+    const user = userEvent.setup();
+    renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await screen.findByText("Option A");
+    await user.click(screen.getByText("Option A"));
+
+    // Hold the grading request open only from here on.
+    const previous = global.fetch;
+    global.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/quiz/submit"))
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      return (previous as typeof fetch)(input, init);
+    }) as unknown as typeof fetch;
+
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    const btn = await screen.findByRole("button", { name: /Submitting/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { score: 100, passed: true, results: [] } }),
+      clone() {
+        return this;
+      },
+    });
+  });
+
   it("shows the sign-in notice and disables submit for anonymous learners", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),

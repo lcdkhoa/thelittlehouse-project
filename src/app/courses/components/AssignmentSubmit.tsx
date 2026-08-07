@@ -412,7 +412,14 @@ export default function AssignmentSubmit({
               viewer to submit, and a greyed button invites a pointless click. */}
           {readOnly ? null : (
             <Box sx={{ textAlign: "right" }}>
-              <ModernButton onClick={handleSubmit} disabled={busy || uploading}>
+              {/* Spinner BESIDE the verb (D-347/D5): "Submitting…" is more
+                  informative than a bare spinner, and this upload is slow. */}
+              <ModernButton
+                onClick={handleSubmit}
+                disabled={uploading}
+                loading={busy}
+                loadingPosition="start"
+              >
                 {busy
                   ? t("courses.assignment.submitting")
                   : submission

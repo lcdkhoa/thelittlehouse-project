@@ -88,6 +88,25 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringContaining("a%40test.dev")));
   });
 
+  // D-347/D5: nút đổi chữ sang "Creating account…" nhưng không có spinner.
+  // Owner chốt: giữ động từ, thêm spinner bên cạnh (loadingPosition="start").
+  it("hiện spinner cạnh nhãn 'Creating account…' trong lúc gửi", async () => {
+    let release!: () => void;
+    signUpEmail.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ error: null });
+        }),
+    );
+    await fillAndSubmit();
+
+    const btn = await screen.findByRole("button", { name: /Creating account/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+  });
+
   it("server báo lỗi thì hiện banner và KHÔNG điều hướng", async () => {
     signUpEmail.mockResolvedValue({ error: { message: "Email already taken" } });
     await fillAndSubmit();

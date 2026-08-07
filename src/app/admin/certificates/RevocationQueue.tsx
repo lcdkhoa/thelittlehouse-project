@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
@@ -37,7 +37,11 @@ export default function RevocationQueue({
   const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
-  const [busyCode, setBusyCode] = useState<string | null>(null);
+  // {code, action}, not a bare code: one flag per row made BOTH buttons spin, so
+  // the spinner lied about which action was running (D-347/D4). The row still
+  // blocks its other button — one resolution per request — it just doesn't
+  // pretend that one is loading too.
+  const [busy, setBusy] = useState<{ code: string; action: "approve" | "reject" } | null>(null);
   const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
     onSystemError: (message) => snackbar.error(message),
@@ -45,7 +49,7 @@ export default function RevocationQueue({
   });
 
   async function resolve(code: string, action: "approve" | "reject") {
-    setBusyCode(code);
+    setBusy({ code, action });
     reset();
     try {
       const result = await submit(() =>
@@ -64,7 +68,7 @@ export default function RevocationQueue({
         router.refresh();
       }
     } finally {
-      setBusyCode(null);
+      setBusy(null);
     }
   }
 
@@ -124,8 +128,14 @@ export default function RevocationQueue({
                     <Button
                       variant="contained"
                       color="error"
-                      startIcon={<BanIcon size={16} />}
-                      disabled={busyCode === item.code}
+                      startIcon={
+                        busy?.code === item.code && busy.action === "approve" ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <BanIcon size={16} />
+                        )
+                      }
+                      disabled={busy?.code === item.code}
                       onClick={() => resolve(item.code, "approve")}
                       sx={{ textTransform: "none", fontWeight: 600 }}
                     >
@@ -134,7 +144,8 @@ export default function RevocationQueue({
                     <ModernButton
                       buttonVariant="secondary"
                       startIcon={<XIcon size={16} />}
-                      disabled={busyCode === item.code}
+                      loading={busy?.code === item.code && busy.action === "reject"}
+                      disabled={busy?.code === item.code}
                       onClick={() => resolve(item.code, "reject")}
                     >
                       {t("admin.certificates.reject")}

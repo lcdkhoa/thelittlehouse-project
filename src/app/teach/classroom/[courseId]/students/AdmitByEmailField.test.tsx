@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent } from "../../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import AdmitByEmailField from "./AdmitByEmailField";
@@ -63,5 +64,40 @@ describe("AdmitByEmailField", () => {
     );
     expect(await screen.findByText(/Teacher accounts cannot be admitted/i)).toBeInTheDocument();
     expect(screen.getByText(/Invited 1/i)).toBeInTheDocument();
+  });
+
+  it("shows a spinner on the Send button while the admit request is in flight", async () => {
+    let resolveFetch!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <AdmitByEmailField classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    const input = screen.getByLabelText(/email@example.com/i);
+    await user.type(input, "new@x.com");
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: /^Send$/i }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveFetch({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { admitted: [], skipped: [], invited: [], rejected: [] },
+      }),
+    });
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 });

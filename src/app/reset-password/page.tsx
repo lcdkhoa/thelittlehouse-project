@@ -87,7 +87,14 @@ function ResetPasswordInner() {
             autoComplete="new-password"
             fullWidth
           />
-          <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            loading={pending}
+            loadingPosition="start"
+            fullWidth
+          >
             {pending ? t("common.saving") : t("auth.reset.title")}
           </Button>
         </Stack>

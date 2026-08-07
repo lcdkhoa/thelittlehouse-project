@@ -129,4 +129,23 @@ describe("ResetProgressDialog", () => {
       expect(snackbar.error).toHaveBeenCalledWith("Network error. Please try again."),
     );
   });
+
+  it("shows a spinner on the confirm button while the reset request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveFetch!: (v: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+    renderDialog();
+    await confirmReset(user);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveFetch(Response.json({ success: true, data: {} }));
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });

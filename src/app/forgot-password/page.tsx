@@ -66,7 +66,16 @@ export default function ForgotPasswordPage() {
               required
               autoComplete="email"
             />
-            <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
+            {/* Spinner BESIDE the verb (D-347/D5) so "Sending…" stays readable —
+                same shape LoginForm already used. */}
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              loading={pending}
+              loadingPosition="start"
+              fullWidth
+            >
               {pending ? t("auth.forgot.sending") : t("auth.forgot.sendLink")}
             </Button>
           </Stack>

@@ -101,18 +101,14 @@ describe("UpgradeForm — plan summary + checkout", () => {
     vi.mocked(fetch).mockRejectedValue("just a string rejection");
     renderWithProviders(<UpgradeForm {...baseProps} />);
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/something went wrong/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/something went wrong/i)).toBeInTheDocument());
   });
 
   it("falls back to the generic checkout error when the response carries no error code", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false }, false));
     renderWithProviders(<UpgradeForm {...baseProps} />);
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument());
   });
 
   it("shows the raw error code verbatim for a totally unmapped code (default switch branch)", async () => {
@@ -174,7 +170,14 @@ describe("UpgradeForm — discount code", () => {
     expect(await screen.findByText(/code SUMMER24 applied/i)).toBeInTheDocument();
 
     Object.defineProperty(window, "location", {
-      value: { get href() { return ""; }, set href(_v) { /* no-op jsdom navigation stub */ } },
+      value: {
+        get href() {
+          return "";
+        },
+        set href(_v) {
+          /* no-op jsdom navigation stub */
+        },
+      },
       writable: true,
     });
     vi.mocked(fetch).mockResolvedValue(
@@ -223,6 +226,24 @@ describe("UpgradeForm — discount code", () => {
     await u.type(screen.getByPlaceholderText(/enter a code/i), "BOGUS");
     await u.click(screen.getByRole("button", { name: /^apply$/i }));
     expect(await screen.findByText(/invalid or expired/i)).toBeInTheDocument();
+  });
+
+  it("shows a spinner on Apply while the discount-validate request is in flight", async () => {
+    let resolveValidate!: (v: unknown) => void;
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveValidate = () => resolve(jsonResponse({ success: false }, false));
+        }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    await u.type(screen.getByPlaceholderText(/enter a code/i), "SOMECODE");
+    await u.click(screen.getByRole("button", { name: /^apply$/i }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveValidate(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 
   it("applies a code on Enter keypress, not just the Apply button", async () => {
@@ -414,6 +435,28 @@ describe("UpgradeForm — downgrade flow", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/account/subscription?success=1"));
     expect(getSession).toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the downgrade dialog open with a spinner while the request is in flight", async () => {
+    let resolveDowngrade!: () => void;
+    vi.mocked(fetch).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDowngrade = () => resolve(jsonResponse({ success: true, data: {} }));
+      }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    const confirmBtn = screen
+      .getAllByRole("button", { name: /confirm downgrade/i })
+      .find((b) => dialog.contains(b))!;
+    await u.click(confirmBtn);
+
+    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveDowngrade();
+    await waitFor(() => expect(push).toHaveBeenCalled());
   });
 
   it("closes the downgrade dialog on Escape (the dialog's own onClose, not the Cancel button)", async () => {

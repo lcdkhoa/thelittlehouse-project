@@ -167,7 +167,7 @@ export default function EnrollCta({
   };
 
   return (
-    <ModernButton onClick={enroll} disabled={pending} sx={ctaSx}>
+    <ModernButton onClick={enroll} loading={pending} loadingPosition="start" sx={ctaSx}>
       {pending ? t("courses.overview.enrolling") : t("courses.overview.enroll")}
     </ModernButton>
   );

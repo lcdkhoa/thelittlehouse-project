@@ -194,6 +194,31 @@ describe("BankManager dialogs (Batch C)", () => {
     });
   });
 
+  // D-347/D5: both only greyed out. Each lives in its own dialog, so the shared
+  // `busy` cannot spin two buttons at once here.
+  it("spins the bank delete confirm while the DELETE is in flight", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: "delete" }));
+    const confirm = await screen.findByRole("button", { name: "Delete" });
+
+    let release!: () => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        }) as never,
+    );
+    await user.click(confirm);
+
+    await waitFor(() => expect(confirm.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(
+      screen.getByRole("button", { name: "Cancel" }).querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+    release();
+  });
+
   it("locks CHART type in the type picker when interactive_chart is not entitled", async () => {
     flags.chart = false;
     const user = userEvent.setup();
