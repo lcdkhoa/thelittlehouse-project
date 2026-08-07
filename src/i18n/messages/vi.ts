@@ -723,6 +723,7 @@ export const vi = {
       active: "Hoạt động",
       banned: "Bị khóa",
       overSeats: "Đang vượt trần ghế",
+      demoOnly: "Chỉ tài khoản demo",
       filterLabel: "Bộ lọc ghế",
       tierFilter: "Gói đăng ký",
       tiers: { free: "Miễn phí", premium: "Cao cấp", ultra: "Ultra" },

@@ -719,6 +719,7 @@ export const en: Messages = {
       active: "Active",
       banned: "Banned",
       overSeats: "Over seat cap",
+      demoOnly: "Demo accounts only",
       filterLabel: "Seat filter",
       tierFilter: "Plan",
       tiers: { free: "Free", premium: "Premium", ultra: "Ultra" },

@@ -34,12 +34,14 @@ export function buildUsersWhere({
   status,
   tier,
   overSeatIds,
+  demoOnly,
 }: {
   q: string;
   role: string;
   status: string;
   tier: string;
   overSeatIds: string[] | null;
+  demoOnly: boolean;
 }): Prisma.UserWhereInput {
   const roles = roleParam.parse(role);
   const tiers = tierParam.parse(tier);
@@ -77,6 +79,10 @@ export function buildUsersWhere({
   }
 
   return {
+    // Tài khoản demo/marketing ẩn khỏi danh sách chính theo mặc định (D-343) —
+    // KHÁC các lọc khác ở trên: đây là loại trừ mặc định, không phải "bỏ lọc =
+    // không ràng buộc gì". Luôn set, không điều kiện.
+    isDemo: demoOnly,
     ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
     // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
     ...(roles?.length ? { role: { in: roles } } : {}),
@@ -94,4 +100,9 @@ export function buildUsersWhere({
  */
 export function isOverSeatsFilter(filter: string): boolean {
   return csv(filter).filter((v) => v === "overSeats")[0] === "overSeats";
+}
+
+/** `?filter=demoOnly` — cùng nhóm single/closedSet với `overSeats`, đọc y cách nhau. */
+export function isDemoOnlyFilter(filter: string): boolean {
+  return csv(filter).filter((v) => v === "demoOnly")[0] === "demoOnly";
 }

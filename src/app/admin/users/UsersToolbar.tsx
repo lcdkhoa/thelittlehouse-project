@@ -73,7 +73,10 @@ export default function UsersToolbar({
       label: t("admin.users.filterLabel"),
       type: "single",
       closedSet: true,
-      options: [{ value: "overSeats", label: t("admin.users.overSeats") }],
+      options: [
+        { value: "overSeats", label: t("admin.users.overSeats") },
+        { value: "demoOnly", label: t("admin.users.demoOnly") },
+      ],
     },
   ];
 
