@@ -3,10 +3,12 @@
 import { Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
+import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
 
 /**
  * Tìm kiếm + bộ lọc cho danh sách người dùng. Đẩy trạng thái lên URL search
@@ -34,6 +36,7 @@ export default function UsersToolbar({
   const router = useRouter();
   const { t } = useTranslation();
   const [q, setQ] = useState(initialQuery);
+  const [demoDialogOpen, setDemoDialogOpen] = useState(false);
 
   const config: FilterGroup[] = [
     {
@@ -118,6 +121,10 @@ export default function UsersToolbar({
         sx={{ flex: 1, width: "100%" }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
+      <ModernButton buttonVariant="secondary" size="small" onClick={() => setDemoDialogOpen(true)}>
+        {t("admin.demoAccounts.openButton")}
+      </ModernButton>
+      <CreateDemoAccountsDialog open={demoDialogOpen} onClose={() => setDemoDialogOpen(false)} />
     </Stack>
   );
 }
