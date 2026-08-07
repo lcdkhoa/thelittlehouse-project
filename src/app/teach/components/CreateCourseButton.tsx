@@ -75,7 +75,9 @@ export default function CreateCourseButton() {
             <ModernButton
               buttonVariant="primary"
               onClick={create}
-              disabled={pending || !title.trim() || !excerpt.trim()}
+              disabled={!title.trim() || !excerpt.trim()}
+              loading={pending}
+              loadingPosition="start"
             >
               {pending ? t("teach.createCourse.creating") : t("teach.createCourse.submit")}
             </ModernButton>

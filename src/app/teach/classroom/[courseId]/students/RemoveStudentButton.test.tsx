@@ -15,12 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const renderBtn = () =>
   render(
     <ThemeProvider theme={appTheme}>
-      <RemoveStudentButton
-        courseId="c1"
-        studentId="s 1"
-        studentName="An"
-        courseTitle="Toán"
-      />
+      <RemoveStudentButton courseId="c1" studentId="s 1" studentName="An" courseTitle="Toán" />
     </ThemeProvider>,
   );
 
@@ -55,15 +50,34 @@ describe("RemoveStudentButton", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  // D-347/D5: text-swapped to a "removing" label with no spinner.
+  it("spins beside the pending label while the removal is in flight", async () => {
+    let release!: () => void;
+    global.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true });
+        }),
+    ) as unknown as typeof fetch;
+    renderBtn();
+    fireEvent.click(screen.getAllByRole("button")[0]); // icon trigger
+    const confirm = screen.getAllByRole("button", { name: "teach.students.remove" });
+    fireEvent.click(confirm[confirm.length - 1]);
+
+    const btn = await screen.findByRole("button", { name: "teach.students.removePending" });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+  });
+
   it("shows an error when the server rejects the removal", async () => {
     global.fetch = vi.fn(() => Promise.resolve({ ok: false })) as unknown as typeof fetch;
     renderBtn();
     fireEvent.click(screen.getAllByRole("button")[0]); // icon trigger
     const confirm = screen.getAllByRole("button", { name: "teach.students.remove" });
     fireEvent.click(confirm[confirm.length - 1]);
-    await waitFor(() =>
-      expect(snackbar.error).toHaveBeenCalledWith("teach.students.removeFailed"),
-    );
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("teach.students.removeFailed"));
   });
 
   it("shows an error when the request throws", async () => {
@@ -72,8 +86,6 @@ describe("RemoveStudentButton", () => {
     fireEvent.click(screen.getAllByRole("button")[0]); // icon trigger
     const confirm = screen.getAllByRole("button", { name: "teach.students.remove" });
     fireEvent.click(confirm[confirm.length - 1]);
-    await waitFor(() =>
-      expect(snackbar.error).toHaveBeenCalledWith("teach.students.removeFailed"),
-    );
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("teach.students.removeFailed"));
   });
 });
