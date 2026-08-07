@@ -170,6 +170,12 @@ export const auth = betterAuth({
       tierExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
       // Set server-side from the validated request host at signup (D-154).
       brandId: { type: "string", required: false, defaultValue: null, input: false },
+      // Cờ tài khoản demo/marketing (D-343) — chỉ server (route tạo theo lô)
+      // ghi được, input:false chặn endpoint update công khai tự bật/tắt.
+      isDemo: { type: "boolean", required: false, defaultValue: false, input: false },
+      // Mốc đăng nhập thật đầu tiên — cùng lý do input:false; chỉ hook
+      // session.create.after (Task 6) ghi.
+      demoFirstLoginAt: { type: "date", required: false, defaultValue: null, input: false },
       // User-selectable theme skin (D-181). input:true — the SET is gated only
       // for UX; the authoritative gate is render-time on the owner's tier.
       themePreset: { type: "string", required: false, defaultValue: null, input: true },
