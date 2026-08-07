@@ -152,6 +152,38 @@ describe("AssignmentSubmit", () => {
     expect(await screen.findByText("Submitted")).toBeInTheDocument();
   });
 
+  // D-347/D5: submitting an assignment uploads files and is genuinely slow. The
+  // button swapped to "Submitting…" with no spinner. Owner's call: keep the verb,
+  // put the spinner beside it.
+  it("spins beside the Submitting… label while the POST is in flight", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+        }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(jsonResponse({ success: true, data: {} }));
+          }),
+      );
+
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    await screen.findByText("Your work");
+    await user.type(screen.getByRole("textbox"), "Because of the chain rule");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    const btn = await screen.findByRole("button", { name: /Submitting/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+  });
+
   it("shows the graded status card with grade and feedback, and hides the form when not editable", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({
