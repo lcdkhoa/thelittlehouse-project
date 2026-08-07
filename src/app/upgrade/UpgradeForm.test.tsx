@@ -416,6 +416,28 @@ describe("UpgradeForm — downgrade flow", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("keeps the downgrade dialog open with a spinner while the request is in flight", async () => {
+    let resolveDowngrade!: () => void;
+    vi.mocked(fetch).mockReturnValue(
+      new Promise((resolve) => {
+        resolveDowngrade = () => resolve(jsonResponse({ success: true, data: {} }));
+      }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    const confirmBtn = screen
+      .getAllByRole("button", { name: /confirm downgrade/i })
+      .find((b) => dialog.contains(b))!;
+    await u.click(confirmBtn);
+
+    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveDowngrade();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+  });
+
   it("closes the downgrade dialog on Escape (the dialog's own onClose, not the Cancel button)", async () => {
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...downgradeProps} />);

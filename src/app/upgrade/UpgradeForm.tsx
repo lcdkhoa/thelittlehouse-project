@@ -2,7 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  Divider,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { ArrowIcon, TagIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -183,7 +192,6 @@ export default function UpgradeForm({
   const handleDowngrade = async () => {
     setSubmitting(true);
     setError(null);
-    setConfirmOpen(false);
     try {
       const res = await apiFetch("/api/payments/downgrade", {
         method: "POST",
@@ -202,11 +210,18 @@ export default function UpgradeForm({
         console.error("Failed to refresh session on downgrade:", err);
       }
 
+      // Close only once the request settles — closing eagerly (as before) hid
+      // the spinner the instant the request started, leaving no in-flight
+      // feedback. On error the dialog still closes (below) so the page-level
+      // error banner (line ~226) is visible instead of sitting behind the
+      // modal backdrop.
+      setConfirmOpen(false);
       router.push("/account/subscription?success=1");
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("teach.common.genericError"));
       setSubmitting(false);
+      setConfirmOpen(false);
     }
   };
 
@@ -518,7 +533,7 @@ export default function UpgradeForm({
       {/* Confirmation Dialog for Downgrade */}
       <ModernDialog
         open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        onClose={() => (submitting ? undefined : setConfirmOpen(false))}
         title={t("upgrade.confirmDowngradeTitle")}
         footer={
           <>
@@ -530,6 +545,7 @@ export default function UpgradeForm({
               variant="contained"
               color="warning"
               disabled={submitting}
+              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
               autoFocus
             >
               {t("upgrade.confirmDowngradeButton")}
