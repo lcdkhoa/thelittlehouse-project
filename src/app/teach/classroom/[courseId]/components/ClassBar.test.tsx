@@ -164,4 +164,24 @@ describe("ClassBar", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/That didn't work/i)).not.toBeInTheDocument();
   });
+
+  it("shows a spinner on the delete-confirm button while the DELETE request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveDelete!: (v: unknown) => void;
+    apiClientMock.mockImplementation((_url: string, method?: string) => {
+      if (method === "DELETE") {
+        return new Promise((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      return Promise.resolve({});
+    });
+    renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveDelete({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });

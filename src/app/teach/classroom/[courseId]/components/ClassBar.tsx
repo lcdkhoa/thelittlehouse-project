@@ -453,8 +453,8 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} buttonVariant="secondary" onClick={submitDelete}>
-              {pending ? t("teach.class.deleting") : t("teach.class.deleteConfirm")}
+            <ModernButton loading={pending} buttonVariant="secondary" onClick={submitDelete}>
+              {t("teach.class.deleteConfirm")}
             </ModernButton>
           </>
         }
