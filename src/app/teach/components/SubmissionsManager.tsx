@@ -180,7 +180,10 @@ export default function SubmissionsManager({
   const snackbar = useSnackbar();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  // Keyed by outcome (D-347/D5): "Return for revision" and "Save grade" sit side
+  // by side in the drawer footer, so one flag would spin both.
+  const [busyAction, setBusyAction] = useState<"GRADED" | "RETURNED" | null>(null);
+  const busy = busyAction !== null;
   const [error, setError] = useState<string | null>(null);
   // Deep-link is a one-shot: reopening the drawer on every reload of `rows`
   // (which `load()` does after each save) would trap the grader on one student.
@@ -278,7 +281,7 @@ export default function SubmissionsManager({
 
   const grade_ = async (status: "GRADED" | "RETURNED") => {
     if (!active) return;
-    setBusy(true);
+    setBusyAction(status);
     setError(null);
     try {
       const body: Record<string, unknown> = {
@@ -312,7 +315,7 @@ export default function SubmissionsManager({
     } catch (e) {
       setError(serverErrorMessage(t, e, t("teach.common.genericError")));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -476,10 +479,20 @@ export default function SubmissionsManager({
         }
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <ModernButton buttonVariant="straw" onClick={() => grade_("RETURNED")} disabled={busy}>
+            <ModernButton
+              buttonVariant="straw"
+              onClick={() => grade_("RETURNED")}
+              disabled={busy}
+              loading={busyAction === "RETURNED"}
+            >
               {t("teach.submissions.returnForRevision")}
             </ModernButton>
-            <ModernButton buttonVariant="primary" onClick={() => grade_("GRADED")} disabled={busy}>
+            <ModernButton
+              buttonVariant="primary"
+              onClick={() => grade_("GRADED")}
+              disabled={busy}
+              loading={busyAction === "GRADED"}
+            >
               {t("teach.submissions.saveGrade")}
             </ModernButton>
           </Stack>

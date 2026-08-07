@@ -138,6 +138,28 @@ describe("AnnouncementsManager", () => {
     });
   });
 
+  // D-347/D5: sending an announcement can fan out emails — it only greyed out.
+  it("spins the send button while the announcement POST is in flight", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Welcome!");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New update" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Body text" } });
+
+    let release!: () => void;
+    apiClientMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({});
+        }),
+    );
+    const sendBtn = screen.getByRole("button", { name: "Post announcement" });
+    await user.click(sendBtn);
+
+    await waitFor(() => expect(sendBtn.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    release();
+  });
+
   it("disables the send button until title and body are filled", async () => {
     renderPanel();
     await screen.findByText("Welcome!");

@@ -620,7 +620,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           </ModernButton>
           {/* Never disabled on a bad reason (spec §7.1): pressing it is what
               explains which box is wrong. `revoking` is a request in flight. */}
-          <Button variant="contained" color="error" onClick={submitRevoke} disabled={revoking}>
+          <Button variant="contained" color="error" onClick={submitRevoke} loading={revoking}>
             {t("certs.revokeSubmit")}
           </Button>
         </DialogActions>

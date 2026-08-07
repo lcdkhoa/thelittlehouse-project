@@ -134,6 +134,31 @@ describe("SubmissionsManager", () => {
     expect(call).toBeTruthy();
   });
 
+  // D-347/D5: "Save grade" and "Return for revision" sit side by side in the
+  // drawer footer and shared one flag, so the spinner had to be keyed by outcome.
+  it("spins only the grading button that was clicked", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+
+    let release!: () => void;
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        }),
+    );
+    const save = within(dialog).getByRole("button", { name: "Save grade" });
+    const ret = within(dialog).getByRole("button", { name: "Return for revision" });
+    await u.click(save);
+
+    await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(ret.querySelector(".MuiCircularProgress-root")).toBeNull();
+    expect(ret).toBeDisabled();
+    release();
+  });
+
   it("computes the effective grade as the sum of rubric criteria scores", async () => {
     vi.stubGlobal(
       "fetch",

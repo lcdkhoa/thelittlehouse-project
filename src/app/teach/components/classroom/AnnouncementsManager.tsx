@@ -224,7 +224,8 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         buttonVariant="primary"
         startIcon={<MegaphoneIcon size={18} />}
         onClick={send}
-        disabled={busy || !title.trim() || !body.trim() || !canAnnounce || !classId}
+        disabled={!title.trim() || !body.trim() || !canAnnounce || !classId}
+        loading={busy}
         sx={{ alignSelf: "flex-start" }}
       >
         {t("teach.classroom.announcements.send")}
