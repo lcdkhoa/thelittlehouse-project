@@ -3590,6 +3590,16 @@
         "2 gotcha mới phát hiện: (1) `ClassInviteBanner`/`ClassInvitesPanel` dùng CHUNG một cờ `pending` cho cả nút Accept và Decline — thêm `loading` thẳng vào cờ đó làm CẢ HAI nút cùng quay spinner dù chỉ một hành động đang chạy; sửa bằng tách `pendingAction: {id, action}` để chỉ nút vừa bấm quay, nút còn lại chỉ `disabled` (không quay) — tránh đua hai mutation trên cùng một invite. (2) `PlansManager`/`NotificationPreferencesSection` (ô bảng dạng Switch/TextField, không phải Button): bọc control trong `<Stack>` CHỈ KHI đang busy làm React unmount/remount control ngay lúc `busy` đổi giá trị — test cũ giữ tham chiếu DOM từ trước khi bấm nên đọc sai state sau khi remount (`rolls back a boolean toggle` xanh giả, thật ra đang test node đã chết). Sửa: bọc `<Stack>` CỐ ĐỊNH, chỉ `CircularProgress` bên trong là điều kiện — tổng quát hoá cho mọi lần thêm spinner cạnh input không phải Button. `npm run build` sạch; **toàn bộ** test suite xanh (632 file / 6946 test, không chỉ file đã sửa); lint sạch trên mọi file đụng tới.",
       tags: ["UX", "Testing", "Frontend"],
     },
+    {
+      id: "D-346",
+      date: "2026-08-07",
+      decision:
+        '**Trả lời user LUÔN bằng tiếng Anh, bất kể ngôn ngữ input.** Đảo quy tắc cùng ngày trong D-344\'s notes ("trả lời theo ngôn ngữ tin nhắn user") — owner yêu cầu đổi lại: agent không còn suy ngôn ngữ trả lời từ ngôn ngữ user gõ, luôn dùng tiếng Anh cho phần văn bản trả lời (code/comment/commit message không đổi, vẫn theo convention gốc của repo).',
+      notes:
+        "Sửa cả `CLAUDE.md` và `AGENTS.md` (bắt buộc song song theo luật repo) ở đúng mục convention đã có; không có ID quyết định gốc riêng cho quy tắc cũ (nó chỉ được ghi trong notes của D-344), nên không có ID cụ thể để trỏ `reverses` tới — đánh dấu `reverses: true` trên chính entry này.",
+      tags: ["Docs"],
+      reverses: true,
+    },
   ];
   // <</DECISIONS>>
 
