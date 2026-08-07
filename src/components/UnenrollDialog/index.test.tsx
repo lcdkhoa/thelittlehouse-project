@@ -54,7 +54,9 @@ describe("<UnenrollDialog />", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(fetchImpl).toHaveBeenCalledWith("/api/courses/c1/enroll", { method: "DELETE" });
     expect(onUnenrolled).toHaveBeenCalled();
-    expect(await screen.findByText("You have been unenrolled from the course.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("You have been unenrolled from the course."),
+    ).toBeInTheDocument();
   });
 
   it("on 409: shows the 'already completed' block and does NOT close", async () => {
@@ -93,5 +95,14 @@ describe("<UnenrollDialog />", () => {
 
     expect(await screen.findByText("Unenrolling…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    // D-347/D5: the verb alone was the only feedback. Spinner beside it now —
+    // and NOT on Cancel, which starts nothing.
+    const confirm = screen.getByRole("button", { name: /Unenrolling/ });
+    expect(confirm.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    expect(window.getComputedStyle(confirm).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(
+      screen.getByRole("button", { name: "Cancel" }).querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
   });
 });

@@ -62,7 +62,13 @@ export default function UnenrollDialog({
           <Button onClick={onClose} disabled={pending} color="inherit">
             {t("common.cancel")}
           </Button>
-          <Button onClick={unenroll} disabled={pending} variant="contained" color="error">
+          <Button
+            onClick={unenroll}
+            loading={pending}
+            loadingPosition="start"
+            variant="contained"
+            color="error"
+          >
             {pending ? t("courses.unenroll.pending") : t("courses.unenroll.confirm")}
           </Button>
         </>

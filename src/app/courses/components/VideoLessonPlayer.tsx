@@ -1234,6 +1234,9 @@ export default function VideoLessonPlayer({
         showClose={false}
         footer={
           <>
+            {/* Rewatch gets NO spinner on purpose (D-347/D5): rewatchCheckpoint is
+                entirely synchronous — it seeks the player back and closes the
+                dialog. `disabled` only stops a rewind mid-grade. */}
             {canRewatch ? (
               <ModernButton
                 buttonVariant="secondary"

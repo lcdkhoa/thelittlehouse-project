@@ -66,7 +66,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
           fullWidth
           autoComplete="off"
         />
-        <ModernButton type="submit" disabled={pending}>
+        <ModernButton type="submit" loading={pending} loadingPosition="start">
           {pending ? t("courses.unlock.submitting") : t("courses.unlock.submit")}
         </ModernButton>
       </Stack>

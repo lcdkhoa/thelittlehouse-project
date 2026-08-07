@@ -724,7 +724,9 @@ export default function QuizRunner({
           <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
               onClick={() => submit()}
-              disabled={submitting || (!isAuthenticated && !isGuest)}
+              disabled={!isAuthenticated && !isGuest}
+              loading={submitting}
+              loadingPosition="start"
               sx={{ width: { xs: "100%", sm: "auto" } }}
             >
               {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
@@ -1072,7 +1074,7 @@ function QuizGateHero({
         </Typography>
       }
       actions={
-        <ModernButton size="large" onClick={onStart} disabled={busy}>
+        <ModernButton size="large" onClick={onStart} loading={busy} loadingPosition="start">
           {ctaLabel}
         </ModernButton>
       }
