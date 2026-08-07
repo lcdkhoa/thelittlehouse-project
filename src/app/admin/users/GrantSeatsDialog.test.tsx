@@ -219,4 +219,29 @@ describe("GrantSeatsDialog", () => {
     // Never-silent banner, but still not a toast.
     expect(snackbar.error).not.toHaveBeenCalled();
   });
+
+  it("shows a spinner on Save while the seat-grant request is in flight", async () => {
+    let resolveFetch!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFetch = () =>
+              resolve({
+                ok: true,
+                json: async () => ({ success: true, data: { bonusSeats: 40 } }),
+              });
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByLabelText(/Reason/i), "pilot");
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveFetch(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });
