@@ -359,8 +359,8 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitCreate}>
-              {pending ? t("teach.class.creating") : t("teach.class.create")}
+            <ModernButton loading={pending} onClick={submitCreate}>
+              {t("teach.class.create")}
             </ModernButton>
           </>
         }
@@ -378,8 +378,8 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitEdit}>
-              {pending ? t("teach.class.saving") : t("teach.class.save")}
+            <ModernButton loading={pending} onClick={submitEdit}>
+              {t("teach.class.save")}
             </ModernButton>
           </>
         }
@@ -397,12 +397,10 @@ export default function ClassBar({
             <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton disabled={pending} onClick={submitEnd}>
-              {pending
-                ? t("teach.class.ending")
-                : active && active.seatCount > 0
-                  ? t("teach.class.endConfirm", { count: active.seatCount })
-                  : t("teach.class.endConfirmZero")}
+            <ModernButton loading={pending} onClick={submitEnd}>
+              {active && active.seatCount > 0
+                ? t("teach.class.endConfirm", { count: active.seatCount })
+                : t("teach.class.endConfirmZero")}
             </ModernButton>
           </>
         }

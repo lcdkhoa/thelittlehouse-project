@@ -184,4 +184,54 @@ describe("ClassBar", () => {
     resolveDelete({});
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
+
+  it("shows a spinner on the create-confirm button while the POST request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveCreate!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveCreate = resolve;
+      });
+    });
+    renderBar([open]);
+    await user.click(screen.getByRole("button", { name: /^Create class$/i }));
+    await user.type(screen.getByLabelText(/Class name/i), "Term 2");
+    const buttons = await screen.findAllByRole("button", { name: /^Create class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveCreate({ id: "cls-new" });
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the save-confirm button while editing a class", async () => {
+    const user = userEvent.setup();
+    let resolveEdit!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveEdit = resolve;
+      });
+    });
+    renderBar([managedActive, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveEdit({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
+  it("shows a spinner on the end-confirm button while ending a class", async () => {
+    const user = userEvent.setup();
+    let resolveEnd!: (v: unknown) => void;
+    apiClientMock.mockImplementation(() => {
+      return new Promise((resolve) => {
+        resolveEnd = resolve;
+      });
+    });
+    renderBar([managedActive, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^End class$/i }));
+    await user.click(await screen.findByRole("button", { name: /^End · 3 learners$/i }));
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveEnd({});
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });
