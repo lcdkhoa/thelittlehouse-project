@@ -79,6 +79,27 @@ describe("CoTeachersManager owner view", () => {
     });
   });
 
+  it("shows a spinner on the invite button while the invite request is in flight", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // initial load
+    let resolveInvite!: (v: unknown) => void;
+    apiClientMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveInvite = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    await user.type(screen.getByLabelText("Teacher's email"), "new@example.com");
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveInvite(undefined);
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // load() after invite
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+
   it("disables invite when co_teachers_per_course limit is 0", async () => {
     limitVal.value = 0;
     renderPanel();

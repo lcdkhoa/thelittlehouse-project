@@ -151,7 +151,8 @@ export default function CoTeachersManager({
               buttonVariant="primary"
               startIcon={canInvite ? <UserPlusIcon size={18} /> : <LockIcon size={18} />}
               onClick={invite}
-              disabled={busy || !email.trim() || !canInvite}
+              disabled={!email.trim() || !canInvite}
+              loading={busy}
               sx={{ whiteSpace: "nowrap" }}
             >
               {t("teach.classroom.coTeachers.invite")}
