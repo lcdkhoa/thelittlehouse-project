@@ -72,6 +72,7 @@ export default function QuizRunner({
   lessonId,
   isAuthenticated,
   preview,
+  simulate = false,
   isGuest = false,
   shareToken = null,
   onGuestScore,
@@ -87,6 +88,8 @@ export default function QuizRunner({
   title?: string;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — trần lượt làm được dựng lại trong phiên. */
+  simulate?: boolean;
   /** Guest mode (D-233): grades ephemerally (like preview) with the share token;
    *  no server refresh, and the score is reported up via onGuestScore. */
   isGuest?: boolean;

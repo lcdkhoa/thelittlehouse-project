@@ -520,6 +520,7 @@ export default function LessonPane({
                   currentUserId={currentUserId}
                   canModerate={canModerate}
                   preview={preview}
+                  simulate={simulate}
                   watchThresholdPct={watchPct}
                   watchEnforced={rule === "WATCH_END" && enforced}
                   onWatchedEnough={handleWatchedEnough}
@@ -780,6 +781,7 @@ function LessonBody({
   currentUserId,
   canModerate,
   preview,
+  simulate = false,
   watchThresholdPct,
   watchEnforced,
   onWatchedEnough,
@@ -807,6 +809,8 @@ function LessonBody({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — chảy tiếp xuống player/quiz/bài tập. */
+  simulate?: boolean;
   watchThresholdPct: number;
   /** WATCH_END + enforced — the video player blocks forward seeking (D-143). */
   watchEnforced: boolean;
@@ -882,6 +886,7 @@ function LessonBody({
             completed={status === "COMPLETED"}
             isAuthenticated={isAuthenticated}
             preview={preview}
+            simulate={simulate}
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
@@ -916,6 +921,7 @@ function LessonBody({
             completed={status === "COMPLETED"}
             isAuthenticated={isAuthenticated}
             preview={preview}
+            simulate={simulate}
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
@@ -934,6 +940,7 @@ function LessonBody({
         title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
+        simulate={simulate}
         isGuest={isGuest}
         shareToken={shareToken}
         onGuestScore={onGuestScore}
@@ -966,7 +973,12 @@ function LessonBody({
     return (
       <>
         {instructionsPanel(true)}
-        <AssignmentSubmit lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />
+        <AssignmentSubmit
+          lessonId={lessonId}
+          isAuthenticated={isAuthenticated}
+          preview={preview}
+          simulate={simulate}
+        />
       </>
     );
   }

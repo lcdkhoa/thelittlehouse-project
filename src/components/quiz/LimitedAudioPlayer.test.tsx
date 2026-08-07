@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
+import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import LimitedAudioPlayer from "./LimitedAudioPlayer";
 
 const t = (key: string, values?: Record<string, string | number>) =>
@@ -174,5 +175,57 @@ describe("LimitedAudioPlayer", () => {
     render({ maxPlays: 0, playsUsed: 0 });
     expect(playBtn()).toBeEnabled();
     expect(screen.getByText("courses.quiz.audioUnlimited")).toBeInTheDocument();
+  });
+});
+
+// ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────────
+// Khi mô phỏng, ngân sách nghe được đếm TRONG PHIÊN: không gọi route audio-play
+// (route đó có assertLearner, giáo viên gọi là 403), không sinh QuizAudioPlay.
+describe("LimitedAudioPlayer — mô phỏng (D-349)", () => {
+  function renderSimulating(props: Partial<Parameters<typeof LimitedAudioPlayer>[0]> = {}) {
+    return renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode="simulate">
+        <LimitedAudioPlayer
+          url="https://cdn.example/listening.mp3"
+          lessonId="l1"
+          questionId="que1"
+          maxPlays={2}
+          playsUsed={0}
+          t={t}
+          {...props}
+        />
+      </SimulationSessionProvider>,
+    );
+  }
+
+  it("phát được mà KHÔNG gọi route audio-play", async () => {
+    renderSimulating();
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(playSpy).toHaveBeenCalled());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("vẫn trừ lượt: nghe 1 lần thì còn 1", async () => {
+    renderSimulating();
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(screen.getByText(/audioPlaysLeft/)).toHaveTextContent('"left":1'));
+  });
+
+  it("hết lượt thì chặn, đúng như học sinh", async () => {
+    renderSimulating({ maxPlays: 1 });
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(playSpy).toHaveBeenCalledTimes(1));
+
+    // Kết thúc clip rồi bấm lại: lượt thứ hai không được cấp.
+    fireEvent.ended(audioEl());
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(playSpy).toHaveBeenCalledTimes(1));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("người dùng THẬT vẫn đi qua server (không hồi quy D-250)", async () => {
+    render();
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
   });
 });

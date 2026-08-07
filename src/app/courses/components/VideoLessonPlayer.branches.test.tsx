@@ -153,6 +153,43 @@ describe("VideoLessonPlayer — anti-seek (strict, D-143)", () => {
   });
 });
 
+// ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────────
+describe("VideoLessonPlayer — chống tua khi mô phỏng (D-349)", () => {
+  /** Tua thẳng tới `to` sau khi đã xem liên tục tới ~4s; trả về danh sách seek. */
+  function jumpAhead(props: Partial<Parameters<typeof VideoLessonPlayer>[0]>) {
+    mockQuiz([]);
+    const { container } = renderPlayer({
+      watchEnforced: true,
+      onRequiredQuizChange: undefined,
+      ...props,
+    });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video, 300);
+    clock.tick(1);
+    clock.tick(2);
+    clock.tick(3);
+    clock.tick(4);
+    clock.seeks.length = 0;
+    clock.tick(100);
+    return clock;
+  }
+
+  it("XEM THỬ LỎNG vẫn cho tua tự do (D-227 không hồi quy)", () => {
+    const clock = jumpAhead({ preview: true, simulate: false });
+    expect(clock.seeks).toHaveLength(0);
+  });
+
+  it("MÔ PHỎNG thì chống tua bật lại: bị kéo về mốc đã xem", () => {
+    const clock = jumpAhead({ preview: true, simulate: true });
+    expect(clock.seeks.some((s) => s <= 5)).toBe(true);
+  });
+
+  it("bài đã HOÀN THÀNH vẫn tua tự do dù đang mô phỏng — đúng luật của học sinh", () => {
+    const clock = jumpAhead({ preview: true, simulate: true, completed: true });
+    expect(clock.seeks).toHaveLength(0);
+  });
+});
+
 describe("VideoLessonPlayer — ended without questions", () => {
   it("marks the lesson watched when a plain video ends", async () => {
     mockQuiz([]);

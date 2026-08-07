@@ -91,10 +91,13 @@ export default function AssignmentSubmit({
   lessonId,
   isAuthenticated,
   preview,
+  simulate = false,
 }: {
   lessonId: string;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — form mở ra, "nộp thử" không gọi mạng. */
+  simulate?: boolean;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
