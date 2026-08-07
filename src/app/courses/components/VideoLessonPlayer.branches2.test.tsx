@@ -169,3 +169,49 @@ describe("VideoLessonPlayer — non-required checkpoint", () => {
     await waitFor(() => expect(screen.queryByText("Câu một")).toBeNull());
   });
 });
+
+describe("VideoLessonPlayer — checkpoint confirm spinner", () => {
+  it("shows a spinner on the Answer button while /quiz/check is in flight", async () => {
+    let resolveCheck!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/quiz/check")) {
+          return new Promise((resolve) => {
+            resolveCheck = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: { correct: true } }) });
+          });
+        }
+        if (u.includes("/quiz")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                passingScore: 70,
+                required: true,
+                questions: [choice("q1", 30, "Câu một")],
+                userProgress: null,
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: {} }) };
+      }),
+    );
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    clock.tick(30);
+    await screen.findByText("Câu một");
+    fireEvent.click(screen.getByText("Đúng q1"));
+    fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveCheck(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
+});

@@ -1245,7 +1245,8 @@ export default function VideoLessonPlayer({
             ) : null}
             <ModernButton
               buttonVariant="primary"
-              disabled={!activeQ || submitting || unansweredKey(activeQ, answers) !== null}
+              disabled={!activeQ || unansweredKey(activeQ, answers) !== null}
+              loading={submitting}
               onClick={confirmAnswer}
             >
               {t(gradedCheckpoint ? "courses.video.answer" : "courses.video.continue")}
