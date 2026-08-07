@@ -558,12 +558,12 @@ export default function CourseFileHub({
         icon={<TrashIcon size={20} />}
         footer={
           <>
-            <ModernButton buttonVariant="ghost" onClick={() => setConfirmDelete(false)}>
+            <ModernButton buttonVariant="ghost" disabled={busy} onClick={() => setConfirmDelete(false)}>
               {t("teach.attachments.deleteNo")}
             </ModernButton>
             <ModernButton
               buttonVariant="primary"
-              disabled={busy}
+              loading={busy}
               sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
               onClick={() => void runBulk("delete")}
             >
