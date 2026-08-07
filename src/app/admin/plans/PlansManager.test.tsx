@@ -207,6 +207,29 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true, value: "5" });
   });
 
+  it("shows a spinner on the delete-confirm button while the DELETE is in flight", async () => {
+    const u = userEvent.setup();
+    let resolveDelete!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveDelete = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+          }),
+      ),
+    );
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await within(dialog).findByRole("progressbar")).toBeInTheDocument();
+    resolveDelete(undefined);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  }, 15000);
+
   it("cancels the delete-confirm dialog without deleting anything", async () => {
     const u = userEvent.setup();
     renderPanel();

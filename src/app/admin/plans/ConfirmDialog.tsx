@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Typography } from "@mui/material";
+import { Button, CircularProgress, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -32,7 +32,13 @@ export default function ConfirmDialog({
           <ModernButton buttonVariant="ghost" onClick={onCancel} disabled={busy}>
             {t("admin.plans.cancel")}
           </ModernButton>
-          <Button onClick={onConfirm} color="error" variant="contained" disabled={busy}>
+          <Button
+            onClick={onConfirm}
+            color="error"
+            variant="contained"
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
             {t("admin.plans.delete")}
           </Button>
         </>
