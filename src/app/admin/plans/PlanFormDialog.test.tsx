@@ -290,4 +290,25 @@ describe("PlanFormDialog", () => {
     expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
     expect(screen.getByLabelText(/^key$/i)).toBeEnabled();
   });
+
+  it("shows a spinner on Save while the request is in flight", async () => {
+    let resolveSave!: (v: unknown) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSave = () =>
+              resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+          }),
+      ),
+    );
+    const u = userEvent.setup();
+    renderDialog({ initial: plan() });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveSave(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });
