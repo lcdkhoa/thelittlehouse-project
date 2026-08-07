@@ -1,8 +1,8 @@
 # Strict Learner Simulation — design
 
 **Date:** 2026-08-07
-**Status:** approved (owner, 2026-08-07)
-**Decision Log entry:** reserved as **D-349**
+**Status:** **shipped** 2026-08-08 (branch `feat/strict-learner-simulation`, 10/10 tasks)
+**Decision Log entry:** **D-349**
 **Supersedes nothing.** Extends D-227 (full-simulation quiz preview) and reuses the D-233/D-237
 guest-session frame.
 
