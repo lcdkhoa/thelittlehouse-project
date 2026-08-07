@@ -83,7 +83,8 @@ describe("RevocationQueue", () => {
     global.fetch = vi.fn(
       () =>
         new Promise((resolve) => {
-          resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
+          resolveFetch = () =>
+            resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
         }),
     ) as unknown as typeof fetch;
     renderQ([item(), item({ id: "r2", studentName: "Binh", code: "CERT-999" })]);

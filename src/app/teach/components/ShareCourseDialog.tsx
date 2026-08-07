@@ -190,9 +190,7 @@ export default function ShareCourseDialog({
                   alignItems: "center",
                   justifyContent: "center",
                   color: anyone ? p.primary.main : p.text.secondary,
-                  bgcolor: anyone
-                    ? `rgba(${p.primary.mainChannel} / 0.12)`
-                    : p.action.hover,
+                  bgcolor: anyone ? `rgba(${p.primary.mainChannel} / 0.12)` : p.action.hover,
                 };
               }}
             >
@@ -301,7 +299,11 @@ export default function ShareCourseDialog({
                   spacing={1}
                   sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
                 >
-                  <Typography variant="caption" color="warning.main" sx={{ flex: 1, minWidth: 160 }}>
+                  <Typography
+                    variant="caption"
+                    color="warning.main"
+                    sx={{ flex: 1, minWidth: 160 }}
+                  >
                     {t("teach.share.rotateConfirm")}
                   </Typography>
                   <Button
@@ -310,7 +312,9 @@ export default function ShareCourseDialog({
                     color="warning"
                     onClick={rotate}
                     disabled={rotating}
-                    startIcon={rotating ? <CircularProgress size={14} color="inherit" /> : undefined}
+                    startIcon={
+                      rotating ? <CircularProgress size={14} color="inherit" /> : undefined
+                    }
                   >
                     {t("teach.share.rotateYes")}
                   </Button>

@@ -319,11 +319,15 @@ describe("panel tệp nâng cấp (D-331)", () => {
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
       if (key === "GET /api/courses/c1/attachments") {
-        return { ok: true, json: async () => ({ success: true, data: { attachments: [ROW] } }) } as never;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { attachments: [ROW] } }),
+        } as never;
       }
       if (key === "DELETE /api/attachments/a1") {
         return new Promise((resolve) => {
-          resolveDelete = () => resolve({ ok: true, json: async () => ({ success: true }) } as never);
+          resolveDelete = () =>
+            resolve({ ok: true, json: async () => ({ success: true }) } as never);
         }) as never;
       }
       throw new Error(`unmocked: ${key}`);

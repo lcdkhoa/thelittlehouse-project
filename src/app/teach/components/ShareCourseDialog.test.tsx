@@ -160,9 +160,12 @@ describe("ShareCourseDialog", () => {
     fireEvent.click(screen.getByText("teach.share.invite"));
     expect(await screen.findByRole("progressbar")).toBeInTheDocument();
     resolveInvite(
-      new Response(JSON.stringify({ success: true, data: { id: "i1", email: "learner@example.com" } }), {
-        status: 200,
-      }),
+      new Response(
+        JSON.stringify({ success: true, data: { id: "i1", email: "learner@example.com" } }),
+        {
+          status: 200,
+        },
+      ),
     );
   });
 
@@ -184,10 +187,9 @@ describe("ShareCourseDialog", () => {
     fireEvent.click(screen.getByText("teach.share.anyone"));
     expect(await screen.findByRole("progressbar")).toBeInTheDocument();
     resolveShare(
-      new Response(
-        JSON.stringify({ success: true, data: { token: "tok", url: "http://x/s" } }),
-        { status: 200 },
-      ),
+      new Response(JSON.stringify({ success: true, data: { token: "tok", url: "http://x/s" } }), {
+        status: 200,
+      }),
     );
   });
 
@@ -198,7 +200,11 @@ describe("ShareCourseDialog", () => {
       const method = init?.method ?? "GET";
       if (u.endsWith("/invites") && method === "GET")
         return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
-      if (u.endsWith("/share") && method === "POST" && String(init?.body ?? "").includes("rotate")) {
+      if (
+        u.endsWith("/share") &&
+        method === "POST" &&
+        String(init?.body ?? "").includes("rotate")
+      ) {
         return new Promise((resolve) => {
           resolveRotate = resolve;
         });
@@ -212,12 +218,13 @@ describe("ShareCourseDialog", () => {
     expect(screen.getByText("teach.share.rotateYes")).toBeInTheDocument();
     expect(await screen.findByRole("progressbar")).toBeInTheDocument();
     resolveRotate(
-      new Response(
-        JSON.stringify({ success: true, data: { token: "tok2", url: "http://x/s2" } }),
-        { status: 200 },
-      ),
+      new Response(JSON.stringify({ success: true, data: { token: "tok2", url: "http://x/s2" } }), {
+        status: 200,
+      }),
     );
-    await waitFor(() => expect(screen.queryByText("teach.share.rotateYes")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText("teach.share.rotateYes")).not.toBeInTheDocument(),
+    );
   });
 
   it("does not post an empty invite", () => {

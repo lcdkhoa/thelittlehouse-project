@@ -1,6 +1,13 @@
 "use client";
 
-import { Box, CircularProgress, IconButton, Link as MuiLink, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  CircularProgress,
+  IconButton,
+  Link as MuiLink,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";

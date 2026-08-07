@@ -178,11 +178,16 @@ describe("CourseFileHub", () => {
     let resolveBulk!: (v: unknown) => void;
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
-      if (key === "GET /api/courses/c1/attachments") return { ok: true, status: 200, json: async () => listOk()() } as never;
+      if (key === "GET /api/courses/c1/attachments")
+        return { ok: true, status: 200, json: async () => listOk()() } as never;
       if (key === "POST /api/attachments/bulk") {
         return new Promise((resolve) => {
           resolveBulk = () =>
-            resolve({ ok: true, status: 200, json: async () => ({ success: true, data: { affected: 1 } }) });
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ success: true, data: { affected: 1 } }),
+            });
         }) as never;
       }
       throw new Error(`unmocked: ${key}`);

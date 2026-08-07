@@ -142,8 +142,18 @@ describe("CoTeachersManager — error mappings & status tones", () => {
   it("colours PENDING (warning) and DECLINED (neutral) status chips", async () => {
     apiClientMock.mockReset();
     apiClientMock.mockResolvedValue([
-      { ...COTEACHER, userId: "p1", status: "PENDING", user: { ...COTEACHER.user, email: "p@x.com" } },
-      { ...COTEACHER, userId: "d1", status: "DECLINED", user: { ...COTEACHER.user, email: "d@x.com" } },
+      {
+        ...COTEACHER,
+        userId: "p1",
+        status: "PENDING",
+        user: { ...COTEACHER.user, email: "p@x.com" },
+      },
+      {
+        ...COTEACHER,
+        userId: "d1",
+        status: "DECLINED",
+        user: { ...COTEACHER.user, email: "d@x.com" },
+      },
     ]);
     renderPanel();
     await screen.findByText("p@x.com");
@@ -181,7 +191,11 @@ describe("CoTeachersManager — error mappings & status tones", () => {
   it("falls back to the email initial/name when a co-teacher has no display name", async () => {
     apiClientMock.mockReset();
     apiClientMock.mockResolvedValue([
-      { ...COTEACHER, userId: "n1", user: { email: "noname@example.com", name: null, image: null } },
+      {
+        ...COTEACHER,
+        userId: "n1",
+        user: { email: "noname@example.com", name: null, image: null },
+      },
     ]);
     renderPanel();
     // The name column falls back to the email (rendered twice: once as the
@@ -220,10 +234,7 @@ describe("CoTeachersManager — error mappings & status tones", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(apiClientMock).not.toHaveBeenCalledWith(
-      "/api/courses/c1/teachers/u2",
-      "DELETE",
-    );
+    expect(apiClientMock).not.toHaveBeenCalledWith("/api/courses/c1/teachers/u2", "DELETE");
   });
 
   it("closes the remove-confirm dialog on backdrop click when not removing", async () => {

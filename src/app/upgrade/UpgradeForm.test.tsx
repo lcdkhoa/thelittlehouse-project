@@ -101,18 +101,14 @@ describe("UpgradeForm — plan summary + checkout", () => {
     vi.mocked(fetch).mockRejectedValue("just a string rejection");
     renderWithProviders(<UpgradeForm {...baseProps} />);
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/something went wrong/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/something went wrong/i)).toBeInTheDocument());
   });
 
   it("falls back to the generic checkout error when the response carries no error code", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false }, false));
     renderWithProviders(<UpgradeForm {...baseProps} />);
     fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    await waitFor(() =>
-      expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument());
   });
 
   it("shows the raw error code verbatim for a totally unmapped code (default switch branch)", async () => {
@@ -174,7 +170,14 @@ describe("UpgradeForm — discount code", () => {
     expect(await screen.findByText(/code SUMMER24 applied/i)).toBeInTheDocument();
 
     Object.defineProperty(window, "location", {
-      value: { get href() { return ""; }, set href(_v) { /* no-op jsdom navigation stub */ } },
+      value: {
+        get href() {
+          return "";
+        },
+        set href(_v) {
+          /* no-op jsdom navigation stub */
+        },
+      },
       writable: true,
     });
     vi.mocked(fetch).mockResolvedValue(
