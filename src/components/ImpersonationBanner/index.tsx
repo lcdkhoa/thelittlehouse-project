@@ -1,7 +1,8 @@
 "use client";
 
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
+import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
@@ -14,15 +15,21 @@ export default function ImpersonationBanner() {
   const { data } = authClient.useSession();
   const { t } = useTranslation();
   const router = useRouter();
+  const [stopping, setStopping] = useState(false);
 
   const impersonatedBy = (data?.session as { impersonatedBy?: string | null } | undefined)
     ?.impersonatedBy;
   if (!impersonatedBy) return null;
 
   const stop = async () => {
-    await authClient.admin.stopImpersonating();
-    router.push("/admin/users");
-    router.refresh();
+    setStopping(true);
+    try {
+      await authClient.admin.stopImpersonating();
+      router.push("/admin/users");
+      router.refresh();
+    } finally {
+      setStopping(false);
+    }
   };
 
   return (
@@ -42,7 +49,14 @@ export default function ImpersonationBanner() {
       <Typography variant="body2">
         {t("admin.impersonating.banner", { email: data?.user?.email ?? "" })}
       </Typography>
-      <Button size="small" variant="outlined" color="inherit" onClick={stop}>
+      <Button
+        size="small"
+        variant="outlined"
+        color="inherit"
+        onClick={stop}
+        disabled={stopping}
+        startIcon={stopping ? <CircularProgress size={14} color="inherit" /> : undefined}
+      >
         {t("admin.impersonating.stop")}
       </Button>
     </Box>

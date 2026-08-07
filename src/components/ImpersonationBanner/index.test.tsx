@@ -55,4 +55,22 @@ describe("ImpersonationBanner", () => {
     expect(push).toHaveBeenCalledWith("/admin/users");
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("disables Stop and shows a spinner while the request is in flight", async () => {
+    session = { session: { impersonatedBy: "admin1" }, user: { email: "victim@x.com" } };
+    let resolveStop!: () => void;
+    stopImpersonating.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStop = () => resolve(undefined);
+        }),
+    );
+    renderT();
+    const btn = screen.getByRole("button", { name: "admin.impersonating.stop" });
+    fireEvent.click(btn);
+    expect(btn).toBeDisabled();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveStop();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+  });
 });
