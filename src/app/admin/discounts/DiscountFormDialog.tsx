@@ -207,7 +207,7 @@ export default function DiscountFormDialog({
           <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("admin.plans.cancel")}
           </ModernButton>
-          <ModernButton buttonVariant="primary" onClick={save} disabled={busy}>
+          <ModernButton buttonVariant="primary" onClick={save} loading={busy}>
             {t("admin.plans.save")}
           </ModernButton>
         </>
