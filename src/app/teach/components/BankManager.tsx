@@ -552,7 +552,7 @@ export default function BankManager() {
             <ModernButton buttonVariant="ghost" onClick={() => setDeleteId(null)} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="error" onClick={remove} disabled={busy}>
+            <Button variant="contained" color="error" onClick={remove} loading={busy}>
               {t("common.delete")}
             </Button>
           </>
@@ -686,7 +686,7 @@ function QuestionDialog({
           <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </ModernButton>
-          <ModernButton buttonVariant="primary" onClick={save} disabled={busy}>
+          <ModernButton buttonVariant="primary" onClick={save} loading={busy}>
             {t("teach.bank.save")}
           </ModernButton>
         </>
