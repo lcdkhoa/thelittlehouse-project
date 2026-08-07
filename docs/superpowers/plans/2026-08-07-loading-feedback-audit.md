@@ -18,6 +18,11 @@ bug the user reported via screenshot, `MediaManager.tsx`'s bulk-delete dialog).
 **Tech Stack:** React 19, MUI 9 (`CircularProgress`, `Button`), the shared `ModernButton`
 (`src/components/ModernButton/`), Vitest + React Testing Library.
 
+> **⚠ STATUS (2026-08-07, updated after QA): Phase A/B/C code-complete but NOT mergeable.** A
+> strict-QA regression pass (D-347) found **10 findings**, two of them HIGH — including one that
+> breaks the epic's own deliverable on 18 of 23 sites. See **Phase D** at the bottom of this file;
+> owner has ruled: fix all 10, leave no debt. Everything below describes A/B/C as shipped.
+>
 > **STATUS (2026-08-07): Phase A + Phase B + Phase C all shipped.** Tasks 1–13 (Phase A/B) done in
 > the first session; the 18-row Backlog table below (Phase C) done in a follow-up session, each row
 > with its own red→green test and its own commit on branch `feat/loading-feedback-audit`. Full
@@ -886,8 +891,142 @@ flips (the tree shape changed), which drops focus and — worse — silently inv
 reference a test took before the click (`PlansManager.test.tsx`'s rollback tests broke this way,
 symptom: `expect(toggle).not.toBeChecked()` failing on a node that still reports the OLD checked
 value). Fix: wrap unconditionally, and make only the spinner itself conditional inside the wrapper.
-| `UpgradeForm.tsx:373` | apply discount code | DISABLED-ONLY, low |
-| `NotificationInbox.tsx:126` | mark all notifications read | NONE, low (optimistic UI hides the button on click) |
+
+---
+
+## Phase D — QA verification findings (2026-08-07, D-347) — **MUST FIX BEFORE MERGE**
+
+A strict-QA regression pass over `0a16783..HEAD` (33 fix commits) found **10 findings**. Build is
+green and 131 files / 1619 tests in the touched areas pass — the defects below are ones the existing
+tests do not assert. Owner decision: **fix all of them, leave no debt.** Ordered by severity.
+
+### D1 (HIGH) — `ModernButton loading` shows the label _under_ the spinner on 18 of 23 sites
+
+MUI hides the label with `&.MuiButton-loading { color: transparent }`
+(`node_modules/@mui/material/Button/Button.js:279-287`). `ModernButton`'s `primary` / `son` / `straw`
+variants add `"&.Mui-disabled": { opacity: 0.5, color: contrastText }`
+(`src/components/ModernButton/index.tsx:35, 61, 70`). Same specificity (0,2,0); `sx` is serialised
+**after** the root variants, so it wins. Measured `getComputedStyle().color` while `loading`:
+
+| variant             | colour                                      | verdict           |
+| ------------------- | ------------------------------------------- | ----------------- |
+| `primary` (default) | `var(--mui-palette-primary-contrasttext)`   | **label visible** |
+| `son`               | `var(--mui-palette-secondary-contrasttext)` | **label visible** |
+| `straw`             | `var(--mui-palette-warning-contrasttext)`   | **label visible** |
+| `secondary`         | `rgba(0, 0, 0, 0)`                          | correct           |
+| `ghost`             | `rgba(0, 0, 0, 0)`                          | correct           |
+
+Affected call sites (18): `DiscountFormDialog:210`, `BroadcastForm:189`, `PlanFormDialog:221`,
+`GrantSeatsDialog:126`, `LessonPane:721`, `ClassInviteBanner:136`, `VideoLessonPlayer:1251`,
+`ClassInvitesPanel:151`, `ClassBar:362/381/400`, `AdmitByEmailField:129`, `ResetProgressDialog:83`,
+`CourseFileHub:572`, `ProctorSettings:249`, `MediaManager:702`, `CoTeachersManager:151`,
+`LiveSessionsPanel:223`.
+
+Fix in `ModernButton` only (one place, all 18 sites inherit it): scope the override so it cannot beat
+the loading rule — e.g. `"&.Mui-disabled:not(.MuiButton-loading)"` — or drop `color` from the
+disabled rule and keep `opacity`. **Why the epic's own tests missed it:** all five new tests in
+`ModernButton/index.test.tsx` assert only that `.MuiCircularProgress-root` exists; none asserts the
+label is hidden. One is literally named _"MUI's native loading wins visually"_ and checks nothing
+visual — rename it and make it assert.
+
+### D2 (HIGH) — busy `ModernFavoriteButton` lets the click escape to the card link
+
+Task 4 wrapped the `IconButton` in a bare `<span>` (`src/components/ModernFavoriteButton/index.tsx:65,80`)
+and added `disabled={busy}`. A disabled `ButtonBase` gets `pointer-events: none`
+(`node_modules/@mui/material/ButtonBase/ButtonBase.js:76-80`), so the click hit-tests onto the
+`<span>` — which has no `preventDefault`/`stopPropagation` — and bubbles to the card's
+`<Link href={/courses/${course.slug}}>` (`CoursesIndexClient.tsx:758`, heart at `:921`). Breaks the
+invariant this component documents at `index.tsx:16` ("Safe inside a linked card: clicks never
+propagate"). Repro: `/courses`, signed in, throttled network, double-click a card's heart → second
+click navigates away. Fix: put the same guard on the wrapper `<span>` (do **not** use
+`pointer-events: none` on the span — that reopens the hole).
+
+### D3 (MEDIUM) — `ShareCourseDialog.rotate()` fails silently, confirm row stuck open
+
+`src/app/teach/components/ShareCourseDialog.tsx:99-110`. `setConfirmingRotate(false)` moved into the
+`try` after the await, and there is no `catch`. On a failed `POST /api/courses/:id/share` the spinner
+stops, the confirm row stays open, and nothing is reported — the exact "looks like nothing happened"
+symptom this plan exists to remove, and a violation of the 3-tier form-error rule in `CLAUDE.md`.
+Same shape in `disable()` (`:88-98`). Both also leave an unhandled promise rejection. Fix: add a
+`catch` routing through the existing error surface and close/reset the confirm row.
+
+### D4 (MEDIUM) — `RevocationQueue`: Approve spins Approve **and** Reject
+
+`src/app/admin/certificates/RevocationQueue.tsx:124-146` — one `busyCode` drives both buttons on the
+row, so the spinner lies about which action is running. This is the same gotcha the epic fixed for
+`ClassInviteBanner`/`ClassInvitesPanel` via `{id, action}` — Task 9 above specified the wrong
+behaviour and the new test cements it with `expect(screen.getAllByRole("progressbar")).toHaveLength(2)`.
+Fix the code to `{code, action}`, and fix that assertion.
+
+### D5 (MEDIUM) — the original audit was not exhaustive
+
+The Self-Review above claims every destructive "disabled-only" case has a task. A re-scan for
+`<Button|<ModernButton>` with a busy-shaped `disabled=` and no spinner (Cancel buttons excluded)
+returns **56 sites across 34 files** (43 disabled-only + 13 text-swap-only). That count is a
+heuristic upper bound — some are ghost/secondary cancels the filter missed — but these 7 were
+hand-verified as genuine, in-scope misses:
+
+| Site                             | Action                                               | State          |
+| -------------------------------- | ---------------------------------------------------- | -------------- |
+| `UserActionsPanel.tsx:621`       | **delete a user** (irreversible)                     | DISABLED-ONLY  |
+| `UserActionsPanel.tsx` (13 more) | ban / unban / role / tier / impersonate / send reset | DISABLED-ONLY  |
+| `CourseProgressPanel.tsx:421` +4 | **reset learner progress** (admin side)              | DISABLED-ONLY  |
+| `OpenLearnersPanel.tsx:110`      | admit learners into a class                          | DISABLED-ONLY  |
+| `ChangePasswordSection.tsx:228`  | change password                                      | TEXT-SWAP only |
+| `EnrollCta.tsx:170`              | **enrol in a course** — primary learner CTA          | TEXT-SWAP only |
+| `AssignmentSubmit.tsx:415`       | submit an assignment (slow, file upload)             | TEXT-SWAP only |
+
+Note the inconsistency: `ResetProgressDialog` (teacher) got a spinner, `CourseProgressPanel` (admin,
+same action) did not. **Correctly excluded, do not "fix":** `DiscountsManager` (inherits the fix via
+the shared `ConfirmDialog`), `MyNotesList` (fully optimistic with rollback), `HeaderAuth.chooseTheme`
+/ `handleSignOut` (the menu closes on click — same reasoning as `NotificationInbox`; write that
+reasoning down this time).
+
+### D6 (LOW) — five orphaned i18n keys
+
+`teach.class.creating / saving / ending / deleting / resetting` (`vi.ts:2640-2643, 2701`, mirrored in
+`en.ts`) are referenced nowhere in `src/` after the text-swaps were removed. Decide deliberately:
+either delete all five from both files, or keep the descriptive verb by pairing the spinner with the
+label (`loadingPosition="start"`) — do not leave them dangling.
+
+### D7 (LOW) — `NotificationInbox` mark-all-read is a silent liar on failure
+
+The Phase C "no code change" justification is **verified accurate** — `setUnread(0)` is synchronous
+and the button is gated on `unread > 0`, so it genuinely unmounts on click
+(`src/components/Notifications/NotificationInbox.tsx:100-104`). But the POST is `.catch(() => {})`:
+a failure leaves the UI claiming "all read" until the next reload. Pre-existing, but this plan looked
+straight at that line and didn't note it.
+
+### D8 (LOW) — `ImpersonationBanner` re-enables mid-navigation
+
+`src/components/ImpersonationBanner/index.tsx:23-32` — `finally { setStopping(false) }` fires right
+after `router.push`, so the button un-disables while the navigation is still pending.
+
+### D9 (LOW) — invite panels: only the accept branch is tested
+
+`ClassInviteBanner` / `ClassInvitesPanel` — "decline spins, accept disabled" is unverified. Add the
+mirror test to both.
+
+### D10 (LOW) — this plan file had two duplicated, malformed table rows
+
+Leftover `UpgradeForm.tsx:373` / `NotificationInbox.tsx:126` rows orphaned after the gotcha
+paragraph. **Fixed by this edit.**
+
+### Verified clean (don't re-audit these)
+
+- MUI's `loading` implies `disabled` (`Button.js:578: disabled || loading`) — every site that dropped
+  a standalone `disabled={busy}` is behaviourally equivalent; checked one by one that the _other_
+  validation predicate survived (`LessonPane`, `VideoLessonPlayer`, `AdmitByEmailField`,
+  `CoTeachersManager`, `LiveSessionsPanel`, `ResetProgressDialog`).
+- No shared-flag collisions: `ClassBar`'s `pending` across 4 dialogs, `MediaManager`'s `busy`
+  (delete vs replace), `ProctorSettings`' `saving` (`:155` downgraded branch vs `:249` normal) — all
+  mutually exclusive.
+- The unconditional-`Stack` pattern in `PlansManager` / `NotificationPreferencesSection` is applied
+  correctly; `CircularProgress` is imported in both.
+- `UpgradeForm` downgrade: dialog blocks close while submitting, closes on both success and error.
+- The huge `UpgradeForm.test.tsx` (+525/−482) and `CoTeachersManager.test.tsx` (+298/−264) diffs are
+  whitespace reflow; real change is +91/−14. No test was weakened.
+- Commit discipline: 33/33 fix commits carry exactly 1 source + 1 test file.
 
 ## Note for the CLAUDE.md session close-out
 
