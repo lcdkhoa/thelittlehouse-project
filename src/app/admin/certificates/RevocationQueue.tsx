@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
@@ -124,7 +124,13 @@ export default function RevocationQueue({
                     <Button
                       variant="contained"
                       color="error"
-                      startIcon={<BanIcon size={16} />}
+                      startIcon={
+                        busyCode === item.code ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <BanIcon size={16} />
+                        )
+                      }
                       disabled={busyCode === item.code}
                       onClick={() => resolve(item.code, "approve")}
                       sx={{ textTransform: "none", fontWeight: 600 }}
@@ -134,7 +140,7 @@ export default function RevocationQueue({
                     <ModernButton
                       buttonVariant="secondary"
                       startIcon={<XIcon size={16} />}
-                      disabled={busyCode === item.code}
+                      loading={busyCode === item.code}
                       onClick={() => resolve(item.code, "reject")}
                     >
                       {t("admin.certificates.reject")}

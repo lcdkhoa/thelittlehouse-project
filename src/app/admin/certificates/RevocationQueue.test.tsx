@@ -78,6 +78,27 @@ describe("RevocationQueue", () => {
     );
   });
 
+  it("disables and shows a spinner on the clicked row's button while approving", async () => {
+    let resolveFetch!: (v: unknown) => void;
+    global.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = () => resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
+        }),
+    ) as unknown as typeof fetch;
+    renderQ([item(), item({ id: "r2", studentName: "Binh", code: "CERT-999" })]);
+    const approveButtons = screen.getAllByRole("button", { name: "admin.certificates.approve" });
+    fireEvent.click(approveButtons[0]);
+
+    expect(approveButtons[0]).toBeDisabled();
+    expect(approveButtons[1]).not.toBeDisabled(); // other row unaffected
+    // The busy row's approve AND reject buttons both spin (shared busyCode
+    // flag disables the whole row, unchanged from before this fix).
+    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+    resolveFetch(undefined);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
   it("shows a form banner when the API rejects the action", async () => {
     global.fetch = vi.fn(() =>
       Promise.resolve({
