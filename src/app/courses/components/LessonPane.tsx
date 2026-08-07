@@ -33,7 +33,7 @@ import { formatTimestamp } from "@/utils/format-timestamp";
 import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
 import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
-import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import AssignmentSubmit from "./AssignmentSubmit";
 import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
@@ -93,7 +93,7 @@ export default function LessonPane({
   // Guest mode (D-233/237): identity + progress live in a player-level provider
   // (localStorage-backed) so they survive lesson navigation. The entry gate is
   // hosted by PlayerShell, not here. `guest` is null for real users.
-  const guest = useGuestSessionContext();
+  const guest = useSimulationSessionContext();
   const loginHref =
     typeof window !== "undefined"
       ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`

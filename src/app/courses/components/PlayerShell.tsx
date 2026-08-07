@@ -11,9 +11,9 @@ import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
 import {
-  GuestSessionProvider,
-  useGuestSessionContext,
-} from "@/contexts/GuestSessionContext";
+  SimulationSessionProvider,
+  useSimulationSessionContext,
+} from "@/contexts/SimulationSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import {
@@ -42,6 +42,7 @@ export default function PlayerShell({
   resetDefaults,
   courseBg = DEFAULT_COURSE_BACKGROUND,
   isGuest = false,
+  simulate = false,
   progress,
   rail,
   pane,
@@ -59,6 +60,8 @@ export default function PlayerShell({
   courseBg?: CourseBackground;
   /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
   isGuest?: boolean;
+  /** Mô phỏng học sinh chặt (D-349) — cùng khung phiên ephemeral với khách. */
+  simulate?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -67,7 +70,10 @@ export default function PlayerShell({
     // Guest session sits OUTSIDE the settings/timer tree so the entry gate +
     // localStorage progress live once for the whole player and survive lesson
     // navigation (D-237 — the pane remounts per ?lesson=, this must not).
-    <GuestSessionProvider courseId={courseId} isGuest={isGuest}>
+    <SimulationSessionProvider
+      courseId={courseId}
+      mode={isGuest ? "guest" : simulate ? "simulate" : null}
+    >
       <CourseSettingsProvider
         courseId={courseId}
         initial={initialSettings}
@@ -86,7 +92,7 @@ export default function PlayerShell({
         </QuizTimerProvider>
       </CourseSettingsProvider>
       {isGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
-    </GuestSessionProvider>
+    </SimulationSessionProvider>
   );
 }
 
@@ -96,7 +102,7 @@ export default function PlayerShell({
  * which is what made the old in-`LessonPane` dialog re-fire and freeze the page.
  */
 function GuestGateHost({ courseTitle }: { courseTitle: string }) {
-  const guest = useGuestSessionContext();
+  const guest = useSimulationSessionContext();
   // Hydrated with a name → the guest is already in; render nothing.
   if (!guest || guest.name) return null;
   const loginHref =

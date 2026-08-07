@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { CourseSettingsProvider } from "@/contexts/CourseSettingsContext";
-import { GuestSessionProvider } from "@/contexts/GuestSessionContext";
+import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
@@ -87,11 +87,11 @@ function renderPane(ui: ReactElement) {
             resetDefaults={DEFAULT_COURSE_SETTINGS}
           >
             {/* The guest session now lives at the player level (D-237); wrap so
-                LessonPane's useGuestSessionContext reads the localStorage-backed
+                LessonPane's useSimulationSessionContext reads the localStorage-backed
                 store the same way it does under PlayerShell. */}
-            <GuestSessionProvider courseId="course-1" isGuest>
+            <SimulationSessionProvider courseId="course-1" mode="guest">
               {children}
-            </GuestSessionProvider>
+            </SimulationSessionProvider>
           </CourseSettingsProvider>
         </LocaleProvider>
       </ThemeProvider>
