@@ -261,6 +261,7 @@ export async function getCourseViewAccess(
 export async function getLessonGate(
   lessonId: string,
   user: CourseViewer | null,
+  opts: { simulate?: boolean } = {},
 ): Promise<{
   courseId: string;
   ownerId: string | null;
@@ -319,7 +320,10 @@ export async function getLessonGate(
     availableFrom: mod.availableFrom,
     availableUntil: mod.availableUntil,
     isUnlocked: mod.unlocks.length > 0,
-    isOwnerOrAdmin,
+    // Mô phỏng học sinh chặt (D-349). `simulate` chỉ được phép chảy vào ĐÚNG
+    // chỗ này — cổng gating. Nhét nó vào bất kỳ phép kiểm visibility nào ở trên
+    // là chủ khóa bị 404 khỏi chính khóa DRAFT của mình.
+    isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
   });
 
   return {

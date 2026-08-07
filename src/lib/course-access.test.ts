@@ -420,4 +420,85 @@ describe("getLessonGate", () => {
     expect(gate?.canView).toBe(true); // PUBLIC
     expect(gate?.lock.locked).toBe(false);
   });
+
+  // ── Strict learner simulation (D-349) ──────────────────────────────────────
+  // `simulate` may reach EXACTLY ONE thing: the `isOwnerOrAdmin` argument of
+  // computeModuleLock. Every visibility/ownership answer must be untouched —
+  // otherwise an owner 404s out of their own DRAFT course.
+  describe("simulate (D-349)", () => {
+    const future = () => new Date(Date.now() + 60 * 60 * 1000);
+
+    it("keeps a SCHEDULED module locked for the owner while simulating", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+      expect(gate?.lock.reasons).toContain("schedule_before");
+    });
+
+    it("keeps a PASSWORD module locked for the owner while simulating", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ passwordHash: "salt:hash" }));
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+      expect(gate?.lock.reasons).toContain("password");
+    });
+
+    it("leaves the owner unlocked when NOT simulating (D-227 behaviour unchanged)", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
+      const gate = await getLessonGate("l1", owner);
+      expect(gate?.lock.locked).toBe(false);
+    });
+
+    it("never removes ACCESS: a DRAFT course stays visible to its owner while simulating", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({
+          availableFrom: future(),
+          course: {
+            visibility: "DRAFT",
+            ownerId: "owner1",
+            invites: [],
+            enrollments: [],
+            teachers: [],
+          },
+        }),
+      );
+      const gate = await getLessonGate("l1", owner, { simulate: true });
+      expect(gate?.isOwnerOrAdmin).toBe(true);
+      expect(gate?.canView).toBe(true);
+      expect(gate?.lock.locked).toBe(true);
+    });
+
+    it("locks an ACCEPTED co-teacher too while simulating", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({
+          availableFrom: future(),
+          course: {
+            visibility: "PUBLIC",
+            ownerId: "owner1",
+            invites: [],
+            enrollments: [],
+            teachers: [{ id: "ct1" }],
+          },
+        }),
+      );
+      const gate = await getLessonGate("l1", otherTeacher, { simulate: true });
+      expect(gate?.isOwnerOrAdmin).toBe(true);
+      expect(gate?.lock.locked).toBe(true);
+    });
+
+    it("locks an ADMIN too while simulating", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
+      const gate = await getLessonGate("l1", admin, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+    });
+
+    it("changes NOTHING for a student — they are already under every restriction", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
+      const plain = await getLessonGate("l1", stranger);
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
+      const simulated = await getLessonGate("l1", stranger, { simulate: true });
+      expect(simulated?.lock.locked).toBe(plain?.lock.locked);
+      expect(simulated?.canView).toBe(plain?.canView);
+      expect(simulated?.isOwnerOrAdmin).toBe(plain?.isOwnerOrAdmin);
+    });
+  });
 });

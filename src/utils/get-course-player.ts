@@ -134,7 +134,7 @@ function toPlayerAttachment(a: {
 export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
-  opts: { guest?: ShareGuest | null } = {},
+  opts: { guest?: ShareGuest | null; simulate?: boolean } = {},
 ): Promise<CoursePlayerData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -247,7 +247,9 @@ export async function getCoursePlayerData(
       availableFrom: m.availableFrom,
       availableUntil: m.availableUntil,
       isUnlocked: unlockedModuleIds.has(m.id),
-      isOwnerOrAdmin,
+      // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở
+      // course-access.ts `getLessonGate`. Chỉ cổng gating, không đụng quyền xem.
+      isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
       now,
     });
 
