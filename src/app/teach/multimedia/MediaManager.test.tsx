@@ -172,6 +172,56 @@ describe("MediaManager detail drawer", () => {
     fireEvent.click(confirmBtns[confirmBtns.length - 1]);
     await waitFor(() => expect(replaceCalls()).toBe(1));
   });
+
+  it("shows a spinner on the replace-confirm button while the POST is in flight", async () => {
+    let resolveReplace!: (v: unknown) => void;
+    const fm = vi.fn((input: string, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.includes("/api/media/assets/m1/replace")) {
+        return new Promise((resolve) => {
+          resolveReplace = () =>
+            resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        });
+      }
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "GET") {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: DETAIL }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [VIDEO, IMAGE],
+            total: 2,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 10 * 1024 * 1024,
+            facets: { courses: [{ id: "c1", title: "Course One" }] },
+          },
+        }),
+      });
+    });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByText("Lesson One")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }));
+    fireEvent.click(screen.getByText("pick-new"));
+    await waitFor(() => expect(screen.getByText("Continue")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Continue"));
+    await waitFor(() =>
+      expect(screen.getByText(/Are you sure you want to replace/i)).toBeInTheDocument(),
+    );
+    const confirmBtns = screen.getAllByRole("button", { name: "Replace file" });
+    fireEvent.click(confirmBtns[confirmBtns.length - 1]);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolveReplace(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  });
 });
 
 // A media list containing a single not-in-use video, plus its detail endpoint.
@@ -231,6 +281,29 @@ describe("MediaManager metadata + delete", () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it("shows a spinner on Save while the metadata PATCH is in flight", async () => {
+    let resolvePatch!: (v: unknown) => void;
+    const fm = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).match(/\/assets\/m1$/) && init?.method === "PATCH") {
+        return new Promise((resolve) => {
+          resolvePatch = () =>
+            resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+        });
+      }
+      return mockFetchFree()(input, init);
+    });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByDisplayValue("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    resolvePatch(undefined);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 
   /**

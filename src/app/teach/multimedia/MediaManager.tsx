@@ -699,7 +699,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                     {t("teach.media.replaceCta")}
                   </ModernButton>
                 ) : null}
-                <ModernButton buttonVariant="primary" onClick={saveMeta} disabled={savingMeta}>
+                <ModernButton buttonVariant="primary" onClick={saveMeta} loading={savingMeta}>
                   {t("teach.media.save")}
                 </ModernButton>
               </Stack>
@@ -907,7 +907,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             <ModernButton buttonVariant="ghost" onClick={() => setReplaceStep(0)} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="error" onClick={confirmReplace} disabled={busy}>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={confirmReplace}
+              disabled={busy}
+              startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+            >
               {t("teach.media.replaceConfirm")}
             </Button>
           </>
