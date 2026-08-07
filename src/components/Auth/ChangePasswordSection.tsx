@@ -224,8 +224,15 @@ export default function ChangePasswordSection({
           {/* Never disabled on "form incomplete" (spec §7.1): a grey button says
               nothing about WHICH box is wrong. Submit always works; the empty
               boxes go red and the first one takes focus. `changing` still
-              disables — that is in-flight, not validation. */}
-          <ModernButton buttonVariant="primary" onClick={handleChange} disabled={changing}>
+              disables — that is in-flight, not validation, and `loading`
+              implies `disabled` (Button.js:578). The spinner sits BESIDE the
+              verb (loadingPosition="start") so "Updating…" stays readable. */}
+          <ModernButton
+            buttonVariant="primary"
+            onClick={handleChange}
+            loading={changing}
+            loadingPosition="start"
+          >
             {changing ? t("account.password.changing") : t("account.password.title")}
           </ModernButton>
         </Stack>

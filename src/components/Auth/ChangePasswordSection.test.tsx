@@ -204,6 +204,34 @@ describe("ChangePasswordSection — a successful change", () => {
     expect(body).toEqual({ currentPassword: "old-pass", newPassword: "new-pass-long" });
   });
 
+  // D-347/D5: the button swapped its label to "Updating…" but showed no spinner —
+  // a text change alone is easy to miss on a slow link. Owner's call (2026-08-07):
+  // keep the verb AND add the spinner beside it (loadingPosition="start").
+  it("spins next to the label — keeping the verb — while the change is in flight", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(new Response(JSON.stringify({ success: true, data: {} })));
+          }),
+      ),
+    );
+    render();
+    await fill(user, "old-pass", "new-pass-long", "new-pass-long");
+    await user.click(submit());
+
+    const btn = await screen.findByRole("button", { name: /Updating/ });
+    expect(btn.querySelector(".MuiCircularProgress-root")).not.toBeNull();
+    // The verb must stay READABLE — the spinner sits beside it, not over it.
+    expect(window.getComputedStyle(btn).color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(btn).toBeDisabled();
+    release();
+    await waitFor(() => expect(submit()).not.toBeDisabled());
+  });
+
   it("confirms and clears the form so the passwords don't linger on screen", async () => {
     const user = userEvent.setup();
     mockPassword({});
