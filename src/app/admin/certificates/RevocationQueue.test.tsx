@@ -93,9 +93,40 @@ describe("RevocationQueue", () => {
 
     expect(approveButtons[0]).toBeDisabled();
     expect(approveButtons[1]).not.toBeDisabled(); // other row unaffected
-    // The busy row's approve AND reject buttons both spin (shared busyCode
-    // flag disables the whole row, unchanged from before this fix).
-    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+
+    // D-347/D4: only the button that was actually clicked may spin. One shared
+    // `busyCode` made Reject spin too, so the UI lied about which action was
+    // running — the same gotcha this epic fixed for the class-invite panels.
+    const rejectButtons = screen.getAllByRole("button", { name: "admin.certificates.reject" });
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    expect(approveButtons[0]).toContainElement(screen.getByRole("progressbar"));
+    // Reject on the same row is still blocked (one action per row at a time)…
+    expect(rejectButtons[0]).toBeDisabled();
+    // …but shows no spinner of its own.
+    expect(rejectButtons[0].querySelector(".MuiCircularProgress-root")).toBeNull();
+    resolveFetch(undefined);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("spins only Reject when Reject is the clicked action", async () => {
+    let resolveFetch!: (v: unknown) => void;
+    global.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = () =>
+            resolve({ ok: true, json: () => Promise.resolve({ success: true }) });
+        }),
+    ) as unknown as typeof fetch;
+    renderQ([item(), item({ id: "r2", studentName: "Binh", code: "CERT-999" })]);
+    const rejectButtons = screen.getAllByRole("button", { name: "admin.certificates.reject" });
+    const approveButtons = screen.getAllByRole("button", { name: "admin.certificates.approve" });
+    fireEvent.click(rejectButtons[0]);
+
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    expect(rejectButtons[0]).toContainElement(screen.getByRole("progressbar"));
+    expect(approveButtons[0]).toBeDisabled();
+    expect(approveButtons[0].querySelector(".MuiCircularProgress-root")).toBeNull();
+    expect(rejectButtons[1]).not.toBeDisabled(); // other row unaffected
     resolveFetch(undefined);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
