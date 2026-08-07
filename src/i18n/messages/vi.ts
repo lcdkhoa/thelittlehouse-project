@@ -1347,6 +1347,7 @@ export const vi = {
       postErrorShort: "Lỗi gửi.",
       posted: "Bình luận đã được đăng.",
       deleted: "Bình luận đã bị xóa.",
+      deleteError: "Không xóa được bình luận.",
       anonymous: "Người dùng",
       roleAdmin: "Quản trị viên",
       roleTeacher: "Giáo viên",

@@ -150,6 +150,45 @@ describe("DiscussionThread", () => {
     await waitFor(() => expect((input as HTMLTextAreaElement).value).toBe(""));
   });
 
+  // D-347/D5: Send only greyed out. Worse, `busy` is shared by the whole thread —
+  // a naive `loading={busy}` would spin the reply composer's Send too. The flag is
+  // therefore LOCAL to each Composer, which is per-composer by construction.
+  it("spins the Send button of the composer that was used, not the other one", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(jsonResponse({ success: true, data: { id: "m2" } }));
+          }),
+      );
+
+    renderThread(
+      <DiscussionThread
+        lessonId="lesson-1"
+        currentUserId="user-1"
+        canModerate={false}
+        isAuthenticated
+        preview={false}
+      />,
+    );
+    await screen.findByText("Hello there");
+    // Open the reply composer so TWO Send buttons are on screen at once.
+    await user.click(screen.getByRole("button", { name: "Reply" }));
+    await screen.findByPlaceholderText("Write a reply…");
+
+    const input = screen.getByPlaceholderText("Share your thoughts…");
+    await user.type(input, "My comment");
+    const [rootSend, replySend] = screen.getAllByRole("button", { name: "Send" });
+    await user.click(rootSend);
+
+    await waitFor(() => expect(rootSend.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(replySend.querySelector(".MuiCircularProgress-root")).toBeNull();
+    release();
+  });
+
   it("preview mode appends the comment locally without calling the POST endpoint", async () => {
     const user = userEvent.setup();
     renderThread(
@@ -173,6 +212,82 @@ describe("DiscussionThread", () => {
       (c) => (c[1] as RequestInit | undefined)?.method === "POST",
     );
     expect(postCalls.length).toBe(0);
+  });
+
+  // D-347/D5: the delete confirm only greyed out. The trash icon that OPENS this
+  // dialog stays spinner-free — it fires nothing.
+  it("spins the delete confirm while the DELETE is in flight", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(jsonResponse({}, true));
+          }),
+      );
+
+    renderThread(
+      <DiscussionThread
+        lessonId="lesson-1"
+        currentUserId="user-1"
+        canModerate={false}
+        isAuthenticated
+        preview={false}
+      />,
+    );
+    await screen.findByText("Hello there");
+    const deleteBtn = screen
+      .getAllByRole("button")
+      .find((b) => b.querySelector("svg") && !b.textContent && b.className.includes("colorError"));
+    await user.click(deleteBtn!);
+
+    const dialog = (await screen.findByText("Confirm deletion")).closest(
+      '[role="dialog"]',
+    ) as HTMLElement;
+    const confirm = within(dialog).getByRole("button", { name: "Delete" });
+    await user.click(confirm);
+
+    await waitFor(() => expect(confirm.querySelector(".MuiCircularProgress-root")).not.toBeNull());
+    expect(
+      within(dialog)
+        .getByRole("button", { name: "Cancel" })
+        .querySelector(".MuiCircularProgress-root"),
+    ).toBeNull();
+    release();
+  });
+
+  // Adjacent silent-failure found while fixing the spinner (D-347/D5): the DELETE
+  // response was never checked, so a 403 still announced "Comment deleted." and the
+  // comment just reappeared on the next load.
+  it("reports a rejected delete instead of claiming success", async () => {
+    const user = userEvent.setup();
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: false, error: "errors.forbidden" }, false));
+
+    renderThread(
+      <DiscussionThread
+        lessonId="lesson-1"
+        currentUserId="user-1"
+        canModerate={false}
+        isAuthenticated
+        preview={false}
+      />,
+    );
+    await screen.findByText("Hello there");
+    const deleteBtn = screen
+      .getAllByRole("button")
+      .find((b) => b.querySelector("svg") && !b.textContent && b.className.includes("colorError"));
+    await user.click(deleteBtn!);
+    const dialog = (await screen.findByText("Confirm deletion")).closest(
+      '[role="dialog"]',
+    ) as HTMLElement;
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("You don't have permission to do this.")).toBeInTheDocument();
+    expect(screen.queryByText("Comment deleted.")).not.toBeInTheDocument();
   });
 
   it("toggles a reply composer for a top-level message", async () => {

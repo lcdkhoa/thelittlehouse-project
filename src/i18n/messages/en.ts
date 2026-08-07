@@ -1346,6 +1346,7 @@ export const en: Messages = {
       postErrorShort: "Send error.",
       posted: "Comment posted.",
       deleted: "Comment deleted.",
+      deleteError: "Could not delete the comment.",
       anonymous: "User",
       roleAdmin: "Admin",
       roleTeacher: "Teacher",
