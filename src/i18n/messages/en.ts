@@ -86,6 +86,7 @@ export const en: Messages = {
       pledgeLength: "The pledge needs 4–120 characters.",
       issuerTooLong: "This must be 120 characters or fewer.",
       revokeReasonLength: "The revocation reason needs 3–1000 characters.",
+      imageTooLarge: "Images must be 4 MB or smaller. Please shrink the image and try again.",
       mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
       mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
       transcriptTooLong: "The transcript is longer than the allowed limit.",
@@ -1640,7 +1641,7 @@ export const en: Messages = {
       uploadHintBulk: "Multiple audio and image files. Videos must be uploaded one at a time.",
       uploadStart: "Upload",
       uploadBusy: "Uploading…",
-      uploadImageTooBig: "{name}: images must be 5 MB or smaller.",
+      uploadImageTooBig: "{name}: images must be 4 MB or smaller.",
       uploadVideoInBulk: "{name}: videos can only be uploaded one at a time (skipped).",
       uploadUnsupported: "{name}: unsupported file type (skipped).",
       uploadOverQuota:

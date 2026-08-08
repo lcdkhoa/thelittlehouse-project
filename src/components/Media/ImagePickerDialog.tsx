@@ -15,6 +15,7 @@ import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { compressImageIfNeeded } from "@/lib/image-compress";
 import { serverErrorText } from "@/lib/resolve-field-error";
 import MediaLibraryPicker from "./MediaLibraryPicker";
 
@@ -102,8 +103,12 @@ export default function ImagePickerDialog({
     setUploading(true);
     setError("");
     try {
+      // Nén trước khi gửi — đây là đường chèn ảnh chính của editor và ảnh bìa,
+      // nơi ảnh chụp điện thoại (3–8 MB) tới thẳng từ máy người dùng. Không nén
+      // thì trần 4 MB biến thành "không dùng được ảnh của mình".
+      const prepared = await compressImageIfNeeded(file);
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", prepared);
       const res = await fetch(uploadEndpoint, { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok || !json.success) {

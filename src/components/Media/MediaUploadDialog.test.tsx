@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor } from "../../../test/render";
+import { act, fireEvent, renderWithProviders, screen, waitFor } from "../../../test/render";
 import MediaUploadDialog from "./MediaUploadDialog";
 
 const snackbar = { success: vi.fn(), error: vi.fn() };
@@ -11,6 +11,15 @@ vi.mock("@/contexts/SnackbarContext", () => ({
 const uploadImageFile = vi.fn(async () => undefined);
 const uploadAudioFile = vi.fn(async () => undefined);
 const uploadVideoFile = vi.fn(async () => undefined);
+
+// Nén ảnh ở client (spec 2026-08-08 §5.5). Mặc định là "không nén được" —
+// đúng như jsdom, nơi canvas/createImageBitmap không tồn tại.
+const compressMock = vi.fn(async (f: File) => f);
+vi.mock("@/lib/image-compress", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/image-compress")>("@/lib/image-compress");
+  return { ...actual, compressImageIfNeeded: (f: File) => compressMock(f) };
+});
 
 vi.mock("./upload-helpers", () => ({
   IMAGE_ACCEPT: "image/*",
@@ -44,9 +53,13 @@ function renderDialog(props: Partial<ComponentProps<typeof MediaUploadDialog>> =
   return { ...result, onClose, onUploaded };
 }
 
-function pick(files: File[]) {
+// Chọn tệp giờ là bất đồng bộ: dialog nén ảnh NGAY khi chọn (spec 2026-08-08
+// §5.5) để con số dung lượng và cảnh báo "ảnh quá lớn" nói về tệp sẽ được gửi.
+async function pick(files: File[]) {
   const el = document.querySelector('input[type="file"]') as HTMLInputElement;
-  fireEvent.change(el, { target: { files } });
+  await act(async () => {
+    fireEvent.change(el, { target: { files } });
+  });
 }
 
 function switchBulk() {
@@ -58,47 +71,65 @@ beforeEach(() => {
   uploadImageFile.mockResolvedValue(undefined);
   uploadAudioFile.mockResolvedValue(undefined);
   uploadVideoFile.mockResolvedValue(undefined);
+  compressMock.mockImplementation(async (f: File) => f);
 });
 
 describe("MediaUploadDialog", () => {
-  it("single mode keeps only the first file even when FileList has many", () => {
+  it("single mode keeps only the first file even when FileList has many", async () => {
     renderDialog();
-    pick([file("a.png", 100, "image/png"), file("b.png", 100, "image/png")]);
+    await pick([file("a.png", 100, "image/png"), file("b.png", 100, "image/png")]);
     expect(screen.getByText("a.png")).toBeInTheDocument();
     expect(screen.queryByText("b.png")).not.toBeInTheDocument();
   });
 
-  it("blocks upload when over quota for non-admin", () => {
+  it("blocks upload when over quota for non-admin", async () => {
     renderDialog({ remainingBytes: 50 });
-    pick([file("big.png", 100, "image/png")]);
+    await pick([file("big.png", 100, "image/png")]);
     expect(screen.getByText(/exceed your remaining storage/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
   });
 
-  it("admin bypasses the client-side quota gate", () => {
+  it("admin bypasses the client-side quota gate", async () => {
     renderDialog({ remainingBytes: 50, isAdmin: true });
-    pick([file("big.png", 100, "image/png")]);
+    await pick([file("big.png", 100, "image/png")]);
     expect(screen.queryByText(/exceed your remaining storage/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload" })).not.toBeDisabled();
   });
 
-  it("blocks oversized images (>5MB) and unsupported mime types", () => {
+  // Ảnh quá trần mà nén KHÔNG cứu được (jsdom không có createImageBitmap nên
+  // compressImageIfNeeded trả nguyên tệp — đúng nhánh trình duyệt chịu thua).
+  it("blocks oversized images (>4MB) and unsupported mime types", async () => {
     const { unmount } = renderDialog({ remainingBytes: 100 * 1024 * 1024 });
-    pick([file("huge.png", 6 * 1024 * 1024, "image/png")]);
+    await pick([file("huge.png", 6 * 1024 * 1024, "image/png")]);
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
-    expect(screen.getByText(/5 MB or smaller/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 MB or smaller/i)).toBeInTheDocument();
     unmount();
 
     renderDialog({ remainingBytes: 100 * 1024 * 1024 });
-    pick([file("x.bin", 10, "application/octet-stream")]);
+    await pick([file("x.bin", 10, "application/octet-stream")]);
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
     expect(screen.getByText(/unsupported file type/i)).toBeInTheDocument();
+  });
+
+  it("ảnh được nén NGAY khi chọn — hàng hiện tệp sẽ gửi, không phải tệp gốc", async () => {
+    // Nén thật (canvas) không chạy được trong jsdom, nên chốt hành vi ở tầng
+    // ranh giới: dialog hiển thị đúng thứ compressImageIfNeeded trả về.
+    const compressed = file("phone.jpg", 1 * 1024 * 1024, "image/jpeg");
+    compressMock.mockResolvedValueOnce(compressed);
+
+    renderDialog({ remainingBytes: 2 * 1024 * 1024 });
+    await pick([file("phone.png", 9 * 1024 * 1024, "image/png")]);
+
+    expect(screen.getByText("phone.jpg")).toBeInTheDocument();
+    expect(screen.queryByText("phone.png")).not.toBeInTheDocument();
+    // 9 MB gốc vượt hạn mức 2 MB; 1 MB sau khi nén thì không — nút phải mở.
+    expect(screen.getByRole("button", { name: "Upload" })).not.toBeDisabled();
   });
 
   it("bulk mode skips videos on upload while still uploading image/audio", async () => {
     const { onUploaded, onClose } = renderDialog({ remainingBytes: 50 * 1024 * 1024 });
     switchBulk();
-    pick([
+    await pick([
       file("a.png", 100, "image/png"),
       file("v.mp4", 200, "video/mp4"),
       file("b.mp3", 100, "audio/mpeg"),
@@ -125,7 +156,7 @@ describe("MediaUploadDialog", () => {
         }),
     );
     renderDialog({ remainingBytes: 50 * 1024 * 1024 });
-    pick([file("a.png", 100, "image/png")]);
+    await pick([file("a.png", 100, "image/png")]);
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
 
     const btn = await screen.findByRole("button", { name: /Uploading/i });
@@ -138,25 +169,25 @@ describe("MediaUploadDialog", () => {
     uploadImageFile.mockRejectedValueOnce(new Error("boom"));
     const { onUploaded } = renderDialog({ remainingBytes: 50 * 1024 * 1024 });
     switchBulk();
-    pick([file("a.png", 10, "image/png"), file("b.mp3", 10, "audio/mpeg")]);
+    await pick([file("a.png", 10, "image/png"), file("b.mp3", 10, "audio/mpeg")]);
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
     expect(onUploaded).toHaveBeenCalled();
   });
 
-  it("removeFile drops a row; Upload disabled with no files; Cancel closes when idle", () => {
+  it("removeFile drops a row; Upload disabled with no files; Cancel closes when idle", async () => {
     const { onClose } = renderDialog();
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
-    pick([file("keep.png", 10, "image/png")]);
+    await pick([file("keep.png", 10, "image/png")]);
     fireEvent.click(screen.getByLabelText("Delete"));
     expect(screen.queryByText("keep.png")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("mode switch clears previously picked files", () => {
+  it("mode switch clears previously picked files", async () => {
     renderDialog();
-    pick([file("solo.png", 10, "image/png")]);
+    await pick([file("solo.png", 10, "image/png")]);
     expect(screen.getByText("solo.png")).toBeInTheDocument();
     switchBulk();
     expect(screen.queryByText("solo.png")).not.toBeInTheDocument();

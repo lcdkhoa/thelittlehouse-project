@@ -82,9 +82,17 @@ describe("POST /api/media/upload-image", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 413 for an image over 5MB", async () => {
-    const res = await POST(makeReq(img("image/jpeg", 5 * 1024 * 1024 + 1)));
+  // Trần 4 MB chứ không phải 5: Vercel cắt body của function ở 4.5 MB nên trần
+  // cũ là trần không thể đạt (spec 2026-08-08 §5.5).
+  it("returns 413 for an image over 4MB, with an i18n key not an English sentence", async () => {
+    const res = await POST(makeReq(img("image/jpeg", 4 * 1024 * 1024 + 1)));
     expect(res.status).toBe(413);
+    expect((await res.json()).error).toBe("errors.field.imageTooLarge");
+  });
+
+  it("vẫn nhận ảnh đúng 4 MB (biên là <=, không phải <)", async () => {
+    const res = await POST(makeReq(img("image/jpeg", 4 * 1024 * 1024)));
+    expect(res.status).toBe(200);
   });
 
   it("maps a 401 from requireAuth", async () => {

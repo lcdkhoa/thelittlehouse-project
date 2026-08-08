@@ -86,6 +86,7 @@ export const vi = {
       pledgeLength: "Lời cam kết cần 4–120 ký tự.",
       issuerTooLong: "Nội dung này không được vượt quá 120 ký tự.",
       revokeReasonLength: "Lý do thu hồi cần 3–1000 ký tự.",
+      imageTooLarge: "Ảnh phải từ 4 MB trở xuống. Hãy thu nhỏ ảnh rồi thử lại.",
       mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
       mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
       transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
@@ -1642,7 +1643,7 @@ export const vi = {
       uploadHintBulk: "Nhiều tệp âm thanh và ảnh. Video phải tải lên từng tệp một.",
       uploadStart: "Tải lên",
       uploadBusy: "Đang tải lên…",
-      uploadImageTooBig: "{name}: ảnh phải từ 5 MB trở xuống.",
+      uploadImageTooBig: "{name}: ảnh phải từ 4 MB trở xuống.",
       uploadVideoInBulk: "{name}: video chỉ tải lên được từng tệp một (đã bỏ qua).",
       uploadUnsupported: "{name}: loại tệp không hỗ trợ (đã bỏ qua).",
       uploadOverQuota:

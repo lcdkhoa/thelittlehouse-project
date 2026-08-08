@@ -17,6 +17,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { IMAGE_MAX_BYTES, compressImageIfNeeded } from "@/lib/image-compress";
 import {
   AUDIO_ACCEPT,
   IMAGE_ACCEPT,
@@ -25,8 +26,6 @@ import {
   uploadImageFile,
   uploadVideoFile,
 } from "./upload-helpers";
-
-const IMAGE_MAX = 5 * 1024 * 1024;
 
 function kindOf(file: File): "IMAGE" | "AUDIO" | "VIDEO" | null {
   if (file.type.startsWith("image/")) return "IMAGE";
@@ -94,7 +93,7 @@ export default function MediaUploadDialog({
 
   const totalBytes = useMemo(() => files.reduce((s, f) => s + f.size, 0), [files]);
   const overQuota = !isAdmin && totalBytes > remainingBytes;
-  const oversizeImages = files.filter((f) => kindOf(f) === "IMAGE" && f.size > IMAGE_MAX);
+  const oversizeImages = files.filter((f) => kindOf(f) === "IMAGE" && f.size > IMAGE_MAX_BYTES);
   const bulkVideos = mode === "bulk" ? files.filter((f) => kindOf(f) === "VIDEO") : [];
   const unsupported = files.filter((f) => kindOf(f) === null);
   const canUpload =
@@ -104,9 +103,13 @@ export default function MediaUploadDialog({
     oversizeImages.length === 0 &&
     unsupported.length === 0;
 
-  const pickFiles = (list: FileList | null) => {
+  const pickFiles = async (list: FileList | null) => {
     if (!list) return;
-    const arr = Array.from(list);
+    const picked = Array.from(list);
+    // Nén NGAY khi chọn, không phải lúc gửi: con số hiện trên hàng, phép cộng
+    // dung lượng và cảnh báo "ảnh quá lớn" đều phải nói về tệp SẼ ĐƯỢC GỬI.
+    // Nén lúc gửi thì người dùng bị chặn bởi một con số không còn đúng nữa.
+    const arr = await Promise.all(picked.map((f) => compressImageIfNeeded(f)));
     setFiles(mode === "single" ? arr.slice(0, 1) : arr);
     setStatuses({});
     // Let the same file be re-picked after being removed (input keeps its value).
@@ -208,7 +211,7 @@ export default function MediaUploadDialog({
               ? `${IMAGE_ACCEPT},${AUDIO_ACCEPT}`
               : `${IMAGE_ACCEPT},${AUDIO_ACCEPT},${VIDEO_ACCEPT}`
           }
-          onChange={(e) => pickFiles(e.target.files)}
+          onChange={(e) => void pickFiles(e.target.files)}
         />
         <Box
           onClick={() => !busy && inputRef.current?.click()}

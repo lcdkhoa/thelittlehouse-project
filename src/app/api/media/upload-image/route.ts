@@ -2,6 +2,7 @@ import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { IMAGE_MAX_BYTES } from "@/lib/image-compress";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
 import { assertStorageWithin } from "@/lib/media-storage";
 
@@ -27,10 +28,10 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
     if (!file) return jsonError(400, "No file provided");
     if (!file.type.startsWith("image/")) return jsonError(400, "Only image files are allowed");
-    // Cap size before buffering + base64-encoding into memory (mirrors the
-    // discussion image route's 5 MB guard).
-    const MAX_BYTES = 5 * 1024 * 1024;
-    if (file.size > MAX_BYTES) return jsonError(413, "Image must be 5 MB or smaller");
+    // Cap size before buffering + base64-encoding into memory. 4 MB, not 5:
+    // Vercel cắt body của function ở 4.5 MB nên trần cũ là trần không thể đạt
+    // (xem `image-compress.ts`). Client đã nén trước khi gửi; đây là chốt cuối.
+    if (file.size > IMAGE_MAX_BYTES) return jsonError(413, "errors.field.imageTooLarge");
 
     // Total-storage quota (D-198). Image uploads carry no courseId, so the owner
     // is the actor (spec §5 "Known gap"); admin bypasses.

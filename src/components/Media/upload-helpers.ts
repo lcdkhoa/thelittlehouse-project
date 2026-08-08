@@ -1,6 +1,7 @@
 "use client";
 
 import * as tus from "tus-js-client";
+import { compressImageIfNeeded } from "@/lib/image-compress";
 import { probeVideoHeight } from "@/utils/probe-video-height";
 
 /**
@@ -39,7 +40,10 @@ class EncodeFailedError extends Error {}
  * deadline — it must always terminate, since the caller's dialog is locked while
  * it runs.
  */
-async function pollUntilEncoded(videoId: string, t: (key: string) => string): Promise<number | null> {
+async function pollUntilEncoded(
+  videoId: string,
+  t: (key: string) => string,
+): Promise<number | null> {
   const deadline = Date.now() + POLL_DEADLINE_MS;
   let consecutiveErrors = 0;
   for (;;) {
@@ -66,8 +70,12 @@ async function pollUntilEncoded(videoId: string, t: (key: string) => string): Pr
 
 /** Upload an image (server-side Cloudinary, registered READY). */
 export async function uploadImageFile(file: File): Promise<UploadedAsset> {
+  // Nén TRƯỚC khi gửi: một mình trần 4 MB sẽ chặn đúng ảnh chụp điện thoại
+  // (3–8 MB là bình thường), mà thứ giáo viên cần là ảnh lên được, không phải
+  // một bài học về nén ảnh.
+  const prepared = await compressImageIfNeeded(file);
   const fd = new FormData();
-  fd.append("file", file);
+  fd.append("file", prepared);
   const res = await fetch("/api/media/upload-image", { method: "POST", body: fd });
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error ?? "Upload failed");
@@ -75,7 +83,10 @@ export async function uploadImageFile(file: File): Promise<UploadedAsset> {
 }
 
 /** Upload an audio file to R2 via a presigned PUT (registered UPLOADING). */
-export async function uploadAudioFile(file: File, courseId?: string | null): Promise<UploadedAsset> {
+export async function uploadAudioFile(
+  file: File,
+  courseId?: string | null,
+): Promise<UploadedAsset> {
   const res = await fetch("/api/media/audio-upload-url", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -147,5 +158,10 @@ export async function uploadVideoFile(
   });
   onPhase?.("processing");
   const durationSec = await pollUntilEncoded(videoId, t);
-  return { url: hlsUrl as string, bunnyVideoId: videoId as string, durationSec, assetId: assetId ?? null };
+  return {
+    url: hlsUrl as string,
+    bunnyVideoId: videoId as string,
+    durationSec,
+    assetId: assetId ?? null,
+  };
 }
