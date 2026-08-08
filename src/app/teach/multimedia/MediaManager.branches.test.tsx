@@ -63,6 +63,7 @@ const VIDEO = {
   courseId: null,
   thumbnailUrl: "thumb:g",
   usedCount: 0,
+  usageComplete: true,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-02T00:00:00.000Z",
 };
@@ -315,9 +316,7 @@ describe("MediaManager — detail fetch resolves without success (no throw)", ()
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
-    await waitFor(() =>
-      expect(screen.getByText("Not used in any lesson yet.")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText("Not used anywhere yet.")).toBeInTheDocument());
   });
 });
 
@@ -380,14 +379,15 @@ describe("MediaManager — doDelete failure", () => {
   });
 });
 
-describe("MediaManager — admin viewing an asset with unknown usage (usedCount null)", () => {
-  it("does not force-delete and shows the image-unknown copy for an IMAGE asset", async () => {
+describe("MediaManager — admin viewing an asset chưa soi hết lượt dùng", () => {
+  it("does not force-delete and shows the unknown-usage copy when usageComplete is false", async () => {
     const image = {
       ...VIDEO,
       id: "m1",
       kind: "IMAGE",
       url: "https://cdn/x.png",
-      usedCount: null,
+      usedCount: 0,
+      usageComplete: false,
     };
     const fm = vi.fn((input: string, init?: { method?: string }) => {
       const url = String(input);
@@ -417,8 +417,8 @@ describe("MediaManager — admin viewing an asset with unknown usage (usedCount 
       ),
     ).toBeInTheDocument();
 
-    // isAdmin is true but usedCount is null (not a positive count), so `forced`
-    // resolves false via the `?? 0` fallback: no force=1 flag on the DELETE.
+    // isAdmin is true but usedCount is 0 (not a positive count), so `forced`
+    // resolves false: no force=1 flag on the DELETE.
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(
@@ -679,5 +679,206 @@ describe("MediaManager — drawer preview by kind", () => {
     await screen.findByDisplayValue("Intro clip");
     const video = document.querySelector("video") as HTMLVideoElement;
     expect(video.src).toBe("");
+  });
+});
+
+// ─── Pha B: ảnh có số thật + nhãn theo cặp (usedCount, usageComplete) ──────────
+describe("MediaManager — nhãn lượt dùng theo bất biến #5", () => {
+  const image = (over: Record<string, unknown>) => ({
+    ...VIDEO,
+    id: "m1",
+    kind: "IMAGE",
+    url: "https://cdn/x.png",
+    thumbnailUrl: null,
+    durationSec: null,
+    ...over,
+  });
+
+  it("đếm được 2 nơi nhưng chưa soi hết ⇒ 'At least 2', KHÔNG rơi về 'Unknown'", async () => {
+    // Bất biến #5: số dương thì LUÔN được nói ra, kể cả khi chưa soi hết.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([image({ usedCount: 2, usageComplete: false })]))),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("At least 2 place(s)")).toBeInTheDocument());
+    expect(screen.queryByText("Unknown")).not.toBeInTheDocument();
+  });
+
+  it("0 nơi + chưa soi hết ⇒ 'Unknown', không được nói 'Not used'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([image({ usedCount: 0, usageComplete: false })]))),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Unknown")).toBeInTheDocument());
+    expect(screen.queryByText("Not used")).not.toBeInTheDocument();
+  });
+
+  it("0 nơi + đã soi hết ⇒ 'Not used'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(listResponse([{ ...VIDEO, usedCount: 0, usageComplete: true }]))),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Not used")).toBeInTheDocument());
+  });
+});
+
+describe("MediaManager — ảnh đang dùng bị chặn xoá (pha B)", () => {
+  const inUseImage = {
+    ...VIDEO,
+    id: "m1",
+    kind: "IMAGE",
+    url: "https://cdn/x.png",
+    thumbnailUrl: null,
+    durationSec: null,
+    usedCount: 1,
+    usageComplete: false,
+  };
+
+  it("giáo viên: nút chuyển vào thùng rác bị khoá kèm số nơi", async () => {
+    // Trước pha B ảnh luôn "không xác định" nên nút này LUÔN mở — đúng khoảng hở.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: { method?: string }) => {
+        const url = String(input);
+        if (url.match(/\/api\/media\/assets\/m1$/) && (init?.method ?? "GET") === "GET") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { asset: inUseImage, usage: [], usageHidden: 1 },
+            }),
+          });
+        }
+        return Promise.resolve(listResponse([inUseImage]));
+      }),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Move to trash" })).toBeDisabled(),
+    );
+    expect(screen.getByText(/used in 1 lesson/i)).toBeInTheDocument();
+    // Không liệt kê được nơi nào (khoá học của người khác) nhưng vẫn phải nói ra là
+    // CÓ nơi — nếu không, người dùng đọc "chưa dùng ở đâu" rồi ngơ ngác vì bị chặn.
+    expect(screen.getByText("and 1 other place(s) you cannot view")).toBeInTheDocument();
+    expect(screen.queryByText("Not used anywhere yet.")).not.toBeInTheDocument();
+  });
+});
+
+describe("MediaManager — danh sách nơi dùng đa bề mặt", () => {
+  it("khoá học có link, ngân hàng có link, ảnh đại diện KHÔNG link", async () => {
+    const image = {
+      ...VIDEO,
+      id: "m1",
+      kind: "IMAGE",
+      url: "https://cdn/x.png",
+      thumbnailUrl: null,
+      durationSec: null,
+      usedCount: 3,
+      usageComplete: false,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: { method?: string }) => {
+        const url = String(input);
+        if (url.match(/\/api\/media\/assets\/m1$/) && (init?.method ?? "GET") === "GET") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                asset: image,
+                usage: [
+                  { kind: "course", courseId: "c1", courseSlug: "s1", label: "Khoá 1" },
+                  { kind: "bank", label: "Câu hỏi X" },
+                  { kind: "avatar", label: "Ảnh đại diện", labelKey: "teach.media.usageAvatar" },
+                ],
+                usageHidden: 2,
+              },
+            }),
+          });
+        }
+        return Promise.resolve(listResponse([image]));
+      }),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Khoá 1" })).toHaveAttribute(
+        "href",
+        "/teach/courses/c1",
+      ),
+    );
+    expect(screen.getByRole("link", { name: "Question bank: Câu hỏi X" })).toHaveAttribute(
+      "href",
+      "/teach/questions",
+    );
+    // Ảnh đại diện: nhãn đi qua labelKey (server không biết locale) và KHÔNG có link.
+    expect(screen.getByText("Profile picture")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profile picture" })).not.toBeInTheDocument();
+    expect(screen.getByText("and 2 other place(s) you cannot view")).toBeInTheDocument();
+  });
+});
+
+describe("MediaManager — xoá hàng loạt sau khi ảnh có số thật", () => {
+  const inUse = {
+    ...VIDEO,
+    id: "m1",
+    kind: "IMAGE",
+    url: "https://cdn/a.png",
+    thumbnailUrl: null,
+    durationSec: null,
+    usedCount: 1,
+    usageComplete: false,
+  };
+  const free = { ...inUse, id: "m2", name: "Free image", usedCount: 0 };
+
+  function installList(isAdmin: boolean) {
+    const fm = vi.fn((input: string, init?: { method?: string }) => {
+      if ((init?.method ?? "GET") === "DELETE") {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+      }
+      return Promise.resolve(listResponse([inUse, free]));
+    });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={isAdmin} />, { locale: "en" });
+    return fm;
+  }
+
+  async function selectAllAndTrash() {
+    await waitFor(() => expect(screen.getByText("Free image")).toBeInTheDocument());
+    // Ô đầu tiên là select-all của thanh chọn (nằm TRÊN bảng).
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Move to trash" }));
+    // Nút xác nhận trong hộp thoại mang nhãn chung "Delete".
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  }
+
+  it("giáo viên BỎ QUA ảnh đang dùng (một lần DELETE, không có force)", async () => {
+    const fm = installList(false);
+    await selectAllAndTrash();
+    await waitFor(() =>
+      expect(fm.mock.calls.filter((c) => c[1]?.method === "DELETE")).toHaveLength(1),
+    );
+    const call = fm.mock.calls.find((c) => c[1]?.method === "DELETE");
+    expect(String(call?.[0])).toContain("/api/media/assets/m2");
+    expect(String(call?.[0])).not.toContain("force=1");
+  });
+
+  it("admin tự gửi force=1 cho ảnh đang dùng", async () => {
+    const fm = installList(true);
+    await selectAllAndTrash();
+    await waitFor(() =>
+      expect(fm.mock.calls.filter((c) => c[1]?.method === "DELETE")).toHaveLength(2),
+    );
+    expect(
+      fm.mock.calls.some((c) => c[1]?.method === "DELETE" && String(c[0]).includes("force=1")),
+    ).toBe(true);
   });
 });

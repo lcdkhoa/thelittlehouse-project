@@ -1671,8 +1671,14 @@ export const vi = {
       colUpdated: "Cập nhật",
       colActions: "Thao tác",
       inUseCount: "{count} bài học",
+      // Khi chưa soi hết mọi nơi (ảnh, trước pha C): nói con số ĐẾM ĐƯỢC chứ
+      // không rơi về "Không xác định" và làm mất luôn con số — bất biến #5.
+      inUseAtLeast: "Ít nhất {count} nơi",
       inUseUnknown: "Không xác định",
       notUsed: "Chưa dùng",
+      usageAvatar: "Ảnh đại diện",
+      usageBank: "Ngân hàng câu hỏi",
+      usageOthers: "và {count} nơi khác bạn không xem được",
       statusUploading: "Đang tải lên",
       statusReady: "Sẵn sàng",
       statusFailed: "Thất bại",
@@ -1686,7 +1692,7 @@ export const vi = {
       save: "Lưu",
       saved: "Đã lưu thay đổi.",
       usedByTitle: "Đang dùng trong",
-      usedByEmpty: "Chưa được dùng trong bài học nào.",
+      usedByEmpty: "Chưa được dùng ở đâu.",
       deleteCta: "Xoá tệp",
       deleteConfirmTitle: "Xoá tệp này?",
       deleteConfirmBody: "Tệp và bản lưu trên máy chủ sẽ bị xoá vĩnh viễn. Không thể hoàn tác.",

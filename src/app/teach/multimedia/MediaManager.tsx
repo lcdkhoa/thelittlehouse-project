@@ -43,11 +43,15 @@ import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { formatDate } from "@/utils/format";
 
 interface UsageRef {
-  kind: "lesson" | "question";
+  // Union phải khớp `UsageRef` của server (`src/lib/media-usage.ts`).
+  kind: "lesson" | "course" | "bank" | "avatar";
   lessonId?: string;
   lessonTitle?: string;
+  courseId?: string;
   courseSlug?: string;
   label: string;
+  /** Nhãn i18n cho ref không mang dữ liệu người dùng (ảnh đại diện). */
+  labelKey?: string;
 }
 
 export type MediaKind = "VIDEO" | "AUDIO" | "IMAGE";
@@ -71,7 +75,12 @@ export interface AssetRow {
   ownerId: string | null;
   courseId: string | null;
   thumbnailUrl: string | null;
-  usedCount: number | null;
+  /**
+   * Hai trường ĐI CÙNG NHAU (bất biến #5). Từ pha B `usedCount` là SỐ cho mọi
+   * loại — cái chưa chắc chắn nằm ở `usageComplete`, không nằm ở một số `null`.
+   */
+  usedCount: number;
+  usageComplete: boolean;
   createdAt: string;
   updatedAt: string;
   /** Có giá trị = đang trong thùng rác (spec 2026-08-08). */
@@ -143,6 +152,8 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   // Detail drawer + its edit form + usage list.
   const [selected, setSelected] = useState<AssetRow | null>(null);
   const [usage, setUsage] = useState<UsageRef[] | null>(null);
+  /** Nơi có tham chiếu nhưng người xem không được phép thấy (spec §6). */
+  const [usageHidden, setUsageHidden] = useState(0);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   // Transcript of the selected AUDIO asset (D-251). Lives on the FILE, so editing
@@ -241,11 +252,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     // endpoint doesn't carry the transcript, only the detail one does (D-251).
     setEditTranscript(row.transcript ?? "");
     setUsage(null);
+    setUsageHidden(0);
     try {
       const res = await fetch(`/api/media/assets/${row.id}`);
       const json = await res.json();
       if (res.ok && json.success) {
         setUsage(json.data.usage as UsageRef[]);
+        setUsageHidden((json.data.usageHidden as number) ?? 0);
         setEditTranscript((json.data.asset?.transcript as string | null) ?? "");
       } else setUsage([]);
     } catch {
@@ -256,6 +269,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const closeDrawer = () => {
     setSelected(null);
     setUsage(null);
+    setUsageHidden(0);
   };
 
   const toggleOne = (id: string) =>
@@ -286,6 +300,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     let failed = 0;
     for (const id of selectedIds) {
       const row = rows.find((r) => r.id === id);
+      // `?? 0` giờ CHỈ còn nghĩa "không tìm thấy dòng trên trang này"; nó không
+      // còn là cửa hậu cho ảnh nữa. Hệ quả cố ý của pha B: ảnh đang dùng bị giáo
+      // viên bỏ qua / admin force, y như video và âm thanh.
       const used = row?.usedCount ?? 0;
       if (!isAdmin && used > 0) {
         skipped += 1;
@@ -365,7 +382,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
        drawer footer's Delete CTA, which only renders when `selected` is set. */
     if (!selected) return;
     const permanent = isTrash;
-    const forced = !permanent && isAdmin && (selected.usedCount ?? 0) > 0;
+    const forced = !permanent && isAdmin && selected.usedCount > 0;
     const query = permanent ? "?permanent=1" : forced ? "?force=1" : "";
     setBusy(true);
     try {
@@ -373,9 +390,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error();
       if (permanent) snackbar.success(t("teach.media.permanentDeleted"));
-      // Ảnh chưa có số đếm lượt dùng ở pha A (`usedCount === null`), nên câu
-      // báo phải nói thẳng hậu quả thay vì giả vờ là đã kiểm tra xong.
-      else if (selected.usedCount === null) snackbar.success(t("teach.media.trashedUnknownUsage"));
+      // Theo CỜ chứ không theo loại tệp: chưa soi hết mọi nơi thì câu báo phải nói
+      // thẳng hậu quả thay vì giả vờ là đã kiểm tra xong. Pha C lật cờ này cho ảnh
+      // mà không phải sửa lại chỗ này.
+      else if (!selected.usageComplete) snackbar.success(t("teach.media.trashedUnknownUsage"));
       else snackbar.success(t("teach.media.trashed"));
       setDeleteOpen(false);
       closeDrawer();
@@ -502,14 +520,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     closeDrawer();
   };
 
-  const selectedInUse = !!selected && (selected.usedCount ?? 0) > 0;
-  const selectedIsImage = selected?.kind === "IMAGE";
+  const selectedInUse = !!selected && selected.usedCount > 0;
   // A teacher can't delete a file that's still referenced; an admin can force it.
   const deleteBlockedForTeacher = !isAdmin && selectedInUse;
   const canReplace = selected?.kind === "VIDEO" || selected?.kind === "AUDIO";
-  // Both `deleteBlockedForTeacher` and `isAdmin && selectedInUse` already imply
-  // selectedInUse, which requires usedCount > 0 (i.e. non-null) — so the `?? 0`
-  // fallback below can never actually trigger wherever these are displayed.
+  // `?? 0` chỉ chạy khi chưa chọn dòng nào (drawer đóng), lúc đó không hiển thị.
   /* v8 ignore next */
   const displayedUsedCount = selected?.usedCount ?? 0;
 
@@ -517,12 +532,36 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const usedPct = capBytes > 0 ? Math.min(100, Math.round((usedBytes / capBytes) * 100)) : 0;
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
+  // Nhãn quyết định bởi CẶP (usedCount, usageComplete) — bất biến #5:
+  // đã soi hết + 0 ⇒ "Chưa dùng"; chưa soi hết + 0 ⇒ "Không xác định";
+  // chưa soi hết + n>0 ⇒ "Ít nhất n nơi" (không được nuốt mất con số).
   const usageChip = (r: AssetRow) => {
-    if (r.usedCount === null)
-      return <ModernChip tone="neutral" label={t("teach.media.inUseUnknown")} />;
-    if (r.usedCount === 0) return <ModernChip tone="neutral" label={t("teach.media.notUsed")} />;
-    return <ModernChip tone="info" label={t("teach.media.inUseCount", { count: r.usedCount })} />;
+    if (r.usedCount === 0)
+      return (
+        <ModernChip
+          tone="neutral"
+          label={t(r.usageComplete ? "teach.media.notUsed" : "teach.media.inUseUnknown")}
+        />
+      );
+    return (
+      <ModernChip
+        tone="info"
+        label={t(r.usageComplete ? "teach.media.inUseCount" : "teach.media.inUseAtLeast", {
+          count: r.usedCount,
+        })}
+      />
+    );
   };
+
+  /** Nơi dùng nào bấm được thì bấm — mỗi bề mặt có một đường sửa riêng. */
+  const usageHref = (u: UsageRef) =>
+    u.kind === "lesson" && u.lessonId
+      ? `/teach/lessons/${u.lessonId}`
+      : u.kind === "course" && u.courseId
+        ? `/teach/courses/${u.courseId}`
+        : u.kind === "bank"
+          ? "/teach/questions"
+          : null;
 
   const columns: ModernTableColumn<AssetRow>[] = [
     {
@@ -948,28 +987,46 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               </Box>
             ) : null}
             <DrawerSection title={t("teach.media.usedByTitle")}>
-              {usage === null ? null : usage.length === 0 ? (
+              {usage === null ? null : usage.length === 0 && usageHidden === 0 ? (
                 <Typography variant="body2" color="text.secondary">
                   {t("teach.media.usedByEmpty")}
                 </Typography>
               ) : (
                 <Stack spacing={0.75}>
-                  {usage.map((u, i) =>
-                    u.lessonId ? (
+                  {usage.map((u, i) => {
+                    // `labelKey` cho ref không mang dữ liệu người dùng (ảnh đại
+                    // diện): server không biết locale nên gửi key, không gửi câu.
+                    // Ref ngân hàng thì thêm tiền tố, vì một đoạn prompt trần
+                    // không nói được nó là bài học hay câu hỏi ngân hàng.
+                    const text = u.labelKey
+                      ? t(u.labelKey)
+                      : u.kind === "bank"
+                        ? `${t("teach.media.usageBank")}: ${u.label}`
+                        : u.label;
+                    const href = usageHref(u);
+                    return href ? (
                       <MuiLink
-                        key={`${u.lessonId}-${i}`}
+                        key={`${u.kind}-${i}`}
                         component={NextLink}
-                        href={`/teach/lessons/${u.lessonId}`}
+                        href={href}
                         variant="body2"
                       >
-                        {u.label}
+                        {text}
                       </MuiLink>
                     ) : (
-                      <Typography key={i} variant="body2">
-                        {u.label}
+                      <Typography key={`${u.kind}-${i}`} variant="body2">
+                        {text}
                       </Typography>
-                    ),
-                  )}
+                    );
+                  })}
+                  {/* Nơi người này không được xem vẫn phải hiện ra như một con số:
+                      danh sách rỗng mà nút xoá bị khoá là một câu đố, không phải
+                      một lời giải thích. */}
+                  {usageHidden > 0 ? (
+                    <Typography variant="body2" color="text.secondary">
+                      {t("teach.media.usageOthers", { count: usageHidden })}
+                    </Typography>
+                  ) : null}
                 </Stack>
               )}
             </DrawerSection>
@@ -1012,7 +1069,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             ? t("teach.media.permanentConfirmBody")
             : isAdmin && selectedInUse
               ? t("teach.media.forceDeleteBody", { count: displayedUsedCount })
-              : selectedIsImage
+              : // Theo CỜ chứ không theo loại tệp: câu "không kiểm tra được" chỉ
+                // đúng khi thật sự chưa soi hết mọi nơi.
+                !selected?.usageComplete
                 ? t("teach.media.trashImageUnknown")
                 : t("teach.media.trashConfirmBody")}
         </Typography>

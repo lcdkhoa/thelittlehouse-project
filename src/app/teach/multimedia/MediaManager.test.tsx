@@ -47,6 +47,7 @@ const VIDEO = {
   courseId: null,
   thumbnailUrl: "thumb:g",
   usedCount: 2,
+  usageComplete: true,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-02T00:00:00.000Z",
 };
@@ -61,7 +62,10 @@ const IMAGE = {
   name: "Diagram",
   durationSec: null,
   thumbnailUrl: null,
-  usedCount: null,
+  // Pha B: ảnh CÓ số thật, nhưng chưa soi hết (thân bài học chưa index) ⇒ 0 +
+  // chưa-đủ ⇒ nhãn "Không xác định".
+  usedCount: 0,
+  usageComplete: false,
 };
 
 const DETAIL = {
