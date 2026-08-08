@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { usedBytesForOwner } from "@/lib/media-storage";
+import { daysLeftBeforePurge, trashedBytesForOwner } from "@/lib/media-trash";
 import { countUsage, usedMediaKeys } from "@/lib/media-usage";
 import { bunnyHlsUrl, bunnySignedThumbUrl } from "@/utils/bunny-stream";
 
@@ -43,6 +45,7 @@ export async function GET(req: NextRequest) {
     const q = sp.get("q")?.trim();
     const status = sp.get("status");
     const unusedOnly = sp.get("unusedOnly") === "1";
+    const trashed = sp.get("trashed") === "1";
     const from = dateParam(sp.get("from"));
     const to = dateParam(sp.get("to"));
     const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
@@ -51,7 +54,12 @@ export async function GET(req: NextRequest) {
     const scope: Record<string, unknown> = {};
     if (user.role !== "admin") scope.ownerId = user.id;
 
-    const where: Record<string, unknown> = { ...scope };
+    // Trục thùng rác luôn được nêu tường minh: thiếu nó thì danh sách chính trộn cả
+    // file đã xoá và giáo viên không hiểu vì sao "xoá rồi vẫn còn".
+    const where: Record<string, unknown> = {
+      ...scope,
+      deletedAt: trashed ? { not: null } : null,
+    };
     // `.length` required — `{ in: [] }` matches 0 rows, not "no filter".
     if (kinds.length) where.kind = { in: kinds };
     if (courseIds.length) where.courseId = { in: courseIds };
@@ -104,7 +112,7 @@ export async function GET(req: NextRequest) {
       where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
     }
 
-    const [rows, total, storageAgg, facetRows] = await Promise.all([
+    const [rows, total, facetRows] = await Promise.all([
       prisma.mediaAsset.findMany({
         where,
         orderBy: { updatedAt: "desc" },
@@ -125,21 +133,26 @@ export async function GET(req: NextRequest) {
           height: true,
           ownerId: true,
           courseId: true,
+          deletedAt: true,
           updatedAt: true,
           createdAt: true,
         },
       }),
       prisma.mediaAsset.count({ where }),
-      prisma.mediaAsset.aggregate({
-        where: user.role === "admin" ? {} : { ownerId: user.id, status: { not: "FAILED" } },
-        _sum: { sizeBytes: true },
-      }),
       // Facet on scope only — never on where — so filters do not shrink options.
       prisma.mediaAsset.findMany({
         where: scope,
         distinct: ["courseId"],
         select: { courseId: true, course: { select: { id: true, title: true } } },
       }),
+    ]);
+
+    // MỘT nguồn sự thật với cổng chặn upload (`assertStorageWithin`): route này
+    // từng tự `aggregate` trên `mediaAsset` nên bỏ sót `LessonAttachment` và hiện
+    // số NHỎ HƠN số mà cổng chặn dùng — giáo viên thấy "còn chỗ" rồi bị chặn.
+    const [usedBytes, trashedBytes] = await Promise.all([
+      user.role === "admin" ? Promise.resolve(0) : usedBytesForOwner(user.id),
+      user.role === "admin" ? Promise.resolve(0) : trashedBytesForOwner(user.id),
     ]);
 
     const usage = await countUsage(
@@ -157,6 +170,9 @@ export async function GET(req: NextRequest) {
         r.kind === "VIDEO" && r.bunnyVideoId ? bunnySignedThumbUrl(r.bunnyVideoId) : null,
       // null = unknown (image); a number = the live count.
       usedCount: r.kind === "IMAGE" ? null : (usage.get(r.id) ?? 0),
+      // Số ngày còn lại trước khi purge — tính ở SERVER để client không nhân đôi
+      // hằng số 7 ngày (`media-trash.ts` là server-only).
+      daysLeft: r.deletedAt ? daysLeftBeforePurge(r.deletedAt) : null,
     }));
 
     return jsonOk({
@@ -164,7 +180,8 @@ export async function GET(req: NextRequest) {
       total,
       page,
       pageSize: PAGE_SIZE,
-      usedBytes: storageAgg._sum.sizeBytes ?? 0,
+      usedBytes,
+      trashedBytes,
       facets: {
         courses: facetRows
           .filter((r) => r.course)

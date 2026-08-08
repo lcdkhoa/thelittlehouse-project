@@ -19,6 +19,13 @@ vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])),
   usedMediaKeys: vi.fn().mockResolvedValue({ videoIds: [], audioUrls: [] }),
 }));
+vi.mock("@/lib/media-storage", () => ({ usedBytesForOwner: vi.fn() }));
+vi.mock("@/lib/media-trash", () => ({
+  trashedBytesForOwner: vi.fn(),
+  // Phép tính ngày đã có unit test riêng ở media-trash.test.ts; ở đây chỉ cần chốt
+  // rằng SERVER tính và payload mang theo giá trị đó.
+  daysLeftBeforePurge: vi.fn(() => 3),
+}));
 vi.mock("@/utils/bunny-stream", () => ({
   bunnySignedThumbUrl: (id: string) => `thumb:${id}`,
   bunnyHlsUrl: (id: string) => `hls:${id}`,
@@ -26,6 +33,8 @@ vi.mock("@/utils/bunny-stream", () => ({
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
+import { usedBytesForOwner } from "@/lib/media-storage";
+import { trashedBytesForOwner } from "@/lib/media-trash";
 import { usedMediaKeys } from "@/lib/media-usage";
 
 const mockedAuth = vi.mocked(requireAuth);
@@ -41,6 +50,8 @@ beforeEach(() => {
   mockedAuth.mockResolvedValue({ id: "u1", role: "teacher" } as never);
   prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 1024 } });
   prismaMock.mediaAsset.count.mockResolvedValue(1);
+  vi.mocked(usedBytesForOwner).mockResolvedValue(1024);
+  vi.mocked(trashedBytesForOwner).mockResolvedValue(0);
 });
 
 describe("GET /api/media/assets", () => {
@@ -388,15 +399,97 @@ describe("GET /api/media/assets", () => {
     expect(json.data.page).toBe(1);
   });
 
-  it("defaults usedBytes to 0 when the aggregate has no rows", async () => {
+  it("defaults usedBytes to 0 when the owner has nothing stored", async () => {
     prismaMock.mediaAsset.findMany.mockResolvedValue([]);
     prismaMock.mediaAsset.count.mockResolvedValue(0);
-    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
+    vi.mocked(usedBytesForOwner).mockResolvedValue(0);
 
     const res = await GET(makeReq());
     const json = await res.json();
 
     expect(json.data.usedBytes).toBe(0);
+  });
+
+  // ── Thùng rác (spec 2026-08-08) ──
+  it("mặc định KHÔNG liệt kê file trong thùng rác", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq());
+
+    expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ deletedAt: null }) }),
+    );
+  });
+
+  it("?trashed=1 chỉ liệt kê file trong thùng rác", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq("http://x/api/media/assets?trashed=1"));
+
+    expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ deletedAt: { not: null } }) }),
+    );
+  });
+
+  it("facet khoá học KHÔNG bị bó theo trục thùng rác, để danh sách lọc không co lại", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+
+    await GET(makeReq("http://x/api/media/assets?trashed=1"));
+
+    const facetCall = prismaMock.mediaAsset.findMany.mock.calls.find(
+      (c: unknown[]) => (c[0] as { distinct?: unknown }).distinct,
+    );
+    expect((facetCall![0] as { where: Record<string, unknown> }).where).not.toHaveProperty(
+      "deletedAt",
+    );
+  });
+
+  it("dung lượng đi qua usedBytesForOwner để KHỚP cổng chặn upload, và trả trashedBytes", async () => {
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+    prismaMock.mediaAsset.count.mockResolvedValue(0);
+    vi.mocked(usedBytesForOwner).mockResolvedValue(5000);
+    vi.mocked(trashedBytesForOwner).mockResolvedValue(1200);
+
+    const res = await GET(makeReq());
+    const json = await res.json();
+
+    expect(usedBytesForOwner).toHaveBeenCalledWith("u1");
+    expect(json.data.usedBytes).toBe(5000);
+    expect(json.data.trashedBytes).toBe(1200);
+  });
+
+  it("mỗi dòng trong thùng rác mang daysLeft (client không được nhân đôi hằng số 7 ngày)", async () => {
+    const deletedAt = new Date("2026-08-03T00:00:00Z");
+    prismaMock.mediaAsset.findMany.mockResolvedValue([
+      {
+        id: "m1",
+        kind: "IMAGE",
+        bunnyVideoId: null,
+        url: "u",
+        name: "a.png",
+        sizeBytes: 10,
+        durationSec: null,
+        width: null,
+        height: null,
+        provider: "CLOUDINARY",
+        status: "READY",
+        description: null,
+        ownerId: "u1",
+        courseId: null,
+        deletedAt,
+        updatedAt: new Date(),
+        createdAt: new Date(),
+      },
+    ]);
+    prismaMock.mediaAsset.count.mockResolvedValue(1);
+
+    const res = await GET(makeReq("http://x/api/media/assets?trashed=1"));
+    const json = await res.json();
+
+    expect(json.data.assets[0].daysLeft).toBe(3);
   });
 
   it("maps an unexpected error to a 500 via handleApiError", async () => {
