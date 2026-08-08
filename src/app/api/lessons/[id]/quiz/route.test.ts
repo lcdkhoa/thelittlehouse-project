@@ -110,6 +110,12 @@ beforeEach(() => {
   // Default: the audio FILE carries no transcript, so only per-question overrides
   // show up unless a test says otherwise (D-251).
   mockedLoadAssetTranscripts.mockResolvedValue(new Map());
+  // Index tham chiếu media (pha C): PUT/DELETE giờ đi qua `syncBodyMediaRefs`.
+  // `prismaMock` là proxy lười — model chưa mock trả `undefined`, KHÔNG trả `[]`
+  // — nên thiếu default này thì mọi test PUT sẵn có nổ ở `.map`, không phải vì
+  // hồi quy thật.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -1131,7 +1137,154 @@ describe("PUT /api/lessons/[id]/quiz", () => {
   });
 });
 
+// ── Index media JSONB của quiz (spec 2026-08-08 §7, pha C) ──────────────────
+describe("PUT — index media JSONB", () => {
+  function armSave() {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+  }
+
+  it("ghi ref QUIZ cho thẻ classification (ổ JSONB pha B cố ý hoãn sang pha C)", async () => {
+    armSave();
+    const res = await PUT(
+      makeReq({
+        passingScore: 50,
+        required: false,
+        questions: [
+          {
+            prompt: "p",
+            type: "CLASSIFICATION",
+            options: [],
+            data: {
+              classification: {
+                categories: [
+                  { id: "c1", label: "A" },
+                  { id: "c2", label: "B" },
+                ],
+                cards: [
+                  {
+                    id: "k1",
+                    categoryId: "c1",
+                    mediaUrl: "https://cdn/card.png",
+                    mediaKind: "IMAGE",
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [{ lessonId: "l1", source: "QUIZ", usageKey: "https://cdn/card.png", assetId: null }],
+    });
+  });
+
+  it("ghi ref cho media của cặp MATCHING và option INLINE của con GROUP", async () => {
+    armSave();
+    await PUT(
+      makeReq({
+        passingScore: 50,
+        required: false,
+        questions: [
+          {
+            prompt: "p",
+            type: "MATCHING",
+            options: [],
+            data: {
+              pairs: [
+                { left: "a", right: "b", leftMedia: { url: "https://cdn/l.png", kind: "IMAGE" } },
+                { left: "c", right: "d" },
+              ],
+            },
+          },
+        ],
+      }),
+      params,
+    );
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [{ lessonId: "l1", source: "QUIZ", usageKey: "https://cdn/l.png", assetId: null }],
+    });
+  });
+
+  it("KHÔNG ghi ref cho mediaUrl cấp câu hỏi — pha B đã đếm từ cột SQL (chống đếm đôi)", async () => {
+    armSave();
+    await PUT(
+      makeReq({
+        passingScore: 50,
+        required: false,
+        questions: [
+          {
+            prompt: "p",
+            type: "SINGLE_CHOICE",
+            mediaUrl: "https://cdn/q.png",
+            mediaKind: "IMAGE",
+            options: [
+              { text: "a", isCorrect: true, mediaUrl: "https://cdn/o.png", mediaKind: "IMAGE" },
+              { text: "b", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+    expect(prismaMock.mediaBodyRef.createMany).not.toHaveBeenCalled();
+  });
+
+  it("neo theo source QUIZ — KHÔNG được cuốn ref của thân bài cùng lessonId", async () => {
+    armSave();
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([{ usageKey: "cu" }]);
+    await PUT(
+      makeReq({
+        passingScore: 50,
+        required: false,
+        questions: [
+          {
+            prompt: "p",
+            type: "SINGLE_CHOICE",
+            options: [
+              { text: "a", isCorrect: true },
+              { text: "b", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+    expect(prismaMock.mediaBodyRef.deleteMany).toHaveBeenCalledWith({
+      where: { lessonId: "l1", source: "QUIZ" },
+    });
+    expect(prismaMock.mediaBodyRef.deleteMany).not.toHaveBeenCalledWith({
+      where: { lessonId: "l1" },
+    });
+  });
+});
+
 describe("DELETE /api/lessons/[id]/quiz", () => {
+  it("xoá ref QUIZ — ref neo theo lessonId nên KHÔNG cascade theo quiz", async () => {
+    // Question cascade từ Quiz, nhưng MediaBodyRef neo `lessonId` (một bài học có
+    // HAI nguồn ref). Bỏ bước này thì ảnh cũ vĩnh viễn bị 409 chặn dù quiz đã
+    // biến mất — một phantom không có đường sửa từ UI.
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([{ usageKey: "https://cdn/card.png" }]);
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.mediaBodyRef.deleteMany).toHaveBeenCalledWith({
+      where: { lessonId: "l1", source: "QUIZ" },
+    });
+  });
+
   it("deletes the quiz idempotently", async () => {
     mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
     mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);

@@ -14,6 +14,8 @@ import { stripClassification, type ClassificationData } from "@/lib/classificati
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import { stripOrdering, type OrderingData } from "@/lib/ordering-question";
 import { containsMath } from "@/lib/math-answer";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
@@ -388,6 +390,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
       { timeout: 15000 }, // raise from default 5 s → 15 s for large quizzes
     );
+
+    // Index media nằm trong JSONB (spec §7, pha C): thẻ CLASSIFICATION, media của
+    // cặp MATCHING, và option INLINE của con GROUP (option con GROUP không có row
+    // `QuestionOption`). CỐ Ý bỏ `mediaUrl` cấp câu hỏi/option: pha B đã đếm
+    // chúng từ cột SQL, gom lại ở đây là đếm đôi.
+    //
+    // Chạy NGOÀI transaction lưu quiz: đây là bảng index phái sinh, và một lỗi ở
+    // đây không được phép cuộn ngược bản lưu của giáo viên.
+    await syncBodyMediaRefs(
+      { source: "QUIZ", lessonId: id },
+      collectQuestionMediaUrls(data.questions),
+    );
+
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/quiz");
@@ -406,6 +421,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
     await prisma.quiz.deleteMany({ where: { lessonId: id } });
+    // Ref của quiz neo theo `lessonId`, KHÔNG theo `quizId` (một bài học có hai
+    // nguồn ref cùng neo vào nó — thân bài và quiz). Xoá quiz vì thế KHÔNG
+    // cascade ref: bỏ dòng này thì ảnh cũ vĩnh viễn bị 409 chặn dù quiz đã biến
+    // mất, và không còn bề mặt nào gỡ được nó.
+    await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/lessons/[id]/quiz");
