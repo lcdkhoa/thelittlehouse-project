@@ -1617,7 +1617,7 @@ export const vi = {
     media: {
       eyebrow: "Media",
       title: "Thư viện media",
-      subtitle: "Quản lý toàn bộ video, âm thanh và hình ảnh bạn đã tải lên.",
+      subtitle: "Quản lý video, âm thanh và hình ảnh dùng trong nội dung khoá học.",
       listTitle: "Tệp media",
       transcript: "Transcript",
       transcriptHint:
@@ -1705,6 +1705,38 @@ export const vi = {
       deleteBlocked: "Không thể xoá: tệp đang được dùng trong {count} bài học.",
       deleteImageUnknown:
         "Không kiểm tra được tệp ảnh có đang dùng trong nội dung bài giảng hay không. Bạn vẫn muốn xoá?",
+      // ── Thùng rác (spec 2026-08-08) ──
+      tabsAria: "Tệp đang dùng hoặc trong thùng rác",
+      tabActive: "Tệp media",
+      tabTrash: "Thùng rác",
+      trashTitle: "Thùng rác",
+      trashEmpty: "Thùng rác đang trống.",
+      trashCta: "Chuyển vào thùng rác",
+      trashConfirmTitle: "Chuyển tệp này vào thùng rác?",
+      trashConfirmBody:
+        "Tệp sẽ ẩn khỏi bài học ngay và bị xoá vĩnh viễn sau 7 ngày. Trong 7 ngày đó bạn khôi phục lại được.",
+      trashImageUnknown:
+        "Không kiểm tra được ảnh này có đang dùng trong nội dung bài giảng hay không. Nếu có, chỗ đó sẽ hiện ô trống ngay. Bạn có 7 ngày để khôi phục.",
+      trashed: "Đã chuyển vào thùng rác. Bạn có 7 ngày để khôi phục.",
+      trashedUnknownUsage:
+        "Đã chuyển vào thùng rác. Nếu ảnh đang dùng trong bài học, chỗ đó sẽ hiện ô trống. Bạn có 7 ngày để khôi phục.",
+      restoreCta: "Khôi phục",
+      restored: "Đã khôi phục {count} tệp.",
+      permanentCta: "Xoá vĩnh viễn",
+      permanentConfirmTitle: "Xoá vĩnh viễn tệp này?",
+      permanentConfirmBody:
+        "Tệp và bản lưu trên máy chủ sẽ bị xoá ngay lập tức. KHÔNG thể hoàn tác.",
+      permanentDeleted: "Đã xoá vĩnh viễn.",
+      colDaysLeft: "Còn lại",
+      daysLeft: "Còn {count} ngày",
+      storageWithTrash: "Đã dùng {used} / {cap} — {trashed} đang ở thùng rác",
+      bulkTrashCta: "Chuyển vào thùng rác",
+      bulkTrashConfirmTitle: "Chuyển các tệp đã chọn vào thùng rác?",
+      bulkTrashConfirmBody:
+        "Chuyển {count} tệp vào thùng rác? Tệp vẫn đang được dùng sẽ được bỏ qua. Bạn có 7 ngày để khôi phục.",
+      bulkPermanentConfirmTitle: "Xoá vĩnh viễn các tệp đã chọn?",
+      bulkPermanentConfirmBody:
+        "Xoá vĩnh viễn {count} tệp? Tệp và bản lưu trên máy chủ sẽ mất ngay. KHÔNG thể hoàn tác.",
     },
     students: {
       title: "Quản lý Học sinh",

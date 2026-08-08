@@ -130,8 +130,8 @@ describe("MediaManager — delete a free file", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await screen.findByDisplayValue("Intro clip");
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
-    await screen.findByText("Delete this file?");
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
+    await screen.findByText("Move this file to the trash?");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(
@@ -372,11 +372,11 @@ describe("MediaManager — doDelete failure", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await screen.findByDisplayValue("Intro clip");
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
-    await screen.findByText("Delete this file?");
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
+    await screen.findByText("Move this file to the trash?");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).not.toBeDisabled());
-    expect(screen.getByText("Delete this file?")).toBeInTheDocument();
+    expect(screen.getByText("Move this file to the trash?")).toBeInTheDocument();
   });
 });
 
@@ -408,12 +408,12 @@ describe("MediaManager — admin viewing an asset with unknown usage (usedCount 
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+      expect(screen.getByRole("button", { name: "Move to trash" })).not.toBeDisabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     expect(
       screen.getByText(
-        "We can't check whether this image is used inside lesson content. Delete anyway?",
+        "We can't check whether this image is used inside lesson content. If it is, that spot will show an empty placeholder. You have 7 days to restore it.",
       ),
     ).toBeInTheDocument();
 

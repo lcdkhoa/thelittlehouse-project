@@ -27,6 +27,7 @@ import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -73,7 +74,14 @@ export interface AssetRow {
   usedCount: number | null;
   createdAt: string;
   updatedAt: string;
+  /** Có giá trị = đang trong thùng rác (spec 2026-08-08). */
+  deletedAt?: string | null;
+  /** Số ngày còn lại trước khi purge — do SERVER tính (`media-trash.ts` là
+   *  server-only), để client không nhân đôi hằng số 7 ngày. */
+  daysLeft?: number | null;
 }
+
+type Tab = "active" | "trash";
 
 const PAGE_SIZE = 24;
 
@@ -115,6 +123,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [rows, setRows] = useState<AssetRow[]>([]);
   const [total, setTotal] = useState(0);
   const [usedBytes, setUsedBytes] = useState(0);
+  // Rác VẪN tính vào quota (quyết định owner), nên con số này phải hiện ra —
+  // nếu không, giáo viên hết chỗ mà không hiểu vì sao.
+  const [trashedBytes, setTrashedBytes] = useState(0);
+  const [tab, setTab] = useState<Tab>("active");
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<FilterValues>({});
@@ -192,6 +204,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     setSelectedIds(new Set());
     try {
       const params = new URLSearchParams({ page: String(page) });
+      if (tab === "trash") params.set("trashed", "1");
       if (q.trim()) params.set("q", q.trim());
       // `apiFilterParams` tự nở nhóm ngày thành `from`/`to`; `unusedOnly` là
       // nhóm `single` giá trị "1" nên serialize thẳng ra `unusedOnly=1`.
@@ -204,6 +217,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       setRows(json.data.assets);
       setTotal(json.data.total);
       setUsedBytes(json.data.usedBytes ?? 0);
+      setTrashedBytes(json.data.trashedBytes ?? 0);
       setCourseFacet(json.data.facets?.courses ?? []);
     } catch {
       setError(t("teach.media.genericError"));
@@ -213,7 +227,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     // filterConfig is rebuilt each render from t + courseFacet; serialize only
     // needs group names/types, so we depend on filters (and page/q) instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [page, q, filters, t]);
+  }, [page, q, filters, tab, t]);
 
   useEffect(() => {
     void load();
@@ -344,19 +358,25 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     }
   };
 
+  // Tab chính: DELETE mặc định = bỏ vào thùng rác (7 ngày, hoàn tác được).
+  // Tab thùng rác: `?permanent=1` = xoá thật, không hoàn tác.
   const doDelete = async () => {
     /* v8 ignore next -- the confirm dialog that calls this only opens via the
        drawer footer's Delete CTA, which only renders when `selected` is set. */
     if (!selected) return;
-    const forced = isAdmin && (selected.usedCount ?? 0) > 0;
+    const permanent = isTrash;
+    const forced = !permanent && isAdmin && (selected.usedCount ?? 0) > 0;
+    const query = permanent ? "?permanent=1" : forced ? "?force=1" : "";
     setBusy(true);
     try {
-      const res = await fetch(`/api/media/assets/${selected.id}${forced ? "?force=1" : ""}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(`/api/media/assets/${selected.id}${query}`, { method: "DELETE" });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error();
-      snackbar.success(t("teach.media.deleted"));
+      if (permanent) snackbar.success(t("teach.media.permanentDeleted"));
+      // Ảnh chưa có số đếm lượt dùng ở pha A (`usedCount === null`), nên câu
+      // báo phải nói thẳng hậu quả thay vì giả vờ là đã kiểm tra xong.
+      else if (selected.usedCount === null) snackbar.success(t("teach.media.trashedUnknownUsage"));
+      else snackbar.success(t("teach.media.trashed"));
       setDeleteOpen(false);
       closeDrawer();
       await load();
@@ -365,6 +385,71 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Khôi phục tức thì: bits chưa bao giờ bị xoá, chỉ đường đọc bị chặn. */
+  const restoreIds = async (ids: string[]) => {
+    let restored = 0;
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        const res = await fetch(`/api/media/assets/${id}/restore`, { method: "POST" });
+        if (res.ok) restored += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed) snackbar.error(t("teach.media.bulkFailed", { count: failed }));
+    else snackbar.success(t("teach.media.restored", { count: restored }));
+    await load();
+  };
+
+  const doRestore = async () => {
+    /* v8 ignore next -- the Restore CTA only renders when `selected` is set. */
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await restoreIds([selected.id]);
+      closeDrawer();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doBulkRestore = async () => {
+    setBulkBusy(true);
+    try {
+      await restoreIds([...selectedIds]);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const doBulkPermanentDelete = async () => {
+    setBulkBusy(true);
+    let deleted = 0;
+    let failed = 0;
+    for (const id of selectedIds) {
+      try {
+        const res = await fetch(`/api/media/assets/${id}?permanent=1`, { method: "DELETE" });
+        if (res.ok) deleted += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setBulkBusy(false);
+    setBulkOpen(false);
+    const msg = failed
+      ? [
+          t("teach.media.bulkDeleted", { count: deleted }),
+          t("teach.media.bulkFailed", { count: failed }),
+        ].join(" ")
+      : t("teach.media.bulkDeleted", { count: deleted });
+    if (failed) snackbar.error(msg);
+    else snackbar.success(msg);
+    await load();
   };
 
   // The upload produced a fully-registered asset B; gate the swap behind two
@@ -403,6 +488,18 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     } finally {
       setBusy(false);
     }
+  };
+
+  const isTrash = tab === "trash";
+  const switchTab = (next: Tab) => {
+    if (next === tab) return;
+    // Lựa chọn cũ PHẢI bị xoá: giữ lại thì nút hàng loạt của tab này tác động
+    // lên những tệp chỉ tồn tại ở tab kia.
+    setTab(next);
+    setPage(1);
+    setSelectedIds(new Set());
+    setBulkOpen(false);
+    closeDrawer();
   };
 
   const selectedInUse = !!selected && (selected.usedCount ?? 0) > 0;
@@ -523,6 +620,23 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         </Typography>
       ),
     },
+    // Chỉ ở tab thùng rác: đây là con số duy nhất còn quan trọng với một tệp đã
+    // xoá — bao lâu nữa thì không cứu được nữa.
+    ...(isTrash
+      ? ([
+          {
+            key: "daysLeft",
+            title: t("teach.media.colDaysLeft"),
+            width: "110px",
+            renderFn: (r: AssetRow) => (
+              <ModernChip
+                tone={(r.daysLeft ?? 0) <= 2 ? "warning" : "neutral"}
+                label={t("teach.media.daysLeft", { count: r.daysLeft ?? 0 })}
+              />
+            ),
+          },
+        ] as ModernTableColumn<AssetRow>[])
+      : []),
   ];
 
   return (
@@ -534,10 +648,18 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         action={
           <Box sx={{ minWidth: 220 }}>
             <Typography variant="caption" color="text.secondary">
-              {t("teach.media.storageUsed", {
-                used: formatBytes(usedBytes),
-                cap: formatBytes(capBytes),
-              })}
+              {/* Rác vẫn tính vào quota, nên khi thùng rác có tệp thì câu này
+                  phải nói ra — đó thường là lý do "sao tôi hết chỗ?". */}
+              {trashedBytes > 0
+                ? t("teach.media.storageWithTrash", {
+                    used: formatBytes(usedBytes),
+                    cap: formatBytes(capBytes),
+                    trashed: formatBytes(trashedBytes),
+                  })
+                : t("teach.media.storageUsed", {
+                    used: formatBytes(usedBytes),
+                    cap: formatBytes(capBytes),
+                  })}
             </Typography>
             <LinearProgress
               variant="determinate"
@@ -563,8 +685,19 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         isAdmin={isAdmin}
       />
 
+      <ModernTabs<Tab>
+        value={tab}
+        onChange={switchTab}
+        ariaLabel={t("teach.media.tabsAria")}
+        sx={{ mb: 2 }}
+        items={[
+          { value: "active", label: t("teach.media.tabActive") },
+          { value: "trash", label: t("teach.media.tabTrash") },
+        ]}
+      />
+
       <ModernPanel
-        title={t("teach.media.listTitle")}
+        title={isTrash ? t("teach.media.trashTitle") : t("teach.media.listTitle")}
         count={total || undefined}
         toolbar={
           <Stack
@@ -572,9 +705,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
-            <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
-              {t("teach.media.uploadCta")}
-            </ModernButton>
+            {isTrash ? null : (
+              <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
+                {t("teach.media.uploadCta")}
+              </ModernButton>
+            )}
             <ModernTextField
               size="small"
               kind="search"
@@ -634,13 +769,23 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
           />
           {selectedIds.size > 0 ? (
             <>
+              {isTrash ? (
+                <Button
+                  size="small"
+                  onClick={() => void doBulkRestore()}
+                  disabled={bulkBusy}
+                  loading={bulkBusy}
+                >
+                  {t("teach.media.restoreCta")}
+                </Button>
+              ) : null}
               <Button
                 color="error"
                 size="small"
                 onClick={() => setBulkOpen(true)}
                 disabled={bulkBusy}
               >
-                {t("teach.media.bulkDeleteCta")}
+                {isTrash ? t("teach.media.permanentCta") : t("teach.media.bulkTrashCta")}
               </Button>
               <Button size="small" onClick={() => setSelectedIds(new Set())} disabled={bulkBusy}>
                 {t("teach.media.bulkClear")}
@@ -654,7 +799,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
           rowKey="id"
           paginated={false}
           loading={loading}
-          emptyMessage={t("teach.media.empty")}
+          emptyMessage={isTrash ? t("teach.media.trashEmpty") : t("teach.media.empty")}
           onRowClick={openDrawer}
           flush
           sx={{
@@ -686,22 +831,36 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               <Button
                 color="error"
                 onClick={() => setDeleteOpen(true)}
-                disabled={busy || deleteBlockedForTeacher}
+                disabled={busy || (!isTrash && deleteBlockedForTeacher)}
               >
-                {t("teach.media.deleteCta")}
+                {isTrash ? t("teach.media.permanentCta") : t("teach.media.trashCta")}
               </Button>
               <Stack direction="row" spacing={1}>
-                {canReplace ? (
+                {/* Trong thùng rác chỉ còn hai lối ra: cứu nó, hoặc xoá hẳn.
+                    Sửa mô tả / thay tệp ở đó là vô nghĩa. */}
+                {isTrash ? (
                   <ModernButton
-                    buttonVariant="secondary"
-                    onClick={() => setReplaceSourceOpen(true)}
+                    buttonVariant="primary"
+                    onClick={() => void doRestore()}
+                    loading={busy}
                   >
-                    {t("teach.media.replaceCta")}
+                    {t("teach.media.restoreCta")}
                   </ModernButton>
-                ) : null}
-                <ModernButton buttonVariant="primary" onClick={saveMeta} loading={savingMeta}>
-                  {t("teach.media.save")}
-                </ModernButton>
+                ) : (
+                  <>
+                    {canReplace ? (
+                      <ModernButton
+                        buttonVariant="secondary"
+                        onClick={() => setReplaceSourceOpen(true)}
+                      >
+                        {t("teach.media.replaceCta")}
+                      </ModernButton>
+                    ) : null}
+                    <ModernButton buttonVariant="primary" onClick={saveMeta} loading={savingMeta}>
+                      {t("teach.media.save")}
+                    </ModernButton>
+                  </>
+                )}
               </Stack>
             </Stack>
           ) : null
@@ -824,7 +983,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         maxWidth="xs"
-        title={t("teach.media.deleteConfirmTitle")}
+        title={
+          isTrash ? t("teach.media.permanentConfirmTitle") : t("teach.media.trashConfirmTitle")
+        }
         footer={
           <>
             <ModernButton
@@ -847,11 +1008,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         }
       >
         <Typography variant="body2">
-          {isAdmin && selectedInUse
-            ? t("teach.media.forceDeleteBody", { count: displayedUsedCount })
-            : selectedIsImage
-              ? t("teach.media.deleteImageUnknown")
-              : t("teach.media.deleteConfirmBody")}
+          {isTrash
+            ? t("teach.media.permanentConfirmBody")
+            : isAdmin && selectedInUse
+              ? t("teach.media.forceDeleteBody", { count: displayedUsedCount })
+              : selectedIsImage
+                ? t("teach.media.trashImageUnknown")
+                : t("teach.media.trashConfirmBody")}
         </Typography>
       </ModernDialog>
 
@@ -927,7 +1090,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         open={bulkOpen}
         onClose={() => (bulkBusy ? undefined : setBulkOpen(false))}
         maxWidth="xs"
-        title={t("teach.media.bulkDeleteConfirmTitle")}
+        title={
+          isTrash
+            ? t("teach.media.bulkPermanentConfirmTitle")
+            : t("teach.media.bulkTrashConfirmTitle")
+        }
         footer={
           <>
             <ModernButton
@@ -940,7 +1107,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             <Button
               variant="contained"
               color="error"
-              onClick={doBulkDelete}
+              onClick={isTrash ? doBulkPermanentDelete : doBulkDelete}
               disabled={bulkBusy}
               startIcon={bulkBusy ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
@@ -950,7 +1117,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         }
       >
         <Typography variant="body2">
-          {t("teach.media.bulkDeleteConfirmBody", { count: selectedIds.size })}
+          {isTrash
+            ? t("teach.media.bulkPermanentConfirmBody", { count: selectedIds.size })
+            : t("teach.media.bulkTrashConfirmBody", { count: selectedIds.size })}
         </Typography>
       </ModernDialog>
     </PageContainer>

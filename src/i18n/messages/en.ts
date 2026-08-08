@@ -1617,7 +1617,7 @@ export const en: Messages = {
     media: {
       eyebrow: "Media",
       title: "Media library",
-      subtitle: "Manage every video, audio and image you've uploaded.",
+      subtitle: "Manage the video, audio and images used in your course content.",
       listTitle: "Media files",
       transcript: "Transcript",
       transcriptHint:
@@ -1704,6 +1704,38 @@ export const en: Messages = {
       deleteBlocked: "Can't delete: this file is used in {count} lesson(s).",
       deleteImageUnknown:
         "We can't check whether this image is used inside lesson content. Delete anyway?",
+      // ── Trash (spec 2026-08-08) ──
+      tabsAria: "Active files or trash",
+      tabActive: "Files",
+      tabTrash: "Trash",
+      trashTitle: "Trash",
+      trashEmpty: "The trash is empty.",
+      trashCta: "Move to trash",
+      trashConfirmTitle: "Move this file to the trash?",
+      trashConfirmBody:
+        "The file is hidden from lessons right away and permanently deleted after 7 days. You can restore it during those 7 days.",
+      trashImageUnknown:
+        "We can't check whether this image is used inside lesson content. If it is, that spot will show an empty placeholder. You have 7 days to restore it.",
+      trashed: "Moved to the trash. You have 7 days to restore it.",
+      trashedUnknownUsage:
+        "Moved to the trash. If the image is used in a lesson, that spot now shows an empty placeholder. You have 7 days to restore it.",
+      restoreCta: "Restore",
+      restored: "Restored {count} file(s).",
+      permanentCta: "Delete permanently",
+      permanentConfirmTitle: "Permanently delete this file?",
+      permanentConfirmBody:
+        "The file and its stored copy are deleted immediately. This CANNOT be undone.",
+      permanentDeleted: "Permanently deleted.",
+      colDaysLeft: "Time left",
+      daysLeft: "{count} days left",
+      storageWithTrash: "{used} of {cap} used — {trashed} in trash",
+      bulkTrashCta: "Move to trash",
+      bulkTrashConfirmTitle: "Move the selected files to the trash?",
+      bulkTrashConfirmBody:
+        "Move {count} file(s) to the trash? Files still in use are skipped. You have 7 days to restore them.",
+      bulkPermanentConfirmTitle: "Permanently delete the selected files?",
+      bulkPermanentConfirmBody:
+        "Permanently delete {count} file(s)? The files and their stored copies are gone immediately. This CANNOT be undone.",
     },
     students: {
       title: "Students",

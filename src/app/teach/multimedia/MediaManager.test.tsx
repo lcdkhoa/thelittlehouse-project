@@ -140,7 +140,7 @@ describe("MediaManager detail drawer", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await waitFor(() => expect(screen.getByText("Lesson One")).toBeInTheDocument());
-    const del = screen.getByRole("button", { name: "Delete file" });
+    const del = screen.getByRole("button", { name: "Move to trash" });
     expect(del).toBeDisabled();
     expect(screen.getByText(/used in 2 lesson/i)).toBeInTheDocument();
   });
@@ -391,9 +391,9 @@ describe("MediaManager metadata + delete", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+      expect(screen.getByRole("button", { name: "Move to trash" })).not.toBeDisabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     // confirm dialog
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
@@ -447,9 +447,9 @@ describe("MediaManager metadata + delete", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+      expect(screen.getByRole("button", { name: "Move to trash" })).not.toBeDisabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
@@ -489,7 +489,7 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("checkbox", { name: "Select file" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete selected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
@@ -504,9 +504,9 @@ describe("MediaManager metadata + delete", () => {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Intro clip"));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+      expect(screen.getByRole("button", { name: "Move to trash" })).not.toBeDisabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("force=1"))).toBe(true),
@@ -669,5 +669,165 @@ describe("MediaManager metadata + delete", () => {
       expect(afterApply.length).toBeGreaterThan(0);
       expect(afterApply.every((u) => u.includes("page=1"))).toBe(true);
     });
+  });
+});
+
+// ── Thùng rác media (spec 2026-08-08 §5.6) ──────────────────────────────────
+describe("MediaManager — thùng rác", () => {
+  const TRASHED = {
+    ...VIDEO,
+    id: "m9",
+    name: "Old take",
+    usedCount: 0,
+    deletedAt: "2026-08-05T00:00:00.000Z",
+    daysLeft: 2,
+  };
+
+  /** Danh sách chính vs danh sách thùng rác, phân biệt bằng `trashed=1`. */
+  function mockTrashFetch(over?: { trashedBytes?: number }) {
+    return vi.fn((input: string, init?: { method?: string }) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.includes("/restore")) {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+      }
+      if (method === "DELETE") {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+      }
+      if (url.match(/\/api\/media\/assets\/m9$/) && method === "GET") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ success: true, data: { asset: TRASHED, usage: [] } }),
+        });
+      }
+      if (url.match(/\/api\/media\/assets\/m1$/) && method === "GET") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { asset: { ...VIDEO, usedCount: 0 }, usage: [] },
+          }),
+        });
+      }
+      const inTrash = url.includes("trashed=1");
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: inTrash ? [TRASHED] : [{ ...VIDEO, usedCount: 0 }],
+            total: 1,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 10 * 1024 * 1024,
+            trashedBytes: over?.trashedBytes ?? 3 * 1024 * 1024,
+            facets: { courses: [] },
+          },
+        }),
+      });
+    });
+  }
+
+  async function openTrashTab() {
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^Trash$/ }));
+    await waitFor(() => expect(screen.getByText("Old take")).toBeInTheDocument());
+  }
+
+  it("nút xoá ở tab chính đọc là 'Chuyển vào thùng rác', không phải 'Xoá'", async () => {
+    vi.stubGlobal("fetch", mockTrashFetch());
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    expect(await screen.findByRole("button", { name: "Move to trash" })).toBeInTheDocument();
+    // Không còn nút xoá thẳng: mọi lệnh xoá ở tab chính đều đi qua thùng rác.
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).not.toBeInTheDocument();
+  });
+
+  it("tab Thùng rác gọi ?trashed=1 và hiện số ngày còn lại", async () => {
+    const fm = mockTrashFetch();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openTrashTab();
+
+    expect(fm.mock.calls.some((c) => String(c[0]).includes("trashed=1"))).toBe(true);
+    expect(screen.getByText("2 days left")).toBeInTheDocument();
+  });
+
+  it("Khôi phục gọi POST /restore rồi tải lại danh sách", async () => {
+    const fm = mockTrashFetch();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openTrashTab();
+    fireEvent.click(screen.getByText("Old take"));
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+
+    await waitFor(() =>
+      expect(
+        fm.mock.calls.some(
+          (c) =>
+            String(c[0]) === "/api/media/assets/m9/restore" &&
+            (c[1] as { method?: string })?.method === "POST",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("Xoá vĩnh viễn gọi DELETE ?permanent=1 sau khi xác nhận", async () => {
+    const fm = mockTrashFetch();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openTrashTab();
+    fireEvent.click(screen.getByText("Old take"));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() =>
+      expect(
+        fm.mock.calls.some(
+          (c) =>
+            String(c[0]) === "/api/media/assets/m9?permanent=1" &&
+            (c[1] as { method?: string })?.method === "DELETE",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("hàng loạt trong thùng rác: khôi phục nhiều tệp một lượt", async () => {
+    const fm = mockTrashFetch();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openTrashTab();
+    fireEvent.click(screen.getByLabelText("Select all"));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("/m9/restore"))).toBe(true),
+    );
+  });
+
+  it("thanh dung lượng nói rõ phần đang nằm trong thùng rác khi trashedBytes > 0", async () => {
+    vi.stubGlobal("fetch", mockTrashFetch());
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText(/3\.0 MB in trash/)).toBeInTheDocument());
+  });
+
+  it("thùng rác rỗng ⇒ thanh dung lượng KHÔNG nhắc tới rác", async () => {
+    vi.stubGlobal("fetch", mockTrashFetch({ trashedBytes: 0 }));
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    expect(screen.queryByText(/in trash/)).not.toBeInTheDocument();
+  });
+
+  it("đổi tab thì xoá lựa chọn cũ — nếu không, nút hàng loạt tác động lên tệp ở tab kia", async () => {
+    vi.stubGlobal("fetch", mockTrashFetch());
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText("Select all"));
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Trash$/ }));
+    await waitFor(() => expect(screen.getByText("Old take")).toBeInTheDocument());
+    expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
   });
 });
