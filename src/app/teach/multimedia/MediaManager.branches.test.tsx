@@ -209,6 +209,60 @@ describe("MediaManager — unused-only filter", () => {
       expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("unusedOnly=1"))).toBe(true),
     );
   });
+
+  // ── Cầu chì của bất biến #5 (spec 2026-08-08 §7, pha C) ────────────────────
+  it("cầu chì còn mở ⇒ hiện GHI CHÚ, không để người dùng đọc '0 dòng' thành 'không có tệp nào'", async () => {
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: unknown) => {
+      const url = String(input);
+      if (url.includes("unusedOnly=1")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              assets: [],
+              total: 0,
+              page: 1,
+              pageSize: 24,
+              usedBytes: 0,
+              indexIncomplete: true,
+              facets: { courses: [] },
+            },
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [VIDEO],
+            total: 1,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 0,
+            indexIncomplete: false,
+            facets: { courses: [] },
+          },
+        }),
+      });
+    });
+
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    // Chưa bật bộ lọc thì KHÔNG được có ghi chú — nó chỉ nói về bộ lọc đó.
+    expect(screen.queryByText(/lesson bodies are still being scanned/i)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+    await user.click(screen.getByRole("button", { name: /^show unused only$/i }));
+    await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/lesson bodies are still being scanned/i)).toBeInTheDocument(),
+    );
+  });
 });
 
 describe("MediaManager — usedBytes fallback", () => {

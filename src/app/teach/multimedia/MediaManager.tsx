@@ -135,6 +135,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   // Rác VẪN tính vào quota (quyết định owner), nên con số này phải hiện ra —
   // nếu không, giáo viên hết chỗ mà không hiểu vì sao.
   const [trashedBytes, setTrashedBytes] = useState(0);
+  // Cầu chì của bất biến #5 còn mở ⇒ bộ lọc "chưa dùng" cố ý trả 0 dòng. Không
+  // nói ra thì người dùng đọc "không có tệp nào khớp" — cũng là một lời nói dối.
+  const [indexIncomplete, setIndexIncomplete] = useState(false);
   const [tab, setTab] = useState<Tab>("active");
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
@@ -229,6 +232,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       setTotal(json.data.total);
       setUsedBytes(json.data.usedBytes ?? 0);
       setTrashedBytes(json.data.trashedBytes ?? 0);
+      setIndexIncomplete(json.data.indexIncomplete ?? false);
       setCourseFacet(json.data.facets?.courses ?? []);
     } catch {
       setError(t("teach.media.genericError"));
@@ -713,6 +717,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
+        </ModernAlert>
+      ) : null}
+
+      {indexIncomplete && filters.unusedOnly ? (
+        <ModernAlert severity="info" sx={{ mb: 2 }}>
+          {t("teach.media.indexIncomplete")}
         </ModernAlert>
       ) : null}
 

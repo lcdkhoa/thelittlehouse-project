@@ -257,20 +257,21 @@ describe("MediaLibraryPicker — ModernFilter", () => {
     });
   });
 
-  it("picker ẢNH không mời mọc bộ lọc 'chưa dùng' (API không tính usage cho ảnh)", async () => {
+  /**
+   * ĐỔI CÓ CHỦ Ý ở pha C. Chốt cũ nói picker ẢNH phải GIẤU bộ lọc "chưa dùng" —
+   * đúng với pha B, khi API luôn trả 0 dòng cho ảnh nên bật lên là ngõ cụt. Từ
+   * pha C ảnh có `MediaBodyRef` + cầu chì `Lesson.bodyIndexedAt`, "chưa dùng"
+   * cho ảnh trả lời được thật, nên bộ lọc quay lại cho MỌI loại.
+   */
+  it("picker ẢNH CÓ bộ lọc 'chưa dùng' từ pha C (index thân bài đã trả lời được)", async () => {
     stubAssets([asset({ url: "https://cdn/a.png", name: "a.png" })]);
     const user = userEvent.setup();
     renderWithProviders(<MediaLibraryPicker kind="IMAGE" onPick={vi.fn()} />, { locale: "vi" });
     await screen.findByText("a.png");
 
     await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
-    // Popup đã mở — hai nhóm kia vẫn còn.
     expect(screen.getByText("Ngày tải lên")).toBeInTheDocument();
-    // Nhưng nhóm "chưa dùng" thì không: sau pha B ảnh CÓ số thật, nhưng bộ lọc
-    // `unusedOnly` cho ảnh vẫn trả 0 dòng cho tới khi pha C index thân bài học —
-    // nên bật nó lên là danh sách rỗng 100% số lần.
-    expect(screen.queryByRole("button", { name: /chưa dùng/i })).toBeNull();
-    expect(screen.queryByText("Sử dụng")).toBeNull();
+    expect(screen.getByRole("button", { name: /chưa dùng/i })).toBeInTheDocument();
   });
 
   it("video/audio thì vẫn có bộ lọc 'chưa dùng'", async () => {

@@ -1723,6 +1723,8 @@ export const en: Messages = {
       trashed: "Moved to the trash. You have 7 days to restore it.",
       trashedUnknownUsage:
         "Moved to the trash. If the image is used in a lesson, that spot now shows an empty placeholder. You have 7 days to restore it.",
+      indexIncomplete:
+        "Can't filter yet: lesson bodies are still being scanned for usage. Until that finishes this filter stays empty rather than showing a list that may be wrong.",
       restoreCta: "Restore",
       restored: "Restored {count} file(s).",
       permanentCta: "Delete permanently",

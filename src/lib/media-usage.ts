@@ -307,16 +307,21 @@ export async function countUsage(
  * nói khác nhau: VIDEO đối chiếu `Lesson.bunnyVideoId`; AUDIO đối chiếu `url`
  * trên năm cột mà một tệp âm thanh có thể xuất hiện.
  *
- * IMAGE cố ý vắng mặt ở đây KỂ CẢ SAU PHA B: `countUsage` đã đếm được ảnh từ 8
- * cột SQL, nhưng thân bài học (block JSON trên R2) thì chưa — nên "chưa dùng" cho
- * ảnh vẫn là lời nói dối cho tới khi pha C có index + cầu chì `bodyIndexedAt`.
- * Nơi gọi phải tự loại ảnh ra.
+ * IMAGE CÓ MẶT TỪ PHA C: 8 cột SQL ở đây, cộng với `bodyRefs: { none: {} }` phía
+ * nơi gọi cho phần thân bài. Hai vế phải đi CÙNG NHAU — chỉ một vế là lọc nói
+ * dối. `notIn` của tập ảnh vẫn là điểm cần ĐO LẠI nếu số ảnh làm cover/bg/media
+ * câu hỏi vượt ~2000 (spec §10), khi đó chuyển sang `NOT EXISTS` raw.
  */
-export async function usedMediaKeys(want: { video: boolean; audio: boolean }): Promise<{
+export async function usedMediaKeys(want: {
+  video: boolean;
+  audio: boolean;
+  image?: boolean;
+}): Promise<{
   videoIds: string[];
   audioUrls: string[];
+  imageUrls: string[];
 }> {
-  const [videoRows, audioRows] = await Promise.all([
+  const [videoRows, audioRows, imageRows] = await Promise.all([
     want.video
       ? prisma.lesson.findMany({
           where: { bunnyVideoId: { not: null } },
@@ -353,21 +358,71 @@ export async function usedMediaKeys(want: { video: boolean; audio: boolean }): P
           }),
         ])
       : Promise.resolve([]),
+    // TÁM cột của ảnh — phải khớp ĐÚNG tập cột `countUsage` soi cho IMAGE, nếu
+    // không con số đếm và bộ lọc "chưa dùng" sẽ nói khác nhau.
+    want.image
+      ? Promise.all([
+          prisma.question.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.questionOption.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.bankQuestion.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.bankQuestionOption.findMany({
+            where: { mediaUrl: { not: null } },
+            select: { mediaUrl: true },
+            distinct: ["mediaUrl"],
+          }),
+          prisma.course.findMany({
+            where: { coverImage: { not: null } },
+            select: { coverImage: true },
+            distinct: ["coverImage"],
+          }),
+          prisma.course.findMany({
+            where: { bgImage: { not: null } },
+            select: { bgImage: true },
+            distinct: ["bgImage"],
+          }),
+          prisma.user.findMany({
+            where: { image: { not: null } },
+            select: { image: true },
+            distinct: ["image"],
+          }),
+          prisma.discussionMessage.findMany({
+            where: { imageUrl: { not: null } },
+            select: { imageUrl: true },
+            distinct: ["imageUrl"],
+          }),
+        ])
+      : Promise.resolve([]),
   ]);
 
-  const audioUrls = new Set<string>();
-  for (const rows of audioRows as Array<Array<Record<string, string | null>>>) {
-    for (const r of rows) {
-      const value = r.audioUrl ?? r.mediaUrl;
-      if (value) audioUrls.add(value);
+  /** Gom giá trị không-null của mọi cột trong một nhóm kết quả findMany. */
+  const collect = (groups: unknown): Set<string> => {
+    const out = new Set<string>();
+    for (const rows of groups as Array<Array<Record<string, string | null>>>) {
+      for (const r of rows) {
+        for (const value of Object.values(r)) if (value) out.add(value);
+      }
     }
-  }
+    return out;
+  };
 
   return {
     videoIds: (videoRows as Array<{ bunnyVideoId: string | null }>)
       .map((r) => r.bunnyVideoId)
       .filter((v): v is string => !!v),
-    audioUrls: [...audioUrls],
+    audioUrls: [...collect(audioRows)],
+    imageUrls: [...collect(imageRows)],
   };
 }
 

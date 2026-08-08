@@ -64,23 +64,18 @@ export default function MediaLibraryPicker({
       searchable: true,
       options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
     },
-    // "Chưa dùng" CỐ Ý vắng mặt ở picker ảnh. Từ pha B (spec 2026-08-08 §6) ảnh ĐÃ
-    // có số lượt dùng thật từ 8 cột SQL, nhưng bộ lọc `unusedOnly` cho ảnh vẫn trả
-    // 0 dòng ở API: thân bài học là block JSON trên R2, chưa có index (pha C), nên
-    // "chưa dùng" cho ảnh vẫn là lời nói dối. Bật nhóm này trong danh sách toàn
-    // ảnh ⇒ luôn rỗng, và người dùng đọc được câu "không có tệp nào khớp" — cũng
-    // là một lời nói dối. Ở `MediaManager` thì khác: danh sách trộn ba loại nên
-    // loại ảnh ra khỏi kết quả là hành vi đã ghi nhận, không phải ngõ cụt.
-    ...(kind === "IMAGE"
-      ? []
-      : ([
-          {
-            name: "unusedOnly",
-            label: t("editor.media.filterUsage"),
-            type: "single",
-            options: [{ value: "1", label: t("teach.media.unusedOnly") }],
-          },
-        ] as FilterGroup[])),
+    // Từ pha C (spec 2026-08-08 §7) ảnh CÓ index thân bài (`MediaBodyRef`) + cầu
+    // chì `Lesson.bodyIndexedAt`, nên "chưa dùng" cho ảnh không còn là lời nói
+    // dối và nhóm này quay lại cho MỌI loại — trước đó nó bị loại khỏi picker ảnh
+    // vì API luôn trả 0 dòng. Khi cầu chì còn mở, API vẫn trả 0 dòng kèm
+    // `indexIncomplete`; bề mặt này không có chỗ hiện ghi chú nên nó chỉ rỗng,
+    // còn `MediaManager` là nơi nói ra lý do.
+    {
+      name: "unusedOnly",
+      label: t("editor.media.filterUsage"),
+      type: "single",
+      options: [{ value: "1", label: t("teach.media.unusedOnly") }],
+    },
     { name: "created", label: t("editor.media.filterUploaded"), type: "dateRange" },
   ];
 

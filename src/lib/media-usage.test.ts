@@ -530,7 +530,7 @@ describe("usedMediaKeys", () => {
       { bunnyVideoId: "g2" },
     ]);
     const keys = await usedMediaKeys({ video: true, audio: false });
-    expect(keys).toEqual({ videoIds: ["g1", "g2"], audioUrls: [] });
+    expect(keys).toEqual({ videoIds: ["g1", "g2"], audioUrls: [], imageUrls: [] });
   });
 
   it("gộp url audio từ cả năm cột và khử trùng lặp", async () => {
@@ -556,7 +556,40 @@ describe("usedMediaKeys", () => {
 
   it("không cần khoá nào thì không chạm DB", async () => {
     const keys = await usedMediaKeys({ video: false, audio: false });
-    expect(keys).toEqual({ videoIds: [], audioUrls: [] });
+    expect(keys).toEqual({ videoIds: [], audioUrls: [], imageUrls: [] });
     expect(prismaMock.lesson.findMany).not.toHaveBeenCalled();
+  });
+
+  // ── Nhánh ảnh, mở từ pha C (spec §7) ──────────────────────────────────────
+  it("gom URL ảnh từ ĐỦ TÁM cột — phải khớp đúng tập cột countUsage soi cho IMAGE", async () => {
+    prismaMock.question.findMany.mockResolvedValue([{ mediaUrl: "q.png" }]);
+    prismaMock.questionOption.findMany.mockResolvedValue([{ mediaUrl: "qo.png" }]);
+    prismaMock.bankQuestion.findMany.mockResolvedValue([{ mediaUrl: "bq.png" }]);
+    prismaMock.bankQuestionOption.findMany.mockResolvedValue([{ mediaUrl: "bqo.png" }]);
+    prismaMock.course.findMany
+      .mockResolvedValueOnce([{ coverImage: "cover.png" }])
+      .mockResolvedValueOnce([{ bgImage: "bg.png" }]);
+    prismaMock.user.findMany.mockResolvedValue([{ image: "avatar.png" }]);
+    prismaMock.discussionMessage.findMany.mockResolvedValue([{ imageUrl: "chat.png" }]);
+
+    const keys = await usedMediaKeys({ video: false, audio: false, image: true });
+
+    expect(keys.imageUrls.sort()).toEqual([
+      "avatar.png",
+      "bg.png",
+      "bq.png",
+      "bqo.png",
+      "chat.png",
+      "cover.png",
+      "q.png",
+      "qo.png",
+    ]);
+  });
+
+  it("không hỏi cột ảnh khi không xin nhánh ảnh", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    await usedMediaKeys({ video: true, audio: false });
+    expect(prismaMock.course.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.discussionMessage.findMany).not.toHaveBeenCalled();
   });
 });

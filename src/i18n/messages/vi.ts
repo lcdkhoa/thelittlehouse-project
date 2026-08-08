@@ -1726,6 +1726,10 @@ export const vi = {
       trashed: "Đã chuyển vào thùng rác. Bạn có 7 ngày để khôi phục.",
       trashedUnknownUsage:
         "Đã chuyển vào thùng rác. Nếu ảnh đang dùng trong bài học, chỗ đó sẽ hiện ô trống. Bạn có 7 ngày để khôi phục.",
+      // Cầu chì của bất biến #5 còn mở: thà để trống kèm lý do còn hơn hiện một
+      // danh sách "chưa dùng" có thể sai (xoá nhầm là mất ảnh của bài học).
+      indexIncomplete:
+        "Chưa lọc được: hệ thống vẫn đang rà lượt dùng trong thân bài học. Trong lúc chờ, bộ lọc này để trống thay vì hiện một danh sách có thể sai.",
       restoreCta: "Khôi phục",
       restored: "Đã khôi phục {count} tệp.",
       permanentCta: "Xoá vĩnh viễn",

@@ -17,7 +17,10 @@ vi.mock("@/lib/auth", () => {
 });
 vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn().mockResolvedValue(new Map([["m1", { count: 3, complete: true }]])),
-  usedMediaKeys: vi.fn().mockResolvedValue({ videoIds: [], audioUrls: [] }),
+  usedMediaKeys: vi.fn().mockResolvedValue({ videoIds: [], audioUrls: [], imageUrls: [] }),
+  // Cầu chì của pha C. Mặc định ĐÃ ĐÓNG (đã index hết) để các test lọc "chưa
+  // dùng" nói về chính bộ lọc; test nào muốn cầu chì mở thì tự ghi đè.
+  bodyIndexComplete: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("@/lib/media-storage", () => ({ usedBytesForOwner: vi.fn() }));
 vi.mock("@/lib/media-trash", () => ({
@@ -35,10 +38,11 @@ import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { usedBytesForOwner } from "@/lib/media-storage";
 import { trashedBytesForOwner } from "@/lib/media-trash";
-import { countUsage, usedMediaKeys } from "@/lib/media-usage";
+import { bodyIndexComplete, countUsage, usedMediaKeys } from "@/lib/media-usage";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedUsedKeys = vi.mocked(usedMediaKeys);
+const mockedIndexComplete = vi.mocked(bodyIndexComplete);
 
 function makeReq(url = "http://x/api/media/assets"): NextRequest {
   return { headers: new Headers(), nextUrl: new URL(url), url } as unknown as NextRequest;
@@ -318,20 +322,42 @@ describe("GET /api/media/assets", () => {
     beforeEach(() => {
       prismaMock.mediaAsset.findMany.mockResolvedValue([]);
       prismaMock.mediaAsset.count.mockResolvedValue(0);
+      mockedIndexComplete.mockResolvedValue(true);
     });
 
     it("loại tệp đã dùng NGAY TRONG truy vấn, và `total` đếm trên cùng bộ lọc", async () => {
-      mockedUsedKeys.mockResolvedValue({ videoIds: ["g1"], audioUrls: ["a.mp3"] });
+      mockedUsedKeys.mockResolvedValue({
+        videoIds: ["g1"],
+        audioUrls: ["a.mp3"],
+        imageUrls: ["i.png"],
+      });
 
       await GET(makeReq("http://x/api/media/assets?unusedOnly=1"));
 
       // Lọc phải nằm trong `where`, không phải lọc lại mảng sau khi đã cắt trang:
       // lọc sau ⇒ trang 1 hụt dòng và thanh phân trang trỏ tới trang trắng.
+      //
+      // `bodyRefs: { none: {} }` có mặt ở MỌI loại từ pha C: URL audio/video dán
+      // vào khối `videoEmbed` cũng nằm trong thân bài, nên chỉ lọc bằng cột SQL
+      // vẫn là lọc thiếu.
       expect(unusedBranch()).toEqual([
         {
           OR: [
-            { kind: "VIDEO", OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }] },
-            { kind: "AUDIO", OR: [{ url: null }, { url: { notIn: ["a.mp3"] } }] },
+            {
+              kind: "VIDEO",
+              bodyRefs: { none: {} },
+              OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }],
+            },
+            {
+              kind: "AUDIO",
+              bodyRefs: { none: {} },
+              OR: [{ url: null }, { url: { notIn: ["a.mp3"] } }],
+            },
+            {
+              kind: "IMAGE",
+              bodyRefs: { none: {} },
+              OR: [{ url: null }, { url: { notIn: ["i.png"] } }],
+            },
           ],
         },
       ]);
@@ -343,43 +369,93 @@ describe("GET /api/media/assets", () => {
     });
 
     it("giữ tệp chưa lên Bunny / chưa có url (cột NULL) — `NOT IN` sẽ nuốt mất chúng", async () => {
-      mockedUsedKeys.mockResolvedValue({ videoIds: ["g1"], audioUrls: [] });
+      mockedUsedKeys.mockResolvedValue({ videoIds: ["g1"], audioUrls: [], imageUrls: [] });
 
       await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=VIDEO"));
 
       expect(unusedBranch()).toEqual([
         {
           OR: [
-            { kind: "VIDEO", OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }] },
+            {
+              kind: "VIDEO",
+              bodyRefs: { none: {} },
+              OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: ["g1"] } }],
+            },
           ],
         },
       ]);
     });
 
     it("chưa có tệp nào được dùng thì không sinh `notIn: []` (SQL vô nghĩa)", async () => {
-      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [], imageUrls: [] });
 
       await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=AUDIO"));
 
-      expect(unusedBranch()).toEqual([{ OR: [{ kind: "AUDIO" }] }]);
+      expect(unusedBranch()).toEqual([{ OR: [{ kind: "AUDIO", bodyRefs: { none: {} } }] }]);
     });
 
-    it("ảnh: `unusedOnly` VẪN trả 0 dòng sau pha B (chưa có index thân bài học)", async () => {
-      // Pha B đã đếm được ảnh từ 8 cột SQL, nhưng thân bài học là block JSON trên
-      // R2 nên "chưa dùng" cho ảnh vẫn là lời nói dối. Bộ lọc này chỉ được bật ở
-      // pha C, khi có `MediaBodyRef` + cầu chì `Lesson.bodyIndexedAt`. Bật sớm =
-      // nói dối "chưa dùng" rồi purge mất ảnh của giáo viên.
-      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+    /**
+     * ĐỔI CÓ CHỦ Ý ở pha C. Chốt cũ nói "ảnh VẪN trả 0 dòng" — đúng với pha B,
+     * khi thân bài học chưa có index nên "chưa dùng" cho ảnh là lời nói dối.
+     * Giờ đã có `MediaBodyRef` + cầu chì, nên bộ lọc được MỞ — nhưng chỉ khi cầu
+     * chì đã đóng. Hai test dưới chốt cả hai vế của điều kiện đó.
+     */
+    it("ảnh: cầu chì ĐÃ ĐÓNG ⇒ lọc bằng index + 8 cột SQL (pha C mở khoá bộ lọc này)", async () => {
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [], imageUrls: ["used.png"] });
+
+      const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=IMAGE"));
+      const json = await res.json();
+
+      expect(unusedBranch()).toEqual([
+        {
+          OR: [
+            {
+              kind: "IMAGE",
+              bodyRefs: { none: {} },
+              OR: [{ url: null }, { url: { notIn: ["used.png"] } }],
+            },
+          ],
+        },
+      ]);
+      expect(json.data.indexIncomplete).toBe(false);
+    });
+
+    it("ảnh: cầu chì CÒN MỞ ⇒ 0 dòng KÈM ghi chú, KHÔNG phải một danh sách sai", async () => {
+      // 0 dòng im lặng đọc thành "không có tệp nào khớp" — cũng là một lời nói
+      // dối, đúng thứ bất biến #5 tồn tại để chặn. Ghi chú là phần BẮT BUỘC.
+      mockedIndexComplete.mockResolvedValue(false);
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [], imageUrls: [] });
 
       const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=IMAGE"));
       const json = await res.json();
 
       expect(unusedBranch()).toEqual([{ kind: { in: [] } }]);
       expect(json.data.assets).toEqual([]);
+      expect(json.data.indexIncomplete).toBe(true);
+      // Cầu chì mở thì không cần đi hỏi tập khoá đã dùng nữa.
+      expect(mockedUsedKeys).not.toHaveBeenCalled();
+    });
+
+    it("cầu chì mở khoá luôn cả nhánh video/audio — cùng một sự thật, không nói hai kiểu", async () => {
+      mockedIndexComplete.mockResolvedValue(false);
+
+      const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1"));
+      const json = await res.json();
+
+      expect(unusedBranch()).toEqual([{ kind: { in: [] } }]);
+      expect(json.data.indexIncomplete).toBe(true);
+    });
+
+    it("không bật `unusedOnly` thì KHÔNG hỏi cầu chì và không có ghi chú", async () => {
+      const res = await GET(makeReq("http://x/api/media/assets"));
+      const json = await res.json();
+
+      expect(mockedIndexComplete).not.toHaveBeenCalled();
+      expect(json.data.indexIncomplete).toBe(false);
     });
 
     it("không lọc lại sau phân trang — route trả đúng thứ DB đã trả", async () => {
-      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
+      mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [], imageUrls: [] });
       prismaMock.mediaAsset.findMany.mockResolvedValue([
         {
           id: "m1",

@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { usedBytesForOwner } from "@/lib/media-storage";
 import { daysLeftBeforePurge, trashedBytesForOwner } from "@/lib/media-trash";
-import { countUsage, usedMediaKeys } from "@/lib/media-usage";
+import { bodyIndexComplete, countUsage, usedMediaKeys } from "@/lib/media-usage";
 import { bunnyHlsUrl, bunnySignedThumbUrl } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
@@ -81,37 +81,71 @@ export async function GET(req: NextRequest) {
     // lọc sau thì trang 1 hụt dòng và `total` (dùng chung `where`) đếm cả dòng
     // vừa bị loại ⇒ thanh phân trang chỉ tới những trang trắng. Đi qua `AND` chứ
     // không phải `OR` vì `q` đã chiếm `where.OR`.
+    //
+    // PHA C: cầu chì TRƯỚC, lọc SAU. Còn bài học `bodyIndexedAt = null` (hoặc câu
+    // hỏi ngân hàng `indexedAt = null`) trong phạm vi này ⇒ chưa ai chứng minh
+    // được "chưa dùng", nên trả 0 dòng KÈM `indexIncomplete` để UI nói ra lý do,
+    // thay vì một danh sách sai hoặc một câu "không có tệp nào khớp" im lặng.
+    //
+    // Áp cho CẢ BA loại: URL audio/video dán vào khối `videoEmbed` cũng nằm trong
+    // thân bài, nên khai "đã soi hết" cho chúng khi chưa index cũng là nói dối.
+    let indexIncomplete = false;
     if (unusedOnly) {
-      const wantVideo = !kinds.length || kinds.includes("VIDEO");
-      const wantAudio = !kinds.length || kinds.includes("AUDIO");
-      const used = await usedMediaKeys({ video: wantVideo, audio: wantAudio });
-      const branches: Record<string, unknown>[] = [];
-      // `notIn: []` là câu SQL vô nghĩa; và một cột NULL thì `NOT IN` trả NULL
-      // ⇒ phải nêu nhánh `null` ra, nếu không video chưa lên Bunny (chưa có
-      // `bunnyVideoId`) sẽ biến mất dù nó đúng là chưa dùng.
-      if (wantVideo) {
-        branches.push(
-          used.videoIds.length
-            ? {
-                kind: "VIDEO",
-                OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: used.videoIds } }],
-              }
-            : { kind: "VIDEO" },
-        );
+      const scopeOwnerId = user.role === "admin" ? null : user.id;
+      indexIncomplete = !(await bodyIndexComplete(scopeOwnerId));
+      if (indexIncomplete) {
+        where.AND = [{ kind: { in: [] } }];
+      } else {
+        const wantVideo = !kinds.length || kinds.includes("VIDEO");
+        const wantAudio = !kinds.length || kinds.includes("AUDIO");
+        const wantImage = !kinds.length || kinds.includes("IMAGE");
+        const used = await usedMediaKeys({
+          video: wantVideo,
+          audio: wantAudio,
+          image: wantImage,
+        });
+        const branches: Record<string, unknown>[] = [];
+        // `bodyRefs: { none: {} }` là 0 tham số và đi qua index `assetId` — đây
+        // chính là lý do pha C chọn bảng ref thay vì một cột mảng khoá trên Lesson.
+        //
+        // `notIn: []` là câu SQL vô nghĩa; và một cột NULL thì `NOT IN` trả NULL
+        // ⇒ phải nêu nhánh `null` ra, nếu không tệp chưa có khoá (video chưa lên
+        // Bunny) sẽ biến mất dù nó đúng là chưa dùng.
+        if (wantVideo) {
+          branches.push(
+            used.videoIds.length
+              ? {
+                  kind: "VIDEO",
+                  bodyRefs: { none: {} },
+                  OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: used.videoIds } }],
+                }
+              : { kind: "VIDEO", bodyRefs: { none: {} } },
+          );
+        }
+        if (wantAudio) {
+          branches.push(
+            used.audioUrls.length
+              ? {
+                  kind: "AUDIO",
+                  bodyRefs: { none: {} },
+                  OR: [{ url: null }, { url: { notIn: used.audioUrls } }],
+                }
+              : { kind: "AUDIO", bodyRefs: { none: {} } },
+          );
+        }
+        if (wantImage) {
+          branches.push(
+            used.imageUrls.length
+              ? {
+                  kind: "IMAGE",
+                  bodyRefs: { none: {} },
+                  OR: [{ url: null }, { url: { notIn: used.imageUrls } }],
+                }
+              : { kind: "IMAGE", bodyRefs: { none: {} } },
+          );
+        }
+        where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
       }
-      if (wantAudio) {
-        branches.push(
-          used.audioUrls.length
-            ? { kind: "AUDIO", OR: [{ url: null }, { url: { notIn: used.audioUrls } }] }
-            : { kind: "AUDIO" },
-        );
-      }
-      // IMAGE cố ý không có nhánh, KỂ CẢ SAU PHA B: pha B đếm được ảnh từ 8 cột
-      // SQL, nhưng thân bài học (block JSON trên R2) thì chưa — nên "chưa dùng"
-      // cho ảnh vẫn là lời nói dối cho tới khi pha C có index + cầu chì
-      // `Lesson.bodyIndexedAt`. `?kind=IMAGE&unusedOnly=1` ⇒ không nhánh nào ⇒ 0
-      // dòng, nói bằng `{ in: [] }` cho thẳng thắn thay vì `OR: []`.
-      where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
     }
 
     const [rows, total, facetRows] = await Promise.all([
@@ -197,6 +231,9 @@ export async function GET(req: NextRequest) {
       pageSize: PAGE_SIZE,
       usedBytes,
       trashedBytes,
+      // Cầu chì còn mở ⇒ bộ lọc "chưa dùng" cố ý trả 0 dòng. UI PHẢI nói ra lý
+      // do: 0 dòng im lặng đọc thành "không có tệp nào khớp", cũng là nói dối.
+      indexIncomplete,
       facets: {
         courses: facetRows
           .filter((r) => r.course)
