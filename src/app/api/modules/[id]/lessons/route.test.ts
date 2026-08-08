@@ -70,6 +70,21 @@ describe("POST /api/modules/[id]/lessons", () => {
     );
   });
 
+  it("bài học mới được đóng dấu bodyIndexedAt NGAY — thân rỗng thì chắc chắn 0 ref", async () => {
+    // Cầu chì của bất biến #5 (spec §7). Thiếu dấu này thì mỗi lần một giáo viên
+    // tạo bài học là cầu chì của họ mở lại và cả thư viện media về nhãn
+    // "Không xác định" cho tới khi họ lưu thân bài đó.
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.create.mockResolvedValue({ id: "l1", title: "Intro" });
+
+    await POST(makeReq({ title: "Intro", type: "READING" }), params);
+
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ bodyIndexedAt: expect.any(Date) }),
+    });
+  });
+
   it("gates an ASSIGNMENT lesson through the max_assignments_per_course quota", async () => {
     mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
     mockedRequirePermission.mockResolvedValue({} as never);

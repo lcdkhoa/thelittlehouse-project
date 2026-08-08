@@ -83,6 +83,11 @@ function openGate(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // `prismaMock` là proxy lười: model chưa mock trả `undefined`, KHÔNG trả `[]`.
+  // PUT giờ đi qua `syncBodyMediaRefs`, nên thiếu default này thì MỌI test PUT
+  // sẵn có sẽ nổ ở `.map` chứ không phải vì hồi quy thật.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/lessons/[id]/content", () => {
@@ -327,6 +332,81 @@ describe("PUT /api/lessons/[id]/content", () => {
       const res = await PUT(makeReq({ content: doc }), params);
       expect(res.status).toBe(200);
       expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", doc);
+    });
+  });
+
+  // ── Index thân bài học (spec 2026-08-08 §7, pha C) ─────────────────────────
+  describe("index tham chiếu media", () => {
+    const docWithImage = {
+      type: "doc",
+      content: [{ type: "contentImage", attrs: { src: "https://cdn/a.png" } }],
+    };
+
+    beforeEach(() => {
+      mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+      mockedRequirePermission.mockResolvedValue({} as never);
+      mockedWrite.mockResolvedValue(undefined);
+    });
+
+    it("ghi ref BODY theo doc và đóng dấu bodyIndexedAt", async () => {
+      const res = await PUT(makeReq({ content: docWithImage }), params);
+
+      expect(res.status).toBe(200);
+      expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+        data: [{ lessonId: "l1", source: "BODY", usageKey: "https://cdn/a.png", assetId: null }],
+      });
+      expect(prismaMock.lesson.update).toHaveBeenCalledWith({
+        where: { id: "l1" },
+        data: { bodyIndexedAt: expect.any(Date) },
+      });
+    });
+
+    it("KHÔNG sửa doc: thân được ghi lên R2 y nguyên byte đã nhận (bất biến #2)", async () => {
+      await PUT(makeReq({ content: docWithImage }), params);
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", docWithImage);
+    });
+
+    it("đóng dấu cầu chì KỂ CẢ khi tập khoá không đổi (no-op guard không được nuốt mất dấu)", async () => {
+      prismaMock.mediaBodyRef.findMany.mockResolvedValue([{ usageKey: "https://cdn/a.png" }]);
+      await PUT(makeReq({ content: docWithImage }), params);
+      // Không ghi lại index...
+      expect(prismaMock.mediaBodyRef.createMany).not.toHaveBeenCalled();
+      // ...nhưng vẫn phải đóng dấu, nếu không bài học chưa từng đóng dấu mà tập
+      // khoá tình cờ khớp sẽ giữ cầu chì mở vĩnh viễn.
+      expect(prismaMock.lesson.update).toHaveBeenCalledWith({
+        where: { id: "l1" },
+        data: { bodyIndexedAt: expect.any(Date) },
+      });
+    });
+
+    it("cũng gom URL của khối videoEmbed, không chỉ ảnh", async () => {
+      await PUT(
+        makeReq({
+          content: {
+            type: "doc",
+            content: [{ type: "videoEmbed", attrs: { url: "https://cdn/clip.mp4" } }],
+          },
+        }),
+        params,
+      );
+      expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+        data: [{ lessonId: "l1", source: "BODY", usageKey: "https://cdn/clip.mp4", assetId: null }],
+      });
+    });
+
+    it("embed ngoài allowlist bị chặn ⇒ KHÔNG đụng index và KHÔNG đóng dấu", async () => {
+      const res = await PUT(
+        makeReq({
+          content: {
+            type: "doc",
+            content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }],
+          },
+        }),
+        params,
+      );
+      expect(res.status).toBe(400);
+      expect(prismaMock.mediaBodyRef.createMany).not.toHaveBeenCalled();
+      expect(prismaMock.lesson.update).not.toHaveBeenCalled();
     });
   });
 });

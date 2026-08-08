@@ -37,7 +37,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used);
     }
 
-    const created = await prisma.lesson.create({ data: { ...data, moduleId } });
+    // Bài học mới chưa có thân ⇒ CHẮC CHẮN 0 tham chiếu media, nên đóng dấu cầu
+    // chì của bất biến #5 ngay (spec §7). Thiếu dòng này, mỗi lần một giáo viên
+    // tạo bài học là cầu chì của họ mở lại và cả thư viện media rơi về nhãn
+    // "Không xác định" cho tới khi họ lưu thân bài đó.
+    const created = await prisma.lesson.create({
+      data: { ...data, moduleId, bodyIndexedAt: new Date() },
+    });
 
     // An ASSIGNMENT lesson with no Assignment row makes the player hide the whole
     // submit form without a word — the GET route returns `assignment: null` and

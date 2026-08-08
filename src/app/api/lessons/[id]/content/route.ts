@@ -4,6 +4,9 @@ import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { DomainError } from "@/lib/domain-error";
 import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectBodyMediaUrls } from "@/lib/media-ref-keys";
+import { prisma } from "@/lib/prisma";
 import { verifyShareToken } from "@/lib/share-access";
 import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { lessonContentSchema } from "@/lib/validation";
@@ -66,6 +69,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
 
     await writeLessonContent(ctx.courseId, id, content);
+
+    // Index tham chiếu media (spec §7, pha C). Doc KHÔNG bị đụng — chỉ được ĐỌC
+    // để rút khoá; bảng index nằm riêng (bất biến #2).
+    //
+    // Thứ tự BẮT BUỘC: đồng bộ ref TRƯỚC, đóng dấu cầu chì SAU. Hỏng ở bước dấu
+    // ⇒ cầu chì vẫn mở ⇒ nhãn nói "Không xác định" (an toàn). Đảo lại thì bài học
+    // khai "đã soi hết" mà chưa có ref nào ⇒ "Chưa dùng" sai ⇒ mất ảnh.
+    await syncBodyMediaRefs({ source: "BODY", lessonId: id }, collectBodyMediaUrls(content));
+    // Đóng dấu MỖI lượt lưu (một UPDATE có index), KHÔNG núp sau no-op guard của
+    // `syncBodyMediaRefs`: một bài học chưa từng đóng dấu mà tập khoá tình cờ
+    // khớp (cả hai đều rỗng) sẽ không bao giờ hạ được cầu chì.
+    await prisma.lesson.update({ where: { id }, data: { bodyIndexedAt: new Date() } });
+
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/content");
