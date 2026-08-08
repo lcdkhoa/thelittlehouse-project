@@ -17,81 +17,188 @@ export interface UsageRef {
   label: string;
 }
 
-/**
- * How many lessons/questions reference each asset. Computed live from the
- * reference columns — never a stored count (spec §3). IMAGE is intentionally
- * absent from the result: an image can be embedded in block JSON that SQL can't
- * read, so "unused" would be a lie (spec §6).
- */
-export async function countUsage(assets: UsageAsset[]): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
+export interface UsageCount {
+  /** Số dòng SQL đang trỏ vào tài nguyên này — trên MỌI cột đọc được. */
+  count: number;
+  /**
+   * Đã soi hết mọi nơi chưa (bất biến #5, spec §3). Pha B: `true` cho VIDEO/AUDIO
+   * (mọi cột của chúng đều là cột SQL), `false` cho IMAGE — ảnh còn nhúng được
+   * trong block JSON trên R2 mà SQL không đọc được. Pha C thay hằng này bằng cầu
+   * chì `Lesson.bodyIndexedAt`.
+   *
+   * `count` và `complete` phải đi CÙNG NHAU tới UI: `complete && 0` ⇒ "Chưa dùng";
+   * `!complete && n>0` ⇒ "Ít nhất n nơi"; `!complete && 0` ⇒ "Không xác định".
+   */
+  complete: boolean;
+}
 
+/** Cộng dồn kết quả groupBy vào một bảng đếm chung, khoá là giá trị cột. */
+function tallyRows(
+  tally: Map<string, number>,
+  rows: Array<Record<string, unknown> & { _count: { _all: number } }>,
+  keyField: string,
+) {
+  for (const r of rows) {
+    const key = r[keyField] as string | null;
+    // Một groupBy có thể trả dòng khoá null — bỏ qua, không cộng nhầm cho asset.
+    if (key) tally.set(key, (tally.get(key) ?? 0) + r._count._all);
+  }
+}
+
+/**
+ * Bao nhiêu nơi đang tham chiếu mỗi tài nguyên. Tính LIVE từ các cột tham chiếu —
+ * không bao giờ là số đếm lưu sẵn (spec §3): số đếm lệch ở đúng chỗ chết người là
+ * số 0 sai ⇒ purge mất ảnh.
+ *
+ * Nguyên tắc chọn cột (spec §6): **đếm MỌI cột SQL có thể chứa URL**, không loại
+ * trừ bằng suy đoán "đường UI đó không tới được". Thêm một query song song tốn vài
+ * ms; bỏ sót một cột thì mất ảnh của giáo viên.
+ *
+ * Hàm này đặt entry cho MỌI asset truyền vào — nơi gọi không phải đoán nghĩa của
+ * một khoá vắng mặt.
+ */
+export async function countUsage(assets: UsageAsset[]): Promise<Map<string, UsageCount>> {
   const videoIds = assets
     .filter((a) => a.kind === "VIDEO" && a.bunnyVideoId)
     .map((a) => a.bunnyVideoId as string);
   const audioUrls = assets.filter((a) => a.kind === "AUDIO" && a.url).map((a) => a.url as string);
+  const imageUrls = assets.filter((a) => a.kind === "IMAGE" && a.url).map((a) => a.url as string);
+
+  const byVideo = new Map<string, number>();
+  // Một bảng đếm chung cho AUDIO + IMAGE: `url` là `@unique` nên hai tập khoá rời
+  // nhau, không có chuyện một URL vừa được đếm theo luật audio vừa theo luật ảnh.
+  const byUrl = new Map<string, number>();
+
+  const jobs: Promise<void>[] = [];
 
   if (videoIds.length) {
-    const rows = await prisma.lesson.groupBy({
-      by: ["bunnyVideoId"],
-      where: { bunnyVideoId: { in: videoIds } },
-      _count: { _all: true },
-    });
-    const byVideo = new Map(rows.map((r) => [r.bunnyVideoId as string, r._count._all]));
-    for (const a of assets) {
-      if (a.kind === "VIDEO" && a.bunnyVideoId) counts.set(a.id, byVideo.get(a.bunnyVideoId) ?? 0);
-    }
+    jobs.push(
+      prisma.lesson
+        .groupBy({
+          by: ["bunnyVideoId"],
+          where: { bunnyVideoId: { in: videoIds } },
+          _count: { _all: true },
+        })
+        .then((rows) => {
+          for (const r of rows as Array<{ bunnyVideoId: string | null; _count: { _all: number } }>)
+            if (r.bunnyVideoId) byVideo.set(r.bunnyVideoId, r._count._all);
+        }),
+    );
   }
 
   if (audioUrls.length) {
-    // Sum the five columns an audio URL can appear in.
-    const [lesson, q, qo, bq, bqo] = await Promise.all([
-      prisma.lesson.groupBy({
-        by: ["audioUrl"],
-        where: { audioUrl: { in: audioUrls } },
-        _count: { _all: true },
+    // Năm cột một tệp âm thanh có thể xuất hiện. Tập cột này phải khớp ĐÚNG
+    // `usedMediaKeys` — hai con số nói khác nhau là bộ lọc "chưa dùng" nói dối.
+    jobs.push(
+      Promise.all([
+        prisma.lesson.groupBy({
+          by: ["audioUrl"],
+          where: { audioUrl: { in: audioUrls } },
+          _count: { _all: true },
+        }),
+        prisma.question.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: audioUrls } },
+          _count: { _all: true },
+        }),
+        prisma.questionOption.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: audioUrls } },
+          _count: { _all: true },
+        }),
+        prisma.bankQuestion.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: audioUrls } },
+          _count: { _all: true },
+        }),
+        prisma.bankQuestionOption.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: audioUrls } },
+          _count: { _all: true },
+        }),
+      ]).then(([lesson, q, qo, bq, bqo]) => {
+        tallyRows(byUrl, lesson as never, "audioUrl");
+        tallyRows(byUrl, q as never, "mediaUrl");
+        tallyRows(byUrl, qo as never, "mediaUrl");
+        tallyRows(byUrl, bq as never, "mediaUrl");
+        tallyRows(byUrl, bqo as never, "mediaUrl");
       }),
-      prisma.question.groupBy({
-        by: ["mediaUrl"],
-        where: { mediaUrl: { in: audioUrls } },
-        _count: { _all: true },
-      }),
-      prisma.questionOption.groupBy({
-        by: ["mediaUrl"],
-        where: { mediaUrl: { in: audioUrls } },
-        _count: { _all: true },
-      }),
-      prisma.bankQuestion.groupBy({
-        by: ["mediaUrl"],
-        where: { mediaUrl: { in: audioUrls } },
-        _count: { _all: true },
-      }),
-      prisma.bankQuestionOption.groupBy({
-        by: ["mediaUrl"],
-        where: { mediaUrl: { in: audioUrls } },
-        _count: { _all: true },
-      }),
-    ]);
-    const tally = new Map<string, number>();
-    const add = (
-      rows: Array<Record<string, unknown> & { _count: { _all: number } }>,
-      keyField: string,
-    ) => {
-      for (const r of rows) {
-        const key = r[keyField] as string | null;
-        if (key) tally.set(key, (tally.get(key) ?? 0) + r._count._all);
-      }
-    };
-    add(lesson as never, "audioUrl");
-    add(q as never, "mediaUrl");
-    add(qo as never, "mediaUrl");
-    add(bq as never, "mediaUrl");
-    add(bqo as never, "mediaUrl");
-    for (const a of assets) {
-      if (a.kind === "AUDIO" && a.url) counts.set(a.id, tally.get(a.url) ?? 0);
-    }
+    );
   }
 
+  if (imageUrls.length) {
+    // Tám cột SQL một URL ảnh có thể nằm (spec §6). `User.image` có mặt vì tab
+    // "URL trực tiếp" của ImagePickerDialog vẫn dán được URL thư viện làm avatar;
+    // `DiscussionMessage.imageUrl` có mặt theo cùng nguyên tắc không-suy-đoán.
+    jobs.push(
+      Promise.all([
+        prisma.question.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.questionOption.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.bankQuestion.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.bankQuestionOption.groupBy({
+          by: ["mediaUrl"],
+          where: { mediaUrl: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.course.groupBy({
+          by: ["coverImage"],
+          where: { coverImage: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.course.groupBy({
+          by: ["bgImage"],
+          where: { bgImage: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.user.groupBy({
+          by: ["image"],
+          where: { image: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+        prisma.discussionMessage.groupBy({
+          by: ["imageUrl"],
+          where: { imageUrl: { in: imageUrls } },
+          _count: { _all: true },
+        }),
+      ]).then(([q, qo, bq, bqo, cover, bg, avatar, discussion]) => {
+        tallyRows(byUrl, q as never, "mediaUrl");
+        tallyRows(byUrl, qo as never, "mediaUrl");
+        tallyRows(byUrl, bq as never, "mediaUrl");
+        tallyRows(byUrl, bqo as never, "mediaUrl");
+        tallyRows(byUrl, cover as never, "coverImage");
+        tallyRows(byUrl, bg as never, "bgImage");
+        tallyRows(byUrl, avatar as never, "image");
+        tallyRows(byUrl, discussion as never, "imageUrl");
+      }),
+    );
+  }
+
+  await Promise.all(jobs);
+
+  const counts = new Map<string, UsageCount>();
+  for (const a of assets) {
+    const count =
+      a.kind === "VIDEO"
+        ? a.bunnyVideoId
+          ? (byVideo.get(a.bunnyVideoId) ?? 0)
+          : 0
+        : a.url
+          ? (byUrl.get(a.url) ?? 0)
+          : 0;
+    counts.set(a.id, { count, complete: a.kind !== "IMAGE" });
+  }
   return counts;
 }
 
@@ -106,9 +213,12 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
  *
  * Tập khoá phải khớp ĐÚNG những cột `countUsage` soi, nếu không hai con số sẽ
  * nói khác nhau: VIDEO đối chiếu `Lesson.bunnyVideoId`; AUDIO đối chiếu `url`
- * trên năm cột mà một tệp âm thanh có thể xuất hiện. IMAGE không có ở đây —
- * ảnh nhúng trong block JSON mà SQL không đọc được, nên "chưa dùng" cho ảnh là
- * một lời nói dối (spec §6); nơi gọi phải tự loại ảnh ra.
+ * trên năm cột mà một tệp âm thanh có thể xuất hiện.
+ *
+ * IMAGE cố ý vắng mặt ở đây KỂ CẢ SAU PHA B: `countUsage` đã đếm được ảnh từ 8
+ * cột SQL, nhưng thân bài học (block JSON trên R2) thì chưa — nên "chưa dùng" cho
+ * ảnh vẫn là lời nói dối cho tới khi pha C có index + cầu chì `bodyIndexedAt`.
+ * Nơi gọi phải tự loại ảnh ra.
  */
 export async function usedMediaKeys(want: { video: boolean; audio: boolean }): Promise<{
   videoIds: string[];

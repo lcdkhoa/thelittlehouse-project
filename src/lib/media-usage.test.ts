@@ -7,17 +7,37 @@ import { countUsage, findUsage, usedMediaKeys } from "./media-usage";
 
 beforeEach(resetPrismaMock);
 
+/** Năm cột của audio — mock hết để không nhánh nào nổ vì một model chưa mock. */
+function mockNoAudioRefs() {
+  prismaMock.lesson.groupBy.mockResolvedValue([]);
+  prismaMock.question.groupBy.mockResolvedValue([]);
+  prismaMock.questionOption.groupBy.mockResolvedValue([]);
+  prismaMock.bankQuestion.groupBy.mockResolvedValue([]);
+  prismaMock.bankQuestionOption.groupBy.mockResolvedValue([]);
+}
+
+/** Tám cột của ảnh (course.groupBy được gọi hai lần: coverImage rồi bgImage). */
+function mockNoImageRefs() {
+  prismaMock.question.groupBy.mockResolvedValue([]);
+  prismaMock.questionOption.groupBy.mockResolvedValue([]);
+  prismaMock.bankQuestion.groupBy.mockResolvedValue([]);
+  prismaMock.bankQuestionOption.groupBy.mockResolvedValue([]);
+  prismaMock.course.groupBy.mockResolvedValue([]);
+  prismaMock.user.groupBy.mockResolvedValue([]);
+  prismaMock.discussionMessage.groupBy.mockResolvedValue([]);
+}
+
 describe("countUsage", () => {
   it("counts a video by matching lessons on bunnyVideoId", async () => {
     prismaMock.lesson.groupBy.mockResolvedValue([{ bunnyVideoId: "g", _count: { _all: 3 } }]);
     const map = await countUsage([{ id: "m1", kind: "VIDEO", bunnyVideoId: "g", url: null }]);
-    expect(map.get("m1")).toBe(3);
+    expect(map.get("m1")).toEqual({ count: 3, complete: true });
   });
 
   it("reports zero for a video no lesson references", async () => {
     prismaMock.lesson.groupBy.mockResolvedValue([]);
     const map = await countUsage([{ id: "m1", kind: "VIDEO", bunnyVideoId: "g", url: null }]);
-    expect(map.get("m1")).toBe(0);
+    expect(map.get("m1")).toEqual({ count: 0, complete: true });
   });
 
   it("sums an audio across lesson + question + bank references", async () => {
@@ -27,12 +47,47 @@ describe("countUsage", () => {
     prismaMock.bankQuestion.groupBy.mockResolvedValue([]);
     prismaMock.bankQuestionOption.groupBy.mockResolvedValue([]);
     const map = await countUsage([{ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" }]);
-    expect(map.get("a1")).toBe(3);
+    expect(map.get("a1")).toEqual({ count: 3, complete: true });
   });
 
-  it("never reports a count for an image (usage is unknown, spec §6)", async () => {
-    const map = await countUsage([{ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "u" }]);
-    expect(map.has("i1")).toBe(false);
+  it("đếm ảnh trên CẢ TÁM cột SQL — bỏ sót một cột là số 0 sai ⇒ mất ảnh", async () => {
+    prismaMock.question.groupBy.mockResolvedValue([{ mediaUrl: "i.png", _count: { _all: 1 } }]);
+    prismaMock.questionOption.groupBy.mockResolvedValue([
+      { mediaUrl: "i.png", _count: { _all: 1 } },
+    ]);
+    prismaMock.bankQuestion.groupBy.mockResolvedValue([{ mediaUrl: "i.png", _count: { _all: 1 } }]);
+    prismaMock.bankQuestionOption.groupBy.mockResolvedValue([
+      { mediaUrl: "i.png", _count: { _all: 1 } },
+    ]);
+    // `course.groupBy` được gọi HAI lần (coverImage rồi bgImage), theo đúng thứ tự
+    // trong Promise.all.
+    prismaMock.course.groupBy
+      .mockResolvedValueOnce([{ coverImage: "i.png", _count: { _all: 1 } }])
+      .mockResolvedValueOnce([{ bgImage: "i.png", _count: { _all: 1 } }]);
+    prismaMock.user.groupBy.mockResolvedValue([{ image: "i.png", _count: { _all: 1 } }]);
+    prismaMock.discussionMessage.groupBy.mockResolvedValue([
+      { imageUrl: "i.png", _count: { _all: 1 } },
+    ]);
+
+    const map = await countUsage([{ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "i.png" }]);
+    expect(map.get("i1")).toEqual({ count: 8, complete: false });
+  });
+
+  it("ảnh KHÔNG BAO GIỜ complete ở pha B — thân bài học chưa được index (bất biến #5)", async () => {
+    mockNoImageRefs();
+    const map = await countUsage([{ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "i.png" }]);
+    // count 0 + complete false ⇒ UI nói "Không xác định", KHÔNG nói "Chưa dùng".
+    expect(map.get("i1")).toEqual({ count: 0, complete: false });
+  });
+
+  it("không đụng cột ảnh khi chỉ có audio — audio giữ đúng 5 cột như usedMediaKeys", async () => {
+    mockNoAudioRefs();
+    prismaMock.lesson.groupBy.mockResolvedValue([{ audioUrl: "a.mp3", _count: { _all: 1 } }]);
+    const map = await countUsage([{ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "a.mp3" }]);
+    expect(map.get("a1")).toEqual({ count: 1, complete: true });
+    expect(prismaMock.course.groupBy).not.toHaveBeenCalled();
+    expect(prismaMock.user.groupBy).not.toHaveBeenCalled();
+    expect(prismaMock.discussionMessage.groupBy).not.toHaveBeenCalled();
   });
 
   it("reports zero for an audio no reference matches, ignoring null-key rows", async () => {
@@ -44,12 +99,12 @@ describe("countUsage", () => {
     prismaMock.bankQuestion.groupBy.mockResolvedValue([]);
     prismaMock.bankQuestionOption.groupBy.mockResolvedValue([]);
     const map = await countUsage([{ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" }]);
-    expect(map.get("a1")).toBe(0);
+    expect(map.get("a1")).toEqual({ count: 0, complete: true });
   });
 
-  it("does not query at all when no asset carries a countable ref", async () => {
+  it("đặt entry cho MỌI asset, kể cả cái không có khoá nào để đếm", async () => {
     const map = await countUsage([{ id: "v1", kind: "VIDEO", bunnyVideoId: null, url: null }]);
-    expect(map.size).toBe(0);
+    expect(map.get("v1")).toEqual({ count: 0, complete: true });
     expect(prismaMock.lesson.groupBy).not.toHaveBeenCalled();
   });
 });
