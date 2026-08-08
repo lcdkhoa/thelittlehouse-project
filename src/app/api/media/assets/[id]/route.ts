@@ -1,23 +1,15 @@
-import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { logAdminAction } from "@/lib/admin-audit";
 import { requireAuth } from "@/lib/auth";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
+import { purgeAsset } from "@/lib/media-trash";
 import { countUsage, findUsage } from "@/lib/media-usage";
 import { prisma } from "@/lib/prisma";
-import { deleteBunnyVideo } from "@/utils/bunny-stream";
-import { deleteObject } from "@/utils/cloudflare-bucket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
 
 // Messages are i18n KEYS (D-317): the client resolves them under the matching
 // box, and raw zod English would degrade to "Invalid data." there.
@@ -54,6 +46,7 @@ const DETAIL_SELECT = {
   height: true,
   ownerId: true,
   courseId: true,
+  deletedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -133,10 +126,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-// DELETE /api/media/assets/[id] — remove the asset + its provider bits.
-// A teacher is blocked (409) while the file is referenced; an admin may pass
-// ?force=1 to delete anyway, which clears every reference in one transaction
-// and writes an audit row (D-196/D-198).
+// DELETE /api/media/assets/[id] — bỏ vào THÙNG RÁC (spec 2026-08-08). Bits trên
+// provider không bị đụng; chỉ `?permanent=1` trên một row đã ở thùng rác mới xoá
+// thật (và đó là chỗ duy nhất trong route này gọi provider cleanup).
+//
+// Chặn khi đang dùng áp ở BƯỚC BỎ VÀO THÙNG RÁC — đó là lúc nội dung bắt đầu ẩn
+// (spec §5.4), nên đó là lúc phải chặn. Admin `?force=1` vượt đúng cái 409 đó và
+// KHÔNG null-out ref nào: bits còn nguyên nên bài học vẫn trỏ vào file, và khôi
+// phục phải trả lại đúng trạng thái trước đó.
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
@@ -149,9 +146,38 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     }
 
     const forced = req.nextUrl.searchParams.get("force") === "1" && user.role === "admin";
+    const permanent = req.nextUrl.searchParams.get("permanent") === "1";
 
-    // Usage is computed live (spec §3/§6). Images always report unknown, so they
-    // are never blocked here — the UI warns the teacher first.
+    // Hai chốt trạng thái. `permanent` chỉ hợp lệ trên row ĐÃ ở thùng rác — nếu
+    // không, một cú bấm sẽ xoá vĩnh viễn và cả thùng rác thành vô nghĩa.
+    if (permanent && !asset.deletedAt) return jsonError(409, "NOT_TRASHED");
+    if (!permanent && asset.deletedAt) return jsonError(409, "ALREADY_TRASHED");
+
+    if (permanent) {
+      const { refs } = await purgeAsset({
+        id: asset.id,
+        kind: asset.kind,
+        bunnyVideoId: asset.bunnyVideoId,
+        url: asset.url,
+        providerKey: asset.providerKey,
+      });
+      // Ghi audit khi admin ra tay HOẶC khi vừa tạo ra một cái lỗ trong nội dung —
+      // sau khi row biến mất thì đây là dấu vết duy nhất còn lại.
+      if (forced || user.role === "admin" || refs.length) {
+        await logAdminAction({
+          actor: { id: user.id, email: user.email },
+          action: "media_asset.delete",
+          resource: "media_asset",
+          targetId: asset.id,
+          targetLabel: asset.name,
+          detail: { kind: asset.kind, permanent: true, refs: refs.length },
+        });
+      }
+      return jsonOk({ deleted: true });
+    }
+
+    // Lượt dùng tính live (spec §3/§6). Ảnh chưa có số đếm ở pha A nên nhánh này
+    // hiện chỉ chạm video/âm thanh; pha B mở cho ảnh.
     const usage = await countUsage([
       { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
     ]);
@@ -167,57 +193,17 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return jsonError(409, "IN_USE", { usedCount, usage: refs });
     }
 
-    // Clear references (force path only ever has usedCount>0) + delete the row
-    // atomically. Never delete-then-recreate — this is a targeted null-out.
-    await prisma.$transaction(async (tx) => {
-      if (forced) {
-        if (asset.kind === "VIDEO" && asset.bunnyVideoId) {
-          await tx.lesson.updateMany({
-            where: { bunnyVideoId: asset.bunnyVideoId },
-            data: { bunnyVideoId: null, videoUrl: null },
-          });
-        }
-        if (asset.kind === "AUDIO" && asset.url) {
-          await tx.lesson.updateMany({ where: { audioUrl: asset.url }, data: { audioUrl: null } });
-          await tx.question.updateMany({
-            where: { mediaUrl: asset.url },
-            data: { mediaUrl: null, mediaKind: null },
-          });
-          await tx.questionOption.updateMany({
-            where: { mediaUrl: asset.url },
-            data: { mediaUrl: null, mediaKind: null },
-          });
-          await tx.bankQuestion.updateMany({
-            where: { mediaUrl: asset.url },
-            data: { mediaUrl: null, mediaKind: null },
-          });
-          await tx.bankQuestionOption.updateMany({
-            where: { mediaUrl: asset.url },
-            data: { mediaUrl: null, mediaKind: null },
-          });
-        }
-      }
-      await tx.mediaAsset.delete({ where: { id: asset.id } });
+    await prisma.mediaAsset.update({
+      where: { id: asset.id },
+      data: { deletedAt: new Date(), deletedById: user.id, purgeWarnedAt: null },
     });
 
-    // Best-effort provider cleanup (never fails the request — the DB row is gone).
-    try {
-      if (asset.kind === "VIDEO" && asset.bunnyVideoId) {
-        await deleteBunnyVideo(asset.bunnyVideoId);
-      } else if (asset.kind === "AUDIO" && asset.providerKey) {
-        await deleteObject(asset.providerKey);
-      } else if (asset.kind === "IMAGE" && asset.providerKey) {
-        await cloudinary.uploader.destroy(asset.providerKey);
-      }
-    } catch (err) {
-      console.error("[media] provider cleanup failed for", asset.id, err);
-    }
-
-    // Audit the admin override after commit (best-effort, D-198).
+    // Audit khi admin vượt rào (D-198). Hành động khác trước: chỉ là "ẩn + hẹn 7
+    // ngày", nên tên action cũng phải khác `media_asset.delete`.
     if (forced) {
       await logAdminAction({
         actor: { id: user.id, email: user.email },
-        action: "media_asset.delete",
+        action: "media_asset.trash",
         resource: "media_asset",
         targetId: asset.id,
         targetLabel: asset.name,
@@ -225,7 +211,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       });
     }
 
-    return jsonOk({ deleted: true });
+    return jsonOk({ trashed: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/media/assets/[id]");
   }

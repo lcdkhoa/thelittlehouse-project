@@ -24,6 +24,7 @@ vi.mock("@/lib/media-usage", () => ({
 }));
 vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 vi.mock("@/utils/cloudflare-bucket", () => ({ deleteObject: vi.fn() }));
+vi.mock("@/lib/media-trash", () => ({ purgeAsset: vi.fn() }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("cloudinary", () => ({
   v2: { config: vi.fn(), uploader: { destroy: vi.fn() } },
@@ -35,12 +36,13 @@ import { countUsage, findUsage } from "@/lib/media-usage";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { deleteObject } from "@/utils/cloudflare-bucket";
 import { logAdminAction } from "@/lib/admin-audit";
+import { purgeAsset } from "@/lib/media-trash";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedCount = vi.mocked(countUsage);
 const mockedFind = vi.mocked(findUsage);
 const mockedDeleteObject = vi.mocked(deleteObject);
-const mockedDeleteBunny = vi.mocked(deleteBunnyVideo);
+const mockedPurgeAsset = vi.mocked(purgeAsset);
 const params = { params: Promise.resolve({ id: "m1" }) };
 
 function makeReq(body?: unknown, url = "http://x/api/media/assets/m1"): NextRequest {
@@ -57,6 +59,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedAuth.mockResolvedValue({ id: "u1", role: "teacher", email: "t@x.com" } as never);
   mockedFind.mockResolvedValue([]);
+  mockedPurgeAsset.mockResolvedValue({ refs: [] } as never);
 });
 
 describe("GET /api/media/assets/[id]", () => {
@@ -130,7 +133,9 @@ describe("DELETE /api/media/assets/[id]", () => {
     expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled();
   });
 
-  it("deletes an unused video and cleans up Bunny", async () => {
+  // Hợp đồng đổi 2026-08-08 (spec thùng rác): DELETE mặc định là BỎ VÀO THÙNG RÁC,
+  // không xoá bits. Chỉ `?permanent=1` trên row đã ở thùng rác mới xoá thật.
+  it("mặc định chỉ bỏ vào thùng rác, KHÔNG gọi provider cleanup", async () => {
     prismaMock.mediaAsset.findUnique.mockResolvedValue({
       id: "m1",
       ownerId: "u1",
@@ -139,17 +144,59 @@ describe("DELETE /api/media/assets/[id]", () => {
       url: null,
       provider: "BUNNY",
       providerKey: null,
+      deletedAt: null,
     });
     mockedCount.mockResolvedValue(new Map([["m1", 0]]));
-    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(200);
-    expect(deleteBunnyVideo).toHaveBeenCalledWith("g");
+    expect(await res.json()).toEqual({ success: true, data: { trashed: true } });
+    expect(prismaMock.mediaAsset.update).toHaveBeenCalledWith({
+      where: { id: "m1" },
+      data: { deletedAt: expect.any(Date), deletedById: "u1", purgeWarnedAt: null },
+    });
+    expect(prismaMock.mediaAsset.delete).not.toHaveBeenCalled();
+    expect(deleteBunnyVideo).not.toHaveBeenCalled();
     expect(logAdminAction).not.toHaveBeenCalled();
   });
 
-  it("lets an admin force-delete an in-use asset and clear references", async () => {
-    mockedAuth.mockResolvedValue({ id: "a1", role: "admin", email: "a@x.com" } as never);
+  it("bỏ vào thùng rác lần hai ⇒ 409", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "IMAGE",
+      bunnyVideoId: null,
+      url: "https://cdn/pic.png",
+      provider: "CLOUDINARY",
+      providerKey: "folder/pic",
+      deletedAt: new Date("2026-08-06"),
+    });
+    mockedCount.mockResolvedValue(new Map());
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(409);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it("?permanent=1 trên row CHƯA ở thùng rác ⇒ 409, không cho xoá vĩnh viễn một cú", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "IMAGE",
+      bunnyVideoId: null,
+      url: "https://cdn/pic.png",
+      provider: "CLOUDINARY",
+      providerKey: "folder/pic",
+      deletedAt: null,
+    });
+    mockedCount.mockResolvedValue(new Map());
+    const res = await DELETE(
+      makeReq(undefined, "http://x/api/media/assets/m1?permanent=1"),
+      params,
+    );
+    expect(res.status).toBe(409);
+    expect(mockedPurgeAsset).not.toHaveBeenCalled();
+  });
+
+  it("?permanent=1 trên row ĐÃ ở thùng rác ⇒ purge thật", async () => {
     prismaMock.mediaAsset.findUnique.mockResolvedValue({
       id: "m1",
       name: "Clip",
@@ -159,28 +206,49 @@ describe("DELETE /api/media/assets/[id]", () => {
       url: null,
       provider: "BUNNY",
       providerKey: null,
+      deletedAt: new Date("2026-08-01"),
     });
-    mockedCount.mockResolvedValue(new Map([["m1", 2]]));
-    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
-    const res = await DELETE(makeReq(undefined, "http://x/api/media/assets/m1?force=1"), params);
+    mockedCount.mockResolvedValue(new Map());
+    const res = await DELETE(
+      makeReq(undefined, "http://x/api/media/assets/m1?permanent=1"),
+      params,
+    );
     expect(res.status).toBe(200);
-    expect(prismaMock.lesson.updateMany).toHaveBeenCalled();
+    expect(await res.json()).toEqual({ success: true, data: { deleted: true } });
+    expect(mockedPurgeAsset).toHaveBeenCalledWith({
+      id: "m1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      url: null,
+      providerKey: null,
+    });
+  });
+
+  it("purge một row còn ref ⇒ ghi audit để có dấu vết cái lỗ vừa tạo ra", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      name: "Clip",
+      ownerId: "u1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      url: null,
+      provider: "BUNNY",
+      providerKey: null,
+      deletedAt: new Date("2026-08-01"),
+    });
+    mockedCount.mockResolvedValue(new Map());
+    mockedPurgeAsset.mockResolvedValue({ refs: [{ kind: "lesson", label: "Bài 3" }] } as never);
+    const res = await DELETE(
+      makeReq(undefined, "http://x/api/media/assets/m1?permanent=1"),
+      params,
+    );
+    expect(res.status).toBe(200);
     expect(logAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "media_asset.delete", resource: "media_asset" }),
+      expect.objectContaining({ action: "media_asset.delete" }),
     );
   });
 
-  it("refuses another teacher's asset with 404", async () => {
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({
-      id: "m1",
-      ownerId: "other",
-      kind: "VIDEO",
-    });
-    const res = await DELETE(makeReq(), params);
-    expect(res.status).toBe(404);
-  });
-
-  it("force-deletes an AUDIO asset, nulling every reference and cleaning R2", async () => {
+  it("admin ?force=1 vượt được 409 nhưng vẫn CHỈ vào thùng rác, không xoá ref", async () => {
     mockedAuth.mockResolvedValue({ id: "a1", role: "admin", email: "a@x.com" } as never);
     prismaMock.mediaAsset.findUnique.mockResolvedValue({
       id: "m1",
@@ -191,65 +259,47 @@ describe("DELETE /api/media/assets/[id]", () => {
       url: "https://r2/audio.mp3",
       provider: "R2",
       providerKey: "audio/audio.mp3",
+      deletedAt: null,
     });
     mockedCount.mockResolvedValue(new Map([["m1", 3]]));
-    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
 
     const res = await DELETE(makeReq(undefined, "http://x/api/media/assets/m1?force=1"), params);
     expect(res.status).toBe(200);
-    // Every audio reference is nulled inside the transaction.
-    expect(prismaMock.lesson.updateMany).toHaveBeenCalledWith({
-      where: { audioUrl: "https://r2/audio.mp3" },
-      data: { audioUrl: null },
-    });
-    expect(prismaMock.question.updateMany).toHaveBeenCalled();
-    expect(prismaMock.questionOption.updateMany).toHaveBeenCalled();
-    expect(prismaMock.bankQuestion.updateMany).toHaveBeenCalled();
-    expect(prismaMock.bankQuestionOption.updateMany).toHaveBeenCalled();
-    // R2 object removed via providerKey; audit written.
-    expect(mockedDeleteObject).toHaveBeenCalledWith("audio/audio.mp3");
-    expect(logAdminAction).toHaveBeenCalled();
-  });
-
-  it("deletes an unused IMAGE and destroys it in Cloudinary", async () => {
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({
-      id: "m1",
-      ownerId: "u1",
-      kind: "IMAGE",
-      bunnyVideoId: null,
-      url: "https://cdn/pic.png",
-      provider: "CLOUDINARY",
-      providerKey: "folder/pic",
-    });
-    mockedCount.mockResolvedValue(new Map([["m1", 0]]));
-    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
-
-    const res = await DELETE(makeReq(), params);
-    expect(res.status).toBe(200);
-    // Not forced → no reference clearing, no audit.
+    expect(prismaMock.mediaAsset.update).toHaveBeenCalled();
+    // Bits còn nguyên nên KHÔNG được null-out ref: bài học vẫn trỏ vào file, và
+    // khôi phục phải trả lại đúng trạng thái trước đó.
     expect(prismaMock.lesson.updateMany).not.toHaveBeenCalled();
-    expect(logAdminAction).not.toHaveBeenCalled();
+    expect(mockedDeleteObject).not.toHaveBeenCalled();
+    expect(logAdminAction).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "media_asset.trash" }),
+    );
   });
 
-  it("swallows a provider-cleanup failure and still returns 200", async () => {
+  it("teacher không force ⇒ 409 khi đang dùng, chặn ngay ở bước bỏ vào thùng rác", async () => {
     prismaMock.mediaAsset.findUnique.mockResolvedValue({
       id: "m1",
       ownerId: "u1",
-      kind: "VIDEO",
-      bunnyVideoId: "g",
-      url: null,
-      provider: "BUNNY",
-      providerKey: null,
+      kind: "AUDIO",
+      bunnyVideoId: null,
+      url: "https://r2/a.mp3",
+      provider: "R2",
+      providerKey: "audio/a.mp3",
+      deletedAt: null,
     });
-    mockedCount.mockResolvedValue(new Map([["m1", 0]]));
-    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
-    mockedDeleteBunny.mockRejectedValue(new Error("bunny 500"));
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
+    mockedCount.mockResolvedValue(new Map([["m1", 1]]));
     const res = await DELETE(makeReq(), params);
-    expect(res.status).toBe(200);
-    expect(errSpy).toHaveBeenCalled();
-    errSpy.mockRestore();
+    expect(res.status).toBe(409);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses another teacher's asset with 404", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "other",
+      kind: "VIDEO",
+    });
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(404);
   });
 
   it("returns 403 for a student", async () => {
