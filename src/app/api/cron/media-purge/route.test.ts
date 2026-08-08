@@ -7,7 +7,7 @@ vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn()
 vi.mock("@/lib/media-trash", async () => {
   const actual = await vi.importActual<typeof import("@/lib/media-trash")>("@/lib/media-trash");
   // Giữ nguyên hằng số thật (7/5/50) — chỉ thay đường xoá bits.
-  return { ...actual, purgeAsset: vi.fn().mockResolvedValue({ refs: [] }) };
+  return { ...actual, purgeAsset: vi.fn().mockResolvedValue({ refs: [], hiddenCount: 0 }) };
 });
 
 import { GET } from "./route";
@@ -30,7 +30,7 @@ function queue(warn: unknown[], purge: unknown[]) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
-  vi.mocked(purgeAsset).mockResolvedValue({ refs: [] });
+  vi.mocked(purgeAsset).mockResolvedValue({ refs: [], hiddenCount: 0 });
   vi.stubEnv("CRON_SECRET", "sekret");
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -127,21 +127,47 @@ describe("GET /api/cron/media-purge", () => {
     );
     vi.mocked(purgeAsset).mockResolvedValue({
       refs: [{ kind: "lesson", label: "Bài 3" }],
+      hiddenCount: 0,
     } as never);
 
     const body = await (await GET(makeReq("sekret"))).json();
 
     expect(body.data.purged).toBe(1);
     expect(body.data.reported).toBe(1);
-    expect(purgeAsset).toHaveBeenCalledWith({
-      id: "m9",
-      kind: "VIDEO",
-      bunnyVideoId: "bv",
-      url: null,
-      providerKey: null,
-    });
+    expect(purgeAsset).toHaveBeenCalledWith(
+      { id: "m9", kind: "VIDEO", bunnyVideoId: "bv", url: null, providerKey: null },
+      // Người nhận thông báo là OWNER ⇒ chỉ nêu tên những nơi họ xem được.
+      { userId: "u1", isAdmin: false },
+    );
     expect(vi.mocked(createTransactionalNotification).mock.calls.at(-1)?.[0].body).toContain(
       "Bài 3",
+    );
+  });
+
+  it("báo lỗ kể cả khi MỌI nơi đang dùng đều bị ẩn khỏi owner", async () => {
+    // Ref chéo chủ sở hữu (sau restore): owner không xem được nơi nào, nhưng nội
+    // dung VẪN vừa hổng ⇒ im lặng là xoá nốt dấu vết cuối cùng.
+    queue(
+      [],
+      [
+        {
+          id: "m9",
+          ownerId: "u1",
+          name: "v.mp4",
+          kind: "IMAGE",
+          bunnyVideoId: null,
+          url: "u",
+          providerKey: "pk",
+        },
+      ],
+    );
+    vi.mocked(purgeAsset).mockResolvedValue({ refs: [], hiddenCount: 2 } as never);
+
+    const body = await (await GET(makeReq("sekret"))).json();
+
+    expect(body.data.reported).toBe(1);
+    expect(vi.mocked(createTransactionalNotification).mock.calls.at(-1)?.[0].body).toContain(
+      "2 nơi khác",
     );
   });
 

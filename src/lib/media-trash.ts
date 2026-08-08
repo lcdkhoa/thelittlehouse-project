@@ -1,6 +1,6 @@
 import "server-only";
 import { v2 as cloudinary } from "cloudinary";
-import { findUsage, type UsageRef } from "@/lib/media-usage";
+import { findUsage, type UsageListing, type UsageViewer } from "@/lib/media-usage";
 import { prisma } from "@/lib/prisma";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { deleteObject } from "@/utils/cloudflare-bucket";
@@ -69,22 +69,24 @@ export async function deleteProviderBits(asset: ProviderBits): Promise<void> {
 }
 
 /**
- * Xoá vĩnh viễn. Trả về những ref CÒN LẠI để nơi gọi báo lỗ cho owner.
+ * Xoá vĩnh viễn. Trả về những nơi CÒN LẠI đang dùng để nơi gọi báo lỗ cho owner.
  *
  * Thứ tự bắt buộc: **tính ref TRƯỚC khi xoá row**. Sau khi row biến mất thì không
  * còn cách nào dựng lại danh sách nơi đang dùng, và thông báo báo-lỗ sẽ luôn rỗng
  * — một tính năng an toàn xanh vỏ.
+ *
+ * `viewer` quyết định phần LIỆT KÊ (spec §6) và do NƠI GỌI chọn: route dùng người
+ * đang bấm, cron dùng owner sắp nhận thông báo. Phần bị ẩn vẫn được đếm trong
+ * `hiddenCount` nên nơi gọi không bao giờ báo ít hơn sự thật.
  */
-export async function purgeAsset(asset: PurgeTarget): Promise<{ refs: UsageRef[] }> {
-  const refs = await findUsage({
-    id: asset.id,
-    kind: asset.kind,
-    bunnyVideoId: asset.bunnyVideoId,
-    url: asset.url,
-  });
+export async function purgeAsset(asset: PurgeTarget, viewer: UsageViewer): Promise<UsageListing> {
+  const usage = await findUsage(
+    { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
+    viewer,
+  );
   await prisma.mediaAsset.delete({ where: { id: asset.id } });
   await deleteProviderBits(asset);
-  return { refs };
+  return usage;
 }
 
 /**

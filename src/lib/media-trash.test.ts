@@ -4,7 +4,9 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 vi.mock("@/utils/cloudflare-bucket", () => ({ deleteObject: vi.fn() }));
-vi.mock("@/lib/media-usage", () => ({ findUsage: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/lib/media-usage", () => ({
+  findUsage: vi.fn().mockResolvedValue({ refs: [], hiddenCount: 0 }),
+}));
 vi.mock("cloudinary", () => ({ v2: { config: vi.fn(), uploader: { destroy: vi.fn() } } }));
 
 import { v2 as cloudinary } from "cloudinary";
@@ -24,7 +26,7 @@ import {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
-  vi.mocked(findUsage).mockResolvedValue([]);
+  vi.mocked(findUsage).mockResolvedValue({ refs: [], hiddenCount: 0 });
 });
 
 describe("hằng số", () => {
@@ -82,35 +84,55 @@ describe("deleteProviderBits", () => {
 });
 
 describe("purgeAsset", () => {
+  const VIEWER = { userId: "u1", isAdmin: false };
+
   it("tính ref TRƯỚC khi xoá row — tính sau thì mối nối đã đứt và báo-lỗ luôn rỗng", async () => {
     const order: string[] = [];
     vi.mocked(findUsage).mockImplementation(async () => {
       order.push("findUsage");
-      return [{ kind: "lesson", label: "Bài 1", lessonId: "l1" }];
+      return { refs: [{ kind: "lesson", label: "Bài 1", lessonId: "l1" }], hiddenCount: 0 };
     });
     prismaMock.mediaAsset.delete.mockImplementation(async () => {
       order.push("delete");
       return {};
     });
 
-    const res = await purgeAsset({
-      id: "m1",
-      kind: "VIDEO",
-      bunnyVideoId: "bv1",
-      url: null,
-      providerKey: null,
-    });
+    const res = await purgeAsset(
+      { id: "m1", kind: "VIDEO", bunnyVideoId: "bv1", url: null, providerKey: null },
+      VIEWER,
+    );
 
     expect(order).toEqual(["findUsage", "delete"]);
     expect(res.refs).toHaveLength(1);
     expect(deleteBunnyVideo).toHaveBeenCalledWith("bv1");
   });
 
+  it("chuyển tiếp viewer nguyên vẹn cho findUsage và trả kèm hiddenCount", async () => {
+    // Nơi gọi quyết định ai là "người hỏi": route dùng người bấm, cron dùng owner
+    // nhận thông báo. purgeAsset không được tự chọn hộ.
+    vi.mocked(findUsage).mockResolvedValue({
+      refs: [{ kind: "lesson", label: "L1" }],
+      hiddenCount: 2,
+    });
+    const res = await purgeAsset(
+      { id: "m1", kind: "AUDIO", bunnyVideoId: null, url: "u", providerKey: "k" },
+      VIEWER,
+    );
+    expect(findUsage).toHaveBeenCalledWith(
+      { id: "m1", kind: "AUDIO", bunnyVideoId: null, url: "u" },
+      VIEWER,
+    );
+    expect(res).toEqual({ refs: [{ kind: "lesson", label: "L1" }], hiddenCount: 2 });
+  });
+
   it("provider lỗi thì row vẫn bị xoá (best-effort như route hiện tại)", async () => {
     vi.mocked(cloudinary.uploader.destroy).mockRejectedValueOnce(new Error("boom"));
     await expect(
-      purgeAsset({ id: "m2", kind: "IMAGE", bunnyVideoId: null, url: "u", providerKey: "pk" }),
-    ).resolves.toEqual({ refs: [] });
+      purgeAsset(
+        { id: "m2", kind: "IMAGE", bunnyVideoId: null, url: "u", providerKey: "pk" },
+        VIEWER,
+      ),
+    ).resolves.toEqual({ refs: [], hiddenCount: 0 });
     expect(prismaMock.mediaAsset.delete).toHaveBeenCalledWith({ where: { id: "m2" } });
   });
 });

@@ -102,14 +102,21 @@ export async function GET(req: NextRequest) {
     let reported = 0;
     for (const a of toPurge) {
       let refs: UsageRef[];
+      let hiddenCount: number;
       try {
-        ({ refs } = await purgeAsset({
-          id: a.id,
-          kind: a.kind,
-          bunnyVideoId: a.bunnyVideoId,
-          url: a.url,
-          providerKey: a.providerKey,
-        }));
+        // Người nhận thông báo là OWNER ⇒ chỉ nêu tên những nơi họ xem được; phần
+        // còn lại (khoá học của người khác sau restore, tin nhắn thảo luận) gộp
+        // thành "và n nơi khác".
+        ({ refs, hiddenCount } = await purgeAsset(
+          {
+            id: a.id,
+            kind: a.kind,
+            bunnyVideoId: a.bunnyVideoId,
+            url: a.url,
+            providerKey: a.providerKey,
+          },
+          { userId: a.ownerId as string, isAdmin: false },
+        ));
       } catch (err) {
         // Một row hỏng (FK lạ, DB chớp) không được phép làm cả lô đứt: lượt chạy
         // sau sẽ gặp lại nó vì điều kiện lọc là idempotent.
@@ -120,13 +127,14 @@ export async function GET(req: NextRequest) {
 
       // ── 3. Báo lỗ ──
       // Tệp hết hạn mà VẪN đang được dùng: nội dung vừa mất một mảnh, owner phải
-      // biết chính xác chỗ nào để thay.
-      if (refs.length && a.ownerId) {
+      // biết chính xác chỗ nào để thay. Điều kiện tính CẢ nơi bị ẩn khỏi owner —
+      // nội dung vẫn hổng dù họ không xem được chỗ đó, và sau khi row biến mất
+      // thì thông báo này là dấu vết cuối cùng.
+      if ((refs.length || hiddenCount) && a.ownerId) {
         reported += 1;
-        const where = refs
-          .map((r) => r.label)
-          .slice(0, NAMES_IN_BODY)
-          .join(", ");
+        const names = refs.map((r) => r.label).slice(0, NAMES_IN_BODY);
+        if (hiddenCount) names.push(`${hiddenCount} nơi khác`);
+        const where = names.join(", ");
         try {
           await createTransactionalNotification({
             userId: a.ownerId,
