@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getLimitForTier } from "@/lib/entitlements";
 import { FeatureError } from "@/lib/entitlements-core";
+import { trashedBytesForOwner } from "@/lib/media-trash";
 
 /**
  * Tổng byte media của một owner. Cộng CẢ HAI nguồn:
@@ -41,10 +42,15 @@ export async function assertStorageWithin(opts: {
   const capBytes = capMb * 1024 * 1024;
   const used = await usedBytesForOwner(opts.ownerId);
   if (used + opts.addBytes > capBytes) {
+    // Nếu số byte đang chặn họ nằm trong thùng rác của CHÍNH HỌ thì câu trả lời
+    // đúng là "dọn thùng rác", không phải "trả thêm tiền" — UI rẽ theo trashedMb.
+    // Chỉ hỏi ở nhánh này: hỏi mỗi lần upload là một truy vấn thừa.
+    const trashedBytes = await trashedBytesForOwner(opts.ownerId);
     throw new FeatureError("storage_max_mb", null, {
       message: "Storage limit reached",
       limit: capMb,
       current: Math.round(used / (1024 * 1024)),
+      trashedMb: Math.round(trashedBytes / (1024 * 1024)),
     });
   }
 }

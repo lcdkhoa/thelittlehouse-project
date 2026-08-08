@@ -74,6 +74,9 @@ export function handleApiError(error: unknown, context: string) {
         requiredPlan: error.requiredPlan,
         ...(error.limit != null ? { limit: error.limit } : {}),
         ...(error.current != null ? { current: error.current } : {}),
+        // Hết dung lượng mà thùng rác đang giữ chỗ: client mời dọn rác thay vì
+        // mời nâng gói (spec 2026-08-08 §5.2).
+        ...(error.trashedMb != null ? { trashedMb: error.trashedMb } : {}),
       },
       { status: 403 },
     );

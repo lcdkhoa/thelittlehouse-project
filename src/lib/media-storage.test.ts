@@ -3,9 +3,11 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
+vi.mock("@/lib/media-trash", () => ({ trashedBytesForOwner: vi.fn(async () => 0) }));
 
 import { assertStorageWithin, usedBytesForOwner } from "./media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
+import { trashedBytesForOwner } from "@/lib/media-trash";
 
 const mockedLimit = vi.mocked(getLimitForTier);
 
@@ -36,6 +38,31 @@ describe("assertStorageWithin", () => {
     await expect(
       assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 10 * 1024 * 1024 }),
     ).resolves.toBeUndefined();
+  });
+
+  // ── Thùng rác giữ chỗ (spec 2026-08-08 §5.2) ───────────────────────────────
+  it("vượt cap mà thùng rác còn tệp ⇒ lỗi mang trashedMb để UI mời DỌN RÁC chứ không mời nâng gói", async () => {
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 190 * 1024 * 1024 } });
+    vi.mocked(trashedBytesForOwner).mockResolvedValue(5 * 1024 * 1024);
+
+    await expect(
+      assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 50 * 1024 * 1024 }),
+    ).rejects.toMatchObject({ name: "FeatureError", trashedMb: 5 });
+  });
+
+  it("thùng rác rỗng ⇒ trashedMb = 0 (chỉ khi đó UI mới được upsell)", async () => {
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 190 * 1024 * 1024 } });
+    vi.mocked(trashedBytesForOwner).mockResolvedValue(0);
+
+    await expect(
+      assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 50 * 1024 * 1024 }),
+    ).rejects.toMatchObject({ trashedMb: 0 });
+  });
+
+  it("KHÔNG hỏi thùng rác khi upload vẫn lọt cap — một truy vấn thừa mỗi lần upload", async () => {
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 10 * 1024 * 1024 } });
+    await assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 1024 });
+    expect(trashedBytesForOwner).not.toHaveBeenCalled();
   });
 });
 

@@ -112,6 +112,24 @@ describe("handleApiError", () => {
     });
   });
 
+  // Hết dung lượng mà thùng rác đang giữ chỗ (spec 2026-08-08 §5.2): con số này
+  // phải ĐI RA TỚI CLIENT, nếu không UI vẫn mời nâng gói trong khi câu trả lời
+  // đúng là dọn rác.
+  it("gửi kèm trashedMb khi lỗi hết dung lượng mang nó", async () => {
+    const err = new FeatureError("storage_max_mb", null, {
+      message: "Storage limit reached",
+      limit: 200,
+      current: 199,
+      trashedMb: 40,
+    });
+    expect(await body(handleApiError(err, "t"))).toMatchObject({ trashedMb: 40 });
+  });
+
+  it("KHÔNG gửi trashedMb cho lỗi tính năng khác (khoá không liên quan dung lượng)", async () => {
+    const err = new FeatureError("autosave", null, { message: "x" });
+    expect(await body(handleApiError(err, "t"))).not.toHaveProperty("trashedMb");
+  });
+
   it("maps FeatureError to 403 without limit/current keys when the error carries neither", async () => {
     const err = new FeatureError(
       "autosave",

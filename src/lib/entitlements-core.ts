@@ -46,15 +46,22 @@ export class FeatureError extends Error {
   readonly status = 403 as const;
   readonly limit?: number;
   readonly current?: number;
+  /**
+   * Chỉ có nghĩa với `storage_max_mb`: bao nhiêu MB trong số đang chặn họ nằm
+   * trong thùng rác của chính họ. > 0 ⇒ câu trả lời đúng là "dọn thùng rác",
+   * không phải "trả thêm tiền" (spec 2026-08-08 §5.2).
+   */
+  readonly trashedMb?: number;
   constructor(
     public readonly feature: string,
     public readonly requiredPlan: { key: string; name: string } | null,
-    details?: { message?: string; limit?: number; current?: number },
+    details?: { message?: string; limit?: number; current?: number; trashedMb?: number },
   ) {
     super(details?.message ?? "This feature requires a higher plan");
     this.name = "FeatureError";
     this.limit = details?.limit;
     this.current = details?.current;
+    this.trashedMb = details?.trashedMb;
   }
 }
 
