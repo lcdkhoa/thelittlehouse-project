@@ -1,5 +1,6 @@
 import "server-only";
 import type { AuthUser } from "@/lib/auth";
+import { mediaUsageKey } from "@/lib/media-usage-key";
 import { prisma } from "@/lib/prisma";
 
 type Kind = "VIDEO" | "AUDIO" | "IMAGE";
@@ -40,6 +41,7 @@ export interface CreateMediaAssetInput {
 /** Record an upload. Returns the new asset id. */
 export async function createMediaAsset(input: CreateMediaAssetInput): Promise<{ id: string }> {
   const ownerId = await resolveOwnerId(input.actor, input.courseId);
+  const usageKey = mediaUsageKey(input.url);
   const asset = await prisma.mediaAsset.create({
     data: {
       kind: input.kind,
@@ -48,6 +50,8 @@ export async function createMediaAsset(input: CreateMediaAssetInput): Promise<{ 
       bunnyVideoId: input.bunnyVideoId ?? null,
       url: input.url ?? null,
       providerKey: input.providerKey ?? null,
+      // Khoá join với MediaBodyRef (spec §7). Null cho VIDEO — Bunny không lưu url.
+      usageKey,
       name: input.name,
       sizeBytes: input.sizeBytes ?? null,
       durationSec: input.durationSec ?? null,
@@ -59,6 +63,19 @@ export async function createMediaAsset(input: CreateMediaAssetInput): Promise<{ 
     },
     select: { id: true },
   });
+
+  // LATE BINDING (spec §7). Ref có thể đã được ghi TRƯỚC khi row này tồn tại —
+  // ảnh Cloudinary cũ chưa backfill, hoặc URL dán tay vào thân bài. Không nối ở
+  // đây thì `bodyRefs: { none: {} }` coi asset là chưa dùng ⇒ vào thùng rác ⇒ mất.
+  //
+  // `updateMany` (không phải `update`): về lý thuyết nhiều ref cùng một khoá, và
+  // `assetId: null` trong `where` để không bao giờ cướp ref đã nối vào asset khác.
+  if (usageKey) {
+    await prisma.mediaBodyRef.updateMany({
+      where: { usageKey, assetId: null },
+      data: { assetId: asset.id },
+    });
+  }
   return asset;
 }
 

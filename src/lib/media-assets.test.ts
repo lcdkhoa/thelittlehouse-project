@@ -74,6 +74,60 @@ describe("createMediaAsset", () => {
   });
 });
 
+describe("createMediaAsset — late binding (spec §7)", () => {
+  const actor = { id: "u1", role: "teacher" } as never;
+  const cloudinaryUrl = "https://res.cloudinary.com/d/image/upload/v1/courses/a.png";
+
+  it("đóng dấu usageKey chuẩn hoá lên row mới", async () => {
+    prismaMock.mediaAsset.create.mockResolvedValue({ id: "m1" });
+    await createMediaAsset({
+      kind: "IMAGE",
+      provider: "CLOUDINARY",
+      url: cloudinaryUrl,
+      name: "a.png",
+      actor,
+      courseId: null,
+    });
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ usageKey: "courses/a" }) }),
+    );
+  });
+
+  it("nối assetId cho ref đã ghi TRƯỚC khi có asset — thiếu bước này là bẫy 'index rỗng ⇒ Chưa dùng'", async () => {
+    prismaMock.mediaAsset.create.mockResolvedValue({ id: "m1" });
+    await createMediaAsset({
+      kind: "IMAGE",
+      provider: "CLOUDINARY",
+      url: cloudinaryUrl,
+      name: "a.png",
+      actor,
+      courseId: null,
+    });
+    // `assetId: null` trong `where`: không bao giờ cướp ref đã nối vào asset khác.
+    expect(prismaMock.mediaBodyRef.updateMany).toHaveBeenCalledWith({
+      where: { usageKey: "courses/a", assetId: null },
+      data: { assetId: "m1" },
+    });
+  });
+
+  it("VIDEO (url null) ⇒ usageKey null và KHÔNG chạy updateMany", async () => {
+    prismaMock.mediaAsset.create.mockResolvedValue({ id: "m2" });
+    await createMediaAsset({
+      kind: "VIDEO",
+      provider: "BUNNY",
+      bunnyVideoId: "g",
+      url: null,
+      name: "clip",
+      actor,
+      courseId: null,
+    });
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ usageKey: null }) }),
+    );
+    expect(prismaMock.mediaBodyRef.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("completeMediaAsset", () => {
   it("marks a video READY with its encoded duration, keyed by bunnyVideoId", async () => {
     prismaMock.mediaAsset.updateMany.mockResolvedValue({ count: 1 });
