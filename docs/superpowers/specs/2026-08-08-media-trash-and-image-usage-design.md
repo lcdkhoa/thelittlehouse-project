@@ -66,8 +66,18 @@ hoặc, với #2, tạo ra một lỗ tệ hơn.
    purge mà còn ref thì **phải** thông báo kèm danh sách bài học bị hổng (§5.3). Hệ quả tốt: **không
    cần** cờ `forcePurge`, không cần logic kiểm-lượt-dùng trong cron — admin vượt rào chỉ là bỏ qua
    409 lúc bỏ vào thùng rác.
-4. **Không có đường hard-delete tức thì trong hệ thống.** Mọi lệnh xoá đều đi qua thùng rác; chỗ
-   duy nhất gọi provider cleanup là `?permanent=1` và cron purge. Sai sót nào cũng cứu được trong 7 ngày.
+4. **Không có đường hard-delete tức thì cho `MediaAsset`.** Mọi lệnh xoá đi qua thùng rác; chỗ duy
+   nhất gọi provider cleanup là `?permanent=1` và cron purge. Hai điều chỉnh so với bản trước, vì
+   bản trước nói quá:
+   - **`replace` cũng phải đi qua thùng rác.** `replace/route.ts:96-104` hiện gọi
+     `deleteBunnyVideo` / `deleteObject` ngay sau commit ⇒ thay video bằng bản mới là **mất bản gốc
+     lập tức, không hoàn tác**. Sửa: tạo một row `MediaAsset` trạng thái trashed mang
+     `bunnyVideoId`/`url`/`providerKey` **cũ** thay vì xoá bits. Khả thi vì A vừa nhận giá trị của B
+     nên hai cột `@unique` đã trống.
+   - **Bất đối xứng đã biết, cố ý không sửa ở đây:** `LessonAttachment` vẫn hard-delete
+     (`attachments/[id]/route.ts:92-98`, đánh đổi có chủ ý ghi trong comment). Thùng rác cho tệp
+     đính kèm là một epic khác (bề mặt khác: trung tâm tệp, D-330). Bất biến này **chỉ** nói về
+     `MediaAsset` — đừng đọc rộng hơn.
 5. **Số 0 chỉ được nói ra khi chứng minh được — nhưng số dương thì luôn được nói.** Payload có **hai**
    trường: `usedCount` (đếm được bao nhiêu) và `usageComplete` (đã soi hết mọi nơi chưa; `false` khi
    còn bài học `bodyIndexedAt = null` trong phạm vi owner). Nhãn: `complete && 0` ⇒ _Chưa dùng_;
@@ -126,14 +136,15 @@ nên không cần backfill dữ liệu cho migration.
 
 ### 5.1 API
 
-| Endpoint                                    | Hành vi                                                                                                                                            |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DELETE /api/media/assets/[id]`             | **Đổi nghĩa thành bỏ vào thùng rác**: set `deletedAt`/`deletedById`. **Gỡ** provider cleanup (`:204-214`) khỏi đường này                           |
-| `POST /api/media/assets/[id]/restore`       | `deletedAt = null`, `purgeWarnedAt = null`                                                                                                         |
-| `DELETE /api/media/assets/[id]?permanent=1` | Chỉ chạy khi **đã** ở thùng rác (chưa ⇒ 409): tránh xoá vĩnh viễn bằng một cú bấm. **Chỗ duy nhất** còn gọi provider cleanup + `mediaAsset.delete` |
-| `GET /api/media/assets?trashed=1`           | Liệt kê thùng rác. List mặc định thêm `deletedAt: null`                                                                                            |
-| `PATCH /api/media/assets/[id]`              | 409 nếu đang ở thùng rác                                                                                                                           |
-| `POST /api/media/assets/[id]/replace`       | 409 nếu A **hoặc** B ở thùng rác (`replace/route.ts:38-39`)                                                                                        |
+| Endpoint                                                    | Hành vi                                                                                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DELETE /api/media/assets/[id]`                             | **Đổi nghĩa thành bỏ vào thùng rác**: set `deletedAt`/`deletedById`. **Gỡ** provider cleanup (`:204-214`) khỏi đường này                           |
+| `DELETE /api/media/assets/[id]` trên row **đã** ở thùng rác | 409 — không phải im lặng thành công                                                                                                                |
+| `POST /api/media/assets/[id]/restore`                       | `deletedAt = null`, `purgeWarnedAt = null`                                                                                                         |
+| `DELETE /api/media/assets/[id]?permanent=1`                 | Chỉ chạy khi **đã** ở thùng rác (chưa ⇒ 409): tránh xoá vĩnh viễn bằng một cú bấm. **Chỗ duy nhất** còn gọi provider cleanup + `mediaAsset.delete` |
+| `GET /api/media/assets?trashed=1`                           | Liệt kê thùng rác. List mặc định thêm `deletedAt: null`                                                                                            |
+| `PATCH /api/media/assets/[id]`                              | 409 nếu đang ở thùng rác                                                                                                                           |
+| `POST /api/media/assets/[id]/replace`                       | 409 nếu A **hoặc** B ở thùng rác (`replace/route.ts:38-39`)                                                                                        |
 
 RBAC không đổi (đã xác minh): student ⇒ 403 (`route.ts:143`); giáo viên khác **kể cả co-teacher
 ACCEPTED** ⇒ 404 vì scope cứng theo `ownerId` (`:147`); owner ⇒ OK; admin bypass (D-196).
@@ -144,9 +155,16 @@ ACCEPTED** ⇒ 404 vì scope cứng theo `ownerId` (`:147`); owner ⇒ OK; admin
 - Thêm `trashedBytesForOwner(ownerId)` để UI hiện tách.
 - **Sửa lỗi #3:** `assets/route.ts:133-136` đổi sang `usedBytesForOwner`, trả thêm `trashedBytes`.
 - Thanh dung lượng: `Đã dùng 41 MB / 59 GB · 3 MB trong thùng rác` + link sang tab thùng rác.
+- **Cổng quota không được upsell khi thùng rác đang giữ chỗ.** `assertStorageWithin` ném
+  `FeatureError` ⇒ `handleApiError` map `FEATURE_LOCKED` ⇒ UI mời nâng gói. Nếu số byte đó nằm trong
+  thùng rác của chính họ thì câu trả lời đúng là "dọn thùng rác", không phải "trả thêm tiền". Thêm
+  `trashedMb` vào detail của lỗi và rẽ thông điệp: còn rác ⇒ CTA dọn rác; thùng rác rỗng ⇒ mới upsell.
 
 ### 5.3 Cron + thông báo
 
+- **Cron bỏ qua asset mồ côi** (`ownerId = null` — schema cho phép: _"orphan the backfill couldn't
+  attribute"_). Không có ai để cảnh báo, nên purge tự động ở đó là xoá im lặng không người giám sát;
+  chỉ admin `?permanent=1` mới dọn được chúng.
 - `/api/cron/media-purge`, auth `Bearer CRON_SECRET` theo đúng mẫu
   `cron/notifications-cleanup/route.ts:16-20` (thiếu secret ⇒ 401, không bao giờ để cron destructive mở),
   lịch `0 5 * * *` thêm vào `vercel.json`.
@@ -164,7 +182,8 @@ ACCEPTED** ⇒ 404 vì scope cứng theo `ownerId` (`:147`); owner ⇒ OK; admin
        (`vercel.com/docs/functions/limitations`); N lệnh gọi provider tuần tự sẽ đứt giữa đường. Xử
        lý idempotent nên lần chạy sau tiếp tục chỗ dở.
   3. **Báo lỗ:** row vừa purge mà **vẫn còn ref** ⇒ notification cho owner **kèm danh sách bài học
-     giờ bị hổng** (dùng `MediaBodyRef` ở pha C, `findUsage` trước đó). Thiếu bước này thì epic tái
+     giờ bị hổng**. **Tính ref TRƯỚC khi xoá row** — `MediaBodyRef.assetId` là `SetNull`, nên sau khi
+     xoá thì mối nối đã đứt và thông báo sẽ luôn rỗng: một tính năng an toàn xanh vỏ. (dùng `MediaBodyRef` ở pha C, `findUsage` trước đó). Thiếu bước này thì epic tái
      tạo đúng lỗi #1, chỉ chậm hơn 7 ngày: URL chết nằm lại trong body, row đã biến mất, và không
      còn gì trong hệ thống biết vì sao.
 
@@ -194,8 +213,12 @@ Thay vào đó, trả **sidecar** cạnh doc: `trashedMedia: string[]` (URL/`usa
 ở thùng rác mà doc này tham chiếu — rút URL trong doc rồi 1 query `MediaAsset`, chỉ chạy khi doc có
 ảnh). **Renderer** quyết định vẽ gì:
 
-- Học viên (`renderDoc` / `ImageNode`): placeholder trung tính.
-- Editor: badge _"ảnh này đang ở thùng rác"_ ngay trên node, doc **không** bị sửa.
+- Bề mặt **player** (`renderDoc` / `ImageNode` phía học viên): placeholder trung tính.
+- Bề mặt **editor**: badge _"ảnh này đang ở thùng rác"_ ngay trên node, doc **không** bị sửa.
+
+Quyết định theo **BỀ MẶT, không theo VAI**. Nếu rẽ theo vai, giáo viên đang mô phỏng học sinh chặt
+(`simulate=1`, D-349) sẽ thấy badge của editor thay vì ô trống của học viên ⇒ mô phỏng mất trung
+thực, đúng lớp lệch D-349 vừa dọn xong.
 
 Không đường nào mutate doc ⇒ không có cửa mất dữ liệu, và vẫn chỉ **một** renderer nên D-213 không
 liên quan. (Lập luận "một helper dùng chung cho cả hai đường đọc" ở bản trước là **sai**: đường
@@ -229,7 +252,8 @@ Nhãn dung lượng nói rõ **"trong thùng rác" chỉ tính media** — `Less
 nên xoá tệp đính kèm sẽ không làm số đó nhúc nhích.
 
 `MediaManager` thêm tab **Thùng rác** (dùng `ModernTabs` sẵn có), mỗi dòng có _Khôi phục_ +
-_Xoá vĩnh viễn_, cột **CÒN LẠI** hiện số ngày tới hạn purge. Nút xoá ở tab chính đổi nhãn thành
+_Xoá vĩnh viễn_, cột **CÒN LẠI** hiện số ngày tới hạn purge, và **hai hành động hàng loạt** (khôi
+phục / xoá vĩnh viễn) theo đúng khuôn xác nhận đang dùng ở tab chính. Nút xoá ở tab chính đổi nhãn thành
 "Chuyển vào thùng rác". Mọi chữ mới vào `src/i18n/messages/{vi,en}.ts` — cả hai ngôn ngữ (D-200).
 
 **Hồi quy phải sửa cùng lúc:** `MediaManager.tsx:275,280,351` đang dùng `usedCount ?? 0`. Khi pha B
@@ -339,7 +363,11 @@ data: { ownerId: toUserId } })` trong cùng transaction, và cộng byte đính 
 - **Index thân bài làm của học sinh** (`submissions/route.ts:180`). Học sinh không upload ảnh được
   (403 tại `upload-image/route.ts:24`); rủi ro còn lại là học sinh dán URL ảnh của giáo viên — nhỏ,
   và thùng rác đã đỡ.
-- **Replace cho ảnh** vẫn 400 (`replace/route.ts:49`) — không thuộc epic này.
+- **Replace cho ảnh** vẫn 400 (`replace/route.ts:49`) — không thuộc epic này (nhưng replace
+  video/audio thì phải đi qua thùng rác, bất biến #4).
+- **Đã kiểm, KHÔNG phải rủi ro:** re-upload không thể chiếm `url @unique` của một row đang ở thùng
+  rác làm restore vỡ — Cloudinary `public_id` mang `Date.now()` (`upload-image/route.ts:48`), key
+  audio là UUID (`cloudflare-bucket.ts:182`). Restore không bao giờ đụng P2002.
 
 ## 10. Risks & measurements
 
@@ -369,7 +397,14 @@ phải có test chốt từng bất biến:
 - purge sau 7 ngày **xoá thật kể cả khi còn đang dùng**, không tự khôi phục — bất biến #3
 - purge **không** chạy khi `purgeWarnedAt = null` hoặc cảnh báo mới gửi < 24h (chống cron-chết-rồi-chạy-bù)
 - purge dừng ở **50 row/lần** và lần chạy sau tiếp tục đúng chỗ dở
-- purge một row còn ref ⇒ có notification kèm danh sách bài học bị hổng
+- purge một row còn ref ⇒ có notification **kèm danh sách bài học** (test này đỏ nếu ref bị tính sau
+  khi xoá row)
+- purge **bỏ qua** asset `ownerId = null`
+- `replace` ⇒ bits cũ của A nằm trong thùng rác, **không** bị gọi `deleteBunnyVideo`/`deleteObject`
+- `DELETE` lần hai trên row đã ở thùng rác ⇒ 409
+- cổng quota khi thùng rác > 0 ⇒ lỗi mang `trashedMb`, KHÔNG phải upsell trơn
+- placeholder chọn theo **bề mặt**: cùng một user vai teacher, `simulate=1` ⇒ thấy placeholder của
+  học viên chứ không phải badge editor (D-349)
 - `?permanent=1` trên row **chưa** ở thùng rác ⇒ 409 — bất biến #4
 - upload ảnh 4.1 MB ⇒ chặn ở client kèm helper text dưới ô, không phải toast (§5.5)
 - cảnh báo purge gửi **đúng một lần** (`purgeWarnedAt`)
@@ -387,10 +422,10 @@ phải có test chốt từng bất biến:
 Ba pha merge độc lập, theo thứ tự. Owner đã chọn gộp một spec; spec vẫn chia pha để mỗi pha ra
 production riêng.
 
-| Pha | Nội dung                                                                                                                                                            | Ước lượng (đã gồm test + i18n + Decision Log) |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| A   | Thùng rác + **sidecar ẩn ảnh trong thân bài** (§5.4), cron purge + cảnh báo + báo lỗ, sửa thanh dung lượng, 3 lỗi owner-transfer, **trần 4 MB + nén client** (§5.5) | ~2.5–3 ngày                                   |
-| B   | Đếm ảnh từ cột SQL, `usageComplete` + nhãn "ít nhất n nơi", `findUsage` + bịt rò rỉ, chặn xoá (thay cho ẩn ở cover/bg/quiz), sửa 3 chỗ `usedCount ?? 0`             | ~1.5–2 ngày                                   |
-| C   | `MediaBodyRef` + `mediaUsageKey` + hook + late binding + backfill + `unusedOnly`                                                                                    | ~2.5–3 ngày                                   |
+| Pha | Nội dung                                                                                                                                                                                                                        | Ước lượng (đã gồm test + i18n + Decision Log) |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| A   | Thùng rác + **sidecar ẩn ảnh trong thân bài** (§5.4), cron purge + cảnh báo + báo lỗ, `replace` đi qua thùng rác, quota không upsell khi còn rác, sửa thanh dung lượng, 3 lỗi owner-transfer, **trần 4 MB + nén client** (§5.5) | ~3 ngày                                       |
+| B   | Đếm ảnh từ cột SQL, `usageComplete` + nhãn "ít nhất n nơi", `findUsage` + bịt rò rỉ, chặn xoá (thay cho ẩn ở cover/bg/quiz), sửa 3 chỗ `usedCount ?? 0`                                                                         | ~1.5–2 ngày                                   |
+| C   | `MediaBodyRef` + `mediaUsageKey` + hook + late binding + backfill + `unusedOnly`                                                                                                                                                | ~2.5–3 ngày                                   |
 
 Pha A đứng một mình có nghĩa: nó chặn chảy máu (lỗi #1) kể cả khi B/C không bao giờ làm.
