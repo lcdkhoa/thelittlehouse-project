@@ -9,12 +9,35 @@ export interface UsageAsset {
 }
 
 export interface UsageRef {
-  kind: "lesson" | "question";
+  kind: "lesson" | "course" | "bank" | "avatar";
   lessonId?: string;
   lessonTitle?: string;
   courseId?: string;
   courseSlug?: string;
+  /** Nhãn DỮ LIỆU: tên bài học / tên khoá học / đầu câu hỏi ngân hàng. */
   label: string;
+  /**
+   * Nhãn i18n cho ref KHÔNG mang dữ liệu người dùng (hiện chỉ ảnh đại diện).
+   * Client ưu tiên key này; `label` là bản dự phòng cho bề mặt server (thông báo
+   * của cron purge, nơi không biết locale của người nhận).
+   */
+  labelKey?: string;
+}
+
+/** Người đang hỏi — quyết định được liệt kê những nơi nào. */
+export interface UsageViewer {
+  userId: string;
+  isAdmin: boolean;
+}
+
+export interface UsageListing {
+  /** Những nơi người hỏi ĐƯỢC PHÉP xem. */
+  refs: UsageRef[];
+  /**
+   * Những nơi có tham chiếu nhưng người hỏi không được xem ⇒ UI nói "và n nơi
+   * khác". Vẫn ĐẾM đủ (con số phục vụ an toàn khi xoá), chỉ giới hạn phần LIỆT KÊ.
+   */
+  hiddenCount: number;
 }
 
 export interface UsageCount {
@@ -279,32 +302,197 @@ export async function usedMediaKeys(want: { video: boolean; audio: boolean }): P
   };
 }
 
-/** The specific lessons an asset is used in (detail view). */
-export async function findUsage(asset: UsageAsset): Promise<UsageRef[]> {
-  const where =
-    asset.kind === "VIDEO" && asset.bunnyVideoId
-      ? { bunnyVideoId: asset.bunnyVideoId }
-      : asset.kind === "AUDIO" && asset.url
-        ? { audioUrl: asset.url }
-        : null;
-  if (!where) return [];
+type LessonShape = {
+  id: string;
+  title: string;
+  module?: { course?: { id: string; slug: string } | null } | null;
+};
 
-  const lessons = await prisma.lesson.findMany({
-    where,
-    select: {
-      id: true,
-      title: true,
-      module: { select: { course: { select: { id: true, slug: true } } } },
+const LESSON_SELECT = {
+  id: true,
+  title: true,
+  module: { select: { course: { select: { id: true, slug: true } } } },
+} as const;
+
+/** Một nơi có thể liệt kê, kèm căn cứ để xét quyền xem. */
+interface Candidate {
+  /** Khoá dedup — hai dòng SQL cùng trỏ vào một bài học chỉ ra một ref. */
+  key: string;
+  ref: UsageRef;
+  /** Quyền xem quyết định bởi khoá học này (bài học / ảnh bìa / ảnh nền). */
+  courseId?: string | null;
+  /** Quyền xem quyết định bởi chính người này (ngân hàng câu hỏi, ảnh đại diện). */
+  userId?: string | null;
+}
+
+function lessonCandidate(l: LessonShape): Candidate {
+  const courseId = l.module?.course?.id;
+  return {
+    key: `lesson:${l.id}`,
+    courseId: courseId ?? null,
+    ref: {
+      kind: "lesson",
+      lessonId: l.id,
+      lessonTitle: l.title,
+      courseId,
+      courseSlug: l.module?.course?.slug,
+      label: l.title,
     },
-  });
-  return lessons.map((l) => ({
-    kind: "lesson" as const,
-    lessonId: l.id,
-    lessonTitle: l.title,
-    courseId: l.module?.course?.id,
-    courseSlug: l.module?.course?.slug,
-    label: l.title,
-  }));
-  // Question/bank references contribute to the count but aren't individually
-  // linkable in Phase 1 — the detail list shows lessons, the actionable set.
+  };
+}
+
+/**
+ * Lọc danh sách theo quyền XEM của người hỏi (bịt lỗ rò #6: `findUsage` cũ trả
+ * tên bài học + slug khoá học cho bất kỳ ai xem được asset, mà ref chéo chủ sở
+ * hữu là có thật — `course-backup-restore` copy `mediaUrl` nguyên văn).
+ */
+async function gateCandidates(candidates: Candidate[], viewer: UsageViewer): Promise<UsageListing> {
+  const unique = new Map<string, Candidate>();
+  for (const c of candidates) if (!unique.has(c.key)) unique.set(c.key, c);
+  const list = [...unique.values()];
+
+  if (viewer.isAdmin) return { refs: list.map((c) => c.ref), hiddenCount: 0 };
+
+  const courseIds = [...new Set(list.map((c) => c.courseId).filter((v): v is string => !!v))];
+  const visibleCourses = new Set<string>(
+    courseIds.length
+      ? (
+          await prisma.course.findMany({
+            where: {
+              id: { in: courseIds },
+              // Chủ khoá học HOẶC co-teacher ĐÃ NHẬN LỜI — đúng tập người được xem
+              // nội dung khoá học đó ở /teach.
+              OR: [
+                { ownerId: viewer.userId },
+                { teachers: { some: { userId: viewer.userId, status: "ACCEPTED" } } },
+              ],
+            },
+            select: { id: true },
+          })
+        ).map((c) => c.id)
+      : [],
+  );
+
+  const refs: UsageRef[] = [];
+  let hiddenCount = 0;
+  for (const c of list) {
+    // Không có căn cứ nào (bài học mồ côi, không có khoá học) ⇒ ẩn: chưa chứng
+    // minh được quyền thì không nói ra.
+    const visible = c.courseId
+      ? visibleCourses.has(c.courseId)
+      : c.userId
+        ? c.userId === viewer.userId
+        : false;
+    if (visible) refs.push(c.ref);
+    else hiddenCount += 1;
+  }
+  return { refs, hiddenCount };
+}
+
+/**
+ * Những nơi cụ thể đang dùng một tài nguyên (khung chi tiết + câu 409 + báo lỗ
+ * khi purge).
+ *
+ * VIDEO khớp theo `bunnyVideoId`; AUDIO/IMAGE khớp theo `url` trên mọi bề mặt
+ * liệt kê được: bài học (`audioUrl`), bài học qua media câu hỏi (`quiz.lesson`),
+ * khoá học (ảnh bìa / ảnh nền), ngân hàng câu hỏi, ảnh đại diện.
+ *
+ * `DiscussionMessage.imageUrl` cố ý CHỈ ĐẾM, không liệt kê cho ai — kể cả admin:
+ * nó là nội dung của người khác và giáo viên không có bề mặt nào để sửa nó. Nó
+ * chỉ cộng vào `hiddenCount` để con số hiện ra không nhỏ hơn sự thật.
+ */
+export async function findUsage(asset: UsageAsset, viewer: UsageViewer): Promise<UsageListing> {
+  if (asset.kind === "VIDEO") {
+    if (!asset.bunnyVideoId) return { refs: [], hiddenCount: 0 };
+    const lessons = (await prisma.lesson.findMany({
+      where: { bunnyVideoId: asset.bunnyVideoId },
+      select: LESSON_SELECT,
+    })) as LessonShape[];
+    return gateCandidates(lessons.map(lessonCandidate), viewer);
+  }
+
+  const url = asset.url;
+  if (!url) return { refs: [], hiddenCount: 0 };
+
+  const [
+    lessons,
+    questions,
+    questionOptions,
+    bankQuestions,
+    bankOptions,
+    courses,
+    avatars,
+    discussions,
+  ] = await Promise.all([
+    prisma.lesson.findMany({ where: { audioUrl: url }, select: LESSON_SELECT }),
+    prisma.question.findMany({
+      where: { mediaUrl: url },
+      select: { id: true, quiz: { select: { lesson: { select: LESSON_SELECT } } } },
+    }),
+    prisma.questionOption.findMany({
+      where: { mediaUrl: url },
+      select: {
+        id: true,
+        question: { select: { quiz: { select: { lesson: { select: LESSON_SELECT } } } } },
+      },
+    }),
+    prisma.bankQuestion.findMany({
+      where: { mediaUrl: url },
+      select: { id: true, prompt: true, ownerId: true },
+    }),
+    prisma.bankQuestionOption.findMany({
+      where: { mediaUrl: url },
+      select: { bankQuestion: { select: { id: true, prompt: true, ownerId: true } } },
+    }),
+    prisma.course.findMany({
+      where: { OR: [{ coverImage: url }, { bgImage: url }] },
+      select: { id: true, slug: true, title: true },
+    }),
+    prisma.user.findMany({ where: { image: url }, select: { id: true } }),
+    prisma.discussionMessage.count({ where: { imageUrl: url } }),
+  ]);
+
+  const candidates: Candidate[] = [];
+  for (const l of lessons as LessonShape[]) candidates.push(lessonCandidate(l));
+  for (const q of questions as Array<{ quiz?: { lesson?: LessonShape | null } | null }>) {
+    if (q.quiz?.lesson) candidates.push(lessonCandidate(q.quiz.lesson));
+  }
+  for (const qo of questionOptions as Array<{
+    question?: { quiz?: { lesson?: LessonShape | null } | null } | null;
+  }>) {
+    if (qo.question?.quiz?.lesson) candidates.push(lessonCandidate(qo.question.quiz.lesson));
+  }
+
+  type BankShape = { id: string; prompt: string; ownerId: string };
+  const bankRows: BankShape[] = [
+    ...(bankQuestions as BankShape[]),
+    ...(bankOptions as Array<{ bankQuestion?: BankShape | null }>)
+      .map((o) => o.bankQuestion)
+      .filter((b): b is BankShape => !!b),
+  ];
+  for (const b of bankRows) {
+    candidates.push({
+      key: `bank:${b.id}`,
+      userId: b.ownerId,
+      // Cắt prompt: nhãn nằm trong một dòng danh sách, không phải một đoạn văn.
+      ref: { kind: "bank", label: b.prompt.slice(0, 80) },
+    });
+  }
+  for (const c of courses as Array<{ id: string; slug: string; title: string }>) {
+    candidates.push({
+      key: `course:${c.id}`,
+      courseId: c.id,
+      ref: { kind: "course", courseId: c.id, courseSlug: c.slug, label: c.title },
+    });
+  }
+  for (const u of avatars as Array<{ id: string }>) {
+    candidates.push({
+      key: `avatar:${u.id}`,
+      userId: u.id,
+      ref: { kind: "avatar", label: "Ảnh đại diện", labelKey: "teach.media.usageAvatar" },
+    });
+  }
+
+  const gated = await gateCandidates(candidates, viewer);
+  return { refs: gated.refs, hiddenCount: gated.hiddenCount + (discussions as number) };
 }

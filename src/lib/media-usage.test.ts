@@ -109,12 +109,32 @@ describe("countUsage", () => {
   });
 });
 
+const OWNER = { userId: "u1", isAdmin: false };
+const ADMIN = { userId: "adm", isAdmin: true };
+const VIDEO_ASSET = { id: "m1", kind: "VIDEO" as const, bunnyVideoId: "g", url: null };
+const IMAGE_ASSET = { id: "i1", kind: "IMAGE" as const, bunnyVideoId: null, url: "i.png" };
+
+/** Không nhánh nào của findUsage được phép nổ vì một model chưa được mock. */
+function mockNoRefs() {
+  prismaMock.lesson.findMany.mockResolvedValue([]);
+  prismaMock.question.findMany.mockResolvedValue([]);
+  prismaMock.questionOption.findMany.mockResolvedValue([]);
+  prismaMock.bankQuestion.findMany.mockResolvedValue([]);
+  prismaMock.bankQuestionOption.findMany.mockResolvedValue([]);
+  prismaMock.course.findMany.mockResolvedValue([]);
+  prismaMock.user.findMany.mockResolvedValue([]);
+  prismaMock.discussionMessage.count.mockResolvedValue(0);
+}
+
 describe("findUsage", () => {
-  it("lists the lessons a video is used in", async () => {
+  beforeEach(mockNoRefs);
+
+  it("liệt kê bài học của video khi người hỏi dạy khoá đó", async () => {
     prismaMock.lesson.findMany.mockResolvedValue([
       { id: "l1", title: "Lesson 1", module: { course: { id: "c1", slug: "s1" } } },
     ]);
-    const refs = await findUsage({ id: "m1", kind: "VIDEO", bunnyVideoId: "g", url: null });
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }]);
+    const { refs, hiddenCount } = await findUsage(VIDEO_ASSET, OWNER);
     expect(refs).toEqual([
       {
         kind: "lesson",
@@ -125,28 +145,140 @@ describe("findUsage", () => {
         label: "Lesson 1",
       },
     ]);
+    expect(hiddenCount).toBe(0);
   });
 
-  it("lists the lessons an audio is used in (by audioUrl)", async () => {
+  it("KHÔNG lộ bài học của khoá học người hỏi không dạy — gộp vào 'n nơi khác'", async () => {
+    // Bug #6: ref chéo chủ sở hữu là có thật (restore copy `mediaUrl` nguyên văn),
+    // và findUsage cũ trả tên bài học + slug khoá học cho bất kỳ ai xem được asset.
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l9", title: "Bí mật của người khác", module: { course: { id: "cX", slug: "sx" } } },
+    ]);
+    prismaMock.course.findMany.mockResolvedValue([]); // cX không thuộc quyền u1
+    const { refs, hiddenCount } = await findUsage(VIDEO_ASSET, OWNER);
+    expect(refs).toEqual([]);
+    expect(hiddenCount).toBe(1);
+  });
+
+  it("admin thấy hết, không có nơi nào bị ẩn", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l9", title: "L9", module: { course: { id: "cX", slug: "sx" } } },
+    ]);
+    const { refs, hiddenCount } = await findUsage(VIDEO_ASSET, ADMIN);
+    expect(refs).toHaveLength(1);
+    expect(hiddenCount).toBe(0);
+    // Admin bỏ qua hẳn truy vấn quyền.
+    expect(prismaMock.course.findMany).not.toHaveBeenCalled();
+  });
+
+  it("co-teacher ACCEPTED được tính là xem được (truy vấn nêu đúng điều kiện)", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l1", title: "L1", module: { course: { id: "c1", slug: "s1" } } },
+    ]);
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }]);
+    await findUsage(VIDEO_ASSET, OWNER);
+    expect(prismaMock.course.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["c1"] },
+        OR: [{ ownerId: "u1" }, { teachers: { some: { userId: "u1", status: "ACCEPTED" } } }],
+      },
+      select: { id: true },
+    });
+  });
+
+  it("audio khớp theo audioUrl và vẫn qua cổng quyền", async () => {
     prismaMock.lesson.findMany.mockResolvedValue([
       { id: "l2", title: "Audio lesson", module: { course: { id: "c2", slug: "s2" } } },
     ]);
-    const refs = await findUsage({ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" });
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c2" }]);
+    const { refs } = await findUsage(
+      { id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" },
+      OWNER,
+    );
     expect(prismaMock.lesson.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { audioUrl: "u" } }),
     );
     expect(refs[0]).toMatchObject({ lessonId: "l2", courseSlug: "s2" });
   });
 
-  it("tolerates a lesson with no module/course (partial data)", async () => {
-    prismaMock.lesson.findMany.mockResolvedValue([{ id: "l3", title: "Orphan", module: null }]);
-    const refs = await findUsage({ id: "v1", kind: "VIDEO", bunnyVideoId: "g", url: null });
-    expect(refs[0]).toMatchObject({ lessonId: "l3", courseId: undefined, courseSlug: undefined });
+  it("ảnh: gom bài học + khoá học + ngân hàng + avatar, dedup bài học trùng", async () => {
+    // Cùng một bài học vừa dùng ảnh ở câu hỏi vừa ở đáp án ⇒ chỉ một ref.
+    const lesson = { id: "l1", title: "L1", module: { course: { id: "c1", slug: "s1" } } };
+    prismaMock.question.findMany.mockResolvedValue([{ id: "q1", quiz: { lesson } }]);
+    prismaMock.questionOption.findMany.mockResolvedValue([
+      { id: "qo1", question: { quiz: { lesson } } },
+    ]);
+    prismaMock.course.findMany
+      .mockResolvedValueOnce([{ id: "c2", slug: "s2", title: "Khoá 2" }]) // cover/bg
+      .mockResolvedValueOnce([{ id: "c1" }, { id: "c2" }]); // truy vấn quyền
+    prismaMock.bankQuestion.findMany.mockResolvedValue([
+      { id: "b1", prompt: "Câu hỏi ngân hàng", ownerId: "u1" },
+    ]);
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1" }]);
+
+    const { refs, hiddenCount } = await findUsage(IMAGE_ASSET, OWNER);
+    expect(refs.map((r) => r.kind).sort()).toEqual(["avatar", "bank", "course", "lesson"]);
+    expect(refs.filter((r) => r.kind === "lesson")).toHaveLength(1); // dedup
+    expect(refs.find((r) => r.kind === "avatar")).toMatchObject({
+      labelKey: "teach.media.usageAvatar",
+    });
+    expect(refs.find((r) => r.kind === "course")).toMatchObject({
+      courseId: "c2",
+      label: "Khoá 2",
+    });
+    expect(hiddenCount).toBe(0);
   });
 
-  it("returns nothing for an image", async () => {
-    const refs = await findUsage({ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "u" });
+  it("ảnh dùng làm avatar của NGƯỜI KHÁC ⇒ chỉ đếm, không liệt kê", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "someone-else" }]);
+    const { refs, hiddenCount } = await findUsage(IMAGE_ASSET, OWNER);
     expect(refs).toEqual([]);
+    expect(hiddenCount).toBe(1);
+  });
+
+  it("tin nhắn thảo luận chỉ cộng vào 'n nơi khác', không bao giờ liệt kê", async () => {
+    prismaMock.discussionMessage.count.mockResolvedValue(3);
+    const { refs, hiddenCount } = await findUsage(IMAGE_ASSET, ADMIN);
+    expect(refs).toEqual([]);
+    expect(hiddenCount).toBe(3);
+  });
+
+  it("ngân hàng câu hỏi của người khác không lộ prompt", async () => {
+    prismaMock.bankQuestion.findMany.mockResolvedValue([
+      { id: "b9", prompt: "Đề thi mật", ownerId: "other" },
+    ]);
+    const { refs, hiddenCount } = await findUsage(IMAGE_ASSET, OWNER);
+    expect(refs).toEqual([]);
+    expect(hiddenCount).toBe(1);
+  });
+
+  it("đáp án ngân hàng gộp về chính câu hỏi ngân hàng đó (dedup)", async () => {
+    const bank = { id: "b1", prompt: "Câu hỏi", ownerId: "u1" };
+    prismaMock.bankQuestion.findMany.mockResolvedValue([bank]);
+    prismaMock.bankQuestionOption.findMany.mockResolvedValue([{ bankQuestion: bank }]);
+    const { refs } = await findUsage(IMAGE_ASSET, OWNER);
+    expect(refs).toHaveLength(1);
+    expect(refs[0]).toMatchObject({ kind: "bank", label: "Câu hỏi" });
+  });
+
+  it("bài học không có khoá học ⇒ ẩn với giáo viên, hiện với admin", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([{ id: "l3", title: "Orphan", module: null }]);
+    const asTeacher = await findUsage(VIDEO_ASSET, OWNER);
+    expect(asTeacher).toEqual({ refs: [], hiddenCount: 1 });
+    const asAdmin = await findUsage(VIDEO_ASSET, ADMIN);
+    expect(asAdmin.refs[0]).toMatchObject({ lessonId: "l3", courseId: undefined });
+  });
+
+  it("asset chưa có khoá tham chiếu ⇒ không truy vấn gì", async () => {
+    const out = await findUsage({ id: "v1", kind: "VIDEO", bunnyVideoId: null, url: null }, OWNER);
+    expect(out).toEqual({ refs: [], hiddenCount: 0 });
+    expect(prismaMock.lesson.findMany).not.toHaveBeenCalled();
+  });
+
+  it("ảnh không có url ⇒ không truy vấn gì", async () => {
+    const out = await findUsage({ id: "i2", kind: "IMAGE", bunnyVideoId: null, url: null }, OWNER);
+    expect(out).toEqual({ refs: [], hiddenCount: 0 });
+    expect(prismaMock.user.findMany).not.toHaveBeenCalled();
   });
 });
 
