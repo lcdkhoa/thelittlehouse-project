@@ -73,6 +73,10 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   prismaMock.course.findUniqueOrThrow.mockResolvedValue({ ownerId: "owner-1" });
+  // Index tham chiếu media (pha C) — `prismaMock` là proxy lười, model chưa mock
+  // trả `undefined` chứ không phải `[]`, nên đây là default bắt buộc.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("previewCourseBackupRestore", () => {
@@ -87,6 +91,46 @@ describe("previewCourseBackupRestore", () => {
     expect(mockedWrite).not.toHaveBeenCalled();
     expect(prismaMock.module.update).not.toHaveBeenCalled();
     expect(prismaMock.module.create).not.toHaveBeenCalled();
+  });
+});
+
+// ── Index tham chiếu media (spec 2026-08-08 §7, pha C) ───────────────────────
+describe("restoreCourseBackup — index tham chiếu media", () => {
+  it("đánh index thân bài và đóng dấu cầu chì, SAU khi transaction commit", async () => {
+    // Phải sau commit: `MediaBodyRef.lessonId` là FK, bài học restore vừa TẠO
+    // chưa tồn tại trước đó.
+    mockCurrentState([]);
+    const withBody = backup([
+      mod({
+        lessons: [
+          lesson({
+            content: {
+              type: "doc",
+              content: [{ type: "contentImage", attrs: { src: "https://cdn/a.png" } }],
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", withBody);
+
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [{ lessonId: "l1", source: "BODY", usageKey: "https://cdn/a.png", assetId: null }],
+    });
+    expect(prismaMock.lesson.update).toHaveBeenCalledWith({
+      where: { id: "l1" },
+      data: { bodyIndexedAt: expect.any(Date) },
+    });
+  });
+
+  it("bài học không có thân vẫn được đóng dấu — restore không được để cầu chì mở", async () => {
+    mockCurrentState([]);
+    await restoreCourseBackup("c1", backup());
+    expect(prismaMock.lesson.update).toHaveBeenCalledWith({
+      where: { id: "l1" },
+      data: { bodyIndexedAt: expect.any(Date) },
+    });
   });
 });
 
@@ -132,7 +176,15 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
     expect(prismaMock.lesson.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ id: "l1" }) }),
     );
-    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+    // Bài học vừa TẠO không được đi thêm đường update của diff-sync. Chốt này
+    // trước đây là `not.toHaveBeenCalled()` trơn; từ pha C restore còn một
+    // `lesson.update` nữa để đóng dấu cầu chì `bodyIndexedAt` — nó KHÔNG phải
+    // diff-sync, nên chốt được thu hẹp về đúng ý ban đầu thay vì bỏ đi.
+    const diffSyncUpdates = prismaMock.lesson.update.mock.calls.filter(
+      (c: [{ data?: Record<string, unknown> }]) =>
+        Object.keys(c[0]?.data ?? {}).some((k) => k !== "bodyIndexedAt"),
+    );
+    expect(diffSyncUpdates).toHaveLength(0);
   });
 
   it("DELETEs modules/lessons present in current state but absent from the backup", async () => {

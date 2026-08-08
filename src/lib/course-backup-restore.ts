@@ -1,5 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectBodyMediaUrls, collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
 import { lessonTypeHasBody } from "@/lib/validation";
@@ -305,6 +307,33 @@ export async function restoreCourseBackup(
     },
     { timeout: 30_000 },
   );
+
+  // Index tham chiếu media SAU khi transaction commit (spec 2026-08-08 §7, pha C).
+  // BẮT BUỘC phải sau: `MediaBodyRef.lessonId` là FK, và bài học restore vừa TẠO
+  // chưa tồn tại trước khi commit. Bài học bị xoá thì cascade tự dọn ref.
+  //
+  // Restore chính là chỗ ref chéo chủ sở hữu sinh ra (nó copy `mediaUrl` nguyên
+  // văn), nên index đúng ở đây là điều kiện để `findUsage` liệt kê được — dưới
+  // cùng cái cổng quyền của `gateCandidates`, không có đường vòng nào.
+  for (const mod of backup.modules) {
+    for (const lesson of mod.lessons) {
+      await syncBodyMediaRefs(
+        { source: "BODY", lessonId: lesson.id },
+        hasReadableBody(lesson) && lesson.content !== undefined
+          ? collectBodyMediaUrls(lesson.content)
+          : [],
+      );
+      await syncBodyMediaRefs(
+        { source: "QUIZ", lessonId: lesson.id },
+        lesson.quiz ? collectQuestionMediaUrls(lesson.quiz.questions) : [],
+      );
+      // Đóng dấu SAU khi index xong, đúng thứ tự của đường lưu thường.
+      await prisma.lesson.update({
+        where: { id: lesson.id },
+        data: { bodyIndexedAt: new Date() },
+      });
+    }
+  }
 
   // R2 cleanup, best-effort, after the DB commit — an orphaned blob is wasted
   // storage, not a correctness problem, so failures here are logged only.
