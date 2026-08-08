@@ -5,6 +5,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { DomainError } from "@/lib/domain-error";
 import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
 import { verifyShareToken } from "@/lib/share-access";
+import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { lessonContentSchema } from "@/lib/validation";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
@@ -34,7 +35,12 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (gate.lock.locked) return jsonError(403, "This module is locked");
 
     const content = await readLessonContent(gate.courseId, id);
-    return jsonOk({ content });
+    // Sidecar: chỉ NÓI cho renderer biết URL nào đang ở thùng rác. KHÔNG sửa doc
+    // — GET này cũng là bộ nạp của BlockEditor (`BlockEditor.tsx:75`) và autosave
+    // sẽ PUT doc ngược lại (`:123`), nên một transform ở đây sẽ đóng đinh
+    // placeholder lên R2 và xoá vĩnh viễn URL ảnh gốc.
+    const trashedMedia = await findTrashedImageUrls(content);
+    return jsonOk({ content, trashedMedia });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/content");
   }

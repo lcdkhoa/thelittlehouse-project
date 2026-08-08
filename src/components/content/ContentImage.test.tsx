@@ -3,6 +3,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { appTheme } from "@/styles/theme";
 import ContentImage from "./ContentImage";
+import { TrashedMediaProvider } from "./TrashedMediaContext";
 
 /**
  * ContentImage renders the image + optional caption. Its real branches are the
@@ -48,5 +49,41 @@ describe("ContentImage", () => {
       <ContentImage src="https://x/a.png" rotation={90} flipH flipV selected />,
     );
     expect(container.querySelector("img")).toHaveAttribute("src", "https://x/a.png");
+  });
+
+  // ── Thùng rác media (spec 2026-08-08 §5.4) ───────────────────────────────────
+  // Bề mặt quyết định cách vẽ, KHÔNG phải vai người xem: player ẩn, editor dán
+  // nhãn. Không có provider ⇒ y như trước.
+  describe("thùng rác", () => {
+    it("mode hide ⇒ vẽ ô trống, KHÔNG render <img>", () => {
+      const { container } = renderT(
+        <TrashedMediaProvider urls={["a.png"]} mode="hide">
+          <ContentImage src="a.png" alt="A" caption="Hình 1" />
+        </TrashedMediaProvider>,
+      );
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByText("content.imageUnavailable")).toBeInTheDocument();
+    });
+
+    it("mode badge ⇒ VẪN render <img> kèm nhãn (editor không được mất ảnh)", () => {
+      const { container } = renderT(
+        <TrashedMediaProvider urls={["a.png"]} mode="badge">
+          <ContentImage src="a.png" alt="A" />
+        </TrashedMediaProvider>,
+      );
+      expect(container.querySelector("img")).toHaveAttribute("src", "a.png");
+      expect(screen.getByText("content.imageInTrash")).toBeInTheDocument();
+    });
+
+    it("URL không ở thùng rác ⇒ không nhãn, không ô trống", () => {
+      const { container } = renderT(
+        <TrashedMediaProvider urls={["other.png"]} mode="hide">
+          <ContentImage src="a.png" alt="A" />
+        </TrashedMediaProvider>,
+      );
+      expect(container.querySelector("img")).toHaveAttribute("src", "a.png");
+      expect(screen.queryByText("content.imageUnavailable")).not.toBeInTheDocument();
+      expect(screen.queryByText("content.imageInTrash")).not.toBeInTheDocument();
+    });
   });
 });

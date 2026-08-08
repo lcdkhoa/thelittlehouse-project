@@ -644,6 +644,7 @@ export const en: Messages = {
         feature_update: "Update feature",
         impersonate_start: "Start impersonation",
         media_asset_delete: "Delete media file",
+        media_asset_trash: "Move media file to trash",
         order_activate: "Activate order",
         order_auto_activate: "Auto-activate order",
         order_cancel: "Cancel order",
@@ -3338,6 +3339,12 @@ export const en: Messages = {
       errorGeneric: "An error occurred while loading the order.",
       discountApplied: "{amount} off (original price {original})",
     },
+  },
+
+  // Text shown inside a lesson body (belongs to neither the editor nor player).
+  content: {
+    imageUnavailable: "This image is no longer available.",
+    imageInTrash: "This image is in the trash — learners cannot see it.",
   },
 
   editor: {

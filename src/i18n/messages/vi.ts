@@ -648,6 +648,7 @@ export const vi = {
         feature_update: "Cập nhật tính năng",
         impersonate_start: "Bắt đầu giả danh",
         media_asset_delete: "Xóa tệp media",
+        media_asset_trash: "Chuyển tệp media vào thùng rác",
         order_activate: "Kích hoạt đơn hàng",
         order_auto_activate: "Tự động kích hoạt đơn hàng",
         order_cancel: "Hủy đơn hàng",
@@ -3342,6 +3343,12 @@ export const vi = {
       errorGeneric: "Hệ thống gặp khó khăn khi tải thông tin đơn hàng.",
       discountApplied: "Tiết kiệm {amount} (giá gốc {original})",
     },
+  },
+
+  // Chữ hiện ngay trong thân bài học (không thuộc editor lẫn player riêng).
+  content: {
+    imageUnavailable: "Hình ảnh này hiện không còn.",
+    imageInTrash: "Ảnh đang ở thùng rác — học viên không nhìn thấy.",
   },
 
   editor: {

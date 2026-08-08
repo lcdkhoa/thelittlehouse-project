@@ -119,6 +119,56 @@ describe("BlockEditor", () => {
     expect(lastCall.words).toBeGreaterThanOrEqual(0);
   });
 
+  // ── Thùng rác media (spec 2026-08-08 §5.4) ────────────────────────────────
+  it("dán nhãn ảnh đang ở thùng rác mà VẪN giữ ảnh — giáo viên phải thấy mình sắp mất gì", async () => {
+    mockFetchSequence([
+      {
+        body: {
+          success: true,
+          data: {
+            content: {
+              type: "doc",
+              content: [{ type: "contentImage", attrs: { src: "https://x/a.png" } }],
+            },
+            trashedMedia: ["https://x/a.png"],
+          },
+        },
+      },
+    ]);
+    const { container } = renderEditor(<BlockEditor lessonId="lesson-trash" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("This image is in the trash — learners cannot see it.")),
+    );
+    // Bề mặt editor KHÔNG ẩn ảnh (đó là việc của player).
+    expect(container.querySelector('img[src="https://x/a.png"]')).not.toBeNull();
+  });
+
+  it("ảnh không ở thùng rác ⇒ không nhãn", async () => {
+    mockFetchSequence([
+      {
+        body: {
+          success: true,
+          data: {
+            content: {
+              type: "doc",
+              content: [{ type: "contentImage", attrs: { src: "https://x/a.png" } }],
+            },
+            trashedMedia: [],
+          },
+        },
+      },
+    ]);
+    const { container } = renderEditor(<BlockEditor lessonId="lesson-ok" />);
+
+    await waitFor(() =>
+      expect(container.querySelector('img[src="https://x/a.png"]')).not.toBeNull(),
+    );
+    expect(
+      screen.queryByText("This image is in the trash — learners cannot see it."),
+    ).not.toBeInTheDocument();
+  });
+
   it("enables the save button once the doc becomes dirty, and saves on click", async () => {
     const user = userEvent.setup();
     mockFetchSequence([

@@ -2,7 +2,9 @@
 
 import { Box, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { ImageRotation } from "./imageFrame";
+import { useTrashedMedia } from "./TrashedMediaContext";
 
 export type { ImageRotation } from "./imageFrame";
 
@@ -37,6 +39,10 @@ export default function ContentImage({
   flipV?: boolean;
   selected?: boolean;
 }) {
+  const { t } = useTranslation();
+  // Thùng rác media (spec 2026-08-08 §5.4): bề mặt quyết định cách vẽ — player
+  // ẩn hẳn, editor giữ ảnh và dán nhãn. Doc KHÔNG bao giờ bị sửa; hook chỉ đọc.
+  const trashState = useTrashedMedia(src);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const [slotW, setSlotW] = useState(0);
   // natural aspect ratio = height / width
@@ -91,8 +97,65 @@ export default function ContentImage({
     };
   }
 
+  // Bề mặt player: tệp đã vào thùng rác ⇒ ô trống trung tính thay cho ảnh. Chú
+  // thích của giáo viên vẫn giữ (đó là chữ họ viết, không phải tệp đã xoá).
+  if (trashState === "hide") {
+    return (
+      <Box sx={{ position: "relative", width: "100%" }}>
+        <Box
+          sx={{
+            border: "1px dashed",
+            borderColor: "divider",
+            borderRadius: 3,
+            py: 4,
+            px: 2,
+            textAlign: "center",
+            color: "text.secondary",
+          }}
+        >
+          <Typography variant="body2">{t("content.imageUnavailable")}</Typography>
+        </Box>
+        {caption ? (
+          <Box component="figcaption" sx={{ mt: 1.5, px: 1, textAlign: "center" }}>
+            <Typography
+              variant="caption"
+              sx={{
+                fontStyle: "italic",
+                color: "text.secondary",
+                fontSize: "0.85rem",
+                lineHeight: 1.5,
+              }}
+            >
+              {caption}
+            </Typography>
+          </Box>
+        ) : null}
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ position: "relative", width: "100%" }}>
+      {/* Bề mặt editor: giữ nguyên ảnh (giáo viên phải thấy mình đang mất gì)
+          và dán nhãn để họ biết tệp đang chờ purge. */}
+      {trashState === "badge" ? (
+        <Typography
+          variant="caption"
+          sx={{
+            display: "block",
+            mb: 0.5,
+            px: 1,
+            py: 0.25,
+            borderRadius: 1,
+            bgcolor: "warning.light",
+            color: "warning.contrastText",
+            textAlign: "center",
+            fontWeight: 600,
+          }}
+        >
+          {t("content.imageInTrash")}
+        </Typography>
+      ) : null}
       <Box
         ref={slotRef}
         sx={(theme) => {

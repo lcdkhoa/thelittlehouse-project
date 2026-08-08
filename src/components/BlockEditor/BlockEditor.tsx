@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import SaveStatus from "@/components/SaveStatus";
+import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
@@ -44,6 +45,9 @@ function BlockEditor({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  // Sidecar thùng rác từ chính lượt nạp nội dung. Doc giữ nguyên URL gốc — đây
+  // chỉ là danh sách để renderer dán nhãn (spec 2026-08-08 §5.4).
+  const [trashedMedia, setTrashedMedia] = useState<string[]>([]);
   // Autosave plumbing: `ready` gates out the initial setContent update, the
   // timer debounces edits, and `saveRef` always points at the latest save().
   const ready = useRef(false);
@@ -76,6 +80,7 @@ function BlockEditor({
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.loadError"));
         if (active && json.data?.content) editor.commands.setContent(json.data.content);
+        if (active) setTrashedMedia(json.data?.trashedMedia ?? []);
       } catch (e) {
         if (active) setError(serverErrorMessage(t, e, t("editor.block.loadErrorGeneric")));
       } finally {
@@ -266,7 +271,12 @@ function BlockEditor({
             <CircularProgress />
           </Box>
         ) : (
-          <EditorContent editor={editor} />
+          // `badge` chứ không phải `hide`: giáo viên phải THẤY ảnh mình sắp mất
+          // để còn thay, trong khi học viên đã không thấy gì nữa. Mode chọn theo
+          // BỀ MẶT, không theo vai (D-349).
+          <TrashedMediaProvider urls={trashedMedia} mode="badge">
+            <EditorContent editor={editor} />
+          </TrashedMediaProvider>
         )}
       </Box>
       <Stack

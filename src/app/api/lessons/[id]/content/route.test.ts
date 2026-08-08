@@ -95,7 +95,10 @@ describe("GET /api/lessons/[id]/content", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { content: { type: "doc", content: [] } } });
+    expect(body).toEqual({
+      success: true,
+      data: { content: { type: "doc", content: [] }, trashedMedia: [] },
+    });
     expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
   });
 
@@ -191,6 +194,52 @@ describe("GET /api/lessons/[id]/content", () => {
     expect(res.status).toBe(200);
     // A logged-in user is admitted by canView — verifyShareToken is short-circuited.
     expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+  });
+
+  // ── Sidecar thùng rác (spec 2026-08-08 §5.4) ───────────────────────────────
+  describe("sidecar trashedMedia", () => {
+    it("trả danh sách URL đang ở thùng rác và KHÔNG đổi doc một byte", async () => {
+      const doc = { type: "doc", content: [{ type: "contentImage", attrs: { src: "a.png" } }] };
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      mockedRead.mockResolvedValue(doc);
+      prismaMock.mediaAsset.findMany.mockResolvedValue([{ url: "a.png" }] as never);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.trashedMedia).toEqual(["a.png"]);
+      // Bất biến #2: doc trả về phải giống hệt doc trên R2 — editor sẽ PUT nó
+      // ngược lại, nên một transform ở đây là mất URL gốc vĩnh viễn.
+      expect(body.data.content).toEqual(doc);
+      expect(prismaMock.mediaAsset.findMany).toHaveBeenCalledWith({
+        where: { url: { in: ["a.png"] }, deletedAt: { not: null } },
+        select: { url: true },
+      });
+    });
+
+    it("ảnh còn sống ⇒ sidecar rỗng", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      mockedRead.mockResolvedValue({
+        type: "doc",
+        content: [{ type: "contentImage", attrs: { src: "a.png" } }],
+      });
+      prismaMock.mediaAsset.findMany.mockResolvedValue([] as never);
+
+      const body = await (await GET(makeReq(), params)).json();
+      expect(body.data.trashedMedia).toEqual([]);
+    });
+
+    it("doc không có ảnh ⇒ không truy vấn MediaAsset", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+      const body = await (await GET(makeReq(), params)).json();
+      expect(prismaMock.mediaAsset.findMany).not.toHaveBeenCalled();
+      expect(body.data.trashedMedia).toEqual([]);
+    });
   });
 });
 

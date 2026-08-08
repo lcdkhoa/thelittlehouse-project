@@ -6,6 +6,8 @@ import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { normalizeCourseBackground } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import { resolveShareGuest } from "@/lib/share-access";
+import { findTrashedImageUrls } from "@/lib/trashed-media";
+import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
 import { lessonTypeHasBody } from "@/lib/validation";
 import {
   getCoursePlayerData,
@@ -108,6 +110,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   if (current && lessonTypeHasBody(current.lesson.type) && !current.module.lock.locked) {
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
+  // Sidecar thùng rác (spec 2026-08-08 §5.4): ảnh có tệp đang trong thùng rác ẩn
+  // ngay trên bề mặt player. Doc KHÔNG bị sửa — chỉ renderer đổi cách vẽ, và
+  // `mode` chọn theo BỀ MẶT chứ không theo vai, nên `simulate=1` (D-349) vẫn
+  // trung thực: chủ khoá đang mô phỏng thấy đúng ô trống mà học viên thấy.
+  const trashedMedia = await findTrashedImageUrls(content);
 
   // Personal reading settings + owner-tier skin (see player-chrome.ts). The
   // content background is not here — it is a course column, read off `data`.
@@ -155,28 +162,30 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           showNotes ? (
             <CourseNotes courseId={data.course.id} courseSlug={slug} />
           ) : (
-            <LessonPane
-              key={current?.lesson?.id}
-              courseId={data.course.id}
-              lesson={current?.lesson ?? null}
-              module={current?.module ?? null}
-              content={content}
-              enrolled={data.enrolled}
-              isAuthenticated={Boolean(user)}
-              isTeacher={user?.role === "teacher"}
-              currentUserId={user?.id ?? null}
-              canModerate={data.isOwnerOrAdmin}
-              preview={preview}
-              simulate={simulate}
-              courseSlug={slug}
-              isGuest={isGuest}
-              shareToken={isGuest ? (shareToken ?? null) : null}
-              prevHref={prevHref}
-              nextHref={nextHref}
-              progressCompleted={data.progress.completed}
-              progressTotal={data.progress.total}
-              courseAttachments={data.courseAttachments}
-            />
+            <TrashedMediaProvider urls={trashedMedia} mode="hide">
+              <LessonPane
+                key={current?.lesson?.id}
+                courseId={data.course.id}
+                lesson={current?.lesson ?? null}
+                module={current?.module ?? null}
+                content={content}
+                enrolled={data.enrolled}
+                isAuthenticated={Boolean(user)}
+                isTeacher={user?.role === "teacher"}
+                currentUserId={user?.id ?? null}
+                canModerate={data.isOwnerOrAdmin}
+                preview={preview}
+                simulate={simulate}
+                courseSlug={slug}
+                isGuest={isGuest}
+                shareToken={isGuest ? (shareToken ?? null) : null}
+                prevHref={prevHref}
+                nextHref={nextHref}
+                progressCompleted={data.progress.completed}
+                progressTotal={data.progress.total}
+                courseAttachments={data.courseAttachments}
+              />
+            </TrashedMediaProvider>
           )
         }
       />
