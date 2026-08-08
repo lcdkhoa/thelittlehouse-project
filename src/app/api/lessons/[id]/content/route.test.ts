@@ -245,6 +245,40 @@ describe("GET /api/lessons/[id]/content", () => {
       expect(prismaMock.mediaAsset.findMany).not.toHaveBeenCalled();
       expect(body.data.trashedMedia).toEqual([]);
     });
+
+    /**
+     * Hồi quy CHỐNG MẤT DỮ LIỆU (bất biến #2), kiểm lại KHI ĐÃ CÓ index của pha C.
+     *
+     * Mô phỏng đúng vòng đời thật của editor: `BlockEditor` nạp doc bằng GET rồi
+     * autosave PUT chính doc đó ngược lại. Nếu bất kỳ đường nào — sidecar của pha
+     * A hay index của pha C — lén sửa doc, thì URL ảnh gốc sẽ bị autosave đóng
+     * đinh lên R2 và khôi phục file từ thùng rác không cứu được nữa.
+     */
+    it("nạp doc có ảnh ĐANG Ở THÙNG RÁC ⇒ PUT lại y nguyên ⇒ R2 vẫn còn URL gốc", async () => {
+      const original = {
+        type: "doc",
+        content: [{ type: "contentImage", attrs: { src: "https://cdn/a.png" } }],
+      };
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      mockedRead.mockResolvedValue(original);
+      prismaMock.mediaAsset.findMany.mockResolvedValue([{ url: "https://cdn/a.png" }] as never);
+
+      const loaded = (await (await GET(makeReq(), params)).json()).data.content;
+
+      mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+      mockedRequirePermission.mockResolvedValue({} as never);
+      mockedWrite.mockResolvedValue(undefined);
+      await PUT(makeReq({ content: loaded }), params);
+
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", original);
+      expect(JSON.stringify(mockedWrite.mock.calls[0][2])).toContain("https://cdn/a.png");
+      // Và index VẪN được ghi — ảnh trong thùng rác vẫn là một tham chiếu thật,
+      // nên nó phải tiếp tục chặn xoá vĩnh viễn.
+      expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+        data: [{ lessonId: "l1", source: "BODY", usageKey: "https://cdn/a.png", assetId: null }],
+      });
+    });
   });
 });
 

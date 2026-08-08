@@ -158,6 +158,28 @@ describe("countUsage — index thân bài", () => {
     expect(map.get("m1")).toEqual({ count: 2, complete: true });
   });
 
+  /**
+   * KỊCH BẢN CHỈ PHA C MỚI CÓ, và là lý do cả pha này tồn tại.
+   *
+   * Một ảnh CHỈ được nhúng trong thân bài học — không nằm ở bất kỳ cột SQL nào —
+   * thì tới hết pha B vẫn đếm ra 0. Số 0 đó cho phép nó vào thùng rác rồi bị
+   * purge, trong khi bài học vẫn trỏ vào nó. Từ pha C số đếm > 0, và đó chính là
+   * đầu vào mà `assets/[id]/route.ts` dùng để trả 409 IN_USE.
+   */
+  it("ảnh CHỈ nằm trong thân bài (không ở cột SQL nào) ⇒ count > 0 ⇒ đủ để chốt 409 chặn", async () => {
+    mockNoImageRefs(); // TẤT CẢ tám cột SQL đều rỗng
+    prismaMock.mediaBodyRef.groupBy.mockResolvedValue([
+      { usageKey: "courses/a", _count: { _all: 1 } },
+    ]);
+
+    const map = await countUsage([
+      { id: "m1", kind: "IMAGE", bunnyVideoId: null, url: CLOUDINARY },
+    ]);
+
+    expect(map.get("m1")?.count).toBe(1);
+    expect(map.get("m1")!.count > 0).toBe(true);
+  });
+
   it("ref index CỘNG THÊM vào số đếm SQL — hai tập rời nhau theo thiết kế", async () => {
     mockNoImageRefs();
     prismaMock.question.groupBy.mockResolvedValue([{ mediaUrl: CLOUDINARY, _count: { _all: 1 } }]);
