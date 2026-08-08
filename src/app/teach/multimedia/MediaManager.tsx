@@ -1092,7 +1092,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         open={replaceStep === 1}
         onClose={() => setReplaceStep(0)}
         maxWidth="sm"
-        title={t("teach.media.replaceWarn1Title", { count: usage?.length ?? 0 })}
+        // Đếm CẢ nơi bị ẩn: thay tệp tráo nội dung ở MỌI nơi đang dùng, kể cả nơi
+        // người này không được xem — cảnh báo chỉ đếm phần liệt kê được sẽ nói
+        // "0 bài học" trong khi vẫn sắp đổi nội dung của khoá học khác.
+        title={t("teach.media.replaceWarn1Title", { count: (usage?.length ?? 0) + usageHidden })}
         footer={
           <>
             <ModernButton buttonVariant="ghost" onClick={() => setReplaceStep(0)}>

@@ -882,3 +882,37 @@ describe("MediaManager — xoá hàng loạt sau khi ảnh có số thật", () 
     ).toBe(true);
   });
 });
+
+describe("MediaManager — cảnh báo thay tệp đếm CẢ nơi bị ẩn", () => {
+  it("video dùng ở khoá học người khác (ref bị ẩn) vẫn phải vào con số cảnh báo", async () => {
+    // Thay tệp tráo nội dung ở MỌI nơi đang dùng, kể cả nơi người này không xem
+    // được — cảnh báo mà chỉ đếm phần liệt kê được thì nói "0 bài học" trong khi
+    // vẫn sắp đổi nội dung của khoá học khác.
+    const video = { ...VIDEO, id: "m1", usedCount: 2, usageComplete: true };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: { method?: string }) => {
+        const url = String(input);
+        if (url.match(/\/api\/media\/assets\/m1$/) && (init?.method ?? "GET") === "GET") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { asset: video, usage: [], usageHidden: 2 },
+            }),
+          });
+        }
+        return Promise.resolve(listResponse([video]));
+      }),
+    );
+    renderWithProviders(<MediaManager isAdmin />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Replace file" })).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }));
+    fireEvent.click(await screen.findByText("pick-new"));
+    expect(await screen.findByText("Replace a file used in 2 lesson(s)")).toBeInTheDocument();
+  });
+});
