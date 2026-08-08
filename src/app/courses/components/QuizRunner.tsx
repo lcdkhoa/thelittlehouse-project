@@ -171,17 +171,35 @@ export default function QuizRunner({
     registerSubmit,
   } = useQuizTimer();
 
+  // A quiz is "timed" when it carries a non-exam duration (prop-derived, so it's
+  // stable across the initTimer effect — unlike the timer's own `isActive`).
+  const isTimed = !examMode && !!durationMinutes && durationMinutes > 0;
+  // Every quiz opens on a start gate (D-225). What "started" means depends on kind:
+  //  · exam  → the served set has been drawn (`examServed`)
+  //  · timed → the shared countdown is running (`isStarted`)
+  //  · plain → the learner clicked start (`started`)
+  // A full-simulation preview (D-227) goes through the SAME gate so the author
+  // experiences the learner flow, not a shortcut to the raw questions.
+  const hasStarted = examMode ? !!examServed : isTimed ? isStarted : started;
+
   // ── Proctoring (D-182) ──
   // Armed whenever the course enables it — including a full-simulation preview
   // (D-227) so the author sees exactly what the learner is told and experiences
   // (client-side deterrence only; the preview submit persists nothing). Deterrence
   // + evidence, not prevention: it records signals and makes copying cost time.
+  //
+  // Armed by the ATTEMPT, not by the page: the notice shows on the start gate, but
+  // nothing is watched until the learner starts, and watching stops the moment a
+  // result exists. Arming on load fired the inescapable pledge overlay on a quiz
+  // nobody had opened, and counted pre-start absences into the integrity report.
   const { user } = useAuth();
   const proctorPolicy = quiz?.proctor ?? null;
+  const proctorActive = hasStarted && !result;
   const proctor = useQuizProctor({
     policy: proctorPolicy,
     studentName: user?.name ?? user?.email ?? "",
     studentEmail: user?.email ?? "",
+    active: proctorActive,
   });
   // `submit` is registered to the timer context and fired by its auto-submit, so
   // read the proctor through a ref rather than closing over it.
@@ -551,17 +569,9 @@ export default function QuizRunner({
   const simAttemptsUsed = simulate ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
   const simCapReached = simulate && maxAttempts != null && simAttemptsUsed >= maxAttempts;
 
-  // A quiz is "timed" when it carries a non-exam duration (prop-derived, so it's
-  // stable across the initTimer effect — unlike the timer's own `isActive`).
-  const isTimed = !examMode && !!durationMinutes && durationMinutes > 0;
-
-  // Every quiz opens on a start gate (D-225). What "started" means depends on kind:
-  //  · exam  → the served set has been drawn (`examServed`)
-  //  · timed → the shared countdown is running (`isStarted`)
-  //  · plain → the learner clicked start (`started`)
-  // A full-simulation preview (D-227) goes through the SAME gate so the author
-  // experiences the learner flow, not a shortcut to the raw questions.
-  const hasStarted = examMode ? !!examServed : isTimed ? isStarted : started;
+  // `isTimed` / `hasStarted` are declared above the proctor hook — proctoring is
+  // armed by the attempt, so it needs them before the early returns.
+  //
   // The gate shows before starting (never once a result exists). Questions show
   // while taking, or when reviewing a completed attempt (D-220).
   const showGate = !result && !hasStarted;
@@ -732,7 +742,10 @@ export default function QuizRunner({
 
       {proctorPolicy ? (
         <PledgeOverlay
-          open={proctor.pledgeRequired}
+          // `proctorActive` is belt-and-braces: the hook already releases the
+          // pledge when the attempt ends. It keeps the "no attempt ⇒ no modal"
+          // rule visible at the render site.
+          open={proctorActive && proctor.pledgeRequired}
           pledgeText={proctorPolicy.pledgeText}
           onSubmit={proctor.submitPledge}
         />

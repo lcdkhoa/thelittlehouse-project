@@ -7,7 +7,12 @@ const policy = {
   awayGraceSeconds: 90,
   pledgeText: "Đã hiểu và không vi phạm",
 };
-const args = { policy, studentName: "Nguyễn Văn A", studentEmail: "a@example.com" };
+const args = {
+  policy,
+  studentName: "Nguyễn Văn A",
+  studentEmail: "a@example.com",
+  active: true,
+};
 
 /** Drive the Page Visibility API the way a browser would. */
 function setHidden(hidden: boolean) {
@@ -38,6 +43,122 @@ describe("useQuizProctor", () => {
 
     expect(result.current.pledgeRequired).toBe(false);
     expect(result.current.collect().integrity.awayCount).toBe(0);
+  });
+
+  // ── Armed only while an attempt is actually running (bug fix) ──
+  // The pledge used to fire on the start gate, before the learner had opened the
+  // quiz at all, and the away counters polluted the integrity report with time
+  // spent before the attempt existed.
+  describe("only armed while the attempt is active", () => {
+    it("records nothing and never fires the pledge before the learner starts", () => {
+      const { result } = renderHook(() => useQuizProctor({ ...args, active: false }));
+      act(() => setHidden(true));
+      act(() => {
+        vi.advanceTimersByTime(200_000);
+      });
+      act(() => setHidden(false));
+
+      expect(result.current.pledgeRequired).toBe(false);
+      const { integrity } = result.current.collect();
+      expect(integrity.awayCount).toBe(0);
+      expect(integrity.awayTotalMs).toBe(0);
+      expect(integrity.awayEvents).toEqual([]);
+      expect(integrity.pledgeCount).toBe(0);
+    });
+
+    it("starts recording once the learner starts the attempt", () => {
+      const { result, rerender } = renderHook(
+        ({ active }: { active: boolean }) => useQuizProctor({ ...args, active }),
+        { initialProps: { active: false } },
+      );
+      // Away on the start gate — must leave no trace.
+      act(() => setHidden(true));
+      act(() => {
+        vi.advanceTimersByTime(200_000);
+      });
+      act(() => setHidden(false));
+      expect(result.current.collect().integrity.awayCount).toBe(0);
+
+      rerender({ active: true });
+      act(() => setHidden(true));
+      act(() => {
+        vi.advanceTimersByTime(95_000);
+      });
+      act(() => setHidden(false));
+
+      expect(result.current.pledgeRequired).toBe(true);
+      expect(result.current.collect().integrity.awayCount).toBe(1);
+    });
+
+    it("stops recording once the attempt is over (result on screen)", () => {
+      const { result, rerender } = renderHook(
+        ({ active }: { active: boolean }) => useQuizProctor({ ...args, active }),
+        { initialProps: { active: true } },
+      );
+      rerender({ active: false });
+
+      act(() => setHidden(true));
+      act(() => {
+        vi.advanceTimersByTime(200_000);
+      });
+      act(() => setHidden(false));
+
+      expect(result.current.pledgeRequired).toBe(false);
+      expect(result.current.collect().integrity.awayCount).toBe(0);
+    });
+
+    it("starts every attempt from a clean report (retake does not inherit)", () => {
+      // The runner keeps this hook mounted across a retake — only `result` and
+      // `started` reset. Without an explicit wipe, attempt #2 would submit
+      // attempt #1's absences, copies and per-question times as its own.
+      const { result, rerender } = renderHook(
+        ({ active }: { active: boolean }) => useQuizProctor({ ...args, active }),
+        { initialProps: { active: true } },
+      );
+      act(() => result.current.setActiveQuestion("q1"));
+      act(() => setHidden(true));
+      act(() => {
+        vi.advanceTimersByTime(95_000);
+      });
+      act(() => setHidden(false));
+      const first = result.current.collect();
+      expect(first.integrity.awayCount).toBe(1);
+      expect(first.integrity.pledgeCount).toBe(1);
+
+      // Submitted → retake → started again.
+      rerender({ active: false });
+      rerender({ active: true });
+
+      const second = result.current.collect();
+      expect(second.integrity.awayCount).toBe(0);
+      expect(second.integrity.awayTotalMs).toBe(0);
+      expect(second.integrity.awayEvents).toEqual([]);
+      expect(second.integrity.pledgeCount).toBe(0);
+      expect(second.integrity.copyCount).toBe(0);
+      expect(second.integrity.pasteCount).toBe(0);
+      expect(second.questionTimes).toEqual({});
+    });
+
+    it("drops an absence that was still open when the attempt ended", () => {
+      // Hidden while active, back only after deactivation: the pending `hiddenAt`
+      // must be discarded, or re-arming later would bill the whole gap as one
+      // enormous absence.
+      const { result, rerender } = renderHook(
+        ({ active }: { active: boolean }) => useQuizProctor({ ...args, active }),
+        { initialProps: { active: true } },
+      );
+      act(() => setHidden(true));
+      rerender({ active: false });
+      act(() => {
+        vi.advanceTimersByTime(200_000);
+      });
+      act(() => setHidden(false));
+      rerender({ active: true });
+      act(() => setHidden(false));
+
+      expect(result.current.pledgeRequired).toBe(false);
+      expect(result.current.collect().integrity.awayCount).toBe(0);
+    });
   });
 
   it("records a short absence without firing the pledge", () => {
@@ -222,11 +343,13 @@ describe("useQuizProctor", () => {
     function ProctorHarness({
       apiRef,
       policyArg,
+      activeArg = true,
     }: {
       apiRef: { current: UseQuizProctor | null };
       policyArg: typeof policy | null;
+      activeArg?: boolean;
     }) {
-      const proctor = useQuizProctor({ ...args, policy: policyArg });
+      const proctor = useQuizProctor({ ...args, policy: policyArg, active: activeArg });
       apiRef.current = proctor;
       return <div data-testid="container" ref={proctor.containerRef} />;
     }
@@ -281,6 +404,20 @@ describe("useQuizProctor", () => {
       fireEvent.paste(screen.getByTestId("container"));
       fireEvent.paste(screen.getByTestId("container"));
       expect(apiRef.current?.collect().integrity.pasteCount).toBe(2);
+    });
+
+    it("does not attach clipboard listeners before the attempt starts", () => {
+      vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => "some cheat text",
+      } as Selection);
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} activeArg={false} />);
+      const setData = vi.fn();
+      fireEvent.copy(screen.getByTestId("container"), { clipboardData: { setData } });
+      fireEvent.paste(screen.getByTestId("container"));
+      expect(setData).not.toHaveBeenCalled();
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(0);
+      expect(apiRef.current?.collect().integrity.pasteCount).toBe(0);
     });
 
     it("does not attach clipboard listeners when the course isn't proctored", () => {

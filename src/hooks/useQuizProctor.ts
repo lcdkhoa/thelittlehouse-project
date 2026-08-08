@@ -19,7 +19,13 @@ export interface UseQuizProctor {
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
- * Client-side quiz proctoring signals (D-182). Inert when `policy` is null.
+ * Client-side quiz proctoring signals (D-182). Inert when `policy` is null, and
+ * equally inert while `active` is false.
+ *
+ * `active` means "an attempt is actually running" — NOT "the course is proctored".
+ * Arming on load instead fired the pledge overlay (a modal with no escape) while
+ * the learner was still on the start gate, and billed pre-start absences to the
+ * integrity report. Nothing outside a live attempt is observed, at all.
  *
  * Counters live in refs, not state: they change on every copy/blur and must not
  * re-render the quiz. Only `pledgeRequired` is state, because it gates the UI.
@@ -32,8 +38,10 @@ export function useQuizProctor(args: {
   policy: ProctorPolicy | null;
   studentName: string;
   studentEmail: string;
+  /** True only while an attempt is in progress (started, not yet resulted). */
+  active: boolean;
 }): UseQuizProctor {
-  const { policy, studentName, studentEmail } = args;
+  const { policy, studentName, studentEmail, active } = args;
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const signals = useRef<ProctorSignals>({
@@ -74,9 +82,43 @@ export function useQuizProctor(args: {
     [flushActive],
   );
 
+  // ── One attempt, one report ──
+  // The runner keeps this hook mounted across a retake (`retake()` resets only
+  // `result`/`answers`/`started`), so without an explicit wipe attempt #2 would
+  // submit attempt #1's absences, copies and per-question times as its own.
+  // Wiping on the false→true edge — not on unmount — is what makes that work.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      signals.current = {
+        awayCount: 0,
+        awayTotalMs: 0,
+        awayEvents: [],
+        pledgeCount: 0,
+        copyCount: 0,
+        pasteCount: 0,
+      };
+      times.current = {};
+      activeId.current = null;
+      activeSince.current = null;
+      hiddenAt.current = null;
+    }
+    wasActive.current = active;
+  }, [active]);
+
+  // ── The pledge never outlives the attempt ──
+  // The overlay is deliberately inescapable (no Escape, no backdrop close), so a
+  // pledge still pending when the attempt ends would strand the learner on their
+  // own result screen. `pledgeCount` is NOT reset — that absence really happened.
+  useEffect(() => {
+    if (active) return;
+    pledgeRef.current = false;
+    setPledgeRequired(false);
+  }, [active]);
+
   // ── Tab-away tracking ──
   useEffect(() => {
-    if (!policy) return;
+    if (!policy || !active) return;
     const graceMs = policy.awayGraceSeconds * 1000;
 
     const onVisibility = () => {
@@ -106,12 +148,17 @@ export function useQuizProctor(args: {
     };
 
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [policy, flushActive]);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      // Drop any absence still open when the attempt ends. Keeping it would make
+      // a later re-arm bill the whole idle gap as one enormous away event.
+      hiddenAt.current = null;
+    };
+  }, [policy, active, flushActive]);
 
   // ── Clipboard guard ──
   useEffect(() => {
-    if (!policy) return;
+    if (!policy || !active) return;
     const el = containerRef.current;
     if (!el) return;
 
@@ -138,7 +185,7 @@ export function useQuizProctor(args: {
       el.removeEventListener("cut", onCopy);
       el.removeEventListener("paste", onPaste);
     };
-  }, [policy, studentName, studentEmail]);
+  }, [policy, active, studentName, studentEmail]);
 
   const submitPledge = useCallback(
     (typed: string) => {

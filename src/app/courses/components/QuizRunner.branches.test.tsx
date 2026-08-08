@@ -441,15 +441,25 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
   function fireCopyWithSelection(el: Element, setData: (k: string, v: string) => void) {
     const originalGetSelection = window.getSelection;
     window.getSelection = () => ({ toString: () => "copied text" }) as unknown as Selection;
-    const event = new Event("copy", { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    const event = new Event("copy", {
+      bubbles: true,
+      cancelable: true,
+    }) as unknown as ClipboardEvent;
     Object.defineProperty(event, "clipboardData", { value: { setData, getData: vi.fn() } });
     fireEvent(el, event);
     window.getSelection = originalGetSelection;
   }
 
   it("falls back studentName to email when the user has no name", async () => {
-    authState.user = { id: "u1", email: "student@example.com", name: undefined as never, role: "student" };
-    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    authState.user = {
+      id: "u1",
+      email: "student@example.com",
+      name: undefined as never,
+      role: "student",
+    };
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
     renderRunner();
     await startGate();
     await screen.findByText("Option A");
@@ -462,8 +472,15 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
   });
 
   it("falls back both studentName and studentEmail to empty when the user has neither", async () => {
-    authState.user = { id: "u1", email: undefined as never, name: undefined as never, role: "student" };
-    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    authState.user = {
+      id: "u1",
+      email: undefined as never,
+      name: undefined as never,
+      role: "student",
+    };
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
     renderRunner();
     await startGate();
     await screen.findByText("Option A");
@@ -479,13 +496,187 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
   // off": the author must see exactly what the learner is told, so the notice
   // shows on the gate (client-side only — the preview submit persists nothing).
   it("preview surfaces the proctoring notice (full-simulation preview, D-227)", async () => {
-    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
     renderRunner({ preview: true });
     expect(
       await screen.findByText(
         "This quiz is proctored: time away from the screen and copy actions are recorded.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * The pledge overlay is a modal with no escape (PledgeOverlay's onClose is a
+ * no-op), so firing it outside a running attempt traps the learner on a quiz they
+ * never opened. It must arm on start and disarm on result — for the student AND
+ * for the teacher walking the same full-simulation preview (D-227).
+ */
+describe("QuizRunner — pledge overlay is bound to a running attempt", () => {
+  const PLEDGE_TITLE = "You left the quiz";
+  const proctoredQuiz = () =>
+    choiceQuiz("SINGLE_CHOICE", {
+      proctor: { enabled: true, awayGraceSeconds: 60, pledgeText: "I pledge" },
+    });
+
+  /** Drive the Page Visibility API. `awayMs` advances the mocked wall clock. */
+  function goAwayAndBack(clock: { now: number }, awayMs: number) {
+    const set = (hidden: boolean) => {
+      Object.defineProperty(document, "visibilityState", {
+        value: hidden ? "hidden" : "visible",
+        configurable: true,
+      });
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      fireEvent(document, new Event("visibilitychange"));
+    };
+    set(true);
+    clock.now += awayMs;
+    set(false);
+  }
+
+  /** Real timers stay on (findBy* needs them); only Date.now is controlled. */
+  function mockClock() {
+    const clock = { now: 1_700_000_000_000 };
+    vi.spyOn(Date, "now").mockImplementation(() => clock.now);
+    return clock;
+  }
+
+  it("does not fire the pledge while the start gate is still up", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
+    renderRunner();
+    await screen.findByRole("button", { name: "Start Quiz" });
+
+    goAwayAndBack(clock, 120_000); // twice the grace, but nothing has started
+
+    await waitFor(() => expect(screen.queryByText(PLEDGE_TITLE)).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Start Quiz" })).toBeInTheDocument();
+  });
+
+  it("teacher preview is gated the same way on the start gate", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
+    renderRunner({ preview: true });
+    await screen.findByRole("button", { name: "Start Quiz" });
+
+    goAwayAndBack(clock, 120_000);
+
+    await waitFor(() => expect(screen.queryByText(PLEDGE_TITLE)).not.toBeInTheDocument());
+  });
+
+  it("fires the pledge once the learner has actually started", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+    });
+    renderRunner();
+    await startGate();
+    await screen.findByText("Option A");
+
+    goAwayAndBack(clock, 120_000);
+
+    expect(await screen.findByText(PLEDGE_TITLE)).toBeInTheDocument();
+  });
+
+  it("does not fire the pledge after the attempt is submitted", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await startGate();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+
+    goAwayAndBack(clock, 120_000);
+
+    await waitFor(() => expect(screen.queryByText(PLEDGE_TITLE)).not.toBeInTheDocument());
+  });
+
+  it("does not bill the first attempt's absences to a retake", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+
+    // Attempt #1: one over-grace absence, pledged away, then submitted.
+    await startGate();
+    await screen.findByText("Option A");
+    goAwayAndBack(clock, 120_000);
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "I pledge" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resume quiz" }));
+    // MUI keeps the dialog mounted through its exit transition, and while it is
+    // there it aria-hides the rest of the app — role queries would miss Submit.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+
+    // Attempt #2 via Retake: a fresh report, not a running total.
+    fireEvent.click(screen.getByRole("button", { name: "Retake" }));
+    await startGate();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => {
+      const calls = vi
+        .mocked(global.fetch)
+        .mock.calls.filter(([url]) => String(url).includes("/quiz/submit"));
+      expect(calls).toHaveLength(2);
+    });
+    const calls = vi
+      .mocked(global.fetch)
+      .mock.calls.filter(([url]) => String(url).includes("/quiz/submit"));
+    const first = JSON.parse((calls[0][1] as RequestInit).body as string);
+    const second = JSON.parse((calls[1][1] as RequestInit).body as string);
+    expect(first.integrity.awayCount).toBe(1);
+    expect(first.integrity.pledgeCount).toBe(1);
+    expect(second.integrity.awayCount).toBe(0);
+    expect(second.integrity.pledgeCount).toBe(0);
+    expect(second.questionTimes).toEqual({});
+  });
+
+  it("leaves pre-start absences out of the submitted integrity report", async () => {
+    const clock = mockClock();
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByRole("button", { name: "Start Quiz" });
+
+    goAwayAndBack(clock, 120_000); // on the gate — must not be counted
+    await startGate();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    expect(body.integrity.awayCount).toBe(0);
+    expect(body.integrity.awayTotalMs).toBe(0);
+    expect(body.integrity.pledgeCount).toBe(0);
   });
 });
 
@@ -589,9 +780,7 @@ describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICAT
     fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
     fireEvent.click(screen.getByText("Card A"));
     fireEvent.click(screen.getByText("Category 1"));
-    await waitFor(() =>
-      expect(localStorage.getItem("quiz_answers_lesson1")).toContain("30"),
-    );
+    await waitFor(() => expect(localStorage.getItem("quiz_answers_lesson1")).toContain("30"));
     expect(localStorage.getItem("quiz_answers_lesson1")).toContain("card1");
   });
 });
@@ -809,7 +998,11 @@ describe("QuizRunner — load failure edge cases", () => {
     // captured in state but never shown to the learner — only the generic
     // "no questions" copy is visible. Asserting the real rendered state.
     mockFetchSequence({
-      "GET /api/lessons/lesson1/quiz": () => ({ __notOk: true, success: false, error: "Not found" }),
+      "GET /api/lessons/lesson1/quiz": () => ({
+        __notOk: true,
+        success: false,
+        error: "Not found",
+      }),
     });
     renderRunner();
     expect(await screen.findByText("This quiz has no questions yet.")).toBeInTheDocument();
@@ -895,7 +1088,9 @@ describe("QuizRunner — unauthenticated visitor", () => {
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
     });
     renderRunner({ isAuthenticated: false });
-    expect(await screen.findByText("Sign in to take the quiz and save your results.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Sign in to take the quiz and save your results."),
+    ).toBeInTheDocument();
     await startGate();
     await screen.findByText("Option A");
     // Submit is disabled while unauthenticated (answers were cleared, not restored).
