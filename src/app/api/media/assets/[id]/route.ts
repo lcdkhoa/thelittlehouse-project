@@ -194,9 +194,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     // câu hỏi — một ảnh đang làm cover thì không vào được thùng rác, nên không cần
     // đụng 28 chỗ đọc `coverImage` (spec §5.4). Chốt chỉ nhìn `count`, KHÔNG quan
     // tâm `complete`: chưa soi hết mà đã thấy một nơi thì vẫn phải chặn.
-    const usage = await countUsage([
-      { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
-    ]);
+    const usage = await countUsage(
+      [{ id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url }],
+      // Cầu chì tính trên phạm vi CHỦ SỞ HỮU của asset — người đang bấm có thể là
+      // admin, nhưng câu hỏi "ảnh này đã soi hết chưa" thuộc về kho của chủ nó.
+      { ownerId: asset.ownerId },
+    );
     const usedCount = usage.get(asset.id)?.count ?? 0;
 
     if (usedCount > 0 && !forced) {

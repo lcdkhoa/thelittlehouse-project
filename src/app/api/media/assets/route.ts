@@ -159,12 +159,16 @@ export async function GET(req: NextRequest) {
 
     const usage = await countUsage(
       rows.map((r) => ({ id: r.id, kind: r.kind, bunnyVideoId: r.bunnyVideoId, url: r.url })),
+      // Cầu chì phải cùng phạm vi với danh sách: admin nhìn toàn hệ thống nên cầu
+      // chì cũng toàn hệ thống, giáo viên chỉ tính trên khoá học của chính mình.
+      { ownerId: user.role === "admin" ? null : user.id },
     );
 
     const assets = rows.map((r) => {
       /* v8 ignore next -- `countUsage` đặt entry cho MỌI asset truyền vào; nhánh
-         dự phòng chỉ để khỏi phải dùng non-null assertion. */
-      const u = usage.get(r.id) ?? { count: 0, complete: r.kind !== "IMAGE" };
+         dự phòng chỉ để khỏi phải dùng non-null assertion. Fail-closed:
+         `complete: false` ⇒ nhãn "Không xác định", không bao giờ "Chưa dùng". */
+      const u = usage.get(r.id) ?? { count: 0, complete: false };
       return {
         ...r,
         // A Bunny video stores no url (derived from the id at request time, spec §4).

@@ -1,4 +1,5 @@
 import "server-only";
+import { mediaUsageKey } from "@/lib/media-usage-key";
 import { prisma } from "@/lib/prisma";
 
 export interface UsageAsset {
@@ -44,10 +45,14 @@ export interface UsageCount {
   /** Số dòng SQL đang trỏ vào tài nguyên này — trên MỌI cột đọc được. */
   count: number;
   /**
-   * Đã soi hết mọi nơi chưa (bất biến #5, spec §3). Pha B: `true` cho VIDEO/AUDIO
-   * (mọi cột của chúng đều là cột SQL), `false` cho IMAGE — ảnh còn nhúng được
-   * trong block JSON trên R2 mà SQL không đọc được. Pha C thay hằng này bằng cầu
-   * chì `Lesson.bodyIndexedAt`.
+   * Đã soi hết mọi nơi chưa (bất biến #5, spec §3). Từ PHA C đây là **cầu chì
+   * thật** (`bodyIndexComplete`), không còn là hằng theo kind như pha B: còn bài
+   * học `bodyIndexedAt = null` hoặc câu hỏi ngân hàng `indexedAt = null` trong
+   * phạm vi đang hỏi ⇒ `false`.
+   *
+   * Áp cho MỌI loại, không riêng ảnh: một URL audio/video dán vào khối
+   * `videoEmbed` của thân bài cũng là tham chiếu mà SQL không đọc được, nên khai
+   * "đã soi hết" cho chúng khi chưa index cũng là nói dối.
    *
    * `count` và `complete` phải đi CÙNG NHAU tới UI: `complete && 0` ⇒ "Chưa dùng";
    * `!complete && n>0` ⇒ "Ít nhất n nơi"; `!complete && 0` ⇒ "Không xác định".
@@ -69,18 +74,52 @@ function tallyRows(
 }
 
 /**
+ * Cầu chì của bất biến #5 (spec §3): đã soi hết mọi nơi CHƯA?
+ *
+ * Còn bất kỳ bài học (thân bài trên R2) hoặc câu hỏi ngân hàng (media trong
+ * JSONB) chưa được đánh index trong phạm vi này ⇒ `false` ⇒ nền tảng KHÔNG được
+ * phép nói "Chưa dùng". Bài học và câu hỏi tạo MỚI được đóng dấu ngay lúc tạo,
+ * nên sau khi backfill chạy xong cầu chì này đóng và ở yên đó — nếu không, mỗi
+ * bài học mới sẽ mở lại cầu chì cho cả thư viện.
+ *
+ * `ownerId = null` ⇒ phạm vi TOÀN HỆ THỐNG (admin). Phạm vi owner cố ý KHÔNG
+ * phủ được ref chéo chủ sở hữu (restore copy `mediaUrl` nguyên văn) — chỉ
+ * backfill mới đóng được lỗ đó; xem §10 của spec.
+ */
+export async function bodyIndexComplete(ownerId: string | null): Promise<boolean> {
+  const [lessons, bank] = await Promise.all([
+    prisma.lesson.count({
+      where: ownerId
+        ? { bodyIndexedAt: null, module: { course: { ownerId } } }
+        : { bodyIndexedAt: null },
+    }),
+    prisma.bankQuestion.count({
+      where: ownerId ? { indexedAt: null, ownerId } : { indexedAt: null },
+    }),
+  ]);
+  return lessons === 0 && bank === 0;
+}
+
+/**
  * Bao nhiêu nơi đang tham chiếu mỗi tài nguyên. Tính LIVE từ các cột tham chiếu —
  * không bao giờ là số đếm lưu sẵn (spec §3): số đếm lệch ở đúng chỗ chết người là
  * số 0 sai ⇒ purge mất ảnh.
  *
  * Nguyên tắc chọn cột (spec §6): **đếm MỌI cột SQL có thể chứa URL**, không loại
  * trừ bằng suy đoán "đường UI đó không tới được". Thêm một query song song tốn vài
- * ms; bỏ sót một cột thì mất ảnh của giáo viên.
+ * ms; bỏ sót một cột thì mất ảnh của giáo viên. Từ pha C cộng thêm ref từ
+ * `MediaBodyRef` — những nơi SQL không đọc được (thân bài học, media trong JSONB).
+ *
+ * `scope.ownerId` chỉ quyết định CẦU CHÌ (`complete`), không lọc con số đếm: số
+ * đếm phục vụ an toàn khi xoá nên luôn tính trên toàn bộ dữ liệu.
  *
  * Hàm này đặt entry cho MỌI asset truyền vào — nơi gọi không phải đoán nghĩa của
  * một khoá vắng mặt.
  */
-export async function countUsage(assets: UsageAsset[]): Promise<Map<string, UsageCount>> {
+export async function countUsage(
+  assets: UsageAsset[],
+  scope: { ownerId: string | null } = { ownerId: null },
+): Promise<Map<string, UsageCount>> {
   const videoIds = assets
     .filter((a) => a.kind === "VIDEO" && a.bunnyVideoId)
     .map((a) => a.bunnyVideoId as string);
@@ -93,6 +132,31 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, Usag
   const byUrl = new Map<string, number>();
 
   const jobs: Promise<void>[] = [];
+
+  // Khoá index của từng asset (spec §7). VIDEO Bunny không có `url` nên không có
+  // khoá — một video Bunny không bao giờ nằm trong thân bài dưới dạng URL của
+  // chính nó. Khoá phải CHUẨN HOÁ: asset lưu `secure_url`, còn ref trong thân bài
+  // có thể mang URL kèm transformation; tra bằng url thô là trượt, và trượt ở đây
+  // nghĩa là báo "Chưa dùng" cho một ảnh đang dùng.
+  const keyByAsset = new Map<string, string>();
+  for (const a of assets) {
+    const k = mediaUsageKey(a.url);
+    if (k) keyByAsset.set(a.id, k);
+  }
+  const refKeys = [...new Set(keyByAsset.values())];
+  const byKey = new Map<string, number>();
+
+  if (refKeys.length) {
+    jobs.push(
+      prisma.mediaBodyRef
+        .groupBy({
+          by: ["usageKey"],
+          where: { usageKey: { in: refKeys } },
+          _count: { _all: true },
+        })
+        .then((rows) => tallyRows(byKey, rows as never, "usageKey")),
+    );
+  }
 
   if (videoIds.length) {
     jobs.push(
@@ -208,11 +272,11 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, Usag
     );
   }
 
-  await Promise.all(jobs);
+  const [, complete] = await Promise.all([Promise.all(jobs), bodyIndexComplete(scope.ownerId)]);
 
   const counts = new Map<string, UsageCount>();
   for (const a of assets) {
-    const count =
+    const sqlCount =
       a.kind === "VIDEO"
         ? a.bunnyVideoId
           ? (byVideo.get(a.bunnyVideoId) ?? 0)
@@ -220,7 +284,12 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, Usag
         : a.url
           ? (byUrl.get(a.url) ?? 0)
           : 0;
-    counts.set(a.id, { count, complete: a.kind !== "IMAGE" });
+    const key = keyByAsset.get(a.id);
+    // Ref từ index CỘNG THÊM vào con số SQL, không thay thế: hai tập rời nhau
+    // theo thiết kế — `collectQuestionMediaUrls` cố ý bỏ `mediaUrl` cấp câu
+    // hỏi/option vì pha B đã đếm chúng từ cột SQL (chống đếm đôi).
+    const refCount = key ? (byKey.get(key) ?? 0) : 0;
+    counts.set(a.id, { count: sqlCount + refCount, complete });
   }
   return counts;
 }
