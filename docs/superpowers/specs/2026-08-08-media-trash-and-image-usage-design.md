@@ -30,17 +30,17 @@ sao để một câu trả lời sai không phá nội dung của giáo viên"**
 
 ## 2. Decisions (owner chốt 2026-08-08)
 
-| Quyết định                       | Giá trị                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------ |
-| Thùng rác áp cho                 | **cả 3 loại** (VIDEO/AUDIO/IMAGE) — một luật xoá duy nhất                                  |
-| File trong thùng rác tính quota  | **có**, kèm nút "Xoá vĩnh viễn ngay"                                                       |
-| Thời hạn giữ                     | **7 ngày**                                                                                 |
-| Auto-purge                       | **có** (cron) + **thông báo trước** khi còn **2 ngày**                                     |
-| Bỏ vào thùng rác                 | **ẩn ngay khỏi bài học** (chốt sau, thay cho phương án "nội dung vẫn chạy tới ngày purge") |
-| Admin vượt rào xoá ảnh đang dùng | **được** — chỉ là bỏ qua 409 lúc bỏ vào thùng rác, vẫn có 7 ngày hoàn tác                  |
-| Trần upload ảnh                  | **4 MB** + nén ở client — trần body của Vercel là 4.5 MB (§5.5)                            |
-| Phạm vi spec                     | **cả 3 pha** (A: thùng rác · B: đếm ảnh từ cột SQL + chặn xoá · C: index thân bài học)     |
-| Cơ chế index (pha C)             | bảng ref `MediaBodyRef` khoá theo `usageKey` chuẩn hoá, `assetId` late-binding             |
+| Quyết định                       | Giá trị                                                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thùng rác áp cho                 | **cả 3 loại** (VIDEO/AUDIO/IMAGE) — một luật xoá duy nhất                                                                                                                  |
+| File trong thùng rác tính quota  | **có**, kèm nút "Xoá vĩnh viễn ngay"                                                                                                                                       |
+| Thời hạn giữ                     | **7 ngày**                                                                                                                                                                 |
+| Auto-purge                       | **có** (cron) + **thông báo trước** khi còn **2 ngày**                                                                                                                     |
+| Bỏ vào thùng rác                 | **ẩn ngay khỏi bài học** (chốt sau, thay cho phương án "nội dung vẫn chạy tới ngày purge"). Phạm vi thi hành: **ảnh trong thân bài**; chỗ khác chặn-từ-đầu bằng 409 — §5.4 |
+| Admin vượt rào xoá ảnh đang dùng | **được** — chỉ là bỏ qua 409 lúc bỏ vào thùng rác, vẫn có 7 ngày hoàn tác                                                                                                  |
+| Trần upload ảnh                  | **4 MB** + nén ở client — trần body của Vercel là 4.5 MB (§5.5)                                                                                                            |
+| Phạm vi spec                     | **cả 3 pha** (A: thùng rác · B: đếm ảnh từ cột SQL + chặn xoá · C: index thân bài học)                                                                                     |
+| Cơ chế index (pha C)             | bảng ref `MediaBodyRef` khoá theo `usageKey` chuẩn hoá, `assetId` late-binding                                                                                             |
 
 Đã cân và **loại**: cột `Lesson.bodyMediaKeys String[]` (đếm phải raw SQL, lọc "chưa dùng" quay lại
 bẫy `notIn` hàng nghìn tham số) và cột đếm sẵn `MediaAsset.usageCount` (đảo nguyên tắc "computed
@@ -48,22 +48,31 @@ live" của spec 2026-07-17 §3, và mở drift ở đúng chỗ chết người
 
 ## 3. Invariants
 
-Bốn bất biến này là phần chịu lực của thiết kế. Vi phạm bất kỳ cái nào là quay về đúng lỗ đang có.
+Năm bất biến này là phần chịu lực của thiết kế. Vi phạm bất kỳ cái nào là quay về đúng lỗ đang có —
+hoặc, với #2, tạo ra một lỗ tệ hơn.
 
-1. **Bỏ vào thùng rác là ẩn ngay khỏi mọi bề mặt học tập** (owner chốt 2026-08-08). Không chờ tới
-   ngày purge: hậu quả của lệnh xoá phải **thấy được lập tức** và **hoàn tác được**, thay vì im lặng
-   7 ngày rồi hỏng đúng lúc không ai xem. Bits vẫn còn trên provider — cái bị chặn là **đường đọc**,
-   nên khôi phục là tức thì và không mất gì. Danh sách bề mặt ở §5.4.
-2. **Hết 7 ngày là purge thật, không kiểm lại lượt dùng.** Vì bất biến #1 đã làm hậu quả hiện ra
-   ngay và có thông báo ở ngày thứ 5, giáo viên đã có đủ hai lần để nhận ra. Tự khôi phục ở ngày
-   purge lại là một cú thay đổi nội dung bất ngờ cho một quyết định họ đã thấy hậu quả rồi. Hệ quả
-   tốt: **không cần** cờ `forcePurge`, không cần logic kiểm-lượt-dùng trong cron — admin vượt rào chỉ
-   đơn giản là bỏ qua 409 lúc bỏ vào thùng rác.
-3. **Không có đường hard-delete tức thì trong hệ thống.** Mọi lệnh xoá đều đi qua thùng rác; chỗ
+1. **Bỏ vào thùng rác là ẩn ngay khỏi bề mặt học tập** (owner chốt 2026-08-08). Không chờ tới ngày
+   purge: hậu quả của lệnh xoá phải **thấy được lập tức** và **hoàn tác được**, thay vì im lặng 7
+   ngày rồi hỏng đúng lúc không ai xem. Bits vẫn còn trên provider — cái bị chặn là **đường đọc**,
+   nên khôi phục là tức thì và không mất gì. Phạm vi thực tế là **ảnh trong thân bài học**; mọi bề
+   mặt khác dùng 409 chặn-từ-đầu thay vì ẩn (§5.4 giải thích tại sao ẩn ở đó là code chết).
+2. **Không transform doc, ở bất kỳ đâu.** Lượt "ẩn" đi qua sidecar `trashedMedia` + renderer, **không
+   bao giờ** bằng cách sửa block JSON trên đường đọc — vì đường đọc của editor cũng là đường ghi
+   (`BlockEditor.tsx:75` + `:123`), nên một transform sẽ bị autosave đóng đinh vào R2 và xoá mất URL
+   gốc. Đây là bất biến chống-mất-dữ-liệu, không phải sở thích kiến trúc.
+3. **Hết 7 ngày là purge thật, không kiểm lại lượt dùng — nhưng phải báo lỗ.** Vì bất biến #1 đã làm
+   hậu quả hiện ra ngay và có thông báo ở ngày thứ 5, giáo viên đã có hai lần để nhận ra; tự khôi
+   phục ở ngày purge là cú thay đổi nội dung bất ngờ cho quyết định họ đã thấy hậu quả rồi. Bù lại,
+   purge mà còn ref thì **phải** thông báo kèm danh sách bài học bị hổng (§5.3). Hệ quả tốt: **không
+   cần** cờ `forcePurge`, không cần logic kiểm-lượt-dùng trong cron — admin vượt rào chỉ là bỏ qua
+   409 lúc bỏ vào thùng rác.
+4. **Không có đường hard-delete tức thì trong hệ thống.** Mọi lệnh xoá đều đi qua thùng rác; chỗ
    duy nhất gọi provider cleanup là `?permanent=1` và cron purge. Sai sót nào cũng cứu được trong 7 ngày.
-4. **Số 0 chỉ được nói ra khi chứng minh được.** Còn bất kỳ bài học nào chưa index
-   (`Lesson.bodyIndexedAt = null`) trong phạm vi owner ⇒ ảnh hiện `Không xác định`, **không bao giờ**
-   `Chưa dùng`.
+5. **Số 0 chỉ được nói ra khi chứng minh được — nhưng số dương thì luôn được nói.** Payload có **hai**
+   trường: `usedCount` (đếm được bao nhiêu) và `usageComplete` (đã soi hết mọi nơi chưa; `false` khi
+   còn bài học `bodyIndexedAt = null` trong phạm vi owner). Nhãn: `complete && 0` ⇒ _Chưa dùng_;
+   `!complete && n>0` ⇒ **"ít nhất n nơi"**; `!complete && 0` ⇒ _Không xác định_. Chốt 409 chỉ cần
+   `usedCount > 0`, không quan tâm `usageComplete`.
 
 ## 4. Data model
 
@@ -80,7 +89,7 @@ model MediaAsset {
 
 model Lesson {
   // ... giữ nguyên
-  bodyIndexedAt DateTime?  // cầu chì của bất biến #4; backfill dùng chính cột này để resume
+  bodyIndexedAt DateTime?  // cầu chì của bất biến #5; backfill dùng chính cột này để resume
 }
 
 // Pha C — lượt dùng ở những chỗ SQL không đọc được: thân bài học (block JSON trên R2)
@@ -115,7 +124,7 @@ nên không cần backfill dữ liệu cho migration.
 
 ## 5. Phase A — thùng rác
 
-### API
+### 5.1 API
 
 | Endpoint                                    | Hành vi                                                                                                                                            |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -129,14 +138,14 @@ nên không cần backfill dữ liệu cho migration.
 RBAC không đổi (đã xác minh): student ⇒ 403 (`route.ts:143`); giáo viên khác **kể cả co-teacher
 ACCEPTED** ⇒ 404 vì scope cứng theo `ownerId` (`:147`); owner ⇒ OK; admin bypass (D-196).
 
-### Dung lượng
+### 5.2 Dung lượng
 
 - `usedBytesForOwner` giữ nguyên — nó không lọc `deletedAt` nên trashed đã được tính, đúng quyết định.
 - Thêm `trashedBytesForOwner(ownerId)` để UI hiện tách.
 - **Sửa lỗi #3:** `assets/route.ts:133-136` đổi sang `usedBytesForOwner`, trả thêm `trashedBytes`.
 - Thanh dung lượng: `Đã dùng 41 MB / 59 GB · 3 MB trong thùng rác` + link sang tab thùng rác.
 
-### Cron + thông báo
+### 5.3 Cron + thông báo
 
 - `/api/cron/media-purge`, auth `Bearer CRON_SECRET` theo đúng mẫu
   `cron/notifications-cleanup/route.ts:16-20` (thiếu secret ⇒ 401, không bao giờ để cron destructive mở),
@@ -146,25 +155,51 @@ ACCEPTED** ⇒ 404 vì scope cứng theo `ownerId` (`:147`); owner ⇒ OK; admin
      **gộp theo owner** (không phải mỗi file một cái) qua `createTransactionalNotification`, rồi
      stamp `purgeWarnedAt`. Text tiếng Việt cứng theo tiền lệ `classes/[id]/invites/route.ts:91-96`;
      `icon: null` vì bell luôn vẽ `BellIcon` (`HeaderNotificationBell.tsx:184`) và không map icon per-row.
-  2. **Purge:** row có `deletedAt <= now - 7 ngày` ⇒ provider cleanup + xoá row. **Không** kiểm lại
-     lượt dùng (bất biến #2): nội dung đã ẩn từ ngày 0 và đã có thông báo ở ngày 5.
+  2. **Purge:** row có `deletedAt <= now - 7 ngày`, `purgeWarnedAt != null` **và** cảnh báo đã gửi
+     **≥ 24h** ⇒ provider cleanup + xoá row. **Không** kiểm lại lượt dùng (bất biến #3). Hai chốt
+     vận hành, cả hai đều bắt buộc:
+     - **Điều kiện "đã cảnh báo ≥24h"**: nếu cron chết vài ngày, một đợt chạy sẽ vừa cảnh báo vừa
+       purge **trong cùng một lần** ⇒ cảnh báo thành vô nghĩa. Chốt này biến nó thành không thể.
+     - **Giới hạn lô ~50 row/lần chạy.** Vercel cắt function ở **300s**
+       (`vercel.com/docs/functions/limitations`); N lệnh gọi provider tuần tự sẽ đứt giữa đường. Xử
+       lý idempotent nên lần chạy sau tiếp tục chỗ dở.
+  3. **Báo lỗ:** row vừa purge mà **vẫn còn ref** ⇒ notification cho owner **kèm danh sách bài học
+     giờ bị hổng** (dùng `MediaBodyRef` ở pha C, `findUsage` trước đó). Thiếu bước này thì epic tái
+     tạo đúng lỗi #1, chỉ chậm hơn 7 ngày: URL chết nằm lại trong body, row đã biến mất, và không
+     còn gì trong hệ thống biết vì sao.
 
 Chặn khi đang dùng áp ngay từ pha A: 409 `IN_USE` sẵn có (`route.ts:160`) giờ chặn **bước bỏ vào
 thùng rác**, không phải bước xoá vĩnh viễn. Admin `?force=1` bỏ qua đúng cái 409 đó (audit như D-198).
 
 ### 5.4 Ẩn khỏi bề mặt học tập (bất biến #1)
 
-Bốn điểm chặn. Mỗi điểm là **một** nơi, không được nhân bản theo vai (D-213):
+**Chỉ ảnh trong thân bài học.** Ba lý do, theo thứ tự quan trọng:
 
-| Bề mặt                        | Điểm chặn                                                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Video bài học                 | `lessons/[id]/video-play/route.ts:60` — asset `deletedAt != null` ⇒ trả lỗi "nội dung không còn"                                                                                                  |
-| Âm thanh bài học              | `get-course-player.ts:242,293` đã gom mọi `audioUrl` và tra `MediaAsset` sẵn (qua `audio-transcript-server.ts:22`) ⇒ mở rộng cùng query đó để `audioUrl = null` khi trashed. Không thêm query nào |
-| Ảnh trong thân bài            | Một helper dùng chung bọc `readLessonContent`, gọi từ **cả** `content/route.ts:36` và `learn/page.tsx:109`: rút URL ảnh trong doc ⇒ 1 query `MediaAsset` ⇒ thay node bằng placeholder             |
-| Ảnh bìa / nền / media câu hỏi | Cùng cách: chỗ server đọc `coverImage`/`bgImage`/`mediaUrl` để dựng payload cho học viên (điểm chặn chính xác chốt khi lên plan, không đoán trước)                                                |
+1. **Chặn rẻ hơn ẩn ở mọi chỗ khác.** Video/âm thanh đang dùng **đã** bị 409 chặn từ trước epic này
+   (`route.ts:160`) ⇒ một video nằm trong thùng rác, theo định nghĩa, **không đang được dùng** ⇒ ẩn
+   nó không ai quan sát được. Ảnh bìa/nền cũng vậy sau pha B. Ẩn ở đó là code chết.
+2. **Ẩn ảnh bìa là 28 nơi, không phải một.** `grep coverImage` ⇒ **28 file** không phải test
+   (catalog, `/my-learning`, `/teach`, overview, series, instructor, certificates, landing…). Không
+   có điểm chặn chung nào; đi đường 409 thì không phải đụng chỗ nào.
+3. Thân bài học là chỗ **duy nhất** phát hiện lượt dùng còn mù trước pha C — tức chỗ duy nhất một
+   file đang-dùng thật sự vào được thùng rác.
 
-Placeholder là **một** thành phần trung tính, **giống nhau cho mọi vai** — không làm bản riêng cho
-giáo viên. Hai đường render theo vai là đúng lỗi D-213 đã trả giá.
+**Cách làm — TUYỆT ĐỐI KHÔNG transform doc.** `GET /api/lessons/[id]/content` **chính là bộ nạp của
+editor** (`BlockEditor.tsx:75` fetch, `:123` PUT ngược lại). Nếu đường đọc thay node ảnh bằng
+placeholder thì: giáo viên mở bài học ⇒ editor nạp doc đã bị thay ⇒ autosave (tối thiểu **3 giây**)
+PUT lên R2 ⇒ **URL ảnh gốc mất khỏi body vĩnh viễn**, khôi phục file từ thùng rác không cứu được nữa.
+Cơ chế bảo vệ nội dung tự tay phá nội dung.
+
+Thay vào đó, trả **sidecar** cạnh doc: `trashedMedia: string[]` (URL/`usageKey` của những asset đang
+ở thùng rác mà doc này tham chiếu — rút URL trong doc rồi 1 query `MediaAsset`, chỉ chạy khi doc có
+ảnh). **Renderer** quyết định vẽ gì:
+
+- Học viên (`renderDoc` / `ImageNode`): placeholder trung tính.
+- Editor: badge _"ảnh này đang ở thùng rác"_ ngay trên node, doc **không** bị sửa.
+
+Không đường nào mutate doc ⇒ không có cửa mất dữ liệu, và vẫn chỉ **một** renderer nên D-213 không
+liên quan. (Lập luận "một helper dùng chung cho cả hai đường đọc" ở bản trước là **sai**: đường
+editor đọc nguồn sự thật _để ghi lại_, đường học viên chỉ đọc _để xem_.)
 
 ### 5.5 Trần 4.5 MB của Vercel (sửa luôn trong pha A)
 
@@ -184,7 +219,14 @@ tầng (`specs/2026-08-03-form-error-handling-design.md`): lỗi thuộc ô ch�
 Hướng tương lai (không làm bây giờ): browser upload thẳng lên Cloudinary bằng signature — bỏ hẳn trần
 4.5 MB, nhưng phải chẻ quota check thành hai bước (trước khi cấp signature + khi register).
 
-### UI
+### 5.6 UI
+
+Thông báo ngay lúc bấm, khi `usageComplete === false`: _"Đã chuyển vào thùng rác. Nếu ảnh đang được
+dùng trong bài học, chỗ đó sẽ hiện ô trống — bạn có 7 ngày để khôi phục."_ Không có câu này thì phản
+hồi tức thì mà bất biến #1 hứa chỉ xảy ra khi giáo viên tình cờ mở đúng bài học đó.
+
+Nhãn dung lượng nói rõ **"trong thùng rác" chỉ tính media** — `LessonAttachment` không có thùng rác,
+nên xoá tệp đính kèm sẽ không làm số đó nhúc nhích.
 
 `MediaManager` thêm tab **Thùng rác** (dùng `ModernTabs` sẵn có), mỗi dòng có _Khôi phục_ +
 _Xoá vĩnh viễn_, cột **CÒN LẠI** hiện số ngày tới hạn purge. Nút xoá ở tab chính đổi nhãn thành
@@ -220,8 +262,16 @@ làm ảnh trả số thật, ba chỗ này lặng lẽ đổi hành vi (xoá h�
 `countUsage` trả số cho IMAGE ⇒ 409 `IN_USE` tự áp qua `route.ts:160`, không cần nhánh mới. Chặn ở
 **bước bỏ vào thùng rác** — đó là lúc nội dung bắt đầu ẩn, nên đó là lúc phải chặn.
 
+Pha này là thứ **thay cho việc ẩn** ở ảnh bìa / nền / media câu hỏi: một ảnh đang làm cover thì
+không vào được thùng rác, nên không cần đụng 28 chỗ đọc `coverImage` (§5.4). Trước pha B, ảnh bìa
+vẫn có thể bị bỏ vào thùng rác và **vẫn hiển thị** (bits còn) — đó là khoảng hở đã biết của pha A,
+đóng lại ở đây.
+
+`countUsage` trả kèm `usageComplete` theo bất biến #5; `MediaManager` đổi nhãn chip thành
+**"ít nhất n nơi"** khi `!usageComplete`.
+
 Admin `?force=1` vượt đúng cái 409 đó, kèm `logAdminAction` như D-198. Không cần cờ nào trên row:
-vì purge không kiểm lượt dùng (bất biến #2), hành vi force chỉ khác ở bước chặn.
+vì purge không kiểm lượt dùng (bất biến #3), hành vi force chỉ khác ở bước chặn.
 
 Ảnh bị chặn thì giáo viên gỡ khỏi bài học trước rồi xoá — và vì `findUsage` liệt kê đúng những bài
 học đó, đường đi rõ ràng chứ không phải đoán.
@@ -251,7 +301,10 @@ trong JSONB; gom vào pha C cùng cơ chế index thay vì viết một câu `js
   Thiếu bước này chính là bẫy "index rỗng ⇒ báo Chưa dùng".
 - **Backfill.** `scripts/backfill-media-body-refs.ts`: 1 R2 GET/bài học, idempotent, `--dry-run`,
   resume bằng `Lesson.bodyIndexedAt`. Body không đọc được / không phải JSON ⇒ coi là không có ref
-  **nhưng KHÔNG stamp `bodyIndexedAt`** (bất biến #4: chưa chứng minh được thì đừng nói 0).
+  **nhưng KHÔNG stamp `bodyIndexedAt`** (bất biến #5: chưa chứng minh được thì đừng nói 0).
+- **`unusedOnly` cho ảnh chỉ bật khi cầu chì đã clear.** Còn bài học `bodyIndexedAt = null` ⇒ filter
+  "chưa dùng" cho ảnh trả **0 dòng kèm ghi chú** thay vì một danh sách sai; bản thân cái filter là
+  lời nói dối mà bất biến #5 tồn tại để chặn.
 - **`unusedOnly` cho ảnh.** `bodyRefs: { none: {} }` (0 tham số, index được) **và** URL không nằm
   trong tập lấy từ các cột ở pha B. Tập sau vẫn là `notIn` — nhỏ hơn nhiều so với việc nhồi cả body
   vào (chỉ ảnh làm cover/bg/media câu hỏi), nhưng là **điểm cần đo lại nếu dữ liệu phình** (§10).
@@ -290,15 +343,16 @@ data: { ownerId: toUserId } })` trong cùng transaction, và cộng byte đính 
 
 ## 10. Risks & measurements
 
-| Rủi ro                                                                                                      | Xử lý                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backfill không hoàn chỉnh ⇒ `Chưa dùng` sai                                                                 | Cầu chì `bodyIndexedAt` (bất biến #4). Không có cầu chì thì **không được** bật pha C                                                                                                                                                        |
-| `notIn` phình tham số ở `unusedOnly` (ảnh dùng làm cover/bg/media câu hỏi)                                  | Chấp nhận ở pha C như đường audio hiện tại; **đo lại** khi số ảnh loại này vượt ~2000, khi đó chuyển sang `NOT EXISTS` raw                                                                                                                  |
-| Chi phí backfill = 1 R2 GET/bài học                                                                         | Chạy `--dry-run` + `prisma.lesson.count()` trước để biết quy mô; script resumable nên chạy nhiều lần được                                                                                                                                   |
-| Trashed bytes làm preflight chuyển chủ chặt hơn                                                             | Đúng theo quyết định "vẫn tính quota"; §8.1 xử lý phần rác **không** đang dùng                                                                                                                                                              |
-| Ref chéo chủ sở hữu sau restore                                                                             | §6 giới hạn phần **liệt kê**, vẫn đếm đủ                                                                                                                                                                                                    |
-| **Học sinh thấy nội dung hỏng ngay** khi giáo viên bỏ file vào thùng rác (hệ quả trực tiếp của bất biến #1) | Ba lớp giảm thiểu: 409 chặn khi phát hiện được đang dùng (pha A cho video/âm thanh, pha B+C cho ảnh) · placeholder là chữ trung tính, không phải icon ảnh hỏng · thông báo ngày 5. Cửa sổ còn lại chỉ là ảnh trong thân bài **trước** pha C |
-| Ẩn ảnh cần 1 query mỗi lần đọc thân bài (§5.4)                                                              | Chỉ chạy khi doc có ảnh; sau pha C thay bằng `MediaBodyRef` (đã có index) nên hết cả query rút URL                                                                                                                                          |
+| Rủi ro                                                                                                      | Xử lý                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Backfill không hoàn chỉnh ⇒ `Chưa dùng` sai                                                                 | Cầu chì `bodyIndexedAt` (bất biến #5). Không có cầu chì thì **không được** bật pha C                                                                                                                                                                               |
+| `notIn` phình tham số ở `unusedOnly` (ảnh dùng làm cover/bg/media câu hỏi)                                  | Chấp nhận ở pha C như đường audio hiện tại; **đo lại** khi số ảnh loại này vượt ~2000, khi đó chuyển sang `NOT EXISTS` raw                                                                                                                                         |
+| Chi phí backfill = 1 R2 GET/bài học                                                                         | Chạy `--dry-run` + `prisma.lesson.count()` trước để biết quy mô; script resumable nên chạy nhiều lần được                                                                                                                                                          |
+| Trashed bytes làm preflight chuyển chủ chặt hơn                                                             | Đúng theo quyết định "vẫn tính quota"; §8.1 xử lý phần rác **không** đang dùng                                                                                                                                                                                     |
+| Ref chéo chủ sở hữu sau restore                                                                             | §6 giới hạn phần **liệt kê**, vẫn đếm đủ                                                                                                                                                                                                                           |
+| Purge để lại URL chết trong body, row đã biến mất ⇒ không còn dấu vết                                       | Bước 3 của cron (§5.3) thông báo kèm danh sách bài học bị hổng. Đây là cái giá đã biết của bất biến #3, không phải chuyện bỏ qua                                                                                                                                   |
+| **Học sinh thấy nội dung hỏng ngay** khi giáo viên bỏ file vào thùng rác (hệ quả trực tiếp của bất biến #1) | Ba lớp giảm thiểu: 409 chặn khi phát hiện được đang dùng (video/âm thanh đã chặn từ trước epic; ảnh từ pha B) · placeholder là chữ trung tính, không phải icon ảnh vỡ · câu thông báo ngay lúc bấm (§5.6). Cửa sổ thật chỉ còn **ảnh trong thân bài, trước pha C** |
+| Sidecar `trashedMedia` cần 1 query mỗi lần đọc thân bài (§5.4)                                              | Chỉ chạy khi doc có ảnh; sau pha C đọc thẳng `MediaBodyRef` (đã có index) nên hết cả bước rút URL từ doc                                                                                                                                                           |
 
 ## 11. Testing
 
@@ -306,17 +360,24 @@ Ngưỡng: ~70% coverage trên code mới (D-234). Ma trận vai rẻ vì scope 
 student ⇒ 403, **co-teacher ACCEPTED ⇒ 404**, owner ⇒ OK, admin ⇒ bypass + force. Ngoài ma trận vai,
 phải có test chốt từng bất biến:
 
-- trashed ⇒ video **không** phát được, `audioUrl` về null, ảnh trong thân bài thành placeholder,
-  và **khôi phục thì trở lại đúng như trước** — bất biến #1, test cả hai chiều
-- placeholder **giống nhau** cho học sinh và cho giáo viên (chống tái diễn D-213)
+- trashed ⇒ ảnh trong thân bài thành placeholder, **khôi phục thì trở lại đúng như trước** — bất
+  biến #1, test cả hai chiều
+- **hồi quy chống mất dữ liệu (bất biến #2):** nạp doc có ảnh đang ở thùng rác ⇒ PUT lại y nguyên
+  (mô phỏng autosave) ⇒ body trên R2 **vẫn còn URL gốc**, không có node placeholder nào bị đóng đinh
+- sidecar `trashedMedia` có mặt cho **cả** editor và học viên; doc trả về **không đổi một byte**
 - trashed **vẫn tính** vào `usedBytesForOwner`
-- purge sau 7 ngày **xoá thật kể cả khi còn đang dùng**, không tự khôi phục — bất biến #2
-- `?permanent=1` trên row **chưa** ở thùng rác ⇒ 409 — bất biến #3
+- purge sau 7 ngày **xoá thật kể cả khi còn đang dùng**, không tự khôi phục — bất biến #3
+- purge **không** chạy khi `purgeWarnedAt = null` hoặc cảnh báo mới gửi < 24h (chống cron-chết-rồi-chạy-bù)
+- purge dừng ở **50 row/lần** và lần chạy sau tiếp tục đúng chỗ dở
+- purge một row còn ref ⇒ có notification kèm danh sách bài học bị hổng
+- `?permanent=1` trên row **chưa** ở thùng rác ⇒ 409 — bất biến #4
 - upload ảnh 4.1 MB ⇒ chặn ở client kèm helper text dưới ô, không phải toast (§5.5)
 - cảnh báo purge gửi **đúng một lần** (`purgeWarnedAt`)
 - `syncBodyMediaRefs` **no-op** khi tập khoá không đổi (mô phỏng autosave 2 lần)
 - late binding: nhúng ảnh ⇒ đăng ký asset sau ⇒ count vẫn đúng
-- `bodyIndexedAt = null` ⇒ ép `Không xác định` dù index rỗng — bất biến #4
+- `bodyIndexedAt = null` + 0 ref ⇒ `Không xác định`; `bodyIndexedAt = null` + 2 ref SQL ⇒
+  **"ít nhất 2 nơi"** (không được rơi về `Không xác định` và mất con số) — bất biến #5
+- `unusedOnly` cho ảnh khi cầu chì chưa clear ⇒ 0 dòng kèm ghi chú, không phải danh sách sai
 - `mediaUsageKey` chuẩn hoá URL có transformation về cùng khoá
 - xoá bài học ⇒ ref cascade (không còn rác trong `media_body_refs`)
 - owner transfer: rác không chuyển; asset trashed-nhưng-đang-dùng được khôi phục rồi chuyển; đính kèm đổi `ownerId`
@@ -326,10 +387,10 @@ phải có test chốt từng bất biến:
 Ba pha merge độc lập, theo thứ tự. Owner đã chọn gộp một spec; spec vẫn chia pha để mỗi pha ra
 production riêng.
 
-| Pha | Nội dung                                                                                                                                            | Ước lượng (đã gồm test + i18n + Decision Log) |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| A   | Thùng rác + **ẩn khỏi bề mặt học tập** (§5.4), cron purge + cảnh báo, sửa thanh dung lượng, 3 lỗi owner-transfer, **trần 4 MB + nén client** (§5.5) | ~3–3.5 ngày                                   |
-| B   | Đếm ảnh từ cột SQL, `findUsage` + bịt rò rỉ, chặn xoá, sửa 3 chỗ `usedCount ?? 0`                                                                   | ~1.5 ngày                                     |
-| C   | `MediaBodyRef` + `mediaUsageKey` + hook + late binding + backfill + `unusedOnly`                                                                    | ~2.5–3 ngày                                   |
+| Pha | Nội dung                                                                                                                                                            | Ước lượng (đã gồm test + i18n + Decision Log) |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| A   | Thùng rác + **sidecar ẩn ảnh trong thân bài** (§5.4), cron purge + cảnh báo + báo lỗ, sửa thanh dung lượng, 3 lỗi owner-transfer, **trần 4 MB + nén client** (§5.5) | ~2.5–3 ngày                                   |
+| B   | Đếm ảnh từ cột SQL, `usageComplete` + nhãn "ít nhất n nơi", `findUsage` + bịt rò rỉ, chặn xoá (thay cho ẩn ở cover/bg/quiz), sửa 3 chỗ `usedCount ?? 0`             | ~1.5–2 ngày                                   |
+| C   | `MediaBodyRef` + `mediaUsageKey` + hook + late binding + backfill + `unusedOnly`                                                                                    | ~2.5–3 ngày                                   |
 
 Pha A đứng một mình có nghĩa: nó chặn chảy máu (lỗi #1) kể cả khi B/C không bao giờ làm.
