@@ -1,8 +1,8 @@
 # Media trash + image usage — design
 
 **Date:** 2026-08-08
-**Status:** designed, chưa thi hành
-**Decision Log entry:** cấp khi merge pha A
+**Status:** pha A + B thi hành xong; pha C chưa làm
+**Decision Log entry:** D-351 (pha A), D-352 (pha B)
 **Extends** `docs/superpowers/specs/2026-07-17-multimedia-library-design.md` (D-196/D-198). Không
 đảo quyết định nào của spec đó, **trừ một điểm**: §6 của nó chốt "IMAGE không tính lượt dùng" —
 pha B + C ở đây bỏ giới hạn ấy, bằng đúng cơ chế §"Consequences for later" đã dự trù (index cho
