@@ -33,14 +33,21 @@ beforeEach(() => vi.clearAllMocks());
 describe("CourseActionMenu", () => {
   it("bảng đóng lúc đầu — không mục nào lộ ra", () => {
     render();
-    expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument();
+    // Kèm mốc KHÔNG-trôi-theo-lời-văn: chỉ assert vắng mặt một nhãn thì khi nhãn
+    // bị sửa câu chữ, test vẫn xanh mà chẳng kiểm gì (đúng cái bẫy làm 10 test
+    // đỏ ở commit "chore: localization").
+    expect(screen.getByRole("button", { name: /Quản lí khoá/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByText("Chứng chỉ")).not.toBeInTheDocument();
   });
 
   it("bấm nút thì mở bảng và hiện đủ 4 mục cho chủ khoá", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
     expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
-    expect(screen.getByText("Chứng chỉ hoàn thành")).toBeInTheDocument();
+    expect(screen.getByText("Chứng chỉ")).toBeInTheDocument();
     expect(screen.getByText("Giám sát bài kiểm tra")).toBeInTheDocument();
     expect(screen.getByText("Sao lưu & Khôi phục")).toBeInTheDocument();
   });
@@ -55,7 +62,7 @@ describe("CourseActionMenu", () => {
   it("chứng chỉ tắt thì nói 'Đang tắt', không nói số đã cấp", async () => {
     render({ summary: { ...SUMMARY, certEnabled: false } });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    await screen.findByText("Chứng chỉ hoàn thành");
+    await screen.findByText("Chứng chỉ");
     expect(screen.queryByText(/chứng chỉ đã cấp/)).not.toBeInTheDocument();
   });
 
@@ -63,7 +70,7 @@ describe("CourseActionMenu", () => {
     render({ isOwner: false });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
     expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
-    expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument();
+    expect(screen.queryByText("Chứng chỉ")).not.toBeInTheDocument();
     expect(screen.queryByText("Giám sát bài kiểm tra")).not.toBeInTheDocument();
     expect(screen.queryByText("Sao lưu & Khôi phục")).not.toBeInTheDocument();
   });
@@ -71,13 +78,13 @@ describe("CourseActionMenu", () => {
   it("CO-TEACHER: nói rõ vì sao thiếu mục, không im lặng", async () => {
     render({ isOwner: false });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    expect(await screen.findByText(/chỉ chủ khoá mở được/)).toBeInTheDocument();
+    expect(await screen.findByText(/chỉ chủ khoá học mới mở được/)).toBeInTheDocument();
   });
 
   it("summary chưa về thì ô vẫn bấm được, chỉ không có dòng trạng thái", async () => {
     const h = render({ summary: null });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    await userEvent.click(await screen.findByText("Chứng chỉ hoàn thành"));
+    await userEvent.click(await screen.findByText("Chứng chỉ"));
     expect(h.onOpenCert).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/trợ giảng ·/)).not.toBeInTheDocument();
   });
@@ -96,9 +103,9 @@ describe("CourseActionMenu", () => {
   it("Escape đóng bảng", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    await screen.findByText("Chứng chỉ hoàn thành");
+    await screen.findByText("Chứng chỉ");
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Chứng chỉ")).not.toBeInTheDocument());
   });
 
   it("nút khai báo trạng thái mở/đóng cho trình đọc màn hình", async () => {

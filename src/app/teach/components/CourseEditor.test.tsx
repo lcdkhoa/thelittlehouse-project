@@ -79,7 +79,7 @@ function renderEditor(
         readiness={readiness}
         categories={[]}
         initialShareToken={initialShareToken}
-      />
+      />,
     ),
     { locale: "en" },
   );
@@ -111,7 +111,7 @@ describe("CourseEditor action bar (Batch B)", () => {
   it("renders the structural + external action entry points", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
@@ -401,7 +401,7 @@ describe("course management menu (D-330)", () => {
   it("keeps the 4 everyday entry points outside the menu", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Files/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
   });
