@@ -106,9 +106,11 @@ export async function GET(req: NextRequest) {
             : { kind: "AUDIO" },
         );
       }
-      // IMAGE cố ý không có nhánh: lượt dùng của ảnh nằm trong block JSON mà SQL
-      // không đọc được. `?kind=IMAGE&unusedOnly=1` ⇒ không nhánh nào ⇒ 0 dòng,
-      // nói bằng `{ in: [] }` cho thẳng thắn thay vì `OR: []`.
+      // IMAGE cố ý không có nhánh, KỂ CẢ SAU PHA B: pha B đếm được ảnh từ 8 cột
+      // SQL, nhưng thân bài học (block JSON trên R2) thì chưa — nên "chưa dùng"
+      // cho ảnh vẫn là lời nói dối cho tới khi pha C có index + cầu chì
+      // `Lesson.bodyIndexedAt`. `?kind=IMAGE&unusedOnly=1` ⇒ không nhánh nào ⇒ 0
+      // dòng, nói bằng `{ in: [] }` cho thẳng thắn thay vì `OR: []`.
       where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
     }
 
@@ -159,21 +161,30 @@ export async function GET(req: NextRequest) {
       rows.map((r) => ({ id: r.id, kind: r.kind, bunnyVideoId: r.bunnyVideoId, url: r.url })),
     );
 
-    const assets = rows.map((r) => ({
-      ...r,
-      // A Bunny video stores no url (derived from the id at request time, spec §4).
-      // Surface the playable HLS url so the reuse picker + preview have a source.
-      url: r.kind === "VIDEO" && r.bunnyVideoId ? bunnyHlsUrl(r.bunnyVideoId) : r.url,
-      updatedAt: r.updatedAt.toISOString(),
-      createdAt: r.createdAt.toISOString(),
-      thumbnailUrl:
-        r.kind === "VIDEO" && r.bunnyVideoId ? bunnySignedThumbUrl(r.bunnyVideoId) : null,
-      // null = unknown (image); a number = the live count.
-      usedCount: r.kind === "IMAGE" ? null : (usage.get(r.id) ?? 0),
-      // Số ngày còn lại trước khi purge — tính ở SERVER để client không nhân đôi
-      // hằng số 7 ngày (`media-trash.ts` là server-only).
-      daysLeft: r.deletedAt ? daysLeftBeforePurge(r.deletedAt) : null,
-    }));
+    const assets = rows.map((r) => {
+      /* v8 ignore next -- `countUsage` đặt entry cho MỌI asset truyền vào; nhánh
+         dự phòng chỉ để khỏi phải dùng non-null assertion. */
+      const u = usage.get(r.id) ?? { count: 0, complete: r.kind !== "IMAGE" };
+      return {
+        ...r,
+        // A Bunny video stores no url (derived from the id at request time, spec §4).
+        // Surface the playable HLS url so the reuse picker + preview have a source.
+        url: r.kind === "VIDEO" && r.bunnyVideoId ? bunnyHlsUrl(r.bunnyVideoId) : r.url,
+        updatedAt: r.updatedAt.toISOString(),
+        createdAt: r.createdAt.toISOString(),
+        thumbnailUrl:
+          r.kind === "VIDEO" && r.bunnyVideoId ? bunnySignedThumbUrl(r.bunnyVideoId) : null,
+        // Hai trường ĐI CÙNG NHAU (bất biến #5): đếm được bao nhiêu, và đã soi hết
+        // mọi nơi chưa. Ảnh ở pha B luôn `usageComplete: false` — thân bài học là
+        // block JSON trên R2 mà SQL không đọc được. Client quyết định nhãn từ CẶP
+        // này, nên đừng bao giờ gửi một trong hai mà thiếu cái kia.
+        usedCount: u.count,
+        usageComplete: u.complete,
+        // Số ngày còn lại trước khi purge — tính ở SERVER để client không nhân đôi
+        // hằng số 7 ngày (`media-trash.ts` là server-only).
+        daysLeft: r.deletedAt ? daysLeftBeforePurge(r.deletedAt) : null,
+      };
+    });
 
     return jsonOk({
       assets,

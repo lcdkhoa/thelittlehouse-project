@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth: vi.fn() };
 });
 vi.mock("@/lib/media-usage", () => ({
-  countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])),
+  countUsage: vi.fn().mockResolvedValue(new Map([["m1", { count: 3, complete: true }]])),
   usedMediaKeys: vi.fn().mockResolvedValue({ videoIds: [], audioUrls: [] }),
 }));
 vi.mock("@/lib/media-storage", () => ({ usedBytesForOwner: vi.fn() }));
@@ -35,7 +35,7 @@ import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { usedBytesForOwner } from "@/lib/media-storage";
 import { trashedBytesForOwner } from "@/lib/media-trash";
-import { usedMediaKeys } from "@/lib/media-usage";
+import { countUsage, usedMediaKeys } from "@/lib/media-usage";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedUsedKeys = vi.mocked(usedMediaKeys);
@@ -267,7 +267,47 @@ describe("GET /api/media/assets", () => {
 
     expect(a1).toMatchObject({ url: "hls:g1", thumbnailUrl: "thumb:g1", usedCount: 3 });
     expect(a2).toMatchObject({ url: "raw-video-url", thumbnailUrl: null, usedCount: 0 });
-    expect(a3).toMatchObject({ url: "img-url", thumbnailUrl: null, usedCount: null });
+    expect(a3).toMatchObject({ url: "img-url", thumbnailUrl: null, usedCount: 0 });
+  });
+
+  it("trả số thật cho ảnh kèm cờ usageComplete=false (thân bài chưa index)", async () => {
+    const base = {
+      name: "n",
+      provider: "CLOUDINARY",
+      status: "READY",
+      description: null,
+      sizeBytes: 1,
+      durationSec: null,
+      width: null,
+      height: null,
+      ownerId: "u1",
+      courseId: null,
+      updatedAt: new Date("2026-07-16"),
+      createdAt: new Date("2026-07-16"),
+    };
+    prismaMock.mediaAsset.findMany.mockResolvedValue([
+      { ...base, id: "m1", kind: "VIDEO", bunnyVideoId: "g1", url: null },
+      { ...base, id: "a3", kind: "IMAGE", bunnyVideoId: null, url: "img-url" },
+    ]);
+    vi.mocked(countUsage).mockResolvedValue(
+      new Map([
+        ["m1", { count: 3, complete: true }],
+        ["a3", { count: 2, complete: false }],
+      ]),
+    );
+
+    const res = await GET(makeReq());
+    const { assets } = (await res.json()).data;
+
+    // Trước pha B chỗ này là `usedCount: null` ⇒ UI luôn nói "Không xác định".
+    expect(assets.find((a: { id: string }) => a.id === "a3")).toMatchObject({
+      usedCount: 2,
+      usageComplete: false,
+    });
+    expect(assets.find((a: { id: string }) => a.id === "m1")).toMatchObject({
+      usedCount: 3,
+      usageComplete: true,
+    });
   });
 
   describe("unusedOnly", () => {
