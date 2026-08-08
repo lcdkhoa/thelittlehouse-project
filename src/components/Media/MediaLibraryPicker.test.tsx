@@ -266,8 +266,9 @@ describe("MediaLibraryPicker — ModernFilter", () => {
     await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
     // Popup đã mở — hai nhóm kia vẫn còn.
     expect(screen.getByText("Ngày tải lên")).toBeInTheDocument();
-    // Nhưng nhóm "chưa dùng" thì không: `usedCount` của IMAGE là `null`, còn
-    // route lọc `usedCount === 0`, nên bật nó lên là danh sách rỗng 100% số lần.
+    // Nhưng nhóm "chưa dùng" thì không: sau pha B ảnh CÓ số thật, nhưng bộ lọc
+    // `unusedOnly` cho ảnh vẫn trả 0 dòng cho tới khi pha C index thân bài học —
+    // nên bật nó lên là danh sách rỗng 100% số lần.
     expect(screen.queryByRole("button", { name: /chưa dùng/i })).toBeNull();
     expect(screen.queryByText("Sử dụng")).toBeNull();
   });

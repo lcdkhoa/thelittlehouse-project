@@ -64,12 +64,13 @@ export default function MediaLibraryPicker({
       searchable: true,
       options: courseFacet.map((c) => ({ value: c.id, label: c.title })),
     },
-    // "Chưa dùng" CỐ Ý vắng mặt ở picker ảnh: API chỉ đếm lượt dùng cho
-    // VIDEO/AUDIO, còn dòng IMAGE mang `usedCount: null` (`assets/route.ts`),
-    // trong khi bộ lọc là `usedCount === 0`. Bật nhóm này trong danh sách toàn
-    // ảnh ⇒ luôn rỗng, và người dùng đọc được câu "không có tệp nào khớp" — một
-    // lời nói dối. Ở `MediaManager` thì khác: danh sách trộn ba loại nên loại
-    // ảnh ra khỏi kết quả là hành vi đã ghi nhận, không phải ngõ cụt.
+    // "Chưa dùng" CỐ Ý vắng mặt ở picker ảnh. Từ pha B (spec 2026-08-08 §6) ảnh ĐÃ
+    // có số lượt dùng thật từ 8 cột SQL, nhưng bộ lọc `unusedOnly` cho ảnh vẫn trả
+    // 0 dòng ở API: thân bài học là block JSON trên R2, chưa có index (pha C), nên
+    // "chưa dùng" cho ảnh vẫn là lời nói dối. Bật nhóm này trong danh sách toàn
+    // ảnh ⇒ luôn rỗng, và người dùng đọc được câu "không có tệp nào khớp" — cũng
+    // là một lời nói dối. Ở `MediaManager` thì khác: danh sách trộn ba loại nên
+    // loại ảnh ra khỏi kết quả là hành vi đã ghi nhận, không phải ngõ cụt.
     ...(kind === "IMAGE"
       ? []
       : ([

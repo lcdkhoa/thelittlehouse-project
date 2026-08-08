@@ -364,7 +364,11 @@ describe("GET /api/media/assets", () => {
       expect(unusedBranch()).toEqual([{ OR: [{ kind: "AUDIO" }] }]);
     });
 
-    it("ảnh: `unusedOnly` trả 0 dòng vì SQL không đọc được lượt dùng của ảnh", async () => {
+    it("ảnh: `unusedOnly` VẪN trả 0 dòng sau pha B (chưa có index thân bài học)", async () => {
+      // Pha B đã đếm được ảnh từ 8 cột SQL, nhưng thân bài học là block JSON trên
+      // R2 nên "chưa dùng" cho ảnh vẫn là lời nói dối. Bộ lọc này chỉ được bật ở
+      // pha C, khi có `MediaBodyRef` + cầu chì `Lesson.bodyIndexedAt`. Bật sớm =
+      // nói dối "chưa dùng" rồi purge mất ảnh của giáo viên.
       mockedUsedKeys.mockResolvedValue({ videoIds: [], audioUrls: [] });
 
       const res = await GET(makeReq("http://x/api/media/assets?unusedOnly=1&kind=IMAGE"));
