@@ -51,7 +51,7 @@ export default function ModernAlert({
           const channel = (theme.vars || theme).palette[severity].mainChannel;
           return {
             display: "flex",
-            alignItems: "flex-start",
+            alignItems: "center",
             gap: 1,
             px: 1.5,
             py: 1,
@@ -66,7 +66,7 @@ export default function ModernAlert({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Icon size={18} sx={{ color: `${severity}.main`, mt: "1px", flexShrink: 0 }} />
+      <Icon size={18} sx={{ color: `${severity}.main`, flexShrink: 0 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
       {onClose && (
         <IconButton

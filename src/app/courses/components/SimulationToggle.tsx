@@ -48,13 +48,17 @@ export default function SimulationToggle({
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
       <ModernToggle
         size="small"
-        label={t("courses.player.simulate.label")}
+        label={
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+            {t("courses.player.simulate.label")}
+            <ModernHelpTooltip
+              title={t("courses.player.simulate.tooltip")}
+              ariaLabel={t("courses.player.simulate.help")}
+            />
+          </Stack>
+        }
         checked={simulate}
         onChange={(_, next) => go(next)}
-      />
-      <ModernHelpTooltip
-        title={t("courses.player.simulate.tooltip")}
-        ariaLabel={t("courses.player.simulate.help")}
       />
       {simulate ? (
         <ModernButton

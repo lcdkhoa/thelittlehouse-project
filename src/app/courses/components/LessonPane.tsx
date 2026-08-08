@@ -404,7 +404,7 @@ export default function LessonPane({
             }}
           >
             {preview ? (
-              <ModernAlert severity="info" sx={{ mb: 3 }}>
+              <ModernAlert severity="info" sx={{ mb: 3, alignItems: "center" }}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                   <Box sx={{ flex: 1, minWidth: 200 }}>
                     {simulate
