@@ -58,14 +58,23 @@ export function planLessonRefs(input: {
 /* v8 ignore start -- đường CLI: chỉ chạy khi gọi script trực tiếp, không chạy
    trong test (phần thuần đã tách ra `planLessonRefs` ở trên). */
 
-/** Client tối thiểu mà `writeRefs` cần — script dựng client riêng, không dùng singleton. */
+/**
+ * Client tối thiểu mà `writeRefs` cần — script dựng client riêng, không dùng
+ * singleton `@/lib/prisma`.
+ *
+ * Viết bằng cú pháp PHƯƠNG THỨC (`deleteMany(a: unknown)`), KHÔNG phải thuộc tính
+ * kiểu hàm (`deleteMany: (a: unknown) => …`): với `strictFunctionTypes`, thuộc
+ * tính kiểu hàm kiểm tra tham số theo kiểu nghịch biến, nên `PrismaClient` thật
+ * (tham số hẹp, có kiểu) sẽ KHÔNG gán được vào `unknown`. Cú pháp phương thức
+ * kiểm tra hai chiều, đúng thứ cần ở đây.
+ */
 interface RefWriter {
   mediaBodyRef: {
-    deleteMany: (a: unknown) => Promise<unknown>;
-    createMany: (a: unknown) => Promise<unknown>;
+    deleteMany(a: unknown): Promise<unknown>;
+    createMany(a: unknown): Promise<unknown>;
   };
   mediaAsset: {
-    findMany: (a: unknown) => Promise<{ id: string; usageKey: string | null }[]>;
+    findMany(a: unknown): Promise<{ id: string; usageKey: string | null }[]>;
   };
 }
 
