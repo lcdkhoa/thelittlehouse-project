@@ -837,6 +837,12 @@ model Lesson {
   messages            DiscussionMessage[]
   notes               LessonNote[]
   attachments         LessonAttachment[]
+  bodyRefs            MediaBodyRef[]
+  // Cầu chì của bất biến #5 (spec §3): null = CHƯA chứng minh được thân bài này
+  // có bao nhiêu tham chiếu ⇒ không được phép nói "Chưa dùng". Bài học tạo mới
+  // được đóng dấu NGAY: thân rỗng thì chắc chắn 0 ref. Thiếu điều đó, mỗi lần một
+  // giáo viên tạo bài học là cầu chì mở lại và cả thư viện về "Không xác định".
+  bodyIndexedAt       DateTime?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
@@ -976,13 +982,54 @@ model MediaAsset {
   // Đã gửi thông báo "còn 2 ngày" chưa. Thiếu cột này thì cron gửi lại mỗi ngày.
   purgeWarnedAt DateTime?
 
+  // ── Index tham chiếu (spec 2026-08-08 §7, pha C) ──
+  // Khoá chuẩn hoá (`mediaUsageKey`) để join với MediaBodyRef. Null cho VIDEO
+  // (Bunny không lưu url) và cho row cũ chưa qua backfill.
+  usageKey String?
+  bodyRefs MediaBodyRef[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([ownerId, kind])
   @@index([courseId])
   @@index([ownerId, deletedAt])
+  @@index([usageKey])
   @@map("media_assets")
+  @@schema("littlehouse")
+}
+
+// Lượt dùng ở những chỗ SQL không đọc được (spec 2026-08-08 §7, pha C): thân bài
+// học (block JSON trên R2) và media nằm trong JSONB `Question.data` /
+// `BankQuestion.data`.
+//
+// `source` KHÔNG có trong spec nhưng bắt buộc: một bài học có HAI nguồn ref cùng
+// neo vào `lessonId` (thân bài + quiz của nó). Thiếu cột này, lưu quiz sẽ
+// `deleteMany({ lessonId })` và xoá sạch ref của thân bài, và ngược lại.
+//
+// HAI unique riêng, KHÔNG phải một unique gộp ba cột: trong Postgres `NULL != NULL`,
+// nên một unique chứa cả hai anchor sẽ cho chèn trùng đúng lúc một anchor là NULL
+// — tức là luôn, vì mỗi ref chỉ có một anchor non-null.
+model MediaBodyRef {
+  id             String        @id @default(cuid())
+  lessonId       String?
+  lesson         Lesson?       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  bankQuestionId String?
+  bankQuestion   BankQuestion? @relation(fields: [bankQuestionId], references: [id], onDelete: Cascade)
+  // "BODY" (thân bài học) | "QUIZ" (JSONB của quiz bài học đó) | "BANK".
+  source         String
+  usageKey       String
+  // Điền sau (late binding, spec §7): ảnh có thể được nhúng TRƯỚC khi tồn tại row
+  // MediaAsset — ảnh Cloudinary cũ chưa backfill, hoặc URL dán tay.
+  assetId        String?
+  asset          MediaAsset?   @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@unique([lessonId, source, usageKey])
+  @@unique([bankQuestionId, usageKey])
+  @@index([usageKey])
+  @@index([assetId])
+  @@map("media_body_refs")
   @@schema("littlehouse")
 }
 
@@ -1104,6 +1151,11 @@ model BankQuestion {
   mediaKind   QuizMediaKind?
   tags        String[]             @default([])
   options     BankQuestionOption[]
+  bodyRefs    MediaBodyRef[]
+  // Cầu chì cho media nằm trong JSONB của câu hỏi ngân hàng — cùng vai trò với
+  // `Lesson.bodyIndexedAt`. Đây cũng là chỗ SQL không đọc được, nên bỏ cầu chì ở
+  // đây là dựng lại đúng lời nói dối mà bất biến #5 tồn tại để chặn.
+  indexedAt   DateTime?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 
