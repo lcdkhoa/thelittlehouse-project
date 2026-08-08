@@ -965,11 +965,23 @@ model MediaAsset {
   courseId     String?
   course       Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
+  // ── Thùng rác (spec 2026-08-08) ──
+  // null = đang hoạt động. Có giá trị = trong thùng rác, và đây là mốc đếm 7 ngày.
+  // Trục ĐỘC LẬP với `status` (status mô tả vòng đời upload: UPLOADING/READY/FAILED);
+  // nhồi hai nghĩa vào một cột sẽ buộc mọi filter `status` sẵn có phải nhớ nghĩa mới.
+  // Bits trên provider KHÔNG bị xoá ở bước này — chỉ `?permanent=1` và cron
+  // `media-purge` mới xoá, nên khôi phục là tức thì và không mất gì.
+  deletedAt     DateTime?
+  deletedById   String?
+  // Đã gửi thông báo "còn 2 ngày" chưa. Thiếu cột này thì cron gửi lại mỗi ngày.
+  purgeWarnedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([ownerId, kind])
   @@index([courseId])
+  @@index([ownerId, deletedAt])
   @@map("media_assets")
   @@schema("littlehouse")
 }
