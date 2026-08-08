@@ -75,8 +75,41 @@ describe("POST /api/media/assets/[id]/replace", () => {
         data: expect.objectContaining({ bunnyVideoId: "new" }),
       }),
     );
-    // Old Bunny bits cleaned up after commit.
-    expect(deleteBunnyVideo).toHaveBeenCalledWith("old");
+    // Hợp đồng đổi 2026-08-08: bits GỐC của A vào thùng rác thay vì bị xoá.
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ bunnyVideoId: "old", deletedAt: expect.any(Date) }),
+      }),
+    );
+    expect(deleteBunnyVideo).not.toHaveBeenCalled();
+  });
+
+  it("từ chối khi A hoặc B đang ở thùng rác", async () => {
+    prismaMock.mediaAsset.findUnique
+      .mockResolvedValueOnce({
+        id: "A",
+        ownerId: "u1",
+        kind: "VIDEO",
+        bunnyVideoId: "old",
+        url: "urlOld",
+        provider: "BUNNY",
+        deletedAt: new Date("2026-08-06"),
+      })
+      .mockResolvedValueOnce({
+        id: "B",
+        ownerId: "u1",
+        kind: "VIDEO",
+        status: "READY",
+        bunnyVideoId: "new",
+        url: "urlNew",
+        provider: "BUNNY",
+        deletedAt: null,
+      });
+
+    const res = await POST(makeReq({ newAssetId: "B" }), params);
+    expect(res.status).toBe(409);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+    expect(prismaMock.mediaAsset.create).not.toHaveBeenCalled();
   });
 
   it("rejects an IMAGE replace (Phase 2)", async () => {
@@ -204,7 +237,13 @@ describe("POST /api/media/assets/[id]/replace", () => {
       where: { mediaUrl: "audioOld" },
       data: { mediaUrl: "audioNew" },
     });
-    expect(deleteObject).toHaveBeenCalledWith("old-key");
+    // Bits cũ (`old-key`) vào thùng rác thay vì bị xoá khỏi R2.
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ providerKey: "old-key", deletedAt: expect.any(Date) }),
+      }),
+    );
+    expect(deleteObject).not.toHaveBeenCalled();
   });
 
   it("rejects an AUDIO replacement whose bits are not in R2 yet (no url)", async () => {
@@ -260,7 +299,7 @@ describe("POST /api/media/assets/[id]/replace", () => {
     expect(deleteBunnyVideo).not.toHaveBeenCalled();
   });
 
-  it("does not re-delete Bunny bits when A and B already share the same bunnyVideoId", async () => {
+  it("A và B trùng bunnyVideoId ⇒ row lưu trữ KHÔNG mang lại handle đó (cột @unique)", async () => {
     prismaMock.mediaAsset.findUnique
       .mockResolvedValueOnce({
         id: "A",
@@ -283,33 +322,40 @@ describe("POST /api/media/assets/[id]/replace", () => {
     const res = await POST(makeReq({ newAssetId: "B" }), params);
     expect(res.status).toBe(200);
     expect(deleteBunnyVideo).not.toHaveBeenCalled();
+    // A vẫn giữ "same" sau khi update, nên row lưu trữ chỉ được mang url cũ.
+    // Chép nguyên bunnyVideoId sang là vi phạm @unique trên DB thật (mock không bắt).
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ bunnyVideoId: null, url: "urlOld" }),
+      }),
+    );
   });
 
-  it("still returns success when best-effort old-bits cleanup throws", async () => {
+  it("bits không đổi gì ⇒ KHÔNG tạo row lưu trữ (không rác vô nghĩa trong thùng rác)", async () => {
     prismaMock.mediaAsset.findUnique
       .mockResolvedValueOnce({
         id: "A",
         ownerId: "u1",
         kind: "VIDEO",
-        bunnyVideoId: "old",
-        url: "urlOld",
+        bunnyVideoId: "same",
+        url: "same-url",
+        providerKey: "same-key",
       })
       .mockResolvedValueOnce({
         id: "B",
         ownerId: "u1",
         kind: "VIDEO",
         status: "READY",
-        bunnyVideoId: "new",
-        url: "urlNew",
+        bunnyVideoId: "same",
+        url: "same-url",
+        providerKey: "same-key",
       });
     prismaMock.mediaAsset.delete.mockResolvedValue({ id: "B" });
     prismaMock.mediaAsset.update.mockResolvedValue({ id: "A" });
-    vi.mocked(deleteBunnyVideo).mockRejectedValueOnce(new Error("bunny down"));
 
     const res = await POST(makeReq({ newAssetId: "B" }), params);
     expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.data.replaced).toBe(true);
+    expect(prismaMock.mediaAsset.create).not.toHaveBeenCalled();
   });
 
   it("maps a validation failure (missing newAssetId) to 400", async () => {

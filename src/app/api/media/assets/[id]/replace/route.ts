@@ -3,8 +3,6 @@ import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { deleteBunnyVideo } from "@/utils/bunny-stream";
-import { deleteObject } from "@/utils/cloudflare-bucket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +11,9 @@ const bodySchema = z.object({ newAssetId: z.string().min(1) });
 
 const ASSET_SELECT = {
   id: true,
+  name: true,
   ownerId: true,
+  courseId: true,
   kind: true,
   status: true,
   provider: true,
@@ -22,6 +22,7 @@ const ASSET_SELECT = {
   providerKey: true,
   sizeBytes: true,
   durationSec: true,
+  deletedAt: true,
 } as const;
 
 // POST /api/media/assets/[id]/replace — swap asset A's file bits for those of a
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // read side only. Readiness for audio is "the bits are in R2", i.e. has a url.
     const bReady = B.kind === "AUDIO" ? Boolean(B.url) : B.status === "READY";
     if (!bReady) return jsonError(400, "The replacement is still uploading");
+    // Không thay bằng/thay cho một file đang chờ purge — trạng thái sau đó không ai
+    // giải thích được (bits của A đi vào thùng rác trong khi A đã ở thùng rác).
+    if (A.deletedAt || B.deletedAt) return jsonError(409, "ASSET_TRASHED");
 
     // Order matters (spec §8): re-point (unconstrained columns) → delete B (frees
     // the @unique bunnyVideoId/url) → copy B's bits onto A.
@@ -91,18 +95,40 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           durationSec: B.durationSec,
         },
       });
-    });
 
-    // Delete A's OLD provider bits after commit (best-effort — the DB is correct).
-    try {
-      if (A.kind === "VIDEO" && A.bunnyVideoId && A.bunnyVideoId !== B.bunnyVideoId) {
-        await deleteBunnyVideo(A.bunnyVideoId);
-      } else if (A.kind === "AUDIO" && A.providerKey && A.providerKey !== B.providerKey) {
-        await deleteObject(A.providerKey);
+      // Bits GỐC của A đi vào THÙNG RÁC, không bị xoá nữa. Route này từng gọi
+      // deleteBunnyVideo/deleteObject ngay sau commit, nên "thay video bằng bản
+      // mới" là mất bản gốc lập tức, không hoàn tác — đúng loại tổn hại mà thùng
+      // rác tồn tại để chặn (spec bất biến #4).
+      //
+      // Row lưu trữ CHỈ được mang handle mà A **không còn giữ**: `bunnyVideoId` và
+      // `url` đều là `@unique`, nên nếu A và B trùng handle (thay bằng chính nó,
+      // hoặc chỉ đổi url) thì chép nguyên sang row mới là vi phạm unique ngay trên
+      // DB thật. Đây đúng ba phép so mà đường cleanup cũ đã cẩn thận làm.
+      const staleVideoId = A.bunnyVideoId !== B.bunnyVideoId ? A.bunnyVideoId : null;
+      const staleUrl = A.url !== B.url ? A.url : null;
+      const staleKey = A.providerKey !== B.providerKey ? A.providerKey : null;
+      if (staleVideoId || staleUrl || staleKey) {
+        await tx.mediaAsset.create({
+          data: {
+            kind: A.kind,
+            provider: A.provider,
+            status: A.status,
+            bunnyVideoId: staleVideoId,
+            url: staleUrl,
+            providerKey: staleKey,
+            name: `${A.name} (bản trước)`,
+            sizeBytes: A.sizeBytes,
+            durationSec: A.durationSec,
+            ownerId: A.ownerId,
+            uploadedById: user.id,
+            courseId: A.courseId,
+            deletedAt: new Date(),
+            deletedById: user.id,
+          },
+        });
       }
-    } catch (err) {
-      console.error("[media] replace: old-bits cleanup failed for", A.id, err);
-    }
+    });
 
     return jsonOk({ replaced: true, assetId: A.id });
   } catch (error) {
