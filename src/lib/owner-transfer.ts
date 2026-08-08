@@ -8,6 +8,7 @@ import {
 } from "@/lib/course-settings";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
 import { countOwnerSeats } from "@/lib/class-seats";
+import { usedBytesForOwner } from "@/lib/media-storage";
 import {
   evaluateTransfer,
   INTERACTIVE_CLASSIFICATION_TYPES,
@@ -136,11 +137,12 @@ export async function collectFacts(
     managedActiveClasses,
     coTeacherCount,
     mediaAgg,
+    attachAgg,
     moduleLockCount,
     advanced,
     ownerSettingRow,
     recipientPrivateCount,
-    recipientUsedAgg,
+    recipientUsedBytes,
     recipientCoTeacherRow,
     recipientCurrentSeats,
   ] = await Promise.all([
@@ -152,10 +154,14 @@ export async function collectFacts(
     db.courseTeacher.count({
       where: { courseId, status: { in: ["PENDING", "ACCEPTED"] }, userId: { not: recipient.id } },
     }),
+    // Rác của chủ cũ KHÔNG đi theo khoá học (xem `acceptOwnerTransfer`), nên
+    // cũng không được tính vào preflight của người nhận.
     db.mediaAsset.aggregate({
-      where: { courseId, status: { not: "FAILED" } },
+      where: { courseId, status: { not: "FAILED" }, deletedAt: null },
       _sum: { sizeBytes: true },
     }),
+    // `LessonAttachment` là bảng riêng (D-329) và cũng đổi chủ theo khoá học.
+    db.lessonAttachment.aggregate({ where: { courseId }, _sum: { sizeBytes: true } }),
     db.module.count({
       where: {
         courseId,
@@ -173,10 +179,11 @@ export async function collectFacts(
         })
       : Promise.resolve(null),
     db.course.count({ where: { ownerId: recipient.id, visibility: "PRIVATE" } }),
-    db.mediaAsset.aggregate({
-      where: { ownerId: recipient.id, status: { not: "FAILED" } },
-      _sum: { sizeBytes: true },
-    }),
+    // MỘT nguồn sự thật với cổng chặn upload (`assertStorageWithin`): tự
+    // aggregate ở đây thì bỏ sót `LessonAttachment` và preflight nói một số
+    // trong khi cổng chặn nói số khác. Cố ý đọc ngoài transaction — lượt đọc
+    // này chạy TRƯỚC mọi lệnh ghi của accept nên không có gì để thấy dở dang.
+    usedBytesForOwner(recipient.id),
     db.courseTeacher.findUnique({
       where: { courseId_userId: { courseId, userId: recipient.id } },
       select: { id: true },
@@ -223,7 +230,9 @@ export async function collectFacts(
       enrollmentCount,
       classSeats,
       coTeacherCount,
-      mediaBytes: mediaAgg._sum.sizeBytes ?? 0,
+      // Tệp đính kèm đi theo khoá học (accept đổi luôn ownerId của chúng), nên
+      // preflight phải cộng — bỏ quên thì người nhận vượt quota ngay sau khi nhận.
+      mediaBytes: (mediaAgg._sum.sizeBytes ?? 0) + (attachAgg._sum.sizeBytes ?? 0),
       inSeries: course.seriesId != null,
       hasShareToken: course.shareToken != null,
       certEnabled: course.certConfig?.enabled ?? false,
@@ -243,7 +252,7 @@ export async function collectFacts(
     },
     recipient: {
       privateCourseCount: recipientPrivateCount,
-      usedBytes: recipientUsedAgg._sum.sizeBytes ?? 0,
+      usedBytes: recipientUsedBytes,
       themePreset: recipient.themePreset,
       isCoTeacher: recipientCoTeacherRow != null,
       currentSeats: recipientCurrentSeats,
@@ -392,9 +401,39 @@ export async function acceptOwnerTransfer(
       },
     });
 
+    // Ý định xoá của chủ cũ không được phép purge mất nội dung của khoá học giờ
+    // đã thuộc người khác: tệp đang ở thùng rác mà khoá học VẪN dùng thì khôi
+    // phục trước, rồi mới đổi chủ (nếu không, bộ lọc `deletedAt: null` bên dưới
+    // sẽ bỏ chúng lại cho chủ cũ và cron purge sẽ xoá thật sau 7 ngày).
+    const lessons = await tx.lesson.findMany({
+      where: { module: { courseId: row.courseId } },
+      select: { bunnyVideoId: true, audioUrl: true },
+    });
+    const usedVideoIds = lessons.map((l) => l.bunnyVideoId).filter((v): v is string => !!v);
+    const usedAudioUrls = lessons.map((l) => l.audioUrl).filter((v): v is string => !!v);
+    if (usedVideoIds.length || usedAudioUrls.length) {
+      await tx.mediaAsset.updateMany({
+        where: {
+          courseId: row.courseId,
+          deletedAt: { not: null },
+          OR: [{ bunnyVideoId: { in: usedVideoIds } }, { url: { in: usedAudioUrls } }],
+        },
+        data: { deletedAt: null, deletedById: null, purgeWarnedAt: null },
+      });
+    }
+
     // Only assets the DB can attribute to the course move. Images always carry
-    // courseId: null, so they stay with the old owner (spec §7.1).
+    // courseId: null, so they stay with the old owner (spec §7.1). Rác còn lại ở
+    // lại với chủ cũ — nó là ý định xoá của họ, và preflight cũng không đếm nó.
     await tx.mediaAsset.updateMany({
+      where: { courseId: row.courseId, deletedAt: null },
+      data: { ownerId: row.toUserId },
+    });
+
+    // Tệp đính kèm ăn quota của CHỦ KHOÁ HỌC (`usedBytesForOwner` cộng cả hai
+    // bảng), nên chúng phải đổi chủ cùng khoá học — nếu không, chủ cũ vĩnh viễn
+    // gánh dung lượng của một khoá học không còn là của mình.
+    await tx.lessonAttachment.updateMany({
       where: { courseId: row.courseId },
       data: { ownerId: row.toUserId },
     });

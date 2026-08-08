@@ -16,12 +16,18 @@ vi.mock("@/lib/subscription-core", () => ({
   effectiveTier: vi.fn(() => "premium"),
 }));
 
+vi.mock("@/lib/media-storage", () => ({
+  usedBytesForOwner: vi.fn(async () => 0),
+}));
+
 import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
 import { countOwnerSeats } from "@/lib/class-seats";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
+import { usedBytesForOwner } from "@/lib/media-storage";
 import {
   acceptOwnerTransfer,
+  collectFacts,
   evaluateForCourse,
   getCooldown,
   resolveRecipient,
@@ -36,6 +42,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedGetLimit.mockResolvedValue(100);
   mockedHasFeature.mockResolvedValue(true);
+  vi.mocked(usedBytesForOwner).mockResolvedValue(0);
+  // Đường accept nay đọc bài học (để biết video/âm thanh nào khoá học còn dùng)
+  // và đổi chủ cả tệp đính kèm — mặc định rỗng cho mọi test cũ.
+  prismaMock.lesson.findMany.mockResolvedValue([]);
+  prismaMock.lessonAttachment.updateMany.mockResolvedValue({ count: 0 });
+  prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
 });
 
 describe("resolveRecipient", () => {
@@ -190,6 +202,48 @@ describe("evaluateForCourse / collectAdvancedContent (C-10b)", () => {
   });
 });
 
+// ── Kế toán dung lượng khi chuyển chủ (spec 2026-08-08 §8.1) ─────────────────
+describe("collectFacts — kế toán dung lượng & thùng rác", () => {
+  const recipient = { id: "t2", tier: "premium", tierExpiresAt: null, themePreset: null };
+
+  it("mediaBytes của khoá học KHÔNG tính tệp trong thùng rác của chủ cũ", async () => {
+    stubCollectFactsBasics();
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 100 } });
+
+    const facts = await collectFacts(prismaMock as never, "c1", recipient, true);
+
+    expect(prismaMock.mediaAsset.aggregate).toHaveBeenCalledWith({
+      where: { courseId: "c1", status: { not: "FAILED" }, deletedAt: null },
+      _sum: { sizeBytes: true },
+    });
+    expect(facts?.course.mediaBytes).toBe(100);
+  });
+
+  it("mediaBytes CÓ cộng tệp đính kèm — chúng đi theo khoá học và ăn quota người nhận", async () => {
+    stubCollectFactsBasics();
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 100 } });
+    prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 25 } });
+
+    const facts = await collectFacts(prismaMock as never, "c1", recipient, true);
+
+    expect(prismaMock.lessonAttachment.aggregate).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      _sum: { sizeBytes: true },
+    });
+    expect(facts?.course.mediaBytes).toBe(125);
+  });
+
+  it("usedBytes của người nhận đi qua usedBytesForOwner nên KHỚP cổng chặn upload", async () => {
+    stubCollectFactsBasics();
+    vi.mocked(usedBytesForOwner).mockResolvedValue(777);
+
+    const facts = await collectFacts(prismaMock as never, "c1", recipient, true);
+
+    expect(usedBytesForOwner).toHaveBeenCalledWith("t2");
+    expect(facts?.recipient.usedBytes).toBe(777);
+  });
+});
+
 const ownerAppearanceRow = {
   bgType: "color",
   bgColor: "#ffeedd",
@@ -232,6 +286,7 @@ function stubCollectFactsBasics(over?: {
   vi.mocked(countOwnerSeats).mockResolvedValue(0);
   prismaMock.courseTeacher.count.mockResolvedValue(0);
   prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
+  prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
   prismaMock.module.count.mockResolvedValue(0);
   const settings = over?.ownerSettings === undefined ? null : over.ownerSettings;
   prismaMock.courseSetting.findUnique.mockResolvedValue(settings);
@@ -383,8 +438,9 @@ describe("acceptOwnerTransfer", () => {
       where: { id: "c1" },
       data: { ownerId: "t2", seriesId: null, shareToken: null },
     });
+    // Chỉ asset đang sống mới đổi chủ — rác của chủ cũ ở lại với chủ cũ.
     expect(prismaMock.mediaAsset.updateMany).toHaveBeenCalledWith({
-      where: { courseId: "c1" },
+      where: { courseId: "c1", deletedAt: null },
       data: { ownerId: "t2" },
     });
     expect(prismaMock.courseTeacher.upsert).not.toHaveBeenCalled();
@@ -396,6 +452,96 @@ describe("acceptOwnerTransfer", () => {
         }),
       }),
     );
+  });
+
+  // ── Thùng rác + tệp đính kèm khi chuyển chủ (spec 2026-08-08 §8.1) ─────────
+  it("đổi chủ cả TỆP ĐÍNH KÈM của khoá học — quota luôn thuộc chủ khoá học", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics();
+    stubAcceptSuccessMocks();
+    prismaMock.courseTeacher.upsert.mockResolvedValue({});
+
+    const result = await acceptOwnerTransfer("tr1", actor);
+
+    expect(result.ok).toBe(true);
+    expect(prismaMock.lessonAttachment.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      data: { ownerId: "t2" },
+    });
+  });
+
+  it("KHÔI PHỤC tệp đang ở thùng rác mà khoá học vẫn dùng, rồi mới đổi chủ", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics();
+    stubAcceptSuccessMocks();
+    prismaMock.courseTeacher.upsert.mockResolvedValue({});
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { bunnyVideoId: "bv1", audioUrl: null },
+      { bunnyVideoId: null, audioUrl: "https://r2/a.mp3" },
+      { bunnyVideoId: null, audioUrl: null },
+    ]);
+
+    const result = await acceptOwnerTransfer("tr1", actor);
+
+    expect(result.ok).toBe(true);
+    // Ý định xoá của chủ cũ không được phép purge mất nội dung của khoá học giờ
+    // đã thuộc người khác.
+    expect(prismaMock.mediaAsset.updateMany).toHaveBeenCalledWith({
+      where: {
+        courseId: "c1",
+        deletedAt: { not: null },
+        OR: [{ bunnyVideoId: { in: ["bv1"] } }, { url: { in: ["https://r2/a.mp3"] } }],
+      },
+      data: { deletedAt: null, deletedById: null, purgeWarnedAt: null },
+    });
+    // …và khôi phục phải đi TRƯỚC lệnh đổi chủ, nếu không nó vẫn bị lọc ra.
+    const calls = prismaMock.mediaAsset.updateMany.mock.calls.map(
+      (c: [{ data?: Record<string, unknown> }]) => c[0]?.data,
+    );
+    expect(calls[0]).toMatchObject({ deletedAt: null });
+    expect(calls[1]).toEqual({ ownerId: "t2" });
+  });
+
+  it("khoá học không dùng video/âm thanh nào ⇒ KHÔNG khôi phục gì cả", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics();
+    stubAcceptSuccessMocks();
+    prismaMock.courseTeacher.upsert.mockResolvedValue({});
+    prismaMock.lesson.findMany.mockResolvedValue([{ bunnyVideoId: null, audioUrl: null }]);
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    // Một lệnh duy nhất: đổi chủ. Không có lệnh khôi phục vô nghĩa
+    // (`{ in: [] }` sẽ không khớp gì nhưng vẫn là một lượt ghi thừa).
+    expect(prismaMock.mediaAsset.updateMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.mediaAsset.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", deletedAt: null },
+      data: { ownerId: "t2" },
+    });
   });
 
   it("keeps the old owner as a co-teacher without a quota check when keepAsCoTeacher", async () => {
