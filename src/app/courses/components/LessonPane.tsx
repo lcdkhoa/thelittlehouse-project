@@ -110,7 +110,14 @@ export default function LessonPane({
   // Per-course viewing prefs → reading width + font scale. The custom content
   // background (D-152) now grounds the WHOLE player wrapper (rail + content +
   // notes), applied in PlayerShell (D-243) — not this pane.
-  const contentMeasureSx = contentWidthSx(settings.contentWidth);
+  const isDiscussion = lesson?.type === "DISCUSSION";
+  const contentMeasureSx = isDiscussion
+    ? {
+        maxWidth: 900,
+        "@media (min-width:1440px)": { maxWidth: 1100 },
+        "@media (min-width:1750px)": { maxWidth: 1300 },
+      }
+    : contentWidthSx(settings.contentWidth);
 
   // ── Completion criteria gating (client-tracked for reading/video) ──
   // Hooks must run before the early return, so read config defensively.
@@ -1017,6 +1024,7 @@ function GuestLockedPanel({
         bgcolor: "background.paper",
         textAlign: "center",
         maxWidth: 560,
+        mx: "auto",
       }}
     >
       <Box
