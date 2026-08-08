@@ -1,8 +1,8 @@
 # Media trash + image usage — design
 
 **Date:** 2026-08-08
-**Status:** pha A + B thi hành xong; pha C chưa làm
-**Decision Log entry:** D-351 (pha A), D-352 (pha B)
+**Status:** cả ba pha (A + B + C) thi hành xong; backfill đã chạy trên production
+**Decision Log entry:** D-351 (pha A), D-352 (pha B), D-353 (pha C)
 **Extends** `docs/superpowers/specs/2026-07-17-multimedia-library-design.md` (D-196/D-198). Không
 đảo quyết định nào của spec đó, **trừ một điểm**: §6 của nó chốt "IMAGE không tính lượt dùng" —
 pha B + C ở đây bỏ giới hạn ấy, bằng đúng cơ chế §"Consequences for later" đã dự trù (index cho
@@ -332,6 +332,51 @@ trong JSONB; gom vào pha C cùng cơ chế index thay vì viết một câu `js
 - **`unusedOnly` cho ảnh.** `bodyRefs: { none: {} }` (0 tham số, index được) **và** URL không nằm
   trong tập lấy từ các cột ở pha B. Tập sau vẫn là `notIn` — nhỏ hơn nhiều so với việc nhồi cả body
   vào (chỉ ảnh làm cover/bg/media câu hỏi), nhưng là **điểm cần đo lại nếu dữ liệu phình** (§10).
+
+### 7.1 Ba chỗ bản thi hành CHỆCH khỏi §7 (D-353)
+
+Đọc §7 ở trên như ý định; ba điểm dưới là thứ code thật làm, vì §7 không sống sót
+khi chạm code:
+
+1. **`MediaBodyRef` có thêm cột `source`** (`"BODY" | "QUIZ" | "BANK"`), và unique
+   thành `[lessonId, source, usageKey]` + `[bankQuestionId, usageKey]`. Lý do: một
+   bài học có **HAI** nguồn ref cùng neo vào `lessonId` — thân bài (R2) và media
+   JSONB của quiz nó. Với đúng hai unique như §7 viết, lưu quiz sẽ
+   `deleteMany({ lessonId })` và xoá sạch ref của thân bài, và ngược lại. Lập luận
+   `NULL != NULL` của §7 vẫn đúng và vẫn là lý do giữ **hai** ràng buộc riêng.
+2. **Tập ổ media JSONB rộng hơn "thẻ classification".** Kiểm trong
+   `src/lib/validation.ts`: còn `data.pairs[].leftMedia/rightMedia.url` và — vì
+   option của con GROUP nằm **inline trong JSON, không có row `QuestionOption`** —
+   `data.group.children[].options[].mediaUrl`, cộng `data`/`classification` riêng
+   của từng con. **CỐ Ý KHÔNG index** `Question.mediaUrl` và
+   `QuestionOption.mediaUrl`: pha B đã đếm chúng từ cột SQL, index thêm là **đếm đôi**.
+3. **Index thân bài gom cả `videoEmbed.url`, không chỉ ảnh.** `VideoNode` nhận URL
+   tự do, nên URL audio/video R2 dán vào đó là ref THẬT mà tới trước pha C không
+   chỗ nào đếm — trong khi `usedMediaKeys` vẫn khai audio "đã soi hết". Hệ quả:
+   cầu chì áp cho **mọi loại**, nên `unusedOnly` của video/audio cũng tối cho tới
+   khi backfill chạy xong. Sidecar ảnh của pha A (`collectImageUrls`) giữ nguyên —
+   chỉ ảnh mới có placeholder.
+
+Thêm một cột ngoài §7: **`BankQuestion.indexedAt`**, cầu chì thứ hai. Media JSONB
+của câu hỏi ngân hàng cũng là chỗ SQL không đọc được; bỏ cầu chì ở đó là dựng lại
+đúng lời nói dối bất biến #5 tồn tại để chặn.
+
+**Cố ý KHÔNG làm, đã cân nhắc:**
+
+- `replace` không re-point `MediaBodyRef`. Nó re-point được cột SQL nhưng không
+  chạm nổi URL nằm trong body trên R2, mà sửa được thì phải viết lại body JSON —
+  bất biến #2 cấm. Ảnh vốn đã bị `replace` từ chối, nên phơi nhiễm còn lại chỉ là
+  URL video/audio dán vào khối `videoEmbed`.
+- Cầu chì scope theo **owner**, nên ref chéo chủ sở hữu (restore copy `mediaUrl`
+  nguyên văn) vẫn có thể đếm thiếu; chỉ backfill đóng được lỗ đó. Con số đếm thì
+  luôn tính trên toàn bộ dữ liệu, không lọc theo scope.
+
+**Backfill đã chạy 2026-08-08:** 21 `MediaAsset` đóng dấu `usageKey`, 58 bài học
+index (0 bài bỏ qua vì thân hỏng), 160 câu hỏi ngân hàng. Kết quả: 15 ref
+(11 BODY + 4 QUIZ), **9 ảnh trong thân bài học giờ được chặn xoá** — trước pha C
+chúng đếm ra 0 và có thể bị bỏ vào thùng rác rồi purge mất. 6 ref còn
+`assetId = null` là ảnh Cloudinary cũ chưa từng đăng ký `MediaAsset`; late binding
+sẽ nối khi chúng được đăng ký.
 
 ## 8. Owner transfer fixes
 
