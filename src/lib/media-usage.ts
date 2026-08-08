@@ -482,6 +482,9 @@ export async function findUsage(asset: UsageAsset, viewer: UsageViewer): Promise
 
   const url = asset.url;
   if (!url) return { refs: [], hiddenCount: 0 };
+  // Khoá index — CÙNG hàm chuẩn hoá mà `syncBodyMediaRefs` dùng để ghi. Hai bên
+  // lệch khoá thì `findUsage` im lặng bỏ sót đúng những nơi chỉ index mới biết.
+  const key = mediaUsageKey(url);
 
   const [
     lessons,
@@ -492,6 +495,7 @@ export async function findUsage(asset: UsageAsset, viewer: UsageViewer): Promise
     courses,
     avatars,
     discussions,
+    bodyRefs,
   ] = await Promise.all([
     prisma.lesson.findMany({ where: { audioUrl: url }, select: LESSON_SELECT }),
     prisma.question.findMany({
@@ -519,6 +523,18 @@ export async function findUsage(asset: UsageAsset, viewer: UsageViewer): Promise
     }),
     prisma.user.findMany({ where: { image: url }, select: { id: true } }),
     prisma.discussionMessage.count({ where: { imageUrl: url } }),
+    // Ref ở chỗ SQL không đọc được (spec §7): thân bài học và media trong JSONB.
+    key
+      ? prisma.mediaBodyRef.findMany({
+          where: { usageKey: key },
+          select: {
+            lessonId: true,
+            bankQuestionId: true,
+            lesson: { select: LESSON_SELECT },
+            bankQuestion: { select: { id: true, prompt: true, ownerId: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const candidates: Candidate[] = [];
@@ -560,6 +576,23 @@ export async function findUsage(asset: UsageAsset, viewer: UsageViewer): Promise
       userId: u.id,
       ref: { kind: "avatar", label: "Ảnh đại diện", labelKey: "teach.media.usageAvatar" },
     });
+  }
+
+  // Ứng viên từ INDEX. Đi qua ĐÚNG `gateCandidates` như mọi nguồn khác — index
+  // không được là cửa sau đi vòng qua cổng quyền (lỗ #6, spec §6). Dedup theo
+  // `key` nên một bài học vừa có ref SQL vừa có ref index chỉ hiện MỘT lần.
+  for (const r of bodyRefs as Array<{
+    lesson?: LessonShape | null;
+    bankQuestion?: { id: string; prompt: string; ownerId: string } | null;
+  }>) {
+    if (r.lesson) candidates.push(lessonCandidate(r.lesson));
+    else if (r.bankQuestion) {
+      candidates.push({
+        key: `bank:${r.bankQuestion.id}`,
+        userId: r.bankQuestion.ownerId,
+        ref: { kind: "bank", label: r.bankQuestion.prompt.slice(0, 80) },
+      });
+    }
   }
 
   const gated = await gateCandidates(candidates, viewer);

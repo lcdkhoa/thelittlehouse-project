@@ -263,6 +263,8 @@ function mockNoRefs() {
   prismaMock.course.findMany.mockResolvedValue([]);
   prismaMock.user.findMany.mockResolvedValue([]);
   prismaMock.discussionMessage.count.mockResolvedValue(0);
+  // Pha C: findUsage hỏi thêm bảng index. Proxy lười trả `undefined`, không `[]`.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
 }
 
 describe("findUsage", () => {
@@ -418,6 +420,105 @@ describe("findUsage", () => {
     const out = await findUsage({ id: "i2", kind: "IMAGE", bunnyVideoId: null, url: null }, OWNER);
     expect(out).toEqual({ refs: [], hiddenCount: 0 });
     expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+  });
+
+  // ── Ref phát hiện qua index thân bài (spec 2026-08-08 §7, pha C) ──────────
+  const L1 = { id: "l1", title: "Bài 1", module: { course: { id: "c1", slug: "s" } } };
+
+  it("liệt kê bài học phát hiện qua MediaBodyRef, dùng CHUNG cổng quyền", async () => {
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([
+      { lessonId: "l1", bankQuestionId: null, lesson: L1, bankQuestion: null },
+    ]);
+    // `course.findMany` phục vụ HAI truy vấn khác nhau trong findUsage: lần 1 là
+    // tra cover/bg, lần 2 là cổng quyền của `gateCandidates`. Mock chung một giá
+    // trị sẽ đẻ ra một ref "course" giả — nên phải xếp theo thứ tự gọi.
+    prismaMock.course.findMany
+      .mockResolvedValueOnce([]) // cover/bg: ảnh này không làm ảnh bìa
+      .mockResolvedValueOnce([{ id: "c1" }]); // gate: người hỏi dạy khoá c1
+
+    const out = await findUsage(IMAGE_ASSET, OWNER);
+
+    expect(out.refs).toEqual([
+      expect.objectContaining({ kind: "lesson", lessonId: "l1", label: "Bài 1" }),
+    ]);
+    expect(out.hiddenCount).toBe(0);
+  });
+
+  it("ref ở khoá học người hỏi KHÔNG được xem ⇒ vào hiddenCount, KHÔNG lộ tên bài", async () => {
+    // Bịt lỗ #6 phải áp cho cả nguồn mới: index không được là cửa sau đi vòng
+    // qua `gateCandidates`.
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([
+      {
+        lessonId: "l9",
+        bankQuestionId: null,
+        lesson: { id: "l9", title: "Bí mật", module: { course: { id: "cX", slug: "x" } } },
+        bankQuestion: null,
+      },
+    ]);
+    prismaMock.course.findMany.mockResolvedValue([]); // không thấy khoá nào
+
+    const out = await findUsage(IMAGE_ASSET, OWNER);
+
+    expect(out.refs).toEqual([]);
+    expect(out.hiddenCount).toBe(1);
+    expect(JSON.stringify(out)).not.toContain("Bí mật");
+  });
+
+  it("một bài học vừa có ref SQL vừa có ref index ⇒ CHỈ liệt kê một lần", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([L1]);
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([
+      { lessonId: "l1", bankQuestionId: null, lesson: L1, bankQuestion: null },
+    ]);
+    // Lần 1 = tra cover/bg, lần 2 = cổng quyền (xem ghi chú ở test trên).
+    prismaMock.course.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "c1" }]);
+
+    const out = await findUsage(
+      { id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "a.mp3" },
+      OWNER,
+    );
+
+    expect(out.refs).toHaveLength(1);
+  });
+
+  it("liệt kê câu hỏi ngân hàng phát hiện qua index, gate theo chủ sở hữu bank", async () => {
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([
+      {
+        lessonId: null,
+        bankQuestionId: "b1",
+        lesson: null,
+        bankQuestion: { id: "b1", prompt: "Câu hỏi A", ownerId: "u1" },
+      },
+    ]);
+
+    const out = await findUsage(IMAGE_ASSET, OWNER);
+
+    expect(out.refs).toEqual([{ kind: "bank", label: "Câu hỏi A" }]);
+  });
+
+  it("admin thấy hết ref index, không có cái nào bị ẩn", async () => {
+    prismaMock.mediaBodyRef.findMany.mockResolvedValue([
+      { lessonId: "l1", bankQuestionId: null, lesson: L1, bankQuestion: null },
+    ]);
+
+    const out = await findUsage(IMAGE_ASSET, ADMIN);
+
+    expect(out.refs).toHaveLength(1);
+    expect(out.hiddenCount).toBe(0);
+  });
+
+  it("tra index bằng khoá CHUẨN HOÁ, không phải url thô", async () => {
+    await findUsage(
+      {
+        id: "i9",
+        kind: "IMAGE",
+        bunnyVideoId: null,
+        url: "https://res.cloudinary.com/d/image/upload/v1/courses/a.png",
+      },
+      OWNER,
+    );
+    expect(prismaMock.mediaBodyRef.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { usageKey: "courses/a" } }),
+    );
   });
 });
 
