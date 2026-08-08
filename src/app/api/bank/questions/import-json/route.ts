@@ -5,6 +5,8 @@ import { getLimit, requireFeature, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { withFeature } from "@/lib/with-feature";
 import { parseJsonQuiz, readJsonUpload } from "@/lib/json-quiz-import";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -57,9 +59,9 @@ export const POST = withFeature(FEATURES.QUIZ_IMPORT_DOCX, async (req: NextReque
 
   if (valid.length === 0) return jsonError(422, "NO_VALID_QUESTIONS");
 
-  await prisma.$transaction(
+  const created = await prisma.$transaction(
     async (tx) => {
-      await Promise.all(
+      return Promise.all(
         valid.map((q) =>
           tx.bankQuestion.create({
             data: {
@@ -85,6 +87,22 @@ export const POST = withFeature(FEATURES.QUIZ_IMPORT_DOCX, async (req: NextReque
     },
     { timeout: 30000 },
   );
+
+  // Index media JSONB (spec §7, pha C). Đường này hiện KHÔNG ghi `data`, nên
+  // thực tế không có ổ JSONB nào và `syncBodyMediaRefs` no-op — gọi vẫn đúng và
+  // cố ý: thêm `data` vào import sau này thì index tự đi theo, không phải nhớ.
+  for (const row of created) {
+    await syncBodyMediaRefs(
+      { source: "BANK", bankQuestionId: row.id },
+      collectQuestionMediaUrls([row]),
+    );
+  }
+  // Cầu chì: một lô nhập để `indexedAt = null` sẽ làm cả thư viện media của giáo
+  // viên rơi về nhãn "Không xác định" cho tới khi backfill chạy.
+  await prisma.bankQuestion.updateMany({
+    where: { id: { in: created.map((r) => r.id) } },
+    data: { indexedAt: new Date() },
+  });
 
   return jsonOk({ count: valid.length });
 });

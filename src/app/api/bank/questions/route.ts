@@ -4,6 +4,8 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { requireFeature, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
 import {
   bankListQuerySchema,
@@ -123,6 +125,21 @@ export async function POST(req: NextRequest) {
       },
       include: { options: { orderBy: { sortOrder: "asc" } } },
     });
+    // Index media nằm trong JSONB (spec §7, pha C). Cùng luật với quiz: CHỈ những
+    // ổ JSONB, KHÔNG gồm `mediaUrl` cấp câu hỏi/option — pha B đã đếm chúng bằng
+    // SQL, gom lại ở đây là đếm đôi.
+    await syncBodyMediaRefs(
+      { source: "BANK", bankQuestionId: created.id },
+      collectQuestionMediaUrls([created]),
+    );
+    // Cầu chì riêng cho ngân hàng câu hỏi — cùng vai trò với `Lesson.bodyIndexedAt`.
+    // Đóng dấu SAU khi index: hỏng ở bước dấu thì cầu chì vẫn mở (an toàn), đảo
+    // lại thì row khai "đã soi hết" mà chưa có ref nào.
+    await prisma.bankQuestion.update({
+      where: { id: created.id },
+      data: { indexedAt: new Date() },
+    });
+
     return jsonOk(created, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/bank/questions");

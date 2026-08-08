@@ -57,6 +57,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
   mockedRequirePermission.mockResolvedValue({ user: { id: "u1" } } as never);
+  // Index tham chiếu media (pha C) — proxy lười trả `undefined` cho model chưa mock.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("POST /api/bank/questions/import-docx", () => {
@@ -81,6 +84,39 @@ describe("POST /api/bank/questions/import-docx", () => {
     expect(res.status).toBe(200);
     expect(body.data.count).toBe(1);
     expect(prismaMock.bankQuestion.create).toHaveBeenCalledOnce();
+  });
+
+  // ── Index media JSONB + cầu chì (spec 2026-08-08 §7, pha C) ───────────────
+  it("index media JSONB của row vừa nhập rồi đóng dấu indexedAt", async () => {
+    mockedParse.mockResolvedValue({
+      questions: [
+        {
+          prompt: "Q1",
+          type: "MATCHING",
+          points: 1,
+          options: [],
+          data: { pairs: [{ leftMedia: { url: "https://cdn/l.png", kind: "IMAGE" } }] },
+        },
+      ],
+      warnings: [],
+    } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.create.mockResolvedValue({
+      id: "q1",
+      data: { pairs: [{ leftMedia: { url: "https://cdn/l.png", kind: "IMAGE" } }] },
+    });
+
+    await POST(makeReq(docxFile()));
+
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [
+        { bankQuestionId: "q1", source: "BANK", usageKey: "https://cdn/l.png", assetId: null },
+      ],
+    });
+    expect(prismaMock.bankQuestion.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["q1"] } },
+      data: { indexedAt: expect.any(Date) },
+    });
   });
 
   it("returns 400 when no file is provided", async () => {

@@ -4,6 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
 import { bankQuestionUpdateSchema, questionsUseChart, questionsUseMedia } from "@/lib/validation";
 
@@ -86,6 +88,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
       return q;
     });
+
+    // Index media JSONB (spec §7, pha C). Đánh index theo `data` ĐÃ LƯU của row
+    // (`updated`), KHÔNG theo payload: PATCH được phép bỏ qua `data`, nên đánh
+    // theo payload sẽ xoá nhầm ref của phần payload không nhắc tới.
+    await syncBodyMediaRefs(
+      { source: "BANK", bankQuestionId: id },
+      collectQuestionMediaUrls([updated]),
+    );
+    await prisma.bankQuestion.update({ where: { id }, data: { indexedAt: new Date() } });
+
     return jsonOk(updated);
   } catch (error) {
     return handleApiError(error, "PATCH /api/bank/questions/[id]");

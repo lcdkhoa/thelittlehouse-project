@@ -41,6 +41,10 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRequirePermission.mockResolvedValue({ user: { id: "u1" } } as never);
+  // Index tham chiếu media (pha C) — `prismaMock` trả `undefined` cho model chưa
+  // mock, nên đây là default bắt buộc chứ không phải trang trí.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("PATCH /api/bank/questions/[id]", () => {
@@ -67,6 +71,42 @@ describe("PATCH /api/bank/questions/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.prompt).toBe("New");
+  });
+
+  // ── Index media JSONB (spec 2026-08-08 §7, pha C) ─────────────────────────
+  it("đánh lại index theo `data` ĐÃ LƯU của row, không theo payload vá một phần", async () => {
+    // PATCH có thể bỏ qua `data`; đánh index theo payload sẽ xoá nhầm ref của
+    // phần payload không nhắc tới. Nguồn sự thật là row đọc lại từ DB.
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.update.mockResolvedValue({
+      id: "q1",
+      data: { classification: { cards: [{ mediaUrl: "https://cdn/card.png" }] } },
+    });
+    prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
+
+    const res = await PATCH(
+      makeReq({
+        prompt: "New",
+        type: "SINGLE_CHOICE",
+        options: [
+          { text: "A", isCorrect: true },
+          { text: "B", isCorrect: false },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [
+        { bankQuestionId: "q1", source: "BANK", usageKey: "https://cdn/card.png", assetId: null },
+      ],
+    });
+    expect(prismaMock.bankQuestion.update).toHaveBeenCalledWith({
+      where: { id: "q1" },
+      data: { indexedAt: expect.any(Date) },
+    });
   });
 
   it("rejects a bare prompt-only payload (schema requires a valid question)", async () => {

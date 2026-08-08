@@ -53,6 +53,11 @@ const validQuestion = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Index tham chiếu media (pha C). `prismaMock` là proxy lười — model chưa mock
+  // trả `undefined`, KHÔNG trả `[]` — nên thiếu default này thì test POST sẵn có
+  // nổ ở `.map`, không phải vì hồi quy thật.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/bank/questions", () => {
@@ -211,5 +216,46 @@ describe("POST /api/bank/questions", () => {
 
     const res = await POST(makeReq(validQuestion));
     expect(res.status).toBe(403);
+  });
+
+  // ── Index media JSONB (spec 2026-08-08 §7, pha C) ─────────────────────────
+  it("ghi ref BANK cho media JSONB rồi mới đóng dấu indexedAt", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u1" } } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    const pairs = [
+      { left: "a", right: "b", leftMedia: { url: "https://cdn/l.png", kind: "IMAGE" } },
+      { left: "c", right: "d" },
+    ];
+    // Route đánh index theo ROW ĐÃ LƯU (nguồn sự thật), không theo payload — nên
+    // mock phải trả `data` đúng như DB trả, đúng bằng lý do PATCH cũng làm vậy.
+    prismaMock.bankQuestion.create.mockResolvedValue({ id: "b1", options: [], data: { pairs } });
+
+    await POST(makeReq({ ...validQuestion, type: "MATCHING", options: [], data: { pairs } }));
+
+    expect(prismaMock.mediaBodyRef.createMany).toHaveBeenCalledWith({
+      data: [
+        { bankQuestionId: "b1", source: "BANK", usageKey: "https://cdn/l.png", assetId: null },
+      ],
+    });
+    expect(prismaMock.bankQuestion.update).toHaveBeenCalledWith({
+      where: { id: "b1" },
+      data: { indexedAt: expect.any(Date) },
+    });
+  });
+
+  it("câu hỏi không có media JSONB vẫn được đóng dấu — cầu chì phải hạ được", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u1" } } as never);
+    prismaMock.bankQuestion.count.mockResolvedValue(0);
+    prismaMock.bankQuestion.create.mockResolvedValue({ id: "b2", options: [] });
+
+    await POST(makeReq(validQuestion));
+
+    expect(prismaMock.mediaBodyRef.createMany).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestion.update).toHaveBeenCalledWith({
+      where: { id: "b2" },
+      data: { indexedAt: expect.any(Date) },
+    });
   });
 });

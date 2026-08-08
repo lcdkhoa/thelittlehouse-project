@@ -6,6 +6,8 @@ import { requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { withFeature } from "@/lib/with-feature";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
+import { syncBodyMediaRefs } from "@/lib/media-body-refs";
+import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -53,9 +55,9 @@ export const POST = withFeature(FEATURES.QUIZ_IMPORT_DOCX, async (req: NextReque
   const used = await prisma.bankQuestion.count({ where: { ownerId: user.id } });
   await requireWithin(req, FEATURES.QUESTION_BANK_SIZE, used + parsed.questions.length - 1);
 
-  await prisma.$transaction(
+  const created = await prisma.$transaction(
     async (tx) => {
-      await Promise.all(
+      return Promise.all(
         parsed.questions.map((q) =>
           tx.bankQuestion.create({
             data: {
@@ -79,6 +81,18 @@ export const POST = withFeature(FEATURES.QUIZ_IMPORT_DOCX, async (req: NextReque
     },
     { timeout: 15000 },
   );
+
+  // Index media JSONB của row vừa nhập (spec §7, pha C), rồi hạ cầu chì.
+  for (const row of created) {
+    await syncBodyMediaRefs(
+      { source: "BANK", bankQuestionId: row.id },
+      collectQuestionMediaUrls([row]),
+    );
+  }
+  await prisma.bankQuestion.updateMany({
+    where: { id: { in: created.map((r) => r.id) } },
+    data: { indexedAt: new Date() },
+  });
 
   return jsonOk({ count: parsed.questions.length, warnings: parsed.warnings });
 });

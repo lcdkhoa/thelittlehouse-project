@@ -82,6 +82,9 @@ beforeEach(() => {
   mockedRequireWithin.mockResolvedValue(undefined);
   prismaMock.bankQuestion.count.mockResolvedValue(0);
   prismaMock.bankQuestion.create.mockResolvedValue({ id: "q1" });
+  // Index tham chiếu media (pha C) — proxy lười trả `undefined` cho model chưa mock.
+  prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
+  prismaMock.mediaAsset.findMany.mockResolvedValue([]);
 });
 
 describe("POST /api/bank/questions/import-json", () => {
@@ -102,6 +105,18 @@ describe("POST /api/bank/questions/import-json", () => {
     expect(res.status).toBe(200);
     expect(body.data.count).toBe(1);
     expect(prismaMock.bankQuestion.create).toHaveBeenCalledOnce();
+  });
+
+  // ── Cầu chì index (spec 2026-08-08 §7, pha C) ─────────────────────────────
+  it("đóng dấu indexedAt cho mọi row vừa nhập — nếu không, nhập một lô là mở cầu chì", async () => {
+    // Route này không ghi `data` nên không có media JSONB nào để index, nhưng
+    // cầu chì vẫn phải hạ: một lô nhập để `indexedAt = null` sẽ làm cả thư viện
+    // media của giáo viên rơi về nhãn "Không xác định".
+    await POST(makeReq(jsonFile(validJson), true));
+    expect(prismaMock.bankQuestion.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["q1"] } },
+      data: { indexedAt: expect.any(Date) },
+    });
   });
 
   it("returns 400 when no file is provided", async () => {
@@ -132,7 +147,10 @@ describe("POST /api/bank/questions/import-json", () => {
   it("maps requireWithin FEATURE_LOCKED to 403", async () => {
     const { FeatureError } = await import("@/lib/entitlements-core");
     mockedRequireWithin.mockRejectedValue(
-      new FeatureError("FEATURE_LOCKED", "question_bank_size", "premium", { limit: 50, current: 50 }),
+      new FeatureError("FEATURE_LOCKED", "question_bank_size", "premium", {
+        limit: 50,
+        current: 50,
+      }),
     );
 
     const res = await POST(makeReq(jsonFile(validJson), true));
