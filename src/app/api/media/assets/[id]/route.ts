@@ -28,6 +28,15 @@ const patchSchema = z.object({
     .optional(),
 });
 
+/**
+ * Ai đang hỏi — `findUsage` chỉ liệt kê những nơi người này được phép xem (spec
+ * §6). Admin thấy hết; giáo viên chỉ thấy khoá học mình sở hữu hoặc đang co-teach.
+ */
+const viewerOf = (user: { id: string; role: string }) => ({
+  userId: user.id,
+  isAdmin: user.role === "admin",
+});
+
 const DETAIL_SELECT = {
   id: true,
   kind: true,
@@ -65,12 +74,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return jsonError(404, "Asset not found");
     }
 
-    const usage = await findUsage({
-      id: asset.id,
-      kind: asset.kind,
-      bunnyVideoId: asset.bunnyVideoId,
-      url: asset.url,
-    });
+    const { refs, hiddenCount } = await findUsage(
+      { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
+      viewerOf(user),
+    );
 
     return jsonOk({
       asset: {
@@ -78,7 +85,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         createdAt: asset.createdAt.toISOString(),
         updatedAt: asset.updatedAt.toISOString(),
       },
-      usage,
+      usage: refs,
+      // Nơi có tham chiếu nhưng người hỏi không được xem (spec §6): vẫn ĐẾM đủ,
+      // chỉ giới hạn phần LIỆT KÊ ⇒ UI nói "và n nơi khác".
+      usageHidden: hiddenCount,
     });
   } catch (error) {
     return handleApiError(error, "GET /api/media/assets/[id]");
@@ -154,13 +164,16 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!permanent && asset.deletedAt) return jsonError(409, "ALREADY_TRASHED");
 
     if (permanent) {
-      const { refs } = await purgeAsset({
-        id: asset.id,
-        kind: asset.kind,
-        bunnyVideoId: asset.bunnyVideoId,
-        url: asset.url,
-        providerKey: asset.providerKey,
-      });
+      const { refs } = await purgeAsset(
+        {
+          id: asset.id,
+          kind: asset.kind,
+          bunnyVideoId: asset.bunnyVideoId,
+          url: asset.url,
+          providerKey: asset.providerKey,
+        },
+        viewerOf(user),
+      );
       // Ghi audit khi admin ra tay HOẶC khi vừa tạo ra một cái lỗ trong nội dung —
       // sau khi row biến mất thì đây là dấu vết duy nhất còn lại.
       if (forced || user.role === "admin" || refs.length) {
@@ -176,21 +189,22 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return jsonOk({ deleted: true });
     }
 
-    // Lượt dùng tính live (spec §3/§6). Ảnh chưa có số đếm ở pha A nên nhánh này
-    // hiện chỉ chạm video/âm thanh; pha B mở cho ảnh.
+    // Lượt dùng tính live (spec §3/§6). Từ PHA B nhánh này chạm CẢ ẢNH: chốt 409 ở
+    // bước bỏ vào thùng rác chính là thứ THAY CHO việc ẩn ảnh bìa / ảnh nền / media
+    // câu hỏi — một ảnh đang làm cover thì không vào được thùng rác, nên không cần
+    // đụng 28 chỗ đọc `coverImage` (spec §5.4). Chốt chỉ nhìn `count`, KHÔNG quan
+    // tâm `complete`: chưa soi hết mà đã thấy một nơi thì vẫn phải chặn.
     const usage = await countUsage([
       { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
     ]);
-    const usedCount = usage.get(asset.id) ?? 0;
+    const usedCount = usage.get(asset.id)?.count ?? 0;
 
     if (usedCount > 0 && !forced) {
-      const refs = await findUsage({
-        id: asset.id,
-        kind: asset.kind,
-        bunnyVideoId: asset.bunnyVideoId,
-        url: asset.url,
-      });
-      return jsonError(409, "IN_USE", { usedCount, usage: refs });
+      const { refs, hiddenCount } = await findUsage(
+        { id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url },
+        viewerOf(user),
+      );
+      return jsonError(409, "IN_USE", { usedCount, usage: refs, usageHidden: hiddenCount });
     }
 
     await prisma.mediaAsset.update({
