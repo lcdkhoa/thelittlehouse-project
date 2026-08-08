@@ -1533,7 +1533,6 @@ export const en: Messages = {
     courseMenu: {
       trigger: "Manage course",
       heading: "Set up & run the course",
-      rare: "Not needed every day",
       coTeachersState: "{teachers} co-teachers · {posts} announcements",
       certOn: "On · {count} certificates issued",
       certOff: "Off",
@@ -1541,7 +1540,7 @@ export const en: Messages = {
       proctorOff: "Off",
       backupHint: "Download a .zip or restore from a file",
       ownerOnly: "Only the course owner can open certificates, proctoring and backup.",
-      filesCount: "Files",
+      filesCount: "Course files",
     },
     attachments: {
       lessonTitle: "Lesson files",

@@ -687,9 +687,6 @@ export default function CourseActionMenu({
           >
             {t("teach.courseMenu.heading")}
           </Typography>
-          <Typography variant="caption" sx={{ color: "text.disabled" }}>
-            {t("teach.courseMenu.rare")}
-          </Typography>
         </Stack>
 
         <Box
