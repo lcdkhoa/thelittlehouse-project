@@ -1940,6 +1940,10 @@ export const en: Messages = {
       rotateConfirm: "Reset the link? The old link will stop working.",
       rotateYes: "Reset link",
       done: "Done",
+      statusPublic: "Shared publicly",
+      statusRestricted: "Restricted sharing",
+      statusPublicSub: "Guests visiting via the shared link can learn.",
+      statusRestrictedSub: "Only people on the invite list can access.",
     },
     // Phase 13: class & communication.
     // Drawer inside the course editor (D-139). Renamed from "Classroom" so the

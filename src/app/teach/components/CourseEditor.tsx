@@ -77,6 +77,7 @@ import {
   CheckIcon,
   ImageIcon,
   PaperclipIcon,
+  SendIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -408,6 +409,10 @@ export default function CourseEditor({
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareToken, setShareToken] = useState<string | null>(initialShareToken ?? null);
+  useEffect(() => {
+    setShareToken(initialShareToken ?? null);
+  }, [initialShareToken]);
   const [certOpen, setCertOpen] = useState(false);
   const [proctorOpen, setProctorOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -1242,16 +1247,52 @@ export default function CourseEditor({
           ) : null}
           {isOwner ? (
             <Box sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => setShareOpen(true)}>
+              <Button
+                variant="outlined"
+                startIcon={<SendIcon size={18} />}
+                onClick={() => setShareOpen(true)}
+              >
                 {t("teach.share.button")}
               </Button>
+              <Box
+                sx={{
+                  mt: 1.5,
+                  pl: 1.25,
+                  borderLeft: "2px solid",
+                  borderColor: shareToken ? "success.main" : "divider",
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 600,
+                    display: "block",
+                    color: shareToken ? "success.main" : "text.secondary",
+                  }}
+                >
+                  {shareToken ? t("teach.share.statusPublic") : t("teach.share.statusRestricted")}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    display: "block",
+                    mt: 0.25,
+                    fontSize: "10.5px",
+                    color: "text.secondary",
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {shareToken ? t("teach.share.statusPublicSub") : t("teach.share.statusRestrictedSub")}
+                </Typography>
+              </Box>
               <ShareCourseDialog
                 open={shareOpen}
                 onClose={() => setShareOpen(false)}
                 courseId={course.id}
                 courseSlug={course.slug}
                 courseTitle={course.title}
-                initialShareToken={initialShareToken ?? null}
+                initialShareToken={shareToken}
+                onShareTokenChange={setShareToken}
               />
             </Box>
           ) : null}

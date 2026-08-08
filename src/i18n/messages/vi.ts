@@ -1940,6 +1940,10 @@ export const vi = {
       rotateConfirm: "Đổi mới link? Link cũ sẽ ngừng hoạt động.",
       rotateYes: "Đổi mới",
       done: "Xong",
+      statusPublic: "Đã chia sẻ Công khai",
+      statusRestricted: "Đã chia sẻ trong giới hạn",
+      statusPublicSub: "Khách truy cập bằng liên kết chia sẻ có thể học thử.",
+      statusRestrictedSub: "Chỉ người có trong danh sách lời mời mới được mở.",
     },
     // Ngăn kéo trong trang soạn khóa học (D-139). Tên hiển thị đổi từ "Lớp học"
     // sang "Thông báo & trợ giảng" để nhường tên đó cho khu quản lý tập trung

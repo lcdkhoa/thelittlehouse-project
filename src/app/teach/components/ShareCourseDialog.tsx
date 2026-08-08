@@ -41,6 +41,7 @@ export default function ShareCourseDialog({
   courseSlug,
   courseTitle,
   initialShareToken,
+  onShareTokenChange,
 }: {
   open: boolean;
   onClose: () => void;
@@ -48,6 +49,7 @@ export default function ShareCourseDialog({
   courseSlug: string;
   courseTitle: string;
   initialShareToken: string | null;
+  onShareTokenChange?: (token: string | null) => void;
 }) {
   const { t } = useTranslation();
   const [invites, setInvites] = useState<{ id: string; email: string }[]>([]);
@@ -71,13 +73,17 @@ export default function ShareCourseDialog({
   // Load invites + derive the display URL for an already-enabled link on open.
   useEffect(() => {
     if (!open) return;
+    setToken(initialShareToken);
     api(`/api/courses/${courseId}/invites`, "GET")
       .then(setInvites)
       .catch(() => setInvites([]));
-    if (token && !url && typeof window !== "undefined") {
-      setUrl(`${window.location.origin}/courses/${courseSlug}/learn?share=${token}`);
+    if (initialShareToken && typeof window !== "undefined") {
+      setUrl(`${window.location.origin}/courses/${courseSlug}/learn?share=${initialShareToken}`);
+    } else {
+      setUrl("");
     }
-  }, [open, courseId, courseSlug, token, url]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, courseId, courseSlug]);
 
   const addInvite = async () => {
     const value = email.trim().toLowerCase();
@@ -107,6 +113,7 @@ export default function ShareCourseDialog({
     try {
       const data = await api(`/api/courses/${courseId}/share`, "POST");
       setToken(data.token);
+      onShareTokenChange?.(data.token);
       setUrl(data.url);
     } catch (err) {
       setError(serverErrorMessage(t, err, t("errors.generic")));
@@ -121,6 +128,7 @@ export default function ShareCourseDialog({
     try {
       await api(`/api/courses/${courseId}/share`, "DELETE");
       setToken(null);
+      onShareTokenChange?.(null);
       setUrl("");
       setConfirmingRotate(false);
     } catch (err) {
@@ -140,6 +148,7 @@ export default function ShareCourseDialog({
     try {
       const data = await api(`/api/courses/${courseId}/share`, "POST", { rotate: true });
       setToken(data.token);
+      onShareTokenChange?.(data.token);
       setUrl(data.url);
       setConfirmingRotate(false);
     } catch (err) {

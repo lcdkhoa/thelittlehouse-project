@@ -67,9 +67,20 @@ function courseFixture(overrides: Record<string, unknown> = {}): SafeCourseDetai
   } as unknown as SafeCourseDetail;
 }
 
-function renderEditor(course: SafeCourseDetail, readiness: LessonReadiness | null = null) {
+function renderEditor(
+  course: SafeCourseDetail,
+  readiness: LessonReadiness | null = null,
+  initialShareToken: string | null = null,
+) {
   return renderWithProviders(
-    withSnackbar(<CourseEditor course={course} readiness={readiness} categories={[]} />),
+    withSnackbar(
+      <CourseEditor
+        course={course}
+        readiness={readiness}
+        categories={[]}
+        initialShareToken={initialShareToken}
+      />
+    ),
     { locale: "en" },
   );
 }
@@ -348,20 +359,29 @@ describe("course management menu (D-330)", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          success: true,
-          data: {
-            coTeachers: 2,
-            announcements: 3,
-            certEnabled: true,
-            certIssued: 8,
-            proctorEnabled: false,
-            attachments: 14,
-          },
-        }),
-      })),
+      vi.fn(async (url) => {
+        const u = String(url);
+        if (u.endsWith("/invites") || u.endsWith("/series")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: [] }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              coTeachers: 2,
+              announcements: 3,
+              certEnabled: true,
+              certIssued: 8,
+              proctorEnabled: false,
+              attachments: 14,
+            },
+          }),
+        };
+      }),
     );
   });
   afterEach(() => {
@@ -401,5 +421,23 @@ describe("course management menu (D-330)", () => {
     renderEditor(courseFixture({ ownerId: null }));
     await userEvent.click(screen.getByRole("button", { name: /Manage course/ }));
     expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
+  });
+
+  it("shows share button and handles restricted sharing state", async () => {
+    renderEditor(courseFixture({ ownerId: null }), null, null);
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const shareBtn = screen.getByRole("button", { name: "Share course…" });
+    expect(shareBtn).toBeInTheDocument();
+    expect(screen.getByText("Restricted sharing")).toBeInTheDocument();
+    expect(screen.getByText("Only people on the invite list can access.")).toBeInTheDocument();
+    await userEvent.click(shareBtn);
+    expect(await screen.findByRole("heading", { name: 'Share "Đại số 10"' })).toBeInTheDocument();
+  });
+
+  it("shows share button and handles public sharing state", async () => {
+    renderEditor(courseFixture({ ownerId: null }), null, "tok");
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByText("Shared publicly")).toBeInTheDocument();
+    expect(screen.getByText("Guests visiting via the shared link can learn.")).toBeInTheDocument();
   });
 });

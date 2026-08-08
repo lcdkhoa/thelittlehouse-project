@@ -28,6 +28,7 @@ function mockFetch() {
   });
 }
 
+const onShareTokenChangeMock = vi.fn();
 const props = {
   open: true,
   onClose: () => {},
@@ -35,12 +36,14 @@ const props = {
   courseSlug: "s1",
   courseTitle: "C",
   initialShareToken: null,
+  onShareTokenChange: onShareTokenChangeMock,
 };
 
 beforeEach(() => {
   // Restore any prior spies (fetch, window.confirm) so mock.calls don't leak
   // across tests, then install a fresh fetch mock.
   vi.restoreAllMocks();
+  onShareTokenChangeMock.mockReset();
   mockFetch();
 });
 
@@ -55,6 +58,7 @@ describe("ShareCourseDialog", () => {
         ([u, i]) => String(u).endsWith("/api/courses/c1/share") && i?.method === "POST",
       );
     expect(posted).toBe(true);
+    expect(onShareTokenChangeMock).toHaveBeenCalledWith("tok");
   });
 
   it("switching to restricted DELETEs /share", async () => {
@@ -68,6 +72,7 @@ describe("ShareCourseDialog", () => {
         );
       expect(deleted).toBe(true);
     });
+    expect(onShareTokenChangeMock).toHaveBeenCalledWith(null);
   });
 
   it("shows the invite input and posts an invite", async () => {
@@ -111,6 +116,7 @@ describe("ShareCourseDialog", () => {
         );
       expect(rotated).toBe(true);
     });
+    expect(onShareTokenChangeMock).toHaveBeenCalledWith("tok");
   });
 
   it("does not rotate when the inline confirm is cancelled", async () => {
