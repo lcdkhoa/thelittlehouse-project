@@ -3245,6 +3245,7 @@ export const en: Messages = {
     searchPlaceholder: "Search features...",
     showDiffsOnly: "Show differences only",
     noMatchingFeatures: "No matching features found",
+    comparePlans: "Compare two plans",
     free: "Free",
     perMonth: "/ month",
     currentPlan: "Your plan",

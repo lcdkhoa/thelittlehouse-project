@@ -90,6 +90,29 @@ export default function PricingTable({
   const [searchTerm, setSearchTerm] = useState("");
   const [diffsOnly, setDiffsOnly] = useState(false);
 
+  // Spec §5.2: under 720px the 3-column matrix does not fit (measured: it wants
+  // 362px inside a 332px container even with every min-width cleared), and since
+  // the header sticks to the page scroller the table no longer has a horizontal
+  // scrollport of its own. So a narrow screen compares exactly two plans.
+  // Default = the visitor's current plan and the next tier up, falling back to
+  // the top two when they are already on the highest tier.
+  const defaultPair = (): string[] => {
+    const byRank = [...plans].sort((a, b) => a.rank - b.rank);
+    const currentIdx = byRank.findIndex((p) => p.key === currentPlanKey);
+    const pair = byRank.slice(Math.max(0, currentIdx), Math.max(0, currentIdx) + 2);
+    return (pair.length === 2 ? pair : byRank.slice(-2)).map((p) => p.id);
+  };
+  const [comparePair, setComparePair] = useState<string[]>(defaultPair);
+
+  // Never fewer than two: clicking a selected plan is a no-op, clicking a third
+  // evicts the older of the pair (FIFO) so the picker cannot reach an empty or
+  // single-column state.
+  function toggleCompare(planId: string) {
+    setComparePair((prev) => (prev.includes(planId) ? prev : [prev[1], planId]));
+  }
+
+  const hiddenPlanIds = plans.filter((p) => !comparePair.includes(p.id)).map((p) => p.id);
+
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
   // Only offer terms that actually have a price row on some paid plan — a term
@@ -525,12 +548,66 @@ export default function PricingTable({
           />
         </Box>
 
+        {plans.length > 2 && (
+          <Box
+            sx={(theme) => ({
+              px: 2.5,
+              pb: 2.5,
+              // Narrow-only control. Gated by CSS rather than `useMediaQuery`,
+              // which returns false on the first render and would flash the
+              // desktop layout on a phone (HeaderMobileNav.tsx:15-17).
+              [theme.breakpoints.up(720)]: { display: "none" },
+            })}
+          >
+            <ToggleButtonGroup
+              value={comparePair}
+              aria-label={t("pricing.comparePlans")}
+              size="small"
+              fullWidth
+              sx={{ "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 600 } }}
+            >
+              {plans.map((p) => (
+                <ToggleButton
+                  key={p.id}
+                  value={p.id}
+                  selected={comparePair.includes(p.id)}
+                  onClick={() => toggleCompare(p.id)}
+                >
+                  {p.name}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </Box>
+        )}
+
         <Box
           sx={{
             bgcolor: "background.paper",
           }}
         >
-          <Table sx={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
+          <Table
+            sx={(theme) => ({
+              borderCollapse: "separate",
+              borderSpacing: 0,
+              width: "100%",
+              // Phone gutters. MUI's default 16px per side costs 96px across
+              // three columns — more than a 320px screen can spare once the two
+              // value columns claim their ~76px each.
+              "& th, & td": { px: { xs: 1, sm: 2 } },
+              // Under 720px only the two chosen plans are compared. Hidden with
+              // CSS rather than unmounted so the >=720px layout still renders
+              // all three columns from the same DOM.
+              ...(hiddenPlanIds.length
+                ? {
+                    [theme.breakpoints.down(720)]: {
+                      [hiddenPlanIds.map((id) => `& [data-plan="${id}"]`).join(", ")]: {
+                        display: "none",
+                      },
+                    },
+                  }
+                : {}),
+            })}
+          >
             <TableHead>
               <TableRow>
                 <TableCell
@@ -545,7 +622,10 @@ export default function PricingTable({
                     left: 0,
                     zIndex: 14,
                     bgcolor: "background.paper",
-                    minWidth: { xs: 150, sm: 235 },
+                    // 120 is not cosmetic: measured, 120 + 8px cell padding is
+                    // exactly what makes the two-plan table fit a 320px phone
+                    // with zero overflow. 150 still overflowed every phone size.
+                    minWidth: { xs: 120, sm: 235 },
                     py: 1.5,
                   }}
                 >

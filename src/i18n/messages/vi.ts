@@ -3251,6 +3251,7 @@ export const vi = {
     searchPlaceholder: "Tìm kiếm tính năng...",
     showDiffsOnly: "Chỉ hiện điểm khác biệt",
     noMatchingFeatures: "Không tìm thấy tính năng phù hợp",
+    comparePlans: "So sánh hai gói",
     free: "Miễn phí",
     perMonth: "/ tháng",
     currentPlan: "Gói hiện tại",
