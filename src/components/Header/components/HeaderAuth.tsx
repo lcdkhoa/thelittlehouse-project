@@ -9,6 +9,7 @@ import {
   HelpIcon,
   LogInIcon,
   PaletteIcon,
+  SparkleIcon,
   UserCircleIcon,
 } from "@/components/icons";
 import {
@@ -34,6 +35,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { PATTERN_INTENSITIES, type PatternIntensity } from "@/styles/page-pattern";
 import { THEME_IDS, THEMES } from "@/themes/registry";
 import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
@@ -50,7 +52,8 @@ export default function HeaderAuth() {
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const { planKey } = useEntitlements();
-  const { themePreset, setThemePreset } = useThemePreference();
+  const { themePreset, setThemePreset, patternIntensity, setPatternIntensity } =
+    useThemePreference();
   const snackbar = useSnackbar();
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
@@ -103,6 +106,26 @@ export default function HeaderAuth() {
       if (!res.ok) throw new Error("failed");
     } catch {
       setThemePreset(prev); // rollback
+      snackbar.error(t("common.errors.generic"));
+    }
+  };
+
+  // Độ đậm hoa văn nền (D-360). Gửi RIÊNG `patternIntensity` — không kèm
+  // `themePreset` — vì route chỉ ghi những khoá thực sự có mặt; gửi kèm sẽ biến
+  // một thao tác đổi hoa văn thành hai lần ghi.
+  const choosePattern = async (value: PatternIntensity) => {
+    const prev = patternIntensity;
+    setPatternIntensity(value); // optimistic
+    close();
+    try {
+      const res = await fetch("/api/account/theme", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ patternIntensity: value }),
+      });
+      if (!res.ok) throw new Error("failed");
+    } catch {
+      setPatternIntensity(prev); // rollback
       snackbar.error(t("common.errors.generic"));
     }
   };
@@ -260,6 +283,40 @@ export default function HeaderAuth() {
               )}
             </ListItemIcon>
             <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
+          </MenuItem>
+        ))}
+        {/* Hoa văn nền (D-360) — cùng menu với bộ giao diện vì cùng là "trông
+            như thế nào", nhưng là một trục riêng: bộ giao diện quyết định HÌNH
+            hoa văn, ba nấc này quyết định ĐỘ ĐẬM. Không có cổng tier (D-356 A1). */}
+        <ListSubheader
+          disableSticky
+          sx={{
+            bgcolor: "transparent",
+            lineHeight: 2.2,
+            display: "flex",
+            alignItems: "center",
+            gap: 0.75,
+            color: "text.secondary",
+          }}
+        >
+          <SparkleIcon size={16} />
+          {t("themes.pattern.label")}
+        </ListSubheader>
+        {PATTERN_INTENSITIES.map((value) => (
+          <MenuItem
+            key={value}
+            selected={patternIntensity === value}
+            onClick={() => choosePattern(value)}
+            dense
+          >
+            <ListItemIcon>
+              {patternIntensity === value ? (
+                <CheckIcon size={20} />
+              ) : (
+                <Radio size="small" checked={false} />
+              )}
+            </ListItemIcon>
+            <ListItemText>{t(`themes.pattern.${value}`)}</ListItemText>
           </MenuItem>
         ))}
         <Divider />

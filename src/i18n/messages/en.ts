@@ -522,6 +522,12 @@ export const en: Messages = {
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
     },
+    pattern: {
+      label: "Background pattern",
+      flat: "Flat",
+      soft: "Soft",
+      bold: "Bold",
+    },
   },
   myLearning: {
     title: "My Learning",
