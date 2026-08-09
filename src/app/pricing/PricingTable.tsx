@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, MinusIcon } from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
+import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
+import CampaignBadge from "@/components/CampaignBadge";
 import {
   Box,
   Button,
@@ -21,7 +24,7 @@ import {
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatVnd } from "@/utils/format";
-import CampaignBadge from "@/components/CampaignBadge";
+import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import type { PricingPromo } from "./page";
@@ -51,6 +54,15 @@ interface FeatureRow {
   unit: string | null;
 }
 
+function normalizeDiacritics(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
 export default function PricingTable({
   isAuthenticated,
   currentPlanKey,
@@ -75,6 +87,31 @@ export default function PricingTable({
   const cells = new Set(enabledCells);
   const currentRank = plans.find((p) => p.key === currentPlanKey)?.rank ?? 0;
   const [interval, setInterval] = useState<BillingInterval>("MONTH");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [diffsOnly, setDiffsOnly] = useState(false);
+
+  // Spec §5.2: under 720px the 3-column matrix does not fit (measured: it wants
+  // 362px inside a 332px container even with every min-width cleared), and since
+  // the header sticks to the page scroller the table no longer has a horizontal
+  // scrollport of its own. So a narrow screen compares exactly two plans.
+  // Default = the visitor's current plan and the next tier up, falling back to
+  // the top two when they are already on the highest tier.
+  const defaultPair = (): string[] => {
+    const byRank = [...plans].sort((a, b) => a.rank - b.rank);
+    const currentIdx = byRank.findIndex((p) => p.key === currentPlanKey);
+    const pair = byRank.slice(Math.max(0, currentIdx), Math.max(0, currentIdx) + 2);
+    return (pair.length === 2 ? pair : byRank.slice(-2)).map((p) => p.id);
+  };
+  const [comparePair, setComparePair] = useState<string[]>(defaultPair);
+
+  // Never fewer than two: clicking a selected plan is a no-op, clicking a third
+  // evicts the older of the pair (FIFO) so the picker cannot reach an empty or
+  // single-column state.
+  function toggleCompare(planId: string) {
+    setComparePair((prev) => (prev.includes(planId) ? prev : [prev[1], planId]));
+  }
+
+  const hiddenPlanIds = plans.filter((p) => !comparePair.includes(p.id)).map((p) => p.id);
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
@@ -105,13 +142,86 @@ export default function PricingTable({
     return { pct: max, upTo: pcts.length !== sellers || new Set(pcts).size > 1 };
   }
 
+  function isFeatureIdenticalAcrossPlans(f: FeatureRow): boolean {
+    if (plans.length <= 1) return true;
+    if (f.valueType === "boolean") {
+      const firstVal = cells.has(`${plans[0].id}:${f.id}`);
+      return plans.every((p) => cells.has(`${p.id}:${f.id}`) === firstVal);
+    } else {
+      const firstVal = cellValues[`${plans[0].id}:${f.id}`] ?? "";
+      return plans.every((p) => (cellValues[`${p.id}:${f.id}`] ?? "") === firstVal);
+    }
+  }
+
+  const normalizedSearch = normalizeDiacritics(searchTerm.trim());
+
+  const filteredFeatures = features.filter((f) => {
+    if (normalizedSearch) {
+      const featureName = normalizeDiacritics(f.name);
+      if (!featureName.includes(normalizedSearch)) return false;
+    }
+    if (diffsOnly && isFeatureIdenticalAcrossPlans(f)) {
+      return false;
+    }
+    return true;
+  });
+
+  // `page.tsx` resolves the category from FEATURE_REGISTRY, so `catKey` is a
+  // canonical key ("teaching"), not the DB's Vietnamese display text. The raw
+  // fallback still matters: `translate()` returns the key itself when a message
+  // is missing (src/i18n/index.ts:44), and a leaked "features.category.X" on the
+  // page is worse than showing the value as authored.
+  const getCategoryLabel = (catKey: string): string => {
+    const i18nKey = `features.category.${catKey}`;
+    const translated = t(i18nKey);
+    return translated !== i18nKey ? translated : catKey;
+  };
+
+  interface CategoryGroup {
+    categoryKey: string | null;
+    categoryLabel: string;
+    features: FeatureRow[];
+  }
+
+  const categoryGroups: CategoryGroup[] = [];
+  const groupMap = new Map<string | null, FeatureRow[]>();
+
+  filteredFeatures.forEach((f) => {
+    const cat = f.category ?? null;
+    if (!groupMap.has(cat)) {
+      groupMap.set(cat, []);
+    }
+    groupMap.get(cat)!.push(f);
+  });
+
+  groupMap.forEach((groupFeatures, catKey) => {
+    if (groupFeatures.length > 0) {
+      const categoryLabel = catKey ? getCategoryLabel(catKey) : "";
+      categoryGroups.push({
+        categoryKey: catKey,
+        categoryLabel,
+        features: groupFeatures,
+      });
+    }
+  });
+
+  const categoryOrderMap = new Map<string, number>(
+    FEATURE_CATEGORY_ORDER.map((cat, idx) => [cat, idx]),
+  );
+
+  categoryGroups.sort((a, b) => {
+    const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
+    const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
+    return orderA - orderB;
+  });
+
   return (
     <Box sx={{ width: "100%", mx: "auto" }}>
       {availableIntervals.length > 1 && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 4 }}>
           <ToggleButtonGroup
-            exclusive
             value={interval}
+            exclusive
             onChange={(_e, v: BillingInterval | null) => v && setInterval(v)}
             aria-label={t("pricing.billingTerm")}
             sx={{
@@ -148,7 +258,7 @@ export default function PricingTable({
           </ToggleButtonGroup>
         </Box>
       )}
-      {/* 3 cards side-by-side */}
+
       <Box
         sx={{
           display: "grid",
@@ -159,14 +269,11 @@ export default function PricingTable({
       >
         {plans.map((p) => {
           const isHighlighted = p.key === highlightKey;
-          // Price for the selected term. A paid plan missing this term's row
-          // falls back to its monthly price rather than rendering "Free".
           const termPrice =
             p.prices.find((pr) => pr.interval === interval)?.amount ??
             p.prices.find((pr) => pr.interval === "MONTH")?.amount ??
             null;
           const targetRank = p.rank;
-          // Auto-applied campaign for this plan AND term (D-160/D-272).
           const promo = termPrice ? promos[`${p.key}:${interval}`] : undefined;
           const promoLabel = promo
             ? promo.type === "PERCENT"
@@ -196,7 +303,6 @@ export default function PricingTable({
               })}
             >
               <Box>
-                {/* Top: Name & Icon */}
                 <Box
                   sx={{
                     display: "flex",
@@ -239,12 +345,10 @@ export default function PricingTable({
                   </Box>
                 </Box>
 
-                {/* Description */}
                 <Typography variant="body2" sx={{ color: "text.secondary", minHeight: 40, mb: 3 }}>
                   {p.description || ""}
                 </Typography>
 
-                {/* Price */}
                 <Box sx={{ mb: 4 }}>
                   {termPrice == null || termPrice === 0 ? (
                     <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
@@ -296,8 +400,6 @@ export default function PricingTable({
                           {t("pricing.currencySymbol")} {t(`pricing.per.${interval}`)}
                         </Typography>
                       </Box>
-                      {/* Per-month equivalent — the comparable number across
-                          terms. Rounded, so it is labelled "≈". */}
                       {interval !== "MONTH" && (
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                           <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -308,8 +410,6 @@ export default function PricingTable({
                               ).toLocaleString(bcp47),
                             })}
                           </Typography>
-                          {/* This plan's own saving — the term switch can only
-                              show one number for the whole catalog (D-284). */}
                           {savingFor(p, interval) > 0 && (
                             <Chip
                               size="small"
@@ -333,11 +433,8 @@ export default function PricingTable({
                 </Box>
               </Box>
 
-              {/* Action Button */}
               <Box>
                 {!isAuthenticated && p.key === "free" ? (
-                  // Anonymous visitor: the free column is a signup CTA, not a
-                  // disabled "current plan" state.
                   <Button
                     variant="outlined"
                     fullWidth
@@ -390,27 +487,140 @@ export default function PricingTable({
         })}
       </Box>
 
-      {/* Comparison Table */}
       <Paper
         elevation={0}
         sx={{
-          p: 3,
-          borderRadius: `${tokens.radius.md}px`,
-          border: `1px solid`,
+          borderRadius: `${tokens.radius.lg}px`,
+          border: "1px solid",
           borderColor: "divider",
-          overflowX: "auto",
+          // `clip`, NOT `hidden`: both clip the rounded corners, but `hidden`
+          // makes this box a scrollport and steals `position: sticky` from the
+          // page scroller — measured, the header then stops pinning entirely.
+          overflow: "clip",
         }}
       >
-        <Box sx={{ minWidth: 640 }}>
-          <Table sx={{ borderCollapse: "separate", borderSpacing: 0 }}>
+        <Box
+          sx={{
+            p: 2.5,
+            bgcolor: "background.paper",
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            justifyContent: "space-between",
+            gap: 2,
+          }}
+        >
+          <ModernTextField
+            kind="search"
+            size="small"
+            placeholder={t("pricing.searchPlaceholder")}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm("")}
+            sx={{ maxWidth: { sm: 300 }, width: "100%" }}
+          />
+          {/* With a single plan every feature is trivially "identical", so the
+              toggle would empty the entire table and read as a broken page. */}
+          {plans.length > 1 && (
+            <ModernToggle
+              checked={diffsOnly}
+              onChange={(e) => setDiffsOnly(e.target.checked)}
+              label={t("pricing.showDiffsOnly")}
+              size="small"
+            />
+          )}
+        </Box>
+
+        {plans.length > 2 && (
+          <Box
+            sx={(theme) => ({
+              px: 2.5,
+              pb: 2.5,
+              // Narrow-only control. Gated by CSS rather than `useMediaQuery`,
+              // which returns false on the first render and would flash the
+              // desktop layout on a phone (HeaderMobileNav.tsx:15-17).
+              [theme.breakpoints.up(720)]: { display: "none" },
+            })}
+          >
+            <ToggleButtonGroup
+              value={comparePair}
+              aria-label={t("pricing.comparePlans")}
+              size="small"
+              fullWidth
+              sx={{ "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 600 } }}
+            >
+              {plans.map((p) => (
+                <ToggleButton
+                  key={p.id}
+                  value={p.id}
+                  selected={comparePair.includes(p.id)}
+                  onClick={() => toggleCompare(p.id)}
+                >
+                  {p.name}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </Box>
+        )}
+
+        <Box
+          sx={{
+            bgcolor: "background.paper",
+          }}
+        >
+          <Table
+            sx={(theme) => ({
+              borderCollapse: "separate",
+              borderSpacing: 0,
+              width: "100%",
+              // Phone gutters. MUI's default 16px per side costs 96px across
+              // three columns — more than a 320px screen can spare once the two
+              // value columns claim their ~76px each.
+              "& th, & td": { px: { xs: 1, sm: 2 } },
+              // Under 720px only the two chosen plans are compared. Hidden with
+              // CSS rather than unmounted so the >=720px layout still renders
+              // all three columns from the same DOM.
+              ...(hiddenPlanIds.length
+                ? {
+                    [theme.breakpoints.down(720)]: {
+                      [hiddenPlanIds.map((id) => `& [data-plan="${id}"]`).join(", ")]: {
+                        display: "none",
+                      },
+                    },
+                  }
+                : {}),
+            })}
+          >
             <TableHead>
               <TableRow>
                 <TableCell
                   sx={{
                     fontWeight: 700,
                     color: "text.secondary",
-                    borderBottom: `1px solid`,
-                    borderColor: "divider",
+                    // top: 0 — NOT HEADER_HEIGHT. ClientWrapper reserves the 64px
+                    // header with `pt`, so 0 lands flush under it; 64 would leave
+                    // a 64px gap (measured).
+                    position: "sticky",
+                    top: 0,
+                    left: 0,
+                    zIndex: 14,
+                    bgcolor: "background.paper",
+                    // 120 is not cosmetic: measured, 120 + 8px cell padding is
+                    // exactly what makes the two-plan table fit a 320px phone
+                    // with zero overflow. 150 still overflowed every phone size.
+                    minWidth: { xs: 120, sm: 235 },
+                    py: 1.5,
+                    // Quiet separator (1px divider), a deliberate divergence from
+                    // mockup line 468's `2px solid primary` — owner toned this
+                    // down in 1e4f5d5f and that stands. It cannot be absent
+                    // though: the row floats over scrolling content, and MUI's
+                    // default measures rgb(252,251,250) on a white cell.
+                    borderBottom: "1px solid",
+                    borderBottomColor: "divider",
+                    borderRight: "1px solid",
+                    borderRightColor: "divider",
                   }}
                 >
                   {t("pricing.features")}
@@ -420,26 +630,24 @@ export default function PricingTable({
                   return (
                     <TableCell
                       key={p.id}
+                      data-plan={p.id}
                       align="center"
-                      sx={
-                        isHighlighted
-                          ? (theme) => ({
+                      sx={(theme) => ({
+                        position: "sticky",
+                        top: 0,
+                        zIndex: 12,
+                        bgcolor: isHighlighted ? "primary.50" : "background.paper",
+                        fontWeight: 700,
+                        color: isHighlighted ? "primary.main" : "text.primary",
+                        py: 1.5,
+                        borderBottom: `1px solid ${theme.palette.divider}`,
+                        ...(isHighlighted
+                          ? {
                               borderLeft: `2px solid ${theme.palette.primary.main}`,
                               borderRight: `2px solid ${theme.palette.primary.main}`,
-                              borderTop: `2px solid ${theme.palette.primary.main}`,
-                              borderRadius: `10px 10px 0 0`,
-                              bgcolor: "primary.50",
-                              fontWeight: 700,
-                              color: "primary.main",
-                              borderBottom: `2px solid ${theme.palette.primary.main}`,
-                            })
-                          : {
-                              fontWeight: 700,
-                              color: "text.primary",
-                              borderBottom: `1px solid`,
-                              borderColor: "divider",
                             }
-                      }
+                          : {}),
+                      })}
                     >
                       {p.name}
                     </TableCell>
@@ -448,83 +656,129 @@ export default function PricingTable({
               </TableRow>
             </TableHead>
             <TableBody>
-              {features.map((f, fIdx) => (
-                <TableRow key={f.id} hover>
-                  <TableCell
-                    sx={{
-                      fontWeight: 500,
-                      color: "text.primary",
-                      borderBottom: `1px solid`,
-                      borderColor: "divider",
-                    }}
-                  >
-                    {f.name}
+              {filteredFeatures.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={plans.length + 1} align="center" sx={{ py: 6 }}>
+                    <Typography color="text.secondary" variant="body1">
+                      {t("pricing.noMatchingFeatures")}
+                    </Typography>
                   </TableCell>
-                  {plans.map((p) => {
-                    const cellKey = `${p.id}:${f.id}`;
-                    const isHighlighted = p.key === highlightKey;
-                    const isLastRow = fIdx === features.length - 1;
-                    return (
-                      <TableCell
-                        key={p.id}
-                        align="center"
-                        sx={
-                          isHighlighted
-                            ? (theme) => ({
-                                borderLeft: `2px solid ${theme.palette.primary.main}`,
-                                borderRight: `2px solid ${theme.palette.primary.main}`,
-                                bgcolor: "primary.50",
-                                borderBottom: isLastRow
-                                  ? `2px solid ${theme.palette.primary.main}`
-                                  : `1px solid ${theme.palette.divider}`,
-                                ...(isLastRow
-                                  ? {
-                                      borderRadius: `0 0 10px 10px`,
-                                    }
-                                  : {}),
-                              })
-                            : {
-                                borderBottom: `1px solid`,
-                                borderColor: "divider",
-                              }
-                        }
-                      >
-                        {f.valueType === "boolean" ? (
-                          cells.has(cellKey) ? (
-                            <CheckIcon
-                              size={20}
-                              data-testid="check-icon"
-                              sx={{ color: "success.main" }}
-                            />
-                          ) : (
-                            <MinusIcon
-                              size={20}
-                              data-testid="minus-icon"
-                              sx={{ color: "text.disabled" }}
-                            />
-                          )
-                        ) : (
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {cellValues[cellKey]
-                              ? (() => {
-                                  const val = cellValues[cellKey];
-                                  const num = Number(val);
-                                  if (!isNaN(num) && num >= 999999) {
-                                    return t("pricing.unlimited");
-                                  }
-                                  // `unit` is an English registry key, not display
-                                  // text — localize it (same as PlanBenefits).
-                                  const unit = f.unit ? t(`features.units.${f.unit}`) : "";
-                                  return `${val}${unit ? ` ${unit}` : ""}`;
-                                })()
-                              : "—"}
-                          </Typography>
-                        )}
-                      </TableCell>
-                    );
-                  })}
                 </TableRow>
-              ))}
+              ) : (
+                categoryGroups.map((group) => {
+                  return (
+                    <Fragment key={`group-${group.categoryKey ?? "uncategorized"}`}>
+                      {group.categoryLabel && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={plans.length + 1}
+                            sx={{
+                              bgcolor: "neutral.100",
+                              fontWeight: 700,
+                              fontSize: "0.75rem",
+                              color: "text.secondary",
+                              letterSpacing: "0.08em",
+                              textTransform: "uppercase",
+                              py: 1,
+                              px: 2,
+                              borderBottom: "1px solid",
+                              borderColor: "divider",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 10,
+                            }}
+                          >
+                            {group.categoryLabel}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {group.features.map((f) => (
+                        <TableRow
+                          key={f.id}
+                          hover
+                          // The frozen cell paints its own opaque background, and
+                          // cell backgrounds always paint above row backgrounds —
+                          // so MUI's row hover alone stops dead at the first
+                          // column (mockup line 477).
+                          sx={{ "&:hover td": { bgcolor: "primary.50" } }}
+                        >
+                          <TableCell
+                            sx={{
+                              fontWeight: 500,
+                              color: "text.primary",
+                              borderBottom: `1px solid`,
+                              borderColor: "divider",
+                              borderRight: "1px solid",
+                              borderRightColor: "divider",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 11,
+                              bgcolor: "background.paper",
+                              minWidth: { xs: 120, sm: 235 },
+                            }}
+                          >
+                            {f.name}
+                          </TableCell>
+                          {plans.map((p) => {
+                            const cellKey = `${p.id}:${f.id}`;
+                            const isHighlighted = p.key === highlightKey;
+                            return (
+                              <TableCell
+                                key={p.id}
+                                data-plan={p.id}
+                                align="center"
+                                sx={
+                                  isHighlighted
+                                    ? (theme) => ({
+                                        borderLeft: `2px solid ${theme.palette.primary.main}`,
+                                        borderRight: `2px solid ${theme.palette.primary.main}`,
+                                        bgcolor: "primary.50",
+                                        borderBottom: `1px solid ${theme.palette.divider}`,
+                                      })
+                                    : {
+                                        borderBottom: `1px solid`,
+                                        borderColor: "divider",
+                                      }
+                                }
+                              >
+                                {f.valueType === "boolean" ? (
+                                  cells.has(cellKey) ? (
+                                    <CheckIcon
+                                      size={20}
+                                      data-testid="check-icon"
+                                      sx={{ color: "success.main" }}
+                                    />
+                                  ) : (
+                                    <MinusIcon
+                                      size={20}
+                                      data-testid="minus-icon"
+                                      sx={{ color: "text.disabled" }}
+                                    />
+                                  )
+                                ) : (
+                                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    {cellValues[cellKey]
+                                      ? (() => {
+                                          const val = cellValues[cellKey];
+                                          const num = Number(val);
+                                          if (!isNaN(num) && num >= 999999) {
+                                            return t("pricing.unlimited");
+                                          }
+                                          const unit = f.unit ? t(`features.units.${f.unit}`) : "";
+                                          return `${val}${unit ? ` ${unit}` : ""}`;
+                                        })()
+                                      : "—"}
+                                  </Typography>
+                                )}
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      ))}
+                    </Fragment>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         </Box>

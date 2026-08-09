@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import PricingTable from "./PricingTable";
@@ -319,5 +319,324 @@ describe("PricingTable — comparison table", () => {
     // Below the 999999 "unlimited" threshold and with no unit key, the cell
     // renders the bare number with no trailing unit text.
     expect(screen.getByText("5")).toBeInTheDocument();
+  });
+});
+
+describe("PricingTable — search, filter, and category grouping", () => {
+  it("filters features by search query (accent-insensitive)", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "auto");
+
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+    expect(screen.queryByText("Max courses")).not.toBeInTheDocument();
+  });
+
+  it("performs accent-insensitive Vietnamese diacritic search matching", async () => {
+    const u = userEvent.setup();
+    const viFeatures = [
+      {
+        id: "f-vi-1",
+        key: "rich_editor_math",
+        name: "Trình soạn thảo nâng cao",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-vi-2",
+        key: "device_limit",
+        name: "Giới hạn thiết bị",
+        category: "account",
+        valueType: "number" as const,
+        unit: null,
+      },
+    ];
+    renderWithProviders(<PricingTable {...baseProps} features={viFeatures} />, { locale: "vi" });
+
+    const searchInput = screen.getByPlaceholderText(/tìm kiếm tính năng/i);
+    await u.type(searchInput, "soan thao");
+
+    expect(screen.getByText("Trình soạn thảo nâng cao")).toBeInTheDocument();
+    expect(screen.queryByText("Giới hạn thiết bị")).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state message when search yields no matching features", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "nonexistentfeature");
+
+    expect(screen.getByText(/no matching features found/i)).toBeInTheDocument();
+  });
+
+  it("filters rows to show differences only when toggle is enabled", async () => {
+    const u = userEvent.setup();
+    const diffFeatures = [
+      {
+        id: "f-same",
+        key: "same_feature",
+        name: "Same feature across all",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-diff",
+        key: "diff_feature",
+        name: "Different feature across plans",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+    ];
+    const enabledCells = ["p-ultra:f-diff"];
+
+    renderWithProviders(
+      <PricingTable {...baseProps} features={diffFeatures} enabledCells={enabledCells} />,
+    );
+
+    expect(screen.getByText("Same feature across all")).toBeInTheDocument();
+    expect(screen.getByText("Different feature across plans")).toBeInTheDocument();
+
+    const diffToggle = screen.getByLabelText(/show differences only/i);
+    await u.click(diffToggle);
+
+    expect(screen.queryByText("Same feature across all")).not.toBeInTheDocument();
+    expect(screen.getByText("Different feature across plans")).toBeInTheDocument();
+  });
+
+  it("groups features by category and auto-hides category headers when empty", async () => {
+    const u = userEvent.setup();
+    const multiCatFeatures = [
+      {
+        id: "f-cat1",
+        key: "f1",
+        name: "Feature One",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-cat2",
+        key: "f2",
+        name: "Feature Two",
+        category: "teaching",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+    ];
+
+    renderWithProviders(<PricingTable {...baseProps} features={multiCatFeatures} />);
+
+    expect(screen.getByText("Authoring")).toBeInTheDocument();
+    expect(screen.getByText("Teaching")).toBeInTheDocument();
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "One");
+
+    expect(screen.getByText("Authoring")).toBeInTheDocument();
+    expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
+  });
+
+  it("leaves no scroll-container ancestor between the sticky header and the page", () => {
+    // `position: sticky` resolves against the nearest scrollport ancestor. Any
+    // ancestor with overflow auto/scroll/hidden silently steals the sticky from
+    // the page scroller and the header stops pinning — which is exactly what
+    // shipped twice on this branch while a z-index-only assertion stayed green.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const corner = screen.getByText("Features").closest("th")!;
+
+    const scrollports: string[] = [];
+    let el: HTMLElement | null = corner.parentElement;
+    while (el && el !== document.body) {
+      const cs = getComputedStyle(el);
+      if (
+        [cs.overflow, cs.overflowX, cs.overflowY].some((v) =>
+          ["auto", "scroll", "hidden"].includes(v),
+        )
+      ) {
+        scrollports.push(`${el.tagName}[${el.className}] → ${cs.overflow || cs.overflowY}`);
+      }
+      el = el.parentElement;
+    }
+    expect(scrollports).toEqual([]);
+  });
+
+  it("pins the header at the top of the page scroller, not below a second header offset", () => {
+    // ClientWrapper already reserves the 64px header via `pt`, so the sticky
+    // offset must be 0. `top: HEADER_HEIGHT` would park the row 64px too low.
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const corner = screen.getByText("Features").closest("th")!;
+    expect(corner).toHaveStyle({ position: "sticky", top: "0px", zIndex: 14 });
+
+    const planHeader = screen.getByRole("columnheader", { name: "Premium" });
+    expect(planHeader).toHaveStyle({ position: "sticky", top: "0px", zIndex: 12 });
+
+    // The z-index ladder from spec §13.3 still holds below the header. These
+    // stay in place deliberately even though nothing scrolls horizontally any
+    // more — they are correct the moment a fourth plan overflows the table.
+    expect(screen.getByText("Autosave").closest("td")).toHaveStyle({
+      position: "sticky",
+      zIndex: 11,
+    });
+    expect(screen.getByText("Authoring").closest("td")).toHaveStyle({
+      position: "sticky",
+      zIndex: 10,
+    });
+  });
+});
+
+describe("PricingTable — filter edge cases", () => {
+  it("hides the differences filter when there is nothing to compare", () => {
+    // With one plan every feature is trivially "identical", so the toggle would
+    // empty the whole table and read as a broken page.
+    renderWithProviders(<PricingTable {...baseProps} plans={[plans[1]]} />);
+    expect(screen.queryByLabelText(/show differences only/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+  });
+
+  it("still offers the differences filter with two plans", () => {
+    renderWithProviders(<PricingTable {...baseProps} plans={[plans[0], plans[1]]} />);
+    expect(screen.getByLabelText(/show differences only/i)).toBeInTheDocument();
+  });
+});
+
+describe("PricingTable — category labelling", () => {
+  it("labels a category from the canonical registry key, in the active locale", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: "teaching" }]} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Công cụ Giảng dạy")).toBeInTheDocument();
+  });
+
+  it("leaves a feature with no category in an unlabelled group", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: null }]} />,
+    );
+    expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+  });
+
+  it("falls back to the raw value rather than printing a bare i18n key", () => {
+    // `translate()` returns the key itself when a message is missing
+    // (src/i18n/index.ts:44), so an unrecognised category must not render as
+    // "features.category.Lớp học". Raw text is ugly; a leaked key is a bug.
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: "Lớp học" }]} />,
+    );
+    expect(screen.queryByText(/features\.category\./)).not.toBeInTheDocument();
+    expect(screen.getByText("Lớp học")).toBeInTheDocument();
+  });
+});
+
+describe("PricingTable — pinned-header chrome", () => {
+  it("separates the pinned header from the body with the same visible line the rows use", () => {
+    // Once the row floats over scrolling content it cannot be edgeless. MUI's
+    // default TableCell border is a lightened divider — measured rgb(252,251,250)
+    // on a white cell, i.e. invisible. The header must carry the real divider,
+    // the same line the body rows already draw.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const corner = screen.getByText("Features").closest("th")!;
+    const planHeader = screen.getByRole("columnheader", { name: "Premium" });
+    const bodyCell = screen.getByText("Autosave").closest("td")!;
+
+    // Assert the declaration, not the resolved colour: jsdom does not apply
+    // MUI's own TableCell default, so comparing colours passes vacuously and
+    // could never go red — the very failure mode this suite already shipped once.
+    expect(getComputedStyle(bodyCell).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(corner).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(corner).borderBottomWidth).toBe("1px");
+    expect(getComputedStyle(planHeader).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(planHeader).borderBottomWidth).toBe("1px");
+  });
+
+  it("gives the frozen feature column a right edge", () => {
+    // Without it, content slides under the frozen column with no seam the
+    // moment the table is wide enough to scroll (mockup line 474).
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const featureCell = screen.getByText("Autosave").closest("td")!;
+    expect(getComputedStyle(featureCell).borderRightStyle).toBe("solid");
+  });
+
+  it("carries the row hover across the frozen feature column", () => {
+    // The frozen cell paints its own opaque background, and cell backgrounds
+    // always paint above row backgrounds — so without an explicit rule the
+    // hover tint stops dead at the first column (mockup line 477).
+    const { container } = renderWithProviders(<PricingTable {...baseProps} />);
+    const rules = [...container.ownerDocument.styleSheets].flatMap((s) => {
+      try {
+        return [...s.cssRules].map((r) => r.cssText);
+      } catch {
+        return [];
+      }
+    });
+    expect(rules.some((r) => /:hover\s+td\b/.test(r))).toBe(true);
+  });
+});
+
+describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
+  it("offers a two-plan compare picker with exactly two plans selected by default", () => {
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const pressed = within(group)
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed).toHaveLength(2);
+    // Defaults to the current plan plus the next tier up — the comparison the
+    // visitor actually came for. currentPlanKey is "free" here.
+    expect(pressed.map((b) => b.textContent)).toEqual(["Free", "Premium"]);
+  });
+
+  it("defaults to the current paid plan and the tier above it", () => {
+    renderWithProviders(<PricingTable {...baseProps} currentPlanKey="premium" />);
+    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const pressed = within(group)
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed.map((b) => b.textContent)).toEqual(["Premium", "Ultra"]);
+  });
+
+  it("falls back to the top two plans when the current plan is the highest tier", () => {
+    // No "next tier up" exists — the picker must still open with two plans
+    // rather than one, or the table renders a single column.
+    renderWithProviders(<PricingTable {...baseProps} currentPlanKey="ultra" />);
+    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const pressed = within(group)
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed.map((b) => b.textContent)).toEqual(["Premium", "Ultra"]);
+  });
+
+  it("swaps the compared pair without ever dropping below two plans", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const pressedNow = () =>
+      within(group)
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent);
+
+    // Picking a third plan evicts the older of the pair, it does not make three.
+    await u.click(within(group).getByRole("button", { name: "Ultra" }));
+    expect(pressedNow()).toEqual(["Premium", "Ultra"]);
+
+    // Clicking an already-selected plan must not deselect it — two is the floor.
+    await u.click(within(group).getByRole("button", { name: "Ultra" }));
+    expect(pressedNow()).toEqual(["Premium", "Ultra"]);
+  });
+
+  it("keeps every plan column in the DOM so the wide layout is unaffected", () => {
+    // The narrow layout hides a column with a CSS media rule, not by unmounting —
+    // unmounting would strip the plan from the >=720px table too.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getByRole("columnheader", { name: "Ultra" })).toBeInTheDocument();
   });
 });

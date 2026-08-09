@@ -3247,6 +3247,10 @@ export const en: Messages = {
   pricing: {
     title: "Pricing",
     subtitle: "Choose the plan that fits you.",
+    searchPlaceholder: "Search features...",
+    showDiffsOnly: "Show differences only",
+    noMatchingFeatures: "No matching features found",
+    comparePlans: "Compare two plans",
     free: "Free",
     perMonth: "/ month",
     currentPlan: "Your plan",

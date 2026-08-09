@@ -170,6 +170,22 @@ Sửa tại chỗ trong `src/app/pricing/PricingTable.tsx`, **không dựng bả
 - **Tiêu đề nhóm phải tự ẩn** khi bộ lọc làm rỗng nhóm đó, nếu không còn lại tiêu đề mồ côi.
 - `< 720px`: đổi sang chế độ **chọn 2 gói để so**, không bắt cuộn ngang 3 cột.
 
+> **Cập nhật sau khi thi hành (D-359, 2026-08-09).** Bảng **KHÔNG có scrollport riêng** — sticky
+> giải theo **khung cuộn trang** (`ClientWrapper`). Ba ràng buộc bắt buộc, đã đo trên trình duyệt
+> thật, đừng suy lại:
+>
+> 1. **Không ancestor nào của `<th>` dính được là scroll container.** `overflow: auto|scroll|hidden`
+>    ở `Paper`/`Box` sẽ cướp sticky và hàng header **thôi ghim hoàn toàn**. `Paper` dùng
+>    **`overflow: clip`** — cắt góc bo mà không tạo scrollport (`hidden` thì có).
+> 2. **`top: 0`, KHÔNG phải `HEADER_HEIGHT`.** `ClientWrapper` đã chừa 64px bằng `pt`, nên `0` ghim
+>    khít dưới header; `HEADER_HEIGHT` ghim ở 128, hụt đúng 64px.
+> 3. Vì không còn cuộn ngang, `sticky; left: 0` ở cột tên tính năng (§5.1 mục 2) và thang z-index
+>    dưới đây thành **no-op đang ngủ**. Giữ nguyên có chủ đích (đúng ngay nếu có gói thứ tư) —
+>    đừng xoá như mã chết.
+>
+> Ngưỡng 720px đã kiểm bằng số đo: container 672px → bảng 670px (vừa); 552px → tràn 88px. Bản hẹp
+> cần `corner minWidth 120` + `padding ô 8px` mới vừa máy 320px.
+
 ### 5.3 Kỳ thanh toán
 
 Giá THÁNG là thật (`plans.ts:489-490` — 179.000₫ / 529.000₫). Giá **QUÝ/NĂM có bản ghi nhưng

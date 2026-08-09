@@ -3253,6 +3253,10 @@ export const vi = {
   pricing: {
     title: "Bảng giá Dịch vụ",
     subtitle: "Lựa chọn gói đồng hành phù hợp nhất với bạn.",
+    searchPlaceholder: "Tìm kiếm tính năng...",
+    showDiffsOnly: "Chỉ hiện điểm khác biệt",
+    noMatchingFeatures: "Không tìm thấy tính năng phù hợp",
+    comparePlans: "So sánh hai gói",
     free: "Miễn phí",
     perMonth: "/ tháng",
     currentPlan: "Gói hiện tại",
