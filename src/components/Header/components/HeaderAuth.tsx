@@ -262,6 +262,7 @@ export default function HeaderAuth() {
             <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
           </MenuItem>
         ))}
+        <Divider />
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <LogInIcon size={20} />

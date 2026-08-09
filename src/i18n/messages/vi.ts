@@ -517,13 +517,12 @@ export const vi = {
   themes: {
     label: "Giao diện",
     default: "Mặc định hệ thống",
-    upsellTooltip: "Nâng cấp lên Premium để thay đổi giao diện.",
     names: {
       "nha-nho": "Nhà nhỏ",
       "hoc-vui": "Học vui",
-      "hop-mau": "Hộp Màu",
-      "muc-tim": "Mực Tím",
-      "bang-xanh": "Bảng Xanh",
+      "hop-mau": "Hộp màu",
+      "muc-tim": "Mực tím",
+      "bang-xanh": "Bảng xanh",
     },
   },
   myLearning: {
