@@ -15,6 +15,7 @@ import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { Locale } from "@/i18n/config";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
+import PagePatternVars from "@/themes/PagePatternVars";
 import type { ThemePreference } from "@/themes/server";
 import { ThemePreferenceProvider } from "@/themes/ThemePreferenceContext";
 
@@ -49,6 +50,10 @@ export default function Providers({
             signed-in user's own preference) drives the app-wide MUI theme —
             header, catalog, backgrounds all re-skin on toggle (D-181). */}
         <ThemePreferenceProvider initial={themePreference}>
+          {/* Ghi `--lh-page-pattern-opacity` lên <html> khi người dùng đổi độ
+              đậm (D-360). Nằm TRONG ThemePreferenceProvider để đọc được lựa
+              chọn, và NGOÀI ThemeRegistry vì nó không đụng gì tới theme MUI. */}
+          <PagePatternVars />
           <ThemeRegistry hostBrandId={brandId}>
             <SnackbarProvider>
               <DeviceProvider>
