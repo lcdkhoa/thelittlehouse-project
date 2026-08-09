@@ -1103,9 +1103,6 @@ export const en: Messages = {
       subtitle: "Choose a course to get started.",
       empty: "No courses yet.",
       searchPlaceholder: "Search courses...",
-      allCategories: "All",
-      allLevels: "All levels",
-      levelLabel: "Level",
       levels: {
         TIEU_HOC: "Primary",
         THCS: "Lower secondary",

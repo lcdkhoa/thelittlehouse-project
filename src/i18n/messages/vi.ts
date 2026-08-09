@@ -1105,9 +1105,6 @@ export const vi = {
       subtitle: "Lựa chọn khóa học để bắt đầu hành trình của bạn.",
       empty: "Chưa có khóa học nào.",
       searchPlaceholder: "Tìm kiếm khóa học...",
-      allCategories: "Tất cả",
-      allLevels: "Mọi cấp độ",
-      levelLabel: "Cấp độ",
       levels: {
         TIEU_HOC: "Tiểu học",
         THCS: "Trung học cơ sở",
