@@ -1,83 +1,62 @@
 // ─── Landing — the signed-out root page ──────────────────────────────────────
-// The mascot is a looping video clip and is the hero; the clock is a small
-// detail beside a time-of-day greeting. The visitor's real weather (useWeather)
-// only selects which clip plays — there is no on-screen weather. The only
-// controls are sign-in and language; the theme toggle mirrors the rest of the
-// site.
+// Chỉ khách chưa đăng nhập tới được đây: `app/page.tsx` redirect người đã đăng
+// nhập về `/courses`. Vì vậy KHÔNG có nhánh "Học tiếp chỗ dở" — dải dưới hero
+// luôn là "Khoá học nổi bật" (MarketingSections).
+//
+// Hero mở bằng **rãnh chương của một khoá học có thật** thay cho ảnh mascot toàn
+// màn hình (D-354 pha 5): người mới thấy ngay sản phẩm làm gì. Mascot vẫn còn,
+// nhưng ở dải giới thiệu bên dưới. Ba con số bên trái đến từ `landing-stats.ts`
+// (đếm từ DB) — không con số nào viết cứng trong copy.
 "use client";
 
 import { Box, Typography } from "@mui/material";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
+import type { LandingStats } from "@/lib/landing-stats";
+import HeroChapterRail, { type HeroRailData } from "./HeroChapterRail";
 import MarketingSections, {
   type LandingFeaturedCourse,
   type LandingPlan,
 } from "./MarketingSections";
 import MascotFigure from "./MascotFigure";
 import WeatherScene from "./WeatherScene";
-import { DEFAULT_CLIP, greetingFor, LANDING_COPY } from "./content";
+import { DEFAULT_CLIP, LANDING_COPY } from "./content";
 
-function pad(n: number): string {
-  return n < 10 ? `0${n}` : `${n}`;
-}
+/** Số nền khi trang được render mà không có dữ liệu (test, storybook, DB hỏng). */
+const STATS_WHEN_UNKNOWN: LandingStats = { subjectCount: 20, levelCount: 6, freeStudentCap: 15 };
 
 export default function Landing({
   featured = [],
   plans = [],
+  stats = STATS_WHEN_UNKNOWN,
+  heroRail = null,
 }: {
   featured?: LandingFeaturedCourse[];
   plans?: LandingPlan[];
+  stats?: LandingStats;
+  heroRail?: HeroRailData | null;
 }) {
   const { locale } = useLocale();
-
-  // Live clock — null until mounted to avoid an SSR hydration mismatch.
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
   const copy = LANDING_COPY[locale];
-  const hour = now ? now.getHours() : 12;
-  const isDay = hour >= 5 && hour < 18;
 
-  const clip = DEFAULT_CLIP;
-
-  const greeting = now ? greetingFor(hour, locale) : copy.welcome;
-  const time = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
+  const statItems = [
+    { value: stats.subjectCount, label: copy.statSubjects },
+    { value: stats.levelCount, label: copy.statLevels },
+    { value: stats.freeStudentCap, label: copy.statFreeStudents },
+  ];
 
   return (
     <Box sx={{ position: "relative", color: "text.primary", bgcolor: "background.default" }}>
-      {/* ── Hero viewport: mascot + greeting (the original full-screen landing).
-          The page now scrolls — marketing sections follow below. ── */}
-      <Box
-        sx={{
-          position: "relative",
-          height: "100dvh",
-          minHeight: 560,
-          overflow: "hidden",
-        }}
-      >
-        {/* Time-reactive background (behind the hero) */}
-        <WeatherScene isDay={isDay} />
+      <Box sx={{ position: "relative", overflow: "hidden" }}>
+        {/* Bầu trời theo giờ, giữ lại từ hero cũ — nền, không phải nội dung. */}
+        <WeatherScene isDay />
 
-        {/* Foreground */}
-        <Box
-          sx={{
-            position: "relative",
-            zIndex: 3,
-            height: "100%",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {/* ── Top bar ── */}
+        <Box sx={{ position: "relative", zIndex: 3, display: "flex", flexDirection: "column" }}>
+          {/* ── Top bar ── Landing không có Header toàn cục nên tự dựng. */}
           <Box
             component="header"
             sx={{
@@ -107,117 +86,174 @@ export default function Landing({
                 Ngôi Nhà Nhỏ
               </Typography>
             </Box>
-
-            {/* Shared utility cluster — landing only needs the language switch (it is
-              signed-out, and weather drives the mascot clip, not an on-screen chip). */}
             <UtilityControls notifications={false} account={false} frosted sx={{ gap: 1.25 }} />
           </Box>
 
-          {/* ── Hero — copy left, character in a tinted side panel ── */}
+          {/* ── Hero: lời mời bên trái, buổi học có thật bên phải ── */}
           <Box
             component="main"
             sx={{
-              flex: 1,
-              minHeight: 0,
               width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              maxWidth: 1180,
+              mx: "auto",
               px: { xs: 3, md: 6 },
-              py: { xs: 2, md: 3 },
+              pt: { xs: 3, md: 5 },
+              pb: { xs: 6, md: 9 },
+              display: "flex",
+              flexDirection: { xs: "column", md: "row" },
+              alignItems: { xs: "stretch", md: "center" },
+              gap: { xs: 4, md: 7 },
             }}
           >
-            <Box
-              sx={{
-                width: "100%",
-                maxWidth: 1180,
-                height: "100%",
-                display: "flex",
-                flexDirection: { xs: "column-reverse", md: "row" },
-                alignItems: "center",
-                justifyContent: "center",
-                gap: { xs: 3, md: 8 },
-              }}
-            >
-              {/* Copy */}
-              <Box
+            <Box sx={{ flex: 1, minWidth: 0, maxWidth: 560 }}>
+              <Typography
                 sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  maxWidth: 520,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: { xs: "center", md: "flex-start" },
-                  textAlign: { xs: "center", md: "left" },
+                  color: "primary.main",
+                  fontWeight: 700,
+                  fontSize: "0.8rem",
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
                 }}
               >
-                <Typography
-                  component="h1"
-                  sx={{
-                    fontFamily: "var(--font-display)",
-                    fontWeight: 800,
-                    fontSize: "clamp(2.25rem, 4.5vw, 3.25rem)",
-                    letterSpacing: "-0.02em",
-                    lineHeight: 1.05,
-                    display: "inline-flex",
-                    alignItems: "baseline",
-                    gap: "0.5ch",
-                    flexWrap: "wrap",
-                    justifyContent: { xs: "center", md: "flex-start" },
-                  }}
-                >
-                  <span>{greeting}</span>
-                  {time ? (
-                    <Box
-                      component="span"
-                      sx={{
-                        fontFamily: "var(--font-mono)",
-                        fontWeight: 600,
-                        fontSize: "0.42em",
-                        color: "text.secondary",
-                        fontVariantNumeric: "tabular-nums",
-                        transform: "translateY(-0.12em)",
-                      }}
-                    >
-                      {time}
-                    </Box>
-                  ) : null}
-                </Typography>
+                {copy.eyebrow}
+              </Typography>
 
-                {/* accent rule */}
-                <Box
-                  sx={{ width: 64, height: 4, borderRadius: 2, bgcolor: "primary.main", mt: 2.5 }}
-                />
+              <Typography
+                component="h1"
+                sx={{
+                  mt: 1.5,
+                  fontFamily: "var(--font-display)",
+                  fontWeight: 800,
+                  fontSize: "clamp(2rem, 4vw, 3rem)",
+                  letterSpacing: "-0.02em",
+                  lineHeight: 1.1,
+                }}
+              >
+                {copy.headline}{" "}
+                <Box component="em" sx={{ fontStyle: "normal", color: "primary.main" }}>
+                  {copy.headlineEmphasis}
+                </Box>
+              </Typography>
 
-                <Typography
-                  sx={{ mt: 2, color: "text.secondary", maxWidth: "34ch" }}
-                  variant="subtitle1"
-                >
-                  {copy.subline}
-                </Typography>
+              <Typography sx={{ mt: 2.5, color: "text.secondary", maxWidth: "48ch" }}>
+                {copy.subline}
+              </Typography>
 
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 3.5 }}>
                 <ModernButton
                   component={Link}
-                  href={AUTH.routes.signIn}
+                  href={AUTH.routes.signUp}
                   size="large"
                   withArrow
-                  sx={{ mt: 3.5, px: 4, py: 1.4, fontSize: "1rem" }}
+                  sx={{ px: 3.5, py: 1.3 }}
                 >
-                  {copy.cta}
+                  {copy.ctaPrimary}
+                </ModernButton>
+                <ModernButton
+                  component={Link}
+                  href="/courses"
+                  size="large"
+                  buttonVariant="secondary"
+                  sx={{ px: 3.5, py: 1.3 }}
+                >
+                  {copy.ctaSecondary}
                 </ModernButton>
               </Box>
 
-              {/* Character (no backdrop frame) */}
-              <MascotFigure
-                src={clip}
-                label="Ngoi Nha Nho mascot"
+              {/* Ba con số — giá trị từ DB, nhãn từ copy. Lưới ba cột chứ không
+                  phải flex-wrap: nhãn tiếng Việt dài nên wrap sẽ xuống 2+1 và
+                  để lại một khoảng chết ngay giữa hero (đo tận mắt). */}
+              <Box
                 sx={{
-                  width: { xs: "min(80vw, 340px)", md: "clamp(320px, 34vw, 480px)" },
-                  height: { xs: "min(46vh, 360px)", md: "min(76vh, 620px)" },
+                  display: "grid",
+                  gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)" },
+                  columnGap: { xs: 2, sm: 3 },
+                  rowGap: 2.5,
+                  mt: 4.5,
+                  pt: 3.5,
+                  borderTop: "1px solid",
+                  borderColor: "divider",
                 }}
+              >
+                {statItems.map((stat) => (
+                  <Box key={stat.label}>
+                    <Typography
+                      sx={{
+                        fontFamily: "var(--font-display)",
+                        fontWeight: 800,
+                        fontSize: "1.75rem",
+                        lineHeight: 1,
+                        color: "primary.main",
+                      }}
+                    >
+                      {stat.value}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ mt: 0.75, color: "text.secondary", lineHeight: 1.35 }}
+                    >
+                      {stat.label}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+
+            <Box
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                display: "flex",
+                justifyContent: { xs: "flex-start", md: "flex-end" },
+              }}
+            >
+              <HeroChapterRail
+                data={heroRail}
+                chapterLabel={copy.chapter}
+                lessonsLabel={copy.lessons}
               />
             </Box>
           </Box>
+        </Box>
+      </Box>
+
+      {/* ── Dải giới thiệu: đây mới là chỗ của mascot (spec §4) ── */}
+      <Box
+        sx={{
+          maxWidth: 1180,
+          mx: "auto",
+          px: { xs: 3, md: 6 },
+          py: { xs: 5, md: 7 },
+          display: "flex",
+          flexDirection: { xs: "column", md: "row" },
+          alignItems: "center",
+          gap: { xs: 3, md: 6 },
+        }}
+      >
+        <MascotFigure
+          src={DEFAULT_CLIP}
+          label="Ngoi Nha Nho mascot"
+          sx={{
+            width: { xs: "min(60vw, 220px)", md: "clamp(200px, 22vw, 300px)" },
+            height: { xs: "min(34vh, 240px)", md: 300 },
+            flexShrink: 0,
+          }}
+        />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            component="h2"
+            sx={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 700,
+              fontSize: "clamp(1.4rem, 2.4vw, 1.9rem)",
+              letterSpacing: "-0.01em",
+            }}
+          >
+            {copy.introTitle}
+          </Typography>
+          <Typography sx={{ mt: 1.5, color: "text.secondary", maxWidth: "56ch" }}>
+            {copy.introBody}
+          </Typography>
         </Box>
       </Box>
 
