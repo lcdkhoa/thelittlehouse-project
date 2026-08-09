@@ -441,4 +441,17 @@ describe("PricingTable — search, filter, and category grouping", () => {
     expect(screen.getByText("Authoring")).toBeInTheDocument();
     expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
   });
+
+  it("applies correct z-index hierarchy for sticky header, column, and category cells", () => {
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const cornerCell = screen.getByText("Features").closest("th");
+    expect(cornerCell).toHaveStyle({ position: "sticky", zIndex: 14 });
+
+    const featureCell = screen.getByText("Autosave").closest("td");
+    expect(featureCell).toHaveStyle({ position: "sticky", zIndex: 11 });
+
+    const catCell = screen.getByText("Authoring").closest("td");
+    expect(catCell).toHaveStyle({ position: "sticky", zIndex: 10 });
+  });
 });
