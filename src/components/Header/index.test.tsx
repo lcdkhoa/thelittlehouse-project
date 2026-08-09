@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { usePathname } from "next/navigation";
 import { renderWithProviders } from "../../../test/render";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
@@ -78,5 +79,24 @@ describe("Header visibility", () => {
   it("không còn hiển thị đồng hồ trong global header (owner gỡ 2026-08-09)", () => {
     renderWithProviders(<Header navCategories={NAV} />, { locale: "en" });
     expect(screen.queryByTestId("clock")).not.toBeInTheDocument();
+  });
+});
+
+describe("Header navigation", () => {
+  it("mega-menu dựng từ navCategories được truyền vào", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Header navCategories={NAV} />, { locale: "vi" });
+    await user.click(screen.getByRole("button", { name: "Khám phá" }));
+    expect(screen.getByRole("link", { name: "Toán học" })).toHaveAttribute(
+      "href",
+      "/courses?category=toan",
+    );
+  });
+
+  it("navCategories rỗng vẫn mở được menu và hiện trạng thái trống", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Header navCategories={[]} />, { locale: "vi" });
+    await user.click(screen.getByRole("button", { name: "Khám phá" }));
+    expect(screen.getByText("Chưa có môn học nào để khám phá.")).toBeInTheDocument();
   });
 });

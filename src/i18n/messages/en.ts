@@ -501,6 +501,11 @@ export const en: Messages = {
     myLearning: "My Learning",
     help: "Help guide",
     language: "Language",
+    explore: "Explore",
+    exploreEmpty: "No subjects to explore yet.",
+    exploreEmptyCta: "Browse all courses",
+    byLevel: "By level",
+    pricing: "Pricing",
   },
   themes: {
     label: "Appearance",

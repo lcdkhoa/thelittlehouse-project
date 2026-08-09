@@ -503,6 +503,11 @@ export const vi = {
     myLearning: "Góc học tập",
     help: "Hướng dẫn",
     language: "Ngôn ngữ",
+    explore: "Khám phá",
+    exploreEmpty: "Chưa có môn học nào để khám phá.",
+    exploreEmptyCta: "Xem tất cả khóa học",
+    byLevel: "Theo cấp học",
+    pricing: "Bảng giá",
   },
   themes: {
     label: "Giao diện",

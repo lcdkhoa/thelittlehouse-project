@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useBrand } from "@/brands/BrandContext";
 import { HOME } from "@/configs/constants";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
+import HeaderExploreMenu from "./components/HeaderExploreMenu";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
@@ -36,6 +37,10 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
   const brand = useBrand();
 
   const [isScrolled, setIsScrolled] = useState(false);
+  // Header sở hữu state của mega-menu: panel mờ đục bung ra dưới một dải TRONG
+  // SUỐT (header chưa cuộn) trông như hai mặt phẳng rời nhau, nên khi panel mở
+  // ta bật luôn chrome kính mờ giống lúc đã cuộn.
+  const [exploreOpen, setExploreOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = (e: Event) => {
@@ -75,10 +80,10 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
 
         // Dynamic background styling when scrolled (glassy chrome).
         transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        backgroundColor: isScrolled ? "background.header" : "transparent",
-        backdropFilter: isScrolled ? "blur(12px)" : "none",
+        backgroundColor: isScrolled || exploreOpen ? "background.header" : "transparent",
+        backdropFilter: isScrolled || exploreOpen ? "blur(12px)" : "none",
         borderBottom: "1px solid",
-        borderColor: isScrolled ? "divider" : "transparent",
+        borderColor: isScrolled || exploreOpen ? "divider" : "transparent",
         boxShadow: isScrolled ? "0 4px 20px rgba(var(--lh-shadow-rgb),0.08)" : "none",
       }}
     >
@@ -132,6 +137,11 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
           </Link>
         </Tooltip>
         <HeaderMyLearningLink />
+        <HeaderExploreMenu
+          groups={navCategories}
+          open={exploreOpen}
+          onOpenChange={setExploreOpen}
+        />
       </Box>
 
       {/* ── Middle — search bar ── */}
