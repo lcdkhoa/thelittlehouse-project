@@ -361,6 +361,23 @@ Nạp skill `icon-design` trước khi vẽ. **Kiểm trước cái đã có** �
 ⚠️ **Cảnh báo kích thước:** phân tử và kính hiển vi nhiều chi tiết, ở 16px sẽ bết. Nếu bộ icon
 dùng trong chip lọc (16px) thì phải có biến thể đơn giản hơn.
 
+> **Cập nhật sau khi thi hành (D-362, 2026-08-09).**
+>
+> 1. **Cảnh báo kích thước ở trên ĐÚNG, và đã cắn thật.** Nguyên tử vẽ ba ellipse (như mockup) ở
+>    16–18px bết thành một cục đen. Đã dựng bảng so 16/18/24/96px rồi mới chốt **hai ellipse lệch
+>    60°**. Biến thể hai ellipse vuông góc (90°) bị loại vì đối xứng nên hoá **bông hoa bốn cánh** —
+>    đúng khuôn "đối xứng luôn đọc thành thứ khác" trong skill `icon-design`. Cân công lý cũng bỏ
+>    chấm đỉnh cột vì ở 16px nó dính vào đòn cân.
+> 2. **7 glyph mới, không phải 8** (`atom`, `flask`, `scales`, `language`, `music`, `dumbbell`,
+>    `briefcase`); 13 môn còn lại **dùng lại glyph sẵn có**. `gdcd` dùng `UsersIcon` chứ không phải
+>    khiên: khiên đã là `VerifiedBadgeIcon` (khiên + tick) nên sẽ đụng ở cỡ nhỏ.
+> 3. **Không cần backfill `Category.icon`.** Cột vẫn là nguồn **ưu tiên**, nhưng có thêm bảng mặc
+>    định theo `slug` (`SUBJECT_ICON_BY_SLUG`) nên bộ icon chạy được ngay với 20 hàng `icon = NULL`
+>    hiện tại. Khoá lạ trong cột ⇒ rơi về mặc định theo slug, không mất icon.
+> 4. **Cổng:** owner chốt "cả bộ là Nâng Cao trở lên". Ở chrome nền tảng (mega-menu, chip lọc) cổng
+>    giải trên tier của **chính người đang xem**; ở bề mặt khoá học phải giải trên tier **chủ khoá**
+>    (D-219) — **phần đó CHƯA làm**, xem `notes` của D-362.
+
 ---
 
 ## 9. Phân rã pha thi hành
