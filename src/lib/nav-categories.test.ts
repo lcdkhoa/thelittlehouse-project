@@ -80,8 +80,29 @@ describe("getNavCategories — tầm nhìn theo vai", () => {
       {
         group: "khtn-cong-nghe",
         groupName: { en: "khtn-cong-nghe", vi: "khtn-cong-nghe" },
-        items: [{ slug: "toan", name: { en: "toan", vi: "Toán học" } }],
+        items: [{ slug: "toan", name: { en: "toan", vi: "Toán học" }, icon: null }],
       },
     ]);
+  });
+
+  it("mang khoá icon của môn xuống client (D-362)", async () => {
+    prismaMock.category.findMany.mockResolvedValue([
+      { ...row("hoa-hoc", "khtn-cong-nghe", "Hoá học"), icon: "flask" },
+    ]);
+    const out = await getNavCategories(null);
+    expect(out[0].items[0].icon).toBe("flask");
+  });
+
+  it("cột icon còn trống ⇒ null, không phải undefined chui xuống component", async () => {
+    prismaMock.category.findMany.mockResolvedValue([row("toan", "khtn-cong-nghe", "Toán học")]);
+    const out = await getNavCategories(null);
+    expect(out[0].items[0].icon).toBeNull();
+  });
+
+  it("query CÓ chọn cột icon — thiếu nó thì icon luôn null mà không ai báo lỗi", async () => {
+    prismaMock.category.findMany.mockResolvedValue([]);
+    await getNavCategories(null);
+    const args = prismaMock.category.findMany.mock.calls[0][0];
+    expect(args.select).toHaveProperty("icon", true);
   });
 });

@@ -11,6 +11,12 @@ import Header from "./index";
 // Mock PHẲNG (không `importActual` — bẫy đã biết: nó phá mock toàn cục ở
 // test/setup.ts). Mock này che TOÀN BỘ module, nên `flags` bắt buộc phải có,
 // nếu không `HeaderPricingLink` nổ khi đọc `brand.flags.billing`.
+// Bộ icon theo môn (D-362): HeaderExploreMenu đọc `useFeature`. Header test
+// không dựng EntitlementProvider nên mock phẳng, mặc định KHÔNG có quyền.
+vi.mock("@/contexts/EntitlementContext", () => ({
+  useFeature: () => ({ allowed: false, requiredPlan: null }),
+}));
+
 vi.mock("@/brands/BrandContext", () => ({
   useBrand: () => ({
     siteName: "Nhà Nhỏ",
@@ -29,7 +35,7 @@ const NAV: NavCategoryGroup[] = [
   {
     group: "khtn-cong-nghe",
     groupName: { en: "Natural Sciences", vi: "Khoa học tự nhiên" },
-    items: [{ slug: "toan", name: { en: "Mathematics", vi: "Toán học" } }],
+    items: [{ slug: "toan", name: { en: "Mathematics", vi: "Toán học" }, icon: null }],
   },
 ];
 

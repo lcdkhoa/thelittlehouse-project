@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
 import BookOpenIcon from "./BookOpenIcon";
+import AtomIcon from "./AtomIcon";
+import BriefcaseIcon from "./BriefcaseIcon";
+import DumbbellIcon from "./DumbbellIcon";
+import FlaskIcon from "./FlaskIcon";
+import LanguageIcon from "./LanguageIcon";
+import MusicIcon from "./MusicIcon";
+import ScalesIcon from "./ScalesIcon";
 import BookIcon from "./BookIcon";
 import PlayIcon from "./PlayIcon";
 import HelpIcon from "./HelpIcon";
@@ -271,6 +278,26 @@ const BATCH_F: Array<[string, IconComp, string]> = [
   ["calculator", CalculatorIcon, 'cx="15" cy="17.25" r="1.05"'],
   ["video", VideoIcon, "M15.5 13.5 20.5 16.25V7.75L15.5"],
 ];
+
+// Bộ icon theo môn học (D-362) — 7 glyph mới; các môn còn lại dùng lại glyph sẵn có.
+const BATCH_T: Array<[string, IconComp, string]> = [
+  ["atom", AtomIcon, 'ry="3.6"'],
+  ["flask", FlaskIcon, "M9.5 3v5.5"],
+  ["scales", ScalesIcon, "M5.5 8 2.5 14.5h6Z"],
+  ["language", LanguageIcon, "M13.5 20 17 10.5 20.5 20"],
+  ["music", MusicIcon, "M9.5 17.5V5l10-1.8v12"],
+  ["dumbbell", DumbbellIcon, "M8 12h8"],
+  ["briefcase", BriefcaseIcon, "M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5"],
+];
+
+describe("icon batch T (subject pack)", () => {
+  it.each(BATCH_T)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+});
 
 describe("icon batch F (quiz builder)", () => {
   it.each(BATCH_F)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
@@ -757,7 +784,8 @@ describe("icon batch S (marketing/misc)", () => {
         BATCH_P.length +
         BATCH_Q.length +
         BATCH_R.length +
-        BATCH_S.length,
-    ).toBe(113);
+        BATCH_S.length +
+        BATCH_T.length,
+    ).toBe(120);
   });
 });

@@ -28,6 +28,9 @@ import {
 import { radius } from "@/styles/brand.config";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
+import { subjectIcon } from "@/components/icons/subjectIcons";
+import { FEATURES } from "@/configs/features";
+import { useFeature } from "@/contexts/EntitlementContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import { COURSE_LEVELS } from "@/lib/validation";
@@ -65,6 +68,8 @@ interface ClientCategory {
   name: LocalizedString;
   group: string;
   groupName: LocalizedString;
+  /** Khoá icon môn học (`Category.icon`); null = dùng mặc định theo slug (D-362). */
+  icon?: string | null;
 }
 
 interface ClientCourse {
@@ -145,6 +150,9 @@ export default function CoursesIndexClient({
 }: CoursesIndexClientProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  // Bộ icon theo môn (D-362) — tính năng có phí. Ở catalog không có chủ khoá
+  // học nào để giải cổng, nên nó giải trên tier của CHÍNH người đang xem.
+  const { allowed: showSubjectIcons } = useFeature(FEATURES.SUBJECT_ICON_PACK);
   const completedLessonIdsSet = React.useMemo(
     () => new Set(completedLessonIds),
     [completedLessonIds],
@@ -535,6 +543,14 @@ export default function CoursesIndexClient({
                       >
                         <ModernChip
                           tone={active ? "brand" : "neutral"}
+                          icon={
+                            showSubjectIcons
+                              ? (() => {
+                                  const Icon = subjectIcon(cat.slug, cat.icon);
+                                  return Icon ? <Icon size={15} /> : undefined;
+                                })()
+                              : undefined
+                          }
                           label={resolveLocale(cat.name, locale)}
                           clickable
                           sx={pillSx(active)}

@@ -5,7 +5,12 @@ import type { LocalizedString } from "@/utils/resolve-locale";
 
 /** Một môn trong mega-menu. `name` giữ NGUYÊN dạng LocalizedString: locale là
  *  lựa chọn phía client (LocaleContext), đổi ngôn ngữ không được cần tải lại trang. */
-export type NavCategory = { slug: string; name: LocalizedString | string };
+export type NavCategory = {
+  slug: string;
+  name: LocalizedString | string;
+  /** Khoá icon môn học đã lưu (`Category.icon`); null = dùng mặc định theo slug. */
+  icon: string | null;
+};
 
 /** Một cột trong mega-menu = một `Category.group`. */
 export type NavCategoryGroup = {
@@ -20,6 +25,7 @@ export type NavCategoryRow = {
   name: unknown;
   group: string;
   groupName: unknown;
+  icon?: string | null;
 };
 
 type NavViewer = Parameters<typeof courseListWhere>[0];
@@ -41,7 +47,11 @@ export function groupNavCategories(rows: NavCategoryRow[]): NavCategoryGroup[] {
       byGroup.set(row.group, column);
       out.push(column);
     }
-    column.items.push({ slug: row.slug, name: row.name as LocalizedString | string });
+    column.items.push({
+      slug: row.slug,
+      name: row.name as LocalizedString | string,
+      icon: row.icon ?? null,
+    });
   }
   return out;
 }
@@ -58,7 +68,7 @@ export function groupNavCategories(rows: NavCategoryRow[]): NavCategoryGroup[] {
 export async function getNavCategories(user: NavViewer): Promise<NavCategoryGroup[]> {
   const rows = await prisma.category.findMany({
     where: { courses: { some: courseListWhere(user) } },
-    select: { slug: true, name: true, group: true, groupName: true },
+    select: { slug: true, name: true, group: true, groupName: true, icon: true },
     orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
   });
   return groupNavCategories(rows);
