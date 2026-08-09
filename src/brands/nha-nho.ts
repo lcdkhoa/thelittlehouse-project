@@ -164,6 +164,7 @@ export const nhaNho: BrandConfig = {
       body: neutral[100], // subtle raised surface
       header: "rgba(250,247,242,0.80)", // glassy chrome
       footer: neutral[100],
+      pattern: "linen", // "Sợi lanh" — thớ vải đan chéo, hợp nền giấy lanh
     },
     text: {
       primary: "#24211B", // "gỗ mun" — warm near-black ink

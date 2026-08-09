@@ -148,6 +148,7 @@ export const hopMau: ThemeSkin = {
       body: neutral[100], // #ECF6F4
       header: "rgba(247,252,251,0.80)",
       footer: neutral[100],
+      pattern: "crayon", // "Chấm sáp" — vụn bút sáp, ba màu của chính bộ
     },
     text: {
       primary: neutral[900], // #16302C

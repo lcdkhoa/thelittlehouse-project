@@ -169,6 +169,7 @@ export const hocVui: BrandConfig = {
       body: neutral[100],
       header: "rgba(245,249,254,0.80)",
       footer: neutral[100],
+      pattern: "clouds", // "Mây trời" — vệt mây loang, sáng dần lên đỉnh trang
     },
     text: {
       primary: "#1C2530", // cool near-black ink

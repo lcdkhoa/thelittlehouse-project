@@ -146,6 +146,7 @@ export const bangXanh: ThemeSkin = {
       body: neutral[100], // #ECF1F1
       header: "rgba(247,249,249,0.80)",
       footer: neutral[100],
+      pattern: "chalk", // "Bụi phấn" — vệt giẻ lau, sáng ở góc trên
     },
     text: {
       primary: neutral[900], // #16211E

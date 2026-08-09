@@ -10,6 +10,10 @@
 // request from the Host header — see registry.ts / server.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Type-only import: erased at compile time, so this does NOT create a runtime
+// cycle with `src/styles/page-pattern.ts` (which imports `BrandRamps` back).
+import type { PagePatternKey } from "@/styles/page-pattern";
+
 export type BrandId = "nha-nho" | "hoc-vui";
 
 export type RampShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
@@ -54,6 +58,13 @@ export interface SemanticScheme {
     body: string;
     header: string;
     footer: string;
+    /**
+     * Hoa văn nền trang (D-354 pha 4) — chỉ là một KHOÁ, chuỗi CSS dựng từ ramp
+     * ở `src/styles/page-pattern.ts`. **Bắt buộc**, không optional: để optional
+     * thì một bộ quên khai sẽ đẩy `undefined` vào chuỗi `background-image`
+     * (spec §7.2). Cố ý không có hoa văn thì khai tường minh `"none"`.
+     */
+    pattern: PagePatternKey;
   };
   text: {
     primary: string;
