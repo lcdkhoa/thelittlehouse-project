@@ -26,4 +26,20 @@ describe("<PageHeader />", () => {
     renderWithProviders(<PageHeader eyebrow="Đăng ký & quyền lợi" title="Gói & Tính năng" />);
     expect(screen.getByText("Đăng ký & quyền lợi")).toBeInTheDocument();
   });
+
+  // `icon` phải nằm CẠNH tiêu đề, không phải ở slot `action` sát mép phải — trên
+  // shell rộng (catalog 1600px) slot ấy đẩy huy hiệu ra xa chữ nó thuộc về.
+  it("renders the icon inline next to the title, keeping the h1 intact", () => {
+    renderWithProviders(<PageHeader title="Toán học" icon={<span data-testid="emblem">x</span>} />);
+    const heading = screen.getByRole("heading", { level: 1, name: "Toán học" });
+    const emblem = screen.getByTestId("emblem");
+    expect(heading).toBeInTheDocument();
+    expect(emblem.parentElement?.parentElement).toBe(heading.parentElement);
+  });
+
+  it("stays on the no-icon layout when none is given", () => {
+    renderWithProviders(<PageHeader title="Toán học" />);
+    expect(screen.queryByTestId("emblem")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Toán học" })).toBeInTheDocument();
+  });
 });

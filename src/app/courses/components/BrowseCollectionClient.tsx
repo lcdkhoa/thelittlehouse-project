@@ -68,14 +68,18 @@ export default function BrowseCollectionClient({
 
   return (
     <Box sx={{ maxWidth: 1600, mx: "auto", px: { xs: 2, md: 6 }, py: 4 }}>
+      {/* Icon đi qua prop `icon` của PageHeader (đứng cạnh tiêu đề), KHÔNG qua
+          slot `action`: slot ấy dành cho hành động chính và nằm sát mép phải,
+          nên ở shell 1600px nó đẩy icon ra xa tiêu đề ~1200px và đọc thành một
+          hình lạc chỗ chứ không phải huy hiệu của môn. */}
       <PageHeader
         breadcrumbs={crumbs}
         eyebrow={eyebrow}
         title={title}
         subtitle={t("courses.index.groupCount", { n: courses.length })}
-        action={
+        icon={
           Icon ? (
-            <Icon size={40} data-testid="browse-subject-icon" sx={{ opacity: 0.7 }} />
+            <Icon size={30} data-testid="browse-subject-icon" sx={{ color: "primary.main" }} />
           ) : undefined
         }
       />
