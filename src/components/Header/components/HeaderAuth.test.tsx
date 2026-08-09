@@ -53,8 +53,10 @@ beforeEach(() => {
   } as never);
 });
 
-describe("HeaderAuth appearance switcher", () => {
-  it("shows the theme radio group for a premium teacher", () => {
+describe("HeaderAuth appearance entry (D-364)", () => {
+  // D-364 dời việc CHỌN giao diện sang /account/theme. Menu chỉ còn một dòng dẫn:
+  // không radio, không danh sách bộ, không ba nấc hoa văn.
+  it("chỉ còn MỘT dòng giao diện, dẫn sang /account/theme", () => {
     mockedAuth.mockReturnValue(teacher as never);
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
@@ -67,8 +69,44 @@ describe("HeaderAuth appearance switcher", () => {
     fireEvent.click(screen.getByRole("button"));
 
     expect(screen.getByText("themes.label")).toBeInTheDocument();
-    expect(screen.getByText("themes.names.hoc-vui")).toBeInTheDocument();
-    expect(screen.getByText("themes.default")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("themes.label"));
+    expect(routerPush).toHaveBeenCalledWith("/account/theme");
+  });
+
+  it("không còn radio bộ giao diện / hoa văn nào trong menu", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("themes.names.hoc-vui")).not.toBeInTheDocument();
+    expect(screen.queryByText("themes.default")).not.toBeInTheDocument();
+    expect(screen.queryByText("themes.pattern.label")).not.toBeInTheDocument();
+    expect(screen.queryByText("themes.pattern.bold")).not.toBeInTheDocument();
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+  });
+
+  it("không gửi PATCH nào khi mở menu hay bấm dòng giao diện", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("themes.label"));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("keeps sign-out separated from the skin list by a divider (D-357)", () => {
@@ -112,11 +150,15 @@ describe("HeaderAuth appearance switcher", () => {
     expect(routerPush).toHaveBeenCalledWith("/help");
   });
 
-  it("shows the switcher for students (Pha 3 D-356 Decision A1)", () => {
-    mockedAuth.mockReturnValue({
-      ...teacher,
-      user: { ...teacher.user, role: "student" },
-    } as never);
+  // Không có cổng tier (D-356 A1) — dòng dẫn hiện cho mọi vai, mọi gói.
+  it.each([
+    ["student", "free"],
+    ["teacher", "free"],
+    ["teacher", "premium"],
+    ["admin", "ultra"],
+  ])("hiện dòng giao diện cho %s trên gói %s", (role, tier) => {
+    mockedAuth.mockReturnValue({ ...teacher, user: { ...teacher.user, role, tier } } as never);
+    mockedEntitlements.mockReturnValue({ planKey: tier } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
@@ -128,58 +170,6 @@ describe("HeaderAuth appearance switcher", () => {
     fireEvent.click(screen.getByRole("button"));
 
     expect(screen.getByText("themes.label")).toBeInTheDocument();
-  });
-
-  it("PATCHes and optimistically updates on select", async () => {
-    const setThemePreset = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
-    mockedThemePref.mockReturnValue({
-      themePreset: "nha-nho",
-      setThemePreset,
-      patternIntensity: "soft",
-      setPatternIntensity: vi.fn(),
-    } as never);
-    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
-
-    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
-    await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "/api/account/theme",
-        expect.objectContaining({ method: "PATCH" }),
-      ),
-    );
-  });
-
-  it("allows a free user to select theme skin (Pha 3 D-356 Decision A1)", async () => {
-    const setThemePreset = vi.fn();
-    mockedAuth.mockReturnValue({
-      ...teacher,
-      user: { ...teacher.user, role: "student", tier: "free" },
-    } as never);
-    mockedThemePref.mockReturnValue({
-      themePreset: null,
-      setThemePreset,
-      patternIntensity: "soft",
-      setPatternIntensity: vi.fn(),
-    } as never);
-    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByText("themes.label")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
-
-    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
-    await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "/api/account/theme",
-        expect.objectContaining({ method: "PATCH" }),
-      ),
-    );
   });
 });
 
@@ -432,157 +422,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
   });
 });
 
-describe("HeaderAuth — theme-switch failure rollback", () => {
-  it("rolls back and shows an error toast when the PATCH fails", async () => {
-    const setThemePreset = vi.fn();
-    const errorToast = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
-    mockedThemePref.mockReturnValue({
-      themePreset: "nha-nho",
-      setThemePreset,
-      patternIntensity: "soft",
-      setPatternIntensity: vi.fn(),
-    } as never);
-    mockedSnackbar.mockReturnValue({
-      error: errorToast,
-      success: vi.fn(),
-      info: vi.fn(),
-      warning: vi.fn(),
-    } as never);
-    vi.spyOn(global, "fetch").mockResolvedValue({ ok: false } as Response);
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
-
-    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
-    await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith("nha-nho"));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
-  });
-
-  it("rolls back and shows an error toast when the PATCH request throws", async () => {
-    const setThemePreset = vi.fn();
-    const errorToast = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
-    mockedThemePref.mockReturnValue({
-      themePreset: null,
-      setThemePreset,
-      patternIntensity: "soft",
-      setPatternIntensity: vi.fn(),
-    } as never);
-    mockedSnackbar.mockReturnValue({
-      error: errorToast,
-      success: vi.fn(),
-      info: vi.fn(),
-      warning: vi.fn(),
-    } as never);
-    vi.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
-
-    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
-    await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith(null));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
-  });
-});
-
 // ── Hoa văn nền (D-360) ──────────────────────────────────────────────────────
 // Hai trục trong cùng một menu: bộ giao diện quyết định HÌNH hoa văn, ba nấc này
 // quyết định ĐỘ ĐẬM. Chúng phải độc lập — đổi cái này không được đụng cái kia.
-describe("HeaderAuth background-pattern control", () => {
-  const prefWith = (patternIntensity: string, setPatternIntensity = vi.fn()) => {
-    mockedThemePref.mockReturnValue({
-      themePreset: null,
-      setThemePreset: vi.fn(),
-      patternIntensity,
-      setPatternIntensity,
-    } as never);
-    return setPatternIntensity;
-  };
-
-  it.each([
-    ["student", "free"],
-    ["teacher", "free"],
-    ["teacher", "premium"],
-    ["admin", "ultra"],
-  ])("offers all three intensities to a %s on the %s tier (no gate — D-356 A1)", (role, tier) => {
-    mockedAuth.mockReturnValue({ ...teacher, user: { ...teacher.user, role, tier } } as never);
-    mockedEntitlements.mockReturnValue({ planKey: tier } as never);
-    prefWith("soft");
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-
-    expect(screen.getByText("themes.pattern.label")).toBeInTheDocument();
-    expect(screen.getByText("themes.pattern.flat")).toBeInTheDocument();
-    expect(screen.getByText("themes.pattern.soft")).toBeInTheDocument();
-    expect(screen.getByText("themes.pattern.bold")).toBeInTheDocument();
-  });
-
-  it("PATCHes ONLY the intensity — the chosen skin must not be resent or cleared", async () => {
-    mockedAuth.mockReturnValue(teacher as never);
-    const setPatternIntensity = prefWith("soft");
-    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("themes.pattern.bold"));
-
-    expect(setPatternIntensity).toHaveBeenCalledWith("bold");
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
-    expect(body).toEqual({ patternIntensity: "bold" });
-  });
-
-  it("rolls back to the previous intensity and warns when the save fails", async () => {
-    const errorToast = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
-    const setPatternIntensity = prefWith("bold");
-    mockedSnackbar.mockReturnValue({
-      error: errorToast,
-      success: vi.fn(),
-      info: vi.fn(),
-      warning: vi.fn(),
-    } as never);
-    vi.spyOn(global, "fetch").mockResolvedValue({ ok: false } as Response);
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByText("themes.pattern.flat"));
-
-    expect(setPatternIntensity).toHaveBeenCalledWith("flat");
-    await waitFor(() => expect(setPatternIntensity).toHaveBeenCalledWith("bold"));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
-  });
-
-  it("ticks the intensity the user is actually on", () => {
-    mockedAuth.mockReturnValue(teacher as never);
-    prefWith("flat");
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-
-    const rows = Array.from(document.querySelectorAll(".MuiMenu-list > li"));
-    const flatRow = rows.find((el) => el.textContent?.includes("themes.pattern.flat"))!;
-    const boldRow = rows.find((el) => el.textContent?.includes("themes.pattern.bold"))!;
-    expect(flatRow.className).toContain("Mui-selected");
-    expect(boldRow.className).not.toContain("Mui-selected");
-  });
-
-  it("keeps the sign-out divider below the new block (D-357 finding 6)", () => {
-    mockedAuth.mockReturnValue(teacher as never);
-    prefWith("soft");
-
-    renderHeaderAuth();
-    fireEvent.click(screen.getByRole("button"));
-
-    const rows = Array.from(document.querySelector(".MuiMenu-list")?.children ?? []);
-    const signOutIdx = rows.findIndex((el) => el.textContent?.includes("common.signOut"));
-    const boldIdx = rows.findIndex((el) => el.textContent?.includes("themes.pattern.bold"));
-    expect(boldIdx).toBeGreaterThan(-1);
-    expect(boldIdx).toBeLessThan(signOutIdx);
-    expect(rows[signOutIdx - 1].tagName.toLowerCase()).toBe("hr");
-  });
-});

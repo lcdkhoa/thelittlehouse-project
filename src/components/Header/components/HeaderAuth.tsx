@@ -3,13 +3,12 @@
 import {
   BellIcon,
   BookOpenIcon,
-  CheckIcon,
+  ChevronIcon,
   GearIcon,
   GraduationCapIcon,
   HelpIcon,
   LogInIcon,
   PaletteIcon,
-  SparkleIcon,
   UserCircleIcon,
 } from "@/components/icons";
 import {
@@ -21,22 +20,19 @@ import {
   IconButton,
   ListItemIcon,
   ListItemText,
-  ListSubheader,
   Menu,
   MenuItem,
-  Radio,
   Tooltip,
 } from "@mui/material";
 import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import { useBrand } from "@/brands/BrandContext";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { useSnackbar } from "@/contexts/SnackbarContext";
-import { PATTERN_INTENSITIES, type PatternIntensity } from "@/styles/page-pattern";
-import { THEME_IDS, THEMES } from "@/themes/registry";
+import { THEME_IDS, THEMES, resolveSkinId } from "@/themes/registry";
 import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
 // Tier accent for the header avatar: pine ring for premium, straw-gold ring for
@@ -52,9 +48,8 @@ export default function HeaderAuth() {
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const { planKey } = useEntitlements();
-  const { themePreset, setThemePreset, patternIntensity, setPatternIntensity } =
-    useThemePreference();
-  const snackbar = useSnackbar();
+  const { themePreset } = useThemePreference();
+  const brand = useBrand();
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
@@ -83,51 +78,17 @@ export default function HeaderAuth() {
   const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
   const badgeColor = tier?.main ?? paletteVars.warning.main;
 
+  // Ô màu nào được viền: skin ĐANG CÓ HIỆU LỰC, không phải `themePreset` thô —
+  // chưa chọn gì (`null`) thì skin thật là của thương hiệu host, và ô đó mới là
+  // ô người dùng đang nhìn thấy khắp app.
+  const activeSkinId = resolveSkinId({ themePreset, hostBrandId: brand.id });
+
   const close = () => setAnchor(null);
   const handleSignOut = async () => {
     close();
     await signOut();
     router.push(HOME);
     router.refresh();
-  };
-
-  // Theme-skin switcher (D-181, D-356 Phase 3 Decision A1): available for all users.
-  // Setting persists via account API; context update repaints themed subtrees instantly.
-  const chooseTheme = async (id: string | null) => {
-    const prev = themePreset;
-    setThemePreset(id); // optimistic
-    close();
-    try {
-      const res = await fetch("/api/account/theme", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ themePreset: id }),
-      });
-      if (!res.ok) throw new Error("failed");
-    } catch {
-      setThemePreset(prev); // rollback
-      snackbar.error(t("common.errors.generic"));
-    }
-  };
-
-  // Độ đậm hoa văn nền (D-360). Gửi RIÊNG `patternIntensity` — không kèm
-  // `themePreset` — vì route chỉ ghi những khoá thực sự có mặt; gửi kèm sẽ biến
-  // một thao tác đổi hoa văn thành hai lần ghi.
-  const choosePattern = async (value: PatternIntensity) => {
-    const prev = patternIntensity;
-    setPatternIntensity(value); // optimistic
-    close();
-    try {
-      const res = await fetch("/api/account/theme", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ patternIntensity: value }),
-      });
-      if (!res.ok) throw new Error("failed");
-    } catch {
-      setPatternIntensity(prev); // rollback
-      snackbar.error(t("common.errors.generic"));
-    }
   };
 
   return (
@@ -253,72 +214,41 @@ export default function HeaderAuth() {
           {t("header.help")}
         </MenuItem>
         <Divider />
-        <ListSubheader
-          disableSticky
-          sx={{
-            bgcolor: "transparent",
-            lineHeight: 2.2,
-            display: "flex",
-            alignItems: "center",
-            gap: 0.75,
-            color: "text.secondary",
+        {/* Một dòng thay cho 9 (D-364). Danh sách radio cũ — 6 bộ giao diện + 3
+            nấc hoa văn — bắt người ta chọn trang trí bằng CHỮ, ngay giữa một
+            menu điều hướng. Nó đã dọn sang /account/theme, nơi mỗi bộ có ảnh
+            trang thu nhỏ. Năm ô màu giữ lại để vẫn nhận ra mình đang ở bộ nào
+            mà không tốn thêm dòng nào. */}
+        <MenuItem
+          onClick={() => {
+            close();
+            router.push("/account/theme");
           }}
         >
-          <PaletteIcon size={16} />
-          {t("themes.label")}
-        </ListSubheader>
-        <MenuItem selected={!themePreset} onClick={() => chooseTheme(null)} dense>
           <ListItemIcon>
-            {!themePreset ? <CheckIcon size={20} /> : <Radio size="small" checked={false} />}
+            <PaletteIcon size={20} />
           </ListItemIcon>
-          <ListItemText>{t("themes.default")}</ListItemText>
+          <ListItemText>{t("themes.label")}</ListItemText>
+          <Box sx={{ display: "flex", gap: 0.4, mx: 1.5 }}>
+            {THEME_IDS.map((id) => (
+              <Box
+                key={id}
+                sx={{
+                  width: 11,
+                  height: 11,
+                  borderRadius: "3px",
+                  bgcolor: THEMES[id].skin.semantic.primary.main,
+                  ...(id === activeSkinId
+                    ? { outline: "2px solid", outlineColor: "text.primary", outlineOffset: "1px" }
+                    : {}),
+                }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ display: "flex", color: "text.secondary", transform: "rotate(-90deg)" }}>
+            <ChevronIcon size={16} />
+          </Box>
         </MenuItem>
-        {THEME_IDS.map((id) => (
-          <MenuItem key={id} selected={themePreset === id} onClick={() => chooseTheme(id)} dense>
-            <ListItemIcon>
-              {themePreset === id ? (
-                <CheckIcon size={20} />
-              ) : (
-                <Radio size="small" checked={false} />
-              )}
-            </ListItemIcon>
-            <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
-          </MenuItem>
-        ))}
-        {/* Hoa văn nền (D-360) — cùng menu với bộ giao diện vì cùng là "trông
-            như thế nào", nhưng là một trục riêng: bộ giao diện quyết định HÌNH
-            hoa văn, ba nấc này quyết định ĐỘ ĐẬM. Không có cổng tier (D-356 A1). */}
-        <ListSubheader
-          disableSticky
-          sx={{
-            bgcolor: "transparent",
-            lineHeight: 2.2,
-            display: "flex",
-            alignItems: "center",
-            gap: 0.75,
-            color: "text.secondary",
-          }}
-        >
-          <SparkleIcon size={16} />
-          {t("themes.pattern.label")}
-        </ListSubheader>
-        {PATTERN_INTENSITIES.map((value) => (
-          <MenuItem
-            key={value}
-            selected={patternIntensity === value}
-            onClick={() => choosePattern(value)}
-            dense
-          >
-            <ListItemIcon>
-              {patternIntensity === value ? (
-                <CheckIcon size={20} />
-              ) : (
-                <Radio size="small" checked={false} />
-              )}
-            </ListItemIcon>
-            <ListItemText>{t(`themes.pattern.${value}`)}</ListItemText>
-          </MenuItem>
-        ))}
         <Divider />
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
