@@ -149,7 +149,13 @@ export const SEED_FEATURES = [
     name: "Bộ biểu tượng theo môn học",
     category: "Tùy biến",
     icon: null,
-    order: 10,
+    // 32 = next free slot, NOT 10 (D-357). It shipped as 10, which `course_certificate`
+    // already owned; `/pricing` (page.tsx:57), `/admin/plans` (page.tsx:30) and
+    // `entitlements.ts:51` all sort by `order`, so the tie let the two rows swap
+    // places between requests. Appending is also what external_embed (30) and
+    // lesson_attachment_max_mb (31) did — renumbering the middle would rewrite
+    // every row's order on the next seed, which production deliberately avoids.
+    order: 32,
     valueType: "boolean",
     enumOptions: [] as string[],
     unit: null,
