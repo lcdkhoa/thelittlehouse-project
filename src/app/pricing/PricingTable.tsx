@@ -521,12 +521,16 @@ export default function PricingTable({
             onClear={() => setSearchTerm("")}
             sx={{ maxWidth: { sm: 300 }, width: "100%" }}
           />
-          <ModernToggle
-            checked={diffsOnly}
-            onChange={(e) => setDiffsOnly(e.target.checked)}
-            label={t("pricing.showDiffsOnly")}
-            size="small"
-          />
+          {/* With a single plan every feature is trivially "identical", so the
+              toggle would empty the entire table and read as a broken page. */}
+          {plans.length > 1 && (
+            <ModernToggle
+              checked={diffsOnly}
+              onChange={(e) => setDiffsOnly(e.target.checked)}
+              label={t("pricing.showDiffsOnly")}
+              size="small"
+            />
+          )}
         </Box>
 
         {plans.length > 2 && (

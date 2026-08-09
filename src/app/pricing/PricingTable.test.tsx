@@ -491,6 +491,21 @@ describe("PricingTable — search, filter, and category grouping", () => {
   });
 });
 
+describe("PricingTable — filter edge cases", () => {
+  it("hides the differences filter when there is nothing to compare", () => {
+    // With one plan every feature is trivially "identical", so the toggle would
+    // empty the whole table and read as a broken page.
+    renderWithProviders(<PricingTable {...baseProps} plans={[plans[1]]} />);
+    expect(screen.queryByLabelText(/show differences only/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+  });
+
+  it("still offers the differences filter with two plans", () => {
+    renderWithProviders(<PricingTable {...baseProps} plans={[plans[0], plans[1]]} />);
+    expect(screen.getByLabelText(/show differences only/i)).toBeInTheDocument();
+  });
+});
+
 describe("PricingTable — category labelling", () => {
   it("labels a category from the canonical registry key, in the active locale", () => {
     renderWithProviders(
