@@ -103,11 +103,7 @@ export default async function PricingPage({
 
   return (
     <PageContainer tier="wide">
-      <PageHeader
-        breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("pricing.title") }]}
-        title={t("pricing.title")}
-        subtitle={t("pricing.subtitle")}
-      />
+      <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
       <PricingTable
         isAuthenticated={!!user}
         currentPlanKey={currentPlanKey}
