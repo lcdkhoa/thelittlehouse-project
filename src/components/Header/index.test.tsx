@@ -117,4 +117,20 @@ describe("Header navigation", () => {
     await user.click(screen.getByRole("button", { name: "Khám phá" }));
     expect(screen.getByText("Chưa có môn học nào để khám phá.")).toBeInTheDocument();
   });
+
+  /**
+   * "Khám phá" là mục DUY NHẤT luôn có mặt: `HeaderMyLearningLink` trả null cho
+   * giáo viên và cả trong lúc session đang tải, nên để nó đứng đầu thì mục đầu
+   * tiên của nav nhảy chỗ mỗi lần tải nguội. Đưa Khám phá lên trước vừa khớp
+   * drawer mobile (vốn đã Khám phá trước), vừa làm nav đứng yên.
+   */
+  it("Khám phá đứng TRƯỚC Góc học tập trên thanh điều hướng", () => {
+    renderWithProviders(<Header navCategories={NAV} />, { locale: "vi" });
+    const explore = screen.getByRole("button", { name: "Khám phá" });
+    const myLearning = screen.getByTestId("my-learning");
+    // DOCUMENT_POSITION_FOLLOWING = 4: `myLearning` đứng SAU `explore` trong DOM.
+    expect(explore.compareDocumentPosition(myLearning) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
 });

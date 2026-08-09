@@ -140,12 +140,16 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
             </Box>
           </Link>
         </Tooltip>
-        <HeaderMyLearningLink />
+        {/* "Khám phá" đứng ĐẦU: nó là mục duy nhất luôn có mặt, trong khi
+            `HeaderMyLearningLink` trả null cho giáo viên và cả khi session đang
+            tải — để nó đầu thì nav nhảy chỗ mỗi lần tải nguội. Thứ tự này cũng
+            khớp drawer mobile, vốn đã dẫn bằng Khám phá. */}
         <HeaderExploreMenu
           groups={navCategories}
           open={exploreOpen}
           onOpenChange={setExploreOpen}
         />
+        <HeaderMyLearningLink />
         <HeaderPricingLink />
       </Box>
 

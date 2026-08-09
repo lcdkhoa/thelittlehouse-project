@@ -21,6 +21,7 @@ import NotificationListItem, {
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { utilityControlBoxSx } from "./UtilityControls";
 
 // Realtime (Supabase) pushes inbox changes instantly. Polling stays as a slower
 // safety net (covers a dropped socket / Realtime not configured).
@@ -164,13 +165,8 @@ export default function HeaderNotificationBell() {
           onClick={open}
           size="small"
           sx={{
-            width: 36,
-            height: 36,
-            borderRadius: "10px",
+            ...utilityControlBoxSx,
             color: "text.secondary",
-            border: "1px solid",
-            borderColor: "divider",
-            transition: "all 0.2s ease",
             "&:hover": { color: "primary.main", borderColor: "primary.main" },
           }}
         >
