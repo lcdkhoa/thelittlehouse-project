@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, MinusIcon } from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
+import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
+import { HEADER_HEIGHT } from "@/components/Header/visibility";
 import {
   Box,
   Button,
@@ -22,6 +25,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatVnd } from "@/utils/format";
 import CampaignBadge from "@/components/CampaignBadge";
+import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import type { PricingPromo } from "./page";
@@ -51,6 +55,15 @@ interface FeatureRow {
   unit: string | null;
 }
 
+function normalizeDiacritics(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
 export default function PricingTable({
   isAuthenticated,
   currentPlanKey,
@@ -75,6 +88,8 @@ export default function PricingTable({
   const cells = new Set(enabledCells);
   const currentRank = plans.find((p) => p.key === currentPlanKey)?.rank ?? 0;
   const [interval, setInterval] = useState<BillingInterval>("MONTH");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [diffsOnly, setDiffsOnly] = useState(false);
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
@@ -104,6 +119,74 @@ export default function PricingTable({
     ).length;
     return { pct: max, upTo: pcts.length !== sellers || new Set(pcts).size > 1 };
   }
+
+  function isFeatureIdenticalAcrossPlans(f: FeatureRow): boolean {
+    if (plans.length <= 1) return true;
+    if (f.valueType === "boolean") {
+      const firstVal = cells.has(`${plans[0].id}:${f.id}`);
+      return plans.every((p) => cells.has(`${p.id}:${f.id}`) === firstVal);
+    } else {
+      const firstVal = cellValues[`${plans[0].id}:${f.id}`] ?? "";
+      return plans.every((p) => (cellValues[`${p.id}:${f.id}`] ?? "") === firstVal);
+    }
+  }
+
+  const normalizedSearch = normalizeDiacritics(searchTerm.trim());
+
+  const filteredFeatures = features.filter((f) => {
+    if (normalizedSearch) {
+      const featureName = normalizeDiacritics(f.name);
+      if (!featureName.includes(normalizedSearch)) return false;
+    }
+    if (diffsOnly && isFeatureIdenticalAcrossPlans(f)) {
+      return false;
+    }
+    return true;
+  });
+
+  // Group features by category
+  interface CategoryGroup {
+    categoryKey: string | null;
+    categoryLabel: string;
+    features: FeatureRow[];
+  }
+
+  const categoryGroups: CategoryGroup[] = [];
+  const groupMap = new Map<string | null, FeatureRow[]>();
+
+  filteredFeatures.forEach((f) => {
+    const cat = f.category ?? null;
+    if (!groupMap.has(cat)) {
+      groupMap.set(cat, []);
+    }
+    groupMap.get(cat)!.push(f);
+  });
+
+  groupMap.forEach((groupFeatures, catKey) => {
+    if (groupFeatures.length > 0) {
+      let categoryLabel = "";
+      if (catKey) {
+        const i18nKey = `features.category.${catKey}`;
+        const translated = t(i18nKey);
+        categoryLabel = translated !== i18nKey ? translated : catKey;
+      }
+      categoryGroups.push({
+        categoryKey: catKey,
+        categoryLabel,
+        features: groupFeatures,
+      });
+    }
+  });
+
+  const categoryOrderMap = new Map<string, number>(
+    FEATURE_CATEGORY_ORDER.map((cat, idx) => [cat, idx]),
+  );
+
+  categoryGroups.sort((a, b) => {
+    const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
+    const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
+    return orderA - orderB;
+  });
 
   return (
     <Box sx={{ width: "100%", mx: "auto" }}>
@@ -148,7 +231,8 @@ export default function PricingTable({
           </ToggleButtonGroup>
         </Box>
       )}
-      {/* 3 cards side-by-side */}
+
+      {/* Plan Cards Grid */}
       <Box
         sx={{
           display: "grid",
@@ -159,14 +243,11 @@ export default function PricingTable({
       >
         {plans.map((p) => {
           const isHighlighted = p.key === highlightKey;
-          // Price for the selected term. A paid plan missing this term's row
-          // falls back to its monthly price rather than rendering "Free".
           const termPrice =
             p.prices.find((pr) => pr.interval === interval)?.amount ??
             p.prices.find((pr) => pr.interval === "MONTH")?.amount ??
             null;
           const targetRank = p.rank;
-          // Auto-applied campaign for this plan AND term (D-160/D-272).
           const promo = termPrice ? promos[`${p.key}:${interval}`] : undefined;
           const promoLabel = promo
             ? promo.type === "PERCENT"
@@ -235,7 +316,7 @@ export default function PricingTable({
                       justifyContent: "center",
                     }}
                   >
-                    <PlanIcon tier={p.key} size={28} />
+                    <PlanIcon planKey={p.key} size={28} />
                   </Box>
                 </Box>
 
@@ -296,8 +377,6 @@ export default function PricingTable({
                           {t("pricing.currencySymbol")} {t(`pricing.per.${interval}`)}
                         </Typography>
                       </Box>
-                      {/* Per-month equivalent — the comparable number across
-                          terms. Rounded, so it is labelled "≈". */}
                       {interval !== "MONTH" && (
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                           <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -308,8 +387,6 @@ export default function PricingTable({
                               ).toLocaleString(bcp47),
                             })}
                           </Typography>
-                          {/* This plan's own saving — the term switch can only
-                              show one number for the whole catalog (D-284). */}
                           {savingFor(p, interval) > 0 && (
                             <Chip
                               size="small"
@@ -336,8 +413,6 @@ export default function PricingTable({
               {/* Action Button */}
               <Box>
                 {!isAuthenticated && p.key === "free" ? (
-                  // Anonymous visitor: the free column is a signup CTA, not a
-                  // disabled "current plan" state.
                   <Button
                     variant="outlined"
                     fullWidth
@@ -390,13 +465,40 @@ export default function PricingTable({
         })}
       </Box>
 
+      {/* Feature Search & Diff Filter Controls */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "stretch", sm: "center" },
+          justifyContent: "space-between",
+          gap: 2,
+          mb: 3,
+        }}
+      >
+        <ModernTextField
+          kind="search"
+          size="small"
+          placeholder={t("pricing.searchPlaceholder")}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          onClear={() => setSearchTerm("")}
+          sx={{ maxWidth: { sm: 320 }, width: "100%" }}
+        />
+        <ModernToggle
+          checked={diffsOnly}
+          onChange={(e) => setDiffsOnly(e.target.checked)}
+          label={t("pricing.showDiffsOnly")}
+          toggleSize="small"
+        />
+      </Box>
+
       {/* Comparison Table */}
       <Paper
         elevation={0}
         sx={{
-          p: 3,
-          borderRadius: `${tokens.radius.md}px`,
-          border: `1px solid`,
+          borderRadius: `${tokens.radius.lg}px`,
+          border: "1px solid",
           borderColor: "divider",
           overflowX: "auto",
         }}
@@ -411,6 +513,11 @@ export default function PricingTable({
                     color: "text.secondary",
                     borderBottom: `1px solid`,
                     borderColor: "divider",
+                    position: "sticky",
+                    top: HEADER_HEIGHT,
+                    left: 0,
+                    zIndex: 14,
+                    bgcolor: "background.paper",
                   }}
                 >
                   {t("pricing.features")}
@@ -424,16 +531,23 @@ export default function PricingTable({
                       sx={
                         isHighlighted
                           ? (theme) => ({
+                              position: "sticky",
+                              top: HEADER_HEIGHT,
+                              zIndex: 12,
+                              bgcolor: "primary.50",
                               borderLeft: `2px solid ${theme.palette.primary.main}`,
                               borderRight: `2px solid ${theme.palette.primary.main}`,
                               borderTop: `2px solid ${theme.palette.primary.main}`,
                               borderRadius: `10px 10px 0 0`,
-                              bgcolor: "primary.50",
                               fontWeight: 700,
                               color: "primary.main",
                               borderBottom: `2px solid ${theme.palette.primary.main}`,
                             })
                           : {
+                              position: "sticky",
+                              top: HEADER_HEIGHT,
+                              zIndex: 12,
+                              bgcolor: "background.paper",
                               fontWeight: 700,
                               color: "text.primary",
                               borderBottom: `1px solid`,
@@ -448,83 +562,125 @@ export default function PricingTable({
               </TableRow>
             </TableHead>
             <TableBody>
-              {features.map((f, fIdx) => (
-                <TableRow key={f.id} hover>
-                  <TableCell
-                    sx={{
-                      fontWeight: 500,
-                      color: "text.primary",
-                      borderBottom: `1px solid`,
-                      borderColor: "divider",
-                    }}
-                  >
-                    {f.name}
+              {filteredFeatures.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={plans.length + 1} align="center" sx={{ py: 6 }}>
+                    <Typography color="text.secondary" variant="body1">
+                      {t("pricing.noMatchingFeatures")}
+                    </Typography>
                   </TableCell>
-                  {plans.map((p) => {
-                    const cellKey = `${p.id}:${f.id}`;
-                    const isHighlighted = p.key === highlightKey;
-                    const isLastRow = fIdx === features.length - 1;
-                    return (
-                      <TableCell
-                        key={p.id}
-                        align="center"
-                        sx={
-                          isHighlighted
-                            ? (theme) => ({
-                                borderLeft: `2px solid ${theme.palette.primary.main}`,
-                                borderRight: `2px solid ${theme.palette.primary.main}`,
-                                bgcolor: "primary.50",
-                                borderBottom: isLastRow
-                                  ? `2px solid ${theme.palette.primary.main}`
-                                  : `1px solid ${theme.palette.divider}`,
-                                ...(isLastRow
-                                  ? {
-                                      borderRadius: `0 0 10px 10px`,
-                                    }
-                                  : {}),
-                              })
-                            : {
-                                borderBottom: `1px solid`,
-                                borderColor: "divider",
-                              }
-                        }
-                      >
-                        {f.valueType === "boolean" ? (
-                          cells.has(cellKey) ? (
-                            <CheckIcon
-                              size={20}
-                              data-testid="check-icon"
-                              sx={{ color: "success.main" }}
-                            />
-                          ) : (
-                            <MinusIcon
-                              size={20}
-                              data-testid="minus-icon"
-                              sx={{ color: "text.disabled" }}
-                            />
-                          )
-                        ) : (
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {cellValues[cellKey]
-                              ? (() => {
-                                  const val = cellValues[cellKey];
-                                  const num = Number(val);
-                                  if (!isNaN(num) && num >= 999999) {
-                                    return t("pricing.unlimited");
-                                  }
-                                  // `unit` is an English registry key, not display
-                                  // text — localize it (same as PlanBenefits).
-                                  const unit = f.unit ? t(`features.units.${f.unit}`) : "";
-                                  return `${val}${unit ? ` ${unit}` : ""}`;
-                                })()
-                              : "—"}
-                          </Typography>
-                        )}
-                      </TableCell>
-                    );
-                  })}
                 </TableRow>
-              ))}
+              ) : (
+                categoryGroups.map((group) => {
+                  return (
+                    <Fragment key={`group-${group.categoryKey ?? "uncategorized"}`}>
+                      {group.categoryLabel && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={plans.length + 1}
+                            sx={{
+                              bgcolor: "action.hover",
+                              fontWeight: 700,
+                              fontSize: "0.875rem",
+                              color: "text.primary",
+                              py: 1.25,
+                              px: 2,
+                              borderBottom: "1px solid",
+                              borderColor: "divider",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 10,
+                            }}
+                          >
+                            {group.categoryLabel}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {group.features.map((f, fIdx) => (
+                        <TableRow key={f.id} hover>
+                          <TableCell
+                            sx={{
+                              fontWeight: 500,
+                              color: "text.primary",
+                              borderBottom: `1px solid`,
+                              borderColor: "divider",
+                              position: "sticky",
+                              left: 0,
+                              zIndex: 11,
+                              bgcolor: "background.paper",
+                            }}
+                          >
+                            {f.name}
+                          </TableCell>
+                          {plans.map((p) => {
+                            const cellKey = `${p.id}:${f.id}`;
+                            const isHighlighted = p.key === highlightKey;
+                            const isLastRow =
+                              fIdx === group.features.length - 1 &&
+                              group === categoryGroups[categoryGroups.length - 1];
+                            return (
+                              <TableCell
+                                key={p.id}
+                                align="center"
+                                sx={
+                                  isHighlighted
+                                    ? (theme) => ({
+                                        borderLeft: `2px solid ${theme.palette.primary.main}`,
+                                        borderRight: `2px solid ${theme.palette.primary.main}`,
+                                        bgcolor: "primary.50",
+                                        borderBottom: isLastRow
+                                          ? `2px solid ${theme.palette.primary.main}`
+                                          : `1px solid ${theme.palette.divider}`,
+                                        ...(isLastRow
+                                          ? {
+                                              borderRadius: `0 0 10px 10px`,
+                                            }
+                                          : {}),
+                                      })
+                                    : {
+                                        borderBottom: `1px solid`,
+                                        borderColor: "divider",
+                                      }
+                                }
+                              >
+                                {f.valueType === "boolean" ? (
+                                  cells.has(cellKey) ? (
+                                    <CheckIcon
+                                      size={20}
+                                      data-testid="check-icon"
+                                      sx={{ color: "success.main" }}
+                                    />
+                                  ) : (
+                                    <MinusIcon
+                                      size={20}
+                                      data-testid="minus-icon"
+                                      sx={{ color: "text.disabled" }}
+                                    />
+                                  )
+                                ) : (
+                                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    {cellValues[cellKey]
+                                      ? (() => {
+                                          const val = cellValues[cellKey];
+                                          const num = Number(val);
+                                          if (!isNaN(num) && num >= 999999) {
+                                            return t("pricing.unlimited");
+                                          }
+                                          const unit = f.unit ? t(`features.units.${f.unit}`) : "";
+                                          return `${val}${unit ? ` ${unit}` : ""}`;
+                                        })()
+                                      : "—"}
+                                  </Typography>
+                                )}
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      ))}
+                    </Fragment>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         </Box>

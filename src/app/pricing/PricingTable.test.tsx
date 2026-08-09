@@ -321,3 +321,124 @@ describe("PricingTable — comparison table", () => {
     expect(screen.getByText("5")).toBeInTheDocument();
   });
 });
+
+describe("PricingTable — search, filter, and category grouping", () => {
+  it("filters features by search query (accent-insensitive)", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "auto");
+
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+    expect(screen.queryByText("Max courses")).not.toBeInTheDocument();
+  });
+
+  it("performs accent-insensitive Vietnamese diacritic search matching", async () => {
+    const u = userEvent.setup();
+    const viFeatures = [
+      {
+        id: "f-vi-1",
+        key: "rich_editor_math",
+        name: "Trình soạn thảo nâng cao",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-vi-2",
+        key: "device_limit",
+        name: "Giới hạn thiết bị",
+        category: "account",
+        valueType: "number" as const,
+        unit: null,
+      },
+    ];
+    renderWithProviders(<PricingTable {...baseProps} features={viFeatures} />, { locale: "vi" });
+
+    const searchInput = screen.getByPlaceholderText(/tìm kiếm tính năng/i);
+    await u.type(searchInput, "soan thao");
+
+    expect(screen.getByText("Trình soạn thảo nâng cao")).toBeInTheDocument();
+    expect(screen.queryByText("Giới hạn thiết bị")).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state message when search yields no matching features", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PricingTable {...baseProps} />);
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "nonexistentfeature");
+
+    expect(screen.getByText(/no matching features found/i)).toBeInTheDocument();
+  });
+
+  it("filters rows to show differences only when toggle is enabled", async () => {
+    const u = userEvent.setup();
+    const diffFeatures = [
+      {
+        id: "f-same",
+        key: "same_feature",
+        name: "Same feature across all",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-diff",
+        key: "diff_feature",
+        name: "Different feature across plans",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+    ];
+    const enabledCells = ["p-ultra:f-diff"];
+
+    renderWithProviders(
+      <PricingTable {...baseProps} features={diffFeatures} enabledCells={enabledCells} />,
+    );
+
+    expect(screen.getByText("Same feature across all")).toBeInTheDocument();
+    expect(screen.getByText("Different feature across plans")).toBeInTheDocument();
+
+    const diffToggle = screen.getByLabelText(/show differences only/i);
+    await u.click(diffToggle);
+
+    expect(screen.queryByText("Same feature across all")).not.toBeInTheDocument();
+    expect(screen.getByText("Different feature across plans")).toBeInTheDocument();
+  });
+
+  it("groups features by category and auto-hides category headers when empty", async () => {
+    const u = userEvent.setup();
+    const multiCatFeatures = [
+      {
+        id: "f-cat1",
+        key: "f1",
+        name: "Feature One",
+        category: "authoring",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+      {
+        id: "f-cat2",
+        key: "f2",
+        name: "Feature Two",
+        category: "teaching",
+        valueType: "boolean" as const,
+        unit: null,
+      },
+    ];
+
+    renderWithProviders(<PricingTable {...baseProps} features={multiCatFeatures} />);
+
+    expect(screen.getByText("Authoring")).toBeInTheDocument();
+    expect(screen.getByText("Teaching")).toBeInTheDocument();
+
+    const searchInput = screen.getByPlaceholderText(/search features/i);
+    await u.type(searchInput, "One");
+
+    expect(screen.getByText("Authoring")).toBeInTheDocument();
+    expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
+  });
+});
