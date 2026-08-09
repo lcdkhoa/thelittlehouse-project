@@ -255,6 +255,36 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             // Smooth font rendering for the webfonts.
             WebkitFontSmoothing: "antialiased",
             MozOsxFontSmoothing: "grayscale",
+            // ── Hoa văn nền (D-354 pha 4) ────────────────────────────────────
+            // TẦNG RIÊNG chồng lên nền phẳng, KHÔNG phải `background.default`
+            // (token đó đang được dùng làm màu ở khay thả ClassificationField,
+            // GroupField, GuestGate, DiscussionThread — spec §7.1).
+            //   `fixed`          — khung cuộn thật là ClientWrapper chứ không
+            //                      phải body, nên hoa văn phải neo vào viewport
+            //                      mới đứng yên khi cuộn.
+            //   `zIndex: -1`     — nằm dưới mọi nội dung nhưng vẫn TRÊN nền
+            //                      canvas (nền của body được propagate lên
+            //                      canvas vì <html> không có background).
+            //   `pointerEvents`  — không bao giờ nuốt chuột.
+            // Độ đậm là biến của NGƯỜI DÙNG, in ra <html> ở root layout; giá
+            // trị dự phòng 0.55 để khách chưa đăng nhập vẫn thấy đúng "Nhạt".
+            "&::before": {
+              content: '""',
+              position: "fixed",
+              inset: 0,
+              zIndex: -1,
+              pointerEvents: "none",
+              backgroundImage: "var(--lh-page-pattern)",
+              backgroundSize: "var(--lh-page-pattern-size)",
+              backgroundRepeat: "repeat",
+              opacity: "var(--lh-page-pattern-opacity, 0.55)",
+            },
+          },
+          // Người bật "tăng tương phản" ở HĐH thì hoa văn TẮT HẲN, bất kể họ đã
+          // chọn gì (spec §7.4 ranh giới 2). `display:none` chứ không phải
+          // `opacity:0` — một lớp fixed trong suốt vẫn là một lớp phải hợp thành.
+          "@media (prefers-contrast: more)": {
+            "body::before": { display: "none" },
           },
           // Visible, on-brand keyboard focus ring everywhere.
           "*:focus-visible": {

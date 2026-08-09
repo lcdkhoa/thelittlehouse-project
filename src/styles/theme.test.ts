@@ -19,3 +19,56 @@ describe("skin themes", () => {
     expect(createThemeSkin("hoc-vui")).toBe(createThemeSkin("hoc-vui"));
   });
 });
+
+describe("page pattern layer (D-354 pha 4)", () => {
+  const baseline = (id: string) =>
+    createThemeSkin(id).components?.MuiCssBaseline?.styleOverrides as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+  it("paints the pattern on body::before as a separate, non-interactive layer", () => {
+    const before = baseline("nha-nho").body["&::before"] as Record<string, unknown>;
+    expect(before.content).toBe('""');
+    expect(before.position).toBe("fixed");
+    expect(before.zIndex).toBe(-1);
+    expect(before.pointerEvents).toBe("none");
+    expect(before.backgroundImage).toBe("var(--lh-page-pattern)");
+    expect(before.backgroundSize).toBe("var(--lh-page-pattern-size)");
+  });
+
+  it("falls back to the default intensity when nothing wrote the user's choice", () => {
+    // Khách chưa đăng nhập / render đầu tiên: `--lh-page-pattern-opacity` chưa
+    // có trên `<html>`. Không có fallback thì `opacity: var(--undefined)` là
+    // invalid ⇒ opacity về 1 (hoa văn ĐẬM NHẤT) chứ không phải về mặc định.
+    const before = baseline("nha-nho").body["&::before"] as Record<string, unknown>;
+    expect(before.opacity).toBe("var(--lh-page-pattern-opacity, 0.55)");
+  });
+
+  it("flattens itself under prefers-contrast: more, whatever the user picked", () => {
+    const media = baseline("nha-nho")["@media (prefers-contrast: more)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media["body::before"].display).toBe("none");
+  });
+
+  it("never puts the pattern on a paper surface (spec §7.4 ranh giới 1)", () => {
+    // Chữ trên hoa văn là chỗ đầu tiên người mắt kém bỏ cuộc: thân bài học, đề
+    // kiểm tra và thẻ khoá học đều là `background.paper`.
+    const components = createThemeSkin("nha-nho").components as Record<string, unknown>;
+    const paperish = JSON.stringify({
+      MuiPaper: components.MuiPaper,
+      MuiCard: components.MuiCard,
+      MuiDialog: components.MuiDialog,
+    });
+    expect(paperish).not.toContain("page-pattern");
+  });
+
+  it("carries each skin's own pattern into its :root vars", () => {
+    const root = baseline("muc-tim")[":root"] as Record<string, string>;
+    expect(root["--lh-page-pattern"]).toContain("linear-gradient");
+    expect(root["--lh-page-pattern-size"]).toBe("100% 28px, 100% 100%");
+    expect(baseline("bang-xanh")[":root"]["--lh-page-pattern-size"]).toBe("auto, 100% 100%");
+  });
+});
