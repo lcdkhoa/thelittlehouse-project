@@ -160,17 +160,23 @@ export default function Landing({
                 </ModernButton>
               </Box>
 
-              {/* Ba con số — giá trị từ DB, nhãn từ copy. */}
+              {/* Ba con số — giá trị từ DB, nhãn từ copy. Lưới ba cột chứ không
+                  phải flex-wrap: nhãn tiếng Việt dài nên wrap sẽ xuống 2+1 và
+                  để lại một khoảng chết ngay giữa hero (đo tận mắt). */}
               <Box
                 sx={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: { xs: 2.5, sm: 4 },
+                  display: "grid",
+                  gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)" },
+                  columnGap: { xs: 2, sm: 3 },
+                  rowGap: 2.5,
                   mt: 4.5,
+                  pt: 3.5,
+                  borderTop: "1px solid",
+                  borderColor: "divider",
                 }}
               >
                 {statItems.map((stat) => (
-                  <Box key={stat.label} sx={{ maxWidth: 190 }}>
+                  <Box key={stat.label}>
                     <Typography
                       sx={{
                         fontFamily: "var(--font-display)",
@@ -182,7 +188,10 @@ export default function Landing({
                     >
                       {stat.value}
                     </Typography>
-                    <Typography variant="body2" sx={{ mt: 0.75, color: "text.secondary" }}>
+                    <Typography
+                      variant="body2"
+                      sx={{ mt: 0.75, color: "text.secondary", lineHeight: 1.35 }}
+                    >
                       {stat.label}
                     </Typography>
                   </Box>

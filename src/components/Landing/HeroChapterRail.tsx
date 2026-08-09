@@ -82,8 +82,12 @@ export default function HeroChapterRail({
     >
       <Typography
         variant="caption"
+        title={courseTitle}
         sx={{
-          display: "block",
+          display: "-webkit-box",
+          WebkitBoxOrient: "vertical",
+          WebkitLineClamp: 1,
+          overflow: "hidden",
           color: "text.secondary",
           textTransform: "uppercase",
           letterSpacing: "0.08em",
