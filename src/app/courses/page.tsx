@@ -76,7 +76,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   const categories = await prisma.category.findMany({
     where: { id: { in: usedCategoryIds } },
     select: { slug: true, name: true, group: true, groupName: true, icon: true },
-    orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
+    orderBy: [{ sortOrder: "asc" }],
   });
   const levels = [...new Set(usedFacets.map((c) => c.level))];
 

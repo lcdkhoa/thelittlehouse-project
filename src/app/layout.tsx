@@ -80,18 +80,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getCurrentUser(),
   ]);
 
-  // SONG SONG, không tuần tự (D-355): cả ba chỉ phụ thuộc `user` và mỗi cái là
-  // một vòng DB riêng. Xâu chuỗi bằng `await` liên tiếp thì tổng = tổng ba độ
-  // trễ; `Promise.all` thì tổng = cái chậm nhất. Đây là lý do mega-menu
-  // "Khám phá" (`getNavCategories`) gần như KHÔNG cộng gì vào TTFB dù root
-  // layout chạy ở MỌI route, kể cả nơi header bị ẩn (/login, /courses/x/learn).
+  // SONG SONG, không tuần tự (D-355): mỗi cái là một vòng DB riêng. Xâu chuỗi
+  // bằng `await` liên tiếp thì tổng = tổng ba độ trễ; `Promise.all` thì tổng =
+  // cái chậm nhất. Đây là lý do mega-menu "Khám phá" (`getNavCategories`) gần
+  // như KHÔNG cộng gì vào TTFB dù root layout chạy ở MỌI route, kể cả nơi header
+  // bị ẩn (/login, /courses/x/learn).
+  // Từ 2026-08-09 `getNavCategories` KHÔNG còn nhận `user` — taxonomy giống nhau
+  // cho mọi vai. Chỉ hai cái còn lại phụ thuộc người xem.
   // Đọc ở server rồi truyền xuống props ⇒ client không gọi API mỗi lần mở menu.
   // `getCurrentUser` được React `cache()` bọc (auth.ts:257) nên không phát sinh
   // vòng session thứ hai.
   const [entitlements, themePreference, navCategories] = await Promise.all([
     getEntitlementSnapshot(user),
     getThemePreference(user),
-    getNavCategories(user),
+    getNavCategories(),
   ]);
 
   return (
