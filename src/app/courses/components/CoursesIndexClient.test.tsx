@@ -9,6 +9,13 @@ import CoursesIndexClient from "./CoursesIndexClient";
 // is true. That component needs SnackbarProvider/AuthProvider we don't want to wire
 // up here — this file tests CoursesIndexClient's own branch logic, not the favorite
 // button's internals (which gets its own test elsewhere). Stub it like a leaf.
+// Bộ icon theo môn (D-362): chip lọc đọc `useFeature`. Mock phẳng, mặc định
+// KHÔNG có quyền ⇒ chip đúng hình dạng như trước khi có bộ icon.
+const subjectIconsAllowed = vi.fn(() => false);
+vi.mock("@/contexts/EntitlementContext", () => ({
+  useFeature: () => ({ allowed: subjectIconsAllowed(), requiredPlan: null }),
+}));
+
 vi.mock("@/components/ModernFavoriteButton", () => ({
   default: ({ courseId }: { courseId: string }) => (
     <button aria-label={`favorite-${courseId}`}>fav</button>
@@ -620,5 +627,45 @@ describe("CoursesIndexClient — CourseCard cover badge layout", () => {
     expect(
       screen.getByLabelText("favorite-c1").parentElement?.parentElement?.children,
     ).toHaveLength(1);
+  });
+});
+
+describe("CoursesIndexClient · bộ icon theo môn (D-362)", () => {
+  const withSubjects = () =>
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        categories={[
+          { slug: "toan", name: "Toán học", group: "khtn", groupName: "KHTN" },
+          { slug: "hoa-hoc", name: "Hoá học", group: "khtn", groupName: "KHTN", icon: "flask" },
+          { slug: "mon-la", name: "Môn lạ", group: "khtn", groupName: "KHTN" },
+        ]}
+      />,
+    );
+  const chipOf = (label: string) => screen.getByText(label).closest(".MuiChip-root");
+
+  it("không có quyền ⇒ chip môn không kèm glyph nào", () => {
+    subjectIconsAllowed.mockReturnValue(false);
+    withSubjects();
+    expect(chipOf("Toán học")?.querySelectorAll("svg").length ?? 0).toBe(0);
+    // Cổng chỉ ẩn icon; nhãn và link lọc phải còn nguyên cho mọi người.
+    expect(screen.getByText("Toán học").closest("a")).toHaveAttribute(
+      "href",
+      "/courses?category=toan",
+    );
+  });
+
+  it("có quyền ⇒ chip môn mang glyph của môn đó", () => {
+    subjectIconsAllowed.mockReturnValue(true);
+    withSubjects();
+    expect(chipOf("Toán học")?.querySelectorAll("svg").length ?? 0).toBe(1);
+    expect(chipOf("Hoá học")?.querySelectorAll("svg").length ?? 0).toBe(1);
+  });
+
+  it("môn không có trong bộ icon ⇒ chip vẫn hiện, chỉ là không có glyph", () => {
+    subjectIconsAllowed.mockReturnValue(true);
+    withSubjects();
+    expect(screen.getByText("Môn lạ")).toBeInTheDocument();
+    expect(chipOf("Môn lạ")?.querySelectorAll("svg").length ?? 0).toBe(0);
   });
 });
