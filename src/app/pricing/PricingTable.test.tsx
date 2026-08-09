@@ -442,16 +442,51 @@ describe("PricingTable — search, filter, and category grouping", () => {
     expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
   });
 
-  it("applies correct z-index hierarchy for sticky header, column, and category cells", () => {
+  it("leaves no scroll-container ancestor between the sticky header and the page", () => {
+    // `position: sticky` resolves against the nearest scrollport ancestor. Any
+    // ancestor with overflow auto/scroll/hidden silently steals the sticky from
+    // the page scroller and the header stops pinning — which is exactly what
+    // shipped twice on this branch while a z-index-only assertion stayed green.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const corner = screen.getByText("Features").closest("th")!;
+
+    const scrollports: string[] = [];
+    let el: HTMLElement | null = corner.parentElement;
+    while (el && el !== document.body) {
+      const cs = getComputedStyle(el);
+      if (
+        [cs.overflow, cs.overflowX, cs.overflowY].some((v) =>
+          ["auto", "scroll", "hidden"].includes(v),
+        )
+      ) {
+        scrollports.push(`${el.tagName}[${el.className}] → ${cs.overflow || cs.overflowY}`);
+      }
+      el = el.parentElement;
+    }
+    expect(scrollports).toEqual([]);
+  });
+
+  it("pins the header at the top of the page scroller, not below a second header offset", () => {
+    // ClientWrapper already reserves the 64px header via `pt`, so the sticky
+    // offset must be 0. `top: HEADER_HEIGHT` would park the row 64px too low.
     renderWithProviders(<PricingTable {...baseProps} />);
 
-    const cornerCell = screen.getByText("Features").closest("th");
-    expect(cornerCell).toHaveStyle({ position: "sticky", zIndex: 14 });
+    const corner = screen.getByText("Features").closest("th")!;
+    expect(corner).toHaveStyle({ position: "sticky", top: "0px", zIndex: 14 });
 
-    const featureCell = screen.getByText("Autosave").closest("td");
-    expect(featureCell).toHaveStyle({ position: "sticky", zIndex: 11 });
+    const planHeader = screen.getByRole("columnheader", { name: "Premium" });
+    expect(planHeader).toHaveStyle({ position: "sticky", top: "0px", zIndex: 12 });
 
-    const catCell = screen.getByText("Authoring").closest("td");
-    expect(catCell).toHaveStyle({ position: "sticky", zIndex: 10 });
+    // The z-index ladder from spec §13.3 still holds below the header. These
+    // stay in place deliberately even though nothing scrolls horizontally any
+    // more — they are correct the moment a fourth plan overflows the table.
+    expect(screen.getByText("Autosave").closest("td")).toHaveStyle({
+      position: "sticky",
+      zIndex: 11,
+    });
+    expect(screen.getByText("Authoring").closest("td")).toHaveStyle({
+      position: "sticky",
+      zIndex: 10,
+    });
   });
 });

@@ -489,7 +489,10 @@ export default function PricingTable({
           borderRadius: `${tokens.radius.lg}px`,
           border: "1px solid",
           borderColor: "divider",
-          overflow: "hidden",
+          // `clip`, NOT `hidden`: both clip the rounded corners, but `hidden`
+          // makes this box a scrollport and steals `position: sticky` from the
+          // page scroller — measured, the header then stops pinning entirely.
+          overflow: "clip",
         }}
       >
         <Box
@@ -524,29 +527,27 @@ export default function PricingTable({
 
         <Box
           sx={{
-            overflow: "auto",
             bgcolor: "background.paper",
-            position: "relative",
-            overscrollBehavior: "contain",
           }}
         >
-          <Table
-            sx={{ borderCollapse: "separate", borderSpacing: 0, minWidth: 640, width: "100%" }}
-          >
+          <Table sx={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
             <TableHead>
               <TableRow>
                 <TableCell
-                  sx={() => ({
+                  sx={{
                     fontWeight: 700,
                     color: "text.secondary",
+                    // top: 0 — NOT HEADER_HEIGHT. ClientWrapper reserves the 64px
+                    // header with `pt`, so 0 lands flush under it; 64 would leave
+                    // a 64px gap (measured).
                     position: "sticky",
                     top: 0,
                     left: 0,
                     zIndex: 14,
                     bgcolor: "background.paper",
-                    minWidth: 235,
+                    minWidth: { xs: 150, sm: 235 },
                     py: 1.5,
-                  })}
+                  }}
                 >
                   {t("pricing.features")}
                 </TableCell>
@@ -555,6 +556,7 @@ export default function PricingTable({
                   return (
                     <TableCell
                       key={p.id}
+                      data-plan={p.id}
                       align="center"
                       sx={(theme) => ({
                         position: "sticky",
@@ -638,6 +640,7 @@ export default function PricingTable({
                             return (
                               <TableCell
                                 key={p.id}
+                                data-plan={p.id}
                                 align="center"
                                 sx={
                                   isHighlighted
