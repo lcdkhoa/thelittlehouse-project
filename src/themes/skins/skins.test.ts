@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { bangXanh } from "./bang-xanh";
 import { hopMau } from "./hop-mau";
 import { mucTim } from "./muc-tim";
-import { bangXanh } from "./bang-xanh";
-import type { Ramp, NeutralRamp, ThemeSkin } from "../types";
+import type { NeutralRamp, Ramp, ThemeSkin } from "../types";
 
 /** WCAG 2.1 relative luminance calculation */
 function getLuminance(hex: string): number {
@@ -59,16 +61,57 @@ function verifySkinStructure(skin: ThemeSkin, name: string) {
   }
 }
 
+const SKINS = [
+  { id: "hop-mau", skin: hopMau, name: "hopMau" },
+  { id: "muc-tim", skin: mucTim, name: "mucTim" },
+  { id: "bang-xanh", skin: bangXanh, name: "bangXanh" },
+] as const;
+
 describe("Theme Skins (Pha 3 - D-356)", () => {
-  it("hopMau skin satisfies all ramp and contrast ratio requirements", () => {
-    verifySkinStructure(hopMau, "hopMau");
-  });
+  for (const { skin, name } of SKINS) {
+    it(`${name} skin satisfies all ramp and contrast ratio requirements`, () => {
+      verifySkinStructure(skin, name);
+    });
+  }
+});
 
-  it("mucTim skin satisfies all ramp and contrast ratio requirements", () => {
-    verifySkinStructure(mucTim, "mucTim");
-  });
+/**
+ * D-357: the ratios written in each skin's comments used to be hand-estimated and
+ * were wrong by up to 2.7 points (`hop-mau` primary was documented 7.9:1 while
+ * measuring 5.21:1). The old test only asserted `>= 4.5`, so no amount of drift
+ * between the comment and the colour could ever turn it red.
+ *
+ * This parses the number a comment CLAIMS and compares it to the measured ratio,
+ * which makes the documentation itself a tested artefact. A line documents its
+ * ratio against white unless it names the other colour ("with dark contrast text
+ * #16302C"), in which case that colour is the pair.
+ */
+const CLAIM_RE =
+  /"(#[0-9A-Fa-f]{6})",\s*\/\/.*?([\d.]+):1(?:\s+(?:on white|with dark contrast text\s+(#[0-9A-Fa-f]{6})))/;
 
-  it("bangXanh skin satisfies all ramp and contrast ratio requirements", () => {
-    verifySkinStructure(bangXanh, "bangXanh");
-  });
+describe("documented contrast ratios match the measured value (D-357)", () => {
+  for (const { id } of SKINS) {
+    it(`${id}: every "N:1" comment is the real measurement`, () => {
+      const src = readFileSync(join(__dirname, `${id}.ts`), "utf8").split("\n");
+      const checked: string[] = [];
+
+      src.forEach((line, idx) => {
+        const m = CLAIM_RE.exec(line);
+        if (!m) return;
+        const [, hex, claimed, against] = m;
+        const actual = calculateContrastRatio(hex, against ?? "#FFFFFF");
+        checked.push(`${id}.ts:${idx + 1}`);
+        // Comments carry two decimals; the tolerance allows only genuine
+        // rounding (±0.05), not the ~2.7-point drift D-357 found.
+        expect(
+          Number(claimed),
+          `${id}.ts:${idx + 1} documents ${claimed}:1 for ${hex} vs ${against ?? "#FFFFFF"} but it measures ${actual.toFixed(2)}:1`,
+        ).toBeCloseTo(actual, 1);
+      });
+
+      // Guard the guard: if the comment format drifts, this test must not
+      // silently pass by matching nothing.
+      expect(checked.length, `no ratio comments found in ${id}.ts — regex drifted`).toBe(8);
+    });
+  }
 });

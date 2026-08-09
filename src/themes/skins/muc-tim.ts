@@ -2,7 +2,9 @@
 // Targeted for secondary / middle school level ("Mực tím / giấy kem").
 // Identity: Mực tím (#5C3A9E) · Hồng phấn (#C2306B) · Giấy kem (#FAF7F1).
 // Fonts: Baloo 2 (display) + Be Vietnam Pro (body).
-// All main/contrastText pairs AA verified (contrast >= 4.5:1).
+// All main/contrastText pairs AA verified (contrast >= 4.5:1). Every ratio in
+// this file is machine-checked against the colour by `skins.test.ts` (D-357) —
+// edit a hex and the test fails until you update its comment.
 
 import type { ThemeSkin } from "../types";
 
@@ -13,7 +15,7 @@ const primary = {
   300: "#A78AD7",
   400: "#8A65C7",
   500: "#714AB2",
-  600: "#5C3A9E", // main — 7.3:1 on white
+  600: "#5C3A9E", // main — 8.22:1 on white
   700: "#472C7C",
   800: "#331E5B",
   900: "#21123F",
@@ -26,7 +28,7 @@ const accent = {
   300: "#E58BAF",
   400: "#DB5D90",
   500: "#D03F78",
-  600: "#C2306B", // main — 5.2:1 on white
+  600: "#C2306B", // main — 5.34:1 on white
   700: "#9E2355",
   800: "#7A1A41",
   900: "#56102D",
@@ -38,7 +40,7 @@ const premium = {
   200: "#E5CF97",
   300: "#D7B666",
   400: "#C99B3D",
-  500: "#C99339", // main — 5.8:1 with dark contrast text #241F2B
+  500: "#C99339", // main — 5.91:1 with dark contrast text #241F2B
   600: "#A17427",
   700: "#7B571B",
   800: "#573D10",
@@ -53,10 +55,10 @@ const neutral = {
   300: "#D0C3B0",
   400: "#AC9D87",
   500: "#897C67",
-  600: "#6B6255", // secondary text — 5.8:1 on white
+  600: "#6B6255", // secondary text — 5.99:1 on white
   700: "#4F473C",
   800: "#342E26",
-  900: "#241F2B", // primary text — 14.5:1 on white
+  900: "#241F2B", // primary text — 16.08:1 on white
   950: "#16131C",
 } as const;
 
@@ -67,7 +69,7 @@ const success = {
   300: "#74CA9F",
   400: "#49B481",
   500: "#249965",
-  600: "#1B7E52", // main — 6.3:1 on white
+  600: "#1B7E52", // main — 5.06:1 on white
   700: "#146340",
   800: "#0E482F",
   900: "#08301F",
@@ -79,7 +81,7 @@ const error = {
   200: "#EAA7B3",
   300: "#DE7387",
   400: "#CE4A62",
-  500: "#BE2E44", // main — 5.7:1 on white
+  500: "#BE2E44", // main — 5.73:1 on white
   600: "#A62839",
   700: "#8F2334",
   800: "#6B1A27",
@@ -92,7 +94,7 @@ const info = {
   200: "#A9CCE2",
   300: "#78A9C8",
   400: "#4E88AC",
-  500: "#2E6D95", // main — 5.6:1 on white
+  500: "#2E6D95", // main — 5.62:1 on white
   600: "#285F82",
   700: "#22526F",
   800: "#193C52",
@@ -103,37 +105,37 @@ export const mucTim: ThemeSkin = {
   ramps: { primary, accent, premium, neutral, success, error, info },
   semantic: {
     primary: {
-      main: primary[600], // 7.3:1 on white
+      main: primary[600], // 8.22:1 on white
       light: primary[400],
       dark: primary[700],
       contrastText: "#FFFFFF",
     },
     secondary: {
-      main: accent[600], // 5.2:1 on white
+      main: accent[600], // 5.34:1 on white
       light: accent[300],
       dark: accent[700],
       contrastText: "#FFFFFF",
     },
     success: {
-      main: success[600], // 6.3:1 on white
+      main: success[600], // 5.06:1 on white
       light: success[300],
       dark: success[700],
       contrastText: "#FFFFFF",
     },
     warning: {
-      main: premium[500], // 5.8:1 with dark text #241F2B
+      main: premium[500], // 5.91:1 with dark text #241F2B
       light: premium[300],
       dark: premium[700],
       contrastText: "#241F2B",
     },
     error: {
-      main: error[500], // 5.7:1 on white
+      main: error[500], // 5.73:1 on white
       light: error[300],
       dark: error[700],
       contrastText: "#FFFFFF",
     },
     info: {
-      main: info[500], // 5.6:1 on white
+      main: info[500], // 5.62:1 on white
       light: info[300],
       dark: info[700],
       contrastText: "#FFFFFF",

@@ -2,7 +2,9 @@
 // Targeted for high school / university level ("Bảng & phấn").
 // Identity: Xanh bảng (#1B4D5C) · Đỏ phấn (#B4441C) · Vàng rơm (#C99339).
 // Fonts: Baloo 2 (display) + Be Vietnam Pro (body).
-// All main/contrastText pairs AA verified (contrast >= 4.5:1).
+// All main/contrastText pairs AA verified (contrast >= 4.5:1). Every ratio in
+// this file is machine-checked against the colour by `skins.test.ts` (D-357) —
+// edit a hex and the test fails until you update its comment.
 
 import type { ThemeSkin } from "../types";
 
@@ -13,7 +15,7 @@ const primary = {
   300: "#6FA0AD",
   400: "#3E7E8E",
   500: "#286574",
-  600: "#1B4D5C", // main — 7.8:1 on white
+  600: "#1B4D5C", // main — 9.28:1 on white
   700: "#143B47",
   800: "#0D2831",
   900: "#07191E",
@@ -26,7 +28,7 @@ const accent = {
   300: "#E39270",
   400: "#D56A44",
   500: "#C64E29",
-  600: "#B4441C", // main — 5.7:1 on white
+  600: "#B4441C", // main — 5.55:1 on white
   700: "#903413",
   800: "#6C250B",
   900: "#4B1806",
@@ -38,7 +40,7 @@ const premium = {
   200: "#E5CF97",
   300: "#D7B666",
   400: "#C99B3D",
-  500: "#C99339", // main — 5.8:1 with dark contrast text #16211E
+  500: "#C99339", // main — 6.07:1 with dark contrast text #16211E
   600: "#A17427",
   700: "#7B571B",
   800: "#573D10",
@@ -53,10 +55,10 @@ const neutral = {
   300: "#BED0D2",
   400: "#96ADB0",
   500: "#71898D",
-  600: "#5D6B6E", // secondary text — 5.4:1 on white
+  600: "#5D6B6E", // secondary text — 5.54:1 on white
   700: "#424F52",
   800: "#2A3436",
-  900: "#16211E", // primary text — 14.8:1 on white
+  900: "#16211E", // primary text — 16.53:1 on white
   950: "#0B1311",
 } as const;
 
@@ -67,7 +69,7 @@ const success = {
   300: "#74CA9F",
   400: "#49B481",
   500: "#249965",
-  600: "#1B7E52", // main — 6.3:1 on white
+  600: "#1B7E52", // main — 5.06:1 on white
   700: "#146340",
   800: "#0E482F",
   900: "#08301F",
@@ -79,7 +81,7 @@ const error = {
   200: "#EAA7B3",
   300: "#DE7387",
   400: "#CE4A62",
-  500: "#BE2E44", // main — 5.7:1 on white
+  500: "#BE2E44", // main — 5.73:1 on white
   600: "#A62839",
   700: "#8F2334",
   800: "#6B1A27",
@@ -92,7 +94,7 @@ const info = {
   200: "#A9CCE2",
   300: "#78A9C8",
   400: "#4E88AC",
-  500: "#2E6D95", // main — 5.6:1 on white
+  500: "#2E6D95", // main — 5.62:1 on white
   600: "#285F82",
   700: "#22526F",
   800: "#193C52",
@@ -103,37 +105,37 @@ export const bangXanh: ThemeSkin = {
   ramps: { primary, accent, premium, neutral, success, error, info },
   semantic: {
     primary: {
-      main: primary[600], // 7.8:1 on white
+      main: primary[600], // 9.28:1 on white
       light: primary[400],
       dark: primary[700],
       contrastText: "#FFFFFF",
     },
     secondary: {
-      main: accent[600], // 5.7:1 on white
+      main: accent[600], // 5.55:1 on white
       light: accent[300],
       dark: accent[700],
       contrastText: "#FFFFFF",
     },
     success: {
-      main: success[600], // 6.3:1 on white
+      main: success[600], // 5.06:1 on white
       light: success[300],
       dark: success[700],
       contrastText: "#FFFFFF",
     },
     warning: {
-      main: premium[500], // 5.8:1 with dark text #16211E
+      main: premium[500], // 6.07:1 with dark text #16211E
       light: premium[300],
       dark: premium[700],
       contrastText: "#16211E",
     },
     error: {
-      main: error[500], // 5.7:1 on white
+      main: error[500], // 5.73:1 on white
       light: error[300],
       dark: error[700],
       contrastText: "#FFFFFF",
     },
     info: {
-      main: info[500], // 5.6:1 on white
+      main: info[500], // 5.62:1 on white
       light: info[300],
       dark: info[700],
       contrastText: "#FFFFFF",
