@@ -34,4 +34,13 @@ describe("AccountNav", () => {
     expect(hrefs).not.toContain("/account/subscription");
     expect(hrefs).toContain("/account/communications");
   });
+
+  // Giao diện KHÔNG phải billing: cổng tier đã gỡ từ D-356 A1, nên tab này hiện
+  // cho mọi thương hiệu — kể cả khách hàng nhãn trắng đang tắt `flags.billing`.
+  it.each([true, false])("shows the appearance tab when billing=%s", (billing) => {
+    flags = { billing };
+    renderT();
+    const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/account/theme");
+  });
 });
