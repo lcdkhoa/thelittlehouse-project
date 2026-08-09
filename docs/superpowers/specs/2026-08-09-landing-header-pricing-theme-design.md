@@ -268,6 +268,24 @@ không được để `undefined` chui vào chuỗi CSS.
 Vẽ ở `body::before` qua `MuiCssBaseline` (`src/styles/theme.ts:240`), `position: fixed`,
 `z-index: -1`, `pointer-events: none`.
 
+> **Cập nhật sau khi thi hành (D-360, 2026-08-09).** Ba khác biệt so với thiết kế trên, đều có lý do:
+>
+> 1. **Trường thêm vào `SemanticScheme.background` là một KHOÁ, không phải chuỗi CSS** —
+>    `pattern: PagePatternKey` (`"linen" | "clouds" | "crayon" | "ruled" | "chalk" | "none"`),
+>    **bắt buộc** nên TypeScript ép cả 5 bộ khai. Chuỗi CSS dựng ở `src/styles/page-pattern.ts`
+>    **từ ramp của chính bộ đó**, đúng cảnh báo §13.2: đổi ramp là hoa văn đổi theo. Nếu để chuỗi
+>    thô trong `semantic` thì hex bị đóng băng và cảnh báo đó không có gì thi hành nó.
+> 2. **`--lh-page-pattern-opacity` KHÔNG phải token của bộ giao diện.** Nó là lựa chọn của người
+>    dùng ⇒ lưu ở **`User.patternIntensity`** (`"flat" | "soft" | "bold"`, NULL = chưa chọn) qua
+>    Better Auth `additionalFields` — đúng cơ chế `themePreset` (`auth-server.ts:181`) — và **in
+>    thẳng lên `<html>`** ở root layout để lần sơn đầu đã đúng, không chớp.
+>    `src/themes/PagePatternVars.tsx` chỉ lo phần đổi tại chỗ. Mặc định giải ở
+>    `getThemePreference`, **không** phải `DEFAULT` trong DB.
+> 3. **Trong player, hoa văn bị che HOÀN TOÀN** — kể cả khi khoá học không đặt nền riêng, vì
+>    `PlayerShell` sơn `background.default` đặc kín viewport. Ranh giới §7.4 mục 4 vì thế thoả
+>    **mạnh hơn** yêu cầu. Đo thật: hai lớp đặc phủ 1920×911 (`rgb(250,247,242)` nền player +
+>    `rgb(240,253,244)` nền khoá học).
+
 ### 7.3 Hoa văn từng bộ
 
 Mỗi bộ mang hoa văn của **chính vật nó mang tên**, viết bằng gradient CSS thuần (0 byte ảnh) và
