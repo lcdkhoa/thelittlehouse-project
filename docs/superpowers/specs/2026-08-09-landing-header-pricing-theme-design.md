@@ -149,6 +149,22 @@ Ba con số trên hero **phải đếm được từ dữ liệu thật**, khôn
 Với khách phải đổi thành "Khoá học nổi bật", nếu không ra một khối rỗng. Đây là nhánh vai trò,
 phải có test.
 
+> **Cập nhật sau khi thi hành (D-361, 2026-08-09).** Ba khác biệt so với thiết kế trên:
+>
+> 1. **KHÔNG dùng lại `PlayerRail`** (ghi chú 2 của mockup đề nghị thế). Nó đòi
+>    `modules`/`currentLessonId`/`preview`/`simulate`/`guestShareToken`/`showNotes` và render link
+>    vào `/learn` — thứ khách chưa đăng nhập **không mở được**. Bơm dữ liệu giả vào nó để làm
+>    marketing chính là thứ CLAUDE.md cấm. Thay bằng `Landing/HeroChapterRail.tsx`: **thuần trình
+>    bày, dữ liệu THẬT** (khoá công khai nhiều lượt ghi danh nhất, chương đầu **có bài**, tối đa 4
+>    bài), dùng lại primitive chung `LessonTypeIcon`, và trỏ về `/courses/<slug>`.
+> 2. **Nhánh "Học tiếp chỗ dở" không tồn tại**, không phải "đã đổi thành Nổi bật": `page.tsx:21`
+>    redirect người đã đăng nhập về `/courses`, nên `/` **chỉ** khách mới thấy. Dựng một nhánh
+>    không route nào tới được là mã chết; test chốt đúng hành vi quan sát được (dải là "Khoá học
+>    nổi bật").
+> 3. **Lời chào theo giờ + đồng hồ đã gỡ** khỏi hero (kèm `greetingFor` và copy của nó).
+>    "Chào buổi sáng." không nói gì với người lần đầu vào trang. `MascotFigure`/`WeatherScene`
+>    **giữ nguyên file** — `GuestGate.tsx` cũng dùng; mascot chuyển xuống dải giới thiệu.
+
 ---
 
 ## 5. Phần C — Bảng giá cột dính
