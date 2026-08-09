@@ -1,16 +1,13 @@
 import "server-only";
 
 import { getRequestBrand } from "@/brands/server";
-import { FEATURES } from "@/configs/features";
 import {
   courseDefaultsFromOwner,
   type CourseSettings,
   DEFAULT_COURSE_SETTINGS,
   normalizeCourseSettings,
 } from "@/lib/course-settings";
-import { hasFeatureForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
-import { effectiveTier } from "@/lib/subscription-core";
 import { resolveSkinId } from "@/themes/registry";
 
 /**
@@ -59,17 +56,13 @@ export async function resolvePlayerChrome(
   const owner = ownerId
     ? await prisma.user.findUnique({
         where: { id: ownerId },
-        select: { tier: true, tierExpiresAt: true, themePreset: true },
+        select: { themePreset: true },
       })
     : null;
-  const ownerThemeCanUse = await hasFeatureForTier(
-    effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
-    FEATURES.CUSTOMIZE_APPEARANCE,
-  );
   const brand = await getRequestBrand();
   const skinId = resolveSkinId({
     themePreset: owner?.themePreset ?? null,
-    canUse: ownerThemeCanUse,
+    canUse: true,
     hostBrandId: brand.id,
   });
   // "Reset" restores the inherited course default for learners; the owner resets

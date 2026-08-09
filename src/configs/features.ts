@@ -132,10 +132,17 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
-  // General "customize" umbrella. Currently gates the course player's content
-  // background (color/image); more personalization may attach to it later.
+  // Course decoration customization. Gates the course accent color and
+  // course content background (color/image). Theme skin is free for all users (D-356).
   customize_appearance: {
     key: "customize_appearance",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Customize,
+  },
+  // Subject-specific icon pack for courses. Premium+ tier capability.
+  subject_icon_pack: {
+    key: "subject_icon_pack",
     type: "boolean",
     default: false,
     category: FeatureCategory.Customize,

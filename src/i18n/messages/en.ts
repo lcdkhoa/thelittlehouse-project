@@ -515,8 +515,13 @@ export const en: Messages = {
   themes: {
     label: "Appearance",
     default: "Platform default",
-    upsellTooltip: "Upgrade to Premium to switch your theme.",
-    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+    names: {
+      "nha-nho": "Nhà nhỏ",
+      "hoc-vui": "Học vui",
+      "hop-mau": "Hộp màu",
+      "muc-tim": "Mực tím",
+      "bang-xanh": "Bảng xanh",
+    },
   },
   myLearning: {
     title: "My Learning",
@@ -3299,7 +3304,8 @@ export const en: Messages = {
       module_access_lock: "Module access lock (password / schedule)",
       autosave: "Autosave while editing",
       quiz_import_docx: "Import questions from Word (.docx)",
-      customize_appearance: "Appearance customization (content background)",
+      customize_appearance: "Course decoration customization (accent color & content background)",
+      subject_icon_pack: "Subject-specific icon pack",
       priority_support: "Priority support",
       course_certificate: "Issue completion certificates for courses",
       max_assignments_per_course: "Max assignments per course",

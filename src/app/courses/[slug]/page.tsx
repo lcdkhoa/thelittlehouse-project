@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getRequestBrand } from "@/brands/server";
-import { FEATURES } from "@/configs/features";
 import { getCurrentUser } from "@/lib/auth";
-import { hasFeatureForTier } from "@/lib/entitlements";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import { effectiveTier } from "@/lib/subscription-core";
 import { resolveSkinId } from "@/themes/registry";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCourseOverviewData } from "@/utils/get-course-overview";
@@ -84,18 +81,11 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     notFound();
   }
 
-  // Owner-tier theme skin (D-181): the course adopts its owner's chosen skin
-  // when the owner's effective tier may customize; else the host brand skin.
-  // `ownerTheme` is server-only and is stripped before serializing to the client.
   const { ownerTheme, ...publicData } = data;
   const brand = await getRequestBrand();
-  const ownerCanUse = await hasFeatureForTier(
-    effectiveTier(ownerTheme.tier, ownerTheme.tierExpiresAt, new Date()),
-    FEATURES.CUSTOMIZE_APPEARANCE,
-  );
   const skinId = resolveSkinId({
     themePreset: ownerTheme.themePreset,
-    canUse: ownerCanUse,
+    canUse: true,
     hostBrandId: brand.id,
   });
 

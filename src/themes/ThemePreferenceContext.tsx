@@ -11,7 +11,6 @@ type Ctx = ThemePreference & { setThemePreset: (id: string | null) => void };
 
 const ThemePreferenceContext = createContext<Ctx>({
   themePreset: null,
-  canSelect: false,
   setThemePreset: () => {},
 });
 
@@ -23,10 +22,7 @@ export function ThemePreferenceProvider({
   children: React.ReactNode;
 }) {
   const [themePreset, setThemePreset] = useState<string | null>(initial.themePreset);
-  const value = useMemo<Ctx>(
-    () => ({ themePreset, canSelect: initial.canSelect, setThemePreset }),
-    [themePreset, initial.canSelect],
-  );
+  const value = useMemo<Ctx>(() => ({ themePreset, setThemePreset }), [themePreset]);
   return (
     <ThemePreferenceContext.Provider value={value}>{children}</ThemePreferenceContext.Provider>
   );

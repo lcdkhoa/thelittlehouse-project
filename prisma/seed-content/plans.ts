@@ -136,10 +136,26 @@ export const SEED_FEATURES = [
   },
   {
     key: "customize_appearance",
-    name: "Tùy biến giao diện (màu nền nội dung)",
+    name: "Tùy biến trang trí khóa học (màu accent & nền nội dung)",
     category: "Tùy biến",
     icon: null,
     order: 9,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
+  {
+    key: "subject_icon_pack",
+    name: "Bộ biểu tượng theo môn học",
+    category: "Tùy biến",
+    icon: null,
+    // 32 = next free slot, NOT 10 (D-357). It shipped as 10, which `course_certificate`
+    // already owned; `/pricing` (page.tsx:57), `/admin/plans` (page.tsx:30) and
+    // `entitlements.ts:51` all sort by `order`, so the tie let the two rows swap
+    // places between requests. Appending is also what external_embed (30) and
+    // lesson_attachment_max_mb (31) did — renumbering the middle would rewrite
+    // every row's order on the next seed, which production deliberately avoids.
+    order: 32,
     valueType: "boolean",
     enumOptions: [] as string[],
     unit: null,
@@ -397,6 +413,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_private_courses: { enabled: true, value: "10" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
+    subject_icon_pack: { enabled: true },
     max_assignments_per_course: { enabled: true, value: "40" },
     grading_rubric: { enabled: true },
     question_bank_size: { enabled: true, value: "2000" },
@@ -438,6 +455,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_private_courses: { enabled: true, value: "40" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
+    subject_icon_pack: { enabled: true },
     course_certificate: { enabled: true },
     max_assignments_per_course: { enabled: true, value: "999999" },
     grading_rubric: { enabled: true },

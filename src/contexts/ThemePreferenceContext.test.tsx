@@ -1,22 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import {
-  ThemePreferenceProvider,
-  useThemePreference,
-} from "@/themes/ThemePreferenceContext";
+import { ThemePreferenceProvider, useThemePreference } from "@/themes/ThemePreferenceContext";
 
 describe("ThemePreferenceContext", () => {
   it("seeds from server initial and updates themePreset via setThemePreset", () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemePreferenceProvider initial={{ themePreset: null, canSelect: true }}>
-        {children}
-      </ThemePreferenceProvider>
+      <ThemePreferenceProvider initial={{ themePreset: null }}>{children}</ThemePreferenceProvider>
     );
 
     const { result } = renderHook(() => useThemePreference(), { wrapper });
     expect(result.current.themePreset).toBeNull();
-    expect(result.current.canSelect).toBe(true);
 
     act(() => {
       result.current.setThemePreset("hoc-vui");
@@ -29,15 +23,25 @@ describe("ThemePreferenceContext", () => {
     expect(result.current.themePreset).toBeNull();
   });
 
-  it("keeps canSelect from initial even after preset changes", () => {
+  /**
+   * Replaces the old "keeps canSelect from initial" case: D-357 removed that
+   * flag (D-356 had pinned it to `true`, so it no longer gated anything). The
+   * invariant still worth holding is that a seeded preset survives as the
+   * starting value and every later change is driven purely by setThemePreset.
+   */
+  it("starts from a seeded preset and switches between skins", () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemePreferenceProvider initial={{ themePreset: "nha-nho", canSelect: false }}>
+      <ThemePreferenceProvider initial={{ themePreset: "nha-nho" }}>
         {children}
       </ThemePreferenceProvider>
     );
     const { result } = renderHook(() => useThemePreference(), { wrapper });
-    expect(result.current.canSelect).toBe(false);
-    act(() => result.current.setThemePreset("x"));
-    expect(result.current.canSelect).toBe(false);
+    expect(result.current.themePreset).toBe("nha-nho");
+
+    act(() => result.current.setThemePreset("muc-tim"));
+    expect(result.current.themePreset).toBe("muc-tim");
+
+    act(() => result.current.setThemePreset("bang-xanh"));
+    expect(result.current.themePreset).toBe("bang-xanh");
   });
 });

@@ -58,7 +58,6 @@ describe("HeaderAuth appearance switcher", () => {
     mockedAuth.mockReturnValue(teacher as never);
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
-      canSelect: true,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -70,6 +69,26 @@ describe("HeaderAuth appearance switcher", () => {
     expect(screen.getByText("themes.default")).toBeInTheDocument();
   });
 
+  it("keeps sign-out separated from the skin list by a divider (D-357)", () => {
+    // Un-gating the switcher (D-356) deleted the `{isStaff && <Divider />}` that
+    // used to close the theme block, so the last skin ran straight into the
+    // sign-out row — one stray click away from an accidental logout.
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    const list = document.querySelector(".MuiMenu-list");
+    const rows = Array.from(list?.children ?? []);
+    const signOutIdx = rows.findIndex((el) => el.textContent?.includes("common.signOut"));
+    expect(signOutIdx).toBeGreaterThan(0);
+    expect(rows[signOutIdx - 1].tagName.toLowerCase()).toBe("hr");
+  });
+
   it("shows a help-guide item that navigates to /help", () => {
     mockedAuth.mockReturnValue({
       ...teacher,
@@ -77,7 +96,6 @@ describe("HeaderAuth appearance switcher", () => {
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -88,21 +106,20 @@ describe("HeaderAuth appearance switcher", () => {
     expect(routerPush).toHaveBeenCalledWith("/help");
   });
 
-  it("hides the switcher entirely for students", () => {
+  it("shows the switcher for students (Pha 3 D-356 Decision A1)", () => {
     mockedAuth.mockReturnValue({
       ...teacher,
       user: { ...teacher.user, role: "student" },
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
     renderHeaderAuth();
     fireEvent.click(screen.getByRole("button"));
 
-    expect(screen.queryByText("themes.label")).not.toBeInTheDocument();
+    expect(screen.getByText("themes.label")).toBeInTheDocument();
   });
 
   it("PATCHes and optimistically updates on select", async () => {
@@ -110,7 +127,6 @@ describe("HeaderAuth appearance switcher", () => {
     mockedAuth.mockReturnValue(teacher as never);
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
-      canSelect: true,
       setThemePreset,
     } as never);
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
@@ -128,24 +144,30 @@ describe("HeaderAuth appearance switcher", () => {
     );
   });
 
-  it("does not fire when a free teacher clicks a disabled option", () => {
+  it("allows a free user to select theme skin (Pha 3 D-356 Decision A1)", async () => {
     const setThemePreset = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student", tier: "free" },
+    } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset,
     } as never);
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
 
     renderHeaderAuth();
     fireEvent.click(screen.getByRole("button"));
-    // Locked upsell affordance is present.
     expect(screen.getByText("themes.label")).toBeInTheDocument();
     fireEvent.click(screen.getByText("themes.names.hoc-vui"));
 
-    expect(setThemePreset).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/account/theme",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
   });
 });
 
@@ -159,7 +181,6 @@ describe("HeaderAuth — auth-state gating", () => {
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -176,7 +197,6 @@ describe("HeaderAuth — auth-state gating", () => {
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -196,7 +216,6 @@ describe("HeaderAuth — auth-state gating", () => {
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -209,7 +228,6 @@ describe("HeaderAuth — role-based menu", () => {
   beforeEach(() => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
   });
@@ -304,7 +322,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -318,7 +335,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "ultra" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -331,7 +347,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -347,7 +362,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -364,7 +378,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -377,7 +390,6 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
       setThemePreset: vi.fn(),
     } as never);
 
@@ -395,7 +407,6 @@ describe("HeaderAuth — theme-switch failure rollback", () => {
     mockedAuth.mockReturnValue(teacher as never);
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
-      canSelect: true,
       setThemePreset,
     } as never);
     mockedSnackbar.mockReturnValue({
@@ -421,7 +432,6 @@ describe("HeaderAuth — theme-switch failure rollback", () => {
     mockedAuth.mockReturnValue(teacher as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: true,
       setThemePreset,
     } as never);
     mockedSnackbar.mockReturnValue({

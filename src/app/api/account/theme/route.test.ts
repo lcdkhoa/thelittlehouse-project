@@ -1,11 +1,6 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Tests for PATCH /api/account/theme — self-service theme-skin preference.
- * Setting a theme is gated on customize_appearance; clearing (null) is free.
- */
-
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -18,54 +13,76 @@ vi.mock("@/lib/auth", () => {
   }
   return { AuthError, requireAuth: vi.fn() };
 });
-vi.mock("@/lib/entitlements", () => {
-  class FeatureError extends Error {
-    status = 403;
-  }
-  return { FeatureError, requireFeature: vi.fn() };
-});
-vi.mock("@/lib/auth-server", () => ({ auth: { api: { updateUser: vi.fn() } } }));
+
+vi.mock("@/lib/auth-server", () => ({
+  auth: {
+    api: {
+      updateUser: vi.fn(),
+    },
+  },
+}));
 
 import { PATCH } from "./route";
-import { requireAuth } from "@/lib/auth";
+import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
-import { requireFeature } from "@/lib/entitlements";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
-const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedUpdateUser = vi.mocked(auth.api.updateUser);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
 }
 
+const studentUser = { id: "std1", email: "student@x.com", role: "student", tier: "free" };
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
 });
 
-describe("PATCH /api/account/theme", () => {
-  it("sets a valid theme after the feature gate", async () => {
-    const res = await PATCH(makeReq({ themePreset: "hoc-vui" }));
-    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "customize_appearance");
-    expect(mockedUpdateUser).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { themePreset: "hoc-vui" } }),
-    );
+describe("PATCH /api/account/theme (Pha 3 - D-356)", () => {
+  it("allows free student to set theme skin without entitlement gate", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedUpdateUser.mockResolvedValue({} as never);
+
+    const res = await PATCH(makeReq({ themePreset: "hop-mau" }));
+    const body = await res.json();
+
     expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.themePreset).toBe("hop-mau");
+    expect(mockedUpdateUser).toHaveBeenCalledWith({
+      body: { themePreset: "hop-mau" },
+      headers: expect.any(Headers),
+    });
   });
 
-  it("clears the theme WITHOUT the feature gate", async () => {
+  it("allows clearing theme (null)", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedUpdateUser.mockResolvedValue({} as never);
+
     const res = await PATCH(makeReq({ themePreset: null }));
-    expect(mockedRequireFeature).not.toHaveBeenCalled();
-    expect(mockedUpdateUser).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { themePreset: null } }),
-    );
+    const body = await res.json();
+
     expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.themePreset).toBe(null);
   });
 
-  it("rejects an unknown theme id", async () => {
-    const res = await PATCH(makeReq({ themePreset: "rainbow" }));
+  it("returns 400 for invalid theme preset", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+
+    const res = await PATCH(makeReq({ themePreset: "invalid-theme-id" }));
+    const body = await res.json();
+
     expect(res.status).toBe(400);
-    expect(mockedUpdateUser).not.toHaveBeenCalled();
+    expect(body.success).toBe(false);
+  });
+
+  it("returns 401 when requireAuth throws AuthError", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Unauthorized"));
+
+    const res = await PATCH(makeReq({ themePreset: "muc-tim" }));
+
+    expect(res.status).toBe(401);
   });
 });

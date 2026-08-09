@@ -517,8 +517,13 @@ export const vi = {
   themes: {
     label: "Giao diện",
     default: "Mặc định hệ thống",
-    upsellTooltip: "Nâng cấp lên Premium để thay đổi giao diện.",
-    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+    names: {
+      "nha-nho": "Nhà nhỏ",
+      "hoc-vui": "Học vui",
+      "hop-mau": "Hộp màu",
+      "muc-tim": "Mực tím",
+      "bang-xanh": "Bảng xanh",
+    },
   },
   myLearning: {
     title: "Góc học tập",
@@ -3305,7 +3310,8 @@ export const vi = {
       module_access_lock: "Khóa chương (mật mã / cài đặt lịch mở khóa)",
       autosave: "Tính năng tự động lưu bài đang soạn",
       quiz_import_docx: "Tải đề nhanh từ định dạng Word (.docx)",
-      customize_appearance: "Tùy biến nền tảng (giao diện nền)",
+      customize_appearance: "Tùy biến trang trí khóa học (màu accent & nền nội dung)",
+      subject_icon_pack: "Bộ biểu tượng theo môn học",
       priority_support: "Nhận hỗ trợ kỹ thuật ưu tiên",
       course_certificate: "Phát hành chứng chỉ điện tử",
       max_assignments_per_course: "Giới hạn số bài tập mỗi khóa",

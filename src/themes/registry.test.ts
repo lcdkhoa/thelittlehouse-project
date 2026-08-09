@@ -2,29 +2,39 @@ import { describe, expect, it } from "vitest";
 import { getThemeSkin, isThemeId, resolveSkinId, THEME_IDS, THEMES } from "./registry";
 
 describe("theme registry", () => {
-  it("exposes both v1 themes with skin data", () => {
-    expect(THEME_IDS).toEqual(["nha-nho", "hoc-vui"]);
+  it("exposes all 5 theme skins with skin data", () => {
+    expect(THEME_IDS).toEqual(["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh"]);
     expect(THEMES["hoc-vui"].skin.semantic.primary.main).toBe("#2563EB");
     expect(THEMES["nha-nho"].skin.semantic.primary.main).toBe("#1F5C43");
+    expect(THEMES["hop-mau"].skin.semantic.primary.main).toBe("#0C7A6F");
+    expect(THEMES["muc-tim"].skin.semantic.primary.main).toBe("#5C3A9E");
+    expect(THEMES["bang-xanh"].skin.semantic.primary.main).toBe("#1B4D5C");
   });
 
   it("isThemeId narrows only known ids", () => {
     expect(isThemeId("hoc-vui")).toBe(true);
+    expect(isThemeId("hop-mau")).toBe(true);
+    expect(isThemeId("muc-tim")).toBe(true);
+    expect(isThemeId("bang-xanh")).toBe(true);
     expect(isThemeId("nope")).toBe(false);
     expect(isThemeId(null)).toBe(false);
   });
 
-  it("getThemeSkin falls back to the default brand skin", () => {
+  it("getThemeSkin returns correct skin or falls back to default brand skin", () => {
     expect(getThemeSkin("hoc-vui").semantic.primary.main).toBe("#2563EB");
+    expect(getThemeSkin("hop-mau").semantic.primary.main).toBe("#0C7A6F");
+    expect(getThemeSkin("muc-tim").semantic.primary.main).toBe("#5C3A9E");
+    expect(getThemeSkin("bang-xanh").semantic.primary.main).toBe("#1B4D5C");
+    expect(getThemeSkin("unknown-id").semantic.primary.main).toBe("#1F5C43");
     expect(getThemeSkin(undefined).semantic.primary.main).toBe("#1F5C43"); // nha-nho default
   });
 
-  it("resolveSkinId is fail-closed on entitlement", () => {
+  it("resolveSkinId resolves skin preset for any user (un-gated D-356)", () => {
     expect(resolveSkinId({ themePreset: "hoc-vui", canUse: true, hostBrandId: "nha-nho" })).toBe(
       "hoc-vui",
     );
     expect(resolveSkinId({ themePreset: "hoc-vui", canUse: false, hostBrandId: "nha-nho" })).toBe(
-      "nha-nho",
+      "hoc-vui",
     );
     expect(resolveSkinId({ themePreset: null, canUse: true, hostBrandId: "hoc-vui" })).toBe(
       "hoc-vui",

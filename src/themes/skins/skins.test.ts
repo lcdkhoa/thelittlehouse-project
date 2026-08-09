@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { bangXanh } from "./bang-xanh";
+import { hopMau } from "./hop-mau";
+import { mucTim } from "./muc-tim";
+import type { NeutralRamp, Ramp, ThemeSkin } from "../types";
+
+/** WCAG 2.1 relative luminance calculation */
+function getLuminance(hex: string): number {
+  const cleanHex = hex.replace("#", "");
+  const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
+  const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
+  const b = parseInt(cleanHex.substring(4, 6), 16) / 255;
+
+  const aR = r <= 0.04045 ? r / 12.92 : Math.pow((r + 0.055) / 1.055, 2.4);
+  const aG = g <= 0.04045 ? g / 12.92 : Math.pow((g + 0.055) / 1.055, 2.4);
+  const aB = b <= 0.04045 ? b / 12.92 : Math.pow((b + 0.055) / 1.055, 2.4);
+
+  return 0.2126 * aR + 0.7152 * aG + 0.0722 * aB;
+}
+
+export function calculateContrastRatio(color1: string, color2: string): number {
+  const l1 = getLuminance(color1);
+  const l2 = getLuminance(color2);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const REQUIRED_RAMP_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
+const REQUIRED_NEUTRAL_SHADES = [0, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
+
+function verifySkinStructure(skin: ThemeSkin, name: string) {
+  const rampKeys = ["primary", "accent", "premium", "success", "error", "info"] as const;
+
+  for (const rampKey of rampKeys) {
+    const ramp = skin.ramps[rampKey] as Ramp;
+    expect(ramp, `${name} missing ramp ${rampKey}`).toBeDefined();
+    for (const shade of REQUIRED_RAMP_SHADES) {
+      expect(ramp[shade], `${name} ${rampKey}[${shade}] missing`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    }
+  }
+
+  const neutral = skin.ramps.neutral as NeutralRamp;
+  expect(neutral, `${name} missing neutral ramp`).toBeDefined();
+  for (const shade of REQUIRED_NEUTRAL_SHADES) {
+    expect(neutral[shade], `${name} neutral[${shade}] missing`).toMatch(/^#[0-9A-Fa-f]{6}$/);
+  }
+
+  // Check semantic main/contrastText contrast ratio >= 4.5 (WCAG AA)
+  const semanticColors = ["primary", "secondary", "success", "warning", "error", "info"] as const;
+  for (const colorKey of semanticColors) {
+    const sem = skin.semantic[colorKey];
+    expect(sem, `${name} missing semantic.${colorKey}`).toBeDefined();
+    const ratio = calculateContrastRatio(sem.main, sem.contrastText);
+    expect(
+      ratio,
+      `${name} semantic.${colorKey} contrast ratio ${ratio.toFixed(2)}:1 is below 4.5:1 (main: ${sem.main}, text: ${sem.contrastText})`,
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+const SKINS = [
+  { id: "hop-mau", skin: hopMau, name: "hopMau" },
+  { id: "muc-tim", skin: mucTim, name: "mucTim" },
+  { id: "bang-xanh", skin: bangXanh, name: "bangXanh" },
+] as const;
+
+describe("Theme Skins (Pha 3 - D-356)", () => {
+  for (const { skin, name } of SKINS) {
+    it(`${name} skin satisfies all ramp and contrast ratio requirements`, () => {
+      verifySkinStructure(skin, name);
+    });
+  }
+});
+
+/**
+ * D-357: the ratios written in each skin's comments used to be hand-estimated and
+ * were wrong by up to 2.7 points (`hop-mau` primary was documented 7.9:1 while
+ * measuring 5.21:1). The old test only asserted `>= 4.5`, so no amount of drift
+ * between the comment and the colour could ever turn it red.
+ *
+ * This parses the number a comment CLAIMS and compares it to the measured ratio,
+ * which makes the documentation itself a tested artefact. A line documents its
+ * ratio against white unless it names the other colour ("with dark contrast text
+ * #16302C"), in which case that colour is the pair.
+ */
+const CLAIM_RE =
+  /"(#[0-9A-Fa-f]{6})",\s*\/\/.*?([\d.]+):1(?:\s+(?:on white|with dark contrast text\s+(#[0-9A-Fa-f]{6})))/;
+
+describe("documented contrast ratios match the measured value (D-357)", () => {
+  for (const { id } of SKINS) {
+    it(`${id}: every "N:1" comment is the real measurement`, () => {
+      const src = readFileSync(join(__dirname, `${id}.ts`), "utf8").split("\n");
+      const checked: string[] = [];
+
+      src.forEach((line, idx) => {
+        const m = CLAIM_RE.exec(line);
+        if (!m) return;
+        const [, hex, claimed, against] = m;
+        const actual = calculateContrastRatio(hex, against ?? "#FFFFFF");
+        checked.push(`${id}.ts:${idx + 1}`);
+        // Comments carry two decimals; the tolerance allows only genuine
+        // rounding (±0.05), not the ~2.7-point drift D-357 found.
+        expect(
+          Number(claimed),
+          `${id}.ts:${idx + 1} documents ${claimed}:1 for ${hex} vs ${against ?? "#FFFFFF"} but it measures ${actual.toFixed(2)}:1`,
+        ).toBeCloseTo(actual, 1);
+      });
+
+      // Guard the guard: if the comment format drifts, this test must not
+      // silently pass by matching nothing.
+      expect(checked.length, `no ratio comments found in ${id}.ts — regex drifted`).toBe(8);
+    });
+  }
+});

@@ -5,6 +5,9 @@ import { hocVui } from "@/brands/hoc-vui";
 import { nhaNho } from "@/brands/nha-nho";
 import { DEFAULT_BRAND_ID } from "@/brands/registry";
 import type { BrandConfig } from "@/brands/types";
+import { bangXanh } from "./skins/bang-xanh";
+import { hopMau } from "./skins/hop-mau";
+import { mucTim } from "./skins/muc-tim";
 import type { ThemeId, ThemeMeta, ThemeSkin } from "./types";
 
 const skinOf = (b: BrandConfig): ThemeSkin => ({
@@ -17,9 +20,12 @@ const skinOf = (b: BrandConfig): ThemeSkin => ({
 export const THEMES: Record<ThemeId, ThemeMeta> = {
   "nha-nho": { id: "nha-nho", nameKey: "themes.names.nha-nho", skin: skinOf(nhaNho) },
   "hoc-vui": { id: "hoc-vui", nameKey: "themes.names.hoc-vui", skin: skinOf(hocVui) },
+  "hop-mau": { id: "hop-mau", nameKey: "themes.names.hop-mau", skin: hopMau },
+  "muc-tim": { id: "muc-tim", nameKey: "themes.names.muc-tim", skin: mucTim },
+  "bang-xanh": { id: "bang-xanh", nameKey: "themes.names.bang-xanh", skin: bangXanh },
 };
 
-export const THEME_IDS: ThemeId[] = ["nha-nho", "hoc-vui"];
+export const THEME_IDS: ThemeId[] = ["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh"];
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && value in THEMES;
@@ -30,12 +36,12 @@ export function getThemeSkin(id?: string | null): ThemeSkin {
   return isThemeId(id) ? THEMES[id].skin : THEMES[DEFAULT_BRAND_ID as ThemeId].skin;
 }
 
-/** Authoritative resolver: the chosen theme only wins when the tier may use it. */
+/** Authoritative resolver: theme skins are un-gated (D-356 §6.1). `canUse` retained in signature for compatibility. */
 export function resolveSkinId(args: {
   themePreset: string | null | undefined;
-  canUse: boolean;
+  canUse?: boolean;
   hostBrandId: string;
 }): string {
-  const { themePreset, canUse, hostBrandId } = args;
-  return isThemeId(themePreset) && canUse ? themePreset : hostBrandId;
+  const { themePreset, hostBrandId } = args;
+  return isThemeId(themePreset) ? themePreset : hostBrandId;
 }
