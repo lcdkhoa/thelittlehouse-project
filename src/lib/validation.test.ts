@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LESSON_TYPES,
   MEDIA_KINDS,
+  RESERVED_COURSE_SLUGS,
   adminAuditLogsQuerySchema,
   adminBanSchema,
   adminGrantSeatsSchema,
@@ -134,6 +135,24 @@ describe("courseCreateSchema", () => {
   it("courseUpdateSchema is fully partial", () => {
     expect(ok(courseUpdateSchema, {})).toBe(true);
     expect(ok(courseUpdateSchema, { title: "New" })).toBe(true);
+  });
+
+  // `/courses/category/*` và `/courses/level/*` là segment TĨNH; Next.js ưu tiên
+  // chúng hơn `[slug]`, nên một khoá học mang đúng tên ấy sẽ vĩnh viễn không mở
+  // được. Chặn từ lúc đặt tên chứ không phải lúc người dùng báo 404.
+  it.each(RESERVED_COURSE_SLUGS)("rejects the reserved slug %s", (reserved) => {
+    expect(ok(courseCreateSchema, { slug: reserved, title: "T", excerpt: "E" })).toBe(false);
+  });
+
+  it("still accepts a slug that merely CONTAINS a reserved word", () => {
+    expect(ok(courseCreateSchema, { slug: "category-theory", title: "T", excerpt: "E" })).toBe(
+      true,
+    );
+    expect(ok(courseCreateSchema, { slug: "level-up", title: "T", excerpt: "E" })).toBe(true);
+  });
+
+  it("blocks the reserved slug on UPDATE too — renaming is the same trap", () => {
+    expect(ok(courseUpdateSchema, { slug: "category" })).toBe(false);
   });
 });
 

@@ -63,6 +63,7 @@ export const vi = {
     field: {
       unique: "Giá trị này đã được dùng. Hãy chọn giá trị khác.",
       required: "Ô này là bắt buộc.",
+      slugReserved: "Đường dẫn này đã được hệ thống giữ chỗ. Hãy chọn đường dẫn khác.",
       invalidNumber: "Nhập một số hợp lệ, hoặc để trống nếu không giới hạn.",
       minOrderMin: "Giá trị đơn tối thiểu phải từ 1 trở lên, hoặc để trống nếu không giới hạn.",
       discountCodeMin: "Mã giảm giá cần 4–32 ký tự (chữ, số, _ hoặc -).",

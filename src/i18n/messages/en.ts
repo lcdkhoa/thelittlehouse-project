@@ -63,6 +63,7 @@ export const en: Messages = {
     field: {
       unique: "This value is already in use. Please choose a different one.",
       required: "This field is required.",
+      slugReserved: "This URL is reserved by the system. Please choose another.",
       invalidNumber: "Enter a valid number, or leave blank for no limit.",
       minOrderMin: "Minimum order must be 1 or more, or leave blank for no minimum.",
       discountCodeMin: "Discount code needs 4–32 characters (letters, numbers, _ or -).",
