@@ -63,7 +63,12 @@ Bốn bất biến này là phần chịu lực. Vi phạm #2 là lỗi bảo m�
 2. **Hai route mới BẮT BUỘC đi qua `courseListWhere(user)`** (`src/utils/get-course.ts:29-42`), đúng
    cùng vị từ `/courses` dùng. Viết tay một `where` khác là lỗ rò `DRAFT`/`PRIVATE`. Hệ quả: số đếm
    trong tiêu đề ("1 khoá học") là **theo người xem** — giáo viên chủ khoá thấy cả bản nháp của
-   mình, khách ẩn danh chỉ thấy `PUBLIC`.
+   mình, học sinh thì không.
+
+   **Sửa 2026-08-09 (khi viết plan):** hai route mới cũng bọc `<AuthGuard>` y như `/courses`
+   (`courses/page.tsx:222` — _"listing stays login-only"_), nên khách chưa đăng nhập **không** vào
+   tới nơi; nhánh anon của `courseListWhere` vẫn đúng nhưng không phải đường đi thật ở đây.
+
 3. **Taxonomy không phụ thuộc người xem; danh sách khoá học thì có.** `getNavCategories` sau thay
    đổi là hằng số theo DB seed ⇒ cache được. Trang `/courses/category/*` và `/courses/level/*` thì
    **không** ⇒ giữ `dynamic = "force-dynamic"`. Đừng cache nhầm chiều.
@@ -127,7 +132,9 @@ tưởng là bỏ sót.
 - Tra `Category` theo `slug`; không có ⇒ `notFound()`.
 - Khoá học: `AND: [courseListWhere(user), { category: { slug } }]`.
 - `generateMetadata` lấy tên môn đã `resolveLocale`.
-- Breadcrumb "Khoá học › <tên môn>" dùng lại component breadcrumb sẵn có (D-148).
+- Breadcrumb "Khoá học › <tên môn>" — **sửa 2026-08-09:** repo **không có** component `Breadcrumb`
+  riêng (đã tìm). Thứ tồn tại là `PageHeader` (`src/components/PageHeader/index.tsx`) với prop
+  `breadcrumbs?: Crumb[]`, bên trong dùng `ModernBreadcrumb`. Dùng `PageHeader`.
 - Rỗng ⇒ `ModernEmptyState` gọi đúng tên môn + CTA quay lại `/courses` (bất biến #1).
 
 ### 5.3. `src/app/courses/level/[level]/page.tsx` (mới)
@@ -192,8 +199,8 @@ borderColor: "divider"`; giữ `HelpIcon size={20}`.
 1. **Route mới che mất khoá học** — Next.js ưu tiên segment tĩnh, nên một khoá học có slug đúng bằng
    `category` hoặc `level` sẽ **vĩnh viễn không mở được** ở `/courses/<slug>`. Validator slug
    (`src/lib/validation.ts:92-95`) chấp nhận cả hai, và **repo không có danh sách slug cấm nào**
-   (đã grep). Cần: (a) truy vấn DB tìm khoá học đang mang hai slug ấy — **chưa chạy**, và (b) thêm
-   danh sách cấm vào validator.
+   (đã grep). **Đã chạy truy vấn DB 2026-08-09: không có khoá học nào mang hai slug ấy** ⇒ rào chắn
+   trong validator là **phòng ngừa**, không phải dọn dẹp, và không có dữ liệu nào phải xử lý trước.
 2. **Viết tay `where` ở route mới** — lỗi hiển nhiên nhất ở đây, và là lỗi bảo mật. Xem bất biến #2.
 3. **Số đếm theo người xem** — "1 khoá học" khác nhau tuỳ ai đọc. Đúng như thiết kế, nhưng nghĩa là
    đừng hứa SEO tĩnh cho hai route mới: metadata vẫn có ích, ISR thì không.
@@ -201,8 +208,11 @@ borderColor: "divider"`; giữ `HelpIcon size={20}`.
    seed cố định, độc lập mọi khoá học, nên hiện hết không lộ gì. Hành vi **hiện tại** mới là cái rò
    một tín hiệu yếu ("có ai đó đang có khoá Vật lý xem được").
 5. **Test vỡ rộng hơn diff** — xem §7.
-6. **Menu cao thêm một nhóm** trên desktop (5 cột trong lưới `repeat(auto-fit, minmax(178px, 1fr))`,
-   `HeaderExploreMenu.tsx:134`) và dài thêm trong drawer mobile. Cần xem lại bằng mắt ở màn hẹp.
+6. **Menu to gần gấp ba — đã đo, không phải ước lượng.** Truy vấn DB 2026-08-09: **20 `Category`
+   nhưng chỉ 7 đang có khoá học** (`vat-ly, khtn, lich-su, gdkt-pl, lien-mon, tieng-anh, toan`). Menu
+   đi từ **7 mục / 4 cột** lên **20 mục / 5 cột** (lưới `repeat(auto-fit, minmax(178px, 1fr))`,
+   `HeaderExploreMenu.tsx:134`), và drawer mobile dài gấp ba. Đây là thay đổi thị giác lớn nhất của
+   cả đợt — bắt buộc xem lại bằng mắt ở màn hẹp trước khi đóng.
 7. **Empty state của mega-menu** (`:112-125`) thành gần như không thể chạm tới sau thay đổi (luôn có
    môn từ seed). **Giữ lại** làm lưới an toàn cho DB trắng, đừng xoá.
 
