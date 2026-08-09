@@ -491,6 +491,35 @@ describe("PricingTable — search, filter, and category grouping", () => {
   });
 });
 
+describe("PricingTable — category labelling", () => {
+  it("labels a category from the canonical registry key, in the active locale", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: "teaching" }]} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Công cụ Giảng dạy")).toBeInTheDocument();
+  });
+
+  it("leaves a feature with no category in an unlabelled group", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: null }]} />,
+    );
+    expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
+    expect(screen.getByText("Autosave")).toBeInTheDocument();
+  });
+
+  it("falls back to the raw value rather than printing a bare i18n key", () => {
+    // `translate()` returns the key itself when a message is missing
+    // (src/i18n/index.ts:44), so an unrecognised category must not render as
+    // "features.category.Lớp học". Raw text is ugly; a leaked key is a bug.
+    renderWithProviders(
+      <PricingTable {...baseProps} features={[{ ...features[0], category: "Lớp học" }]} />,
+    );
+    expect(screen.queryByText(/features\.category\./)).not.toBeInTheDocument();
+    expect(screen.getByText("Lớp học")).toBeInTheDocument();
+  });
+});
+
 describe("PricingTable — pinned-header chrome", () => {
   it("separates the pinned header from the body with the same visible line the rows use", () => {
     // Once the row floats over scrolling content it cannot be edgeless. MUI's

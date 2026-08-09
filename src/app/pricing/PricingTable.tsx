@@ -166,28 +166,15 @@ export default function PricingTable({
     return true;
   });
 
-  const CATEGORY_CANONICAL_MAP: Record<string, string> = {
-    "giảng dạy": "teaching",
-    teaching: "teaching",
-    "soạn thảo": "authoring",
-    authoring: "authoring",
-    "trải nghiệm học tập": "learning",
-    learning: "learning",
-    "tài khoản": "account",
-    account: "account",
-    "tùy biến": "customize",
-    customize: "customize",
-    "hỗ trợ": "support",
-    support: "support",
-  };
-
-  const getCategoryLabel = (catRaw: string | null | undefined): string => {
-    if (!catRaw) return t("features.category.teaching");
-    const canonicalKey = CATEGORY_CANONICAL_MAP[catRaw.trim().toLowerCase()];
-    if (canonicalKey) {
-      return t(`features.category.${canonicalKey}`);
-    }
-    return catRaw;
+  // `page.tsx` resolves the category from FEATURE_REGISTRY, so `catKey` is a
+  // canonical key ("teaching"), not the DB's Vietnamese display text. The raw
+  // fallback still matters: `translate()` returns the key itself when a message
+  // is missing (src/i18n/index.ts:44), and a leaked "features.category.X" on the
+  // page is worse than showing the value as authored.
+  const getCategoryLabel = (catKey: string): string => {
+    const i18nKey = `features.category.${catKey}`;
+    const translated = t(i18nKey);
+    return translated !== i18nKey ? translated : catKey;
   };
 
   interface CategoryGroup {
@@ -223,14 +210,8 @@ export default function PricingTable({
   );
 
   categoryGroups.sort((a, b) => {
-    const rawA = a.categoryKey
-      ? (CATEGORY_CANONICAL_MAP[a.categoryKey.trim().toLowerCase()] ?? a.categoryKey)
-      : "";
-    const rawB = b.categoryKey
-      ? (CATEGORY_CANONICAL_MAP[b.categoryKey.trim().toLowerCase()] ?? b.categoryKey)
-      : "";
-    const orderA = rawA ? (categoryOrderMap.get(rawA) ?? 99) : 99;
-    const orderB = rawB ? (categoryOrderMap.get(rawB) ?? 99) : 99;
+    const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
+    const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
     return orderA - orderB;
   });
 

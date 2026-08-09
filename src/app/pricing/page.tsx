@@ -132,7 +132,13 @@ export default async function PricingPage({
           id: f.id,
           key: f.key,
           name: f.name,
-          category: f.category,
+          // Same reason as `unit` below: `Feature.category` holds legacy display
+          // text (Vietnamese, e.g. "Giảng dạy") while the registry holds the
+          // stable key ("teaching") that `features.category.*` is keyed on.
+          // Reading the DB column would look up a translation whose key is
+          // itself already-translated text, and miss. Verified: all 32 seeded
+          // feature keys exist in FEATURE_REGISTRY, so nothing loses its group.
+          category: featureDef(f.key)?.category ?? f.category,
           valueType: f.valueType as "boolean" | "number" | "enum",
           // The unit comes from the code registry, NOT the DB column: `Feature.unit`
           // holds legacy display text (Vietnamese, e.g. "thiết bị") while the
