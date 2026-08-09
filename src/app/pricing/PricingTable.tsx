@@ -6,7 +6,7 @@ import { CheckIcon, MinusIcon } from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
-import { HEADER_HEIGHT } from "@/components/Header/visibility";
+import CampaignBadge from "@/components/CampaignBadge";
 import {
   Box,
   Button,
@@ -24,7 +24,6 @@ import {
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatVnd } from "@/utils/format";
-import CampaignBadge from "@/components/CampaignBadge";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
@@ -144,7 +143,30 @@ export default function PricingTable({
     return true;
   });
 
-  // Group features by category
+  const CATEGORY_CANONICAL_MAP: Record<string, string> = {
+    "giảng dạy": "teaching",
+    teaching: "teaching",
+    "soạn thảo": "authoring",
+    authoring: "authoring",
+    "trải nghiệm học tập": "learning",
+    learning: "learning",
+    "tài khoản": "account",
+    account: "account",
+    "tùy biến": "customize",
+    customize: "customize",
+    "hỗ trợ": "support",
+    support: "support",
+  };
+
+  const getCategoryLabel = (catRaw: string | null | undefined): string => {
+    if (!catRaw) return t("features.category.teaching");
+    const canonicalKey = CATEGORY_CANONICAL_MAP[catRaw.trim().toLowerCase()];
+    if (canonicalKey) {
+      return t(`features.category.${canonicalKey}`);
+    }
+    return catRaw;
+  };
+
   interface CategoryGroup {
     categoryKey: string | null;
     categoryLabel: string;
@@ -164,12 +186,7 @@ export default function PricingTable({
 
   groupMap.forEach((groupFeatures, catKey) => {
     if (groupFeatures.length > 0) {
-      let categoryLabel = "";
-      if (catKey) {
-        const i18nKey = `features.category.${catKey}`;
-        const translated = t(i18nKey);
-        categoryLabel = translated !== i18nKey ? translated : catKey;
-      }
+      const categoryLabel = catKey ? getCategoryLabel(catKey) : "";
       categoryGroups.push({
         categoryKey: catKey,
         categoryLabel,
@@ -183,8 +200,14 @@ export default function PricingTable({
   );
 
   categoryGroups.sort((a, b) => {
-    const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
-    const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
+    const rawA = a.categoryKey
+      ? (CATEGORY_CANONICAL_MAP[a.categoryKey.trim().toLowerCase()] ?? a.categoryKey)
+      : "";
+    const rawB = b.categoryKey
+      ? (CATEGORY_CANONICAL_MAP[b.categoryKey.trim().toLowerCase()] ?? b.categoryKey)
+      : "";
+    const orderA = rawA ? (categoryOrderMap.get(rawA) ?? 99) : 99;
+    const orderB = rawB ? (categoryOrderMap.get(rawB) ?? 99) : 99;
     return orderA - orderB;
   });
 
@@ -193,8 +216,8 @@ export default function PricingTable({
       {availableIntervals.length > 1 && (
         <Box sx={{ display: "flex", justifyContent: "center", mb: 4 }}>
           <ToggleButtonGroup
-            exclusive
             value={interval}
+            exclusive
             onChange={(_e, v: BillingInterval | null) => v && setInterval(v)}
             aria-label={t("pricing.billingTerm")}
             sx={{
@@ -232,7 +255,6 @@ export default function PricingTable({
         </Box>
       )}
 
-      {/* Plan Cards Grid */}
       <Box
         sx={{
           display: "grid",
@@ -277,7 +299,6 @@ export default function PricingTable({
               })}
             >
               <Box>
-                {/* Top: Name & Icon */}
                 <Box
                   sx={{
                     display: "flex",
@@ -316,16 +337,14 @@ export default function PricingTable({
                       justifyContent: "center",
                     }}
                   >
-                    <PlanIcon planKey={p.key} size={28} />
+                    <PlanIcon tier={p.key} size={28} />
                   </Box>
                 </Box>
 
-                {/* Description */}
                 <Typography variant="body2" sx={{ color: "text.secondary", minHeight: 40, mb: 3 }}>
                   {p.description || ""}
                 </Typography>
 
-                {/* Price */}
                 <Box sx={{ mb: 4 }}>
                   {termPrice == null || termPrice === 0 ? (
                     <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
@@ -410,7 +429,6 @@ export default function PricingTable({
                 </Box>
               </Box>
 
-              {/* Action Button */}
               <Box>
                 {!isAuthenticated && p.key === "free" ? (
                   <Button
@@ -465,60 +483,72 @@ export default function PricingTable({
         })}
       </Box>
 
-      {/* Feature Search & Diff Filter Controls */}
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          justifyContent: "space-between",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <ModernTextField
-          kind="search"
-          size="small"
-          placeholder={t("pricing.searchPlaceholder")}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onClear={() => setSearchTerm("")}
-          sx={{ maxWidth: { sm: 320 }, width: "100%" }}
-        />
-        <ModernToggle
-          checked={diffsOnly}
-          onChange={(e) => setDiffsOnly(e.target.checked)}
-          label={t("pricing.showDiffsOnly")}
-          toggleSize="small"
-        />
-      </Box>
-
-      {/* Comparison Table */}
       <Paper
         elevation={0}
         sx={{
           borderRadius: `${tokens.radius.lg}px`,
           border: "1px solid",
           borderColor: "divider",
-          overflowX: "auto",
+          overflow: "hidden",
         }}
       >
-        <Box sx={{ minWidth: 640 }}>
-          <Table sx={{ borderCollapse: "separate", borderSpacing: 0 }}>
+        <Box
+          sx={{
+            p: 2.5,
+            bgcolor: "background.paper",
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            justifyContent: "space-between",
+            gap: 2,
+          }}
+        >
+          <ModernTextField
+            kind="search"
+            size="small"
+            placeholder={t("pricing.searchPlaceholder")}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm("")}
+            sx={{ maxWidth: { sm: 300 }, width: "100%" }}
+          />
+          <ModernToggle
+            checked={diffsOnly}
+            onChange={(e) => setDiffsOnly(e.target.checked)}
+            label={t("pricing.showDiffsOnly")}
+            size="small"
+          />
+        </Box>
+
+        <Box
+          sx={{
+            maxHeight: { xs: 480, md: 580 },
+            overflow: "auto",
+            bgcolor: "background.paper",
+            position: "relative",
+            overscrollBehavior: "contain",
+          }}
+        >
+          <Table
+            sx={{ borderCollapse: "separate", borderSpacing: 0, minWidth: 640, width: "100%" }}
+          >
             <TableHead>
               <TableRow>
                 <TableCell
-                  sx={{
+                  sx={(theme) => ({
                     fontWeight: 700,
                     color: "text.secondary",
-                    borderBottom: `1px solid`,
-                    borderColor: "divider",
+                    borderBottom: `2px solid ${theme.palette.primary.main}`,
                     position: "sticky",
-                    top: HEADER_HEIGHT,
+                    top: 0,
                     left: 0,
                     zIndex: 14,
                     bgcolor: "background.paper",
-                  }}
+                    minWidth: 235,
+                    py: 1.5,
+                  })}
                 >
                   {t("pricing.features")}
                 </TableCell>
@@ -528,32 +558,22 @@ export default function PricingTable({
                     <TableCell
                       key={p.id}
                       align="center"
-                      sx={
-                        isHighlighted
-                          ? (theme) => ({
-                              position: "sticky",
-                              top: HEADER_HEIGHT,
-                              zIndex: 12,
-                              bgcolor: "primary.50",
+                      sx={(theme) => ({
+                        position: "sticky",
+                        top: 0,
+                        zIndex: 12,
+                        bgcolor: isHighlighted ? "primary.50" : "background.paper",
+                        fontWeight: 700,
+                        color: isHighlighted ? "primary.main" : "text.primary",
+                        borderBottom: `2px solid ${theme.palette.primary.main}`,
+                        py: 1.5,
+                        ...(isHighlighted
+                          ? {
                               borderLeft: `2px solid ${theme.palette.primary.main}`,
                               borderRight: `2px solid ${theme.palette.primary.main}`,
-                              borderTop: `2px solid ${theme.palette.primary.main}`,
-                              borderRadius: `10px 10px 0 0`,
-                              fontWeight: 700,
-                              color: "primary.main",
-                              borderBottom: `2px solid ${theme.palette.primary.main}`,
-                            })
-                          : {
-                              position: "sticky",
-                              top: HEADER_HEIGHT,
-                              zIndex: 12,
-                              bgcolor: "background.paper",
-                              fontWeight: 700,
-                              color: "text.primary",
-                              borderBottom: `1px solid`,
-                              borderColor: "divider",
                             }
-                      }
+                          : {}),
+                      })}
                     >
                       {p.name}
                     </TableCell>
@@ -579,11 +599,13 @@ export default function PricingTable({
                           <TableCell
                             colSpan={plans.length + 1}
                             sx={{
-                              bgcolor: "action.hover",
+                              bgcolor: "neutral.100",
                               fontWeight: 700,
-                              fontSize: "0.875rem",
-                              color: "text.primary",
-                              py: 1.25,
+                              fontSize: "0.75rem",
+                              color: "text.secondary",
+                              letterSpacing: "0.08em",
+                              textTransform: "uppercase",
+                              py: 1,
                               px: 2,
                               borderBottom: "1px solid",
                               borderColor: "divider",
@@ -596,7 +618,7 @@ export default function PricingTable({
                           </TableCell>
                         </TableRow>
                       )}
-                      {group.features.map((f, fIdx) => (
+                      {group.features.map((f) => (
                         <TableRow key={f.id} hover>
                           <TableCell
                             sx={{
@@ -608,6 +630,7 @@ export default function PricingTable({
                               left: 0,
                               zIndex: 11,
                               bgcolor: "background.paper",
+                              minWidth: 235,
                             }}
                           >
                             {f.name}
@@ -615,9 +638,6 @@ export default function PricingTable({
                           {plans.map((p) => {
                             const cellKey = `${p.id}:${f.id}`;
                             const isHighlighted = p.key === highlightKey;
-                            const isLastRow =
-                              fIdx === group.features.length - 1 &&
-                              group === categoryGroups[categoryGroups.length - 1];
                             return (
                               <TableCell
                                 key={p.id}
@@ -628,14 +648,7 @@ export default function PricingTable({
                                         borderLeft: `2px solid ${theme.palette.primary.main}`,
                                         borderRight: `2px solid ${theme.palette.primary.main}`,
                                         bgcolor: "primary.50",
-                                        borderBottom: isLastRow
-                                          ? `2px solid ${theme.palette.primary.main}`
-                                          : `1px solid ${theme.palette.divider}`,
-                                        ...(isLastRow
-                                          ? {
-                                              borderRadius: `0 0 10px 10px`,
-                                            }
-                                          : {}),
+                                        borderBottom: `1px solid ${theme.palette.divider}`,
                                       })
                                     : {
                                         borderBottom: `1px solid`,
