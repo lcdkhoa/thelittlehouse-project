@@ -9,6 +9,7 @@ import { getRequestBrand } from "@/brands/server";
 import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getEntitlementSnapshot } from "@/lib/entitlements";
+import { getNavCategories } from "@/lib/nav-categories";
 import { getThemePreference } from "@/themes/server";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
@@ -75,6 +76,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await getCurrentUser();
   const entitlements = await getEntitlementSnapshot(user);
   const themePreference = await getThemePreference(user);
+  // Mega-menu "Khám phá" đọc Category ở server rồi truyền xuống (D-355): client
+  // KHÔNG gọi API mỗi lần mở menu. `getCurrentUser` được React `cache()` bọc
+  // (auth.ts:257) nên không phát sinh vòng session thứ hai.
+  const navCategories = await getNavCategories(user);
 
   return (
     <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
@@ -85,6 +90,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           entitlements={entitlements}
           brandId={brand.id}
           themePreference={themePreference}
+          navCategories={navCategories}
         >
           {children}
         </Providers>

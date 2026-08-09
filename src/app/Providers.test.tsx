@@ -32,6 +32,7 @@ function renderProviders(locale: "en" | "vi" = "en") {
       entitlements={entitlements}
       brandId="nha-nho"
       themePreference={{ themePreset: null, canSelect: false }}
+      navCategories={[]}
     >
       <p data-testid="page-child">page content</p>
     </Providers>,

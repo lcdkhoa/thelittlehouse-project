@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useBrand } from "@/brands/BrandContext";
 import { HOME } from "@/configs/constants";
+import type { NavCategoryGroup } from "@/lib/nav-categories";
 import HeaderClockWidget from "./components/HeaderClockWidget";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
@@ -30,7 +31,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * no longer render this bar at all, the old "/login" trimming (hide
  * my-learning/search/account) is gone — it was unreachable, not a rule.
  */
-const Header = () => {
+const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
   const pathname = usePathname();
   const { t } = useTranslation();
   const brand = useBrand();

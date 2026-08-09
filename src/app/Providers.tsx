@@ -14,6 +14,7 @@ import { LocaleProvider } from "@/contexts/LocaleContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { Locale } from "@/i18n/config";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
+import type { NavCategoryGroup } from "@/lib/nav-categories";
 import type { ThemePreference } from "@/themes/server";
 import { ThemePreferenceProvider } from "@/themes/ThemePreferenceContext";
 
@@ -29,6 +30,7 @@ export default function Providers({
   entitlements,
   brandId,
   themePreference,
+  navCategories,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
@@ -37,6 +39,8 @@ export default function Providers({
   brandId: string;
   /** The signed-in user's theme-skin preference, seeded server-side (D-181). */
   themePreference: ThemePreference;
+  /** Môn học cho mega-menu "Khám phá", query server-side ở root layout (D-355). */
+  navCategories: NavCategoryGroup[];
 }) {
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
@@ -55,7 +59,7 @@ export default function Providers({
                         key="main-container"
                         sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
                       >
-                        <Header />
+                        <Header navCategories={navCategories} />
                         <ClientWrapper>
                           <ImpersonationBanner />
                           {children}
