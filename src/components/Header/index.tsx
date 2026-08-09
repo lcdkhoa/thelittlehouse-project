@@ -9,6 +9,7 @@ import { HOME } from "@/configs/constants";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import HeaderExploreMenu from "./components/HeaderExploreMenu";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
+import HeaderPricingLink from "./components/HeaderPricingLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
 import HeaderSearchBar from "./components/HeaderSearchBar";
@@ -142,6 +143,7 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
           open={exploreOpen}
           onOpenChange={setExploreOpen}
         />
+        <HeaderPricingLink />
       </Box>
 
       {/* ── Middle — search bar ── */}

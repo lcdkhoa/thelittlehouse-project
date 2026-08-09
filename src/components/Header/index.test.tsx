@@ -8,10 +8,14 @@ import Header from "./index";
 
 /** The transparent overlay header: visibility rules, login-page trimming. */
 
+// Mock PHẲNG (không `importActual` — bẫy đã biết: nó phá mock toàn cục ở
+// test/setup.ts). Mock này che TOÀN BỘ module, nên `flags` bắt buộc phải có,
+// nếu không `HeaderPricingLink` nổ khi đọc `brand.flags.billing`.
 vi.mock("@/brands/BrandContext", () => ({
   useBrand: () => ({
     siteName: "Nhà Nhỏ",
     assets: { logo: "/logo.png", favicon: "/icon.ico" },
+    flags: { billing: true, socialLogin: true },
   }),
 }));
 vi.mock("./components/HeaderClockWidget", () => ({ default: () => <div data-testid="clock" /> }));

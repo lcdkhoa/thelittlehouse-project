@@ -1,0 +1,39 @@
+"use client";
+
+import { Button } from "@mui/material";
+import Link from "next/link";
+import { useBrand } from "@/brands/BrandContext";
+import { useTranslation } from "@/contexts/LocaleContext";
+
+/**
+ * Nút "Bảng giá" trong header.
+ *
+ * Brand có `flags.billing: false` (Học Vui — `src/brands/hoc-vui.ts:215`) thì
+ * KHÔNG render. Đây là **vệ sinh thương hiệu, không phải ranh giới bảo mật** —
+ * RBAC/billing phía server vẫn brand-agnostic (`src/brands/types.ts:116-118`).
+ *
+ * Ẩn dưới `md`: ở màn hình hẹp mục này nằm trong drawer (HeaderMobileNav).
+ */
+export default function HeaderPricingLink() {
+  const { t } = useTranslation();
+  const brand = useBrand();
+
+  if (!brand.flags.billing) return null;
+
+  return (
+    <Button
+      component={Link}
+      href="/pricing"
+      size="small"
+      sx={{
+        display: { xs: "none", md: "inline-flex" },
+        color: "text.primary",
+        fontWeight: 600,
+        textTransform: "none",
+        "&:hover": { color: "primary.main", backgroundColor: "action.hover" },
+      }}
+    >
+      {t("header.pricing")}
+    </Button>
+  );
+}
