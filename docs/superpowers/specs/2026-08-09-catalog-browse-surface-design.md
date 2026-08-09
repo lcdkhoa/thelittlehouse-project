@@ -1,8 +1,10 @@
 # Bề mặt khám phá catalog — design
 
 **Date:** 2026-08-09
-**Status:** thiết kế đã chốt với owner, **chưa thi hành**
-**Decision Log entry:** chưa cấp (cấp khi thi hành xong)
+**Status:** **thi hành xong** 2026-08-09 (nhánh `feat/catalog-browse-surface`, 11 commit code).
+Còn nợ kiểm tay: mega-menu 20 mục/5 cột và bề rộng mobile — xem D-363.
+**Decision Log entry:** D-363
+**Plan:** `docs/superpowers/plans/2026-08-09-catalog-browse-surface.md`
 **Nguồn:** khảo sát ý kiến người dùng (owner, 2026-08-09) về mega-menu "Khám phá" và hàng chip lọc
 ở `/courses`.
 
