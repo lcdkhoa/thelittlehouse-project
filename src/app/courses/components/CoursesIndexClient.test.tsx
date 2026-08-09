@@ -48,12 +48,9 @@ function course(overrides: Partial<Record<string, unknown>> = {}) {
 const baseProps = {
   dbUserName: null,
   query: "",
-  categoryFilter: "",
-  levelFilter: "",
   favFilter: false,
   isSignedIn: false,
   categories: [],
-  levels: [],
   courses: [course()],
   activeEnrollment: null,
   activeProgress: null,
@@ -146,37 +143,50 @@ describe("CoursesIndexClient", () => {
     expect(screen.getByText(/favorites/i)).toBeInTheDocument();
   });
 
-  it("renders grouped category chips with a group label and toggles active state via href", () => {
+  // Hàng chip lĩnh vực/cấp độ đã bị gỡ (2026-08-09): duyệt theo môn và theo cấp
+  // học giờ có trang riêng, còn `/courses` chỉ còn tìm kiếm + Yêu thích + rail.
+  it("KHÔNG còn hàng chip lọc lĩnh vực hay cấp độ", () => {
     renderWithProviders(
       <CoursesIndexClient
         {...baseProps}
-        categoryFilter="math"
         categories={[
           { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
-          { slug: "bio", name: "Biology", group: "stem", groupName: "STEM" },
           { slug: "art", name: "Art", group: "humanities", groupName: "Humanities" },
         ]}
       />,
     );
-    expect(screen.getByText("STEM:")).toBeInTheDocument();
-    expect(screen.getByText("Humanities:")).toBeInTheDocument();
-    const mathLink = screen.getByText("Math").closest("a");
-    expect(mathLink).toHaveAttribute("href", "/courses?category=math");
-    const allLink = screen.getByText("All").closest("a");
-    // Clearing a filter passes "all" explicitly, which buildFilterLink drops from the URL
-    // (the query string itself is always appended, even when empty).
-    expect(allLink).toHaveAttribute("href", "/courses?");
+    expect(screen.queryByText("STEM:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Humanities:")).not.toBeInTheDocument();
+    expect(screen.queryByText("All")).not.toBeInTheDocument();
+    expect(screen.queryByText("Level:")).not.toBeInTheDocument();
+    expect(screen.queryByText("All levels")).not.toBeInTheDocument();
   });
 
-  it("only shows the level row when there is more than one level to narrow by", () => {
-    const { rerender } = renderWithProviders(
-      <CoursesIndexClient {...baseProps} levels={["TIEU_HOC"]} />,
+  // `categories` KHÔNG được xoá cùng đám chip — nó còn nuôi rail theo nhóm.
+  it("vẫn dựng rail theo nhóm dù không còn chip nào", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[
+          course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } }),
+          course({ id: "c2", title: "Art 101", category: { slug: "art", name: "Art" } }),
+        ]}
+        categories={[
+          { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
+          { slug: "art", name: "Art", group: "humanities", groupName: "Humanities" },
+        ]}
+      />,
     );
-    expect(screen.queryByText("Level:")).not.toBeInTheDocument();
+    expect(screen.getByText(/browse by field/i)).toBeInTheDocument();
+    expect(screen.getByText("STEM")).toBeInTheDocument();
+    expect(screen.getByText("Humanities")).toBeInTheDocument();
+  });
 
-    rerender(<CoursesIndexClient {...baseProps} levels={["TIEU_HOC", "THCS"]} />);
-    expect(screen.getByText("Level:")).toBeInTheDocument();
-    expect(screen.getByText("Primary")).toBeInTheDocument();
+  // `levelLabel` cũng KHÔNG phải code chết: thẻ khoá học còn dùng nó cho badge.
+  it("thẻ khoá học vẫn hiện huy hiệu cấp học", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[course({ level: "THCS" })]} />,
+    );
     expect(screen.getByText("Lower secondary")).toBeInTheDocument();
   });
 
@@ -192,23 +202,12 @@ describe("CoursesIndexClient", () => {
     );
   });
 
-  it("preserves query/category/level query params when building a filter link", () => {
-    renderWithProviders(
-      <CoursesIndexClient
-        {...baseProps}
-        query="algebra"
-        categoryFilter="math"
-        levelFilter="THCS"
-        levels={["THCS", "THPT"]}
-        categories={[{ slug: "math", name: "Math", group: "stem", groupName: "STEM" }]}
-      />,
-    );
-    // Clicking "All levels" should drop level but keep q + category.
-    const allLevelsLink = screen.getByText("All levels").closest("a");
-    const href = allLevelsLink!.getAttribute("href")!;
+  it("giữ lại từ khoá tìm kiếm khi bật/tắt Yêu thích — hai trục còn lại phải sống chung", () => {
+    renderWithProviders(<CoursesIndexClient {...baseProps} query="algebra" isSignedIn />);
+    const favLink = screen.getByText(/favorites/i).closest("a");
+    const href = favLink!.getAttribute("href")!;
     expect(href).toContain("q=algebra");
-    expect(href).toContain("category=math");
-    expect(href).not.toContain("level=");
+    expect(href).toContain("fav=1");
   });
 
   it("groups courses into rails by category group when browsing unfiltered with 2+ groups", () => {
@@ -272,12 +271,13 @@ describe("CoursesIndexClient", () => {
     expect(favLink).toHaveAttribute("href", "/courses?");
   });
 
-  it("preserves categoryFilter/levelFilter hidden fields in the mobile search form of the resume-course hero", () => {
+  // Input ẩn từng bơm lại `category`/`level` vào form tìm kiếm mobile. Bỏ lọc mà
+  // để chúng lại thì form sẽ dựng lại đúng tham số vừa gỡ, và server redirect
+  // người dùng ra khỏi trang tìm kiếm ngay khi họ bấm tìm.
+  it("form tìm kiếm mobile KHÔNG còn bơm lại category/level", () => {
     renderWithProviders(
       <CoursesIndexClient
         {...baseProps}
-        categoryFilter="math"
-        levelFilter="THCS"
         activeEnrollment={{
           id: "e1",
           userId: "u1",
@@ -299,11 +299,8 @@ describe("CoursesIndexClient", () => {
         activeProgress={{ total: 10, completed: 4, percent: 40 }}
       />,
     );
-    // The mobile search form's hidden inputs carry the current filters.
-    const categoryInput = document.querySelector('input[name="category"][value="math"]');
-    const levelInput = document.querySelector('input[name="level"][value="THCS"]');
-    expect(categoryInput).toBeInTheDocument();
-    expect(levelInput).toBeInTheDocument();
+    expect(document.querySelector('input[name="category"]')).not.toBeInTheDocument();
+    expect(document.querySelector('input[name="level"]')).not.toBeInTheDocument();
   });
 });
 
@@ -630,42 +627,36 @@ describe("CoursesIndexClient — CourseCard cover badge layout", () => {
   });
 });
 
-describe("CoursesIndexClient · bộ icon theo môn (D-362)", () => {
-  const withSubjects = () =>
-    renderWithProviders(
+/**
+ * Bộ icon theo môn (D-362) từng bám vào hàng chip lọc ở trang này. Chip đã bị gỡ
+ * (2026-08-09), nên bề mặt của tính năng ấy chuyển sang mega-menu "Khám phá" và
+ * trang môn — test của nó nằm ở `HeaderExploreMenu.test.tsx` và
+ * `BrowseCollectionClient.test.tsx`. Ở ĐÂY chỉ còn một điều đáng chốt: gỡ chip
+ * KHÔNG được kéo theo icon trên thẻ khoá học hay rail nhóm.
+ */
+describe("CoursesIndexClient · sau khi gỡ chip lọc", () => {
+  it("cổng bộ icon bật hay tắt đều không đổi gì ở trang này nữa", () => {
+    subjectIconsAllowed.mockReturnValue(true);
+    const { unmount } = renderWithProviders(
       <CoursesIndexClient
         {...baseProps}
         categories={[
           { slug: "toan", name: "Toán học", group: "khtn", groupName: "KHTN" },
           { slug: "hoa-hoc", name: "Hoá học", group: "khtn", groupName: "KHTN", icon: "flask" },
-          { slug: "mon-la", name: "Môn lạ", group: "khtn", groupName: "KHTN" },
         ]}
       />,
     );
-  const chipOf = (label: string) => screen.getByText(label).closest(".MuiChip-root");
+    expect(screen.queryByText("Toán học")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hoá học")).not.toBeInTheDocument();
+    unmount();
 
-  it("không có quyền ⇒ chip môn không kèm glyph nào", () => {
     subjectIconsAllowed.mockReturnValue(false);
-    withSubjects();
-    expect(chipOf("Toán học")?.querySelectorAll("svg").length ?? 0).toBe(0);
-    // Cổng chỉ ẩn icon; nhãn và link lọc phải còn nguyên cho mọi người.
-    expect(screen.getByText("Toán học").closest("a")).toHaveAttribute(
-      "href",
-      "/courses?category=toan",
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        categories={[{ slug: "toan", name: "Toán học", group: "khtn", groupName: "KHTN" }]}
+      />,
     );
-  });
-
-  it("có quyền ⇒ chip môn mang glyph của môn đó", () => {
-    subjectIconsAllowed.mockReturnValue(true);
-    withSubjects();
-    expect(chipOf("Toán học")?.querySelectorAll("svg").length ?? 0).toBe(1);
-    expect(chipOf("Hoá học")?.querySelectorAll("svg").length ?? 0).toBe(1);
-  });
-
-  it("môn không có trong bộ icon ⇒ chip vẫn hiện, chỉ là không có glyph", () => {
-    subjectIconsAllowed.mockReturnValue(true);
-    withSubjects();
-    expect(screen.getByText("Môn lạ")).toBeInTheDocument();
-    expect(chipOf("Môn lạ")?.querySelectorAll("svg").length ?? 0).toBe(0);
+    expect(screen.queryByText("Toán học")).not.toBeInTheDocument();
   });
 });

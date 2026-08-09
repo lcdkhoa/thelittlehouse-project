@@ -7,12 +7,8 @@ import ModernChip from "@/components/ModernChip";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { GraduationCapIcon, HeartIcon, SearchIcon } from "@/components/icons";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
-import { subjectIcon } from "@/components/icons/subjectIcons";
-import { FEATURES } from "@/configs/features";
-import { useFeature } from "@/contexts/EntitlementContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
-import { COURSE_LEVELS } from "@/lib/validation";
 import React from "react";
 import CourseCard, {
   type ClientCourse,
@@ -54,12 +50,10 @@ interface ClientActiveEnrollment {
 interface CoursesIndexClientProps {
   dbUserName: string | null;
   query: string;
-  categoryFilter: string;
-  levelFilter: string;
   favFilter: boolean;
   isSignedIn: boolean;
+  /** Vẫn cần dù đã gỡ chip: đây là thứ nuôi rail theo nhóm bên dưới. */
   categories: ClientCategory[];
-  levels: string[];
   courses: ClientCourse[];
   activeEnrollment: ClientActiveEnrollment | null;
   activeProgress: {
@@ -74,12 +68,9 @@ interface CoursesIndexClientProps {
 export default function CoursesIndexClient({
   dbUserName,
   query,
-  categoryFilter,
-  levelFilter,
   favFilter,
   isSignedIn,
   categories,
-  levels,
   courses,
   activeEnrollment,
   activeProgress,
@@ -88,9 +79,9 @@ export default function CoursesIndexClient({
 }: CoursesIndexClientProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  // Bộ icon theo môn (D-362) — tính năng có phí. Ở catalog không có chủ khoá
-  // học nào để giải cổng, nên nó giải trên tier của CHÍNH người đang xem.
-  const { allowed: showSubjectIcons } = useFeature(FEATURES.SUBJECT_ICON_PACK);
+  // Bộ icon theo môn (D-362) không còn bề mặt nào ở trang này sau khi hàng chip
+  // lọc bị gỡ: nó sống ở mega-menu "Khám phá" và ở trang môn. Đừng gọi
+  // `useFeature` ở đây chỉ để đó — cổng không dùng là cổng chết.
   const completedLessonIdsSet = React.useMemo(
     () => new Set(completedLessonIds),
     [completedLessonIds],
@@ -99,16 +90,12 @@ export default function CoursesIndexClient({
   const getCourseProgress = (courseModules: { lessons: { id: string; optional: boolean }[] }[]) =>
     computeCourseProgress(courseModules, completedLessonIdsSet);
 
-  // Build a /courses link preserving the other active filters; pass "all" to clear an axis.
-  const buildFilterLink = (patch: { category?: string; level?: string; fav?: boolean }) => {
+  // Chỉ còn HAI trục ở trang này: từ khoá tìm kiếm và Yêu thích. Duyệt theo môn
+  // hay cấp học đã dọn sang trang riêng, nên link ở đây không mang chúng nữa.
+  const buildFilterLink = (patch: { fav?: boolean }) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    const cat = patch.category ?? categoryFilter;
-    const lvl = patch.level ?? levelFilter;
-    const fav = patch.fav ?? favFilter;
-    if (cat && cat !== "all") params.set("category", cat);
-    if (lvl && lvl !== "all") params.set("level", lvl);
-    if (fav) params.set("fav", "1");
+    if (patch.fav ?? favFilter) params.set("fav", "1");
     return `/courses?${params.toString()}`;
   };
 
@@ -126,13 +113,7 @@ export default function CoursesIndexClient({
     return groups;
   }, [categories]);
 
-  // Only worth showing a level row when learners can actually narrow by it.
-  const levelOptions = React.useMemo(
-    () => COURSE_LEVELS.filter((l) => levels.includes(l)),
-    [levels],
-  );
-
-  const hasFilters = !!(query || categoryFilter || levelFilter || favFilter);
+  const hasFilters = !!(query || favFilter);
   const favoritedSet = React.useMemo(() => new Set(favoritedCourseIds), [favoritedCourseIds]);
 
   // Netflix/Coursera-style browse: when NOT filtering, group courses into one
@@ -296,10 +277,6 @@ export default function CoursesIndexClient({
                         color: "inherit",
                       }}
                     />
-                    {categoryFilter && (
-                      <input type="hidden" name="category" value={categoryFilter} />
-                    )}
-                    {levelFilter && <input type="hidden" name="level" value={levelFilter} />}
                   </Box>
                 </Box>
 
@@ -419,10 +396,6 @@ export default function CoursesIndexClient({
                         color: "inherit",
                       }}
                     />
-                    {categoryFilter && (
-                      <input type="hidden" name="category" value={categoryFilter} />
-                    )}
-                    {levelFilter && <input type="hidden" name="level" value={levelFilter} />}
                   </Box>
                 </Box>
               </Box>
@@ -431,113 +404,22 @@ export default function CoursesIndexClient({
         </Box>
       </Box>
 
-      {(categories.length > 0 || levelOptions.length > 1 || isSignedIn) && (
+      {isSignedIn && (
         <Stack sx={{ mb: 4, gap: 2 }}>
-          {/* Favorites — signed-in only; server-filtered via ?fav=1 (D-87). */}
-          {isSignedIn && (
-            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
-              <Link href={buildFilterLink({ fav: !favFilter })} style={{ textDecoration: "none" }}>
-                <ModernChip
-                  tone={favFilter ? "son" : "neutral"}
-                  icon={<HeartIcon size={15} />}
-                  label={t("courses.index.favFilter")}
-                  clickable
-                  sx={pillSx(favFilter)}
-                />
-              </Link>
-            </Stack>
-          )}
-          {/* Subject (lĩnh vực) — grouped chip rows, each group prefixed by its label */}
-          {categories.length > 0 && (
-            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
-              <Link href={buildFilterLink({ category: "all" })} style={{ textDecoration: "none" }}>
-                <ModernChip
-                  tone={!categoryFilter || categoryFilter === "all" ? "brand" : "neutral"}
-                  label={t("courses.index.allCategories")}
-                  clickable
-                  sx={pillSx(!categoryFilter || categoryFilter === "all")}
-                />
-              </Link>
-              {categoryGroups.map((g) => (
-                <Stack
-                  key={g.group}
-                  direction="row"
-                  sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 700, ml: 0.5 }}
-                  >
-                    {resolveLocale(g.groupName, locale)}:
-                  </Typography>
-                  {g.items.map((cat) => {
-                    const active = categoryFilter === cat.slug;
-                    return (
-                      <Link
-                        key={cat.slug}
-                        href={buildFilterLink({ category: cat.slug })}
-                        style={{ textDecoration: "none" }}
-                      >
-                        <ModernChip
-                          tone={active ? "brand" : "neutral"}
-                          icon={
-                            showSubjectIcons
-                              ? (() => {
-                                  const Icon = subjectIcon(cat.slug, cat.icon);
-                                  return Icon ? <Icon size={15} /> : undefined;
-                                })()
-                              : undefined
-                          }
-                          label={resolveLocale(cat.name, locale)}
-                          clickable
-                          sx={pillSx(active)}
-                        />
-                      </Link>
-                    );
-                  })}
-                </Stack>
-              ))}
-            </Stack>
-          )}
-
-          {/* Level (cấp học) — only shown when there is something to narrow by */}
-          {levelOptions.length > 1 && (
-            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontWeight: 700, ml: 0.5 }}
-              >
-                {t("courses.index.levelLabel")}:
-              </Typography>
-              <Link href={buildFilterLink({ level: "all" })} style={{ textDecoration: "none" }}>
-                <ModernChip
-                  tone={!levelFilter || levelFilter === "all" ? "brand" : "neutral"}
-                  label={t("courses.index.allLevels")}
-                  clickable
-                  sx={pillSx(!levelFilter || levelFilter === "all")}
-                />
-              </Link>
-              {levelOptions.map((lvl) => {
-                const active = levelFilter === lvl;
-                return (
-                  <Link
-                    key={lvl}
-                    href={buildFilterLink({ level: lvl })}
-                    style={{ textDecoration: "none" }}
-                  >
-                    <ModernChip
-                      tone={active ? "brand" : "neutral"}
-                      label={levelLabel(lvl)}
-                      clickable
-                      sx={pillSx(active)}
-                    />
-                  </Link>
-                );
-              })}
-            </Stack>
-          )}
+          {/* Yêu thích — chỉ cho người đã đăng nhập; server lọc qua ?fav=1 (D-87).
+              Đây là chế độ xem CÁ NHÂN, không phải taxonomy, nên nó ở lại sau khi
+              hàng chip lĩnh vực/cấp độ được gỡ. */}
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
+            <Link href={buildFilterLink({ fav: !favFilter })} style={{ textDecoration: "none" }}>
+              <ModernChip
+                tone={favFilter ? "son" : "neutral"}
+                icon={<HeartIcon size={15} />}
+                label={t("courses.index.favFilter")}
+                clickable
+                sx={pillSx(favFilter)}
+              />
+            </Link>
+          </Stack>
         </Stack>
       )}
 
