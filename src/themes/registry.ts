@@ -36,12 +36,12 @@ export function getThemeSkin(id?: string | null): ThemeSkin {
   return isThemeId(id) ? THEMES[id].skin : THEMES[DEFAULT_BRAND_ID as ThemeId].skin;
 }
 
-/** Authoritative resolver: the chosen theme only wins when the tier may use it. */
+/** Authoritative resolver: theme skins are un-gated (D-356 §6.1). `canUse` retained in signature for compatibility. */
 export function resolveSkinId(args: {
   themePreset: string | null | undefined;
-  canUse: boolean;
+  canUse?: boolean;
   hostBrandId: string;
 }): string {
-  const { themePreset, canUse, hostBrandId } = args;
-  return isThemeId(themePreset) && canUse ? themePreset : hostBrandId;
+  const { themePreset, hostBrandId } = args;
+  return isThemeId(themePreset) ? themePreset : hostBrandId;
 }

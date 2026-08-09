@@ -88,21 +88,21 @@ describe("HeaderAuth appearance switcher", () => {
     expect(routerPush).toHaveBeenCalledWith("/help");
   });
 
-  it("hides the switcher entirely for students", () => {
+  it("shows the switcher for students (Pha 3 D-356 Decision A1)", () => {
     mockedAuth.mockReturnValue({
       ...teacher,
       user: { ...teacher.user, role: "student" },
     } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
+      canSelect: true,
       setThemePreset: vi.fn(),
     } as never);
 
     renderHeaderAuth();
     fireEvent.click(screen.getByRole("button"));
 
-    expect(screen.queryByText("themes.label")).not.toBeInTheDocument();
+    expect(screen.getByText("themes.label")).toBeInTheDocument();
   });
 
   it("PATCHes and optimistically updates on select", async () => {
@@ -128,24 +128,31 @@ describe("HeaderAuth appearance switcher", () => {
     );
   });
 
-  it("does not fire when a free teacher clicks a disabled option", () => {
+  it("allows a free user to select theme skin (Pha 3 D-356 Decision A1)", async () => {
     const setThemePreset = vi.fn();
-    mockedAuth.mockReturnValue(teacher as never);
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student", tier: "free" },
+    } as never);
     mockedThemePref.mockReturnValue({
       themePreset: null,
-      canSelect: false,
+      canSelect: true,
       setThemePreset,
     } as never);
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
 
     renderHeaderAuth();
     fireEvent.click(screen.getByRole("button"));
-    // Locked upsell affordance is present.
     expect(screen.getByText("themes.label")).toBeInTheDocument();
     fireEvent.click(screen.getByText("themes.names.hoc-vui"));
 
-    expect(setThemePreset).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/account/theme",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
   });
 });
 

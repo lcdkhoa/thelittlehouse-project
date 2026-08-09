@@ -89,11 +89,9 @@ export default function HeaderAuth() {
     router.refresh();
   };
 
-  // Theme-skin switcher (D-181): teachers/admins only. Setting persists via the
-  // account API; the context update repaints their themed subtrees instantly.
-  const isStaff = user.role === "teacher" || user.role === "admin";
+  // Theme-skin switcher (D-181, D-356 Phase 3 Decision A1): available for all users.
+  // Setting persists via account API; context update repaints themed subtrees instantly.
   const chooseTheme = async (id: string | null) => {
-    if (!canSelect) return;
     const prev = themePreset;
     setThemePreset(id); // optimistic
     close();
@@ -232,61 +230,39 @@ export default function HeaderAuth() {
           </ListItemIcon>
           {t("header.help")}
         </MenuItem>
-        {isStaff && <Divider />}
-        {isStaff && (
-          <ListSubheader
-            disableSticky
-            sx={{
-              bgcolor: "transparent",
-              lineHeight: 2.2,
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              color: "text.secondary",
-            }}
-          >
-            <PaletteIcon size={16} />
-            {t("themes.label")}
-            {!canSelect && (
-              <Tooltip title={t("themes.upsellTooltip")}>
-                <LockIcon size={13} sx={{ ml: "auto", color: "warning.main" }} />
-              </Tooltip>
-            )}
-          </ListSubheader>
-        )}
-        {isStaff && (
-          <MenuItem
-            disabled={!canSelect}
-            selected={!themePreset}
-            onClick={() => chooseTheme(null)}
-            dense
-          >
+        <Divider />
+        <ListSubheader
+          disableSticky
+          sx={{
+            bgcolor: "transparent",
+            lineHeight: 2.2,
+            display: "flex",
+            alignItems: "center",
+            gap: 0.75,
+            color: "text.secondary",
+          }}
+        >
+          <PaletteIcon size={16} />
+          {t("themes.label")}
+        </ListSubheader>
+        <MenuItem selected={!themePreset} onClick={() => chooseTheme(null)} dense>
+          <ListItemIcon>
+            {!themePreset ? <CheckIcon size={20} /> : <Radio size="small" checked={false} />}
+          </ListItemIcon>
+          <ListItemText>{t("themes.default")}</ListItemText>
+        </MenuItem>
+        {THEME_IDS.map((id) => (
+          <MenuItem key={id} selected={themePreset === id} onClick={() => chooseTheme(id)} dense>
             <ListItemIcon>
-              {!themePreset ? <CheckIcon size={20} /> : <Radio size="small" checked={false} />}
+              {themePreset === id ? (
+                <CheckIcon size={20} />
+              ) : (
+                <Radio size="small" checked={false} />
+              )}
             </ListItemIcon>
-            <ListItemText>{t("themes.default")}</ListItemText>
+            <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
           </MenuItem>
-        )}
-        {isStaff &&
-          THEME_IDS.map((id) => (
-            <MenuItem
-              key={id}
-              disabled={!canSelect}
-              selected={themePreset === id}
-              onClick={() => chooseTheme(id)}
-              dense
-            >
-              <ListItemIcon>
-                {themePreset === id ? (
-                  <CheckIcon size={20} />
-                ) : (
-                  <Radio size="small" checked={false} />
-                )}
-              </ListItemIcon>
-              <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
-            </MenuItem>
-          ))}
-        {isStaff && <Divider />}
+        ))}
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <LogInIcon size={20} />

@@ -13,14 +13,11 @@ type MinimalUser = {
 } | null;
 
 /**
- * Seed for the client provider (D-181): the user's stored preset + whether they
- * may pick one. `canSelect` is teacher/admin AND has the customize_appearance
- * feature on their effective tier. Students never select a theme.
+ * Seed for the client provider (D-181, updated D-356 Phase 3 Decision A1):
+ * the user's stored preset + whether they may pick one. `canSelect` is true
+ * for all authenticated users across all roles and tiers.
  */
 export async function getThemePreference(user: MinimalUser): Promise<ThemePreference> {
   if (!user) return { themePreset: null, canSelect: false };
-  const isStaff = user.role === "teacher" || user.role === "admin";
-  const tier = effectiveTier(user.tier, user.tierExpiresAt ?? null, new Date());
-  const canSelect = isStaff && (await hasFeatureForTier(tier, FEATURES.CUSTOMIZE_APPEARANCE));
-  return { themePreset: user.themePreset ?? null, canSelect };
+  return { themePreset: user.themePreset ?? null, canSelect: true };
 }

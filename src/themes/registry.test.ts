@@ -29,12 +29,12 @@ describe("theme registry", () => {
     expect(getThemeSkin(undefined).semantic.primary.main).toBe("#1F5C43"); // nha-nho default
   });
 
-  it("resolveSkinId is fail-closed on entitlement", () => {
+  it("resolveSkinId resolves skin preset for any user (un-gated D-356)", () => {
     expect(resolveSkinId({ themePreset: "hoc-vui", canUse: true, hostBrandId: "nha-nho" })).toBe(
       "hoc-vui",
     );
     expect(resolveSkinId({ themePreset: "hoc-vui", canUse: false, hostBrandId: "nha-nho" })).toBe(
-      "nha-nho",
+      "hoc-vui",
     );
     expect(resolveSkinId({ themePreset: null, canUse: true, hostBrandId: "hoc-vui" })).toBe(
       "hoc-vui",
