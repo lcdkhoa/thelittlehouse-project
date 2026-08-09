@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { getRequestBrand } from "@/brands/server";
 import Landing from "@/components/Landing";
+import type { HeroRailData } from "@/components/Landing/HeroChapterRail";
 import HocVuiLanding from "@/components/Landing/HocVuiLanding";
 import type { LandingFeaturedCourse, LandingPlan } from "@/components/Landing/MarketingSections";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { getCurrentUser } from "@/lib/auth";
+import { getLandingStats, LANDING_STATS_FALLBACK } from "@/lib/landing-stats";
 import { prisma } from "@/lib/prisma";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
@@ -28,8 +30,12 @@ export default async function Home() {
   // (monthly price). Best-effort — the landing renders fine with empty lists.
   let featured: LandingFeaturedCourse[] = [];
   let plans: LandingPlan[] = [];
+  let stats = LANDING_STATS_FALLBACK;
+  let heroRail: HeroRailData | null = null;
   try {
-    const [featuredRaw, plansRaw] = await Promise.all([
+    // Bốn thứ độc lập ⇒ SONG SONG, không xâu chuỗi `await` (bài học D-355:
+    // tuần tự thì tổng = tổng độ trễ, song song thì tổng = cái chậm nhất).
+    const [featuredRaw, plansRaw, statsRaw, railCourse] = await Promise.all([
       prisma.course.findMany({
         where: { visibility: "PUBLIC" },
         orderBy: { enrollments: { _count: "desc" } },
@@ -55,6 +61,36 @@ export default async function Home() {
           },
         },
       }),
+      getLandingStats(),
+      // Rãnh chương của hero: khoá công khai nhiều lượt ghi danh nhất, chương
+      // đầu tiên CÓ BÀI của nó, tối đa 4 bài. Dữ liệu THẬT — hero không dựng
+      // khoá giả.
+      //
+      // Lấy 10 chương đầu thay vì lọc `lessons: some` ở tầng DB để **số thứ tự
+      // chương hiển thị là số thật**: lọc trước rồi `take: 1` sẽ luôn ra "Chương
+      // 1" kể cả khi chương có bài thực ra là chương 3. Giới hạn 10 để không kéo
+      // cả khoá 50 chương về chỉ để đếm.
+      prisma.course.findFirst({
+        where: { visibility: "PUBLIC", modules: { some: { lessons: { some: {} } } } },
+        orderBy: { enrollments: { _count: "desc" } },
+        select: {
+          slug: true,
+          title: true,
+          modules: {
+            orderBy: { sortOrder: "asc" },
+            take: 10,
+            select: {
+              title: true,
+              _count: { select: { lessons: true } },
+              lessons: {
+                orderBy: { sortOrder: "asc" },
+                take: 4,
+                select: { id: true, title: true, type: true, estimatedMinutes: true },
+              },
+            },
+          },
+        },
+      }),
     ]);
     featured = featuredRaw.map((c) => ({
       slug: c.slug,
@@ -69,9 +105,29 @@ export default async function Home() {
       name: p.name,
       monthlyAmount: p.prices[0]?.amount ?? null,
     }));
+    stats = statsRaw;
+
+    const railIndex = railCourse?.modules.findIndex((m) => m.lessons.length > 0) ?? -1;
+    const railModule = railIndex >= 0 ? railCourse?.modules[railIndex] : undefined;
+    if (railCourse && railModule) {
+      heroRail = {
+        courseSlug: railCourse.slug,
+        courseTitle: railCourse.title,
+        moduleTitle: railModule.title,
+        // Vị trí thật trong danh sách chương đã sắp theo `sortOrder`, đếm từ 1.
+        moduleIndex: railIndex + 1,
+        lessonCount: railModule._count.lessons,
+        lessons: railModule.lessons.map((l) => ({
+          id: l.id,
+          title: l.title,
+          type: l.type,
+          durationMinutes: l.estimatedMinutes ?? null,
+        })),
+      };
+    }
   } catch {
     /* best-effort — an empty landing beats a crashed one */
   }
 
-  return <Landing featured={featured} plans={plans} />;
+  return <Landing featured={featured} plans={plans} stats={stats} heroRail={heroRail} />;
 }
