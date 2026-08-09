@@ -13,7 +13,7 @@ import { getThemePreference } from "./server";
  */
 describe("getThemePreference", () => {
   it("null user → no preset (anonymous visitors get the host brand skin)", async () => {
-    expect(await getThemePreference(null)).toEqual({ themePreset: null });
+    expect(await getThemePreference(null)).toEqual({ themePreset: null, patternIntensity: "soft" });
   });
 
   it("premium teacher → carries their preset", async () => {
@@ -23,7 +23,7 @@ describe("getThemePreference", () => {
       tierExpiresAt: null,
       themePreset: "hoc-vui",
     });
-    expect(pref).toEqual({ themePreset: "hoc-vui" });
+    expect(pref).toEqual({ themePreset: "hoc-vui", patternIntensity: "soft" });
   });
 
   it("free teacher → carries their preset (D-356: no tier gate)", async () => {
@@ -33,7 +33,7 @@ describe("getThemePreference", () => {
       tierExpiresAt: null,
       themePreset: "hop-mau",
     });
-    expect(pref).toEqual({ themePreset: "hop-mau" });
+    expect(pref).toEqual({ themePreset: "hop-mau", patternIntensity: "soft" });
   });
 
   it("free student → carries their preset (D-356 Decision A1: no role gate)", async () => {
@@ -43,7 +43,7 @@ describe("getThemePreference", () => {
       tierExpiresAt: null,
       themePreset: "muc-tim",
     });
-    expect(pref).toEqual({ themePreset: "muc-tim" });
+    expect(pref).toEqual({ themePreset: "muc-tim", patternIntensity: "soft" });
   });
 
   it("premium student → carries their preset", async () => {
@@ -53,7 +53,7 @@ describe("getThemePreference", () => {
       tierExpiresAt: null,
       themePreset: "bang-xanh",
     });
-    expect(pref).toEqual({ themePreset: "bang-xanh" });
+    expect(pref).toEqual({ themePreset: "bang-xanh", patternIntensity: "soft" });
   });
 
   it("an expired premium tier changes nothing — the skin is not a paid feature", async () => {
@@ -63,7 +63,48 @@ describe("getThemePreference", () => {
       tierExpiresAt: new Date("2020-01-01"),
       themePreset: "bang-xanh",
     });
-    expect(pref).toEqual({ themePreset: "bang-xanh" });
+    expect(pref).toEqual({ themePreset: "bang-xanh", patternIntensity: "soft" });
+  });
+
+  // ── Hoa văn nền (D-354 pha 4) ─────────────────────────────────────────────
+  // Mặc định được giải Ở ĐÂY, không phải ở DB và không phải ở client: cột
+  // `pattern_intensity` là NULL cho 39/39 tài khoản đang tồn tại, nên nếu server
+  // trả `null` xuống thì mỗi consumer lại phải tự đoán mặc định.
+  it("resolves the default intensity for a user who never chose", async () => {
+    const pref = await getThemePreference({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+      themePreset: null,
+      patternIntensity: null,
+    });
+    expect(pref).toEqual({ themePreset: null, patternIntensity: "soft" });
+  });
+
+  it("carries a real choice through untouched", async () => {
+    for (const value of ["flat", "soft", "bold"] as const) {
+      const pref = await getThemePreference({
+        role: "teacher",
+        tier: "free",
+        tierExpiresAt: null,
+        themePreset: null,
+        patternIntensity: value,
+      });
+      expect(pref.patternIntensity).toBe(value);
+    }
+  });
+
+  it("falls back to the default for a value the app no longer knows", async () => {
+    // Một nấc bị gỡ khỏi code nhưng vẫn còn trong DB của người dùng cũ. Không
+    // được để chuỗi lạ đó chui thẳng vào `opacity` của CSS.
+    const pref = await getThemePreference({
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: null,
+      themePreset: null,
+      patternIntensity: "sparkles",
+    });
+    expect(pref.patternIntensity).toBe("soft");
   });
 
   it("every role resolves identically for the same preset (Decision A1)", async () => {
@@ -73,9 +114,9 @@ describe("getThemePreference", () => {
       ),
     );
     expect(results).toEqual([
-      { themePreset: "muc-tim" },
-      { themePreset: "muc-tim" },
-      { themePreset: "muc-tim" },
+      { themePreset: "muc-tim", patternIntensity: "soft" },
+      { themePreset: "muc-tim", patternIntensity: "soft" },
+      { themePreset: "muc-tim", patternIntensity: "soft" },
     ]);
   });
 });

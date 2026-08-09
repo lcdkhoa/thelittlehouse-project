@@ -22,7 +22,9 @@ export const PAGE_PATTERN_KEYS = ["linen", "clouds", "crayon", "ruled", "chalk",
 export type PagePatternKey = (typeof PAGE_PATTERN_KEYS)[number];
 
 /** Độ đậm hoa văn — lựa chọn của NGƯỜI DÙNG, không phải của bộ giao diện. */
-export type PatternIntensity = "flat" | "soft" | "bold";
+export const PATTERN_INTENSITIES = ["flat", "soft", "bold"] as const;
+
+export type PatternIntensity = (typeof PATTERN_INTENSITIES)[number];
 
 /** Ba nấc người dùng chọn → giá trị `opacity` thật (spec §13.2). */
 export const PATTERN_INTENSITY: Record<PatternIntensity, string> = {
@@ -35,7 +37,12 @@ export const PATTERN_INTENSITY: Record<PatternIntensity, string> = {
 export const DEFAULT_PATTERN_INTENSITY: PatternIntensity = "soft";
 
 export function isPatternIntensity(value: unknown): value is PatternIntensity {
-  return value === "flat" || value === "soft" || value === "bold";
+  return typeof value === "string" && (PATTERN_INTENSITIES as readonly string[]).includes(value);
+}
+
+/** Giá trị đã lưu (có thể là `null`, hoặc một nấc đã bị gỡ khỏi code) → nấc hợp lệ. */
+export function resolvePatternIntensity(value: unknown): PatternIntensity {
+  return isPatternIntensity(value) ? value : DEFAULT_PATTERN_INTENSITY;
 }
 
 /** `#RRGGBB` → `rgba(r,g,b,a)`. Ramp luôn là hex 6 ký tự (skins.test.ts ép). */

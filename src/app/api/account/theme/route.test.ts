@@ -86,3 +86,65 @@ describe("PATCH /api/account/theme (Pha 3 - D-356)", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("PATCH /api/account/theme — pattern intensity (D-354 pha 4)", () => {
+  beforeEach(() => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedUpdateUser.mockResolvedValue({} as never);
+  });
+
+  it("accepts a pattern-only PATCH from a free student — no tier gate", async () => {
+    const res = await PATCH(makeReq({ patternIntensity: "flat" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.patternIntensity).toBe("flat");
+  });
+
+  // ⚠ Đây là bẫy D-279/280 ở dạng route: nếu schema đặt `.default("soft")` cho
+  // `patternIntensity`, thì một PATCH chỉ đổi theme sẽ ÂM THẦM ghi đè độ đậm về
+  // mặc định — người dùng đang để "Nền phẳng" đổi skin xong tự dưng thấy hoa văn.
+  it("changing only the theme must NOT touch the pattern intensity", async () => {
+    await PATCH(makeReq({ themePreset: "muc-tim" }));
+
+    const sent = mockedUpdateUser.mock.calls[0][0] as { body: Record<string, unknown> };
+    expect(sent.body).toEqual({ themePreset: "muc-tim" });
+    expect(Object.keys(sent.body)).not.toContain("patternIntensity");
+  });
+
+  it("changing only the intensity must NOT touch the theme preset", async () => {
+    await PATCH(makeReq({ patternIntensity: "bold" }));
+
+    const sent = mockedUpdateUser.mock.calls[0][0] as { body: Record<string, unknown> };
+    expect(sent.body).toEqual({ patternIntensity: "bold" });
+    expect(Object.keys(sent.body)).not.toContain("themePreset");
+  });
+
+  it("can set both in one call", async () => {
+    const res = await PATCH(makeReq({ themePreset: "bang-xanh", patternIntensity: "soft" }));
+
+    expect(res.status).toBe(200);
+    const sent = mockedUpdateUser.mock.calls[0][0] as { body: Record<string, unknown> };
+    expect(sent.body).toEqual({ themePreset: "bang-xanh", patternIntensity: "soft" });
+  });
+
+  it("returns 400 for an intensity outside the three choices", async () => {
+    const res = await PATCH(makeReq({ patternIntensity: "extreme" }));
+
+    expect(res.status).toBe(400);
+    expect(mockedUpdateUser).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for a raw opacity number instead of a named choice", async () => {
+    const res = await PATCH(makeReq({ patternIntensity: 0.55 }));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for an empty body rather than writing nothing and reporting success", async () => {
+    const res = await PATCH(makeReq({}));
+
+    expect(res.status).toBe(400);
+    expect(mockedUpdateUser).not.toHaveBeenCalled();
+  });
+});

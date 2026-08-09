@@ -179,6 +179,10 @@ export const auth = betterAuth({
       // User-selectable theme skin (D-181). input:true — the SET is gated only
       // for UX; the authoritative gate is render-time on the owner's tier.
       themePreset: { type: "string", required: false, defaultValue: null, input: true },
+      // Độ đậm hoa văn nền (D-360). `input: true` là thứ khiến `updateUser`
+      // không ném FIELD_NOT_ALLOWED — cùng khuôn với themePreset ở trên; giá trị
+      // được zod chặn ở route nên chuỗi lạ không tới được đây.
+      patternIntensity: { type: "string", required: false, defaultValue: null, input: true },
     },
   },
 
