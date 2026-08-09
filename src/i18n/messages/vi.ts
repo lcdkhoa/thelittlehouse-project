@@ -512,6 +512,7 @@ export const vi = {
     helpCenter: "Trung tâm hướng dẫn",
     quickStart: "Bắt đầu nhanh",
     contactSupport: "Nhắn cho đội hỗ trợ",
+    openMenu: "Mở menu",
   },
   themes: {
     label: "Giao diện",

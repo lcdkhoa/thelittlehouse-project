@@ -97,6 +97,14 @@ describe("Header navigation", () => {
     );
   });
 
+  it("có cả lối vào desktop và lối vào mobile, tên khả truy cập khác nhau", () => {
+    // Ở jsdom breakpoint CSS không chạy nên CẢ HAI cùng có trong DOM. Tên khác
+    // nhau ("Khám phá" vs "Mở menu") là thứ làm mọi truy vấn ở trên không mơ hồ.
+    renderWithProviders(<Header navCategories={NAV} />, { locale: "vi" });
+    expect(screen.getByRole("button", { name: "Khám phá" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mở menu" })).toBeInTheDocument();
+  });
+
   it("navCategories rỗng vẫn mở được menu và hiện trạng thái trống", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Header navCategories={[]} />, { locale: "vi" });

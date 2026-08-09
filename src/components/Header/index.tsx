@@ -8,6 +8,7 @@ import { useBrand } from "@/brands/BrandContext";
 import { HOME } from "@/configs/constants";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import HeaderExploreMenu from "./components/HeaderExploreMenu";
+import HeaderMobileNav from "./components/HeaderMobileNav";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import HeaderPricingLink from "./components/HeaderPricingLink";
 import UtilityControls from "./components/UtilityControls";
@@ -97,6 +98,8 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
           pointerEvents: "auto",
         }}
       >
+        {/* Hamburger đứng TRƯỚC logo (thói quen mobile); chỉ hiện dưới `md`. */}
+        <HeaderMobileNav groups={navCategories} />
         <Tooltip title={t("common.home")} placement="bottom">
           <Link
             href={HOME}

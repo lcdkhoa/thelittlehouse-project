@@ -510,6 +510,7 @@ export const en: Messages = {
     helpCenter: "Help center",
     quickStart: "Quick start",
     contactSupport: "Message our support team",
+    openMenu: "Open menu",
   },
   themes: {
     label: "Appearance",
