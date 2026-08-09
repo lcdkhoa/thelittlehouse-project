@@ -13,10 +13,17 @@ export const dynamic = "force-dynamic";
 export async function PATCH(req: NextRequest) {
   try {
     await requireAuth(req);
-    const { themePreset } = updateThemeSchema.parse(await req.json());
+    const patch = updateThemeSchema.parse(await req.json());
 
-    await auth.api.updateUser({ body: { themePreset }, headers: req.headers });
-    return jsonOk({ themePreset });
+    // Chỉ gửi đi những khoá THỰC SỰ có trong payload. Trải cả object vào body
+    // sẽ đẩy `undefined` cho khoá vắng mặt, và Better Auth ghi nó thành NULL ⇒
+    // đổi hoa văn sẽ xoá mất skin đang chọn (và ngược lại).
+    const body: { themePreset?: string | null; patternIntensity?: string } = {};
+    if (patch.themePreset !== undefined) body.themePreset = patch.themePreset;
+    if (patch.patternIntensity !== undefined) body.patternIntensity = patch.patternIntensity;
+
+    await auth.api.updateUser({ body, headers: req.headers });
+    return jsonOk(body);
   } catch (error) {
     return handleApiError(error, "PATCH /api/account/theme");
   }

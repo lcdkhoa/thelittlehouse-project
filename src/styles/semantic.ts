@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { BrandConfig } from "@/brands/types";
+import { buildPagePattern } from "./page-pattern";
 
 export type { SemanticScheme } from "@/brands/types";
 
@@ -25,6 +26,7 @@ export function semanticCssVars(
   const s = brand.semantic;
   const { ramps } = brand;
   const { neutral } = ramps;
+  const pattern = buildPagePattern(s.background.pattern, ramps);
   return {
     "--lh-surface-page": s.background.default,
     "--lh-surface-card": s.background.paper,
@@ -66,5 +68,11 @@ export function semanticCssVars(
     "--lh-auth-gradient": `linear-gradient(155deg, ${ramps.primary[700]} 0%, ${ramps.primary[600]} 45%, ${ramps.primary[500]} 100%)`,
     // Solid card surface.
     "--lh-card-glass": neutral[0],
+    // Hoa văn nền trang (D-354 pha 4) — một TẦNG RIÊNG, không phải màu nền.
+    // `--lh-surface-page` ở trên vẫn là màu phẳng; hai biến này chỉ được đọc bởi
+    // `body::before` (theme.ts). Độ đậm (`--lh-page-pattern-opacity`) KHÔNG ở
+    // đây: nó là lựa chọn của người dùng, in ra `<html>` từ root layout.
+    "--lh-page-pattern": pattern.image,
+    "--lh-page-pattern-size": pattern.size,
   };
 }

@@ -146,6 +146,7 @@ export const mucTim: ThemeSkin = {
       body: neutral[100], // #F2ECE2
       header: "rgba(250,247,241,0.80)",
       footer: neutral[100],
+      pattern: "ruled", // "Vở kẻ ngang" — dòng kẻ 28px + vạch lề
     },
     text: {
       primary: neutral[900], // #241F2B

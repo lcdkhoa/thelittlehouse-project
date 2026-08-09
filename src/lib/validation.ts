@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import { THEME_IDS } from "@/themes/registry";
 import { ASSIGNMENT_INPUT_KINDS, MAX_ASSIGNMENT_QUESTIONS } from "@/lib/assignment-questions";
 import { CHART_KINDS } from "@/lib/chart-question";
@@ -46,9 +47,18 @@ function withoutDefaults<S extends z.ZodRawShape>(shape: S): StripDefaults<S> {
 
 // Theme skin preference (D-181). `null` clears it (revert to host default) and
 // is never gated; a non-null value must be a known theme id.
-export const updateThemeSchema = z.object({
-  themePreset: z.union([z.enum(THEME_IDS as [string, ...string[]]), z.null()]),
-});
+// Cả hai trường đều OPTIONAL (PATCH bán phần) nhưng KHÔNG trường nào có
+// `.default()`: một default ở đây sẽ khiến PATCH chỉ đổi theme âm thầm ghi đè độ
+// đậm hoa văn về mặc định (đúng bẫy D-279/280 — `.partial()` vẫn giữ `.default()`).
+// `.refine` chặn body rỗng, nếu không route sẽ báo 200 mà không ghi gì.
+export const updateThemeSchema = z
+  .object({
+    themePreset: z.union([z.enum(THEME_IDS as [string, ...string[]]), z.null()]).optional(),
+    patternIntensity: z.enum(PATTERN_INTENSITIES as unknown as [string, ...string[]]).optional(),
+  })
+  .refine((v) => v.themePreset !== undefined || v.patternIntensity !== undefined, {
+    message: "errors.validation",
+  });
 
 // ─── Account ────────────────────────────────────────────────────────────────
 // Self-service role election at signup. "admin" is intentionally excluded — it

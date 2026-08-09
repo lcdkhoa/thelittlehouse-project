@@ -10,6 +10,7 @@ import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getEntitlementSnapshot } from "@/lib/entitlements";
 import { getNavCategories } from "@/lib/nav-categories";
+import { PATTERN_INTENSITY } from "@/styles/page-pattern";
 import { getThemePreference } from "@/themes/server";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
@@ -94,7 +95,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   ]);
 
   return (
-    <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
+    // `--lh-page-pattern-opacity` in ra ngay ở lượt render đầu (D-360): hoa văn
+    // là thứ nhìn thấy được ngay khi trang xuất hiện, nên nếu chờ effect phía
+    // client ghi biến thì người chọn "Nền phẳng" vẫn thấy hoa văn nhấp nháy một
+    // nhịp. `PagePatternVars` (trong Providers) chỉ lo phần đổi TẠI CHỖ sau đó.
+    <html
+      lang={locale}
+      className={ALL_FONT_CLASSES}
+      data-brand={brand.id}
+      style={
+        {
+          "--lh-page-pattern-opacity": PATTERN_INTENSITY[themePreference.patternIntensity],
+        } as React.CSSProperties
+      }
+    >
       <body>
         <NextTopLoader showSpinner={false} color={brand.semantic.primary.main} />
         <Providers

@@ -26,6 +26,10 @@ export interface AuthUser {
   tierExpiresAt: Date | null;
   /** Chosen theme skin id (D-181); null = follow the host brand. */
   themePreset: string | null;
+  /** Độ đậm hoa văn nền đã lưu (D-360); null = chưa chọn, giải mặc định ở
+   *  `getThemePreference`. Giữ nguyên dạng thô ở đây để tầng auth không phải
+   *  biết luật hiển thị. */
+  patternIntensity: string | null;
   /** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth) — D-326. */
   roleChosenAt: Date | null;
 }
@@ -108,6 +112,8 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       tier: (session.user as { tier?: string }).tier ?? "free",
       tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
       themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+      patternIntensity:
+        (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
       roleChosenAt: readRoleChosenAt(session.user),
     },
   };
@@ -265,6 +271,8 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     tier: (session.user as { tier?: string }).tier ?? "free",
     tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
     themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+    patternIntensity:
+      (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
   };
 });

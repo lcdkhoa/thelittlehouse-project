@@ -524,6 +524,12 @@ export const vi = {
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
     },
+    pattern: {
+      label: "Hoa văn nền",
+      flat: "Nền phẳng",
+      soft: "Nhạt",
+      bold: "Rõ",
+    },
   },
   myLearning: {
     title: "Góc học tập",

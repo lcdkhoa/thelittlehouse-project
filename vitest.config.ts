@@ -136,6 +136,13 @@ export default defineConfig({
             // App-colocated client components (e.g. /teach, /courses) are jsdom
             // too. `.tsx` only so the node-env `.ts` API-route tests stay in `unit`.
             "src/app/**/*.test.tsx",
+            // `src/themes/` holds client components too (ThemePreferenceContext,
+            // SkinThemeProvider, PagePatternVars), not just the node-env registry.
+            // Same trap as the `src/app/**/*.test.ts` line above: without this,
+            // a `.tsx` test here matches NEITHER project and never runs — it
+            // reports no failures because it reports nothing at all. `.tsx` only,
+            // so the node-env `.ts` tests stay in `unit`.
+            "src/themes/**/*.test.tsx",
           ],
         },
       },

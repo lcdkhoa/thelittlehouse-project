@@ -59,6 +59,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -77,6 +79,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -97,6 +101,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -114,6 +120,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -128,6 +136,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
       setThemePreset,
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
 
@@ -153,6 +163,8 @@ describe("HeaderAuth appearance switcher", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset,
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
 
@@ -182,6 +194,8 @@ describe("HeaderAuth — auth-state gating", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     const { container } = renderHeaderAuth();
@@ -198,6 +212,8 @@ describe("HeaderAuth — auth-state gating", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -217,6 +233,8 @@ describe("HeaderAuth — auth-state gating", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -229,6 +247,8 @@ describe("HeaderAuth — role-based menu", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
   });
 
@@ -323,6 +343,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -336,6 +358,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -348,6 +372,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -363,6 +389,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -379,6 +407,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     renderHeaderAuth();
@@ -391,6 +421,8 @@ describe("HeaderAuth — tier badge / avatar ring", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
 
     // A plain (non cssVariables) theme has no `.vars`, exercising the
@@ -408,6 +440,8 @@ describe("HeaderAuth — theme-switch failure rollback", () => {
     mockedThemePref.mockReturnValue({
       themePreset: "nha-nho",
       setThemePreset,
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
     mockedSnackbar.mockReturnValue({
       error: errorToast,
@@ -433,6 +467,8 @@ describe("HeaderAuth — theme-switch failure rollback", () => {
     mockedThemePref.mockReturnValue({
       themePreset: null,
       setThemePreset,
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
     } as never);
     mockedSnackbar.mockReturnValue({
       error: errorToast,
@@ -449,5 +485,104 @@ describe("HeaderAuth — theme-switch failure rollback", () => {
     expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
     await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith(null));
     expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+  });
+});
+
+// ── Hoa văn nền (D-360) ──────────────────────────────────────────────────────
+// Hai trục trong cùng một menu: bộ giao diện quyết định HÌNH hoa văn, ba nấc này
+// quyết định ĐỘ ĐẬM. Chúng phải độc lập — đổi cái này không được đụng cái kia.
+describe("HeaderAuth background-pattern control", () => {
+  const prefWith = (patternIntensity: string, setPatternIntensity = vi.fn()) => {
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity,
+      setPatternIntensity,
+    } as never);
+    return setPatternIntensity;
+  };
+
+  it.each([
+    ["student", "free"],
+    ["teacher", "free"],
+    ["teacher", "premium"],
+    ["admin", "ultra"],
+  ])("offers all three intensities to a %s on the %s tier (no gate — D-356 A1)", (role, tier) => {
+    mockedAuth.mockReturnValue({ ...teacher, user: { ...teacher.user, role, tier } } as never);
+    mockedEntitlements.mockReturnValue({ planKey: tier } as never);
+    prefWith("soft");
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.getByText("themes.pattern.label")).toBeInTheDocument();
+    expect(screen.getByText("themes.pattern.flat")).toBeInTheDocument();
+    expect(screen.getByText("themes.pattern.soft")).toBeInTheDocument();
+    expect(screen.getByText("themes.pattern.bold")).toBeInTheDocument();
+  });
+
+  it("PATCHes ONLY the intensity — the chosen skin must not be resent or cleared", async () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    const setPatternIntensity = prefWith("soft");
+    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("themes.pattern.bold"));
+
+    expect(setPatternIntensity).toHaveBeenCalledWith("bold");
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ patternIntensity: "bold" });
+  });
+
+  it("rolls back to the previous intensity and warns when the save fails", async () => {
+    const errorToast = vi.fn();
+    mockedAuth.mockReturnValue(teacher as never);
+    const setPatternIntensity = prefWith("bold");
+    mockedSnackbar.mockReturnValue({
+      error: errorToast,
+      success: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+    } as never);
+    vi.spyOn(global, "fetch").mockResolvedValue({ ok: false } as Response);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("themes.pattern.flat"));
+
+    expect(setPatternIntensity).toHaveBeenCalledWith("flat");
+    await waitFor(() => expect(setPatternIntensity).toHaveBeenCalledWith("bold"));
+    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+  });
+
+  it("ticks the intensity the user is actually on", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    prefWith("flat");
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    const rows = Array.from(document.querySelectorAll(".MuiMenu-list > li"));
+    const flatRow = rows.find((el) => el.textContent?.includes("themes.pattern.flat"))!;
+    const boldRow = rows.find((el) => el.textContent?.includes("themes.pattern.bold"))!;
+    expect(flatRow.className).toContain("Mui-selected");
+    expect(boldRow.className).not.toContain("Mui-selected");
+  });
+
+  it("keeps the sign-out divider below the new block (D-357 finding 6)", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    prefWith("soft");
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    const rows = Array.from(document.querySelector(".MuiMenu-list")?.children ?? []);
+    const signOutIdx = rows.findIndex((el) => el.textContent?.includes("common.signOut"));
+    const boldIdx = rows.findIndex((el) => el.textContent?.includes("themes.pattern.bold"));
+    expect(boldIdx).toBeGreaterThan(-1);
+    expect(boldIdx).toBeLessThan(signOutIdx);
+    expect(rows[signOutIdx - 1].tagName.toLowerCase()).toBe("hr");
   });
 });

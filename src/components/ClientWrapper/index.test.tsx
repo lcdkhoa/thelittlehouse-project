@@ -64,4 +64,17 @@ describe("ClientWrapper", () => {
     // Called on the app-shell scroll container, not a nested child.
     expect(scrollToMock.mock.instances).toContain(scrollBox);
   });
+
+  // ── Cầu chì cho hoa văn nền (D-354 pha 4, spec §7.5) ──────────────────────
+  // Hoa văn được vẽ ở `body::before` với `position: fixed; z-index: -1`, tức là
+  // NẰM SAU cái khung này. ClientWrapper hiện trong suốt nên nó lọt qua. Ngày
+  // nào có người cho nó `bgcolor`/`background`, hoa văn biến mất TRÊN MỌI
+  // TRANG và không có lỗi nào nổ ra — không test nào khác bắt được.
+  it("stays transparent so the fixed page-pattern layer behind it shows through", () => {
+    renderT();
+    const shell = screen.getByTestId("child").parentElement!;
+    const style = getComputedStyle(shell);
+    expect(["", "rgba(0, 0, 0, 0)", "transparent"]).toContain(style.backgroundColor);
+    expect(["", "none"]).toContain(style.backgroundImage);
+  });
 });
