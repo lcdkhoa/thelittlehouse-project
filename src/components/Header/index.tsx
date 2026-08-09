@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { useBrand } from "@/brands/BrandContext";
 import { HOME } from "@/configs/constants";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
-import HeaderClockWidget from "./components/HeaderClockWidget";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
@@ -23,8 +22,8 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * top padding equal to HEADER_HEIGHT so content starts below the bar; content
  * scrolls underneath it.
  *
- * Layout: logo + weather/clock on the left; language · theme · notifications ·
- * account on the right via UtilityControls.
+ * Layout: logo + điều hướng (Khám phá · Bảng giá) bên trái; ô tìm kiếm ở giữa;
+ * trợ giúp · ngôn ngữ · thông báo · tài khoản bên phải qua UtilityControls.
  *
  * Hidden on the landing ("/"), inside the course player ("/courses/<slug>") and
  * on the auth routes, which all carry their own chrome. Because the auth routes
@@ -83,7 +82,7 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
         boxShadow: isScrolled ? "0 4px 20px rgba(var(--lh-shadow-rgb),0.08)" : "none",
       }}
     >
-      {/* ── Left — logo + weather/clock ── */}
+      {/* ── Left — logo + điều hướng ── */}
       <Box
         sx={{
           display: "flex",
@@ -132,9 +131,6 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
             </Box>
           </Link>
         </Tooltip>
-        <Box sx={{ display: "flex", alignItems: "center" }}>
-          <HeaderClockWidget />
-        </Box>
         <HeaderMyLearningLink />
       </Box>
 
