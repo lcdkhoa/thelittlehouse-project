@@ -109,14 +109,8 @@ export default function Landing({
             </Box>
 
             {/* Shared utility cluster — landing only needs the language switch (it is
-              signed-out and weather drives the mascot clip, not an on-screen chip). */}
-            <UtilityControls
-              weather={false}
-              notifications={false}
-              account={false}
-              frosted
-              sx={{ gap: 1.25 }}
-            />
+              signed-out, and weather drives the mascot clip, not an on-screen chip). */}
+            <UtilityControls notifications={false} account={false} frosted sx={{ gap: 1.25 }} />
           </Box>
 
           {/* ── Hero — copy left, character in a tinted side panel ── */}

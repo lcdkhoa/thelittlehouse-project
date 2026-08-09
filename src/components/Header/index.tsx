@@ -157,7 +157,7 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
       </Box>
 
       {/* ── Right — trợ giúp · ngôn ngữ · thông báo · tài khoản ── */}
-      <UtilityControls weather={false} help account sx={{ pointerEvents: "auto" }} />
+      <UtilityControls help account sx={{ pointerEvents: "auto" }} />
     </Box>
   );
 };

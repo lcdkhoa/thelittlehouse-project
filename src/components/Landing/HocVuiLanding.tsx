@@ -94,7 +94,7 @@ export default function HocVuiLanding() {
           >
             {t("landing.hocVui.badges")}
           </Typography>
-          <UtilityControls weather={false} notifications={false} account={false} />
+          <UtilityControls notifications={false} account={false} />
         </Stack>
       </Box>
 

@@ -71,15 +71,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // language and the initial render are correct without a flash. The brand is
   // resolved from the Host header the same way (D-154) — one request, one brand,
   // known before render, so there is never a brand flash either.
-  const brand = await getRequestBrand();
-  const locale = await getLocale();
-  const user = await getCurrentUser();
-  const entitlements = await getEntitlementSnapshot(user);
-  const themePreference = await getThemePreference(user);
-  // Mega-menu "Khám phá" đọc Category ở server rồi truyền xuống (D-355): client
-  // KHÔNG gọi API mỗi lần mở menu. `getCurrentUser` được React `cache()` bọc
-  // (auth.ts:257) nên không phát sinh vòng session thứ hai.
-  const navCategories = await getNavCategories(user);
+  // `brand`/`locale` đọc header + cookie, `user` đọc session — ba thứ này rẻ và
+  // `user` là đầu vào của tầng sau nên phải xong trước.
+  const [brand, locale, user] = await Promise.all([
+    getRequestBrand(),
+    getLocale(),
+    getCurrentUser(),
+  ]);
+
+  // SONG SONG, không tuần tự (D-355): cả ba chỉ phụ thuộc `user` và mỗi cái là
+  // một vòng DB riêng. Xâu chuỗi bằng `await` liên tiếp thì tổng = tổng ba độ
+  // trễ; `Promise.all` thì tổng = cái chậm nhất. Đây là lý do mega-menu
+  // "Khám phá" (`getNavCategories`) gần như KHÔNG cộng gì vào TTFB dù root
+  // layout chạy ở MỌI route, kể cả nơi header bị ẩn (/login, /courses/x/learn).
+  // Đọc ở server rồi truyền xuống props ⇒ client không gọi API mỗi lần mở menu.
+  // `getCurrentUser` được React `cache()` bọc (auth.ts:257) nên không phát sinh
+  // vòng session thứ hai.
+  const [entitlements, themePreference, navCategories] = await Promise.all([
+    getEntitlementSnapshot(user),
+    getThemePreference(user),
+    getNavCategories(user),
+  ]);
 
   return (
     <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>

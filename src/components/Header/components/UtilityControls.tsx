@@ -1,11 +1,19 @@
 /**
  * UtilityControls — the single source of truth for the site's utility cluster
- * (weather/clock · help · language · notifications · account).
+ * (help · language · notifications · account).
  *
  * The global header, the signed-out landing, and the course player all compose
  * THIS component (toggling the items they need) instead of re-implementing the
- * controls. Each item is opt-out via a boolean prop (all default on); rendering
- * order is fixed so the cluster looks identical wherever it appears.
+ * controls. Each item is opt-out via a boolean prop; rendering order is fixed
+ * so the cluster looks identical wherever it appears.
+ *
+ * `help` is the one item that defaults OFF (D-355) — only the global header
+ * opts in; the landings and GuestGate keep their existing shape.
+ *
+ * The old `weather` prop (clock chip) was REMOVED in D-355: once the clock left
+ * the global header, all four call sites passed `weather={false}`, so the branch
+ * was unreachable. `HeaderClockWidget` itself lives on — `PlayerShell` renders
+ * it directly, which is now its only real consumer.
  */
 "use client";
 
@@ -13,12 +21,9 @@ import { Box, type SxProps, type Theme } from "@mui/material";
 import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
-import HeaderClockWidget from "./HeaderClockWidget";
 import HeaderHelpMenu from "./HeaderHelpMenu";
 
 interface UtilityControlsProps {
-  /** Show the weather + clock chip. */
-  weather?: boolean;
   /** Show the VI/EN language switch. */
   language?: boolean;
   /** Show the notification bell (auto-hides when signed out). */
@@ -36,7 +41,6 @@ interface UtilityControlsProps {
 }
 
 export default function UtilityControls({
-  weather = true,
   language = true,
   notifications = true,
   account = true,
@@ -63,7 +67,6 @@ export default function UtilityControls({
         ...sx,
       }}
     >
-      {weather ? <HeaderClockWidget /> : null}
       {help ? <HeaderHelpMenu /> : null}
       {language ? <HeaderLanguageToggle /> : null}
       {notifications ? <HeaderNotificationBell /> : null}

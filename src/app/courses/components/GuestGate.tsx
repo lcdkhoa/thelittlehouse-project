@@ -113,13 +113,7 @@ export default function GuestGate({
             </Typography>
           </Box>
 
-          <UtilityControls
-            weather={false}
-            notifications={false}
-            account={false}
-            frosted
-            sx={{ gap: 1.25 }}
-          />
+          <UtilityControls notifications={false} account={false} frosted sx={{ gap: 1.25 }} />
         </Box>
 
         {/* Foreground: decision card beside the full-figure mascot (stacked on
