@@ -627,6 +627,15 @@ export default function PricingTable({
                     // with zero overflow. 150 still overflowed every phone size.
                     minWidth: { xs: 120, sm: 235 },
                     py: 1.5,
+                    // Quiet separator (1px divider), a deliberate divergence from
+                    // mockup line 468's `2px solid primary` — owner toned this
+                    // down in 1e4f5d5f and that stands. It cannot be absent
+                    // though: the row floats over scrolling content, and MUI's
+                    // default measures rgb(252,251,250) on a white cell.
+                    borderBottom: "1px solid",
+                    borderBottomColor: "divider",
+                    borderRight: "1px solid",
+                    borderRightColor: "divider",
                   }}
                 >
                   {t("pricing.features")}
@@ -646,6 +655,7 @@ export default function PricingTable({
                         fontWeight: 700,
                         color: isHighlighted ? "primary.main" : "text.primary",
                         py: 1.5,
+                        borderBottom: `1px solid ${theme.palette.divider}`,
                         ...(isHighlighted
                           ? {
                               borderLeft: `2px solid ${theme.palette.primary.main}`,
@@ -698,18 +708,28 @@ export default function PricingTable({
                         </TableRow>
                       )}
                       {group.features.map((f) => (
-                        <TableRow key={f.id} hover>
+                        <TableRow
+                          key={f.id}
+                          hover
+                          // The frozen cell paints its own opaque background, and
+                          // cell backgrounds always paint above row backgrounds —
+                          // so MUI's row hover alone stops dead at the first
+                          // column (mockup line 477).
+                          sx={{ "&:hover td": { bgcolor: "primary.50" } }}
+                        >
                           <TableCell
                             sx={{
                               fontWeight: 500,
                               color: "text.primary",
                               borderBottom: `1px solid`,
                               borderColor: "divider",
+                              borderRight: "1px solid",
+                              borderRightColor: "divider",
                               position: "sticky",
                               left: 0,
                               zIndex: 11,
                               bgcolor: "background.paper",
-                              minWidth: 235,
+                              minWidth: { xs: 120, sm: 235 },
                             }}
                           >
                             {f.name}

@@ -491,6 +491,51 @@ describe("PricingTable — search, filter, and category grouping", () => {
   });
 });
 
+describe("PricingTable — pinned-header chrome", () => {
+  it("separates the pinned header from the body with the same visible line the rows use", () => {
+    // Once the row floats over scrolling content it cannot be edgeless. MUI's
+    // default TableCell border is a lightened divider — measured rgb(252,251,250)
+    // on a white cell, i.e. invisible. The header must carry the real divider,
+    // the same line the body rows already draw.
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const corner = screen.getByText("Features").closest("th")!;
+    const planHeader = screen.getByRole("columnheader", { name: "Premium" });
+    const bodyCell = screen.getByText("Autosave").closest("td")!;
+
+    // Assert the declaration, not the resolved colour: jsdom does not apply
+    // MUI's own TableCell default, so comparing colours passes vacuously and
+    // could never go red — the very failure mode this suite already shipped once.
+    expect(getComputedStyle(bodyCell).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(corner).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(corner).borderBottomWidth).toBe("1px");
+    expect(getComputedStyle(planHeader).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(planHeader).borderBottomWidth).toBe("1px");
+  });
+
+  it("gives the frozen feature column a right edge", () => {
+    // Without it, content slides under the frozen column with no seam the
+    // moment the table is wide enough to scroll (mockup line 474).
+    renderWithProviders(<PricingTable {...baseProps} />);
+    const featureCell = screen.getByText("Autosave").closest("td")!;
+    expect(getComputedStyle(featureCell).borderRightStyle).toBe("solid");
+  });
+
+  it("carries the row hover across the frozen feature column", () => {
+    // The frozen cell paints its own opaque background, and cell backgrounds
+    // always paint above row backgrounds — so without an explicit rule the
+    // hover tint stops dead at the first column (mockup line 477).
+    const { container } = renderWithProviders(<PricingTable {...baseProps} />);
+    const rules = [...container.ownerDocument.styleSheets].flatMap((s) => {
+      try {
+        return [...s.cssRules].map((r) => r.cssText);
+      } catch {
+        return [];
+      }
+    });
+    expect(rules.some((r) => /:hover\s+td\b/.test(r))).toBe(true);
+  });
+});
+
 describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
   it("offers a two-plan compare picker with exactly two plans selected by default", () => {
     renderWithProviders(<PricingTable {...baseProps} />);
