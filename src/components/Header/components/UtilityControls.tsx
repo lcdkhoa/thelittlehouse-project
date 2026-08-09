@@ -1,6 +1,6 @@
 /**
  * UtilityControls — the single source of truth for the site's utility cluster
- * (weather/clock · language · theme · notifications · account).
+ * (weather/clock · help · language · notifications · account).
  *
  * The global header, the signed-out landing, and the course player all compose
  * THIS component (toggling the items they need) instead of re-implementing the
@@ -14,6 +14,7 @@ import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
 import HeaderClockWidget from "./HeaderClockWidget";
+import HeaderHelpMenu from "./HeaderHelpMenu";
 
 interface UtilityControlsProps {
   /** Show the weather + clock chip. */
@@ -24,6 +25,9 @@ interface UtilityControlsProps {
   notifications?: boolean;
   /** Show the auth control (sign-in button / account menu). */
   account?: boolean;
+  /** Show the "?" help popover (D-355). Default OFF: the landings and GuestGate
+   *  keep their current shape; only the global header opts in. */
+  help?: boolean;
   /** Wrap the cluster in a translucent blurred pill — keeps the controls legible
    *  when they float over a busy backdrop (e.g. the landing's weather scene). */
   frosted?: boolean;
@@ -36,6 +40,7 @@ export default function UtilityControls({
   language = true,
   notifications = true,
   account = true,
+  help = false,
   frosted = false,
   sx,
 }: UtilityControlsProps) {
@@ -59,6 +64,7 @@ export default function UtilityControls({
       }}
     >
       {weather ? <HeaderClockWidget /> : null}
+      {help ? <HeaderHelpMenu /> : null}
       {language ? <HeaderLanguageToggle /> : null}
       {notifications ? <HeaderNotificationBell /> : null}
       {account ? <HeaderAuth /> : null}

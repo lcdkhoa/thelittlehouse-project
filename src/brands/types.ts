@@ -112,6 +112,11 @@ export interface BrandConfig {
    *  Admin + billing emails always use the default brand — billing is the owner's. */
   email: { name: string };
 
+  /** Kênh nhắn tin hỗ trợ hiện trong popover "?" của header. CHƯA brand nào khai
+   *  (owner chốt 2026-08-09: dùng Messenger, URL để sau) ⇒ mục đó không render.
+   *  Bật = thêm một dòng ở brand tương ứng, không sửa component. */
+  support?: { messengerUrl: string };
+
   flags: {
     /** false → hide/redirect all billing surfaces (/pricing, /upgrade,
      *  /account/payment, client upsells). Brand hygiene, NOT a security

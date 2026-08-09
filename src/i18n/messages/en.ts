@@ -506,6 +506,10 @@ export const en: Messages = {
     exploreEmptyCta: "Browse all courses",
     byLevel: "By level",
     pricing: "Pricing",
+    helpTitle: "Need a hand?",
+    helpCenter: "Help center",
+    quickStart: "Quick start",
+    contactSupport: "Message our support team",
   },
   themes: {
     label: "Appearance",

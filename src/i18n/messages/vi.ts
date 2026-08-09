@@ -508,6 +508,10 @@ export const vi = {
     exploreEmptyCta: "Xem tất cả khóa học",
     byLevel: "Theo cấp học",
     pricing: "Bảng giá",
+    helpTitle: "Cần giúp gì?",
+    helpCenter: "Trung tâm hướng dẫn",
+    quickStart: "Bắt đầu nhanh",
+    contactSupport: "Nhắn cho đội hỗ trợ",
   },
   themes: {
     label: "Giao diện",

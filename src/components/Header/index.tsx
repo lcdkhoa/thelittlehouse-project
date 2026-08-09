@@ -153,8 +153,8 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
         </Suspense>
       </Box>
 
-      {/* ── Right — language · theme · notifications · account ── */}
-      <UtilityControls weather={false} account sx={{ pointerEvents: "auto" }} />
+      {/* ── Right — trợ giúp · ngôn ngữ · thông báo · tài khoản ── */}
+      <UtilityControls weather={false} help account sx={{ pointerEvents: "auto" }} />
     </Box>
   );
 };
