@@ -3,11 +3,20 @@
 > Ngày: 2026-08-09 · Trạng thái: **đã chốt thiết kế, CHƯA implement**
 > Owner chốt trong phiên 2026-08-09, sau khảo sát người dùng và đối chiếu Coursera / claude.com/pricing.
 >
-> **Nguồn sự thật về HÌNH:** artifact bản duyệt tương tác
-> `https://claude.ai/code/artifact/e4983ea2-b697-4dfc-a73b-ce4466e6f026`
-> (bấm được, cuộn được, đổi skin được). Owner ra lệnh: **bám sát artifact khi thiết kế UI**.
+> **Nguồn sự thật về HÌNH — ĐÃ VÀO REPO (2026-08-09):**
+> [`2026-08-09-landing-header-pricing-theme-mockup.html`](./2026-08-09-landing-header-pricing-theme-mockup.html)
+> — bản duyệt tương tác, **mở bằng cách nhấp đúp vào file**, không cần mạng, không cần đăng nhập.
+> Bấm được, cuộn được, đổi skin được. Owner ra lệnh: **bám sát mockup này khi thiết kế UI**.
+>
+> Bản trong repo đã **gỡ frame-runtime của claude.ai** (~90KB JS + thẻ `<base>` làm hỏng link
+> tương đối) khỏi bản tải về; **nội dung thiết kế giữ nguyên từng byte**. Link artifact gốc
+> `https://claude.ai/code/artifact/e4983ea2-b697-4dfc-a73b-ce4466e6f026` chỉ còn là bản sao lưu
+> **private** — đừng phụ thuộc vào nó, phiên khác không mở được.
+>
 > Tài liệu này là nguồn sự thật về **quyết định và ràng buộc kỹ thuật**. Khi hai bên lệch nhau:
-> artifact thắng về bố cục/tỉ lệ/màu, spec này thắng về hành vi/gate/ranh giới dữ liệu.
+> mockup thắng về bố cục/tỉ lệ/màu, spec này thắng về hành vi/gate/ranh giới dữ liệu.
+> **§13 bên dưới trích sẵn mọi hằng số màu và hoa văn** thành chữ, để grep được mà không phải
+> mở HTML.
 
 ---
 
@@ -386,3 +395,96 @@ Component mới có logic ⇒ **bắt buộc** `.test.tsx`. Bug fix ⇒ test đ�
 4. **Kênh "Nhắn cho đội hỗ trợ"** chưa chốt đích (email? form? chat?).
 5. **Mega-menu đọc DB mỗi request** — cần đo chi phí, cân nhắc cache.
 6. **Header chật ở 1024px.** Ngưỡng gộp vào drawer cần thử trên máy thật.
+
+---
+
+## 13. Hằng số thiết kế — trích từ mockup
+
+Trích nguyên văn từ khối `SKINS` và `PATTERNS` trong
+[mockup](./2026-08-09-landing-header-pricing-theme-mockup.html). Để ở đây để **grep được** mà
+không phải mở HTML. Nếu hai bên lệch: **mockup thắng**.
+
+### 13.1 Ba skin mới — giá trị mockup định nghĩa
+
+> ⚠️ **Đây CHƯA phải ramp đầy đủ.** Mockup chỉ định nghĩa 5 nấc primary (50/100/400/600/700),
+> 2 nấc accent (300/600) và 1 nấc premium (500) — vừa đủ để dựng bản mẫu. `Ramp` trong
+> `src/brands/types.ts:15` đòi **đủ 50→900**. Pha 3 phải **tự tác giả các nấc còn thiếu**
+> (primary 200/300/500/800/900; accent 50/100/200/400/500/700/800/900; và **toàn bộ** ramp
+> `premium`/`success`/`error`/`info`/`neutral`), nội suy theo đúng kỷ luật của `nha-nho.ts`.
+
+| Vai trò                   | Hộp Màu (`hop-mau`) | Mực Tím (`muc-tim`) | Bảng Xanh (`bang-xanh`) |
+| ------------------------- | ------------------- | ------------------- | ----------------------- |
+| `primary[50]`             | `#E8F7F4`           | `#F2EDFA`           | `#E9F1F3`               |
+| `primary[100]`            | `#CDEDE7`           | `#E3D8F4`           | `#CFE0E4`               |
+| `primary[400]` (`light`)  | `#2FA898`           | `#8A65C7`           | `#3E7E8E`               |
+| **`primary[600]`** (main) | **`#0C7A6F`**       | **`#5C3A9E`**       | **`#1B4D5C`**           |
+| `primary[700]` (`dark`)   | `#0A6058`           | `#472C7C`           | `#143B47`               |
+| `accent[300]` (`light`)   | `#F0906E`           | `#E58BAF`           | `#E39270`               |
+| **`accent[600]`** (main)  | **`#C6421F`**       | **`#C2306B`**       | **`#B4441C`**           |
+| `premium[500]`            | `#D9930D`           | `#C99339`           | `#C99339`               |
+| `background.default`      | `#F7FCFB`           | `#FAF7F1`           | `#F7F9F9`               |
+| `background.paper`        | `#FFFFFF`           | `#FFFFFF`           | `#FFFFFF`               |
+| `background.body`         | `#ECF6F4`           | `#F2ECE2`           | `#ECF1F1`               |
+| `divider`                 | `#DBEAE7`           | `#E4DACB`           | `#DCE4E5`               |
+| `text.primary`            | `#16302C`           | `#241F2B`           | `#16211E`               |
+| `text.secondary`          | `#5A7370`           | `#6B6255`           | `#5D6B6E`               |
+| `shadowRgbLight`          | `10,50,45`          | `40,28,60`          | `20,40,45`              |
+| `fonts.display`           | Baloo 2             | Baloo 2             | Baloo 2                 |
+| `fonts.body`              | Nunito              | Be Vietnam Pro      | Be Vietnam Pro          |
+
+Cả ba **dùng lại phông đã khai trong hợp nhất ở `layout.tsx`** ⇒ không tải thêm font nào.
+`background.header` chưa định nghĩa trong mockup — pha 3 suy theo mẫu `nha-nho.ts:165`
+(`rgba(<background.default>, 0.80)`).
+
+### 13.2 Hoa văn nền — chuỗi CSS nguyên văn
+
+Giá trị của `--lh-page-pattern` (xem §7). Tất cả là gradient CSS thuần, **0 byte ảnh**.
+
+```css
+/* nha-nho — "Sợi lanh" · background-size: auto */
+repeating-linear-gradient(45deg, rgba(31,92,67,.05) 0 1px, transparent 1px 7px),
+repeating-linear-gradient(-45deg, rgba(31,92,67,.04) 0 1px, transparent 1px 7px)
+
+/* hoc-vui — "Mây trời" · background-size: 100% 100% */
+radial-gradient(120% 62% at 50% -12%, rgba(37,99,235,.16) 0%, transparent 62%),
+radial-gradient(46% 28% at 14% 20%, rgba(255,255,255,.95) 0%, transparent 72%),
+radial-gradient(38% 22% at 84% 32%, rgba(255,255,255,.9) 0%, transparent 72%)
+
+/* hop-mau — "Chấm sáp" · background-size: 68px 68px */
+radial-gradient(circle at 15% 20%, rgba(12,122,111,.20) 0 2.5px, transparent 3px),
+radial-gradient(circle at 62% 46%, rgba(198,66,31,.18) 0 2.5px, transparent 3px),
+radial-gradient(circle at 88% 78%, rgba(217,147,13,.22) 0 2.5px, transparent 3px),
+radial-gradient(circle at 34% 84%, rgba(12,122,111,.14) 0 2px, transparent 2.5px)
+
+/* muc-tim — "Vở kẻ ngang" · background-size: 100% 28px, 100% 100% */
+linear-gradient(rgba(92,58,158,.12) 1px, transparent 1px),
+linear-gradient(90deg, transparent 0 46px, rgba(194,48,107,.30) 46px 47px, transparent 47px)
+
+/* bang-xanh — "Bụi phấn" · background-size: auto, 100% 100% */
+repeating-linear-gradient(102deg, rgba(27,77,92,.055) 0 2px, transparent 2px 9px),
+radial-gradient(88% 52% at 18% -4%, rgba(255,255,255,.8), transparent 68%)
+```
+
+`--lh-page-pattern-opacity`: `0` (Nền phẳng) · `0.55` (Nhạt, **mặc định**) · `1` (Rõ).
+
+> ⚠️ Màu trong các chuỗi trên đang **viết cứng theo ramp của từng bộ**. Khi đưa vào
+> `semantic.ts`, dựng bằng template string từ `ramps.*` như 3 token gradient sẵn có
+> (`semantic.ts:59-66`) để đổi ramp là hoa văn đổi theo — đừng chép cứng hex.
+
+### 13.3 Thang z-index của bảng giá dính (§5.2)
+
+| Phần tử                      | z-index |
+| ---------------------------- | ------- |
+| `thead th.rowhead` (ô góc)   | **14**  |
+| `thead th` (hàng gói)        | 12      |
+| `tbody td.rowhead` (cột tên) | 11      |
+| `tr.pcat td` (tiêu đề nhóm)  | 10      |
+
+Kèm `border-collapse: separate` — `sticky` không chạy với `collapse`.
+
+### 13.4 Hằng số khác đã dùng trong mockup
+
+Đều là token thật, **không phải đề xuất**: `radius` 8/12/18/24/34/pill
+(`brand.config.ts:27-34`) · `layout.reading` 720 / `content` 1080 / `wide` 1280 (`:58-63`) ·
+`motion` 120/200/320ms + `cubic-bezier(0.2,0.8,0.2,1)` (`:65-71`) · `HEADER_HEIGHT` 64
+(`visibility.ts:7`) · lưới icon 24×24 nét 2 round `currentColor` (`IconBase.tsx:44,57-60`).
