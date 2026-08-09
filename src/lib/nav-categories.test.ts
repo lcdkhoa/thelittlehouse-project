@@ -36,47 +36,50 @@ describe("groupNavCategories", () => {
   });
 });
 
-describe("getNavCategories — tầm nhìn theo vai", () => {
-  it("khách chưa đăng nhập: chỉ môn có khoá PUBLIC", async () => {
+describe("getNavCategories — taxonomy đầy đủ", () => {
+  it("KHÔNG lọc theo khoá học: môn chưa có khoá nào vẫn phải hiện", async () => {
     prismaMock.category.findMany.mockResolvedValue([]);
-    await getNavCategories(null);
+    await getNavCategories();
+    const args = prismaMock.category.findMany.mock.calls[0][0];
+    expect(args.where).toBeUndefined();
+  });
+
+  it("menu không còn nhận người xem — mọi vai thấy CÙNG một taxonomy", async () => {
+    expect(getNavCategories.length).toBe(0);
+    const rows = [row("toan", "khtn-cong-nghe", "Toán học")];
+    prismaMock.category.findMany.mockResolvedValue(rows);
+    const first = await getNavCategories();
+    const second = await getNavCategories();
+    expect(first).toEqual(second);
+  });
+
+  it("sắp theo sortOrder MỘT MÌNH — `group asc` sẽ đè mất thứ tự nhóm của seed", async () => {
+    prismaMock.category.findMany.mockResolvedValue([]);
+    await getNavCategories();
     expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { courses: { some: { visibility: "PUBLIC" } } } }),
+      expect.objectContaining({ orderBy: [{ sortOrder: "asc" }] }),
     );
   });
 
-  it("admin: không lọc tầm nhìn, chỉ cần môn có khoá học", async () => {
-    prismaMock.category.findMany.mockResolvedValue([]);
-    await getNavCategories({ id: "u1", email: "a@b.c", role: "admin" });
-    expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { courses: { some: {} } } }),
-    );
-  });
-
-  it("student/teacher/co-teacher: luật tầm nhìn ủy quyền cho courseListWhere, không tự viết lại", async () => {
-    prismaMock.category.findMany.mockResolvedValue([]);
-    const viewer = { id: "u2", email: "t@b.c", role: "teacher" };
-    await getNavCategories(viewer);
-    const where = prismaMock.category.findMany.mock.calls[0][0].where;
-    expect(where.courses.some.OR).toEqual([
-      { visibility: "PUBLIC" },
-      { ownerId: "u2" },
-      { visibility: { not: "DRAFT" }, enrollments: { some: { userId: "u2" } } },
-      { visibility: "PRIVATE", invites: { some: { email: "t@b.c" } } },
+  it("giữ thứ tự nhóm của seed: Ngoại ngữ TRƯỚC Nghệ thuật TRƯỚC Kỹ năng", async () => {
+    prismaMock.category.findMany.mockResolvedValue([
+      row("toan", "khtn-cong-nghe", "Toán học"),
+      row("tieng-anh", "ngoai-ngu", "Tiếng Anh"),
+      row("am-nhac", "nghe-thuat-the-chat", "Âm nhạc"),
+      row("lien-mon", "ky-nang-tich-hop", "Chuyên đề liên môn"),
     ]);
-  });
-
-  it("sắp xếp theo group rồi sortOrder", async () => {
-    prismaMock.category.findMany.mockResolvedValue([]);
-    await getNavCategories(null);
-    expect(prismaMock.category.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: [{ group: "asc" }, { sortOrder: "asc" }] }),
-    );
+    const out = await getNavCategories();
+    expect(out.map((g) => g.group)).toEqual([
+      "khtn-cong-nghe",
+      "ngoai-ngu",
+      "nghe-thuat-the-chat",
+      "ky-nang-tich-hop",
+    ]);
   });
 
   it("trả về đã gom nhóm", async () => {
     prismaMock.category.findMany.mockResolvedValue([row("toan", "khtn-cong-nghe", "Toán học")]);
-    await expect(getNavCategories(null)).resolves.toEqual([
+    await expect(getNavCategories()).resolves.toEqual([
       {
         group: "khtn-cong-nghe",
         groupName: { en: "khtn-cong-nghe", vi: "khtn-cong-nghe" },
@@ -89,19 +92,19 @@ describe("getNavCategories — tầm nhìn theo vai", () => {
     prismaMock.category.findMany.mockResolvedValue([
       { ...row("hoa-hoc", "khtn-cong-nghe", "Hoá học"), icon: "flask" },
     ]);
-    const out = await getNavCategories(null);
+    const out = await getNavCategories();
     expect(out[0].items[0].icon).toBe("flask");
   });
 
   it("cột icon còn trống ⇒ null, không phải undefined chui xuống component", async () => {
     prismaMock.category.findMany.mockResolvedValue([row("toan", "khtn-cong-nghe", "Toán học")]);
-    const out = await getNavCategories(null);
+    const out = await getNavCategories();
     expect(out[0].items[0].icon).toBeNull();
   });
 
   it("query CÓ chọn cột icon — thiếu nó thì icon luôn null mà không ai báo lỗi", async () => {
     prismaMock.category.findMany.mockResolvedValue([]);
-    await getNavCategories(null);
+    await getNavCategories();
     const args = prismaMock.category.findMany.mock.calls[0][0];
     expect(args.select).toHaveProperty("icon", true);
   });

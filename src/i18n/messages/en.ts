@@ -63,6 +63,7 @@ export const en: Messages = {
     field: {
       unique: "This value is already in use. Please choose a different one.",
       required: "This field is required.",
+      slugReserved: "This URL is reserved by the system. Please choose another.",
       invalidNumber: "Enter a valid number, or leave blank for no limit.",
       minOrderMin: "Minimum order must be 1 or more, or leave blank for no minimum.",
       discountCodeMin: "Discount code needs 4–32 characters (letters, numbers, _ or -).",
@@ -1102,9 +1103,6 @@ export const en: Messages = {
       subtitle: "Choose a course to get started.",
       empty: "No courses yet.",
       searchPlaceholder: "Search courses...",
-      allCategories: "All",
-      allLevels: "All levels",
-      levelLabel: "Level",
       levels: {
         TIEU_HOC: "Primary",
         THCS: "Lower secondary",
@@ -1130,6 +1128,12 @@ export const en: Messages = {
       groupCount: "{n} courses",
       browseByGroup: "Browse by field",
       favFilter: "Favorites",
+    },
+    /** Narrowed browse pages: /courses/category/[slug] and /courses/level/[level]. */
+    browse: {
+      emptyCategory: "No courses in this subject yet. Explore the other subjects.",
+      emptyLevel: "No courses for this level yet. Explore the other levels.",
+      browseAll: "Browse all courses",
     },
     // Course overview page (D-147) — Coursera-style landing.
     overview: {

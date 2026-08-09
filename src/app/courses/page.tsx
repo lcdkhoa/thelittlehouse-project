@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import AuthGuard from "@/components/AuthGuard";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveLegacyBrowseRedirect } from "@/lib/browse-routes";
 import { prisma } from "@/lib/prisma";
 import { courseListWhere } from "@/utils/get-course";
 import { computeCourseProgress } from "@/utils/course-progress";
@@ -27,9 +29,14 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     : null;
 
   const sp = await searchParams;
+
+  // `?category=` / `?level=` là hình dạng CŨ, có trước khi môn và cấp học có
+  // trang riêng. Chuyển hướng chứ không im lặng bỏ qua: liên kết đã chia sẻ mà
+  // đổ về một trang duyệt không phân biệt thì người dùng tưởng là đã lọc.
+  const legacy = resolveLegacyBrowseRedirect({ category: sp.category, level: sp.level });
+  if (legacy) redirect(legacy);
+
   const query = sp.q || "";
-  const categoryFilter = sp.category || "";
-  const levelFilter = sp.level || "";
   // Favorites filter (?fav=1) — signed-in only; anonymous visitors have none.
   const favFilter = !!user && sp.fav === "1";
 
@@ -50,25 +57,16 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     });
   }
 
-  if (categoryFilter && categoryFilter !== "all") {
-    // The chip carries a category slug; filter via the relation.
-    andConditions.push({ category: { slug: categoryFilter } });
-  }
-
-  if (levelFilter && levelFilter !== "all") {
-    andConditions.push({ level: levelFilter as Prisma.EnumCourseLevelFilter["equals"] });
-  }
-
   const whereClause: Prisma.CourseWhereInput = {
     AND: andConditions,
   };
 
-  // 1. Build filter facets from the courses a viewer may see.
-  //    Categories: only those actually in use, returned grouped (group → sortOrder)
-  //    so the client can render group-labelled chip rows. Levels: distinct in use.
+  // 1. Các môn ĐANG có khoá học — không còn nuôi hàng chip lọc (đã gỡ) mà nuôi
+  //    rail duyệt theo nhóm ở cuối trang, nên vẫn phải là "đang dùng" chứ không
+  //    phải toàn bộ taxonomy: một rail rỗng thì chẳng để làm gì.
   const usedFacets = await prisma.course.findMany({
     where: baseWhere,
-    select: { categoryId: true, level: true },
+    select: { categoryId: true },
   });
   const usedCategoryIds = [
     ...new Set(usedFacets.map((c) => c.categoryId).filter((id): id is string => !!id)),
@@ -76,9 +74,8 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   const categories = await prisma.category.findMany({
     where: { id: { in: usedCategoryIds } },
     select: { slug: true, name: true, group: true, groupName: true, icon: true },
-    orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
+    orderBy: [{ sortOrder: "asc" }],
   });
-  const levels = [...new Set(usedFacets.map((c) => c.level))];
 
   // 2. Fetch completed lesson IDs for this user
   const progressRows = user
@@ -223,12 +220,9 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       <CoursesIndexClient
         dbUserName={dbUser?.name ?? null}
         query={query}
-        categoryFilter={categoryFilter}
-        levelFilter={levelFilter}
         favFilter={favFilter}
         isSignedIn={!!user}
         categories={serializedCategories}
-        levels={levels}
         courses={serializedCourses}
         activeEnrollment={serializedActiveEnrollment}
         activeProgress={activeProgress}

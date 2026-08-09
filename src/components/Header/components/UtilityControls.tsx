@@ -40,6 +40,24 @@ interface UtilityControlsProps {
   sx?: SxProps<Theme>;
 }
 
+/**
+ * Hộp chuẩn của một control trong cụm tiện ích phải: 36×36, viền tóc, radius 10.
+ *
+ * Ba control cạnh nhau từng khai ba lần ba giá trị khác nhau, và nút trợ giúp
+ * thì quên khai hẳn — nó rơi về hộp mặc định `size="small"` (~30×30, không viền)
+ * nên đứng thấp hơn và nhẹ hơn hai hàng xóm. Gom về một nơi để lệch như thế
+ * không lặp lại. Toggle ngôn ngữ rộng theo nội dung nên chỉ mượn chiều cao +
+ * viền + radius, không mượn `width`.
+ */
+export const utilityControlBoxSx = {
+  width: 36,
+  height: 36,
+  borderRadius: "10px",
+  border: "1px solid",
+  borderColor: "divider",
+  transition: "all 0.2s ease",
+} as const;
+
 export default function UtilityControls({
   language = true,
   notifications = true,

@@ -22,6 +22,12 @@ interface PageHeaderProps {
   breadcrumbs?: Crumb[];
   /** Primary action(s) shown on the right — a Button or cluster. */
   action?: React.ReactNode;
+  /**
+   * Emblem rendered INLINE to the left of the title (e.g. a subject icon).
+   * Deliberately not `action`: that slot is pinned to the right edge, so on a
+   * wide shell it strands the glyph far from the words it belongs to.
+   */
+  icon?: React.ReactNode;
   sx?: SxProps<Theme>;
 }
 
@@ -38,6 +44,7 @@ export default function PageHeader({
   eyebrow,
   breadcrumbs,
   action,
+  icon,
   sx,
 }: PageHeaderProps) {
   return (
@@ -72,9 +79,18 @@ export default function PageHeader({
               {eyebrow}
             </Typography>
           ) : null}
-          <Typography variant="h3" component="h1">
-            {title}
-          </Typography>
+          {icon ? (
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, minWidth: 0 }}>
+              <Box sx={{ display: "flex", flexShrink: 0 }}>{icon}</Box>
+              <Typography variant="h3" component="h1">
+                {title}
+              </Typography>
+            </Stack>
+          ) : (
+            <Typography variant="h3" component="h1">
+              {title}
+            </Typography>
+          )}
         </Box>
         {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
       </Stack>

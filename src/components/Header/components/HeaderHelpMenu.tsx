@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import { BookOpenIcon, ChatIcon, HelpIcon, PublishIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { utilityControlBoxSx } from "./UtilityControls";
 
 /**
  * Popover "?" trong cụm tiện ích phải (spec §3.4 — giống Coursera, không chiếm
@@ -43,7 +44,11 @@ export default function HeaderHelpMenu() {
           aria-label={t("header.help")}
           aria-expanded={Boolean(anchor)}
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ color: "text.secondary", "&:hover": { color: "primary.main" } }}
+          sx={{
+            ...utilityControlBoxSx,
+            color: "text.secondary",
+            "&:hover": { color: "primary.main", borderColor: "primary.main" },
+          }}
         >
           <HelpIcon size={20} />
         </IconButton>

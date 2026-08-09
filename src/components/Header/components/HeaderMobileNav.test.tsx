@@ -31,11 +31,11 @@ describe("HeaderMobileNav", () => {
     const drawer = screen.getByRole("presentation");
     expect(within(drawer).getByRole("link", { name: "Toán học" })).toHaveAttribute(
       "href",
-      "/courses?category=toan",
+      "/courses/category/toan",
     );
     expect(within(drawer).getByRole("link", { name: "Tiểu học" })).toHaveAttribute(
       "href",
-      "/courses?level=TIEU_HOC",
+      "/courses/level/tieu-hoc",
     );
     expect(within(drawer).getByRole("link", { name: "Bảng giá" })).toHaveAttribute(
       "href",
@@ -92,7 +92,7 @@ describe("HeaderMobileNav", () => {
     await user.click(screen.getByRole("button", { name: "Open menu" }));
     expect(screen.getByRole("link", { name: "Mathematics" })).toHaveAttribute(
       "href",
-      "/courses?category=toan",
+      "/courses/category/toan",
     );
   });
 });

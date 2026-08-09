@@ -63,6 +63,7 @@ export const vi = {
     field: {
       unique: "Giá trị này đã được dùng. Hãy chọn giá trị khác.",
       required: "Ô này là bắt buộc.",
+      slugReserved: "Đường dẫn này đã được hệ thống giữ chỗ. Hãy chọn đường dẫn khác.",
       invalidNumber: "Nhập một số hợp lệ, hoặc để trống nếu không giới hạn.",
       minOrderMin: "Giá trị đơn tối thiểu phải từ 1 trở lên, hoặc để trống nếu không giới hạn.",
       discountCodeMin: "Mã giảm giá cần 4–32 ký tự (chữ, số, _ hoặc -).",
@@ -1104,9 +1105,6 @@ export const vi = {
       subtitle: "Lựa chọn khóa học để bắt đầu hành trình của bạn.",
       empty: "Chưa có khóa học nào.",
       searchPlaceholder: "Tìm kiếm khóa học...",
-      allCategories: "Tất cả",
-      allLevels: "Mọi cấp độ",
-      levelLabel: "Cấp độ",
       levels: {
         TIEU_HOC: "Tiểu học",
         THCS: "Trung học cơ sở",
@@ -1132,6 +1130,12 @@ export const vi = {
       groupCount: "{n} khóa học",
       browseByGroup: "Khám phá theo lĩnh vực",
       favFilter: "Yêu thích",
+    },
+    /** Trang duyệt đã thu hẹp: /courses/category/[slug] và /courses/level/[level]. */
+    browse: {
+      emptyCategory: "Chưa có khóa học nào trong lĩnh vực này. Hãy khám phá các lĩnh vực khác.",
+      emptyLevel: "Chưa có khóa học nào cho cấp học này. Hãy khám phá các cấp học khác.",
+      browseAll: "Xem tất cả khóa học",
     },
     overview: {
       enroll: "Ghi danh ngay",

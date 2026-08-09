@@ -89,10 +89,21 @@ export const changePasswordSchema = z.object({
 });
 
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────
+/**
+ * Slug khoá học KHÔNG được trùng một segment TĨNH dưới `/courses/*`: Next.js ưu
+ * tiên segment tĩnh hơn `[slug]`, nên một khoá học tên `category` sẽ vĩnh viễn
+ * không mở được ở `/courses/category`. Thêm route tĩnh mới dưới `/courses` ⇒
+ * thêm tên của nó vào đây, nếu không cái bẫy quay lại im lặng.
+ */
+export const RESERVED_COURSE_SLUGS = ["category", "level"] as const;
+
 const slug = z
   .string()
   .trim()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphen-separated");
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphen-separated")
+  .refine((v) => !(RESERVED_COURSE_SLUGS as readonly string[]).includes(v), {
+    message: "errors.field.slugReserved",
+  });
 
 // Course visibility (mirrors the Prisma Visibility enum; z.enum per D-15).
 export const VISIBILITY = ["DRAFT", "PRIVATE", "PUBLIC"] as const;

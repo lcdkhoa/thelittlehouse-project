@@ -1,6 +1,5 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { courseListWhere } from "@/utils/get-course";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
 /** Một môn trong mega-menu. `name` giữ NGUYÊN dạng LocalizedString: locale là
@@ -27,8 +26,6 @@ export type NavCategoryRow = {
   groupName: unknown;
   icon?: string | null;
 };
-
-type NavViewer = Parameters<typeof courseListWhere>[0];
 
 /** Gom hàng đã sắp xếp thành cột, GIỮ NGUYÊN thứ tự DB trả về (group asc,
  *  sortOrder asc) — không sắp xếp lại, không sắp theo nhãn đã dịch (thứ tự sẽ
@@ -57,19 +54,29 @@ export function groupNavCategories(rows: NavCategoryRow[]): NavCategoryGroup[] {
 }
 
 /**
- * Các môn đáng hiện trong mega-menu: **chỉ những môn có ít nhất một khoá học mà
- * NGƯỜI ĐANG XEM được phép thấy**.
+ * TOÀN BỘ taxonomy môn học cho mega-menu — **không lọc theo người xem**.
  *
- * Tầm nhìn ủy quyền hoàn toàn cho `courseListWhere` (`src/utils/get-course.ts:29`)
- * — cùng vị từ mà `/courses` dùng — nên menu không bao giờ dẫn tới một trang lọc
- * rỗng, và khoá `DRAFT`/`PRIVATE` không thể lộ ra qua danh sách môn. Đừng viết
- * lại luật này bằng tay.
+ * Trước 2026-08-09 hàm này lọc `courses: { some: courseListWhere(user) }` để menu
+ * không bao giờ dẫn tới một trang lọc rỗng. Môn học giờ có TRANG RIÊNG với empty
+ * state gọi đúng tên môn (`/courses/category/[slug]`), nên "rỗng" là một đích hợp
+ * lệ; menu là **tuyên bố về phạm vi** của nền tảng, không phải bản kiểm kê tồn kho.
+ *
+ * Nó cũng rò ÍT hơn bản cũ, không nhiều hơn: taxonomy là seed cố định, không nói
+ * gì về khoá học nào tồn tại — trong khi bản lọc cũ có tiết lộ tín hiệu yếu "tồn
+ * tại một khoá X mà bạn xem được".
+ *
+ * Kết quả giờ độc lập với người xem ⇒ cache được. CỐ Ý chưa làm: đó là tối ưu
+ * riêng, đo được, không trộn vào một thay đổi hành vi.
+ *
+ * `orderBy` CHỈ theo `sortOrder`: seed gán `sortOrder = gi * 100 + ii`
+ * (`prisma/seed-content/categories.ts:88`), tức đã mã hoá sẵn thứ tự nhóm thành
+ * các khối liền nhau. Thêm `{ group: "asc" }` vào là ĐÈ thứ tự ấy bằng thứ tự chữ
+ * cái của slug nhóm — chính là bug đẩy "Ngoại ngữ" xuống sau "Kỹ năng".
  */
-export async function getNavCategories(user: NavViewer): Promise<NavCategoryGroup[]> {
+export async function getNavCategories(): Promise<NavCategoryGroup[]> {
   const rows = await prisma.category.findMany({
-    where: { courses: { some: courseListWhere(user) } },
     select: { slug: true, name: true, group: true, groupName: true, icon: true },
-    orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
+    orderBy: [{ sortOrder: "asc" }],
   });
   return groupNavCategories(rows);
 }
