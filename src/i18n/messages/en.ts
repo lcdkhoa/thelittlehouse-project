@@ -516,7 +516,13 @@ export const en: Messages = {
     label: "Appearance",
     default: "Platform default",
     upsellTooltip: "Upgrade to Premium to switch your theme.",
-    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+    names: {
+      "nha-nho": "Nhà nhỏ",
+      "hoc-vui": "Học vui",
+      "hop-mau": "Hộp Màu",
+      "muc-tim": "Mực Tím",
+      "bang-xanh": "Bảng Xanh",
+    },
   },
   myLearning: {
     title: "My Learning",

@@ -518,7 +518,13 @@ export const vi = {
     label: "Giao diện",
     default: "Mặc định hệ thống",
     upsellTooltip: "Nâng cấp lên Premium để thay đổi giao diện.",
-    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+    names: {
+      "nha-nho": "Nhà nhỏ",
+      "hoc-vui": "Học vui",
+      "hop-mau": "Hộp Màu",
+      "muc-tim": "Mực Tím",
+      "bang-xanh": "Bảng Xanh",
+    },
   },
   myLearning: {
     title: "Góc học tập",
