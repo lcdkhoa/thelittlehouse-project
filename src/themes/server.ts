@@ -1,7 +1,4 @@
 import "server-only";
-import { FEATURES } from "@/configs/features";
-import { hasFeatureForTier } from "@/lib/entitlements";
-import { effectiveTier } from "@/lib/subscription-core";
 
 export type ThemePreference = { themePreset: string | null; canSelect: boolean };
 

@@ -82,7 +82,6 @@ describe("PATCH /api/account/theme (Pha 3 - D-356)", () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Unauthorized"));
 
     const res = await PATCH(makeReq({ themePreset: "muc-tim" }));
-    const body = await res.json();
 
     expect(res.status).toBe(401);
   });

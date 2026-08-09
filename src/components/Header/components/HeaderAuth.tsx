@@ -7,7 +7,6 @@ import {
   GearIcon,
   GraduationCapIcon,
   HelpIcon,
-  LockIcon,
   LogInIcon,
   PaletteIcon,
   UserCircleIcon,
@@ -51,7 +50,7 @@ export default function HeaderAuth() {
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const { planKey } = useEntitlements();
-  const { themePreset, canSelect, setThemePreset } = useThemePreference();
+  const { themePreset, setThemePreset } = useThemePreference();
   const snackbar = useSnackbar();
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
