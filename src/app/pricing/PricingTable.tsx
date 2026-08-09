@@ -524,7 +524,6 @@ export default function PricingTable({
 
         <Box
           sx={{
-            maxHeight: { xs: 480, md: 580 },
             overflow: "auto",
             bgcolor: "background.paper",
             position: "relative",
@@ -537,10 +536,9 @@ export default function PricingTable({
             <TableHead>
               <TableRow>
                 <TableCell
-                  sx={(theme) => ({
+                  sx={() => ({
                     fontWeight: 700,
                     color: "text.secondary",
-                    borderBottom: `2px solid ${theme.palette.primary.main}`,
                     position: "sticky",
                     top: 0,
                     left: 0,
@@ -565,7 +563,6 @@ export default function PricingTable({
                         bgcolor: isHighlighted ? "primary.50" : "background.paper",
                         fontWeight: 700,
                         color: isHighlighted ? "primary.main" : "text.primary",
-                        borderBottom: `2px solid ${theme.palette.primary.main}`,
                         py: 1.5,
                         ...(isHighlighted
                           ? {
