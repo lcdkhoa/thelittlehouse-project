@@ -61,11 +61,11 @@ describe("HeaderExploreMenu", () => {
     expect(within(panel).getByText("Khoa học tự nhiên & Công nghệ")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Toán học" })).toHaveAttribute(
       "href",
-      "/courses?category=toan",
+      "/courses/category/toan",
     );
     expect(
       within(panel).getByRole("link", { name: "Giáo dục kinh tế & pháp luật" }),
-    ).toHaveAttribute("href", "/courses?category=gdkt-pl");
+    ).toHaveAttribute("href", "/courses/category/gdkt-pl");
     expect(screen.getByRole("button", { name: "Khám phá" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -79,11 +79,11 @@ describe("HeaderExploreMenu", () => {
     const panel = screen.getByRole("navigation", { name: "Explore" });
     expect(within(panel).getByRole("link", { name: "Mathematics" })).toHaveAttribute(
       "href",
-      "/courses?category=toan",
+      "/courses/category/toan",
     );
   });
 
-  it("rãnh cấp học tách riêng, đủ 6 giá trị, link ?level= chứ không phải ?category=", async () => {
+  it("rãnh cấp học tách riêng, đủ 6 giá trị, link tới trang cấp học chứ không phải trang môn", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />, { locale: "vi" });
     await user.click(screen.getByRole("button", { name: "Khám phá" }));
@@ -92,17 +92,17 @@ describe("HeaderExploreMenu", () => {
     expect(within(panel).getByText("Theo cấp học")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Tiểu học" })).toHaveAttribute(
       "href",
-      "/courses?level=TIEU_HOC",
+      "/courses/level/tieu-hoc",
     );
     expect(within(panel).getByRole("link", { name: "Mọi cấp độ" })).toHaveAttribute(
       "href",
-      "/courses?level=MOI_CAP",
+      "/courses/level/moi-cap",
     );
     // Đếm bằng href chứ KHÔNG bằng regex tên: "Toán học" cũng khớp /học/, đếm
     // theo tên sẽ gộp nhầm link môn vào và test không bao giờ đỏ được.
-    expect(panel.querySelectorAll('a[href^="/courses?level="]')).toHaveLength(6);
+    expect(panel.querySelectorAll('a[href^="/courses/level/"]')).toHaveLength(6);
     // Và không có link cấp học nào lẫn sang trục môn (hai trục phải tách).
-    expect(panel.querySelectorAll('a[href^="/courses?category="]')).toHaveLength(3);
+    expect(panel.querySelectorAll('a[href^="/courses/category/"]')).toHaveLength(3);
   });
 
   it("DB chưa seed Category ⇒ trạng thái trống tử tế, không phải panel trắng", async () => {
@@ -209,7 +209,7 @@ describe("HeaderExploreMenu · bộ icon theo môn", () => {
     ];
     const { container } = renderWithProviders(<Harness groups={groups} />, { locale: "vi" });
     await userEvent.click(screen.getByRole("button"));
-    const rendered = container.querySelector('a[href*="category=toan"] svg')?.innerHTML ?? "";
+    const rendered = container.querySelector('a[href*="/category/toan"] svg')?.innerHTML ?? "";
     expect(rendered).toContain("M9.5 3v5.5"); // FlaskIcon, không phải CalculatorIcon
   });
 });

@@ -99,7 +99,7 @@ describe("Header navigation", () => {
     await user.click(screen.getByRole("button", { name: "Khám phá" }));
     expect(screen.getByRole("link", { name: "Toán học" })).toHaveAttribute(
       "href",
-      "/courses?category=toan",
+      "/courses/category/toan",
     );
   });
 

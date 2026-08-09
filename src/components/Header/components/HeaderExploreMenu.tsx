@@ -8,6 +8,7 @@ import { subjectIcon } from "@/components/icons/subjectIcons";
 import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import { COURSE_LEVELS } from "@/lib/validation";
 import { radius } from "@/styles/brand.config";
@@ -157,7 +158,7 @@ export default function HeaderExploreMenu({
                         <Box component="li" key={item.slug}>
                           <Box
                             component={Link}
-                            href={`/courses?category=${item.slug}`}
+                            href={categoryBrowseHref(item.slug)}
                             onClick={() => onOpenChange(false)}
                             sx={{
                               display: "flex",
@@ -220,7 +221,7 @@ export default function HeaderExploreMenu({
                 <Box
                   key={level}
                   component={Link}
-                  href={`/courses?level=${level}`}
+                  href={levelBrowseHref(level)}
                   onClick={() => onOpenChange(false)}
                   sx={{
                     fontSize: "0.78rem",

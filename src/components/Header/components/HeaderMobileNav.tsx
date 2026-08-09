@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import { MenuIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import { COURSE_LEVELS } from "@/lib/validation";
 import { radius } from "@/styles/brand.config";
@@ -76,7 +77,7 @@ export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[]
                   <Box
                     key={item.slug}
                     component={Link}
-                    href={`/courses?category=${item.slug}`}
+                    href={categoryBrowseHref(item.slug)}
                     onClick={close}
                     sx={linkSx}
                   >
@@ -94,7 +95,7 @@ export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[]
               <Box
                 key={level}
                 component={Link}
-                href={`/courses?level=${level}`}
+                href={levelBrowseHref(level)}
                 onClick={close}
                 sx={{
                   fontSize: "0.78rem",
