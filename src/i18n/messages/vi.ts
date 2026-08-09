@@ -533,8 +533,7 @@ export const vi = {
     },
     page: {
       title: "Giao diện",
-      subtitle:
-        "Chọn bộ màu và phông cho trang của riêng bạn. Đổi lúc nào cũng được, không mất gì — và chỉ mình bạn thấy.",
+      subtitle: "Tùy chọn màu sắc chủ đề và phông nền cho trang của bạn.",
       skins: "Bộ giao diện",
       filterLabel: "Lọc theo cấp học",
       levels: {
