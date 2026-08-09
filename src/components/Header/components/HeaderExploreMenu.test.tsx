@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Bộ icon theo môn (D-362) là tính năng có phí ⇒ component gọi `useFeature`.
+// Mặc định trong các test cũ: KHÔNG có quyền, tức đúng hình dạng menu trước
+// khi bộ icon tồn tại — chúng phải xanh y như cũ.
+const featureAllowed = vi.fn(() => false);
+vi.mock("@/contexts/EntitlementContext", () => ({
+  useFeature: () => ({ allowed: featureAllowed(), requiredPlan: null }),
+}));
 import { renderWithProviders, screen, userEvent, within } from "../../../../test/render";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import HeaderExploreMenu from "./HeaderExploreMenu";
@@ -9,18 +17,26 @@ const GROUPS: NavCategoryGroup[] = [
     group: "khtn-cong-nghe",
     groupName: { en: "Natural Sciences & Technology", vi: "Khoa học tự nhiên & Công nghệ" },
     items: [
-      { slug: "toan", name: { en: "Mathematics", vi: "Toán học" } },
-      { slug: "vat-ly", name: { en: "Physics", vi: "Vật lý" } },
+      { slug: "toan", name: { en: "Mathematics", vi: "Toán học" }, icon: null },
+      { slug: "vat-ly", name: { en: "Physics", vi: "Vật lý" }, icon: null },
     ],
   },
   {
     group: "khxh-nhan-van",
     groupName: { en: "Social Sciences & Humanities", vi: "Khoa học xã hội & Nhân văn" },
     items: [
-      { slug: "gdkt-pl", name: { en: "Economics & Law", vi: "Giáo dục kinh tế & pháp luật" } },
+      {
+        slug: "gdkt-pl",
+        name: { en: "Economics & Law", vi: "Giáo dục kinh tế & pháp luật" },
+        icon: null,
+      },
     ],
   },
 ];
+
+beforeEach(() => {
+  featureAllowed.mockReturnValue(false);
+});
 
 /** Bọc controlled component thành uncontrolled cho tiện test tương tác. */
 function Harness({ groups = GROUPS }: { groups?: NavCategoryGroup[] }) {
@@ -142,5 +158,58 @@ describe("HeaderExploreMenu", () => {
     await user.click(btn);
     const panel = screen.getByRole("navigation", { name: "Khám phá" });
     expect(btn.getAttribute("aria-controls")).toBe(panel.id);
+  });
+});
+
+// ── Bộ icon theo môn (D-362) ─────────────────────────────────────────────────
+describe("HeaderExploreMenu · bộ icon theo môn", () => {
+  const iconsIn = (label: string) =>
+    screen.getByRole("link", { name: new RegExp(label) }).querySelectorAll("svg").length;
+
+  it("không có quyền ⇒ menu y hệt như trước, không icon nào", async () => {
+    featureAllowed.mockReturnValue(false);
+    renderWithProviders(<Harness />, { locale: "vi" });
+    await userEvent.click(screen.getByRole("button"));
+    expect(iconsIn("Toán học")).toBe(0);
+    // Nhãn môn vẫn còn nguyên — cổng ẩn icon, không ẩn cả môn.
+    expect(screen.getByRole("link", { name: /Toán học/ })).toBeInTheDocument();
+  });
+
+  it("có quyền ⇒ mỗi môn có glyph riêng của môn đó", async () => {
+    featureAllowed.mockReturnValue(true);
+    renderWithProviders(<Harness />, { locale: "vi" });
+    await userEvent.click(screen.getByRole("button"));
+    expect(iconsIn("Toán học")).toBe(1);
+    expect(iconsIn("Vật lý")).toBe(1);
+    expect(iconsIn("Giáo dục kinh tế")).toBe(1);
+  });
+
+  it("môn lạ ⇒ không icon, và KHÔNG rơi vào một icon mặc định sai nghĩa", async () => {
+    featureAllowed.mockReturnValue(true);
+    const groups: NavCategoryGroup[] = [
+      {
+        group: "g",
+        groupName: "Nhóm",
+        items: [{ slug: "mon-hoan-toan-moi", name: "Môn mới", icon: null }],
+      },
+    ];
+    renderWithProviders(<Harness groups={groups} />, { locale: "vi" });
+    await userEvent.click(screen.getByRole("button"));
+    expect(iconsIn("Môn mới")).toBe(0);
+  });
+
+  it("khoá lưu trong Category.icon thắng mặc định theo slug", async () => {
+    featureAllowed.mockReturnValue(true);
+    const groups: NavCategoryGroup[] = [
+      {
+        group: "g",
+        groupName: "Nhóm",
+        items: [{ slug: "toan", name: "Toán học", icon: "flask" }],
+      },
+    ];
+    const { container } = renderWithProviders(<Harness groups={groups} />, { locale: "vi" });
+    await userEvent.click(screen.getByRole("button"));
+    const rendered = container.querySelector('a[href*="category=toan"] svg')?.innerHTML ?? "";
+    expect(rendered).toContain("M9.5 3v5.5"); // FlaskIcon, không phải CalculatorIcon
   });
 });

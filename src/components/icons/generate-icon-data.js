@@ -57,12 +57,7 @@ function nameFromFile(filename) {
 // ── Scan line icons ──
 const lineIcons = fs
   .readdirSync(ICONS_DIR)
-  .filter(
-    (f) =>
-      f.endsWith("Icon.tsx") &&
-      f !== "IconBase.tsx" &&
-      !f.endsWith(".test.tsx")
-  )
+  .filter((f) => f.endsWith("Icon.tsx") && f !== "IconBase.tsx" && !f.endsWith(".test.tsx"))
   .sort()
   .map((f) => {
     const result = extractSvgContent(path.join(ICONS_DIR, f));
@@ -99,5 +94,5 @@ var BRAND_ICONS = ${JSON.stringify(brandIcons, null, 2)};
 
 fs.writeFileSync(OUTPUT, output, "utf8");
 console.log(
-  `✅ Generated ${OUTPUT}\n   ${lineIcons.length} line icons + ${brandIcons.length} brand icons`
+  `✅ Generated ${OUTPUT}\n   ${lineIcons.length} line icons + ${brandIcons.length} brand icons`,
 );

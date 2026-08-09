@@ -5,485 +5,485 @@
 
 var ICONS = [
   {
-    "name": "AlertCircle",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M12 9.5v4.25\" />\r\n      <circle data-dot cx=\"12\" cy=\"17.05\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "AlertCircle",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M12 9.5v4.25" />\r\n      <circle data-dot cx="12" cy="17.05" r="1.15" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Alert",
-    "svg": "<path d=\"M10.3 4.15 2.62 17.6A2 2 0 0 0 4.35 20.6h15.3a2 2 0 0 0 1.73-3L13.7 4.15a2 2 0 0 0-3.4 0Z\" />\r\n      <path d=\"M12 9.5v4.25\" />\r\n      <circle data-dot cx=\"12\" cy=\"17.05\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Alert",
+    svg: '<path d="M10.3 4.15 2.62 17.6A2 2 0 0 0 4.35 20.6h15.3a2 2 0 0 0 1.73-3L13.7 4.15a2 2 0 0 0-3.4 0Z" />\r\n      <path d="M12 9.5v4.25" />\r\n      <circle data-dot cx="12" cy="17.05" r="1.15" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "AlignCenter",
-    "svg": "<path d=\"M4 6h16M7 12h10M5.5 18h13\" />"
+    name: "AlignCenter",
+    svg: '<path d="M4 6h16M7 12h10M5.5 18h13" />',
   },
   {
-    "name": "AlignLeft",
-    "svg": "<path d=\"M4 6h16M4 12h10M4 18h13\" />"
+    name: "AlignLeft",
+    svg: '<path d="M4 6h16M4 12h10M4 18h13" />',
   },
   {
-    "name": "AlignRight",
-    "svg": "<path d=\"M4 6h16M10 12h10M7 18h13\" />"
+    name: "AlignRight",
+    svg: '<path d="M4 6h16M10 12h10M7 18h13" />',
   },
   {
-    "name": "Arrow",
-    "svg": "<path d=\"M5 12h14M13.5 6.5 19 12l-5.5 5.5\" />"
+    name: "Arrow",
+    svg: '<path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />',
   },
   {
-    "name": "AspectRatio",
-    "svg": "<path d=\"M4 9V6a2 2 0 0 1 2-2h3\" />\r\n      <path d=\"M20 15v3a2 2 0 0 1-2 2h-3\" />"
+    name: "AspectRatio",
+    svg: '<path d="M4 9V6a2 2 0 0 1 2-2h3" />\r\n      <path d="M20 15v3a2 2 0 0 1-2 2h-3" />',
   },
   {
-    "name": "Ban",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M7 17 17 7\" />"
+    name: "Ban",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M7 17 17 7" />',
   },
   {
-    "name": "Bell",
-    "svg": "<path d=\"M17.5 8.5a5.5 5.5 0 1 0-11 0L4.5 16h15L17.5 8.5\" />\r\n      <path d=\"M14.3 18.5a2.3 2.3 0 0 1-4.6 0\" />"
+    name: "Bell",
+    svg: '<path d="M17.5 8.5a5.5 5.5 0 1 0-11 0L4.5 16h15L17.5 8.5" />\r\n      <path d="M14.3 18.5a2.3 2.3 0 0 1-4.6 0" />',
   },
   {
-    "name": "Blank",
-    "svg": "<path d=\"M4 7.5h16M4 12h10\" />\r\n      <path d=\"M4 16.5h4M10 16.5h4M16 16.5h4\" />"
+    name: "Blank",
+    svg: '<path d="M4 7.5h16M4 12h10" />\r\n      <path d="M4 16.5h4M10 16.5h4M16 16.5h4" />',
   },
   {
-    "name": "Bold",
-    "svg": "<path d=\"M7 5.5h5.75a3.75 3.75 0 0 1 0 7.5h1a3.75 3.75 0 0 1 0 7.5H7V5.5Z\" />"
+    name: "Bold",
+    svg: '<path d="M7 5.5h5.75a3.75 3.75 0 0 1 0 7.5h1a3.75 3.75 0 0 1 0 7.5H7V5.5Z" />',
   },
   {
-    "name": "Book",
-    "svg": "<path d=\"M6 3.5h13a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6A2 2 0 0 1 4 18.5v-13A2 2 0 0 1 6 3.5Z\" />\r\n      <path d=\"M8.5 3.5v17\" />"
+    name: "Book",
+    svg: '<path d="M6 3.5h13a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6A2 2 0 0 1 4 18.5v-13A2 2 0 0 1 6 3.5Z" />\r\n      <path d="M8.5 3.5v17" />',
   },
   {
-    "name": "BookOpen",
-    "svg": "<path d=\"M12 6.75C10.3 5.6 7.7 5 4.5 5A.5.5 0 0 0 4 5.5v12a.5.5 0 0 0 .5.5c3.2 0 5.8.6 7.5 1.75 1.7-1.15 4.3-1.75 7.5-1.75a.5.5 0 0 0 .5-.5v-12a.5.5 0 0 0-.5-.5c-3.2 0-5.8.6-7.5 1.75Z\" />\r\n      <path d=\"M12 6.75v13\" />"
+    name: "BookOpen",
+    svg: '<path d="M12 6.75C10.3 5.6 7.7 5 4.5 5A.5.5 0 0 0 4 5.5v12a.5.5 0 0 0 .5.5c3.2 0 5.8.6 7.5 1.75 1.7-1.15 4.3-1.75 7.5-1.75a.5.5 0 0 0 .5-.5v-12a.5.5 0 0 0-.5-.5c-3.2 0-5.8.6-7.5 1.75Z" />\r\n      <path d="M12 6.75v13" />',
   },
   {
-    "name": "Braces",
-    "svg": "<path d=\"M8.5 5a2 2 0 0 0-2 2v3a1.5 1.5 0 0 1-1.5 1.5 1.5 1.5 0 0 1 1.5 1.5v3a2 2 0 0 0 2 2\" />\r\n      <path d=\"M15.5 5a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 1.5 1.5 1.5 1.5 0 0 0-1.5 1.5v3a2 2 0 0 1-2 2\" />"
+    name: "Braces",
+    svg: '<path d="M8.5 5a2 2 0 0 0-2 2v3a1.5 1.5 0 0 1-1.5 1.5 1.5 1.5 0 0 1 1.5 1.5v3a2 2 0 0 0 2 2" />\r\n      <path d="M15.5 5a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 1.5 1.5 1.5 1.5 0 0 0-1.5 1.5v3a2 2 0 0 1-2 2" />',
   },
   {
-    "name": "BulletList",
-    "svg": "<path d=\"M9 6h11M9 12h11M9 18h11\" />\r\n      <circle data-dot cx=\"4.5\" cy=\"6\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"4.5\" cy=\"12\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"4.5\" cy=\"18\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "BulletList",
+    svg: '<path d="M9 6h11M9 12h11M9 18h11" />\r\n      <circle data-dot cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Calculator",
-    "svg": "<rect x=\"4.5\" y=\"2.5\" width=\"15\" height=\"19\" rx=\"3.5\" />\r\n      <rect x=\"7.5\" y=\"5.5\" width=\"9\" height=\"3.5\" rx=\"1.25\" />\r\n      <circle data-dot cx=\"9\" cy=\"13\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"12\" cy=\"13\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"15\" cy=\"13\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"9\" cy=\"17.25\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"12\" cy=\"17.25\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"15\" cy=\"17.25\" r=\"1.05\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Calculator",
+    svg: '<rect x="4.5" y="2.5" width="15" height="19" rx="3.5" />\r\n      <rect x="7.5" y="5.5" width="9" height="3.5" rx="1.25" />\r\n      <circle data-dot cx="9" cy="13" r="1.05" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="12" cy="13" r="1.05" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="15" cy="13" r="1.05" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="9" cy="17.25" r="1.05" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="12" cy="17.25" r="1.05" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="15" cy="17.25" r="1.05" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Calendar",
-    "svg": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"16\" rx=\"3.5\" />\r\n      <path d=\"M3.5 10h17M8.5 3v4M15.5 3v4\" />"
+    name: "Calendar",
+    svg: '<rect x="3.5" y="5" width="17" height="16" rx="3.5" />\r\n      <path d="M3.5 10h17M8.5 3v4M15.5 3v4" />',
   },
   {
-    "name": "CancelCircle",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5\" />"
+    name: "CancelCircle",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5" />',
   },
   {
-    "name": "Chalkboard",
-    "svg": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"10\" rx=\"1.5\" />\r\n      <path d=\"M7.5 14 5 20M16.5 14 19 20\" />\r\n      <path d=\"M18.5 9 21.5 12\" />"
+    name: "Chalkboard",
+    svg: '<rect x="5" y="4" width="14" height="10" rx="1.5" />\r\n      <path d="M7.5 14 5 20M16.5 14 19 20" />\r\n      <path d="M18.5 9 21.5 12" />',
   },
   {
-    "name": "ChartBar",
-    "svg": "<path d=\"M4 4v14.5a1.5 1.5 0 0 0 1.5 1.5H20\" />\r\n      <path d=\"M8.5 20v-4.5M13 20v-9M17.5 20v-6\" />"
+    name: "ChartBar",
+    svg: '<path d="M4 4v14.5a1.5 1.5 0 0 0 1.5 1.5H20" />\r\n      <path d="M8.5 20v-4.5M13 20v-9M17.5 20v-6" />',
   },
   {
-    "name": "Chat",
-    "svg": "<path d=\"M20.5 11.75a8.5 8.5 0 0 1-11.85 7.45l-4.2 1.28a.85.85 0 0 1-1.06-1.06l1.28-4.2A8.5 8.5 0 1 1 20.5 11.75Z\" />"
+    name: "Chat",
+    svg: '<path d="M20.5 11.75a8.5 8.5 0 0 1-11.85 7.45l-4.2 1.28a.85.85 0 0 1-1.06-1.06l1.28-4.2A8.5 8.5 0 1 1 20.5 11.75Z" />',
   },
   {
-    "name": "CheckCircle",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path data-draw pathLength=\"24\" d=\"M7.5 12.5 10.5 15 16.5 9\" />"
+    name: "CheckCircle",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path data-draw pathLength="24" d="M7.5 12.5 10.5 15 16.5 9" />',
   },
   {
-    "name": "Check",
-    "svg": "<path data-draw pathLength=\"24\" d=\"M4.5 12.5 9 17 19 6.5\" />"
+    name: "Check",
+    svg: '<path data-draw pathLength="24" d="M4.5 12.5 9 17 19 6.5" />',
   },
   {
-    "name": "CheckSquare",
-    "svg": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\" />\r\n      <path data-draw pathLength=\"24\" d=\"M7.5 12.5 10.5 15 16.5 9\" />"
+    name: "CheckSquare",
+    svg: '<rect x="3" y="3" width="18" height="18" rx="5" />\r\n      <path data-draw pathLength="24" d="M7.5 12.5 10.5 15 16.5 9" />',
   },
   {
-    "name": "ChevronDouble",
-    "svg": "<path d=\"m6 5 6 6 6-6\" />\r\n      <path d=\"m6 13 6 6 6-6\" />"
+    name: "ChevronDouble",
+    svg: '<path d="m6 5 6 6 6-6" />\r\n      <path d="m6 13 6 6 6-6" />',
   },
   {
-    "name": "Chevron",
-    "svg": "<path d=\"m6 9 6 6 6-6\" />"
+    name: "Chevron",
+    svg: '<path d="m6 9 6 6 6-6" />',
   },
   {
-    "name": "Circle",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />"
+    name: "Circle",
+    svg: '<circle cx="12" cy="12" r="9" />',
   },
   {
-    "name": "ClipboardCheck",
-    "svg": "<path d=\"M9 4.5H7A2.5 2.5 0 0 0 4.5 7v11.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V7A2.5 2.5 0 0 0 17 4.5h-2\" />\r\n      <path d=\"M9.75 3h4.5A1.75 1.75 0 0 1 16 4.75v.5A1.75 1.75 0 0 1 14.25 7h-4.5A1.75 1.75 0 0 1 8 5.25v-.5A1.75 1.75 0 0 1 9.75 3Z\" />\r\n      <path data-draw pathLength=\"24\" d=\"M8.5 13.5 10.5 16 15.5 11\" />"
+    name: "ClipboardCheck",
+    svg: '<path d="M9 4.5H7A2.5 2.5 0 0 0 4.5 7v11.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V7A2.5 2.5 0 0 0 17 4.5h-2" />\r\n      <path d="M9.75 3h4.5A1.75 1.75 0 0 1 16 4.75v.5A1.75 1.75 0 0 1 14.25 7h-4.5A1.75 1.75 0 0 1 8 5.25v-.5A1.75 1.75 0 0 1 9.75 3Z" />\r\n      <path data-draw pathLength="24" d="M8.5 13.5 10.5 16 15.5 11" />',
   },
   {
-    "name": "Clock",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M12 7.5V12l3.25 2\" />"
+    name: "Clock",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M12 7.5V12l3.25 2" />',
   },
   {
-    "name": "Code",
-    "svg": "<path d=\"M9 6.5 3.5 12 9 17.5M15 6.5 20.5 12 15 17.5\" />"
+    name: "Code",
+    svg: '<path d="M9 6.5 3.5 12 9 17.5M15 6.5 20.5 12 15 17.5" />',
   },
   {
-    "name": "ColorReset",
-    "svg": "<path d=\"M12 5.5 7.5 14a5 5 0 1 0 9 0Z\" />\r\n      <path d=\"M7 17 17 7\" />"
+    name: "ColorReset",
+    svg: '<path d="M12 5.5 7.5 14a5 5 0 1 0 9 0Z" />\r\n      <path d="M7 17 17 7" />',
   },
   {
-    "name": "Copy",
-    "svg": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"3\" />\r\n      <path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\" />"
+    name: "Copy",
+    svg: '<rect x="8" y="8" width="12" height="12" rx="3" />\r\n      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />',
   },
   {
-    "name": "CreditCard",
-    "svg": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"3.5\" />\r\n      <path d=\"M2.5 10h19\" />\r\n      <path d=\"M6.5 14.5h4\" />"
+    name: "CreditCard",
+    svg: '<rect x="2.5" y="5" width="19" height="14" rx="3.5" />\r\n      <path d="M2.5 10h19" />\r\n      <path d="M6.5 14.5h4" />',
   },
   {
-    "name": "Crown",
-    "svg": "<path d=\"M4 18.5h16\" />\r\n      <path d=\"M4.5 18.5 3.25 8.9a.75.75 0 0 1 1.2-.68l4.05 3.13 2.85-5.6a.75.75 0 0 1 1.3 0l2.85 5.6 4.05-3.13a.75.75 0 0 1 1.2.68L19.5 18.5\" />"
+    name: "Crown",
+    svg: '<path d="M4 18.5h16" />\r\n      <path d="M4.5 18.5 3.25 8.9a.75.75 0 0 1 1.2-.68l4.05 3.13 2.85-5.6a.75.75 0 0 1 1.3 0l2.85 5.6 4.05-3.13a.75.75 0 0 1 1.2.68L19.5 18.5" />',
   },
   {
-    "name": "Divider",
-    "svg": "<path data-draw pathLength=\"24\" d=\"M4 12h16\" />"
+    name: "Divider",
+    svg: '<path data-draw pathLength="24" d="M4 12h16" />',
   },
   {
-    "name": "Download",
-    "svg": "<path d=\"M12 4v11.5M8 11.5l4 4 4-4\" />\r\n      <path d=\"M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2\" />"
+    name: "Download",
+    svg: '<path d="M12 4v11.5M8 11.5l4 4 4-4" />\r\n      <path d="M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2" />',
   },
   {
-    "name": "ExternalLink",
-    "svg": "<path d=\"M14 4.5h5.5V10\" />\r\n      <path d=\"M19.5 4.5 12 12\" />\r\n      <path d=\"M18 13.5V18a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 18V8.5A2.5 2.5 0 0 1 6.5 6H11\" />"
+    name: "ExternalLink",
+    svg: '<path d="M14 4.5h5.5V10" />\r\n      <path d="M19.5 4.5 12 12" />\r\n      <path d="M18 13.5V18a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 18V8.5A2.5 2.5 0 0 1 6.5 6H11" />',
   },
   {
-    "name": "Eye",
-    "svg": "<path d=\"M2.75 12C5.5 8 8.5 5.5 12 5.5s6.5 2.5 9.25 6.5c-2.75 4-5.75 6.5-9.25 6.5S5.5 16 2.75 12Z\" />\r\n      <circle cx=\"12\" cy=\"12\" r=\"3.25\" />"
+    name: "Eye",
+    svg: '<path d="M2.75 12C5.5 8 8.5 5.5 12 5.5s6.5 2.5 9.25 6.5c-2.75 4-5.75 6.5-9.25 6.5S5.5 16 2.75 12Z" />\r\n      <circle cx="12" cy="12" r="3.25" />',
   },
   {
-    "name": "EyeOff",
-    "svg": "<path d=\"M2.75 12C5.5 8 8.5 5.5 12 5.5s6.5 2.5 9.25 6.5c-2.75 4-5.75 6.5-9.25 6.5S5.5 16 2.75 12Z\" />\r\n      <circle cx=\"12\" cy=\"12\" r=\"3.25\" />\r\n      <path d=\"M4.5 4.5 19.5 19.5\" />"
+    name: "EyeOff",
+    svg: '<path d="M2.75 12C5.5 8 8.5 5.5 12 5.5s6.5 2.5 9.25 6.5c-2.75 4-5.75 6.5-9.25 6.5S5.5 16 2.75 12Z" />\r\n      <circle cx="12" cy="12" r="3.25" />\r\n      <path d="M4.5 4.5 19.5 19.5" />',
   },
   {
-    "name": "File",
-    "svg": "<path d=\"M13.5 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8.5l-5-5Z\" />\r\n      <path d=\"M13.5 3.5V6.5a2 2 0 0 0 2 2h3\" />"
+    name: "File",
+    svg: '<path d="M13.5 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8.5l-5-5Z" />\r\n      <path d="M13.5 3.5V6.5a2 2 0 0 0 2 2h3" />',
   },
   {
-    "name": "Filter",
-    "svg": "<path d=\"M4 7h2M12 7h8\" />\r\n      <path d=\"M4 12h8M18 12h2\" />\r\n      <path d=\"M4 17h2M12 17h8\" />\r\n      <circle cx=\"9\" cy=\"7\" r=\"2\" />\r\n      <circle cx=\"15\" cy=\"12\" r=\"2\" />\r\n      <circle cx=\"9\" cy=\"17\" r=\"2\" />"
+    name: "Filter",
+    svg: '<path d="M4 7h2M12 7h8" />\r\n      <path d="M4 12h8M18 12h2" />\r\n      <path d="M4 17h2M12 17h8" />\r\n      <circle cx="9" cy="7" r="2" />\r\n      <circle cx="15" cy="12" r="2" />\r\n      <circle cx="9" cy="17" r="2" />',
   },
   {
-    "name": "Flame",
-    "svg": "<path d=\"M9.25 14.75A2.75 2.75 0 0 0 12 12c0-1.5-.6-2.2-1.15-3.25-1.15-2.25-.25-4.2 2.05-6.25.55 2.6 2.15 5.1 4.2 6.75 1.6 1.3 2.4 3.05 2.4 4.75a6.75 6.75 0 0 1-13.5 0c0-1.2.5-2.4 1.15-3.15a2.75 2.75 0 0 0 2.2 3.15Z\" />"
+    name: "Flame",
+    svg: '<path d="M9.25 14.75A2.75 2.75 0 0 0 12 12c0-1.5-.6-2.2-1.15-3.25-1.15-2.25-.25-4.2 2.05-6.25.55 2.6 2.15 5.1 4.2 6.75 1.6 1.3 2.4 3.05 2.4 4.75a6.75 6.75 0 0 1-13.5 0c0-1.2.5-2.4 1.15-3.15a2.75 2.75 0 0 0 2.2 3.15Z" />',
   },
   {
-    "name": "Flip",
-    "svg": "<path d=\"M12 4v16\" />\r\n      <path d=\"M9 8 6 12l3 4\" />\r\n      <path d=\"M15 8 18 12l-3 4\" />"
+    name: "Flip",
+    svg: '<path d="M12 4v16" />\r\n      <path d="M9 8 6 12l3 4" />\r\n      <path d="M15 8 18 12l-3 4" />',
   },
   {
-    "name": "Folder",
-    "svg": "<path d=\"M3.5 6.5A2 2 0 0 1 5.5 4.5h3.4a2 2 0 0 1 1.5.7l1.35 1.55a1 1 0 0 0 .75.35h6.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V6.5Z\" />"
+    name: "Folder",
+    svg: '<path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h3.4a2 2 0 0 1 1.5.7l1.35 1.55a1 1 0 0 0 .75.35h6.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V6.5Z" />',
   },
   {
-    "name": "Gamepad",
-    "svg": "<rect x=\"2.5\" y=\"8\" width=\"19\" height=\"9\" rx=\"3.5\" />\r\n      <path d=\"M6.5 10.5v3M5 12h3\" />\r\n      <circle data-dot cx=\"15.5\" cy=\"10.8\" r=\"1.3\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"18.5\" cy=\"13.2\" r=\"1.3\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Gamepad",
+    svg: '<rect x="2.5" y="8" width="19" height="9" rx="3.5" />\r\n      <path d="M6.5 10.5v3M5 12h3" />\r\n      <circle data-dot cx="15.5" cy="10.8" r="1.3" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="18.5" cy="13.2" r="1.3" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Gear",
-    "svg": "<path d=\"M10.61 3.21A8.9 8.9 0 0 1 13.39 3.21L13.52 5.68A6.5 6.5 0 0 1 15.4 6.46L17.23 4.8A8.9 8.9 0 0 1 19.2 6.77L17.54 8.6A6.5 6.5 0 0 1 18.32 10.48L20.79 10.61A8.9 8.9 0 0 1 20.79 13.39L18.32 13.52A6.5 6.5 0 0 1 17.54 15.4L19.2 17.23A8.9 8.9 0 0 1 17.23 19.2L15.4 17.54A6.5 6.5 0 0 1 13.52 18.32L13.39 20.79A8.9 8.9 0 0 1 10.61 20.79L10.48 18.32A6.5 6.5 0 0 1 8.6 17.54L6.77 19.2A8.9 8.9 0 0 1 4.8 17.23L6.46 15.4A6.5 6.5 0 0 1 5.68 13.52L3.21 13.39A8.9 8.9 0 0 1 3.21 10.61L5.68 10.48A6.5 6.5 0 0 1 6.46 8.6L4.8 6.77A8.9 8.9 0 0 1 6.77 4.8L8.6 6.46A6.5 6.5 0 0 1 10.48 5.68Z\" />\r\n      <circle cx=\"12\" cy=\"12\" r=\"3.25\" />"
+    name: "Gear",
+    svg: '<path d="M10.61 3.21A8.9 8.9 0 0 1 13.39 3.21L13.52 5.68A6.5 6.5 0 0 1 15.4 6.46L17.23 4.8A8.9 8.9 0 0 1 19.2 6.77L17.54 8.6A6.5 6.5 0 0 1 18.32 10.48L20.79 10.61A8.9 8.9 0 0 1 20.79 13.39L18.32 13.52A6.5 6.5 0 0 1 17.54 15.4L19.2 17.23A8.9 8.9 0 0 1 17.23 19.2L15.4 17.54A6.5 6.5 0 0 1 13.52 18.32L13.39 20.79A8.9 8.9 0 0 1 10.61 20.79L10.48 18.32A6.5 6.5 0 0 1 8.6 17.54L6.77 19.2A8.9 8.9 0 0 1 4.8 17.23L6.46 15.4A6.5 6.5 0 0 1 5.68 13.52L3.21 13.39A8.9 8.9 0 0 1 3.21 10.61L5.68 10.48A6.5 6.5 0 0 1 6.46 8.6L4.8 6.77A8.9 8.9 0 0 1 6.77 4.8L8.6 6.46A6.5 6.5 0 0 1 10.48 5.68Z" />\r\n      <circle cx="12" cy="12" r="3.25" />',
   },
   {
-    "name": "Globe",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M3 12h18\" />\r\n      <path d=\"M12 3c2.45 2.5 2.45 15.5 0 18M12 3c-2.45 2.5-2.45 15.5 0 18\" />"
+    name: "Globe",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M3 12h18" />\r\n      <path d="M12 3c2.45 2.5 2.45 15.5 0 18M12 3c-2.45 2.5-2.45 15.5 0 18" />',
   },
   {
-    "name": "Grade",
-    "svg": "<path d=\"M12 3.65 14.32 9.15 20.27 9.66 15.76 13.57 17.11 19.39 12 16.3 6.89 19.39 8.24 13.57 3.73 9.66 9.68 9.15Z\" />"
+    name: "Grade",
+    svg: '<path d="M12 3.65 14.32 9.15 20.27 9.66 15.76 13.57 17.11 19.39 12 16.3 6.89 19.39 8.24 13.57 3.73 9.66 9.68 9.15Z" />',
   },
   {
-    "name": "GraduationCap",
-    "svg": "<path d=\"M12 4 21 8l-9 4-9-4 9-4Z\" />\r\n      <path d=\"M6.5 9.5V13c0 1.6 2.45 2.75 5.5 2.75s5.5-1.15 5.5-2.75V9.5\" />\r\n      <path d=\"M19 9.25V13\" />\r\n      <circle data-dot cx=\"19\" cy=\"14.75\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "GraduationCap",
+    svg: '<path d="M12 4 21 8l-9 4-9-4 9-4Z" />\r\n      <path d="M6.5 9.5V13c0 1.6 2.45 2.75 5.5 2.75s5.5-1.15 5.5-2.75V9.5" />\r\n      <path d="M19 9.25V13" />\r\n      <circle data-dot cx="19" cy="14.75" r="1.2" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Grip",
-    "svg": "<circle data-dot cx=\"9\" cy=\"6\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"15\" cy=\"6\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"9\" cy=\"12\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"15\" cy=\"12\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"9\" cy=\"18\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"15\" cy=\"18\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Grip",
+    svg: '<circle data-dot cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="15" cy="6" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Headphones",
-    "svg": "<path data-draw pathLength=\"24\" d=\"M5.25 13V11a6.75 6.75 0 0 1 13.5 0v2\" />\r\n      <rect x=\"3\" y=\"12.5\" width=\"4.5\" height=\"8\" rx=\"2.25\" />\r\n      <rect x=\"16.5\" y=\"12.5\" width=\"4.5\" height=\"8\" rx=\"2.25\" />"
+    name: "Headphones",
+    svg: '<path data-draw pathLength="24" d="M5.25 13V11a6.75 6.75 0 0 1 13.5 0v2" />\r\n      <rect x="3" y="12.5" width="4.5" height="8" rx="2.25" />\r\n      <rect x="16.5" y="12.5" width="4.5" height="8" rx="2.25" />',
   },
   {
-    "name": "Heart",
-    "svg": "<path d=\"M12 19.6 4.9 12.5a5.05 5.05 0 0 1 7.1-7.1 5.05 5.05 0 0 1 7.1 7.1L12 19.6Z\" />"
+    name: "Heart",
+    svg: '<path d="M12 19.6 4.9 12.5a5.05 5.05 0 0 1 7.1-7.1 5.05 5.05 0 0 1 7.1 7.1L12 19.6Z" />',
   },
   {
-    "name": "Help",
-    "svg": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\" />\r\n      <path d=\"M9.4 9.6a3 3 0 0 1 5.3.9c0 1.8-2.7 2.2-2.7 3.7v.4\" />\r\n      <circle data-dot cx=\"12\" cy=\"17.1\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Help",
+    svg: '<rect x="3" y="3" width="18" height="18" rx="5" />\r\n      <path d="M9.4 9.6a3 3 0 0 1 5.3.9c0 1.8-2.7 2.2-2.7 3.7v.4" />\r\n      <circle data-dot cx="12" cy="17.1" r="1.15" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Home",
-    "svg": "<path d=\"M3.5 10.75 10.85 4.6a1.8 1.8 0 0 1 2.3 0l7.35 6.15\" />\r\n      <path d=\"M5.5 9.3V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.3\" />\r\n      <path d=\"M9.75 21v-5.25A1.25 1.25 0 0 1 11 14.5h2a1.25 1.25 0 0 1 1.25 1.25V21\" />"
+    name: "Home",
+    svg: '<path d="M3.5 10.75 10.85 4.6a1.8 1.8 0 0 1 2.3 0l7.35 6.15" />\r\n      <path d="M5.5 9.3V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.3" />\r\n      <path d="M9.75 21v-5.25A1.25 1.25 0 0 1 11 14.5h2a1.25 1.25 0 0 1 1.25 1.25V21" />',
   },
   {
-    "name": "Hourglass",
-    "svg": "<path d=\"M6.5 3.5h11M6.5 20.5h11\" />\r\n      <path d=\"M7.5 3.5c0 4.5 4.5 6 4.5 8.5s-4.5 4-4.5 8.5\" />\r\n      <path d=\"M16.5 3.5c0 4.5-4.5 6-4.5 8.5s4.5 4 4.5 8.5\" />"
+    name: "Hourglass",
+    svg: '<path d="M6.5 3.5h11M6.5 20.5h11" />\r\n      <path d="M7.5 3.5c0 4.5 4.5 6 4.5 8.5s-4.5 4-4.5 8.5" />\r\n      <path d="M16.5 3.5c0 4.5-4.5 6-4.5 8.5s4.5 4 4.5 8.5" />',
   },
   {
-    "name": "Image",
-    "svg": "<rect x=\"3\" y=\"4.5\" width=\"18\" height=\"15\" rx=\"3.5\" />\r\n      <circle data-dot cx=\"8.75\" cy=\"9.5\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />\r\n      <path d=\"M3.9 16.5 8 12.4a1.5 1.5 0 0 1 2.1 0l2.85 2.85 1.95-1.95a1.5 1.5 0 0 1 2.1 0l3.1 3.1\" />"
+    name: "Image",
+    svg: '<rect x="3" y="4.5" width="18" height="15" rx="3.5" />\r\n      <circle data-dot cx="8.75" cy="9.5" r="1.35" fill="currentColor" stroke="none" />\r\n      <path d="M3.9 16.5 8 12.4a1.5 1.5 0 0 1 2.1 0l2.85 2.85 1.95-1.95a1.5 1.5 0 0 1 2.1 0l3.1 3.1" />',
   },
   {
-    "name": "Info",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <path d=\"M12 11.25v5\" />\r\n      <circle data-dot cx=\"12\" cy=\"8.15\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Info",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <path d="M12 11.25v5" />\r\n      <circle data-dot cx="12" cy="8.15" r="1.15" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Italic",
-    "svg": "<path d=\"M10 5.5h8.5M5.5 18.5H14M14.75 5.5 9.25 18.5\" />"
+    name: "Italic",
+    svg: '<path d="M10 5.5h8.5M5.5 18.5H14M14.75 5.5 9.25 18.5" />',
   },
   {
-    "name": "Key",
-    "svg": "<circle cx=\"8.75\" cy=\"8.75\" r=\"4.25\" />\r\n      <path d=\"m11.75 11.75 8 8\" />\r\n      <path d=\"M15.25 15.25 17.5 13M18 18l2-2\" />"
+    name: "Key",
+    svg: '<circle cx="8.75" cy="8.75" r="4.25" />\r\n      <path d="m11.75 11.75 8 8" />\r\n      <path d="M15.25 15.25 17.5 13M18 18l2-2" />',
   },
   {
-    "name": "Lightbulb",
-    "svg": "<path d=\"M12 3.25a6.25 6.25 0 0 1 4.15 10.9c-.72.65-1.15 1.35-1.15 2.35H9c0-1-.43-1.7-1.15-2.35A6.25 6.25 0 0 1 12 3.25Z\" />\r\n      <path d=\"M9.5 19h5M10.75 21.5h2.5\" />"
+    name: "Lightbulb",
+    svg: '<path d="M12 3.25a6.25 6.25 0 0 1 4.15 10.9c-.72.65-1.15 1.35-1.15 2.35H9c0-1-.43-1.7-1.15-2.35A6.25 6.25 0 0 1 12 3.25Z" />\r\n      <path d="M9.5 19h5M10.75 21.5h2.5" />',
   },
   {
-    "name": "ListCheck",
-    "svg": "<path d=\"M9 6h11M9 12h11M9 18h8\" />\r\n      <path d=\"M2.5 12.8 5 15 8.5 8.5\" />"
+    name: "ListCheck",
+    svg: '<path d="M9 6h11M9 12h11M9 18h8" />\r\n      <path d="M2.5 12.8 5 15 8.5 8.5" />',
   },
   {
-    "name": "Lock",
-    "svg": "<rect x=\"4\" y=\"10.5\" width=\"16\" height=\"10\" rx=\"3\" />\r\n      <path d=\"M8 10.5V7a4 4 0 0 1 8 0v3.5\" />\r\n      <circle data-dot cx=\"12\" cy=\"15.5\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Lock",
+    svg: '<rect x="4" y="10.5" width="16" height="10" rx="3" />\r\n      <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />\r\n      <circle data-dot cx="12" cy="15.5" r="1.35" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "LogIn",
-    "svg": "<path d=\"M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5\" />\r\n      <path d=\"m14 16.5-4.5-4.5L14 7.5M20.5 12H9.5\" />"
+    name: "LogIn",
+    svg: '<path d="M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5" />\r\n      <path d="m14 16.5-4.5-4.5L14 7.5M20.5 12H9.5" />',
   },
   {
-    "name": "LogOut",
-    "svg": "<path d=\"M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5\" />\r\n      <path d=\"m16 16.5 4.5-4.5L16 7.5M20.5 12H9.5\" />"
+    name: "LogOut",
+    svg: '<path d="M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5" />\r\n      <path d="m16 16.5 4.5-4.5L16 7.5M20.5 12H9.5" />',
   },
   {
-    "name": "MarkAllRead",
-    "svg": "<path d=\"M3.5 12.5 6.5 15 12.5 9\" />\r\n      <path d=\"M8.5 12.5 11.5 15 17.5 9\" />"
+    name: "MarkAllRead",
+    svg: '<path d="M3.5 12.5 6.5 15 12.5 9" />\r\n      <path d="M8.5 12.5 11.5 15 17.5 9" />',
   },
   {
-    "name": "Match",
-    "svg": "<path d=\"M4.5 9h11m-3-3 3 3-3 3\" />\r\n      <path d=\"M19.5 15H8.5m3-3-3 3 3 3\" />"
+    name: "Match",
+    svg: '<path d="M4.5 9h11m-3-3 3 3-3 3" />\r\n      <path d="M19.5 15H8.5m3-3-3 3 3 3" />',
   },
   {
-    "name": "Maximize",
-    "svg": "<path d=\"M9 3.5H5.5a2 2 0 0 0-2 2V9M15 3.5h3.5a2 2 0 0 1 2 2V9M20.5 15v3.5a2 2 0 0 1-2 2H15M9 20.5H5.5a2 2 0 0 1-2-2V15\" />"
+    name: "Maximize",
+    svg: '<path d="M9 3.5H5.5a2 2 0 0 0-2 2V9M15 3.5h3.5a2 2 0 0 1 2 2V9M20.5 15v3.5a2 2 0 0 1-2 2H15M9 20.5H5.5a2 2 0 0 1-2-2V15" />',
   },
   {
-    "name": "Medal",
-    "svg": "<path d=\"M8.5 3 11 8.75M15.5 3 13 8.75\" />\r\n      <circle cx=\"12\" cy=\"14.4\" r=\"6\" />\r\n      <path\r\n        d=\"M12 10.8 12.97 13.07 15.42 13.29 13.57 14.91 14.12 17.31 12 16.05 9.88 17.31 10.43 14.91 8.58 13.29 11.03 13.07Z\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />"
+    name: "Medal",
+    svg: '<path d="M8.5 3 11 8.75M15.5 3 13 8.75" />\r\n      <circle cx="12" cy="14.4" r="6" />\r\n      <path\r\n        d="M12 10.8 12.97 13.07 15.42 13.29 13.57 14.91 14.12 17.31 12 16.05 9.88 17.31 10.43 14.91 8.58 13.29 11.03 13.07Z"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />',
   },
   {
-    "name": "Megaphone",
-    "svg": "<path d=\"M4 10.75 19.5 6v12L4 13.25v-2.5Z\" />\r\n      <path d=\"M11.5 15.55a3.1 3.1 0 1 1-4.5-1.4\" />\r\n      <path d=\"M21 10.25a2.75 2.75 0 0 1 0 3.5\" />"
+    name: "Megaphone",
+    svg: '<path d="M4 10.75 19.5 6v12L4 13.25v-2.5Z" />\r\n      <path d="M11.5 15.55a3.1 3.1 0 1 1-4.5-1.4" />\r\n      <path d="M21 10.25a2.75 2.75 0 0 1 0 3.5" />',
   },
   {
-    "name": "Menu",
-    "svg": "<path d=\"M4 6h16M4 12h16M4 18h16\" />"
+    name: "Menu",
+    svg: '<path d="M4 6h16M4 12h16M4 18h16" />',
   },
   {
-    "name": "Minimize",
-    "svg": "<path d=\"M3.5 9H7a2 2 0 0 0 2-2V3.5M20.5 9H17a2 2 0 0 1-2-2V3.5M3.5 15H7a2 2 0 0 1 2 2v3.5M20.5 15H17a2 2 0 0 0-2 2v3.5\" />"
+    name: "Minimize",
+    svg: '<path d="M3.5 9H7a2 2 0 0 0 2-2V3.5M20.5 9H17a2 2 0 0 1-2-2V3.5M3.5 15H7a2 2 0 0 1 2 2v3.5M20.5 15H17a2 2 0 0 0-2 2v3.5" />',
   },
   {
-    "name": "Minus",
-    "svg": "<path d=\"M5 12h14\" />"
+    name: "Minus",
+    svg: '<path d="M5 12h14" />',
   },
   {
-    "name": "Monitor",
-    "svg": "<rect x=\"2.5\" y=\"4\" width=\"19\" height=\"13\" rx=\"3\" />\r\n      <path d=\"M12 17v3.5M8 20.5h8\" />"
+    name: "Monitor",
+    svg: '<rect x="2.5" y="4" width="19" height="13" rx="3" />\r\n      <path d="M12 17v3.5M8 20.5h8" />',
   },
   {
-    "name": "MoreVert",
-    "svg": "<circle data-dot cx=\"12\" cy=\"5.5\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"12\" cy=\"12\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"12\" cy=\"18.5\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "MoreVert",
+    svg: '<circle data-dot cx="12" cy="5.5" r="1.35" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="12" cy="18.5" r="1.35" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "NumberedList",
-    "svg": "<path d=\"M10 6h10M10 12h10M10 18h10\" />\r\n      <path d=\"M3.75 4.55 5.5 3.5v5M4 8.5h3\" />\r\n      <path d=\"M3.6 10.9a1.6 1.6 0 0 1 2.75 1.1c0 1.15-2.75 1.9-2.75 3.25h2.9\" />\r\n      <path d=\"M3.7 16.15a1.5 1.5 0 0 1 2.6 1.05A1.35 1.35 0 0 1 4.95 18.6a1.4 1.4 0 0 1 1.4 1.4 1.5 1.5 0 0 1-2.65 1.05\" />"
+    name: "NumberedList",
+    svg: '<path d="M10 6h10M10 12h10M10 18h10" />\r\n      <path d="M3.75 4.55 5.5 3.5v5M4 8.5h3" />\r\n      <path d="M3.6 10.9a1.6 1.6 0 0 1 2.75 1.1c0 1.15-2.75 1.9-2.75 3.25h2.9" />\r\n      <path d="M3.7 16.15a1.5 1.5 0 0 1 2.6 1.05A1.35 1.35 0 0 1 4.95 18.6a1.4 1.4 0 0 1 1.4 1.4 1.5 1.5 0 0 1-2.65 1.05" />',
   },
   {
-    "name": "Palette",
-    "svg": "<path d=\"M12 3a9 9 0 1 0 0 18c1.35 0 1.95-.9 1.95-1.95s.65-2.1 2.1-2.1h1.7A5.25 5.25 0 0 0 21 11.7A9 9 0 0 0 12 3Z\" />\r\n      <circle data-dot cx=\"7.5\" cy=\"12\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"9.75\" cy=\"8.25\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"14.25\" cy=\"8\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />\r\n      <circle data-dot cx=\"16.75\" cy=\"11.25\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Palette",
+    svg: '<path d="M12 3a9 9 0 1 0 0 18c1.35 0 1.95-.9 1.95-1.95s.65-2.1 2.1-2.1h1.7A5.25 5.25 0 0 0 21 11.7A9 9 0 0 0 12 3Z" />\r\n      <circle data-dot cx="7.5" cy="12" r="1.15" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="9.75" cy="8.25" r="1.15" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="14.25" cy="8" r="1.15" fill="currentColor" stroke="none" />\r\n      <circle data-dot cx="16.75" cy="11.25" r="1.15" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Paperclip",
-    "svg": "<path d=\"M19.5 11.75 11 20.25a5.25 5.25 0 0 1-7.4-7.4l8.65-8.65a3.55 3.55 0 0 1 4.95 4.95l-8.65 8.65a1.75 1.75 0 0 1-2.45-2.45l7.65-7.65\" />"
+    name: "Paperclip",
+    svg: '<path d="M19.5 11.75 11 20.25a5.25 5.25 0 0 1-7.4-7.4l8.65-8.65a3.55 3.55 0 0 1 4.95 4.95l-8.65 8.65a1.75 1.75 0 0 1-2.45-2.45l7.65-7.65" />',
   },
   {
-    "name": "Pause",
-    "svg": "<rect\r\n        data-pulse\r\n        x=\"7.5\"\r\n        y=\"5\"\r\n        width=\"3.5\"\r\n        height=\"14\"\r\n        rx=\"1.5\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />\r\n      <rect\r\n        data-pulse\r\n        x=\"13\"\r\n        y=\"5\"\r\n        width=\"3.5\"\r\n        height=\"14\"\r\n        rx=\"1.5\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />"
+    name: "Pause",
+    svg: '<rect\r\n        data-pulse\r\n        x="7.5"\r\n        y="5"\r\n        width="3.5"\r\n        height="14"\r\n        rx="1.5"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />\r\n      <rect\r\n        data-pulse\r\n        x="13"\r\n        y="5"\r\n        width="3.5"\r\n        height="14"\r\n        rx="1.5"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />',
   },
   {
-    "name": "Pencil",
-    "svg": "<path d=\"M15 5.5 18.5 9\" />\r\n      <path d=\"M4.5 19.5l.9-3.55a2 2 0 0 1 .53-.95L16.6 4.35a2.35 2.35 0 0 1 3.18 3.18L9.07 18.04a2 2 0 0 1-.96.53l-3.61.93Z\" />"
+    name: "Pencil",
+    svg: '<path d="M15 5.5 18.5 9" />\r\n      <path d="M4.5 19.5l.9-3.55a2 2 0 0 1 .53-.95L16.6 4.35a2.35 2.35 0 0 1 3.18 3.18L9.07 18.04a2 2 0 0 1-.96.53l-3.61.93Z" />',
   },
   {
-    "name": "Pie",
-    "svg": "<path d=\"M20 16.1A9 9 0 1 1 9.2 3.5\" />\r\n      <path d=\"M21 12A9 9 0 0 0 12 3v9Z\" />"
+    name: "Pie",
+    svg: '<path d="M20 16.1A9 9 0 1 1 9.2 3.5" />\r\n      <path d="M21 12A9 9 0 0 0 12 3v9Z" />',
   },
   {
-    "name": "Play",
-    "svg": "<path\r\n        data-pulse\r\n        d=\"M8 6.35a1.2 1.2 0 0 1 1.8-1.04l9.1 5.65a1.2 1.2 0 0 1 0 2.08l-9.1 5.65A1.2 1.2 0 0 1 8 17.65V6.35Z\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />"
+    name: "Play",
+    svg: '<path\r\n        data-pulse\r\n        d="M8 6.35a1.2 1.2 0 0 1 1.8-1.04l9.1 5.65a1.2 1.2 0 0 1 0 2.08l-9.1 5.65A1.2 1.2 0 0 1 8 17.65V6.35Z"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />',
   },
   {
-    "name": "Plus",
-    "svg": "<path d=\"M12 5v14M5 12h14\" />"
+    name: "Plus",
+    svg: '<path d="M12 5v14M5 12h14" />',
   },
   {
-    "name": "Publish",
-    "svg": "<path d=\"M12 2.5c2.75 2.6 4.25 6 4.25 9.9 0 2-.4 3.9-1.15 5.6h-6.2A14.4 14.4 0 0 1 7.75 12.4c0-3.9 1.5-7.3 4.25-9.9Z\" />\r\n      <path d=\"M8.55 17.05 6 19V14l1.9-1.5M15.45 17.05 18 19v-5l-1.9-1.5\" />\r\n      <circle cx=\"12\" cy=\"10.25\" r=\"2\" />"
+    name: "Publish",
+    svg: '<path d="M12 2.5c2.75 2.6 4.25 6 4.25 9.9 0 2-.4 3.9-1.15 5.6h-6.2A14.4 14.4 0 0 1 7.75 12.4c0-3.9 1.5-7.3 4.25-9.9Z" />\r\n      <path d="M8.55 17.05 6 19V14l1.9-1.5M15.45 17.05 18 19v-5l-1.9-1.5" />\r\n      <circle cx="12" cy="10.25" r="2" />',
   },
   {
-    "name": "Quote",
-    "svg": "<path\r\n        d=\"M4 15.5c0-3.5 1.6-6.1 4.6-7.5l.9 1.9c-1.6.85-2.6 2-2.9 3.35h1.9V17H4v-1.5Z\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />\r\n      <path\r\n        d=\"M13.5 15.5c0-3.5 1.6-6.1 4.6-7.5l.9 1.9c-1.6.85-2.6 2-2.9 3.35H18V17h-4.5v-1.5Z\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />"
+    name: "Quote",
+    svg: '<path\r\n        d="M4 15.5c0-3.5 1.6-6.1 4.6-7.5l.9 1.9c-1.6.85-2.6 2-2.9 3.35h1.9V17H4v-1.5Z"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />\r\n      <path\r\n        d="M13.5 15.5c0-3.5 1.6-6.1 4.6-7.5l.9 1.9c-1.6.85-2.6 2-2.9 3.35H18V17h-4.5v-1.5Z"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />',
   },
   {
-    "name": "RadioDot",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <circle data-dot cx=\"12\" cy=\"12\" r=\"3.25\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "RadioDot",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <circle data-dot cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Redo",
-    "svg": "<path d=\"m15 14 5-5-5-5\" />\n      <path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13\" />"
+    name: "Redo",
+    svg: '<path d="m15 14 5-5-5-5" />\n      <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" />',
   },
   {
-    "name": "Restore",
-    "svg": "<path d=\"M21 17a9 9 0 0 0-15-6.7L3 13\" />\n      <path d=\"M3 7v6h6\" />\n      <circle data-dot cx=\"12\" cy=\"17\" r=\"1\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Restore",
+    svg: '<path d="M21 17a9 9 0 0 0-15-6.7L3 13" />\n      <path d="M3 7v6h6" />\n      <circle data-dot cx="12" cy="17" r="1" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "RotateLeft",
-    "svg": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" />\n      <path d=\"M3 3v5h5\" />"
+    name: "RotateLeft",
+    svg: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />\n      <path d="M3 3v5h5" />',
   },
   {
-    "name": "RotateRight",
-    "svg": "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\" />\n      <path d=\"M21 3v5h-5\" />"
+    name: "RotateRight",
+    svg: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />\n      <path d="M21 3v5h-5" />',
   },
   {
-    "name": "Search",
-    "svg": "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\" />\r\n      <path d=\"m15.25 15.25 4.75 4.75\" />"
+    name: "Search",
+    svg: '<circle cx="10.5" cy="10.5" r="6.5" />\r\n      <path d="m15.25 15.25 4.75 4.75" />',
   },
   {
-    "name": "Send",
-    "svg": "<path d=\"M20.5 3.5 3.6 10.35a.75.75 0 0 0 .05 1.4l5.6 1.99 1.99 5.6a.75.75 0 0 0 1.4.05L20.5 3.5Z\" />\r\n      <path d=\"M10.25 13.75 20.5 3.5\" />"
+    name: "Send",
+    svg: '<path d="M20.5 3.5 3.6 10.35a.75.75 0 0 0 .05 1.4l5.6 1.99 1.99 5.6a.75.75 0 0 0 1.4.05L20.5 3.5Z" />\r\n      <path d="M10.25 13.75 20.5 3.5" />',
   },
   {
-    "name": "Sparkle",
-    "svg": "<path\r\n        d=\"M12 3.5 13.94 10.06 20.5 12 13.94 13.94 12 20.5 10.06 13.94 3.5 12 10.06 10.06Z\"\r\n        fill=\"currentColor\"\r\n        stroke=\"none\"\r\n      />"
+    name: "Sparkle",
+    svg: '<path\r\n        d="M12 3.5 13.94 10.06 20.5 12 13.94 13.94 12 20.5 10.06 13.94 3.5 12 10.06 10.06Z"\r\n        fill="currentColor"\r\n        stroke="none"\r\n      />',
   },
   {
-    "name": "Sprout",
-    "svg": "<path d=\"M12 20.5v-6.5\" />\r\n      <path d=\"M12 14c0-3.3 2.6-5.5 6.5-5.5 0 3.3-2.6 5.5-6.5 5.5Z\" />\r\n      <path d=\"M12 16.75c0-3.3-2.6-5.5-6.5-5.5 0 3.3 2.6 5.5 6.5 5.5Z\" />"
+    name: "Sprout",
+    svg: '<path d="M12 20.5v-6.5" />\r\n      <path d="M12 14c0-3.3 2.6-5.5 6.5-5.5 0 3.3-2.6 5.5-6.5 5.5Z" />\r\n      <path d="M12 16.75c0-3.3-2.6-5.5-6.5-5.5 0 3.3 2.6 5.5 6.5 5.5Z" />',
   },
   {
-    "name": "Stack",
-    "svg": "<path d=\"M12 3.5 20.5 8 12 12.5 3.5 8 12 3.5Z\" />\r\n      <path d=\"M3.5 12 12 16.5l8.5-4.5\" />\r\n      <path d=\"M3.5 16 12 20.5l8.5-4.5\" />"
+    name: "Stack",
+    svg: '<path d="M12 3.5 20.5 8 12 12.5 3.5 8 12 3.5Z" />\r\n      <path d="M3.5 12 12 16.5l8.5-4.5" />\r\n      <path d="M3.5 16 12 20.5l8.5-4.5" />',
   },
   {
-    "name": "StickyNote",
-    "svg": "<path d=\"M4.5 6.5A2 2 0 0 1 6.5 4.5h11a2 2 0 0 1 2 2V13L13 19.5H6.5a2 2 0 0 1-2-2V6.5Z\" />\r\n      <path d=\"M19.5 13H15a2 2 0 0 0-2 2v4.5\" />"
+    name: "StickyNote",
+    svg: '<path d="M4.5 6.5A2 2 0 0 1 6.5 4.5h11a2 2 0 0 1 2 2V13L13 19.5H6.5a2 2 0 0 1-2-2V6.5Z" />\r\n      <path d="M19.5 13H15a2 2 0 0 0-2 2v4.5" />',
   },
   {
-    "name": "Strikethrough",
-    "svg": "<path d=\"M15.5 6.5H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8\" />\r\n      <path d=\"M5 11.5h14\" />"
+    name: "Strikethrough",
+    svg: '<path d="M15.5 6.5H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8" />\r\n      <path d="M5 11.5h14" />',
   },
   {
-    "name": "Subscript",
-    "svg": "<path d=\"M5 9 11 15M11 9 5 15\" />\r\n      <path d=\"M14 16a1.2 1.2 0 0 1 2.06.825c0 .86-2.06 1.425-2.06 2.44h2.18\" />"
+    name: "Subscript",
+    svg: '<path d="M5 9 11 15M11 9 5 15" />\r\n      <path d="M14 16a1.2 1.2 0 0 1 2.06.825c0 .86-2.06 1.425-2.06 2.44h2.18" />',
   },
   {
-    "name": "Superscript",
-    "svg": "<path d=\"M5 9 11 15M11 9 5 15\" />\r\n      <path d=\"M14 4a1.2 1.2 0 0 1 2.06.825c0 .86-2.06 1.425-2.06 2.44h2.18\" />"
+    name: "Superscript",
+    svg: '<path d="M5 9 11 15M11 9 5 15" />\r\n      <path d="M14 4a1.2 1.2 0 0 1 2.06.825c0 .86-2.06 1.425-2.06 2.44h2.18" />',
   },
   {
-    "name": "SwapHorizontal",
-    "svg": "<path d=\"M5 9h12M13.5 5.5 17 9l-3.5 3.5\" />\r\n      <path d=\"M19 15H7M10.5 11.5 7 15l3.5 3.5\" />"
+    name: "SwapHorizontal",
+    svg: '<path d="M5 9h12M13.5 5.5 17 9l-3.5 3.5" />\r\n      <path d="M19 15H7M10.5 11.5 7 15l3.5 3.5" />',
   },
   {
-    "name": "Table",
-    "svg": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3.5\" />\r\n      <path d=\"M4 12h16M12 4v16\" />"
+    name: "Table",
+    svg: '<rect x="4" y="4" width="16" height="16" rx="3.5" />\r\n      <path d="M4 12h16M12 4v16" />',
   },
   {
-    "name": "Tag",
-    "svg": "<path d=\"M12.5 3.5H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l6-6a2 2 0 0 0 0-2.8l-9-9a2 2 0 0 0-1.4-.6Z\" />\r\n      <circle data-dot cx=\"8\" cy=\"8\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Tag",
+    svg: '<path d="M12.5 3.5H6a2 2 0 0 0-2 2v6.5a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l6-6a2 2 0 0 0 0-2.8l-9-9a2 2 0 0 0-1.4-.6Z" />\r\n      <circle data-dot cx="8" cy="8" r="1.35" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Target",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <circle cx=\"12\" cy=\"12\" r=\"4.75\" />\r\n      <circle data-dot cx=\"12\" cy=\"12\" r=\"1.35\" fill=\"currentColor\" stroke=\"none\" />"
+    name: "Target",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <circle cx="12" cy="12" r="4.75" />\r\n      <circle data-dot cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" />',
   },
   {
-    "name": "Text",
-    "svg": "<path d=\"M4 6h16M4 12h16M4 18h11\" />"
+    name: "Text",
+    svg: '<path d="M4 6h16M4 12h16M4 18h11" />',
   },
   {
-    "name": "Trash",
-    "svg": "<path d=\"M4 7h16\" />\r\n      <path d=\"M9.5 7V5.25A1.75 1.75 0 0 1 11.25 3.5h1.5A1.75 1.75 0 0 1 14.5 5.25V7\" />\r\n      <path d=\"M5.75 7 6.6 19.15A2.5 2.5 0 0 0 9.1 21.5h5.8a2.5 2.5 0 0 0 2.5-2.35L18.25 7\" />\r\n      <path d=\"M10.25 11.25v6M13.75 11.25v6\" />"
+    name: "Trash",
+    svg: '<path d="M4 7h16" />\r\n      <path d="M9.5 7V5.25A1.75 1.75 0 0 1 11.25 3.5h1.5A1.75 1.75 0 0 1 14.5 5.25V7" />\r\n      <path d="M5.75 7 6.6 19.15A2.5 2.5 0 0 0 9.1 21.5h5.8a2.5 2.5 0 0 0 2.5-2.35L18.25 7" />\r\n      <path d="M10.25 11.25v6M13.75 11.25v6" />',
   },
   {
-    "name": "TrendingUp",
-    "svg": "<path d=\"M4 17 9.5 12 13 14.5 20 7\" />\r\n      <path d=\"M14.5 7H20v5.5\" />"
+    name: "TrendingUp",
+    svg: '<path d="M4 17 9.5 12 13 14.5 20 7" />\r\n      <path d="M14.5 7H20v5.5" />',
   },
   {
-    "name": "Trophy",
-    "svg": "<path d=\"M6 4h12v5a6 6 0 0 1-12 0V4Z\" />\r\n      <path d=\"M6 6a3.5 3.5 0 0 0 0 6\" />\r\n      <path d=\"M18 6a3.5 3.5 0 0 1 0 6\" />\r\n      <path d=\"M12 15v2.5\" />\r\n      <path d=\"M9 18.5h6\" />\r\n      <path d=\"M7.5 21h9\" />"
+    name: "Trophy",
+    svg: '<path d="M6 4h12v5a6 6 0 0 1-12 0V4Z" />\r\n      <path d="M6 6a3.5 3.5 0 0 0 0 6" />\r\n      <path d="M18 6a3.5 3.5 0 0 1 0 6" />\r\n      <path d="M12 15v2.5" />\r\n      <path d="M9 18.5h6" />\r\n      <path d="M7.5 21h9" />',
   },
   {
-    "name": "TrueFalse",
-    "svg": "<path d=\"M3 8.75 6.25 12 12 5.75\" />\r\n      <path d=\"M13.5 12.5 20.5 19.5M20.5 12.5l-7 7\" />"
+    name: "TrueFalse",
+    svg: '<path d="M3 8.75 6.25 12 12 5.75" />\r\n      <path d="M13.5 12.5 20.5 19.5M20.5 12.5l-7 7" />',
   },
   {
-    "name": "Undo",
-    "svg": "<path d=\"M9 14 4 9l5-5\" />\n      <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" />"
+    name: "Undo",
+    svg: '<path d="M9 14 4 9l5-5" />\n      <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />',
   },
   {
-    "name": "Upload",
-    "svg": "<path d=\"M12 15.5V4M8 8l4-4 4 4\" />\r\n      <path d=\"M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2\" />"
+    name: "Upload",
+    svg: '<path d="M12 15.5V4M8 8l4-4 4 4" />\r\n      <path d="M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2" />',
   },
   {
-    "name": "UserCircle",
-    "svg": "<circle cx=\"12\" cy=\"12\" r=\"9\" />\r\n      <circle cx=\"12\" cy=\"10\" r=\"2.5\" />\r\n      <path d=\"M6.5 18.5a5.5 5.5 0 0 1 11 0\" />"
+    name: "UserCircle",
+    svg: '<circle cx="12" cy="12" r="9" />\r\n      <circle cx="12" cy="10" r="2.5" />\r\n      <path d="M6.5 18.5a5.5 5.5 0 0 1 11 0" />',
   },
   {
-    "name": "UserMinus",
-    "svg": "<circle cx=\"9.25\" cy=\"8\" r=\"3.5\" />\r\n      <path d=\"M3 19.5a6.25 6.25 0 0 1 12.5 0\" />\r\n      <path d=\"M16 12h6\" />"
+    name: "UserMinus",
+    svg: '<circle cx="9.25" cy="8" r="3.5" />\r\n      <path d="M3 19.5a6.25 6.25 0 0 1 12.5 0" />\r\n      <path d="M16 12h6" />',
   },
   {
-    "name": "UserPlus",
-    "svg": "<circle cx=\"9.25\" cy=\"8\" r=\"3.5\" />\r\n      <path d=\"M3 19.5a6.25 6.25 0 0 1 12.5 0\" />\r\n      <path d=\"M19 9v6M16 12h6\" />"
+    name: "UserPlus",
+    svg: '<circle cx="9.25" cy="8" r="3.5" />\r\n      <path d="M3 19.5a6.25 6.25 0 0 1 12.5 0" />\r\n      <path d="M19 9v6M16 12h6" />',
   },
   {
-    "name": "Users",
-    "svg": "<circle cx=\"9.5\" cy=\"8\" r=\"3.5\" />\r\n      <path d=\"M3.5 19.5a6 6 0 0 1 12 0\" />\r\n      <path d=\"M16 5.25a3.5 3.5 0 0 1 0 5.5\" />\r\n      <path d=\"M17.75 13.6a6 6 0 0 1 2.75 5.9\" />"
+    name: "Users",
+    svg: '<circle cx="9.5" cy="8" r="3.5" />\r\n      <path d="M3.5 19.5a6 6 0 0 1 12 0" />\r\n      <path d="M16 5.25a3.5 3.5 0 0 1 0 5.5" />\r\n      <path d="M17.75 13.6a6 6 0 0 1 2.75 5.9" />',
   },
   {
-    "name": "VerifiedBadge",
-    "svg": "<path d=\"M12 3.5 5.5 6V12C5.5 16.5 8 19.5 12 20.5 16 19.5 18.5 16.5 18.5 12V6Z\" />\r\n      <path data-draw pathLength=\"24\" d=\"M7.5 12.5 10.5 15 16.5 9\" />"
+    name: "VerifiedBadge",
+    svg: '<path d="M12 3.5 5.5 6V12C5.5 16.5 8 19.5 12 20.5 16 19.5 18.5 16.5 18.5 12V6Z" />\r\n      <path data-draw pathLength="24" d="M7.5 12.5 10.5 15 16.5 9" />',
   },
   {
-    "name": "Video",
-    "svg": "<rect x=\"3\" y=\"6\" width=\"12.5\" height=\"12\" rx=\"3.5\" />\r\n      <path d=\"M15.5 13.5 20.5 16.25V7.75L15.5 10.5\" />"
+    name: "Video",
+    svg: '<rect x="3" y="6" width="12.5" height="12" rx="3.5" />\r\n      <path d="M15.5 13.5 20.5 16.25V7.75L15.5 10.5" />',
   },
   {
-    "name": "X",
-    "svg": "<path d=\"M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5\" />"
-  }
+    name: "X",
+    svg: '<path d="M5.5 5.5 18.5 18.5M18.5 5.5 5.5 18.5" />',
+  },
 ];
 
 var BRAND_ICONS = [
   {
-    "name": "Facebook",
-    "svg": "<path\r\n        d=\"M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z\"\r\n        fill=\"#1877F2\"\r\n      />",
-    "isBrand": true
+    name: "Facebook",
+    svg: '<path\r\n        d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"\r\n        fill="#1877F2"\r\n      />',
+    isBrand: true,
   },
   {
-    "name": "Google",
-    "svg": "<path\r\n        d=\"M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z\"\r\n        fill=\"#4285F4\"\r\n      />\r\n      <path\r\n        d=\"M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z\"\r\n        fill=\"#34A853\"\r\n      />\r\n      <path\r\n        d=\"M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z\"\r\n        fill=\"#FBBC05\"\r\n      />\r\n      <path\r\n        d=\"M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z\"\r\n        fill=\"#EA4335\"\r\n      />",
-    "isBrand": true
+    name: "Google",
+    svg: '<path\r\n        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"\r\n        fill="#4285F4"\r\n      />\r\n      <path\r\n        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"\r\n        fill="#34A853"\r\n      />\r\n      <path\r\n        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"\r\n        fill="#FBBC05"\r\n      />\r\n      <path\r\n        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"\r\n        fill="#EA4335"\r\n      />',
+    isBrand: true,
   },
   {
-    "name": "Messenger",
-    "svg": "<defs>\r\n        <linearGradient id=\"lh-msg-grad\" x1=\"0\" y1=\"24\" x2=\"24\" y2=\"0\">\r\n          <stop offset=\"0%\" stopColor=\"#0099FF\" />\r\n          <stop offset=\"50%\" stopColor=\"#A033FF\" />\r\n          <stop offset=\"100%\" stopColor=\"#FF5280\" />\r\n        </linearGradient>\r\n      </defs>\r\n      <path\r\n        d=\"M12 2C6.48 2 2 6.15 2 11.27c0 2.9 1.4 5.5 3.7 7.24V22l3.38-1.86c.93.26 1.9.4 2.92.4 5.52 0 10-4.15 10-9.27S17.52 2 12 2z\"\r\n        fill=\"url(#lh-msg-grad)\"\r\n      />\r\n      <path\r\n        d=\"M7.5 13.2l3.02-4.79a.6.6 0 0 1 .9-.15l2.05 1.53a.6.6 0 0 0 .72 0l3.23-2.45c.42-.32.96.17.68.62l-3.02 4.79a.6.6 0 0 1-.9.15l-2.05-1.53a.6.6 0 0 0-.72 0l-3.23 2.45c-.42.32-.96-.17-.68-.62z\"\r\n        fill=\"#FFFFFF\"\r\n      />",
-    "isBrand": true
-  }
+    name: "Messenger",
+    svg: '<defs>\r\n        <linearGradient id="lh-msg-grad" x1="0" y1="24" x2="24" y2="0">\r\n          <stop offset="0%" stopColor="#0099FF" />\r\n          <stop offset="50%" stopColor="#A033FF" />\r\n          <stop offset="100%" stopColor="#FF5280" />\r\n        </linearGradient>\r\n      </defs>\r\n      <path\r\n        d="M12 2C6.48 2 2 6.15 2 11.27c0 2.9 1.4 5.5 3.7 7.24V22l3.38-1.86c.93.26 1.9.4 2.92.4 5.52 0 10-4.15 10-9.27S17.52 2 12 2z"\r\n        fill="url(#lh-msg-grad)"\r\n      />\r\n      <path\r\n        d="M7.5 13.2l3.02-4.79a.6.6 0 0 1 .9-.15l2.05 1.53a.6.6 0 0 0 .72 0l3.23-2.45c.42-.32.96.17.68.62l-3.02 4.79a.6.6 0 0 1-.9.15l-2.05-1.53a.6.6 0 0 0-.72 0l-3.23 2.45c-.42.32-.96-.17-.68-.62z"\r\n        fill="#FFFFFF"\r\n      />',
+    isBrand: true,
+  },
 ];

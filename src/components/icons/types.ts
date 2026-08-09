@@ -132,4 +132,11 @@ export type IconName =
   | "trending-up"
   | "trophy"
   | "list-check"
-  | "gamepad";
+  | "gamepad"
+  | "atom"
+  | "flask"
+  | "scales"
+  | "language"
+  | "music"
+  | "dumbbell"
+  | "briefcase";

@@ -4,6 +4,9 @@ import { Box, Button, ClickAwayListener, Typography } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { ChevronIcon } from "@/components/icons";
+import { subjectIcon } from "@/components/icons/subjectIcons";
+import { FEATURES } from "@/configs/features";
+import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import { COURSE_LEVELS } from "@/lib/validation";
@@ -34,6 +37,9 @@ export default function HeaderExploreMenu({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t, locale } = useTranslation();
+  // Bộ icon theo môn (D-362) là tính năng có phí; ở chrome nền tảng cổng giải
+  // trên tier của CHÍNH người đang xem — ở đây không có chủ khoá học nào.
+  const { allowed: showSubjectIcons } = useFeature(FEATURES.SUBJECT_ICON_PACK);
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -154,7 +160,8 @@ export default function HeaderExploreMenu({
                             href={`/courses?category=${item.slug}`}
                             onClick={() => onOpenChange(false)}
                             sx={{
-                              display: "block",
+                              display: "flex",
+                              alignItems: "center",
                               px: 0.875,
                               ml: "-7px",
                               py: 0.625,
@@ -168,6 +175,14 @@ export default function HeaderExploreMenu({
                               },
                             }}
                           >
+                            {showSubjectIcons
+                              ? (() => {
+                                  const Icon = subjectIcon(item.slug, item.icon);
+                                  return Icon ? (
+                                    <Icon size={16} sx={{ mr: 0.875, opacity: 0.75 }} />
+                                  ) : null;
+                                })()
+                              : null}
                             {resolveLocale(item.name, locale)}
                           </Box>
                         </Box>
