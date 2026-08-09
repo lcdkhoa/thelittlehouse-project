@@ -1132,6 +1132,12 @@ export const en: Messages = {
       browseByGroup: "Browse by field",
       favFilter: "Favorites",
     },
+    /** Narrowed browse pages: /courses/category/[slug] and /courses/level/[level]. */
+    browse: {
+      emptyCategory: "No courses in this subject yet. Explore the other subjects.",
+      emptyLevel: "No courses for this level yet. Explore the other levels.",
+      browseAll: "Browse all courses",
+    },
     // Course overview page (D-147) — Coursera-style landing.
     overview: {
       enroll: "Enroll",

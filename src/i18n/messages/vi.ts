@@ -1134,6 +1134,12 @@ export const vi = {
       browseByGroup: "Khám phá theo lĩnh vực",
       favFilter: "Yêu thích",
     },
+    /** Trang duyệt đã thu hẹp: /courses/category/[slug] và /courses/level/[level]. */
+    browse: {
+      emptyCategory: "Chưa có khóa học nào trong lĩnh vực này. Hãy khám phá các lĩnh vực khác.",
+      emptyLevel: "Chưa có khóa học nào cho cấp học này. Hãy khám phá các cấp học khác.",
+      browseAll: "Xem tất cả khóa học",
+    },
     overview: {
       enroll: "Ghi danh ngay",
       enrolling: "Đang ghi danh…",
