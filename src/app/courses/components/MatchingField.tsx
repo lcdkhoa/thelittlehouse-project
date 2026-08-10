@@ -327,7 +327,7 @@ export default function MatchingField({
   // Placed after every hook above so hook order stays unconditional.
   if (resolveMatchStyle(style) === "dropdown") {
     return (
-      <Stack spacing={1.5} sx={{ mt: 1 }}>
+      <Stack spacing={1.5} sx={{ mt: 1, width: "100%" }}>
         {lefts.map((left, i) => {
           const expected = revealFor(i);
           const chosen = value[i] ?? "";
@@ -337,13 +337,22 @@ export default function MatchingField({
             ? pairMatches(correctPairs.find((p) => p.left === left)?.right, chosen)
             : null;
           return (
-            <Box key={i}>
+            <Box
+              key={i}
+              sx={{
+                p: 1.5,
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: "12px",
+                bgcolor: "background.paper",
+              }}
+            >
               <Stack
                 direction={{ xs: "column", sm: "row" }}
-                spacing={{ xs: 0.5, sm: 2 }}
-                sx={{ alignItems: { sm: "center" } }}
+                spacing={{ xs: 1, sm: 3 }}
+                sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
               >
-                <Box sx={{ minWidth: { sm: 150 }, flexShrink: 0 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>
                     <MathText text={left} />
                   </Typography>
@@ -351,7 +360,6 @@ export default function MatchingField({
                 </Box>
                 <ModernTextField
                   select
-                  fullWidth
                   size="small"
                   label={selectLabel}
                   disabled={disabled}
@@ -359,16 +367,18 @@ export default function MatchingField({
                   // an out-of-range Select value — fall back to "unanswered".
                   value={rights.includes(chosen) ? chosen : ""}
                   onChange={(e) => onSet(i, e.target.value)}
-                  sx={
-                    graded === null
-                      ? undefined
+                  sx={{
+                    width: { xs: "100%", sm: 240 },
+                    flexShrink: 0,
+                    ...(graded === null
+                      ? {}
                       : {
                           "& .MuiInputBase-input": {
                             color: graded ? "success.main" : "error.main",
                             fontWeight: 600,
                           },
-                        }
-                  }
+                        }),
+                  }}
                 >
                   {rights.map((right, ri) => (
                     <MenuItem key={ri} value={right}>
@@ -382,7 +392,7 @@ export default function MatchingField({
                   data-testid={`matching-reveal-${i}`}
                   variant="caption"
                   component="div"
-                  sx={{ color: "success.main", mt: 0.25, ml: { sm: "150px" } }}
+                  sx={{ color: "success.main", mt: 0.5, textAlign: { sm: "right" } }}
                 >
                   <MathText text={expected} />
                 </Typography>

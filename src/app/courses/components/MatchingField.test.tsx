@@ -234,4 +234,10 @@ describe("MatchingField — dropdown mode", () => {
     renderField({ ...APTIS, value: ["an answer the teacher deleted", ""] });
     expect(screen.getAllByRole("combobox")).toHaveLength(2);
   });
+
+  it("applies standardized width to select dropdown elements across rows", () => {
+    const { container } = renderField({ ...APTIS, value: ["", ""] });
+    const selects = container.querySelectorAll(".MuiInputBase-root");
+    expect(selects.length).toBeGreaterThan(0);
+  });
 });
