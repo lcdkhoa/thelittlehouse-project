@@ -1,0 +1,20 @@
+node_modules
+.next
+.git
+.github
+coverage
+playwright-report
+test-results
+docs
+e2e
+*.log
+
+# TUYỆT ĐỐI không để env lọt vào image — secrets được nạp lúc CHẠY qua env_file.
+.env
+.env.*
+!.env.sample
+
+# Artefact chỉ dùng ở máy dev
+tsconfig.test.tsbuildinfo
+tsconfig.tsbuildinfo
+*.pdf
