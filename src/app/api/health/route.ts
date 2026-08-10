@@ -1,0 +1,16 @@
+import { jsonOk } from "@/lib/api-helpers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// ─── GET /api/health ──────────────────────────────────────────────────────────
+// Liveness probe cho Docker healthcheck (docker-compose.yml) và cho
+// deploy/deploy.sh sau khi swap container.
+//
+// CỐ Ý KHÔNG chạm DB. Đây là "tiến trình còn sống", không phải "phụ thuộc còn
+// sống": nếu probe ping Supabase thì một cú chớp mạng sẽ khiến Docker giết và
+// dựng lại container, biến sự cố 2 giây thành downtime hàng chục giây.
+// Không cần auth — không lộ gì ngoài uptime.
+export async function GET() {
+  return jsonOk({ status: "ok", uptime: Math.floor(process.uptime()) });
+}
