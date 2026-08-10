@@ -240,11 +240,12 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
-- **Trả lời luôn bằng tiếng Anh, bất kể ngôn ngữ của tin nhắn user (sửa 2026-08-07, đảo quy tắc
-  cũ).** Phần văn bản trả lời cho user (không phải code/comment/commit message) LUÔN bằng tiếng
-  Anh — dù user gõ tiếng Việt, tiếng Anh, hay ngôn ngữ khác. Đừng suy ra ngôn ngữ trả lời từ ngôn
-  ngữ input. Code, tên biến, và các đoạn trích dẫn kỹ thuật (`file:line`, tên hàm) giữ nguyên như
-  trong repo.
+- **Trả lời theo ĐÚNG ngôn ngữ user vừa dùng (sửa 2026-08-10, đảo quy tắc "luôn tiếng Anh" của
+  2026-08-07).** Phần văn bản trả lời cho user (không phải code/comment/commit message) đi theo
+  ngôn ngữ của **tin nhắn user gần nhất**: user gõ tiếng Việt ⇒ trả lời tiếng Việt; gõ tiếng Anh ⇒
+  trả lời tiếng Anh; ngôn ngữ khác ⇒ theo ngôn ngữ đó. Đổi ngôn ngữ giữa phiên thì đổi theo ngay ở
+  câu trả lời kế tiếp. Code, tên biến, và các đoạn trích dẫn kỹ thuật (`file:line`, tên hàm) giữ
+  nguyên như trong repo.
 
 ## Session close-out (bắt buộc mỗi phiên — MỌI agent, không riêng Claude Code)
 
