@@ -27,4 +27,4 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_ed25519 \
             "${{ secrets.ORACLE_USER }}@${{ secrets.ORACLE_HOST }}" \
-            "bash /home/ubuntu/littlehouse/deploy/deploy.sh ${{ github.ref_name }}"
+            "cd /home/ubuntu/littlehouse && git fetch --all --prune && git checkout ${{ github.ref_name }} && git reset --hard origin/${{ github.ref_name }} && bash deploy/deploy.sh ${{ github.ref_name }}"
