@@ -1717,7 +1717,7 @@ export const vi = {
       uploadHintBulk: "Nhiều tệp âm thanh và ảnh. Video phải tải lên từng tệp một.",
       uploadStart: "Tải lên",
       uploadBusy: "Đang tải lên…",
-      uploadImageTooBig: "{name}: ảnh phải từ 4 MB trở xuống.",
+      uploadImageTooBig: "{name}: ảnh phải từ 15 MB trở xuống.",
       uploadVideoInBulk: "{name}: video chỉ tải lên được từng tệp một (đã bỏ qua).",
       uploadUnsupported: "{name}: loại tệp không hỗ trợ (đã bỏ qua).",
       uploadOverQuota:

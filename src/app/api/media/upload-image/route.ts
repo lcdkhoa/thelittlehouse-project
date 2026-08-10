@@ -28,9 +28,8 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
     if (!file) return jsonError(400, "No file provided");
     if (!file.type.startsWith("image/")) return jsonError(400, "Only image files are allowed");
-    // Cap size before buffering + base64-encoding into memory. 4 MB, not 5:
-    // Vercel cắt body của function ở 4.5 MB nên trần cũ là trần không thể đạt
-    // (xem `image-compress.ts`). Client đã nén trước khi gửi; đây là chốt cuối.
+    // Cap size before buffering + base64-encoding into memory (15 MB limit).
+    // Client đã nén trước khi gửi; đây là chốt cuối.
     if (file.size > IMAGE_MAX_BYTES) return jsonError(413, "errors.field.imageTooLarge");
 
     // Total-storage quota (D-198). Image uploads carry no courseId, so the owner

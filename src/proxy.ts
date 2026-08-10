@@ -89,18 +89,23 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Use Next.js provided ip, fallback to headers if needed for advanced cases.
+  // Extract real client IP and Geo metadata from Cloudflare / proxy headers.
   const ip =
+    headers.get("cf-connecting-ip") ||
     (request as unknown as { ip?: string }).ip ||
     headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     "unknown";
 
   const userAgent = headers.get("user-agent") || "";
-  const country = headers.get("x-vercel-ip-country") || "";
-  const region = headers.get("x-vercel-ip-region") || "";
-  const city = headers.get("x-vercel-ip-city") || "";
+  const country = headers.get("cf-ipcountry") || headers.get("x-vercel-ip-country") || "";
+  const region =
+    headers.get("cf-region-code") ||
+    headers.get("cf-region") ||
+    headers.get("x-vercel-ip-region") ||
+    "";
+  const city = headers.get("cf-ipcity") || headers.get("x-vercel-ip-city") || "";
 
-  // Lightweight visit log (shows in Vercel logs for Edge middleware).
+  // Lightweight visit log (outputs structured JSON to server stdout / docker logs).
   console.log(
     JSON.stringify({
       type: "visit",

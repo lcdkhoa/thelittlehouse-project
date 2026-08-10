@@ -20,9 +20,8 @@ afterEach(() => {
 });
 
 describe("IMAGE_MAX_BYTES", () => {
-  it("dưới trần body 4.5 MB của Vercel — body multipart còn cõng boundary + header", () => {
-    expect(IMAGE_MAX_BYTES).toBe(4 * 1024 * 1024);
-    expect(IMAGE_MAX_BYTES).toBeLessThan(4.5 * 1024 * 1024);
+  it("nới trần upload lên 15 MB cho môi trường self-hosted Oracle Cloud", () => {
+    expect(IMAGE_MAX_BYTES).toBe(15 * 1024 * 1024);
   });
 });
 
@@ -42,7 +41,7 @@ describe("compressImageIfNeeded", () => {
   });
 
   it("ảnh quá trần ⇒ thu nhỏ về JPEG, cạnh dài không quá IMAGE_MAX_EDGE", async () => {
-    const big = fakeFile("ảnh chụp.HEIC.png", "image/png", 8 * 1024 * 1024);
+    const big = fakeFile("ảnh chụp.HEIC.png", "image/png", 20 * 1024 * 1024);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })),
@@ -68,7 +67,7 @@ describe("compressImageIfNeeded", () => {
   });
 
   it("ảnh quá trần nhưng cạnh đã nhỏ ⇒ giữ nguyên kích thước, chỉ nén lại", async () => {
-    const big = fakeFile("a.png", "image/png", 8 * 1024 * 1024);
+    const big = fakeFile("a.png", "image/png", 20 * 1024 * 1024);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({ width: 800, height: 600, close: vi.fn() })),
@@ -87,7 +86,7 @@ describe("compressImageIfNeeded", () => {
   });
 
   it("trình duyệt không nén được ⇒ trả nguyên file, KHÔNG ném (để server nói lỗi)", async () => {
-    const big = fakeFile("a.png", "image/png", 8 * 1024 * 1024);
+    const big = fakeFile("a.png", "image/png", 20 * 1024 * 1024);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => {
@@ -98,7 +97,7 @@ describe("compressImageIfNeeded", () => {
   });
 
   it("toBlob trả null ⇒ trả nguyên file", async () => {
-    const big = fakeFile("a.png", "image/png", 8 * 1024 * 1024);
+    const big = fakeFile("a.png", "image/png", 20 * 1024 * 1024);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })),
@@ -114,7 +113,7 @@ describe("compressImageIfNeeded", () => {
   });
 
   it("không lấy được context 2d ⇒ trả nguyên file", async () => {
-    const big = fakeFile("a.png", "image/png", 8 * 1024 * 1024);
+    const big = fakeFile("a.png", "image/png", 20 * 1024 * 1024);
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })),

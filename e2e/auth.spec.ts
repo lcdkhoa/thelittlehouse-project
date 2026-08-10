@@ -13,13 +13,13 @@ test.describe("Auth — smoke (no DB)", () => {
   test("login page renders the sign-in form", async ({ page }) => {
     await page.goto("/login");
     await expect(page.getByLabel(/email/i)).toBeVisible();
-    await expect(page.getByLabel(/password/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+    await expect(page.getByLabel(/password|mật khẩu/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /sign in|đăng nhập/i })).toBeVisible();
   });
 
   test("has a link to the sign-up page", async ({ page }) => {
     await page.goto("/login");
-    await page.getByRole("link", { name: /sign up/i }).click();
+    await page.getByRole("link", { name: /sign up|đăng ký|tạo tài khoản/i }).click();
     await expect(page).toHaveURL(/\/signup/);
   });
 

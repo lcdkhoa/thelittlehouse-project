@@ -98,11 +98,11 @@ describe("MediaUploadDialog", () => {
 
   // Ảnh quá trần mà nén KHÔNG cứu được (jsdom không có createImageBitmap nên
   // compressImageIfNeeded trả nguyên tệp — đúng nhánh trình duyệt chịu thua).
-  it("blocks oversized images (>4MB) and unsupported mime types", async () => {
+  it("blocks oversized images (>15MB) and unsupported mime types", async () => {
     const { unmount } = renderDialog({ remainingBytes: 100 * 1024 * 1024 });
-    await pick([file("huge.png", 6 * 1024 * 1024, "image/png")]);
+    await pick([file("huge.png", 16 * 1024 * 1024, "image/png")]);
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
-    expect(screen.getByText(/4 MB or smaller/i)).toBeInTheDocument();
+    expect(screen.getByText(/15 MB or smaller/i)).toBeInTheDocument();
     unmount();
 
     renderDialog({ remainingBytes: 100 * 1024 * 1024 });
