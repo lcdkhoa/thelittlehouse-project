@@ -1,21 +1,3 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
-      "path": "/api/cron/notifications-cleanup",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/subscriptions",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/demo-accounts",
-      "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/cron/media-purge",
-      "schedule": "0 5 * * *"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json"
 }

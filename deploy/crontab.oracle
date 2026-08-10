@@ -1,0 +1,10 @@
+# Cron thay cho mảng "crons" đã gỡ khỏi vercel.json.
+# Cài bằng: crontab deploy/crontab.oracle
+# Giờ theo UTC để khớp đúng lịch cũ của Vercel.
+CRON_TZ=UTC
+SHELL=/bin/bash
+
+0 2 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh subscriptions >> /home/ubuntu/cron.log 2>&1
+0 3 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh notifications-cleanup >> /home/ubuntu/cron.log 2>&1
+0 4 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh demo-accounts >> /home/ubuntu/cron.log 2>&1
+0 5 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh media-purge >> /home/ubuntu/cron.log 2>&1
