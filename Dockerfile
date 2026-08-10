@@ -13,6 +13,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+# prisma.config.ts:18 khai `url: env("DIRECT_URL")`, và `env()` của prisma/config
+# NÉM LỖI khi biến thiếu (PrismaConfigEnvError). Vì postinstall = "prisma generate"
+# chạy ngay bên trong `npm ci`, stage NÀY cũng phải có biến — không chỉ stage
+# builder. Giá trị giả, `generate` không hề kết nối DB.
+ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
+ENV DIRECT_URL=postgresql://build:build@127.0.0.1:5432/build
 RUN npm ci
 
 # ─── builder ──────────────────────────────────────────────────────────────────

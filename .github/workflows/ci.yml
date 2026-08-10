@@ -9,6 +9,13 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
+    # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
+    # — thiếu biến là PrismaConfigEnvError, hỏng ngay bước cài. Giá trị giả,
+    # KHÔNG dùng DB thật trong CI.
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
     steps:
       - uses: actions/checkout@v4
 
@@ -24,9 +31,6 @@ jobs:
 
       - run: npm run typecheck
 
-      # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL. Test đã mock
-      # prisma ở chỗ cần, nhưng đặt biến giả cho chắc — KHÔNG dùng DB thật trong CI.
+      # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
+      # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
       - run: npm test
-        env:
-          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
-          DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
