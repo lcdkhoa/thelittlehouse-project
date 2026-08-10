@@ -2,7 +2,7 @@ name: Deploy to Oracle
 
 on:
   push:
-    branches: [master, deploy/oracle]
+    branches: [deploy/oracle]
   workflow_dispatch:
 
 # Không cho hai lần deploy chồng lên nhau: lần sau chờ lần trước xong.
