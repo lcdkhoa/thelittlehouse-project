@@ -16,10 +16,10 @@ jobs:
     steps:
       - name: Nạp SSH key
         env:
-          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_SSH_KEY_B64: ${{ secrets.ORACLE_SSH_KEY_B64 }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s' "$ORACLE_SSH_KEY" > ~/.ssh/id_ed25519
+          echo "$ORACLE_SSH_KEY_B64" | base64 --decode > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "${{ secrets.ORACLE_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
