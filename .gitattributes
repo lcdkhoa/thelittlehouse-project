@@ -1,0 +1,13 @@
+# Script shell và Dockerfile PHẢI có kết thúc dòng LF.
+#
+# Phòng thủ, không phải chữa cháy: blob hiện tại đã sạch LF (đã kiểm bằng cách
+# đếm byte CR trong `git show HEAD:<file>`, kết quả 0). Nó sạch nhờ máy dev này
+# đang đặt core.autocrlf=true — mà đó là thiết lập của TỪNG MÁY, không phải của
+# repo. Một máy hoặc agent khác đặt core.autocrlf=false sẽ commit CRLF thật, và
+# khi đó `#!/usr/bin/env bash\r` cho lỗi "bad interpreter" trên Linux, deploy
+# chết ngay lần chạy đầu. File này khoá hành vi đó lại ở mức repo.
+#
+# CỐ Ý chỉ khai cho .sh + Dockerfile, KHÔNG dùng `* text=auto eol=lf`: cái đó sẽ
+# chuẩn hoá lại toàn bộ ~873 file của repo và chôn vùi mọi diff thật.
+*.sh text eol=lf
+Dockerfile text eol=lf
