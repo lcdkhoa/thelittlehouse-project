@@ -619,7 +619,9 @@ export default function QuizRunner({
     {
       icon: <TargetIcon size={17} />,
       label: t("courses.quiz.facts.passScore"),
-      value: t("courses.quiz.facts.passFrom", { score: quiz.passingScore }),
+      value: optional
+        ? t("courses.quiz.facts.passOptional")
+        : t("courses.quiz.facts.passFrom", { score: quiz.passingScore }),
       tone: "success",
     },
   ];

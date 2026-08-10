@@ -633,4 +633,14 @@ describe("LessonEditor numeric validation (D-199)", () => {
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
   });
+
+  it("displays 'Optional' / 'Không bắt buộc' in the QUIZ stat strip when optional is true", () => {
+    renderEditor(lessonFixture({ type: "QUIZ", optional: true }));
+    expect(screen.getByText("Optional")).toBeInTheDocument();
+  });
+
+  it("displays '70%' in the QUIZ stat strip when optional is false", () => {
+    renderEditor(lessonFixture({ type: "QUIZ", optional: false }));
+    expect(screen.getByText("70%")).toBeInTheDocument();
+  });
 });
