@@ -6,8 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // ─── GET /api/cron/notifications-cleanup ──────────────────────────────────────
-// Scheduled by Vercel Cron (see vercel.json). Deletes expired notifications to
-// keep the table bounded. Vercel attaches `Authorization: Bearer <CRON_SECRET>`
+// Scheduled by Oracle host crontab (deploy/crontab.oracle). Deletes expired notifications to
+// keep the table bounded. The caller attaches `Authorization: Bearer <CRON_SECRET>`
 // automatically when CRON_SECRET is set; we reject anything else. The endpoint
 // is denied entirely when CRON_SECRET is unset (never leave a destructive cron
 // endpoint open).

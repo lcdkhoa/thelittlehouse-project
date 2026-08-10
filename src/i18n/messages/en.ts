@@ -1716,7 +1716,7 @@ export const en: Messages = {
       uploadHintBulk: "Multiple audio and image files. Videos must be uploaded one at a time.",
       uploadStart: "Upload",
       uploadBusy: "Uploading…",
-      uploadImageTooBig: "{name}: images must be 4 MB or smaller.",
+      uploadImageTooBig: "{name}: images must be 15 MB or smaller.",
       uploadVideoInBulk: "{name}: videos can only be uploaded one at a time (skipped).",
       uploadUnsupported: "{name}: unsupported file type (skipped).",
       uploadOverQuota:

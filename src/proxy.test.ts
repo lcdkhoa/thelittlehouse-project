@@ -222,5 +222,30 @@ describe("proxy middleware", () => {
       const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
       expect(opts.request.headers.get("x-brand")).toBe("nha-nho");
     });
+
+    it("extracts IP and Geo info from Cloudflare headers for visit logging", () => {
+      const consoleSpy = vi.spyOn(console, "log");
+      proxy(
+        makeReq({
+          path: "/",
+          headers: {
+            "cf-connecting-ip": "203.0.113.195",
+            "cf-ipcountry": "VN",
+            "cf-region-code": "HC",
+            "cf-ipcity": "Ho Chi Minh City",
+          },
+        }),
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          type: "visit",
+          method: "GET",
+          path: "/",
+          ip: "203.0.113.195",
+          ua: "",
+          geo: { country: "VN", region: "HC", city: "Ho Chi Minh City" },
+        }),
+      );
+    });
   });
 });

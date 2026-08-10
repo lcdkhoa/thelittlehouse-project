@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Baloo_2, Be_Vietnam_Pro, IBM_Plex_Mono, Nunito } from "next/font/google";
 import { Suspense } from "react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Analytics } from "@vercel/analytics/next";
 import NextTopLoader from "nextjs-toploader";
 import Analytic from "@/components/Analytic";
 import { getRequestBrand } from "@/brands/server";
@@ -122,8 +120,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {children}
         </Providers>
-        <SpeedInsights />
-        <Analytics />
         <Suspense fallback={null}>
           <Analytic />
         </Suspense>

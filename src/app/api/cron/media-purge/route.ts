@@ -18,7 +18,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NAMES_IN_BODY = 5;
 
 // ─── GET /api/cron/media-purge ────────────────────────────────────────────────
-// Vercel Cron (vercel.json, 0 5 * * *). Ba bước: cảnh báo → purge theo lô → báo
+// Scheduled by Oracle host crontab (deploy/crontab.oracle, 0 5 * * *). Ba bước: cảnh báo → purge theo lô → báo
 // lỗ. Auth theo đúng mẫu cron/notifications-cleanup: thiếu CRON_SECRET ⇒ 401,
 // không bao giờ để một endpoint xoá vĩnh viễn mở.
 export async function GET(req: NextRequest) {

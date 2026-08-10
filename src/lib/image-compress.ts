@@ -1,11 +1,9 @@
 /**
- * Trần upload ảnh. Vercel cắt body của function ở **4.5 MB** và trả
- * 413 FUNCTION_PAYLOAD_TOO_LARGE (vercel.com/docs/functions/limitations), nên
- * trần cũ 5 MB là trần không thể đạt: ảnh 4.6–5 MB bị chặn TRƯỚC khi vào code
- * và người dùng chỉ thấy một lỗi 413 mơ hồ không phải câu chữ của mình. Lấy
- * 4 MB chứ không phải 4.5 vì body multipart còn cõng boundary + header.
+ * Trần upload ảnh. Sau khi chuyển sang self-hosted Oracle Cloud đằng sau Cloudflare Tunnel,
+ * trần 4.5 MB serverless của Vercel không còn áp dụng. Trần mới là 15 MB cho phép tải ảnh
+ * chụp gốc dung lượng cao từ điện thoại (thường 5–12 MB).
  */
-export const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+export const IMAGE_MAX_BYTES = 15 * 1024 * 1024;
 
 /** Cạnh dài tối đa sau khi thu nhỏ — ảnh chụp điện thoại 3–8 MB là bình thường. */
 export const IMAGE_MAX_EDGE = 2000;
