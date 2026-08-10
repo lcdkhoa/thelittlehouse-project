@@ -108,14 +108,14 @@ describe("PlayerProgressBar — certificate download", () => {
   it("shows the download button only at 100% with a courseId, and not in preview", async () => {
     const u = userEvent.setup();
     const { rerender } = renderWithProviders(
-      <PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" />,
+      <PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" hasCertificate />,
     );
     await u.click(screen.getByRole("button"));
     expect(
       await screen.findByRole("button", { name: /download certificate/i }),
     ).toBeInTheDocument();
 
-    rerender(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" preview />);
+    rerender(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" preview hasCertificate />);
     expect(screen.queryByRole("button", { name: /download certificate/i })).not.toBeInTheDocument();
   });
 
@@ -127,12 +127,12 @@ describe("PlayerProgressBar — certificate download", () => {
     expect(screen.queryByRole("button", { name: /download certificate/i })).not.toBeInTheDocument();
   });
 
-  it("fetches the cert URL and opens it in a new tab on click", async () => {
+  it("fetches the cert URL and opens it in a new tab on click when hasCertificate is true", async () => {
     vi.mocked(fetch).mockResolvedValue({
       json: async () => ({ data: { url: "https://cert.example/c1.pdf" } }),
     } as Response);
     const u = userEvent.setup();
-    renderWithProviders(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" />);
+    renderWithProviders(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" hasCertificate />);
     await u.click(screen.getByRole("button"));
     await u.click(await screen.findByRole("button", { name: /download certificate/i }));
 
@@ -144,10 +144,18 @@ describe("PlayerProgressBar — certificate download", () => {
     );
   });
 
+  it("hides the download button when completed is 100% but hasCertificate is false", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" hasCertificate={false} />);
+    await u.click(screen.getByRole("button"));
+    await screen.findByText("Your progress");
+    expect(screen.queryByRole("button", { name: /download certificate/i })).not.toBeInTheDocument();
+  });
+
   it("silently does nothing when the cert fetch fails", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("network down"));
     const u = userEvent.setup();
-    renderWithProviders(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" />);
+    renderWithProviders(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" hasCertificate />);
     await u.click(screen.getByRole("button"));
     await u.click(await screen.findByRole("button", { name: /download certificate/i }));
 

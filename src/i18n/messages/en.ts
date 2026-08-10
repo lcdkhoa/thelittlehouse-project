@@ -1305,6 +1305,7 @@ export const en: Messages = {
       congratsTitle: "Congratulations on completing the course!",
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",
+      congratsBodyNoCert: "You have completed all the lessons.",
       downloadCert: "Download certificate",
       type: {
         video: "Video",

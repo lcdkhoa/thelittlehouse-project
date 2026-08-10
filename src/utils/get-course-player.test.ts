@@ -424,4 +424,59 @@ describe("getCoursePlayerData", () => {
     expect(JSON.stringify(data)).not.toContain("abc.pdf");
     expect(JSON.stringify(data)).not.toContain("def.pdf");
   });
+
+  describe("hasCertificate field", () => {
+    it("returns hasCertificate: false when user is null or guest", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+      const data = await getCoursePlayerData("course-1", null);
+      expect(data?.hasCertificate).toBe(false);
+    });
+
+    it("returns hasCertificate: false when CourseCertConfig is missing or disabled", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+      prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+      prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+      prismaMock.courseCertConfig.findUnique.mockResolvedValue(null);
+      prismaMock.certificate.findUnique.mockResolvedValue(null);
+
+      const data = await getCoursePlayerData("course-1", student);
+      expect(data?.hasCertificate).toBe(false);
+    });
+
+    it("returns hasCertificate: true when student has a non-revoked certificate", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse() as unknown as Parameters<typeof prismaMock.course.findUnique.mockResolvedValue>[0]);
+      prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+      prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+      prismaMock.courseCertConfig.findUnique.mockResolvedValue({ enabled: true } as unknown as Parameters<typeof prismaMock.courseCertConfig.findUnique.mockResolvedValue>[0]);
+      prismaMock.certificate.findUnique.mockResolvedValue({ revoked: false } as unknown as Parameters<typeof prismaMock.certificate.findUnique.mockResolvedValue>[0]);
+
+      const data = await getCoursePlayerData("course-1", student);
+      expect(data?.hasCertificate).toBe(true);
+    });
+
+    it("returns hasCertificate: true when certConfig is enabled, owner is Ultra, and learner has managed membership", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(
+        baseCourse({
+          owner: { tier: "ultra", tierExpiresAt: null },
+        }) as unknown as Parameters<typeof prismaMock.course.findUnique.mockResolvedValue>[0],
+      );
+      prismaMock.plan.findMany.mockResolvedValue([
+        {
+          key: "ultra",
+          name: "Ultra",
+          rank: 3,
+          features: [{ enabled: true, value: null, feature: { key: "course_certificate" } }],
+        },
+      ] as unknown as Parameters<typeof prismaMock.plan.findMany.mockResolvedValue>[0]);
+      prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+      prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+      prismaMock.courseCertConfig.findUnique.mockResolvedValue({ enabled: true } as unknown as Parameters<typeof prismaMock.courseCertConfig.findUnique.mockResolvedValue>[0]);
+      prismaMock.certificate.findUnique.mockResolvedValue(null);
+      prismaMock.class.findMany.mockResolvedValue([{ id: "cls-1" }] as unknown as Parameters<typeof prismaMock.class.findMany.mockResolvedValue>[0]);
+      prismaMock.classMembership.findFirst.mockResolvedValue({ id: "cm1" } as unknown as Parameters<typeof prismaMock.classMembership.findFirst.mockResolvedValue>[0]);
+
+      const data = await getCoursePlayerData("course-1", student);
+      expect(data?.hasCertificate).toBe(true);
+    });
+  });
 });

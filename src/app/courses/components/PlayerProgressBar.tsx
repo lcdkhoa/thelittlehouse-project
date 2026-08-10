@@ -41,12 +41,14 @@ export default function PlayerProgressBar({
   byType,
   courseId,
   preview,
+  hasCertificate = false,
 }: {
   completed: number;
   total: number;
   byType: TypeProgress[];
   courseId?: string;
   preview?: boolean;
+  hasCertificate?: boolean;
 }) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -150,7 +152,7 @@ export default function PlayerProgressBar({
         <Typography variant="caption" color="text.secondary">
           {t("courses.player.progressCount", { completed, total })}
         </Typography>
-        {pct === 100 && courseId && !preview && (
+        {pct === 100 && courseId && !preview && hasCertificate && (
           <Box sx={{ mt: 1.5 }}>
             <ModernButton
               id={`player-cert-download-${courseId}`}
