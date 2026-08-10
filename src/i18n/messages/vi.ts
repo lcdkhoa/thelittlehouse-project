@@ -1304,6 +1304,7 @@ export const vi = {
       congratsTitle: "Chúc mừng bạn đã hoàn thành khóa học!",
       congratsBody:
         "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Chứng chỉ của bạn đã sẵn sàng để tải xuống.",
+      congratsBodyNoCert: "Bạn đã hoàn thành xuất sắc toàn bộ bài học.",
       downloadCert: "Tải chứng chỉ ngay",
       type: {
         video: "Video",

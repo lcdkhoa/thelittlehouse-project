@@ -143,6 +143,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             byType={data.progress.byType}
             courseId={data.course.id}
             preview={preview}
+            hasCertificate={data.hasCertificate}
             lessonIndex={flat.map((f) => ({ id: f.lesson.id, type: f.lesson.type }))}
           />
         }
@@ -184,6 +185,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 progressCompleted={data.progress.completed}
                 progressTotal={data.progress.total}
                 courseAttachments={data.courseAttachments}
+                hasCertificate={data.hasCertificate}
               />
             </TrashedMediaProvider>
           )

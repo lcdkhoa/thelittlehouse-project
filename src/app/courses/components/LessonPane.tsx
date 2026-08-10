@@ -66,6 +66,7 @@ export default function LessonPane({
   progressCompleted,
   progressTotal,
   courseAttachments,
+  hasCertificate = false,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -92,6 +93,7 @@ export default function LessonPane({
   progressTotal?: number;
   /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
   courseAttachments?: PlayerAttachment[];
+  hasCertificate?: boolean;
 }) {
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
@@ -483,31 +485,35 @@ export default function LessonPane({
                       variant="body2"
                       sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
                     >
-                      {t("courses.player.congratsBody")}
+                      {hasCertificate
+                        ? t("courses.player.congratsBody")
+                        : t("courses.player.congratsBodyNoCert")}
                     </Typography>
                   </Box>
                 </Box>
-                <ModernButton
-                  size="small"
-                  startIcon={
-                    downloadingCert ? (
-                      <CircularProgress size={14} color="inherit" />
-                    ) : (
-                      <DownloadIcon size={18} />
-                    )
-                  }
-                  disabled={downloadingCert}
-                  onClick={handleDownloadCert}
-                  sx={{
-                    flexShrink: 0,
-                    alignSelf: { xs: "stretch", sm: "center" },
-                    bgcolor: "success.main",
-                    color: "success.contrastText",
-                    "&:hover": { bgcolor: "success.dark" },
-                  }}
-                >
-                  {t("courses.player.downloadCert")}
-                </ModernButton>
+                {hasCertificate && (
+                  <ModernButton
+                    size="small"
+                    startIcon={
+                      downloadingCert ? (
+                        <CircularProgress size={14} color="inherit" />
+                      ) : (
+                        <DownloadIcon size={18} />
+                      )
+                    }
+                    disabled={downloadingCert}
+                    onClick={handleDownloadCert}
+                    sx={{
+                      flexShrink: 0,
+                      alignSelf: { xs: "stretch", sm: "center" },
+                      bgcolor: "success.main",
+                      color: "success.contrastText",
+                      "&:hover": { bgcolor: "success.dark" },
+                    }}
+                  >
+                    {t("courses.player.downloadCert")}
+                  </ModernButton>
+                )}
               </Box>
             )}
 

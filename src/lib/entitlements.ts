@@ -53,13 +53,10 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
     }),
   ]);
 
-  // The code registry (FEATURE_REGISTRY) is the single source of truth for WHICH
-  // features exist and their type/default. The DB only supplies admin-editable
-  // display metadata (name/enumOptions) and the per-plan value matrix. Building
-  // the feature list from the registry — not the DB rows — means a feature that
-  // is deleted/disabled/renamed in the DB still resolves to its registry default
-  // (the free baseline) instead of vanishing and failing a numeric gate to 0.
-  const dbByKey = new Map(features.map((f) => [f.key, f]));
+  const safePlans = plans || [];
+  const safeFeatures = features || [];
+
+  const dbByKey = new Map(safeFeatures.map((f) => [f.key, f]));
   const featureMetas: FeatureMeta[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map(
     (def) => {
       const db = dbByKey.get(def.key);
@@ -74,15 +71,15 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
   );
 
   const cells: Catalog["cells"] = {};
-  for (const p of plans) {
+  for (const p of safePlans) {
     cells[p.key] = {};
-    for (const pf of p.features) {
+    for (const pf of p.features || []) {
       cells[p.key][pf.feature.key] = { enabled: pf.enabled, value: pf.value ?? null };
     }
   }
 
   const catalog: Catalog = {
-    plans: plans.map((p) => ({ key: p.key, name: p.name, rank: p.rank })),
+    plans: safePlans.map((p) => ({ key: p.key, name: p.name, rank: p.rank })),
     features: featureMetas,
     cells,
   };

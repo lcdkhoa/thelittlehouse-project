@@ -6,6 +6,10 @@ import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { readSimUnlockedModuleIds } from "@/lib/sim-unlock";
+import { FEATURES } from "@/configs/features";
+import { isEligibleForCertificate } from "@/lib/cert-service";
+import { hasFeatureForTier } from "@/lib/entitlements";
+import { effectiveTier } from "@/lib/subscription-core";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { resolveTranscript } from "@/lib/audio-transcript";
@@ -97,6 +101,7 @@ export interface CoursePlayerData {
     bgColor: string | null;
     bgImage: string | null;
   };
+  hasCertificate: boolean;
   isOwnerOrAdmin: boolean;
   enrolled: boolean;
   resumeLessonId: string | null;
@@ -140,6 +145,7 @@ export async function getCoursePlayerData(
   const course = await prisma.course.findUnique({
     where: { slug },
     include: {
+      owner: { select: { tier: true, tierExpiresAt: true } },
       invites: { where: { email: user?.email ?? "" }, select: { id: true } },
       // Accepted co-teachers ("trợ giảng") get owner-like access to the player so
       // they can preview lessons — mirrors getCourseViewAccess/getLessonGate.
@@ -327,6 +333,29 @@ export async function getCoursePlayerData(
     };
   });
 
+  let hasCertificate = false;
+  if (user && !isGuest) {
+    const [certConfig, cert] = await Promise.all([
+      prisma.courseCertConfig.findUnique({
+        where: { courseId: course.id },
+        select: { enabled: true },
+      }),
+      prisma.certificate.findUnique({
+        where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        select: { revoked: true },
+      }),
+    ]);
+
+    if (cert && !cert.revoked) {
+      hasCertificate = true;
+    } else if (certConfig?.enabled) {
+      const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, now);
+      const isOwnerEntitled = await hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE);
+      const isLearnerEligible = await isEligibleForCertificate(user.id, course.id);
+      hasCertificate = isOwnerEntitled && isLearnerEligible;
+    }
+  }
+
   return {
     course: {
       id: course.id,
@@ -343,6 +372,7 @@ export async function getCoursePlayerData(
       bgColor: course.bgColor,
       bgImage: course.bgImage,
     },
+    hasCertificate,
     isOwnerOrAdmin,
     enrolled,
     resumeLessonId,

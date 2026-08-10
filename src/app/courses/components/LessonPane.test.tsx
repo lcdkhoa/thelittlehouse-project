@@ -458,7 +458,7 @@ describe("LessonPane", () => {
     );
   });
 
-  it("shows the congratulations banner and downloads the certificate on click", async () => {
+  it("shows the congratulations banner and downloads the certificate on click when hasCertificate is true", async () => {
     const user = userEvent.setup();
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
@@ -472,6 +472,7 @@ describe("LessonPane", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
+        hasCertificate
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}
@@ -479,6 +480,11 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.getByText("Congratulations on completing the course!")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You have completed all the lessons. Your certificate of completion is ready to download.",
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Download certificate" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/account/certs/course-1"));
     await waitFor(() =>
@@ -488,6 +494,22 @@ describe("LessonPane", () => {
         "noopener,noreferrer",
       ),
     );
+  });
+
+  it("shows the congratulations banner without certificate button or download text when hasCertificate is false", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        hasCertificate={false}
+        progressCompleted={3}
+        progressTotal={3}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText("Congratulations on completing the course!")).toBeInTheDocument();
+    expect(screen.getByText("You have completed all the lessons.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download certificate" })).not.toBeInTheDocument();
   });
 
   it("does not show the congratulations banner in preview mode even if progress is complete", () => {
