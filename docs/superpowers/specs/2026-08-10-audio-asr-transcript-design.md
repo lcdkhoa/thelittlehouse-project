@@ -36,7 +36,7 @@ Mục 3 và 4 là lỗi có sẵn mà tính năng này **bắt buộc phải vá
 | --- | ----------------------------------------------------------------------------------- | ------------------- |
 | 1   | Nhà cung cấp = **Cloudflare Workers AI**, model `@cf/openai/whisper-large-v3-turbo` | yes                 |
 | 2   | Nút đặt ở **cả hai** bề mặt: drawer `/teach/multimedia` **và** `MediaSourceDialog`  | yes                 |
-| 3   | Gate = **một** key số `asr_minutes_per_month`, free = 0 đóng luôn vai boolean       | yes                 |
+| 3   | Gate = **một** key số `asr_minutes_per_month` (giá trị free sửa ở #12)              | yes                 |
 | 4   | Chạy **bất đồng bộ**, qua **Cloudflare Worker + Queue riêng**, client poll          | yes                 |
 | 5   | Worker báo kết quả về bằng **callback HTTP ký HMAC**                                | yes                 |
 | 6   | **Lưu cả WebVTT** (`transcriptVtt`), dù chưa dùng ngay                              | yes                 |
@@ -44,6 +44,19 @@ Mục 3 và 4 là lỗi có sẵn mà tính năng này **bắt buộc phải vá
 | 8   | Đã có transcript ⇒ **hỏi xác nhận rồi ghi đè**                                      | yes                 |
 | 9   | Route trạng thái là **route riêng**, không nới quyền route chi tiết sẵn có          | yes (agent đề xuất) |
 | 10  | `admin` bypass **cổng chặn** nhưng **vẫn bị ghi** `asrSeconds`                      | yes (agent đề xuất) |
+
+### Bổ sung sau vòng phản biện QA/PM (cùng ngày)
+
+Vòng soi lại tìm ra 13 lỗ; 2 lỗ đủ nặng để chặn. Các quyết định phát sinh:
+
+| #   | Quyết định                                                                                               | Owner chốt        |
+| --- | -------------------------------------------------------------------------------------------------------- | ----------------- |
+| 11  | Tài khoản Cloudflare lên **Workers Paid** ($5/tháng) **và** thêm **trần ngày toàn cục** làm trần chi phí | yes               |
+| 12  | `asr_minutes_per_month` free = **10** (không phải 0) — cho gói free nếm thử đúng một bài nghe            | yes               |
+| 13  | `workers/**` **nằm ngoài** phạm vi đo coverage của repo, nhưng **vẫn phải có test chạy thật**            | yes               |
+| 14  | Làm trong **một plan duy nhất**, không tách pha                                                          | yes               |
+| 15  | Mỗi owner chỉ được **1 job đang chạy** tại một thời điểm — vá bất biến sai ở §7                          | yes (agent tự vá) |
+| 16  | Sửa transcript bằng tay ⇒ **xoá `transcriptVtt`**; thay file ⇒ **xoá cả cụm transcript**                 | yes (agent tự vá) |
 
 ### Đã cân nhắc và loại
 
@@ -74,7 +87,8 @@ Mục 3 và 4 là lỗi có sẵn mà tính năng này **bắt buộc phải vá
 Giáo viên bấm "Tạo transcript"
   │
   ├─1─ POST /api/media/assets/[id]/transcribe             (Next trên Vercel)
-  │      requireAuth → quyền → cổng tier CHỦ ASSET → hạn mức còn > 0
+  │      requireAuth → quyền → cổng tier CHỦ ASSET → hạn mức tháng còn > 0
+  │      → khoá 1-job-mỗi-owner → trần ngày toàn cục
   │      ghi transcriptStatus=PENDING, transcriptJobId=<cuid>
   │      HMAC-ký rồi gọi Worker → trả 202 ngay
   │
@@ -84,10 +98,11 @@ Giáo viên bấm "Tạo transcript"
   ├─3─ Queue consumer                                     (Cloudflare Worker)
   │      env.BUCKET.get(r2Key)      ← bind R2 thẳng, không qua URL public, không egress
   │      env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, task:"transcribe", language })
+  │      cache kết quả vào KV theo jobId TRƯỚC khi callback  ← để retry không chạy lại AI
   │      Queues tự retry + backoff; hết retry → dead-letter
   │
   ├─4─ POST /api/media/assets/[id]/transcribe/callback     (Next)
-  │      verify HMAC + jobId khớp + status còn PENDING/RUNNING  ⇒ idempotent
+  │      verify HMAC + jobId khớp đúng asset + status còn PENDING  ⇒ idempotent
   │      ghi transcript / transcriptVtt / durationSec / transcriptSource="asr"
   │      cộng OwnerUsage.asrSeconds theo số giây THẬT
   │
@@ -110,7 +125,7 @@ Một migration **additive**, không đụng dữ liệu cũ, không drop gì.
 | Cột                | Kiểu                   | Vai trò                                                                                                                                                           |
 | ------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `transcriptVtt`    | `String?`              | WebVTT có timestamp. Chưa dùng ngay; lưu để sau này làm transcript click-to-seek mà **không phải chạy lại ASR** (tức không trả hạn mức hai lần cho cùng một việc) |
-| `transcriptStatus` | `TranscriptJobStatus?` | enum mới `PENDING \| RUNNING \| READY \| FAILED`. **`null` = chưa từng chạy ASR**, đúng cho mọi asset cũ kể cả bản gõ tay                                         |
+| `transcriptStatus` | `TranscriptJobStatus?` | enum mới `PENDING \| READY \| FAILED`. **`null` = chưa từng chạy ASR**, đúng cho mọi asset cũ kể cả bản gõ tay                                                    |
 | `transcriptJobId`  | `String?`              | Khoá idempotency; callback mang jobId cũ bị bỏ qua                                                                                                                |
 | `transcriptLang`   | `String?`              | `"en"` / `"vi"` / `null` (tự nhận diện)                                                                                                                           |
 | `transcriptError`  | `String?`              | **Key i18n**, không phải câu tiếng Anh (quy tắc báo lỗi 3 tầng)                                                                                                   |
@@ -118,6 +133,26 @@ Một migration **additive**, không đụng dữ liệu cũ, không drop gì.
 `transcript`, `transcriptSource`, `durationSec` **giữ nguyên định nghĩa**, chỉ được ghi thêm giá
 trị: `transcriptSource` lần đầu nhận `"asr"`, và `durationSec` của audio lần đầu có giá trị — vá
 luôn lỗ #3 ở §1.
+
+**Không có trạng thái `RUNNING`.** Bản nháp đầu có 4 trạng thái, nhưng luồng §3 chỉ ghi
+`PENDING` → `READY`/`FAILED`; không chỗ nào set `RUNNING`. Một state chết trong enum là mời gọi
+hiểu nhầm ở phiên sau. "Đang xếp hàng" và "đang chạy" không khác nhau về mặt UI (đều là spinner),
+nên gộp làm một.
+
+**Bất biến `transcriptVtt` ⇔ `transcript` (quan trọng).** VTT chỉ đúng khi nó mô tả **đúng chuỗi
+text đang nằm cạnh nó**. Có **hai** đường làm nó lệch, cả hai đều phải bịt trong phạm vi spec này:
+
+1. **Giáo viên sửa tay.** PATCH sẵn có ghi `transcript` + `transcriptSource:"manual"` và không đụng
+   VTT (`assets/[id]/route.ts:118-122`) ⇒ sửa một chữ là VTT thành mô tả sai. **PATCH phải set
+   `transcriptVtt: null`** mỗi khi `transcript` được ghi tay.
+2. **Thay file (replace).** `replace/route.ts:88-97` chép `url`/`providerKey`/`sizeBytes`/
+   `durationSec` của B lên A nhưng **giữ nguyên `transcript`** ⇒ transcript cũ dính vào bản ghi
+   MỚI. Đây là **lỗi có sẵn từ D-251**, spec này làm nặng thêm nên phải sửa luôn: transaction
+   replace phải xoá cả cụm `transcript` / `transcriptVtt` / `transcriptSource` / `transcriptStatus`
+   / `transcriptJobId` / `transcriptLang` / `transcriptError` của A.
+
+Không bịt hai đường này thì dữ liệu VTT ta cố công lưu lại trở thành dữ liệu **sai** — tệ hơn hẳn
+việc không lưu, và phá đúng cái lý do đã dùng để thuyết phục lưu nó.
 
 ### 4.2 `OwnerUsage` — thêm 1 cột
 
@@ -127,11 +162,35 @@ Dùng lại nguyên khuôn sẵn có: `@@unique([ownerId, period])` (`prisma/sch
 `periodKey(now)` từ `src/lib/usage-metering-core.ts`. **Không** thêm `asrNotifiedPct`: hạn mức ASR
 là **chặn cứng**, không phải cảnh báo mềm như `bandwidthBytes`.
 
+### 4.2b `AsrDailyUsage` — bảng mới, trần chi phí toàn hệ thống
+
+```prisma
+model AsrDailyUsage {
+  /// Ngày UTC dạng "YYYY-MM-DD". So sánh như chuỗi, không bao giờ parse.
+  date    String @id
+  seconds Int    @default(0)
+  @@map("asr_daily_usage")
+  @@schema("littlehouse")
+}
+```
+
+**Vì sao phải có, dù đã có hạn mức per-owner:** free tier Workers AI là **10.000 neurons/ngày cho
+CẢ TÀI KHOẢN** (~214 phút audio), không phải cho mỗi giáo viên. Hai giáo viên Ultra dùng dồn hạn
+mức tháng (600 phút/người) trong cùng một ngày là 1.200 phút — gấp gần 6 lần trần ngày. Hạn mức
+per-owner **không hề** bảo vệ trần dùng chung; đây là lỗ **B1** của vòng phản biện.
+
+Hai lớp bảo vệ, owner chốt làm **cả hai**:
+
+1. **Tài khoản lên Workers Paid** ($5/tháng) ⇒ vượt free tier thì **tính tiền chứ không lỗi**. Với
+   $0,00051/phút, 100 giờ/tháng ≈ $3,1 — rẻ hơn nhiều so với việc tính năng chết giữa ngày.
+2. **`AsrDailyUsage` làm trần chi phí** ⇒ một sự cố hay một tài khoản bị chiếm không thể sinh ra
+   hoá đơn bất ngờ.
+
 ### 4.3 `FEATURE_REGISTRY` — thêm đúng 1 key
 
 ```ts
 // Số phút audio một chủ khoá được sinh transcript tự động trong MỘT tháng dương lịch
-// (D-365). free 0 (= khoá hẳn) / premium 120 / ultra 600. Resolve trên tier CHỦ ASSET;
+// (D-365). free 10 / premium 120 / ultra 600. Resolve trên tier CHỦ ASSET;
 // admin bypass cổng nhưng vẫn được ghi usage. Gõ tay transcript vẫn miễn phí mọi gói (D-251).
 asr_minutes_per_month: {
   key: "asr_minutes_per_month",
@@ -142,13 +201,22 @@ asr_minutes_per_month: {
 }
 ```
 
-`default: 0` là fail-closed. Giá trị seed đề xuất **free 0 / premium 120 / ultra 600**. Theo D-200:
-registry + seed + `features.names` ở **cả** `vi` và `en`.
+`default: 0` **vẫn là 0** — đó là giá trị fail-closed khi DB không có hàng, không phải giá trị của
+gói free. Giá trị seed: **free 10 / premium 120 / ultra 600** phút/tháng.
+
+Free = 10 chứ không phải 0 là quyết định **PM**: chặn hẳn ở gói free thì giáo viên free không bao
+giờ biết tính năng tồn tại để mà muốn nâng gói. 10 phút đủ chép đúng một bài nghe — vừa đủ thấy giá
+trị rồi đụng trần.
+
+Theo D-200: registry + seed + `features.names` ở **cả** `vi` và `en`.
 
 ### 4.4 Hằng số, không phải feature key
 
-`ASR_MAX_FILE_SECONDS = 3600` — trần độ dài một file. Nó tồn tại vì hạn mức chỉ kiểm được **trước**
-khi biết độ dài thật; thiếu nó thì một file 3 tiếng đốt sạch hạn mức tháng trong một lần bấm.
+| Hằng số                             | Giá trị | Vì sao                                                                                                                                                   |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ASR_MAX_FILE_SECONDS`              | `3600`  | Trần độ dài một file. Hạn mức chỉ kiểm được **trước** khi biết độ dài thật; thiếu trần này thì một file 3 tiếng đốt sạch hạn mức tháng trong một lần bấm |
+| `ASR_DAILY_SECONDS_CAP`             | `12000` | 200 phút/ngày toàn hệ thống — dưới trần free 214 phút để chừa biên. Trần **chi phí**, không phải trần chính xác (xem §7)                                 |
+| `ASR_MAX_CONCURRENT_JOBS_PER_OWNER` | `1`     | Vá lỗ **B2**: không có nó, N tab bấm cùng lúc đều qua pre-check và vượt trần N × 60 phút                                                                 |
 
 ## 5. Hợp đồng API
 
@@ -161,8 +229,15 @@ Body: `{ language?: "en" | "vi" | null }`. Trả **202** `{ jobId }`.
    `isCourseTeacher(user.id, asset.courseId)`. Không khớp ⇒ **404** (không lộ sự tồn tại). Nhánh
    `isCourseTeacher` chính là chỗ vá lỗ #4 ở §1, theo đúng tiền lệ `media/video/[id]/status`
    (`route.ts:25-35`, D-199).
-3. Từ chối: `kind !== "AUDIO"` ⇒ 400; `deletedAt != null` ⇒ 404;
-   `transcriptStatus ∈ {PENDING, RUNNING}` ⇒ **409**.
+3. Từ chối: `kind !== "AUDIO"` ⇒ 400; `deletedAt != null` ⇒ 404; `providerKey == null` ⇒ 400
+   (không có khoá R2 thì Worker không đọc được file); `transcriptStatus === "PENDING"` ⇒ **409**.
+   3b. **Khoá đồng thời theo OWNER** (lỗ B2): đếm asset của `asset.ownerId` đang `PENDING`;
+   `>= ASR_MAX_CONCURRENT_JOBS_PER_OWNER` ⇒ **409** với key lỗi riêng (`asr.jobInFlight`). Guard ở
+   bước 3 là **theo asset** nên không chặn được hai asset khác nhau bấm cùng lúc.
+   3c. **Trần ngày toàn hệ thống:** `AsrDailyUsage(today).seconds >= ASR_DAILY_SECONDS_CAP` ⇒ **429**
+   với key `asr.dailyCapReached`. Đây là lỗi **của hệ thống, không phải của giáo viên** ⇒ thông
+   điệp phải nói "thử lại ngày mai", **không** dẫn sang trang nâng gói. `admin` cũng **không**
+   bypass bước này — nó là trần chi phí, không phải cổng bán hàng.
 4. Cổng + hạn mức resolve trên **tier chủ asset** = `effectiveTier` của `MediaAsset.ownerId` —
    tức **chủ khoá** với upload trong khoá, và **chính actor** với upload ngân hàng câu hỏi
    (`resolveOwnerId`, `media-assets.ts:13-22`). `admin` bỏ qua bước này. Với các vai còn lại,
@@ -177,14 +252,25 @@ Máy-với-máy, **không session**, `runtime = "nodejs"`.
 Body thành công: `{ jobId, text, vtt, durationSec, detectedLang? }`.
 Body thất bại: `{ jobId, error: "<key i18n>" }`.
 
-Guard idempotency — **bắt buộc**: chỉ ghi khi `transcriptJobId` khớp **và** `transcriptStatus` còn
-`PENDING`/`RUNNING`. Queues **sẽ** gửi lại khi retry; thiếu guard này là **trừ hạn mức hai lần**.
+Guard idempotency — **bắt buộc**: chỉ ghi khi `transcriptJobId` khớp, jobId đó thuộc **đúng asset
+trong URL**, **và** `transcriptStatus` còn `PENDING`. Queues **sẽ** gửi lại khi retry; thiếu guard
+này là **trừ hạn mức hai lần**.
+
+**Nhánh "đã xử lý rồi" phải trả `200`, không phải lỗi.** Nếu trả lỗi, Worker coi là thất bại, Queue
+retry tiếp, và cuối cùng đẩy một message **đã thành công** vào dead-letter — báo động giả. Idempotent
+nghĩa là _gọi lại cho cùng kết quả_, không phải _gọi lại thì từ chối_.
 
 Thành công ⇒ trong **một** transaction: ghi `transcript`, `transcriptVtt`, `durationSec`,
-`transcriptSource="asr"`, `transcriptStatus=READY`, và `OwnerUsage.asrSeconds += durationSec` cho
-`periodKey(now)`.
+`transcriptSource="asr"`, `transcriptStatus=READY`, cộng `OwnerUsage.asrSeconds += durationSec` cho
+`periodKey(now)`, **và** cộng `AsrDailyUsage(today).seconds += durationSec`.
 
-`durationSec > ASR_MAX_FILE_SECONDS` ⇒ `FAILED`, **không ghi transcript, không trừ hạn mức**.
+`durationSec > ASR_MAX_FILE_SECONDS` ⇒ `FAILED`, **không ghi transcript, không trừ hạn mức nào**.
+
+**Tập key lỗi là ĐÓNG và không bao giờ được xoá.** `transcriptError` lưu key i18n **trong DB**, mà
+`translate()` trả về chính cái key khi thiếu message (`src/i18n/index.ts:44`) ⇒ đổi tên hay xoá key
+sau này sẽ làm mọi hàng cũ hiện chuỗi thô cho giáo viên. Tập ban đầu: `asr.failed`,
+`asr.tooLong`, `asr.unsupportedFormat`, `asr.providerError`. Thêm được, **không** đổi tên, **không**
+xoá.
 
 ### 5.3 `GET /api/media/assets/[id]/transcribe/status`
 
@@ -209,15 +295,33 @@ Ký **cả body**, không chỉ bearer token kiểu `CRON_SECRET`, vì body call
 
 ## 7. Kế toán hạn mức
 
-- **Kiểm trước:** `usedSeconds < limit × 60`. **Không** ước lượng độ dài từ `sizeBytes` — đoán sai
-  thì hoặc chặn oan hoặc cho lọt.
+- **Kiểm trước:** `usedSeconds < limit × 60`. **Không** ước lượng độ dài từ `sizeBytes` — với trần
+  upload tới 200 MB và bitrate có thể xuống 32 kbps, một file hợp lệ vẫn có thể dài ~14 giờ, nên
+  `sizeBytes` **không chặn trên được** độ dài. Đoán từ nó thì hoặc chặn oan hoặc cho lọt.
 - **Trừ sau:** theo `durationSec` **thật** do ASR báo về, cùng transaction với việc ghi transcript.
 - Job `FAILED` ⇒ **không trừ**.
-- **Hệ quả có chủ ý:** một giáo viên sát trần vẫn chạy được thêm đúng **một** file, vượt trần tối đa
-  60 phút. Đó chính là lý do `ASR_MAX_FILE_SECONDS` tồn tại; chấp nhận đánh đổi này thay vì đoán mò
-  độ dài trước.
-- Trần 60 phút thi hành **ở Worker sau khi biết độ dài thật**. Đánh đổi: lần đó vẫn tốn quota
+- Trần 60 phút/file thi hành **ở Worker sau khi biết độ dài thật**. Đánh đổi: lần đó vẫn tốn quota
   Cloudflare một lần. Không có cách nào biết trước độ dài mà không tải file về.
+
+### 7.1 Biên độ vượt trần — phát biểu ĐÚNG
+
+> **Bản nháp đầu của spec này viết "vượt trần tối đa 60 phút". Câu đó SAI** và đã bị vòng phản biện
+> bắt (lỗ B2). Nó chỉ đúng khi mỗi lần đúng một job. Hai tab bấm trên hai asset khác nhau cùng lúc:
+> cả hai đều đọc `asrSeconds` cũ, cả hai đều qua pre-check ⇒ vượt trần **N × 60 phút**. Guard 409 ở
+> §5.1 bước 3 là **theo asset**, nên nó không chặn được.
+
+Phát biểu đúng sau khi thêm `ASR_MAX_CONCURRENT_JOBS_PER_OWNER = 1` (§5.1 bước 3b):
+
+**Một owner vượt hạn mức tháng tối đa `ASR_MAX_FILE_SECONDS` = 60 phút**, vì tại mỗi thời điểm chỉ
+có đúng một job của họ đang bay.
+
+### 7.2 Trần ngày toàn cục là trần CHI PHÍ, không phải trần chính xác
+
+`AsrDailyUsage` cũng cộng **sau** (không biết trước độ dài), và **nhiều owner** vẫn chạy song song
+được ⇒ ngày có thể vượt `ASR_DAILY_SECONDS_CAP` một biên bằng (số owner đang chạy × 60 phút). Chấp
+nhận có chủ ý: tài khoản đã ở Workers Paid nên phần vượt **tính tiền chứ không lỗi**, và ở
+$0,031/giờ thì biên đó là vài xu. Mục đích của trần ngày là chặn hoá đơn thảm hoạ, không phải kế
+toán từng phút.
 
 ## 8. UI — một component, hai bề mặt
 
@@ -236,58 +340,106 @@ fork hai bản trạng thái — đây là điều kiện để quyết định 
 
 Nút bấm có spinner (D-347/348). **Không disable nút** để "chặn" lỗi. Báo lỗi theo 3 tầng:
 `FEATURE_LOCKED` ⇒ banner `ModernAlert severity="error"` đầu form (tầng 2); 500 / mất mạng ⇒ toast
-`ModernSnackbar` (tầng 3). Mọi chuỗi hiển thị có ở **cả** `vi` và `en`.
+`ModernSnackbar` (tầng 3). `asr.dailyCapReached` ⇒ banner **không** kèm nút nâng gói (lỗi của hệ
+thống, không phải của giáo viên). Mọi chuỗi hiển thị có ở **cả** `vi` và `en`.
+
+### 8.1 Cảnh báo override — nếu không có, giáo viên bị lừa
+
+`resolveTranscript` cho **override tại chỗ dùng thắng** transcript của file
+(`audio-transcript.ts:38-43`). Nếu câu hỏi/bài học đang dùng clip này đã có
+`Question.data.audioTranscript` hoặc `Lesson.audioTranscript`, thì sinh ASR xong UI báo "Thành
+công" mà **người học vẫn đọc bản cũ** — không có gì thay đổi ở nơi họ nhìn.
+
+Vì vậy dialog xác nhận phải kiểm **hai** thứ, không phải một:
+
+1. Asset đã có `transcript` ⇒ "sẽ ghi đè bản hiện có của tệp này".
+2. **Có ít nhất một chỗ dùng đang có override** (dùng `findUsage` sẵn có ở `assets/[id]/route.ts:77`
+   để đếm) ⇒ nói rõ "n chỗ đang dùng bản riêng và sẽ **không** đổi theo", kèm đường dẫn tới các chỗ
+   đó.
+
+### 8.2 Hiển thị hạn mức còn lại — `/teach/usage`
+
+`UsagePanel.tsx` đã hiển thị ghế / bandwidth / storage, và `getUsageSummary` (`usage-metering.ts:73`)
+đã là nơi tập trung mọi dòng. Thêm **một** dòng `asrMinutes: UsageLine` vào đó.
+
+Thiếu nó thì giáo viên chỉ biết có trần **đúng lúc bị chặn** — trải nghiệm mà quy tắc báo lỗi 3
+tầng đang cố tránh, và với hạn mức free chỉ 10 phút thì họ chạm trần rất nhanh.
 
 ## 9. Hành vi theo vai
 
-| Vai                       | Hành vi                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `student`                 | 403 ở cả ba route                                                                                                               |
-| `teacher` (chủ khoá)      | Chạy được; trừ hạn mức của chính mình                                                                                           |
-| **co-teacher** (ACCEPTED) | Chạy được qua `isCourseTeacher`; cổng **và** hạn mức đều resolve trên **tier + `OwnerUsage` của CHỦ KHOÁ**, không phải của mình |
-| `admin`                   | Bypass cổng chặn, nhưng **vẫn ghi** `asrSeconds` vào `OwnerUsage` của chủ asset — số liệu phải đúng                             |
+| Vai                       | Hành vi                                                                                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `student`                 | 403 ở cả ba route                                                                                                                                                                                                 |
+| `teacher` (chủ khoá)      | Chạy được; trừ hạn mức của chính mình                                                                                                                                                                             |
+| **co-teacher** (ACCEPTED) | Chạy được qua `isCourseTeacher`; cổng **và** hạn mức đều resolve trên **tier + `OwnerUsage` của CHỦ KHOÁ**, không phải của mình                                                                                   |
+| `admin`                   | Bypass cổng **tier**, nhưng **vẫn ghi** `asrSeconds` vào `OwnerUsage` của chủ asset — số liệu phải đúng. **Không** bypass trần ngày toàn cục (§5.1 bước 3c): đó là trần chi phí hạ tầng, không phải cổng bán hàng |
 
 ## 10. Trường hợp biên
 
-| Tình huống                                             | Xử lý                                                                                                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Callback đến hai lần** (Queues retry)                | Guard `transcriptJobId` + status ở §5.2. **Đây là bất biến quan trọng nhất của cả tính năng**                                   |
-| **Job treo** — Worker chết, callback không bao giờ tới | Thêm bước dọn vào cron `media-purge` **sẵn có**: `PENDING/RUNNING` mà `updatedAt` cũ hơn 30 phút ⇒ `FAILED`. Không tạo cron mới |
-| **Double-click nút**                                   | 409 ở server (§5.1 bước 3), không phải bằng cách disable nút                                                                    |
-| **Audio dán URL ngoài** (không có row `MediaAsset`)    | **Không có nút**. Giới hạn kế thừa nguyên từ D-251 — không có row thì không có chỗ lưu                                          |
-| **Asset trong thùng rác** (`deletedAt != null`)        | Từ chối                                                                                                                         |
-| **`kind !== "AUDIO"`**                                 | 400                                                                                                                             |
-| **Whisper đoán sai ngôn ngữ**                          | Giáo viên chọn ngôn ngữ trước khi chạy; mặc định `en`                                                                           |
-| **Ghi đè bản đã sửa tay**                              | Dialog xác nhận trước khi chạy                                                                                                  |
+| Tình huống                                             | Xử lý                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Callback đến hai lần** (Queues retry)                | Guard `transcriptJobId` + asset + status ở §5.2, trả **200**. **Đây là bất biến quan trọng nhất của cả tính năng**                                                                                                                               |
+| **Queue retry chạy lại `env.AI.run`**                  | Worker **cache kết quả theo `jobId`** (KV) **trước** khi gọi callback. Không cache thì mỗi lần callback lỗi mạng là ASR chạy lại: quota Cloudflare bị đốt hai lần trong khi `asrSeconds` chỉ cộng một ⇒ kế toán nội bộ **thấp hơn hoá đơn thật** |
+| **Job treo** — Worker chết, callback không bao giờ tới | Thêm bước dọn vào cron `media-purge` **sẵn có**: `PENDING` mà `updatedAt` cũ hơn 30 phút ⇒ `FAILED`. Không tạo cron mới                                                                                                                          |
+| **Double-click nút**                                   | 409 ở server (§5.1 bước 3), không phải bằng cách disable nút                                                                                                                                                                                     |
+| **Hai tab, hai asset, bấm cùng lúc**                   | 409 theo OWNER (§5.1 bước 3b). Guard theo asset **không** chặn được ca này — xem §7.1                                                                                                                                                            |
+| **Sửa transcript bằng tay sau khi ASR xong**           | PATCH xoá `transcriptVtt` (§4.1). `transcriptSource` tự về `"manual"` như code sẵn có                                                                                                                                                            |
+| **Thay file bằng bản khác** (replace)                  | Transaction replace xoá cả cụm transcript của A (§4.1). Không xoá = transcript cũ dính vào bản ghi mới                                                                                                                                           |
+| **Chỗ dùng có override riêng**                         | Dialog xác nhận nói rõ những chỗ đó **không** đổi theo (§8.1)                                                                                                                                                                                    |
+| **Asset không có `providerKey`**                       | 400 — Worker không có khoá R2 thì không đọc được file                                                                                                                                                                                            |
+| **Audio dán URL ngoài** (không có row `MediaAsset`)    | **Không có nút**. Giới hạn kế thừa nguyên từ D-251 — không có row thì không có chỗ lưu                                                                                                                                                           |
+| **Asset trong thùng rác** (`deletedAt != null`)        | Từ chối                                                                                                                                                                                                                                          |
+| **`kind !== "AUDIO"`**                                 | 400                                                                                                                                                                                                                                              |
+| **Whisper đoán sai ngôn ngữ**                          | Giáo viên chọn ngôn ngữ trước khi chạy; mặc định `en`                                                                                                                                                                                            |
+| **Ghi đè bản đã sửa tay**                              | Dialog xác nhận trước khi chạy                                                                                                                                                                                                                   |
 
 ## 11. Test
 
 Theo D-213 (test theo **hành vi**, đủ **mọi vai**) và ngưỡng ~70% coverage trên code mới (D-234).
 
 - Cả ba route: phủ **cả 4 vai** — `student` / chủ khoá / **co-teacher ACCEPTED** / `admin`.
-- **Callback lặp không được cộng hạn mức hai lần** — test bắt buộc, đây là bất biến §10.
-- HMAC: chữ ký sai ⇒ 401; timestamp quá hạn ⇒ 401; body bị sửa ⇒ 401.
+- **Callback lặp không được cộng hạn mức hai lần, và phải trả 200** — test bắt buộc, đây là bất biến
+  §10. Trượt nó là sai số tiền.
+- HMAC: chữ ký sai ⇒ 401; timestamp quá hạn ⇒ 401; body bị sửa ⇒ 401; jobId **thuộc asset khác** ⇒
+  từ chối.
 - Hạn mức: `limit = 0` ⇒ FEATURE_LOCKED; sát trần ⇒ vẫn cho chạy đúng một lần (khẳng định hành vi
-  vượt trần **có chủ ý**, không phải bug).
-- `durationSec > ASR_MAX_FILE_SECONDS` ⇒ FAILED và `asrSeconds` **không đổi**.
-- 409 khi job đang chạy.
-- Worker: unit test cho verify HMAC + ánh xạ kết quả ASR → payload callback.
+  vượt trần **có chủ ý**, không phải bug — §7.1).
+- **409 theo OWNER** khi đã có một job đang bay trên asset **khác**. Đây là test tái hiện lỗ B2;
+  không có nó thì bất biến §7.1 không được bảo vệ bởi bất cứ thứ gì.
+- **Trần ngày:** chạm `ASR_DAILY_SECONDS_CAP` ⇒ 429 kể cả với `admin`, và thông điệp **không** dẫn
+  sang trang nâng gói.
+- `durationSec > ASR_MAX_FILE_SECONDS` ⇒ FAILED, `asrSeconds` **và** `AsrDailyUsage` đều không đổi.
+- **PATCH transcript bằng tay ⇒ `transcriptVtt` về null.**
+- **Replace file ⇒ cụm transcript của A bị xoá sạch.**
+- Worker: unit test cho verify HMAC + ánh xạ kết quả ASR → payload callback + cache theo jobId.
 
-> **Bẫy hạ tầng, phải xử lý ở task đầu:** thư mục `workers/asr/` nằm **ngoài `src/`** nên không
-> khớp project nào trong `vitest.config.ts` ⇒ test ở đó **im lặng không chạy** và báo "No test
-> files found" chứ không báo lỗi. Phải thêm project tương ứng.
+> **Hai bẫy hạ tầng, phải xử lý ở task đầu:**
+>
+> 1. Thư mục `workers/asr/` nằm **ngoài `src/`** nên không khớp project nào trong `vitest.config.ts`
+>    ⇒ test ở đó **im lặng không chạy**, báo "No test files found" chứ không báo lỗi.
+> 2. Code Worker dùng global của runtime Cloudflare (`env`, binding R2/AI/Queue) — pool `node` mặc
+>    định của vitest **không** chạy được. Cần `@cloudflare/vitest-pool-workers` (devDependency mới)
+>    và một project riêng dùng pool đó.
+>
+> **Coverage:** owner chốt `workers/**` **nằm ngoài** phạm vi đo coverage của repo (thêm vào
+> `coverage.exclude`), vì floor cứng 90% toàn repo đang sát mép. Loại khỏi phép **đo**, không phải
+> loại khỏi việc **có test** — test Worker vẫn phải chạy thật trong CI.
 
 ## 12. Deploy
 
-- Worker ở `workers/asr/` (`wrangler.toml` + binding `BUCKET` (R2), `AI`, `QUEUE`, secret
-  `ASR_SHARED_SECRET`).
+- **Tài khoản Cloudflare phải ở gói Workers Paid** ($5/tháng) trước khi bật tính năng — xem §4.2b.
+  Ở gói Free, vượt 10.000 neurons/ngày là **lỗi**, không phải hoá đơn.
+- Worker ở `workers/asr/` (`wrangler.toml` + binding `BUCKET` (R2), `AI`, `QUEUE`, `KV` cho cache
+  theo jobId, secret `ASR_SHARED_SECRET`).
+- **Kiểm tra tiên quyết:** Worker và bucket R2 `little-house-webapp` phải nằm **cùng một tài khoản
+  Cloudflare**, nếu không `env.BUCKET` không bind được.
 - **`wrangler deploy` là bước TÁCH RỜI `git push`.** Vercel deploy không ship Worker. Quên deploy
   sau khi sửa Worker ⇒ tính năng chết im lặng. Phải ghi vào README + checklist deploy.
 - Env mới trên Vercel: `ASR_WORKER_URL`, `ASR_SHARED_SECRET`. Bổ sung vào `.env.sample`.
 - Migration additive ⇒ hand-author SQL dưới `prisma/migrations/` rồi chạy
   `npm run db:migrate:deploy`. `prisma migrate dev` hỏng ở bước shadow DB trong môi trường này
   (schema `auth` của Supabase không tồn tại trong shadow) — lỗi hạ tầng cố hữu, không phải bug mới.
-- Seed lại ma trận `asr_minutes_per_month` trong `/admin/plans`.
+- Seed ma trận `asr_minutes_per_month` (10 / 120 / 600) trong `/admin/plans`.
 
 ## 13. Phải xác minh trước khi viết code (chưa đọc tận mắt)
 
@@ -307,5 +459,9 @@ tiên của plan là chạy thử thật rồi mới thiết kế chi tiết bư
   tình không có thanh tua). `transcriptVtt` chỉ là chuẩn bị dữ liệu, không có UI trong phạm vi này.
 - **Dịch transcript** (`task: "translate"` mà model có hỗ trợ).
 - **Chạy tự động ngay khi upload** — đốt hạn mức cả khi giáo viên không cần transcript.
-- **Sinh hàng loạt cho cả thư viện.**
-- **Cảnh báo mềm 80% hạn mức** như `bandwidthNotifiedPct` — ASR là chặn cứng.
+- **Sinh hàng loạt cho cả thư viện** — sẽ đụng ngay trần ngày toàn cục (§4.2b) và làm hỏng trải
+  nghiệm của mọi giáo viên khác trong ngày hôm đó.
+- **Cảnh báo mềm 80% hạn mức** như `bandwidthNotifiedPct` — hạn mức tháng là chặn cứng, và §8.2 đã
+  cho giáo viên nhìn thấy số còn lại bất cứ lúc nào.
+- **Tách hai pha.** Đã cân nhắc (Pha A = backend + Trung tâm tệp, Pha B = `MediaSourceDialog` +
+  `/teach/usage`); owner chốt làm **một plan duy nhất**.
