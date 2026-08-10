@@ -35,6 +35,9 @@ tsconfig.tsbuildinfo
 .env.development.local
 .env.test.local
 .env.production.local
+# Token của Cloudflare Tunnel — chỉ tồn tại trên máy Oracle, dùng cho phép nội
+# suy ${TUNNEL_TOKEN} của docker compose (KHÁC .env.local của app).
+.env.deploy
 # .env.sample is intentionally NOT ignored (safe to commit — no real secrets)
 
 # Superpowers brainstorming companion

@@ -1,0 +1,52 @@
+# Hai service, một network nội bộ. KHÔNG có ingress công khai:
+# cloudflared mở kết nối ĐI RA tới Cloudflare, nên máy không cần mở port nào.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: littlehouse:local
+    restart: unless-stopped
+    # Secrets nạp lúc CHẠY, không nằm trong image (.dockerignore đã chặn .env*).
+    env_file:
+      - .env.local
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    # Chỉ bind loopback của host — KHÔNG lộ ra Internet, iptables không phải đụng.
+    # Cần cổng này để cron của host (Task 11) và deploy.sh gọi vào được.
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      # Dùng fetch của Node 24 để không phải cài curl vào runtime image.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - edge
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Lấy từ .env.deploy (KHÁC .env.local!) truyền qua `--env-file .env.deploy`.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN chua duoc dat trong .env.deploy}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - edge
+
+networks:
+  edge:
+    driver: bridge
