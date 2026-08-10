@@ -28,6 +28,7 @@ describe("OrderingField", () => {
   it("renders numbered slots, tray label, and tap hint while interactive", () => {
     renderField();
     expect(screen.getByText("courses.quiz.orderingTapHint")).toBeInTheDocument();
+    expect(screen.getByText("courses.quiz.orderingSlotsLabel")).toBeInTheDocument();
     expect(screen.getByText("courses.quiz.orderingTrayLabel")).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();

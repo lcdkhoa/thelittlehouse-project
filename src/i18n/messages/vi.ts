@@ -1416,6 +1416,7 @@ export const vi = {
       classifyDropHintTap: "Chạm để thả vào đây",
       classifyBasketScore: "{correct}/{total} đúng",
       orderingTapHint: "Chạm một câu, rồi chạm vào ô muốn đặt — hoặc dùng thao tác kéo-thả.",
+      orderingSlotsLabel: "Thứ tự sắp xếp",
       orderingTrayLabel: "Các câu chưa xếp",
       orderingTrayEmpty: "Đã xếp hết các câu",
       orderingSlotEmpty: "Kéo câu vào đây",

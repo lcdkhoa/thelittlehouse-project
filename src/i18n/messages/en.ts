@@ -1416,6 +1416,7 @@ export const en: Messages = {
       classifyDropHintTap: "Tap to drop here",
       classifyBasketScore: "{correct}/{total} correct",
       orderingTapHint: "Tap a sentence, then tap the slot to place it — or drag and drop.",
+      orderingSlotsLabel: "Target order",
       orderingTrayLabel: "Unplaced sentences",
       orderingTrayEmpty: "All sentences placed",
       orderingSlotEmpty: "Drag a sentence here",
