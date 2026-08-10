@@ -90,6 +90,7 @@ describe("GET /api/media/assets", () => {
     expect(json.data.assets[0].usedCount).toBe(3);
     expect(json.data.assets[0].thumbnailUrl).toBe("thumb:g");
     expect(json.data.usedBytes).toBe(1024);
+    expect(json.data.trashedCount).toBe(1);
   });
 
   it("lets an admin see every asset (no owner filter)", async () => {

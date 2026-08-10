@@ -186,9 +186,15 @@ export async function GET(req: NextRequest) {
     // MỘT nguồn sự thật với cổng chặn upload (`assertStorageWithin`): route này
     // từng tự `aggregate` trên `mediaAsset` nên bỏ sót `LessonAttachment` và hiện
     // số NHỎ HƠN số mà cổng chặn dùng — giáo viên thấy "còn chỗ" rồi bị chặn.
-    const [usedBytes, trashedBytes] = await Promise.all([
+    const [usedBytes, trashedBytes, trashedCount] = await Promise.all([
       user.role === "admin" ? Promise.resolve(0) : usedBytesForOwner(user.id),
       user.role === "admin" ? Promise.resolve(0) : trashedBytesForOwner(user.id),
+      prisma.mediaAsset.count({
+        where: {
+          ...scope,
+          deletedAt: { not: null },
+        },
+      }),
     ]);
 
     const usage = await countUsage(
@@ -231,6 +237,7 @@ export async function GET(req: NextRequest) {
       pageSize: PAGE_SIZE,
       usedBytes,
       trashedBytes,
+      trashedCount,
       // Cầu chì còn mở ⇒ bộ lọc "chưa dùng" cố ý trả 0 dòng. UI PHẢI nói ra lý
       // do: 0 dòng im lặng đọc thành "không có tệp nào khớp", cũng là nói dối.
       indexIncomplete,
