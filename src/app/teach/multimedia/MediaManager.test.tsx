@@ -94,6 +94,7 @@ function mockFetch() {
           page: 1,
           pageSize: 24,
           usedBytes: 10 * 1024 * 1024,
+          trashedCount: 2,
           facets: { courses: [{ id: "c1", title: "Course One" }] },
         },
       }),
@@ -115,6 +116,36 @@ describe("MediaManager list", () => {
     expect(screen.getByText("2 lesson(s)")).toBeInTheDocument();
     expect(screen.getByText("Unknown")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("renders a red trash count badge when trashedCount > 0", async () => {
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /^Trash/ })).toHaveTextContent("Trash2");
+  });
+
+  it("renders a green 0 trash count badge when trashedCount === 0", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [VIDEO],
+            total: 1,
+            page: 1,
+            pageSize: 24,
+            usedBytes: 1024,
+            trashedCount: 0,
+          },
+        }),
+      }),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Trash/ })).toHaveTextContent("Trash0"),
+    );
   });
 });
 
@@ -734,7 +765,7 @@ describe("MediaManager — thùng rác", () => {
 
   async function openTrashTab() {
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: /^Trash$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Trash/ }));
     await waitFor(() => expect(screen.getByText("Old take")).toBeInTheDocument());
   }
 
@@ -830,7 +861,7 @@ describe("MediaManager — thùng rác", () => {
     fireEvent.click(screen.getByLabelText("Select all"));
     expect(screen.getByText("1 selected")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Trash$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Trash/ }));
     await waitFor(() => expect(screen.getByText("Old take")).toBeInTheDocument());
     expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
   });

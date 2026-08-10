@@ -135,6 +135,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   // Rác VẪN tính vào quota (quyết định owner), nên con số này phải hiện ra —
   // nếu không, giáo viên hết chỗ mà không hiểu vì sao.
   const [trashedBytes, setTrashedBytes] = useState(0);
+  const [trashedCount, setTrashedCount] = useState(0);
   // Cầu chì của bất biến #5 còn mở ⇒ bộ lọc "chưa dùng" cố ý trả 0 dòng. Không
   // nói ra thì người dùng đọc "không có tệp nào khớp" — cũng là một lời nói dối.
   const [indexIncomplete, setIndexIncomplete] = useState(false);
@@ -232,6 +233,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       setTotal(json.data.total);
       setUsedBytes(json.data.usedBytes ?? 0);
       setTrashedBytes(json.data.trashedBytes ?? 0);
+      setTrashedCount(json.data.trashedCount ?? 0);
       setIndexIncomplete(json.data.indexIncomplete ?? false);
       setCourseFacet(json.data.facets?.courses ?? []);
     } catch {
@@ -741,7 +743,30 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         sx={{ mb: 2 }}
         items={[
           { value: "active", label: t("teach.media.tabActive") },
-          { value: "trash", label: t("teach.media.tabTrash") },
+          {
+            value: "trash",
+            label: (
+              <Stack component="span" direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                <span>{t("teach.media.tabTrash")}</span>
+                <Box
+                  component="span"
+                  sx={{
+                    px: 0.75,
+                    py: 0.125,
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    lineHeight: 1,
+                    borderRadius: "10px",
+                    bgcolor: trashedCount > 0 ? "error.main" : "success.main",
+                    color: trashedCount > 0 ? "error.contrastText" : "success.contrastText",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {trashedCount}
+                </Box>
+              </Stack>
+            ),
+          },
         ]}
       />
 
