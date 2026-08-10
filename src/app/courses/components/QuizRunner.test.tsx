@@ -715,4 +715,28 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
 
     expect(await screen.findByRole("button", { name: "Start Quiz" })).toBeEnabled();
   });
+
+  it("renders 'Optional' / 'Không bắt buộc' pass score when optional is true", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz(),
+      }),
+    });
+    renderRunner({ optional: true });
+
+    expect(await screen.findByText("Optional")).toBeInTheDocument();
+  });
+
+  it("renders '{score}% or higher' pass score when optional is false", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz(),
+      }),
+    });
+    renderRunner({ optional: false });
+
+    expect(await screen.findByText("70% or higher")).toBeInTheDocument();
+  });
 });

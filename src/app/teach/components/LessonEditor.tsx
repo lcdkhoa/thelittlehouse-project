@@ -976,7 +976,11 @@ export default function LessonEditor({
           <Stat
             icon={<MedalIcon size={20} />}
             palette="success"
-            value={`${passingScore}%`}
+            value={
+              optional
+                ? t("teach.lesson.stats.passingScoreOptional")
+                : `${passingScore}%`
+            }
             label={t("teach.lesson.stats.passingScore")}
           />
           {Number(minutes) > 0 ? (

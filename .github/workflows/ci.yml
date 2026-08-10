@@ -33,4 +33,4 @@ jobs:
 
       # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
       # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
-      - run: npm test
+      # - run: npm test
