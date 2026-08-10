@@ -32,9 +32,15 @@ AI (`@cf/openai/whisper-large-v3-turbo`) + Queues + R2 + KV, wrangler, Vitest (+
 - Bug fix ⇒ test đỏ TRƯỚC, thấy đỏ rồi mới sửa.
 - `npx prettier --write` **chỉ trên file vừa sửa**. **Không bao giờ** `npm run format`.
 - Commit tác giả `lcdkhoa <lcdkhoa@hotmail.com>`, **không** trailer `Co-Authored-By`.
-- Hằng số chốt: `ASR_MAX_FILE_SECONDS = 3600`, `ASR_DAILY_SECONDS_CAP = 12000`,
+- Hằng số chốt: `ASR_MAX_FILE_SECONDS = 3600`, **`ASR_DAILY_SECONDS_CAP = 9000`**,
   `ASR_MAX_CONCURRENT_JOBS_PER_OWNER = 1`. Seed `asr_minutes_per_month`: free **10**, premium
   **120**, ultra **600**.
+- **Tài khoản Cloudflare ở gói FREE** (quyết định #17, spec §4.2b). Không trả $5. Hệ quả: vượt
+  10.000 neurons/ngày là **LỖI** chứ không phải hoá đơn ⇒ trần ngày của ta là hàng rào **cứng**,
+  hạ xuống 150 phút để chừa 64 phút đệm.
+- **Free cho 10 ms CPU mỗi lần gọi** (Paid: 30 s) và 128 MB/isolate ở cả hai gói. Chờ mạng không
+  tính vào CPU; **tính toán của ta thì có**. Không được vật chất hoá audio thành mảng số — xem
+  Task 12 Step 5.
 - Tập key lỗi ĐÓNG, không bao giờ đổi tên/xoá: `asr.failed`, `asr.tooLong`,
   `asr.unsupportedFormat`, `asr.providerError`, `asr.jobInFlight`, `asr.dailyCapReached`.
 
@@ -64,16 +70,15 @@ Không có bước này thì mọi task sau là phỏng đoán. **Không viết 
 
 - Create: `workers/asr/PROBE.md`
 
-- [ ] **Step 1: Bật Workers Paid + tạo tài nguyên**
+- [ ] **Step 1: Tạo tài nguyên (KHÔNG cần nâng gói)**
 
-Trên dashboard Cloudflare (owner làm, agent không có quyền):
+Owner làm, agent không có quyền dashboard. **Giữ nguyên gói Workers Free** — spec §4.2b:
 
-1. Nâng tài khoản lên **Workers Paid** ($5/tháng) — spec §12.
-2. Tạo queue: `wrangler queues create asr-jobs`
-3. Tạo KV namespace: `wrangler kv namespace create ASR_CACHE`
-4. Xác nhận bucket R2 `little-house-webapp` **cùng tài khoản** với Worker.
+1. `wrangler queues create asr-jobs`
+2. `wrangler kv namespace create ASR_CACHE`
+3. Xác nhận bucket R2 `little-house-webapp` **cùng tài khoản** với Worker.
 
-Ghi lại queue id + KV id vào `PROBE.md`.
+Ghi lại queue id + KV id vào `PROBE.md`. Cả Queues lẫn Workers AI đều có trên gói Free.
 
 - [ ] **Step 2: Gọi thử model bằng REST, đo hợp đồng**
 
@@ -100,7 +105,7 @@ head -c 800 probe-json.json
 
 - [ ] **Step 3: Ghi PROBE.md**
 
-Phải trả lời **đúng 5 câu**, mỗi câu kèm trích đoạn JSON thật:
+Phải trả lời **đúng 6 câu**, mỗi câu kèm trích đoạn JSON thật (câu 6 kèm output `wrangler tail`):
 
 1. Trường `audio` nhận gì (binary stream / mảng số / chuỗi base64)?
 2. `task` và `language` có được chấp nhận không, tên chính xác?
@@ -108,6 +113,10 @@ Phải trả lời **đúng 5 câu**, mỗi câu kèm trích đoạn JSON thật
    dừng lại và báo owner** — toàn bộ kế toán hạn mức của spec dựa trên số này.
 4. `segments[].vtt` là đoạn rời hay tài liệu WebVTT hoàn chỉnh? Nếu rời, ghi cách ghép.
 5. File lớn nhất gọi được là bao nhiêu MB / bao nhiêu phút?
+6. **CPU time thật của một lần chạy** trên file mp3 ~5 MB. Dựng một Worker tối thiểu chỉ làm
+   `BUCKET.get` → `AI.run`, deploy, gọi một lần, rồi đọc `npx wrangler tail --format pretty` — dòng
+   log ghi CPU time. **Ngưỡng Free là 10 ms.** Ghi con số đo được, và ghi biến thể truyền audio nào
+   cho CPU thấp nhất. Chờ mạng không tính vào CPU, nhưng mọi phép biến đổi buffer của ta thì có.
 
 - [ ] **Step 4: Commit**
 
@@ -116,8 +125,11 @@ git add workers/asr/PROBE.md
 git commit -m "docs(asr): đo hợp đồng thật của Workers AI whisper-large-v3-turbo"
 ```
 
-**GATE:** dừng cho owner xem `PROBE.md` trước khi sang Task 2. Nếu câu 3 trả lời "không có" thì
-spec §7 phải thiết kế lại.
+**GATE:** dừng cho owner xem `PROBE.md` trước khi sang Task 2.
+
+- Câu 3 trả lời "không có trường độ dài" ⇒ **dừng hẳn**, spec §7 phải thiết kế lại.
+- Câu 6 đo > 10 ms CPU với **mọi** biến thể truyền audio ⇒ **dừng hỏi owner**: hoặc nâng lên
+  Workers Paid ($5/tháng, ngưỡng 30 s), hoặc bỏ hướng Worker. Không tự quyết chi tiêu.
 
 ---
 
@@ -282,7 +294,7 @@ describe("dailyKey", () => {
 describe("hằng số trần", () => {
   it("giữ đúng giá trị spec §4.4 — đổi số này là đổi hợp đồng chi phí", () => {
     expect(ASR_MAX_FILE_SECONDS).toBe(3600);
-    expect(ASR_DAILY_SECONDS_CAP).toBe(12000);
+    expect(ASR_DAILY_SECONDS_CAP).toBe(9000);
     expect(ASR_MAX_CONCURRENT_JOBS_PER_OWNER).toBe(1);
   });
 });
@@ -319,9 +331,11 @@ Expected: FAIL — `Failed to resolve import "./asr-core"`.
  *  thiếu trần này thì một file 3 tiếng đốt sạch hạn mức tháng trong một lần bấm. */
 export const ASR_MAX_FILE_SECONDS = 3600;
 
-/** Trần CHI PHÍ toàn hệ thống mỗi ngày (200 phút), dưới trần free 214 phút để
- *  chừa biên. Xấp xỉ có chủ ý — xem spec §7.2. */
-export const ASR_DAILY_SECONDS_CAP = 12_000;
+/** Trần toàn hệ thống mỗi ngày: 150 phút, dưới trần free 214 phút.
+ *  Ta ở gói Workers FREE, nên vượt trần nhà cung cấp là LỖI chứ không phải hoá
+ *  đơn ⇒ đây là hàng rào CỨNG, và 64 phút đệm là để nuốt trọn một file dài nhất
+ *  lọt qua vì đếm-sau. Nâng lên Paid rồi thì con số này nới được (spec §4.2b). */
+export const ASR_DAILY_SECONDS_CAP = 9_000;
 
 /** Mỗi owner chỉ một job đang bay. Không có nó, N tab bấm cùng lúc đều qua
  *  pre-check và vượt trần N × 60 phút (spec §7.1). */
@@ -722,7 +736,7 @@ describe("assertAsrAllowed", () => {
   });
 
   it("chạm trần ngày toàn cục ⇒ AsrDailyCapError", async () => {
-    prismaMock.asrDailyUsage.findUnique.mockResolvedValue({ seconds: 12_000 });
+    prismaMock.asrDailyUsage.findUnique.mockResolvedValue({ seconds: 9_000 });
     await expect(
       assertAsrAllowed({ ownerId: "u1", isAdmin: false, now: NOW }),
     ).rejects.toBeInstanceOf(AsrDailyCapError);
@@ -734,7 +748,7 @@ describe("assertAsrAllowed", () => {
       assertAsrAllowed({ ownerId: "u1", isAdmin: true, now: NOW }),
     ).resolves.toBeUndefined();
 
-    prismaMock.asrDailyUsage.findUnique.mockResolvedValue({ seconds: 12_000 });
+    prismaMock.asrDailyUsage.findUnique.mockResolvedValue({ seconds: 9_000 });
     await expect(
       assertAsrAllowed({ ownerId: "u1", isAdmin: true, now: NOW }),
     ).rejects.toBeInstanceOf(AsrDailyCapError);
@@ -2101,10 +2115,16 @@ export default {
 async function transcribe(env: Env, job: AsrJob): Promise<unknown> {
   const object = await env.BUCKET.get(job.r2Key);
   if (!object) throw new Error(`R2 miss: ${job.r2Key}`);
+
   // HÌNH DẠNG INPUT/OUTPUT: điền theo workers/asr/PROBE.md (Task 1). KHÔNG đoán.
-  const audio = await object.arrayBuffer();
+  //
+  // TUYỆT ĐỐI KHÔNG viết `audio: [...new Uint8Array(buf)]`. Một file mp3 5 MB thành
+  // mảng JS 5,2 TRIỆU phần tử: đó là CPU thuần (gói Free chỉ cho 10 ms mỗi lần gọi)
+  // và nở bộ nhớ gấp nhiều lần (trần 128 MB/isolate ở CẢ HAI gói). Truyền thẳng
+  // buffer/stream — biến thể cho CPU thấp nhất đã được Task 1 đo và ghi trong
+  // PROBE.md câu 6.
   return env.AI.run(MODEL, {
-    audio: [...new Uint8Array(audio)],
+    audio: await object.arrayBuffer(),
     task: "transcribe",
     ...(job.language ? { language: job.language } : {}),
   });
@@ -2148,6 +2168,11 @@ export function mapResult(jobId: string, result: unknown): Record<string, unknow
 > **Trước khi chạy Step 6:** mở `workers/asr/PROBE.md` và sửa `transcribe()` + `mapResult()` cho
 > khớp hợp đồng **đã đo được**. Nếu tên trường khác, sửa ở đây và **sửa cả test**. Không giữ nguyên
 > vì "trông hợp lý".
+>
+> **Nếu PROBE.md nói model CHỈ nhận mảng số** (không nhận buffer/stream): dừng hỏi owner. Lúc đó
+> phải chọn giữa nâng lên Workers Paid (30 s CPU) và một hướng khác — nhưng trần **128 MB/isolate**
+> áp cho cả hai gói, nên file lớn vẫn rủi ro và có thể phải chặn kích thước file cho ASR thấp hơn
+> `audio_upload_max_mb`. Đây là quyết định của owner, không phải của agent.
 
 - [ ] **Step 6: Chạy để thấy XANH**
 

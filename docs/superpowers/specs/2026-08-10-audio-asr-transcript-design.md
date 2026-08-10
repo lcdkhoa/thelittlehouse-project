@@ -1,8 +1,8 @@
 # Sinh transcript tự động cho audio (ASR) — design
 
 **Date:** 2026-08-10
-**Status:** thiết kế đã duyệt (owner chốt từng phần), chưa thi hành
-**Decision Log entry:** D-365 (dự kiến, ghi khi thi hành xong)
+**Status:** thiết kế đã duyệt (owner chốt từng phần), plan đã viết, **chưa thi hành**
+**Decision Log entry:** **D-365** (thiết kế) + **D-366** (đảo phần "lên Workers Paid" → giữ gói Free)
 **Extends** `docs/superpowers/specs/2026-07-25-audio-transcript-and-listen-report-design.md` (D-251).
 Không đảo quyết định nào của spec đó. Nó chốt "text do giáo viên tự gõ, **ASR để sau**, chừa sẵn
 `transcriptSource`" — spec này chính là cái "sau" đó, và dùng đúng chỗ đã chừa.
@@ -49,14 +49,23 @@ Mục 3 và 4 là lỗi có sẵn mà tính năng này **bắt buộc phải vá
 
 Vòng soi lại tìm ra 13 lỗ; 2 lỗ đủ nặng để chặn. Các quyết định phát sinh:
 
-| #   | Quyết định                                                                                               | Owner chốt        |
-| --- | -------------------------------------------------------------------------------------------------------- | ----------------- |
-| 11  | Tài khoản Cloudflare lên **Workers Paid** ($5/tháng) **và** thêm **trần ngày toàn cục** làm trần chi phí | yes               |
-| 12  | `asr_minutes_per_month` free = **10** (không phải 0) — cho gói free nếm thử đúng một bài nghe            | yes               |
-| 13  | `workers/**` **nằm ngoài** phạm vi đo coverage của repo, nhưng **vẫn phải có test chạy thật**            | yes               |
-| 14  | Làm trong **một plan duy nhất**, không tách pha                                                          | yes               |
-| 15  | Mỗi owner chỉ được **1 job đang chạy** tại một thời điểm — vá bất biến sai ở §7                          | yes (agent tự vá) |
-| 16  | Sửa transcript bằng tay ⇒ **xoá `transcriptVtt`**; thay file ⇒ **xoá cả cụm transcript**                 | yes (agent tự vá) |
+| #   | Quyết định                                                                                    | Owner chốt        |
+| --- | --------------------------------------------------------------------------------------------- | ----------------- |
+| 11  | ~~Tài khoản Cloudflare lên **Workers Paid** ($5/tháng)~~ **và** thêm **trần ngày toàn cục**   | **đảo ở #17**     |
+| 12  | `asr_minutes_per_month` free = **10** (không phải 0) — cho gói free nếm thử đúng một bài nghe | yes               |
+| 13  | `workers/**` **nằm ngoài** phạm vi đo coverage của repo, nhưng **vẫn phải có test chạy thật** | yes               |
+| 14  | Làm trong **một plan duy nhất**, không tách pha                                               | yes               |
+| 15  | Mỗi owner chỉ được **1 job đang chạy** tại một thời điểm — vá bất biến sai ở §7               | yes (agent tự vá) |
+| 16  | Sửa transcript bằng tay ⇒ **xoá `transcriptVtt`**; thay file ⇒ **xoá cả cụm transcript**      | yes (agent tự vá) |
+
+### Đảo một phần #11 — giữ gói Free (D-366)
+
+| #   | Quyết định                                                                                                                                                                | Owner chốt       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 17  | **Giữ Workers Free trước** (người dùng còn ít). Trần ngày hạ 200 → **150 phút** để chừa biên thật. Nâng Paid trở thành **mốc kích hoạt**, không phải điều kiện tiên quyết | yes (2026-08-10) |
+
+Phần "trần ngày toàn cục" của #11 **giữ nguyên**; chỉ phần "lên Paid" bị hoãn. Chi tiết và mốc
+kích hoạt ở §4.2b; ràng buộc CPU đi kèm ở §4.2c.
 
 ### Đã cân nhắc và loại
 
@@ -181,10 +190,42 @@ per-owner **không hề** bảo vệ trần dùng chung; đây là lỗ **B1** c
 
 Hai lớp bảo vệ, owner chốt làm **cả hai**:
 
-1. **Tài khoản lên Workers Paid** ($5/tháng) ⇒ vượt free tier thì **tính tiền chứ không lỗi**. Với
-   $0,00051/phút, 100 giờ/tháng ≈ $3,1 — rẻ hơn nhiều so với việc tính năng chết giữa ngày.
-2. **`AsrDailyUsage` làm trần chi phí** ⇒ một sự cố hay một tài khoản bị chiếm không thể sinh ra
-   hoá đơn bất ngờ.
+**Quyết định 2026-08-10: chạy trên Workers FREE trước.** Lượng người dùng hiện còn nhỏ, và
+`AsrDailyUsage` một mình đã đủ làm hàng rào — miễn là nó được đặt **dưới** trần của nhà cung cấp
+để **thông điệp của ta bắn trước lỗi của Cloudflare**. Đó đúng là lý do hằng số này tồn tại.
+
+Hệ quả của việc ở Free — phải hiểu đúng, vì nó **đảo** lập luận của §7.2 bản đầu:
+
+|                          | Workers Free (đang chọn)                | Workers Paid ($5/tháng)                    |
+| ------------------------ | --------------------------------------- | ------------------------------------------ |
+| Vượt 10.000 neurons/ngày | **Lỗi**, tính năng chết tới 00:00 UTC   | Tính tiền ($0,011/1.000 neurons), vẫn chạy |
+| Trần ngày của ta là      | **hàng rào cứng** — phải chừa biên thật | trần **chi phí**, xấp xỉ là đủ             |
+| Chi phí                  | $0                                      | $5/tháng + dùng bao nhiêu trả bấy nhiêu    |
+
+Vì vượt trần ở Free là **lỗi chứ không phải hoá đơn**, `ASR_DAILY_SECONDS_CAP` hạ từ 12.000 s
+(200 phút) xuống **9.000 s (150 phút)**: biên 64 phút so với trần free 214 phút, đủ hấp thụ trọn
+một file dài nhất (60 phút) lọt qua vì đếm-sau.
+
+**Mốc nâng lên Paid** — nâng khi **một trong hai** xảy ra, đừng nâng sớm hơn:
+
+1. Log ghi nhận `asr.dailyCapReached` **từ 2 ngày trở lên trong một tuần** ⇒ trần đang cản người
+   dùng thật, không còn là hàng rào lý thuyết.
+2. Task 1 đo được CPU time vượt ngưỡng Free (xem ngay dưới).
+
+### 4.2c Giới hạn 10 ms CPU của Workers Free — ràng buộc thật, và nó lộ một lỗi thiết kế
+
+**Workers Free cho 10 ms CPU mỗi lần gọi** (Paid: 30 s), và **128 MB bộ nhớ mỗi isolate ở cả hai
+gói**. Thời gian **chờ mạng** (gọi AI, đọc R2) theo thiết kế của Cloudflare **không** tính vào CPU
+— nhưng thứ ta **tự tính toán** thì có.
+
+Bản nháp Worker chuyển audio thành mảng số kiểu `[...new Uint8Array(buffer)]`. Với một file mp3
+5 MB, đó là một mảng JS **5,2 triệu phần tử**: vừa là CPU thuần vừa nở bộ nhớ gấp nhiều lần. Nó
+gần như chắc chắn phá 10 ms ở Free, và **có thể phá luôn trần 128 MB ở cả hai gói** với file lớn
+hơn — tức đây **không** phải vấn đề của riêng gói Free, mà là một lỗi cần sửa dù chọn gói nào.
+
+Hướng đúng: truyền thẳng `ArrayBuffer`/stream từ R2 sang binding AI, **không** vật chất hoá thành
+mảng số. Hình dạng chính xác do **Task 1 của plan** đo, và Task 1 nay phải đo **cả CPU time**
+(`wrangler tail` báo số này) chứ không chỉ hình dạng payload.
 
 ### 4.3 `FEATURE_REGISTRY` — thêm đúng 1 key
 
@@ -212,11 +253,11 @@ Theo D-200: registry + seed + `features.names` ở **cả** `vi` và `en`.
 
 ### 4.4 Hằng số, không phải feature key
 
-| Hằng số                             | Giá trị | Vì sao                                                                                                                                                   |
-| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ASR_MAX_FILE_SECONDS`              | `3600`  | Trần độ dài một file. Hạn mức chỉ kiểm được **trước** khi biết độ dài thật; thiếu trần này thì một file 3 tiếng đốt sạch hạn mức tháng trong một lần bấm |
-| `ASR_DAILY_SECONDS_CAP`             | `12000` | 200 phút/ngày toàn hệ thống — dưới trần free 214 phút để chừa biên. Trần **chi phí**, không phải trần chính xác (xem §7)                                 |
-| `ASR_MAX_CONCURRENT_JOBS_PER_OWNER` | `1`     | Vá lỗ **B2**: không có nó, N tab bấm cùng lúc đều qua pre-check và vượt trần N × 60 phút                                                                 |
+| Hằng số                             | Giá trị | Vì sao                                                                                                                                                                                             |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ASR_MAX_FILE_SECONDS`              | `3600`  | Trần độ dài một file. Hạn mức chỉ kiểm được **trước** khi biết độ dài thật; thiếu trần này thì một file 3 tiếng đốt sạch hạn mức tháng trong một lần bấm                                           |
+| `ASR_DAILY_SECONDS_CAP`             | `9000`  | 150 phút/ngày toàn hệ thống. Ở Workers Free, vượt trần nhà cung cấp là **LỖI** chứ không phải hoá đơn, nên biên phải đủ nuốt trọn một file 60 phút lọt qua vì đếm-sau: 214 − 150 = 64 phút (§4.2b) |
+| `ASR_MAX_CONCURRENT_JOBS_PER_OWNER` | `1`     | Vá lỗ **B2**: không có nó, N tab bấm cùng lúc đều qua pre-check và vượt trần N × 60 phút                                                                                                           |
 
 ## 5. Hợp đồng API
 
@@ -318,10 +359,16 @@ có đúng một job của họ đang bay.
 ### 7.2 Trần ngày toàn cục là trần CHI PHÍ, không phải trần chính xác
 
 `AsrDailyUsage` cũng cộng **sau** (không biết trước độ dài), và **nhiều owner** vẫn chạy song song
-được ⇒ ngày có thể vượt `ASR_DAILY_SECONDS_CAP` một biên bằng (số owner đang chạy × 60 phút). Chấp
-nhận có chủ ý: tài khoản đã ở Workers Paid nên phần vượt **tính tiền chứ không lỗi**, và ở
-$0,031/giờ thì biên đó là vài xu. Mục đích của trần ngày là chặn hoá đơn thảm hoạ, không phải kế
-toán từng phút.
+được ⇒ ngày có thể vượt `ASR_DAILY_SECONDS_CAP` một biên bằng (số owner đang chạy × 60 phút).
+
+> **Bản đầu của mục này biện minh cho sự xấp xỉ đó bằng câu "phần vượt tính tiền chứ không lỗi vì
+> đã ở Workers Paid". Lập luận đó KHÔNG còn đúng** sau quyết định #17 (giữ Workers Free): ở Free,
+> vượt trần nhà cung cấp là **lỗi**, tính năng chết tới 00:00 UTC.
+
+Cách xử lý sau khi đổi sang Free: **biên chứ không phải tiền**. Trần hạ xuống 9.000 s (150 phút),
+để lại 64 phút đệm dưới trần free 214 phút — đủ hấp thụ trọn một file dài nhất lọt qua vì đếm-sau.
+Với lượng người dùng hiện tại, số owner chạy đồng thời thực tế là 1–2 và file thật dài 3–10 phút,
+nên biên này rất rộng. Khi nó hết rộng, đó chính là **mốc nâng lên Paid** ở §4.2b.
 
 ## 8. UI — một component, hai bề mặt
 
@@ -427,8 +474,11 @@ Theo D-213 (test theo **hành vi**, đủ **mọi vai**) và ngưỡng ~70% cove
 
 ## 12. Deploy
 
-- **Tài khoản Cloudflare phải ở gói Workers Paid** ($5/tháng) trước khi bật tính năng — xem §4.2b.
-  Ở gói Free, vượt 10.000 neurons/ngày là **lỗi**, không phải hoá đơn.
+- **Tài khoản Cloudflare ở gói Workers FREE** (quyết định #17). Không cần trả gì để bật tính năng.
+  Hạn mức Free liên quan: 10.000 neurons/ngày (~214 phút audio), 100.000 request/ngày, **10 ms CPU
+  mỗi lần gọi**, 128 MB/isolate, Queues 10.000 thao tác/ngày, giữ tin tối đa 24 giờ. Request và
+  Queue ops thừa thãi so với nhu cầu; hai thứ **thật sự** chật là neurons/ngày (đã có
+  `ASR_DAILY_SECONDS_CAP` chặn) và **CPU 10 ms** (xem §4.2c). Mốc nâng lên Paid ở §4.2b.
 - Worker ở `workers/asr/` (`wrangler.toml` + binding `BUCKET` (R2), `AI`, `QUEUE`, `KV` cho cache
   theo jobId, secret `ASR_SHARED_SECRET`).
 - **Kiểm tra tiên quyết:** Worker và bucket R2 `little-house-webapp` phải nằm **cùng một tài khoản
@@ -448,9 +498,12 @@ tiên của plan là chạy thử thật rồi mới thiết kế chi tiết bư
 
 1. Shape đầu vào chính xác của `env.AI.run("@cf/openai/whisper-large-v3-turbo", …)` — trường
    `audio` nhận mảng byte, base64, hay `ReadableStream`. Trang docs Cloudflare **không ghi rõ**.
+   **Ưu tiên biến thể KHÔNG phải vật chất hoá mảng số** (§4.2c).
 2. Trần kích thước / độ dài audio của Workers AI cho model này.
 3. Shape đầu ra: `transcription_info` và `segments[].vtt` — cần biết `vtt` là từng đoạn rời hay đã
    là một tài liệu WebVTT hoàn chỉnh, để quyết định có phải ghép ở Worker không.
+4. **CPU time thật của một lần chạy** (`wrangler tail` báo số này) trên một file mp3 ~5 MB. Ngưỡng
+   Free là **10 ms**. Vượt ⇒ hoặc sửa cách truyền audio, hoặc đó là mốc nâng lên Paid (§4.2b).
 
 ## 14. Cố ý KHÔNG làm
 
