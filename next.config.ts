@@ -9,14 +9,13 @@ const withMDXConfig = withMDX({
 /** @type {import('next').NextConfig} */
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Gói đúng phần cần chạy (server.js + node_modules đã trace) thay vì cả
+  // node_modules 1.4 GB — image Docker từ ~1.5 GB xuống ~150-200 MB.
+  output: "standalone",
   compiler: {
     emotion: true,
   },
   pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
-  // Ensure environment variables are available at build time
-  env: {
-    DATABASE_URL: process.env.DATABASE_URL,
-  },
   // Webpack configuration for TypeORM
   webpack: (config, { isServer }) => {
     if (isServer) {
