@@ -1247,24 +1247,57 @@ git commit -m "docs: ghi D-368 chuyen hosting sang Oracle, cap nhat CLAUDE.md + 
 
 ---
 
-## Kết quả chạy song song
+## Kết quả
 
-*(Điền khi thi hành Task 7 và Task 10.)*
+### Dựng máy (Task 6, 2026-08-10)
+
+| Hạng mục | Kết quả |
+|---|---|
+| Image `littlehouse:local` | **525 MB** |
+| Container khoẻ sau | 4 giây · `next start` 150 ms |
+| RAM container | **417 MB** / 23.4 GB |
+| Đĩa sau khi có image | 7.8 GB / 45 GB (18%) |
+| `staging.ngoinhanho.com.vn` | `/api/health` 200 · `/pricing` 200 · `/login` 200 |
+| Port 80/443/3000 **từ ngoài** | **đóng cả ba** (TimeoutError) — mục tiêu cốt lõi đạt |
+| TTFB từ VN | `/pricing` 476 ms · `/login` 248 ms |
+
+**Lỗi thật đã sửa dọc đường:** build đầu hỏng với
+`PrismaConfigEnvError: Cannot resolve environment variable: DIRECT_URL`.
+`prisma.config.ts:18` khai `url: env("DIRECT_URL")` và `env()` của `prisma/config` **ném lỗi** khi
+thiếu biến; `postinstall` = `prisma generate` chạy **ngay trong `npm ci`**, nên stage `deps` cũng
+phải có biến chứ không chỉ stage `builder`. **Cùng lỗi đó có sẵn trong `ci.yml`** (env chỉ gắn cho
+bước `npm test`, `npm ci` sẽ hỏng y hệt) — đã đưa lên mức job. Commit `33e199c6`.
+
+### Smoke test (Task 7)
+
+Khách ẩn danh trên staging — khớp chính xác `src/proxy.ts`:
+
+| Route | Kết quả |
+|---|---|
+| `/` · `/pricing` · `/login` · `/help` | 200 (nằm trong `PUBLIC_PATHS`) |
+| `/courses` · `/teach` · `/account` | 307 → `/login?next=…` |
+
+**Playwright `e2e/auth.spec.ts`: 2 đỏ / 1 xanh trên staging — nhưng ĐỎ Y HỆT trên Vercel
+production.** Không phải lỗi di trú. Nguyên nhân: trang login render **tiếng Việt** ("Mật khẩu",
+"Đăng ký"), còn test tìm nhãn tiếng Anh (`getByLabel(/password/i)`,
+`getByRole("link", {name:/sign up/i})`). Nợ có sẵn giữa e2e và app, **ngoài phạm vi plan này** —
+xem mục "cố ý không làm".
+
+| Vai | Kết quả | Ghi chú |
+|---|---|---|
+| ẩn danh | ✅ | bảng trên |
+| student | | owner kiểm tay |
+| teacher (chủ khoá) | | owner kiểm tay |
+| co-teacher (ACCEPTED) | | owner kiểm tay — **ổ khoá phải theo tier CHỦ khoá** (D-219) |
+| admin | | owner kiểm tay |
+| Google login | | cần thêm redirect URI staging vào Google Console |
+| next/image (sharp) | | owner kiểm tay |
+
+### Chạy song song (Task 10)
 
 | Ngày | Oracle `/pricing` ttfb | Vercel `/pricing` ttfb | Restart | RAM | Đĩa | Ghi chú |
 |---|---|---|---|---|---|---|
 | | | | | | | |
-
-**Smoke test 4 vai (Task 7):**
-
-| Vai | Kết quả | Ghi chú |
-|---|---|---|
-| student | | |
-| teacher (chủ khoá) | | |
-| co-teacher (ACCEPTED) | | |
-| admin | | |
-| Google login | | cần thêm redirect URI staging |
-| next/image (sharp) | | |
 
 ---
 
@@ -1287,3 +1320,7 @@ Ghi ra để phiên sau không tưởng là bỏ sót:
   `src/app/api/media/upload-image/route.ts:31` vẫn còn cap 4 MB **trong code** — nới nó là thay đổi
   hành vi sản phẩm, thuộc plan khác.
 - **Cập nhật `docs/html/` + `docs/md/`.** Không thuộc 8 chủ đề blueprint bao phủ.
+- **Sửa 2 test đỏ trong `e2e/auth.spec.ts`.** Chúng tìm nhãn tiếng Anh
+  (`getByLabel(/password/i)`, `getByRole("link", {name:/sign up/i})`) trong khi trang login render
+  tiếng Việt. **Đã đối chứng: đỏ y hệt trên Vercel production**, nên là nợ có sẵn chứ không phải hệ
+  quả di trú. Sửa nó là đổi hành vi test/locale — thuộc plan khác, đừng gộp vào đây.
