@@ -1,5 +1,20 @@
 # PROBE — hợp đồng thật của Workers AI `@cf/openai/whisper-large-v3-turbo`
 
+> # ⛔ EPIC ĐÃ DỪNG HẲN — D-367 (2026-08-10)
+>
+> **Không có hạ tầng nào còn tồn tại.** Owner chọn dừng sau khi spike này trượt gate CPU (mục 6).
+> Queue `asr-jobs`, KV `ASR_CACHE` và Worker `asr-probe` **đều đã xoá** khỏi tài khoản Cloudflare;
+> object tạm trong R2 cũng đã dọn. Các id ghi ở mục 0 là **id đã chết**, giữ lại chỉ để đối chiếu.
+>
+> Spec `docs/superpowers/specs/2026-08-10-audio-asr-transcript-design.md` và plan 16 task là **tài
+> liệu chết** — đọc thì phải đọc kèm D-367, vì spike này **bác bỏ ba giả định trong đó**.
+>
+> Giáo viên vẫn gõ transcript **bằng tay** như D-251; phần đó không bị đụng tới.
+>
+> **File này giữ lại vì nó là thứ duy nhất còn giá trị của epic:** số đo thật, để phiên sau (hoặc
+> epic Worker khác) không phải đốt quota đo lại. Mã trong `src/probe.js` và các script `.mjs` là
+> **mã spike**, chưa bao giờ là mã sản phẩm, và hiện **không deploy ở đâu cả**.
+
 > Kết quả spike **Task 1** của `docs/superpowers/plans/2026-08-10-audio-asr-transcript.md`.
 > Đo ngày **2026-08-10** trên tài khoản `dc05afdf3ba5eb9557027f9c0cf9b54d`
 > (`Lcdkhoa@hotmail.com's Account`), wrangler `4.120.0`, colo `SIN`.
@@ -249,16 +264,17 @@ lần chạy file 10 phút (476 neurons mỗi lần).
 - Đã **xoá** Worker `asr-probe` (`wrangler delete`) — nó là endpoint **công khai không xác thực**
   đọc được **bất kỳ key nào** trong bucket sản xuất và đốt quota AI. Xác nhận URL nay trả 404 và
   `GET /workers/scripts` trả `[]`.
-- Đã **xoá** toàn bộ object tạm dưới tiền tố `tmp-asr-probe/` trong R2.
-- **Giữ lại** queue `asr-jobs` và KV `ASR_CACHE` — Task sau cần.
+- Đã **xoá** toàn bộ object tạm dưới tiền tố `tmp-asr-probe/` trong R2 (kiểm lại: 0 object).
+- Đã **xoá** queue `asr-jobs` và KV `ASR_CACHE` sau khi owner chốt dừng epic (D-367). Kiểm lại:
+  `GET /queues`, `GET /storage/kv/namespaces`, `GET /workers/scripts` đều trả mảng rỗng.
 - Mã của Worker đo và các script phụ trợ còn trong `workers/asr/` (`src/probe.js`,
   `make-samples.mjs`, `make-long.mjs`, `upload-one.mjs`, `parse-tail.mjs`, `wrangler.toml`) để dựng
   lại phép đo được. **Đây là mã spike, không phải mã sản phẩm.**
 
-## 10. Việc phải quyết trước khi sang Task 2
+## 10. Quyết định — **DỪNG HẲN** (owner chốt 2026-08-10, D-367)
 
 Gate 1 (có trường độ dài) **qua**. Gate 2 (CPU ≤ 10 ms) **trượt ở mọi biến thể** ⇒ theo plan, dừng
-hỏi owner. Ba hướng, kèm cái giá thật:
+hỏi owner. Ba hướng đã trình, kèm cái giá thật:
 
 1. **Nâng Workers Paid — $5/tháng.** Ngưỡng CPU thành 30 s (chỉnh được tới 5 phút) ⇒ 55 ms không
    còn là vấn đề. Trần 10.000 neurons/ngày cũng thành trần **chi phí** thay vì lỗi, nên
@@ -272,6 +288,15 @@ hỏi owner. Ba hướng, kèm cái giá thật:
    cũng đã tốn 6 ms, tức sát ngưỡng; và cái 46 ms của `AI.run` là hằng số theo kích thước payload
    chứ không giảm về 0.
 
-Khuyến nghị của tôi là **(1)**: đúng $5/tháng, không phải viết lại kiến trúc, và nó là mốc mà chính
-spec §4.2b đã ghi sẵn — _"nâng khi Task 1 đo được CPU time vượt ngưỡng Free"_. Điều kiện đó **đã
-xảy ra**. Nhưng đây là quyết định chi tiêu, không phải quyết định kỹ thuật ⇒ chờ owner.
+Khuyến nghị của tôi lúc đó là **(1)**. **Owner chọn phương án thứ tư: dừng hẳn**, không làm
+transcript tự động nữa. Đây là quyết định chi tiêu/ưu tiên, không phải kết luận kỹ thuật — nếu sau
+này quay lại, **hướng (1) vẫn là hướng rẻ nhất**, và mọi số trong file này vẫn dùng được.
+
+**Nếu phiên sau hồi sinh epic, ba thứ PHẢI sửa trong spec/plan trước khi viết dòng code đầu tiên:**
+
+1. Worker phải mã hoá base64 (`Buffer.toString("base64")` + `nodejs_compat`) — **không** có đường
+   truyền thẳng buffer/stream như spec §4.2c viết.
+2. `transcriptVtt` lấy từ `result.vtt`, **không** ghép từ `segments[].vtt` như spec §4.1 viết; và
+   phải loại cột này khỏi mọi `select` danh sách vì nó ~366 KB cho file 60 phút.
+3. Thêm cổng chặn theo `sizeBytes` (~40 MB) **trước** khi enqueue, nếu không file lớn hợp lệ sẽ
+   làm vỡ Worker ở trần 128 MB — trần này **không** phụ thuộc gói cước.
