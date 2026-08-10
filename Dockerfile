@@ -32,6 +32,8 @@ COPY . .
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
 ENV DIRECT_URL=postgresql://build:build@127.0.0.1:5432/build
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_AUTH_GOOGLE=true
+ENV NEXT_PUBLIC_AUTH_GOOGLE=$NEXT_PUBLIC_AUTH_GOOGLE
 RUN npm run build
 
 # ─── runner ───────────────────────────────────────────────────────────────────
