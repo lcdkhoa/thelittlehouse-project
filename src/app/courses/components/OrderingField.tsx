@@ -206,6 +206,7 @@ export default function OrderingField({
           px: 1.25,
           py: 1,
           width: "100%",
+          height: "100%",
           border: "1.5px solid",
           borderColor: edge,
           borderRadius: `${radius.sm}px`,
@@ -257,76 +258,114 @@ export default function OrderingField({
           display: "grid",
           gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
           gap: 2,
-          alignItems: "start",
+          alignItems: "stretch",
         }}
       >
         {/* Slots. Left column on sm+, below the tray on xs (see the tray's `order`). */}
-        <Stack spacing={1}>
-          {slots.map((text, i) => {
-            const state = slotState(i);
-            const active = overZone === `slot-${i}`;
-            return (
-              <Stack
-                key={i}
-                direction="row"
-                sx={{ alignItems: "flex-start", gap: 1 }}
-                onClick={() => onZoneClick(i)}
-                onDrop={onDrop(i)}
-                onDragOver={allowDrop(`slot-${i}`)}
-                onDragLeave={() => setOverZone(null)}
-              >
-                <NumberBadge n={i + 1} sx={{ mt: 0.75, flexShrink: 0 }} />
-                {text === "" ? (
-                  <Box
-                    sx={{
-                      flex: 1,
-                      minWidth: 0,
-                      minHeight: 52,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      px: 1.25,
-                      border: "1.5px dashed",
-                      borderColor: active
-                        ? "primary.main"
-                        : inviting
-                          ? "primary.light"
-                          : graded
-                            ? "error.main"
-                            : "divider",
-                      borderRadius: `${radius.sm}px`,
-                      bgcolor: active ? "action.hover" : "background.default",
-                      cursor: inviting ? "pointer" : "default",
-                      transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}`,
-                    }}
-                  >
-                    {interactive ? (
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          color: selected ? "primary.main" : "text.disabled",
-                          fontWeight: selected ? 600 : 400,
-                        }}
-                      >
-                        {t(
-                          selected
-                            ? "courses.quiz.orderingSlotEmptyTap"
-                            : "courses.quiz.orderingSlotEmpty",
-                        )}
-                      </Typography>
-                    ) : null}
-                  </Box>
-                ) : (
-                  <Box sx={{ flex: 1, minWidth: 0 }}>{renderSentence(text, state)}</Box>
-                )}
-              </Stack>
-            );
-          })}
-        </Stack>
+        <Box sx={{ order: 0, display: "flex", flexDirection: "column", height: "100%" }}>
+          <Typography
+            variant="caption"
+            sx={{
+              display: "block",
+              mb: 0.75,
+              fontWeight: 700,
+              color: "text.secondary",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+            }}
+          >
+            {t("courses.quiz.orderingSlotsLabel")}
+          </Typography>
+          <Box
+            sx={{
+              p: 1.25,
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              border: "1.5px dashed",
+              borderColor: "divider",
+              borderRadius: `${radius.md}px`,
+              bgcolor: "background.default",
+            }}
+          >
+            {slots.map((text, i) => {
+              const state = slotState(i);
+              const active = overZone === `slot-${i}`;
+              return (
+                <Stack
+                  key={i}
+                  direction="row"
+                  sx={{ alignItems: "center", gap: 1, flex: 1 }}
+                  onClick={() => onZoneClick(i)}
+                  onDrop={onDrop(i)}
+                  onDragOver={allowDrop(`slot-${i}`)}
+                  onDragLeave={() => setOverZone(null)}
+                >
+                  <NumberBadge n={i + 1} sx={{ flexShrink: 0 }} />
+                  {text === "" ? (
+                    <Box
+                      sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        minHeight: 52,
+                        height: "100%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        px: 1.25,
+                        py: 1,
+                        border: "1.5px dashed",
+                        borderColor: active
+                          ? "primary.main"
+                          : inviting
+                            ? "primary.light"
+                            : graded
+                              ? "error.main"
+                              : "divider",
+                        borderRadius: `${radius.sm}px`,
+                        bgcolor: active ? "action.hover" : "background.paper",
+                        cursor: inviting ? "pointer" : "default",
+                        transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}`,
+                      }}
+                    >
+                      {interactive ? (
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: selected ? "primary.main" : "text.disabled",
+                            fontWeight: selected ? 600 : 400,
+                          }}
+                        >
+                          {t(
+                            selected
+                              ? "courses.quiz.orderingSlotEmptyTap"
+                              : "courses.quiz.orderingSlotEmpty",
+                          )}
+                        </Typography>
+                      ) : null}
+                    </Box>
+                  ) : (
+                    <Box sx={{ flex: 1, minWidth: 0, height: "100%", display: "flex" }}>
+                      {renderSentence(text, state)}
+                    </Box>
+                  )}
+                </Stack>
+              );
+            })}
+          </Box>
+        </Box>
 
         {/* Tray of unplaced sentences. Also a drop target that un-places, so a sentence
             dropped in the wrong slot is never stuck there. */}
-        <Box sx={{ order: { xs: -1, sm: 0 } }}>
+        <Box
+          sx={{
+            order: { xs: -1, sm: 0 },
+            display: "flex",
+            flexDirection: "column",
+            height: "100%",
+          }}
+        >
           <Typography
             variant="caption"
             sx={{
@@ -346,10 +385,12 @@ export default function OrderingField({
             onDragOver={allowDrop("__tray__")}
             onDragLeave={() => setOverZone(null)}
             sx={{
-              p: 1,
+              p: 1.25,
               minHeight: 60,
+              flex: 1,
               display: "flex",
               flexDirection: "column",
+              justifyContent: "flex-start",
               gap: 1,
               border: "1.5px dashed",
               borderColor:
