@@ -1,0 +1,8 @@
+# Sản phẩm phụ của phép đo — KHÔNG commit.
+# tail.ndjson chứa IP thật và dấu vân tay TLS của người chạy.
+tail.ndjson
+tail.err
+.wrangler/
+*.mp3
+*.json
+!package.json

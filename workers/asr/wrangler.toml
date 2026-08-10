@@ -1,0 +1,14 @@
+name = "asr-probe"
+main = "src/probe.js"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Spike Task 1 — Worker TẠM để đo hợp đồng thật của Workers AI + CPU time.
+# KHÔNG phải Worker sản phẩm. Xoá sau khi ghi xong PROBE.md.
+
+[ai]
+binding = "AI"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "little-house-webapp"
