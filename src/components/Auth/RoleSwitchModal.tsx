@@ -26,6 +26,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
   const [step, setStep] = useState<1 | 2>(1);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsLoaded, setStatsLoaded] = useState(false);
+  const [statsError, setStatsError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [stats, setStats] = useState<{ createdCoursesCount: number; classesCount: number }>({
     createdCoursesCount: 0,
@@ -38,23 +39,29 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
       setStep(1);
       setCountdown(10);
       setStatsLoaded(false);
+      setStatsError(false);
       return;
     }
 
     if (targetRole === "student") {
       setLoadingStats(true);
       setStatsLoaded(false);
+      setStatsError(false);
       fetch("/api/account/role-stats")
         .then((res) => res.json())
         .then((json) => {
           if (json.success && json.data) {
             setStats(json.data);
+          } else {
+            setStatsError(true);
           }
         })
         .catch((err) => {
-          // Log but don't swallow — stats stay at 0, so the modal will show
-          // the no-data path. This is safe but suboptimal.
+          // FAIL-CLOSED: không đọc được thống kê thì coi như CÓ dữ liệu và bắt đi
+          // đường 2 bước + đếm ngược. Giữ {0,0} như trước là fail-OPEN — giáo viên
+          // có 30 khoá học chuyển vai bằng một cú bấm, đúng lúc hệ thống đang lỗi.
           console.error("[RoleSwitchModal] Failed to fetch role-stats:", err);
+          setStatsError(true);
         })
         .finally(() => {
           setLoadingStats(false);
@@ -76,7 +83,9 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     return () => clearInterval(timer);
   }, [open, step, countdown]);
 
-  const hasData = stats.createdCoursesCount > 0 || stats.classesCount > 0;
+  // `statsError` tính như CÓ dữ liệu: không biết thì phải cảnh báo, không được
+  // im lặng mở đường tắt.
+  const hasData = statsError || stats.createdCoursesCount > 0 || stats.classesCount > 0;
 
   const handleConfirmRoleChange = async () => {
     setSubmitting(true);
@@ -108,6 +117,34 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
   };
 
   const isTeacherToStudentHasData = targetRole === "student" && hasData;
+
+  // Một khối cảnh báo dùng cho CẢ hai bước — nội dung đổi theo việc có đọc được
+  // thống kê hay không; không khoe "0 khoá học" khi đang lỗi.
+  const warningBox = (
+    <Typography
+      sx={(theme) => {
+        const channel = (theme.vars || theme).palette.warning.mainChannel;
+        return {
+          mb: 2,
+          px: 2,
+          py: 1.5,
+          borderRadius: `${radius.sm}px`,
+          border: `1px solid rgba(${channel} / 0.3)`,
+          backgroundColor: `rgba(${channel} / 0.1)`,
+          color: "warning.dark",
+          fontSize: "0.875rem",
+          lineHeight: 1.5,
+        };
+      }}
+    >
+      {statsError
+        ? t("account.roleSwitch.warningUnknown")
+        : t("account.roleSwitch.warningHasData", {
+            courses: stats.createdCoursesCount,
+            classes: stats.classesCount,
+          })}
+    </Typography>
+  );
 
   const title =
     targetRole === "teacher" ? (
@@ -167,27 +204,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             {step === 1 ? (
               <>
                 {isTeacherToStudentHasData ? (
-                  <Typography
-                    sx={(theme) => {
-                      const channel = (theme.vars || theme).palette.warning.mainChannel;
-                      return {
-                        mb: 2,
-                        px: 2,
-                        py: 1.5,
-                        borderRadius: `${radius.sm}px`,
-                        border: `1px solid rgba(${channel} / 0.3)`,
-                        backgroundColor: `rgba(${channel} / 0.1)`,
-                        color: "warning.dark",
-                        fontSize: "0.875rem",
-                        lineHeight: 1.5,
-                      };
-                    }}
-                  >
-                    {t("account.roleSwitch.warningHasData", {
-                      courses: stats.createdCoursesCount,
-                      classes: stats.classesCount,
-                    })}
-                  </Typography>
+                  warningBox
                 ) : (
                   <Typography
                     variant="body2"
@@ -228,27 +245,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
               </>
             ) : (
               <>
-                <Typography
-                  sx={(theme) => {
-                    const channel = (theme.vars || theme).palette.warning.mainChannel;
-                    return {
-                      mb: 2,
-                      px: 2,
-                      py: 1.5,
-                      borderRadius: `${radius.sm}px`,
-                      border: `1px solid rgba(${channel} / 0.3)`,
-                      backgroundColor: `rgba(${channel} / 0.1)`,
-                      color: "warning.dark",
-                      fontSize: "0.875rem",
-                      lineHeight: 1.5,
-                    };
-                  }}
-                >
-                  {t("account.roleSwitch.warningHasData", {
-                    courses: stats.createdCoursesCount,
-                    classes: stats.classesCount,
-                  })}
-                </Typography>
+                {warningBox}
                 <Typography
                   variant="body2"
                   color="text.secondary"

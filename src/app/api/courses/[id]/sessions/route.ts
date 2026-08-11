@@ -39,10 +39,20 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     if (!course) return jsonError(404, "Course not found");
 
-    const isTeamOrAdmin =
+    // Hai khái niệm KHÁC NHAU, đừng gộp lại (D-373):
+    //  · `isTeamMember` = tư cách thành viên, KHÔNG phụ thuộc vai trò đang hoạt
+    //    động. Dùng cho cổng 403 để chủ khoá vừa tự chuyển sang `student` không
+    //    bị khoá khỏi buổi học của chính khóa mình.
+    //  · `isPrivilegedTeacher` = ĐẶC QUYỀN giáo viên (thấy URL ngoài khung giờ),
+    //    đòi vai trò đang hoạt động là teacher/admin — cùng luật với
+    //    `isOwnerOrAdmin` ở `course-access.ts`/`get-course-*.ts`.
+    const isTeamMember =
       user.role === "admin" || course.ownerId === user.id || course.teachers.length > 0;
+    const isPrivilegedTeacher =
+      user.role === "admin" ||
+      (user.role === "teacher" && (course.ownerId === user.id || course.teachers.length > 0));
     const isEnrolled = course.enrollments.length > 0;
-    if (!isTeamOrAdmin && !isEnrolled) {
+    if (!isTeamMember && !isEnrolled) {
       return jsonError(403, "Not enrolled in this course");
     }
 
@@ -61,11 +71,13 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
 
-    // The teaching team + admins always see the external join URL. Students see
-    // it only within the join window: from `duration` before start until
-    // `duration` after start (otherwise `url` is nulled out).
+    // The teaching team (with an ACTIVE teacher role) + admins always see the
+    // external join URL. Everyone else — including a team member who switched
+    // their own role to `student` (D-373) — sees it only within the join window:
+    // from `duration` before start until `duration` after start (otherwise
+    // `url` is nulled out).
     const result = sessions.map((s) => {
-      if (isTeamOrAdmin) return s;
+      if (isPrivilegedTeacher) return s;
       const startMs = new Date(s.startsAt).getTime();
       const endMs = startMs + s.durationMinutes * 60_000;
       const inWindow = now >= startMs - s.durationMinutes * 60_000 && now <= endMs;

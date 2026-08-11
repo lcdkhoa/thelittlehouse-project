@@ -491,3 +491,32 @@ describe("ProfileSection — error & edge branches", () => {
     expect(screen.getByText("J")).toBeInTheDocument();
   });
 });
+
+// Đổi vai trò (D-374) — spec §1.1 đòi nút "Thay đổi vai trò" cạnh chip vai trò,
+// và ẩn hoàn toàn với admin. Suite này chạy với LocaleProvider THẬT nên assert
+// theo câu tiếng Anh người dùng thấy, không phải theo khoá.
+describe("ProfileSection — role switch entry (D-374)", () => {
+  it("offers a student the role switch and opens the switch-to-teacher modal", async () => {
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+
+    expect(await screen.findByText("Switch to Teacher Mode")).toBeInTheDocument();
+  });
+
+  it("offers a teacher the role switch and opens the switch-to-student modal", async () => {
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ role: "teacher" }) }));
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+
+    expect(await screen.findByText("WARNING: Role Switch")).toBeInTheDocument();
+  });
+
+  it("hides the role switch from an admin", () => {
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ role: "admin" }) }));
+    renderProfile();
+
+    expect(screen.queryByRole("button", { name: "Change role" })).not.toBeInTheDocument();
+  });
+});

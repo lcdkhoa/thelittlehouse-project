@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getMessages, translate } from "@/i18n";
 import { createThemeSkin } from "@/styles/theme";
 
 vi.mock("@/contexts/LocaleContext", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
@@ -143,7 +144,7 @@ describe("ThemeGallery — lưu bộ giao diện", () => {
 
     expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
     await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith("bang-xanh"));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+    expect(errorToast).toHaveBeenCalledWith("errors.generic");
   });
 
   // Trên trang, thẻ không biến mất sau khi bấm (khác menu cũ), nên bấm liên tiếp
@@ -170,6 +171,23 @@ describe("ThemeGallery — lưu bộ giao diện", () => {
     expect(errorToast).not.toHaveBeenCalled();
   });
 
+  // `t()` ở đây bị mock thành `k => k`, nên MỌI assert `toHaveBeenCalledWith("<khoá>")`
+  // đều xanh dù khoá đó không tồn tại trong catalog — người dùng thì thấy chuỗi thô.
+  // Ca này soi thẳng vào catalog thật: khoá mà component đưa cho `t` phải dịch ra
+  // được một CÂU, ở cả vi và en.
+  it("khoá lỗi mà component dùng phải có thật trong catalog vi + en", async () => {
+    pref({ themePreset: null });
+    vi.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
+    renderGallery();
+
+    clickCard("themes.names.hoc-vui");
+
+    await waitFor(() => expect(errorToast).toHaveBeenCalled());
+    const key = errorToast.mock.calls[0][0] as string;
+    expect(translate(getMessages("vi"), key)).not.toBe(key);
+    expect(translate(getMessages("en"), key)).not.toBe(key);
+  });
+
   it("lăn ngược khi mất mạng (fetch ném)", async () => {
     const { setThemePreset } = pref({ themePreset: null });
     vi.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
@@ -178,7 +196,7 @@ describe("ThemeGallery — lưu bộ giao diện", () => {
     clickCard("themes.names.hoc-vui");
 
     await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith(null));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+    expect(errorToast).toHaveBeenCalledWith("errors.generic");
   });
 });
 
@@ -205,7 +223,7 @@ describe("ThemeGallery — hoa văn nền", () => {
 
     expect(setPatternIntensity).toHaveBeenCalledWith("flat");
     await waitFor(() => expect(setPatternIntensity).toHaveBeenCalledWith("bold"));
-    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+    expect(errorToast).toHaveBeenCalledWith("errors.generic");
   });
 });
 

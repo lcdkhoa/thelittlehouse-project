@@ -3846,6 +3846,33 @@
         "TDD unit test suites in `get-course-overview.test.ts`, `get-course-player.test.ts`, and `course-access.test.ts` updated and passing 100%.",
       tags: ["Auth", "RBAC", "Player", "Testing"],
     },
+    {
+      id: "D-374",
+      date: "2026-08-11",
+      decision:
+        "**Self-service role switching (student ↔ teacher) shipped.** Entry points: the avatar menu (`HeaderAuth`) and the role chip on `/account` (`ProfileSection`), both **hidden entirely for `admin`**. `student → teacher` is a 1-step confirm; `teacher → student` reads the new `GET /api/account/role-stats` (owner **or** ACCEPTED co-teacher courses, plus every class under them) and, when there is teaching data, forces a 2-step confirm with a 10-second countdown before it will fire. The write itself reuses the pre-existing `POST /api/account/role` (D-326 onboarding gate) — no gatekeeping between the two roles (D-07), `admin` never self-assignable, and `refreshUserSessionCache` keeps the Redis session snapshot honest. Nothing is deleted: tier, courses, classes and enrolments survive, so the switch is reversible.",
+      notes:
+        'Entry written retroactively on 2026-08-12 — the feature shipped 2026-08-11 with no Decision Log entry at all (D-373 recorded only its gating side-effect). Spec/plan: `docs/superpowers/specs/2026-08-11-role-switching-design.md` + `docs/superpowers/plans/2026-08-11-role-switching.md`; both have since drifted from the code (button paths, `buttonVariant="danger"`, `errors.system`, and the step-1/step-2 copy were all changed during implementation) — trust the code, not those two files. The friction is **client-side only**: a direct POST to `/api/account/role` skips both steps by design. Known gap kept on purpose: the countdown is reset when the modal closes, not when step 2 is re-entered, so step2 → back → step2 re-enables the button immediately.',
+      tags: ["Auth", "RBAC", "Account"],
+    },
+    {
+      id: "D-375",
+      date: "2026-08-11",
+      decision:
+        "**Pricing link + tier badge are hidden while the active role is `student`.** `HeaderPricingLink` returns null, `HeaderMobileNav` drops the drawer entry, and `HeaderAuth` drops the PREM/ULTRA badge + avatar ring. Rationale: plans are a teacher-facing SaaS construct (`FEATURE_REGISTRY` is Teaching/Authoring/Account only). Underlying `tier`/entitlement data is untouched, so switching back to teacher restores every surface.",
+      notes:
+        'Entry written retroactively on 2026-08-12 (shipped in `e6e60bec` with no entry). Deliberately **not** hidden: the billing item in `AccountNav` (still gated on `flags.billing` alone), so a premium user sitting in student mode keeps a route to manage or cancel their plan. That means the old comment "hai bề mặt, một luật" in `HeaderMobileNav` now covers three surfaces under two rules — check both when touching either.',
+      tags: ["Billing", "Design", "Auth"],
+    },
+    {
+      id: "D-376",
+      date: "2026-08-12",
+      decision:
+        '**QA sweep on the 2026-08-11 batch: the CI test gate is back on, and role-switch friction now fails CLOSED.** (1) `npm test` was re-enabled in `.github/workflows/ci.yml` — it had been commented out by `08bf10ed` on 2026-08-10, leaving lint+typecheck as the only automated gate and every testing rule in `AGENTS.md`/`CLAUDE.md` unenforced (the `Stop` hook only sees uncommitted files). (2) `RoleSwitchModal` now treats an unreadable `role-stats` response — a rejected fetch **or** `success:false` — as "has teaching data": it shows the new `account.roleSwitch.warningUnknown` copy (vi+en) and forces the 2-step countdown, instead of falling back to `{0,0}` and offering a single-click switch. (3) `GET /api/courses/[id]/sessions` splits `isTeamMember` (403 gate, role-independent) from `isPrivilegedTeacher` (join-URL exposure, requires an active teacher/admin role) — the one site D-373 missed. (4) `ThemeGallery` called `t("common.errors.generic")`, a key that does not exist, so a failed theme save showed the raw key; fixed to `errors.generic`.',
+      notes:
+        "Tests: `CourseCard` (464 lines, 21 ternaries, 0 tests → 24 cases, 100% branches), the role-switch entry on **both** surfaces across student/teacher/admin (spec §3.1 asked for this and the integration commit shipped only mock plumbing), the two fail-closed branches, and the two D-373 sessions branches. Both admin-hiding tests were mutation-checked (flip the guard → red) because a test written after the code passes on the first run and proves nothing. Three `ThemeGallery` assertions were *enshrining* the bug — `t` is mocked to `k => k`, so `toHaveBeenCalledWith(\"common.errors.generic\")` stayed green while users saw a raw key; the new case resolves the key through the real catalog (`translate(getMessages(...))`) in vi **and** en. Doc drift fixed in `CLAUDE.md`+`AGENTS.md`: deploys are triggered by a `*-v*` **tag** or `workflow_dispatch`, never by a branch push (D-371's text says `v*`, the workflow says `*-v*`, real tags look like `prod-v1.8.2-2026`). Measured after the sweep: 672 files / 7629 tests green, lint + typecheck clean, `check-i18n` down from 2 unmapped keys to 1. **Left alone on purpose, still open:** the warning box in `RoleSwitchModal` is a hand-rolled copy of `ModernAlert` (it only wanted the icon gone) and the destructive button is inline `sx` because `ModernButtonVariant` has no `danger`/`warning` — per the reuse rule the fix is to add a prop to each shared component, which needs the owner's sign-off; the step2→back→step2 countdown reset (D-374); `scripts/annotate-help-images.ts`, `scripts/help-screenshot-config.ts`, `scripts/backfill-lesson-attachment-feature.ts` have no tests; and `scripts/check-i18n.ts` is still not wired into CI (it currently reports one false positive, `nav.courses`, which only exists inside `page-metadata.test.ts`). Note for whoever maintains the D-372 easter egg: a *100%* code is not representable — `discountNumericRules` caps PERCENT at 99 and `computeDiscountAmount` clamps every total to `MIN_ORDER_TOTAL` (1000₫), and `discountCodeRe` rejects the `!` in `HELLO_WORLD!`, so the row can only exist if inserted straight into the DB (owner did this deliberately).",
+      tags: ["Testing", "Ops", "Auth", "RBAC", "Docs"],
+    },
   ];
 
   // <</DECISIONS>>

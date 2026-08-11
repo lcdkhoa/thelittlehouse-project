@@ -35,14 +35,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > which are authoritative:
 >
 > - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-305**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-376**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
 
 ## Overview
 
-A **course-platform** web app built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL (Supabase). Structure is **Course → Module → Lesson** (reading/video/quiz/discussion); reading bodies are Tiptap block JSON in Cloudflare R2. Auth is **Better Auth** (roles admin/teacher/student). Teachers author under `/teach`; learners use the course player at `/courses/[slug]` with module gating (password/schedule) and progress tracking. Deploys to Oracle Cloud (Docker Compose) via GitHub Actions when pushed to master or deploy/oracle.
+A **course-platform** web app built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL (Supabase). Structure is **Course → Module → Lesson** (reading/video/quiz/discussion); reading bodies are Tiptap block JSON in Cloudflare R2. Auth is **Better Auth** (roles admin/teacher/student). Teachers author under `/teach`; learners use the course player at `/courses/[slug]` with module gating (password/schedule) and progress tracking. Deploys to Oracle Cloud (Docker Compose) via GitHub Actions — triggered by pushing a **tag matching `*-v*`** (e.g. `prod-v1.8.2-2026`) or a manual `workflow_dispatch`, NOT by pushing a branch; the workflow SSHes in and runs `deploy/deploy.sh <ref>`, which checks the ref out on the box and passes it as `NEXT_PUBLIC_APP_VERSION` (the version string in the avatar menu).
 
 The root route `/` redirects to `/courses`. The site header has no nav menu: logo, clock widget, search, my-learning, notification bell, language toggle, and an auth control (sign-in / account menu) — no theme toggle (the app is light-only, D-157).
 

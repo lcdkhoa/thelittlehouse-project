@@ -103,6 +103,40 @@ describe("RoleSwitchModal", () => {
     expect((finalBtn as HTMLButtonElement).disabled).toBe(true);
   });
 
+  // Fail-CLOSED: không đọc được thống kê thì phải cho là CÓ dữ liệu. Nếu coi như
+  // {0,0} thì một giáo viên có 30 khoá học chuyển vai bằng đúng một cú bấm, không
+  // cảnh báo, không đếm ngược — mà đó là nhánh dễ xảy ra nhất (route từng 500 vì
+  // `Class` không có cột `ownerId`).
+  it("requires the 2-step path when role-stats cannot be read (fetch rejects)", async () => {
+    vi.mocked(global.fetch).mockRejectedValueOnce(new Error("offline"));
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.warningUnknown")).toBeDefined();
+    });
+    // Không được có đường bấm-một-lần…
+    expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
+    // …và không được khoe con số 0 nào cả.
+    expect(screen.queryByText(/warningHasData/)).toBeNull();
+    // …phải là đường 2 bước.
+    expect(screen.getByText("account.roleSwitch.nextStep")).toBeDefined();
+  });
+
+  it("requires the 2-step path when role-stats answers success:false", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      json: async () => ({ success: false, error: "errors.generic" }),
+    } as Response);
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.warningUnknown")).toBeDefined();
+    });
+    expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
+    expect(screen.getByText("account.roleSwitch.nextStep")).toBeDefined();
+  });
+
   it("shows no-data path (1-step) when teacher has no courses", async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce({
       json: async () => ({ success: true, data: { createdCoursesCount: 0, classesCount: 0 } }),
@@ -120,4 +154,3 @@ describe("RoleSwitchModal", () => {
     expect(screen.queryByText("account.roleSwitch.nextStep")).toBeNull();
   });
 });
-

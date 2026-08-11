@@ -33,4 +33,12 @@ jobs:
 
       # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
       # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
-      # - run: npm test
+      #
+      # ĐỪNG comment bước này ra nữa (đã xảy ra: 08bf10ed "chore: disable test",
+      # 2026-08-10 → 2026-08-12). Không có nó thì TOÀN BỘ luật test trong
+      # AGENTS.md/CLAUDE.md — ngưỡng 70% cho code mới, floor 90% ở
+      # vitest.config.ts, coverage-baseline.json, D-213 phủ đủ vai — không còn
+      # chỗ nào thi hành tự động; `Stop` hook chỉ soi file CHƯA commit nên không
+      # thay thế được. Suite mất ~6 phút, đó là giá của cái cổng này.
+      - run: npm test
+        timeout-minutes: 30
