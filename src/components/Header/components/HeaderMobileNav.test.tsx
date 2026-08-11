@@ -6,6 +6,9 @@ import HeaderMobileNav from "./HeaderMobileNav";
 const mockBrand = vi.fn();
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => mockBrand() }));
 
+const mockAuth = vi.fn();
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth() }));
+
 const GROUPS: NavCategoryGroup[] = [
   {
     group: "khtn-cong-nghe",
@@ -17,6 +20,7 @@ const GROUPS: NavCategoryGroup[] = [
 describe("HeaderMobileNav", () => {
   it("đóng mặc định: không có nội dung drawer trong DOM", () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
     expect(screen.getByRole("button", { name: "Mở menu" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Toán học" })).not.toBeInTheDocument();
@@ -24,6 +28,7 @@ describe("HeaderMobileNav", () => {
 
   it("mở drawer: có môn, có cấp học, có Bảng giá", async () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
     await user.click(screen.getByRole("button", { name: "Mở menu" }));
@@ -45,6 +50,7 @@ describe("HeaderMobileNav", () => {
 
   it("brand tắt billing: drawer KHÔNG có Bảng giá (cùng luật với desktop)", async () => {
     mockBrand.mockReturnValue({ flags: { billing: false } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
     await user.click(screen.getByRole("button", { name: "Mở menu" }));
@@ -54,8 +60,20 @@ describe("HeaderMobileNav", () => {
     expect(screen.getByRole("link", { name: "Toán học" })).toBeInTheDocument();
   });
 
+  it("student role + billing=true: drawer KHÔNG có Bảng giá (pricing là teacher-only)", async () => {
+    mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "student" } });
+    const user = userEvent.setup();
+    renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
+    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    expect(screen.queryByRole("link", { name: "Bảng giá" })).not.toBeInTheDocument();
+    // Phần còn lại của drawer vẫn dùng được.
+    expect(screen.getByRole("link", { name: "Toán học" })).toBeInTheDocument();
+  });
+
   it("chưa có môn nào: drawer vẫn dùng được, có trạng thái trống + cấp học", async () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={[]} />, { locale: "vi" });
     await user.click(screen.getByRole("button", { name: "Mở menu" }));
@@ -65,6 +83,7 @@ describe("HeaderMobileNav", () => {
 
   it("bấm một link thì drawer đóng", async () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
     await user.click(screen.getByRole("button", { name: "Mở menu" }));
@@ -87,6 +106,7 @@ describe("HeaderMobileNav", () => {
 
   it("đổi locale sang en: nhãn đổi, slug trong link KHÔNG đổi", async () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
+    mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "en" });
     await user.click(screen.getByRole("button", { name: "Open menu" }));

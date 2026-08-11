@@ -98,10 +98,17 @@ export default function HeaderAuth() {
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const paletteVars = (muiTheme.vars || muiTheme).palette;
+  // Tier badge is teacher-only SaaS visual — students don't buy plans, so they
+  // see no badge/ring even if the underlying tier is still active in DB.
+  const isTeacherOrAdmin = user.role === "teacher" || user.role === "admin";
   const tier =
-    planKey === "premium" ? paletteVars.primary : planKey === "ultra" ? paletteVars.warning : null;
+    isTeacherOrAdmin && planKey === "premium"
+      ? paletteVars.primary
+      : isTeacherOrAdmin && planKey === "ultra"
+        ? paletteVars.warning
+        : null;
   const ring = tier ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` } : undefined;
-  const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
+  const planText = isTeacherOrAdmin && planKey === "premium" ? "PREM" : isTeacherOrAdmin && planKey === "ultra" ? "ULTRA" : null;
   const badgeColor = tier?.main ?? paletteVars.warning.main;
 
   // Ô màu nào được viền: skin ĐANG CÓ HIỆU LỰC, không phải `themePreset` thô —
