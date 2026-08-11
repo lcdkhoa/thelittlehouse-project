@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import ModernButton from "@/components/ModernButton";
 import ModernAlert from "@/components/ModernAlert";
-import { GraduationCapIcon, BookOpenIcon, AlertIcon } from "@/components/icons";
+import { GraduationCapIcon, BookOpenIcon } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -25,6 +25,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
 
   const [step, setStep] = useState<1 | 2>(1);
   const [loadingStats, setLoadingStats] = useState(false);
+  const [statsLoaded, setStatsLoaded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [stats, setStats] = useState<{ createdCoursesCount: number; classesCount: number }>({
     createdCoursesCount: 0,
@@ -36,11 +37,13 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     if (!open) {
       setStep(1);
       setCountdown(10);
+      setStatsLoaded(false);
       return;
     }
 
     if (targetRole === "student") {
       setLoadingStats(true);
+      setStatsLoaded(false);
       fetch("/api/account/role-stats")
         .then((res) => res.json())
         .then((json) => {
@@ -48,8 +51,18 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             setStats(json.data);
           }
         })
-        .catch(() => {})
-        .finally(() => setLoadingStats(false));
+        .catch((err) => {
+          // Log but don't swallow — stats stay at 0, so the modal will show
+          // the no-data path. This is safe but suboptimal.
+          console.error("[RoleSwitchModal] Failed to fetch role-stats:", err);
+        })
+        .finally(() => {
+          setLoadingStats(false);
+          setStatsLoaded(true);
+        });
+    } else {
+      // Student → Teacher: no stats needed
+      setStatsLoaded(true);
     }
   }, [open, targetRole]);
 
@@ -133,6 +146,13 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
               </ModernButton>
             </Box>
           </>
+        ) : !statsLoaded || loadingStats ? (
+          /* ── Loading stats: don't show any action until we know whether the
+             teacher has data or not — prevents the race where user clicks
+             "Chuyển sang Học sinh" before the API responds ── */
+          <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+            <CircularProgress size={28} />
+          </Box>
         ) : (
           <>
             {step === 1 ? (
@@ -157,7 +177,6 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                     <ModernButton
                       buttonVariant="straw"
                       onClick={() => setStep(2)}
-                      loading={loadingStats}
                     >
                       {t("account.roleSwitch.nextStep")}
                     </ModernButton>
@@ -207,3 +226,4 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     </ModernDialog>
   );
 }
+
