@@ -8,7 +8,7 @@ describe("theme registry", () => {
     expect(THEMES["nha-nho"].skin.semantic.primary.main).toBe("#1F5C43");
     expect(THEMES["hop-mau"].skin.semantic.primary.main).toBe("#0C7A6F");
     expect(THEMES["muc-tim"].skin.semantic.primary.main).toBe("#5C3A9E");
-    expect(THEMES["bang-xanh"].skin.semantic.primary.main).toBe("#1B4D5C");
+    expect(THEMES["bang-xanh"].skin.semantic.primary.main).toBe("#123C47");
     expect(THEMES["tia-sang"].skin.semantic.primary.main).toBe("#026597");
   });
 
@@ -26,7 +26,7 @@ describe("theme registry", () => {
     expect(getThemeSkin("hoc-vui").semantic.primary.main).toBe("#2563EB");
     expect(getThemeSkin("hop-mau").semantic.primary.main).toBe("#0C7A6F");
     expect(getThemeSkin("muc-tim").semantic.primary.main).toBe("#5C3A9E");
-    expect(getThemeSkin("bang-xanh").semantic.primary.main).toBe("#1B4D5C");
+    expect(getThemeSkin("bang-xanh").semantic.primary.main).toBe("#123C47");
     expect(getThemeSkin("tia-sang").semantic.primary.main).toBe("#026597");
     expect(getThemeSkin("unknown-id").semantic.primary.main).toBe("#1F5C43");
     expect(getThemeSkin(undefined).semantic.primary.main).toBe("#1F5C43"); // nha-nho default

@@ -121,97 +121,99 @@ export default function ThemeGallery() {
   const visibleIds = THEME_IDS.filter((id) => matchesLevel(id, filter));
 
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gap: { xs: 3, md: 4 },
-        gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 264px" },
-        // ⚠ `alignItems: "start"` là thứ làm cột xem thử dính được. Mặc định của
-        // grid là `stretch`: ô con cao bằng cả hàng, hết chỗ để trượt, và
-        // `position: sticky` im lặng không làm gì. Đổi sang `stretch`/bỏ dòng
-        // này là hỏng mà không có lỗi nào báo.
-        alignItems: "start",
-      }}
-    >
-      <Box>
-        <GroupTitle icon={<PaletteIcon size={14} />}>{t("themes.page.skins")}</GroupTitle>
+    <Box>
+      <GroupTitle icon={<PaletteIcon size={14} />}>{t("themes.page.skins")}</GroupTitle>
 
-        <Stack
-          direction="row"
-          role="group"
-          aria-label={t("themes.page.filterLabel")}
-          sx={{ gap: 0.75, flexWrap: "wrap", mb: 2 }}
-        >
-          {LEVEL_FILTERS.map((key) => {
-            const on = filter === key;
-            return (
-              <Box
-                key={key}
-                component="button"
-                type="button"
-                onClick={() => setFilter(key)}
-                aria-pressed={on}
-                sx={{
-                  appearance: "none",
-                  font: "inherit",
-                  cursor: "pointer",
-                  fontSize: "0.78rem",
-                  fontWeight: 600,
-                  px: 1.5,
-                  py: 0.6,
-                  borderRadius: 999,
-                  border: "1px solid",
-                  borderColor: on ? "primary.main" : "divider",
-                  bgcolor: on ? "primary.main" : "background.paper",
-                  color: on ? "primary.contrastText" : "text.secondary",
-                  "&:hover": { color: on ? "primary.contrastText" : "text.primary" },
-                }}
-              >
-                {t(`themes.page.levels.${key}`)}
-              </Box>
-            );
-          })}
-        </Stack>
-
-        <Box
-          sx={{
-            display: "grid",
-            gap: 1.5,
-            gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-          }}
-        >
-          {/* "Mặc định hệ thống" luôn đứng đầu và không bao giờ bị lọc mất —
-              nếu không, người đã lọc sẽ mất đường quay về mặc định. */}
-          <ThemeSkinCard
-            id={null}
-            selected={!isThemeId(themePreset)}
-            onSelect={() => chooseTheme(null)}
-          />
-          {visibleIds.map((id) => (
-            <ThemeSkinCard
-              key={id}
-              id={id}
-              selected={themePreset === id}
-              onSelect={() => chooseTheme(id)}
-            />
-          ))}
-        </Box>
-
-        <Box sx={{ mt: 4 }}>
-          <GroupTitle icon={<SparkleIcon size={14} />}>
-            <Box component="span">{t("themes.pattern.label")}</Box>
+      <Stack
+        direction="row"
+        role="group"
+        aria-label={t("themes.page.filterLabel")}
+        sx={{ gap: 0.75, flexWrap: "wrap", mb: 2 }}
+      >
+        {LEVEL_FILTERS.map((key) => {
+          const on = filter === key;
+          return (
             <Box
-              component="span"
-              sx={{ textTransform: "none", letterSpacing: 0, color: "text.disabled" }}
+              key={key}
+              component="button"
+              type="button"
+              onClick={() => setFilter(key)}
+              aria-pressed={on}
+              sx={{
+                appearance: "none",
+                font: "inherit",
+                cursor: "pointer",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                px: 1.5,
+                py: 0.6,
+                borderRadius: 999,
+                border: "1px solid",
+                borderColor: on ? "primary.main" : "divider",
+                bgcolor: on ? "primary.main" : "background.paper",
+                color: on ? "primary.contrastText" : "text.secondary",
+                "&:hover": { color: on ? "primary.contrastText" : "text.primary" },
+              }}
             >
-              · {patternName}
+              {t(`themes.page.levels.${key}`)}
             </Box>
-          </GroupTitle>
-          <ThemePatternPicker skin={activeSkin} value={patternIntensity} onChange={choosePattern} />
-        </Box>
-      </Box>
+          );
+        })}
+      </Stack>
 
-      <ThemePreviewPanel skinName={activeName} />
+      <Box
+        sx={{
+          display: "grid",
+          gap: { xs: 3, md: 4 },
+          gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 264px" },
+          // ⚠ `alignItems: "start"` là thứ làm cột xem thử dính được. Mặc định của
+          // grid là `stretch`: ô con cao bằng cả hàng, hết chỗ để trượt, và
+          // `position: sticky` im lặng không làm gì. Đổi sang `stretch`/bỏ dòng
+          // này là hỏng mà không có lỗi nào báo.
+          alignItems: "start",
+        }}
+      >
+        <Box>
+          <Box
+            sx={{
+              display: "grid",
+              gap: 1.5,
+              gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+            }}
+          >
+            {/* "Mặc định hệ thống" luôn đứng đầu và không bao giờ bị lọc mất —
+                nếu không, người đã lọc sẽ mất đường quay về mặc định. */}
+            <ThemeSkinCard
+              id={null}
+              selected={!isThemeId(themePreset)}
+              onSelect={() => chooseTheme(null)}
+            />
+            {visibleIds.map((id) => (
+              <ThemeSkinCard
+                key={id}
+                id={id}
+                selected={themePreset === id}
+                onSelect={() => chooseTheme(id)}
+              />
+            ))}
+          </Box>
+
+          <Box sx={{ mt: 4 }}>
+            <GroupTitle icon={<SparkleIcon size={14} />}>
+              <Box component="span">{t("themes.pattern.label")}</Box>
+              <Box
+                component="span"
+                sx={{ textTransform: "none", letterSpacing: 0, color: "text.disabled" }}
+              >
+                · {patternName}
+              </Box>
+            </GroupTitle>
+            <ThemePatternPicker skin={activeSkin} value={patternIntensity} onChange={choosePattern} />
+          </Box>
+        </Box>
+
+        <ThemePreviewPanel skinName={activeName} />
+      </Box>
     </Box>
   );
 }
