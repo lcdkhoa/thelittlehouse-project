@@ -92,7 +92,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
         snackbar.success(
           targetRole === "teacher"
             ? t("account.roleSwitch.successTeacher")
-            : t("account.roleSwitch.successStudent")
+            : t("account.roleSwitch.successStudent"),
         );
         onClose();
         router.push(targetRole === "teacher" ? "/teach" : "/courses");
@@ -110,13 +110,22 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
   const isTeacherToStudentHasData = targetRole === "student" && hasData;
 
   const title =
-    targetRole === "teacher"
-      ? t("account.roleSwitch.titleTeacher")
-      : step === 1
-      ? t("account.roleSwitch.titleStudentStep1")
-      : t("account.roleSwitch.titleStudentStep2");
+    targetRole === "teacher" ? (
+      t("account.roleSwitch.titleTeacher")
+    ) : (
+      <Box component="span" sx={{ color: "error.main" }}>
+        {step === 1
+          ? t("account.roleSwitch.titleStudentStep1")
+          : t("account.roleSwitch.titleStudentStep2")}
+      </Box>
+    );
 
-  const icon = targetRole === "teacher" ? <GraduationCapIcon size={22} /> : <AlertIcon size={22} />;
+  const icon =
+    targetRole === "teacher" ? (
+      <GraduationCapIcon size={22} />
+    ) : (
+      <AlertIcon size={22} sx={{ color: "error.main" }} />
+    );
 
   return (
     <ModernDialog
@@ -165,7 +174,11 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                     })}
                   </ModernAlert>
                 ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mb: 2.5, lineHeight: 1.6 }}
+                  >
                     {t("account.roleSwitch.descStudentNoData")}
                   </Typography>
                 )}
@@ -203,7 +216,11 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                 <ModernAlert severity="error" sx={{ mb: 2 }}>
                   {t("account.roleSwitch.countdownWarning")}
                 </ModernAlert>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mb: 2.5, lineHeight: 1.6 }}
+                >
                   {t("account.roleSwitch.countdownDesc")}
                 </Typography>
                 <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
@@ -245,4 +262,3 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     </ModernDialog>
   );
 }
-
