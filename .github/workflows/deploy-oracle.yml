@@ -3,7 +3,7 @@ name: Deploy to Oracle
 on:
   push:
     branches: [deploy/oracle]
-    tags: ["v*"]
+    tags: ["*v*"]
   workflow_dispatch:
 
 # Không cho hai lần deploy chồng lên nhau: lần sau chờ lần trước xong.
