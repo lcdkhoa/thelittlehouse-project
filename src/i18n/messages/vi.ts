@@ -514,6 +514,9 @@ export const vi = {
     quickStart: "Bắt đầu nhanh",
     contactSupport: "Nhắn cho đội hỗ trợ",
     openMenu: "Mở menu",
+    easterEggTitle: "🎉 Bí mật từ Nhà Nhỏ",
+    easterEggDesc: "Chúc mừng bạn đã phát hiện Easter Egg! Mã giảm giá 100% 1 tháng cho bất kỳ gói nào:",
+    easterEggCopied: "Đã chép mã giảm giá HELLO_WORLD!",
   },
   themes: {
     label: "Giao diện",

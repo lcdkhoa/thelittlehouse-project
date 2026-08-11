@@ -9,6 +9,7 @@ import {
   HelpIcon,
   LogInIcon,
   PaletteIcon,
+  SparkleIcon,
   UserCircleIcon,
 } from "@/components/icons";
 import {
@@ -23,11 +24,14 @@ import {
   Menu,
   MenuItem,
   Tooltip,
+  Typography,
 } from "@mui/material";
 import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
+import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernDialog from "@/components/ModernDialog";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
@@ -52,6 +56,25 @@ export default function HeaderAuth() {
   const brand = useBrand();
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
+  const [easterEggOpen, setEasterEggOpen] = useState(false);
+  const clickCountRef = useRef(0);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleVersionClick = () => {
+    clickCountRef.current += 1;
+    if (clickTimerRef.current) {
+      clearTimeout(clickTimerRef.current);
+    }
+    if (clickCountRef.current >= 7) {
+      clickCountRef.current = 0;
+      setAnchor(null);
+      setEasterEggOpen(true);
+    } else {
+      clickTimerRef.current = setTimeout(() => {
+        clickCountRef.current = 0;
+      }, 2000);
+    }
+  };
 
   if (isLoading) return null;
 
@@ -250,27 +273,78 @@ export default function HeaderAuth() {
           </Box>
         </MenuItem>
         <Divider />
-        <Box
-          sx={{
-            px: 2,
-            py: 0.5,
-            fontSize: "11px",
-            color: "text.secondary",
-            fontFamily: "var(--font-mono)",
-            textAlign: "center",
-            userSelect: "none",
-            opacity: 0.8,
-          }}
-        >
-          {process.env.NEXT_PUBLIC_APP_VERSION || "v1.0.0"}
-        </Box>
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <LogInIcon size={20} />
           </ListItemIcon>
           {t("common.signOut")}
         </MenuItem>
+        <Divider />
+        <Box
+          onClick={handleVersionClick}
+          sx={{
+            fontSize: "11px",
+            color: "text.secondary",
+            fontFamily: "var(--font-mono)",
+            textAlign: "center",
+            userSelect: "none",
+            opacity: 0.8,
+            cursor: "pointer",
+            py: 0.5,
+            transition: "all 0.15s ease",
+            "&:hover": {
+              opacity: 1,
+              color: "primary.main",
+            },
+          }}
+        >
+          {process.env.NEXT_PUBLIC_APP_VERSION || "v1.0.0"}
+        </Box>
       </Menu>
+
+      <ModernDialog
+        open={easterEggOpen}
+        onClose={() => setEasterEggOpen(false)}
+        title={t("header.easterEggTitle")}
+        icon={<SparkleIcon size={22} />}
+        showClose
+        maxWidth="xs"
+      >
+        <Box sx={{ textAlign: "center", py: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+            {t("header.easterEggDesc")}
+          </Typography>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              bgcolor: "action.hover",
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 2,
+              px: 2,
+              py: 1,
+            }}
+          >
+            <Typography
+              sx={{
+                fontFamily: "var(--font-mono)",
+                fontWeight: 700,
+                fontSize: "1.1rem",
+                letterSpacing: "1.5px",
+                color: "primary.main",
+              }}
+            >
+              HELLO_WORLD!
+            </Typography>
+            <ModernCopyButton
+              value="HELLO_WORLD!"
+              successMessage={t("header.easterEggCopied")}
+            />
+          </Box>
+        </Box>
+      </ModernDialog>
     </>
   );
 }
