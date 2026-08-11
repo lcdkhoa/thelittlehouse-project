@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import { MenuIcon } from "@/components/icons";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
@@ -20,12 +21,15 @@ import { resolveLocale } from "@/utils/resolve-locale";
  * `Drawer` KHÔNG `keepMounted`: nội dung chỉ tồn tại khi mở, nên ở jsdom (nơi
  * media query không chạy) không có link nào trùng tên với mega-menu desktop.
  *
- * Luật `flags.billing` phải KHỚP với HeaderPricingLink — hai bề mặt, một luật.
+ * Luật `flags.billing` + role-gate phải KHỚP với HeaderPricingLink — hai bề
+ * mặt, một luật. Student role ẩn pricing (teacher-only SaaS concept).
  */
 export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[] }) {
   const { t, locale } = useTranslation();
   const brand = useBrand();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const showPricing = brand.flags.billing && user?.role !== "student";
   const close = () => setOpen(false);
 
   const linkSx = {
@@ -114,7 +118,7 @@ export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[]
             ))}
           </Box>
 
-          {brand.flags.billing ? (
+          {showPricing ? (
             <>
               <Divider sx={{ my: 1.5 }} />
               <Box

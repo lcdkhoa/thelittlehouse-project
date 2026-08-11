@@ -37,7 +37,9 @@ export function canViewOverview(
   viewer: CourseViewer | null,
   rel: { invited: boolean; enrolled: boolean },
 ): boolean {
-  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const isOwnerOrAdmin =
+    !!viewer &&
+    (viewer.role === "admin" || (viewer.role === "teacher" && viewer.id === course.ownerId));
   if (isOwnerOrAdmin) return true;
   if (course.visibility === "PUBLIC") return true;
   if (course.visibility === "PRIVATE") return rel.invited || rel.enrolled;
@@ -68,7 +70,9 @@ export function canViewContent(
   viewer: CourseViewer | null,
   rel: { invited: boolean; enrolled: boolean },
 ): boolean {
-  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const isOwnerOrAdmin =
+    !!viewer &&
+    (viewer.role === "admin" || (viewer.role === "teacher" && viewer.id === course.ownerId));
   if (isOwnerOrAdmin) return true;
   if (course.visibility === "PUBLIC") return true;
   if (course.visibility !== "PRIVATE") return false; // DRAFT
@@ -238,8 +242,10 @@ export async function getCourseViewAccess(
   if (!course) return null;
 
   const isOwnerOrAdmin =
-    (!!viewer && (viewer.role === "admin" || viewer.id === course.ownerId)) ||
-    course.teachers.length > 0;
+    !!viewer &&
+    (viewer.role === "admin" ||
+      (viewer.role === "teacher" &&
+        (viewer.id === course.ownerId || course.teachers.length > 0)));
   const rel = {
     invited: course.invites.length > 0,
     enrolled: course.enrollments.length > 0,
@@ -308,8 +314,10 @@ export async function getLessonGate(
   const mod = lesson.module;
   // Privileged teacher = owner / admin / accepted co-teacher (Phase 13b).
   const isOwnerOrAdmin =
-    (!!user && (user.role === "admin" || user.id === mod.course.ownerId)) ||
-    mod.course.teachers.length > 0;
+    !!user &&
+    (user.role === "admin" ||
+      (user.role === "teacher" &&
+        (user.id === mod.course.ownerId || mod.course.teachers.length > 0)));
   // `canView` ở đây mang nghĩa NỘI DUNG (§1.4): mọi người gọi `getLessonGate` đều
   // đang phục vụ nội dung bài — đọc bài, ghi tiến độ, nộp bài, làm quiz, ghi chú,
   // thảo luận. Một lời mời không còn đủ cho khóa PRIVATE.

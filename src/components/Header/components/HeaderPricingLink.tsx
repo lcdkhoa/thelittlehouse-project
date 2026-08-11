@@ -3,6 +3,7 @@
 import { Button } from "@mui/material";
 import Link from "next/link";
 import { useBrand } from "@/brands/BrandContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
@@ -12,13 +13,18 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * KHÔNG render. Đây là **vệ sinh thương hiệu, không phải ranh giới bảo mật** —
  * RBAC/billing phía server vẫn brand-agnostic (`src/brands/types.ts:116-118`).
  *
+ * Student role cũng ẩn: pricing/subscription là concept teacher-only SaaS —
+ * học sinh không mua gói, không nâng cấp.
+ *
  * Ẩn dưới `md`: ở màn hình hẹp mục này nằm trong drawer (HeaderMobileNav).
  */
 export default function HeaderPricingLink() {
   const { t } = useTranslation();
   const brand = useBrand();
+  const { user } = useAuth();
 
   if (!brand.flags.billing) return null;
+  if (user?.role === "student") return null;
 
   return (
     <Button
@@ -37,3 +43,4 @@ export default function HeaderPricingLink() {
     </Button>
   );
 }
+

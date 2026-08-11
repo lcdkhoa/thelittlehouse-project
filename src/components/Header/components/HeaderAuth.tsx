@@ -43,6 +43,8 @@ import { useThemePreference } from "@/themes/ThemePreferenceContext";
 // ultra (free → no ring) — same tier colors as PlanIcon on /pricing (premium =
 // primary, ultra = warning/straw, the paid-tier identity color).
 
+import RoleSwitchModal from "@/components/Auth/RoleSwitchModal";
+
 /**
  * Header auth control: a sign-in button when anonymous, an account menu when
  * signed in. Renders nothing while the session is resolving to avoid a flash.
@@ -57,6 +59,7 @@ export default function HeaderAuth() {
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const [easterEggOpen, setEasterEggOpen] = useState(false);
+  const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
   const clickCountRef = useRef(0);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -95,10 +98,17 @@ export default function HeaderAuth() {
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const paletteVars = (muiTheme.vars || muiTheme).palette;
+  // Tier badge is teacher-only SaaS visual — students don't buy plans, so they
+  // see no badge/ring even if the underlying tier is still active in DB.
+  const isTeacherOrAdmin = user.role === "teacher" || user.role === "admin";
   const tier =
-    planKey === "premium" ? paletteVars.primary : planKey === "ultra" ? paletteVars.warning : null;
+    isTeacherOrAdmin && planKey === "premium"
+      ? paletteVars.primary
+      : isTeacherOrAdmin && planKey === "ultra"
+        ? paletteVars.warning
+        : null;
   const ring = tier ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` } : undefined;
-  const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
+  const planText = isTeacherOrAdmin && planKey === "premium" ? "PREM" : isTeacherOrAdmin && planKey === "ultra" ? "ULTRA" : null;
   const badgeColor = tier?.main ?? paletteVars.warning.main;
 
   // Ô màu nào được viền: skin ĐANG CÓ HIỆU LỰC, không phải `themePreset` thô —
@@ -237,11 +247,6 @@ export default function HeaderAuth() {
           {t("header.help")}
         </MenuItem>
         <Divider />
-        {/* Một dòng thay cho 9 (D-364). Danh sách radio cũ — 6 bộ giao diện + 3
-            nấc hoa văn — bắt người ta chọn trang trí bằng CHỮ, ngay giữa một
-            menu điều hướng. Nó đã dọn sang /account/theme, nơi mỗi bộ có ảnh
-            trang thu nhỏ. Năm ô màu giữ lại để vẫn nhận ra mình đang ở bộ nào
-            mà không tốn thêm dòng nào. */}
         <MenuItem
           onClick={() => {
             close();
@@ -272,6 +277,22 @@ export default function HeaderAuth() {
             <ChevronIcon size={16} />
           </Box>
         </MenuItem>
+        <Divider />
+        {user.role !== "admin" ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              setRoleSwitchOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              {user.role === "teacher" ? <BookOpenIcon size={20} /> : <GraduationCapIcon size={20} />}
+            </ListItemIcon>
+            {user.role === "teacher"
+              ? t("account.roleSwitch.switchToStudent")
+              : t("account.roleSwitch.switchToTeacher")}
+          </MenuItem>
+        ) : null}
         <Divider />
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
@@ -345,6 +366,14 @@ export default function HeaderAuth() {
           </Box>
         </Box>
       </ModernDialog>
+
+      {user.role !== "admin" && (
+        <RoleSwitchModal
+          open={roleSwitchOpen}
+          onClose={() => setRoleSwitchOpen(false)}
+          targetRole={user.role === "teacher" ? "student" : "teacher"}
+        />
+      )}
     </>
   );
 }

@@ -141,6 +141,27 @@ describe("getCoursePlayerData", () => {
     expect(result!.isOwnerOrAdmin).toBe(true);
   });
 
+  it("returns isOwnerOrAdmin=false for a user with role 'student' even if they own the course or are a co-teacher", async () => {
+    const studentOwner = { id: "owner-1", email: "o@x.com", role: "student" };
+    const studentCoTeacher = { id: "co-1", email: "co@x.com", role: "student" };
+
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PUBLIC" }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+
+    const ownerRes = await getCoursePlayerData("course-1", studentOwner);
+    expect(ownerRes).not.toBeNull();
+    expect(ownerRes!.isOwnerOrAdmin).toBe(false);
+
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ visibility: "PUBLIC", teachers: [{ id: "t1" }] }),
+    );
+    const coRes = await getCoursePlayerData("course-1", studentCoTeacher);
+    expect(coRes).not.toBeNull();
+    expect(coRes!.isOwnerOrAdmin).toBe(false);
+  });
+
+
   // ── Strict learner simulation (D-349) ──────────────────────────────────────
   it("returns the DRAFT course to its owner while simulating, but with the module LOCKED", async () => {
     const locked = moduleRow({

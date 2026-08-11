@@ -108,7 +108,9 @@ function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolea
 }
 
 function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
-  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const isOwnerOrAdmin =
+    !!viewer &&
+    (viewer.role === "admin" || (viewer.role === "teacher" && viewer.id === course.ownerId));
   return {
     ...course,
     modules: [...course.modules]
