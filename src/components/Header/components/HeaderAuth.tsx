@@ -43,6 +43,8 @@ import { useThemePreference } from "@/themes/ThemePreferenceContext";
 // ultra (free → no ring) — same tier colors as PlanIcon on /pricing (premium =
 // primary, ultra = warning/straw, the paid-tier identity color).
 
+import RoleSwitchModal from "@/components/Auth/RoleSwitchModal";
+
 /**
  * Header auth control: a sign-in button when anonymous, an account menu when
  * signed in. Renders nothing while the session is resolving to avoid a flash.
@@ -57,6 +59,7 @@ export default function HeaderAuth() {
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const [easterEggOpen, setEasterEggOpen] = useState(false);
+  const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
   const clickCountRef = useRef(0);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -203,6 +206,21 @@ export default function HeaderAuth() {
             {t("header.myLearning")}
           </MenuItem>
         )}
+        {user.role !== "admin" ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              setRoleSwitchOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              {user.role === "teacher" ? <BookOpenIcon size={20} /> : <GraduationCapIcon size={20} />}
+            </ListItemIcon>
+            {user.role === "teacher"
+              ? t("account.roleSwitch.switchToStudent")
+              : t("account.roleSwitch.switchToTeacher")}
+          </MenuItem>
+        ) : null}
         <MenuItem
           onClick={() => {
             close();
@@ -345,6 +363,14 @@ export default function HeaderAuth() {
           </Box>
         </Box>
       </ModernDialog>
+
+      {user.role !== "admin" && (
+        <RoleSwitchModal
+          open={roleSwitchOpen}
+          onClose={() => setRoleSwitchOpen(false)}
+          targetRole={user.role === "teacher" ? "student" : "teacher"}
+        />
+      )}
     </>
   );
 }

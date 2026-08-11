@@ -6,6 +6,10 @@ import { renderWithProviders } from "../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import ProfileSection from "./ProfileSection";
 
+vi.mock("nextjs-toploader/app", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 // ImagePickerDialog owns its own upload/URL coverage — stub it so this suite
