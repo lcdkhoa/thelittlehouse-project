@@ -24,6 +24,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
+import RoleSwitchModal from "@/components/Auth/RoleSwitchModal";
 import { UploadIcon, CheckCircleIcon, AlertIcon, CalendarIcon } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
@@ -63,6 +64,7 @@ export default function ProfileSection() {
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const {
     fieldProps,
@@ -402,8 +404,18 @@ export default function ProfileSection() {
             {user?.name || user?.email}
           </Typography>
           {user?.role && (
-            <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1, mb: 1.25 }}>
+            <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1.25 }}>
               <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />
+              {user.role !== "admin" && (
+                <ModernButton
+                  size="small"
+                  buttonVariant="ghost"
+                  onClick={() => setRoleSwitchOpen(true)}
+                  sx={{ py: 0.25, px: 1, fontSize: "0.75rem", height: 24, minHeight: 24 }}
+                >
+                  {t("account.roleSwitch.changeRole")}
+                </ModernButton>
+              )}
             </Stack>
           )}
           <Stack
@@ -653,6 +665,14 @@ export default function ProfileSection() {
         showLibrary={false}
         onSelect={handleAvatarPicked}
       />
+
+      {user?.role && user.role !== "admin" && (
+        <RoleSwitchModal
+          open={roleSwitchOpen}
+          onClose={() => setRoleSwitchOpen(false)}
+          targetRole={user.role === "teacher" ? "student" : "teacher"}
+        />
+      )}
     </Paper>
   );
 }

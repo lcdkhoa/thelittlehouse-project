@@ -5,7 +5,11 @@ import { renderWithProviders } from "../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import ProfileSection from "./ProfileSection";
 
+vi.mock("nextjs-toploader/app", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: vi.fn() }));
+
 vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 vi.mock("@/components/Media/ImagePickerDialog", () => ({
   default: ({ open, onSelect }: { open: boolean; onSelect: (img: { url: string }) => void }) =>

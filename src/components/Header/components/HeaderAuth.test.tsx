@@ -472,3 +472,41 @@ describe("HeaderAuth — Version Easter Egg", () => {
 // ── Hoa văn nền (D-360) ──────────────────────────────────────────────────────
 // Hai trục trong cùng một menu: bộ giao diện quyết định HÌNH hoa văn, ba nấc này
 // quyết định ĐỘ ĐẬM. Chúng phải độc lập — đổi cái này không được đụng cái kia.
+
+// ── Student role hides tier badge ─────────────────────────────────────────────
+// Pricing/subscription is a teacher-only SaaS concept. A student who just
+// switched from a paid-tier teacher must see NO badge/ring on their avatar.
+describe("HeaderAuth tier badge visibility (student)", () => {
+  it("student with planKey=premium: NO badge text on avatar", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+    } as never);
+    mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    // The badge text "PREM" must NOT be rendered
+    expect(screen.queryByText("PREM")).not.toBeInTheDocument();
+    expect(screen.queryByText("ULTRA")).not.toBeInTheDocument();
+  });
+
+  it("teacher with planKey=premium: badge IS visible", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByText("PREM")).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,123 @@
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import RoleSwitchModal from "./RoleSwitchModal";
+
+const mockRefetchSession = vi.fn().mockResolvedValue(undefined);
+const mockSuccess = vi.fn();
+const mockError = vi.fn();
+
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({
+    user: { id: "u1", role: "student" },
+    refetchSession: mockRefetchSession,
+  }),
+}));
+
+vi.mock("@/contexts/SnackbarContext", () => ({
+  useSnackbar: () => ({
+    success: mockSuccess,
+    error: mockError,
+  }),
+}));
+
+vi.mock("@/contexts/LocaleContext", () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => {
+      if (params) return `${key} ${JSON.stringify(params)}`;
+      return key;
+    },
+  }),
+}));
+
+vi.mock("nextjs-toploader/app", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
+
+describe("RoleSwitchModal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    global.fetch = vi.fn();
+  });
+
+  it("renders 1-step confirm when switching student -> teacher", () => {
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="teacher" />);
+    expect(screen.getByText("account.roleSwitch.titleTeacher")).toBeDefined();
+    expect(screen.getByText("account.roleSwitch.descTeacher")).toBeDefined();
+  });
+
+  it("handles switching to teacher successfully", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      json: async () => ({ success: true, data: { id: "u1", role: "teacher" } }),
+    } as Response);
+
+    const onClose = vi.fn();
+    render(<RoleSwitchModal open={true} onClose={onClose} targetRole="teacher" />);
+
+    const confirmBtn = screen.getByText("account.roleSwitch.confirmTeacher");
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(mockRefetchSession).toHaveBeenCalled();
+      expect(mockSuccess).toHaveBeenCalledWith("account.roleSwitch.successTeacher");
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it("shows loading spinner while stats are being fetched", () => {
+    // fetch never resolves → loading state stays
+    vi.mocked(global.fetch).mockReturnValueOnce(new Promise(() => {}));
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    // Should show a spinner, NOT the confirm button
+    expect(screen.getByRole("progressbar")).toBeDefined();
+    expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
+    expect(screen.queryByText("account.roleSwitch.descStudentNoData")).toBeNull();
+  });
+
+  it("fetches role-stats and handles 2-step countdown when teacher -> student has data", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      json: async () => ({ success: true, data: { createdCoursesCount: 2, classesCount: 1 } }),
+    } as Response);
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    // Wait for stats to load and warning to appear
+    await waitFor(() => {
+      expect(screen.getByText(/account.roleSwitch.warningHasData/)).toBeDefined();
+    });
+
+    // Step 1: warning message with "Tiếp tục xác nhận" button
+    const nextBtn = screen.getByText("account.roleSwitch.nextStep");
+    fireEvent.click(nextBtn);
+
+    // Step 2: countdown timer with disabled button
+    expect(screen.getByText("account.roleSwitch.titleStudentStep2")).toBeDefined();
+    expect(screen.getByText("account.roleSwitch.countdownDesc")).toBeDefined();
+
+    // Button should initially be disabled with countdown
+    const finalBtn = screen.getByRole("button", { name: /account.roleSwitch.countdownBtn/ });
+    expect((finalBtn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows no-data path (1-step) when teacher has no courses", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      json: async () => ({ success: true, data: { createdCoursesCount: 0, classesCount: 0 } }),
+    } as Response);
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    // Wait for stats to load
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.descStudentNoData")).toBeDefined();
+    });
+
+    // Should show direct confirm button (no countdown)
+    expect(screen.getByText("account.roleSwitch.confirmStudent")).toBeDefined();
+    expect(screen.queryByText("account.roleSwitch.nextStep")).toBeNull();
+  });
+});
+
