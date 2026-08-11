@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import RoleSwitchModal from "./RoleSwitchModal";
 
@@ -103,6 +103,73 @@ describe("RoleSwitchModal", () => {
     expect((finalBtn as HTMLButtonElement).disabled).toBe(true);
   });
 
+  // Fail-CLOSED: không đọc được thống kê thì phải cho là CÓ dữ liệu. Nếu coi như
+  // {0,0} thì một giáo viên có 30 khoá học chuyển vai bằng đúng một cú bấm, không
+  // cảnh báo, không đếm ngược — mà đó là nhánh dễ xảy ra nhất (route từng 500 vì
+  // `Class` không có cột `ownerId`).
+  it("requires the 2-step path when role-stats cannot be read (fetch rejects)", async () => {
+    vi.mocked(global.fetch).mockRejectedValueOnce(new Error("offline"));
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.warningUnknown")).toBeDefined();
+    });
+    // Không được có đường bấm-một-lần…
+    expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
+    // …và không được khoe con số 0 nào cả.
+    expect(screen.queryByText(/warningHasData/)).toBeNull();
+    // …phải là đường 2 bước.
+    expect(screen.getByText("account.roleSwitch.nextStep")).toBeDefined();
+  });
+
+  it("requires the 2-step path when role-stats answers success:false", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      json: async () => ({ success: false, error: "errors.generic" }),
+    } as Response);
+
+    render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.warningUnknown")).toBeDefined();
+    });
+    expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
+    expect(screen.getByText("account.roleSwitch.nextStep")).toBeDefined();
+  });
+
+  // Ma sát 10s phải tính lại MỖI lần vào bước 2. Trước đây countdown chỉ reset khi
+  // modal đóng, nên bước 2 → Quay lại → bước 2 là bấm được ngay: đúng thao tác một
+  // người đang do dự sẽ làm, và nó xoá sạch quãng chờ.
+  it("re-arms the 10s countdown every time step 2 is entered", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        json: async () => ({ success: true, data: { createdCoursesCount: 2, classesCount: 1 } }),
+      } as Response);
+
+      render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+      // Xả chuỗi .then của fetch (microtask, không phải timer).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      fireEvent.click(screen.getByText("account.roleSwitch.nextStep"));
+      expect(screen.getByText(/countdownBtn \{"seconds":10\}/)).toBeDefined();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(screen.getByText(/countdownBtn \{"seconds":7\}/)).toBeDefined();
+
+      fireEvent.click(screen.getByText("common.back"));
+      fireEvent.click(screen.getByText("account.roleSwitch.nextStep"));
+
+      expect(screen.getByText(/countdownBtn \{"seconds":10\}/)).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows no-data path (1-step) when teacher has no courses", async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce({
       json: async () => ({ success: true, data: { createdCoursesCount: 0, classesCount: 0 } }),
@@ -120,4 +187,3 @@ describe("RoleSwitchModal", () => {
     expect(screen.queryByText("account.roleSwitch.nextStep")).toBeNull();
   });
 });
-

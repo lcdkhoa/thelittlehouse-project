@@ -96,7 +96,7 @@ export default function ThemeGallery() {
     } catch {
       if (themeSeq.current !== seq) return; // đã có lần bấm mới hơn — kệ lần này
       setThemePreset(confirmedTheme.current); // lăn về giá trị máy chủ đang giữ
-      snackbar.error(t("common.errors.generic"));
+      snackbar.error(t("errors.generic"));
     }
   };
 
@@ -114,7 +114,7 @@ export default function ThemeGallery() {
     } catch {
       if (patternSeq.current !== seq) return;
       setPatternIntensity(confirmedPattern.current);
-      snackbar.error(t("common.errors.generic"));
+      snackbar.error(t("errors.generic"));
     }
   };
 
@@ -208,7 +208,11 @@ export default function ThemeGallery() {
                 · {patternName}
               </Box>
             </GroupTitle>
-            <ThemePatternPicker skin={activeSkin} value={patternIntensity} onChange={choosePattern} />
+            <ThemePatternPicker
+              skin={activeSkin}
+              value={patternIntensity}
+              onChange={choosePattern}
+            />
           </Box>
         </Box>
 

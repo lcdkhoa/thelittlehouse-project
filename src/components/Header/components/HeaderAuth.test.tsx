@@ -303,6 +303,60 @@ describe("HeaderAuth — role-based menu", () => {
     expect(routerPush).toHaveBeenCalledWith("/my-learning");
   });
 
+  // Đổi vai trò (D-374). Spec §1.1 đòi: nhãn đổi theo vai đang dùng, và ẨN HOÀN
+  // TOÀN với admin. Trước đó cả hai bề mặt đều không có ca nào phủ — commit tích
+  // hợp chỉ thêm mock `nextjs-toploader` cho khỏi vỡ suite cũ.
+  //
+  // KHÔNG có ca riêng cho co-teacher ở đây là CÓ CHỦ Ý: header không đọc dữ liệu
+  // khoá/lớp nào, nhánh duy nhất là `user.role`, nên co-teacher (role `teacher`)
+  // đi đúng ca "teacher" dưới đây. Thêm ca nữa chỉ là tautology.
+  it("offers a student the switch-to-teacher entry and opens the modal on it", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("account.roleSwitch.switchToStudent")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("account.roleSwitch.switchToTeacher"));
+
+    // Modal thật (không stub) — tiêu đề chiều student → teacher.
+    expect(screen.getByText("account.roleSwitch.titleTeacher")).toBeInTheDocument();
+  });
+
+  it("offers a teacher the switch-to-student entry and opens the modal on it", async () => {
+    // Chiều teacher → student đọc /api/account/role-stats ngay khi mở.
+    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({
+      json: async () => ({ success: true, data: { createdCoursesCount: 0, classesCount: 0 } }),
+    } as Response);
+    mockedAuth.mockReturnValue(teacher as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("account.roleSwitch.switchToTeacher")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("account.roleSwitch.switchToStudent"));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith("/api/account/role-stats"));
+    expect(screen.getByText("account.roleSwitch.titleStudentStep1")).toBeInTheDocument();
+  });
+
+  it("hides the role switch entirely from an admin", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "admin" },
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("account.roleSwitch.switchToTeacher")).not.toBeInTheDocument();
+    expect(screen.queryByText("account.roleSwitch.switchToStudent")).not.toBeInTheDocument();
+    expect(screen.queryByText("account.roleSwitch.titleTeacher")).not.toBeInTheDocument();
+  });
+
   it("navigates to notifications, account, and sign-out targets", () => {
     mockedAuth.mockReturnValue({
       ...teacher,
@@ -467,7 +521,6 @@ describe("HeaderAuth — Version Easter Egg", () => {
     expect(screen.getByText("HELLO_WORLD!")).toBeInTheDocument();
   });
 });
-
 
 // ── Hoa văn nền (D-360) ──────────────────────────────────────────────────────
 // Hai trục trong cùng một menu: bộ giao diện quyết định HÌNH hoa văn, ba nấc này

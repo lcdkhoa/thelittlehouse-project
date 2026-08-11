@@ -31,6 +31,20 @@ jobs:
 
       - run: npm run typecheck
 
+      # Khoá i18n mồ côi render ra CHÍNH CÁI KHOÁ cho người dùng (translate() fallback
+      # về key — src/i18n/index.ts:44). `t("common.errors.generic")` sống được nhiều
+      # ngày trên /account/theme vì suite mock `t: k => k` nên assert nào cũng xanh;
+      # chỉ có bước này bắt được. Bỏ qua file test (khoá giả + translator giả).
+      - run: npm run test:i18n
+
       # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
       # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
-      # - run: npm test
+      #
+      # ĐỪNG comment bước này ra nữa (đã xảy ra: 08bf10ed "chore: disable test",
+      # 2026-08-10 → 2026-08-12). Không có nó thì TOÀN BỘ luật test trong
+      # AGENTS.md/CLAUDE.md — ngưỡng 70% cho code mới, floor 90% ở
+      # vitest.config.ts, coverage-baseline.json, D-213 phủ đủ vai — không còn
+      # chỗ nào thi hành tự động; `Stop` hook chỉ soi file CHƯA commit nên không
+      # thay thế được. Suite mất ~6 phút, đó là giá của cái cổng này.
+      - run: npm test
+        timeout-minutes: 30

@@ -88,6 +88,46 @@ describe("GET /api/courses/[id]/sessions", () => {
     expect(body.data[0].url).toBeNull();
   });
 
+  // D-373: quyền giáo viên đọc theo VAI TRÒ ĐANG HOẠT ĐỘNG, không chỉ theo
+  // `ownerId`. Chủ khoá tự chuyển sang `student` phải thấy đúng bề mặt học
+  // sinh — nhưng vẫn KHÔNG bị 403, vì tư cách thành viên là chuyện khác với
+  // đặc quyền giáo viên.
+  it("withholds the join URL from a course owner whose active role is student (D-373)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      teachers: [],
+      enrollments: [],
+    });
+    prismaMock.liveSession.findMany.mockResolvedValue([
+      { id: "s1", url: "https://meet/x", startsAt: new Date(future), durationMinutes: 60 },
+    ]);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data[0].url).toBeNull();
+  });
+
+  it("withholds the join URL from an accepted co-teacher whose active role is student (D-373)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "co1", role: "student" } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "other",
+      teachers: [{ id: "t1" }],
+      enrollments: [],
+    });
+    prismaMock.liveSession.findMany.mockResolvedValue([
+      { id: "s1", url: "https://meet/x", startsAt: new Date(future), durationMinutes: 60 },
+    ]);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data[0].url).toBeNull();
+  });
+
   it("returns 403 for a non-enrolled non-team user", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "stranger", role: "student" } as never);
     prismaMock.course.findUnique.mockResolvedValue({

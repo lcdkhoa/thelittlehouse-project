@@ -328,6 +328,8 @@ export const vi = {
       descStudentNoData: "Bạn có chắc chắn muốn chuyển sang vai trò Học sinh?",
       warningHasData:
         "Tài khoản của bạn đang quản lý {courses} khóa học và {classes} lớp học cùng với các học viên đang theo học. Khi chuyển sang vai trò Học sinh, khu vực giảng dạy và các công cụ quản lý lớp sẽ tạm thời bị ẩn, công tác giảng dạy và hỗ trợ học viên sẽ bị gián đoạn.",
+      warningUnknown:
+        "Hiện chưa kiểm tra được số khóa học và lớp học mà tài khoản của bạn đang quản lý. Để an toàn, hệ thống coi như bạn đang có dữ liệu giảng dạy: khi chuyển sang vai trò Học sinh, khu vực giảng dạy và các công cụ quản lý lớp sẽ tạm thời bị ẩn.",
       countdownDesc: "Đọc kỹ các ảnh hưởng trên và xác nhận bạn thực sự muốn chuyển đổi vai trò.",
       confirmTeacher: "Chuyển sang Giáo viên",
       confirmStudent: "Chuyển sang Học sinh",

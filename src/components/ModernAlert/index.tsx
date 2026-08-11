@@ -21,6 +21,13 @@ interface ModernAlertProps {
   /** When provided, renders a close (×) button. */
   onClose?: () => void;
   /**
+   * Drop the leading severity icon and keep everything else (wash, border, text
+   * colour). For callers that already carry the severity signal next to the box —
+   * e.g. a dialog whose own title has the warning icon (`RoleSwitchModal`), where
+   * a second one inside the banner just repeats itself.
+   */
+  hideIcon?: boolean;
+  /**
    * Makes the alert addressable — `useFormErrors` scrolls a tier-2 form banner
    * into view by id, and a caller may point `aria-describedby` at it.
    */
@@ -37,6 +44,7 @@ export default function ModernAlert({
   severity = "info",
   children,
   onClose,
+  hideIcon = false,
   id,
   sx,
 }: ModernAlertProps) {
@@ -66,7 +74,7 @@ export default function ModernAlert({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Icon size={18} sx={{ color: `${severity}.main`, flexShrink: 0 }} />
+      {!hideIcon && <Icon size={18} sx={{ color: `${severity}.main`, flexShrink: 0 }} />}
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
       {onClose && (
         <IconButton
