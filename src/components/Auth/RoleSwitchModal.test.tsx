@@ -96,7 +96,7 @@ describe("RoleSwitchModal", () => {
 
     // Step 2: countdown timer with disabled button
     expect(screen.getByText("account.roleSwitch.titleStudentStep2")).toBeDefined();
-    expect(screen.getByText("account.roleSwitch.countdownWarning")).toBeDefined();
+    expect(screen.getByText("account.roleSwitch.countdownDesc")).toBeDefined();
 
     // Button should initially be disabled with countdown
     const finalBtn = screen.getByRole("button", { name: /account.roleSwitch.countdownBtn/ });

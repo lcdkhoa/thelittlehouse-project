@@ -113,7 +113,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     targetRole === "teacher" ? (
       t("account.roleSwitch.titleTeacher")
     ) : (
-      <Box component="span" sx={{ color: "error.main" }}>
+      <Box component="span" sx={{ color: "warning.main" }}>
         {step === 1
           ? t("account.roleSwitch.titleStudentStep1")
           : t("account.roleSwitch.titleStudentStep2")}
@@ -124,7 +124,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     targetRole === "teacher" ? (
       <GraduationCapIcon size={22} />
     ) : (
-      <AlertIcon size={22} sx={{ color: "error.main" }} />
+      <AlertIcon size={22} sx={{ color: "warning.main" }} />
     );
 
   return (
@@ -213,9 +213,6 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
               </>
             ) : (
               <>
-                <ModernAlert severity="error" sx={{ mb: 2 }}>
-                  {t("account.roleSwitch.countdownWarning")}
-                </ModernAlert>
                 <Typography
                   variant="body2"
                   color="text.secondary"

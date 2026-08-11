@@ -319,23 +319,24 @@ export const vi = {
     },
     roleSwitch: {
       changeRole: "Đổi vai trò",
-      switchToTeacher: "Chuyển sang Giáo viên",
-      switchToStudent: "Chuyển sang Học sinh",
-      titleTeacher: "Chuyển sang giao diện Giáo viên",
-      titleStudentStep1: "Chuyển sang giao diện Học sinh",
+      switchToTeacher: "Chuyển sang vai trò Giáo viên",
+      switchToStudent: "Chuyển sang vai trò Học sinh",
+      titleTeacher: "Chuyển sang vai trò Giáo viên",
+      titleStudentStep1: "Chuyển sang vai trò Học sinh",
       titleStudentStep2: "Xác nhận chuyển đổi vai trò",
       descTeacher: "Bạn sẽ được mở quyền tạo khóa học, bài giảng và quản lý lớp học.",
-      descStudentNoData: "Bạn có chắc chắn muốn chuyển sang giao diện Học sinh?",
-      warningHasData: "CẢNH BÁO MẠNH: Tài khoản của bạn đang quản lý {courses} khóa học và {classes} lớp học với các học viên đang theo học. Khi chuyển sang giao diện Học sinh, khu vực giảng dạy (/teach) và các công cụ quản lý lớp sẽ tạm thời bị ẩn. Mặc dù bài giảng và tiến trình của học viên vẫn an toàn 100%, công tác giảng dạy và hỗ trợ học viên sẽ bị gián đoạn.",
-      countdownWarning: "Lưu ý quan trọng",
-      countdownDesc: "Vui lòng chờ 10 giây để đảm bảo bạn không vô tình bấm nhầm.",
+      descStudentNoData: "Bạn có chắc chắn muốn chuyển sang vai trò Học sinh?",
+      warningHasData:
+        "CẢNH BÁO: Tài khoản của bạn đang quản lý {courses} khóa học và {classes} lớp học cùng với các học viên đang theo học. Khi chuyển sang vai trò Học sinh, khu vực giảng dạy và các công cụ quản lý lớp sẽ tạm thời bị ẩn. Học sinh đang theo học sẽ không tìm thấy lớp, công tác giảng dạy và hỗ trợ học viên sẽ bị gián đoạn.",
+      countdownDesc:
+        "Vui lòng chờ 10 giây để đọc kỹ các ảnh hưởng trên và xác nhận bạn thực sự muốn chuyển đổi vai trò.",
       confirmTeacher: "Chuyển sang Giáo viên",
       confirmStudent: "Chuyển sang Học sinh",
       confirmStudentFinal: "Tôi đã hiểu, chuyển ngay",
       countdownBtn: "Tôi đã hiểu ({seconds}s)",
-      nextStep: "Tiếp tục xác nhận",
-      successTeacher: "Đã chuyển sang giao diện Giáo viên.",
-      successStudent: "Đã chuyển sang giao diện Học sinh.",
+      nextStep: "Xác nhận",
+      successTeacher: "Đã chuyển sang vai trò Giáo viên.",
+      successStudent: "Đã chuyển sang vai trò Học sinh.",
     },
     notifications: {
       title: "Thông báo",
@@ -535,7 +536,8 @@ export const vi = {
     contactSupport: "Nhắn cho đội hỗ trợ",
     openMenu: "Mở menu",
     easterEggTitle: "🎉 Bí mật từ Nhà Nhỏ",
-    easterEggDesc: "Chúc mừng bạn đã phát hiện Easter Egg! Mã giảm giá 100% 1 tháng cho bất kỳ gói nào:",
+    easterEggDesc:
+      "Chúc mừng bạn đã phát hiện Easter Egg! Mã giảm giá 100% 1 tháng cho bất kỳ gói nào:",
     easterEggCopied: "Đã chép mã giảm giá HELLO_WORLD!",
   },
   themes: {
@@ -590,7 +592,8 @@ export const vi = {
         "hop-mau": "Hộp sáp 12 cây — xanh ngọc, cam san hô, vàng nắng. Vui mà vẫn đọc được.",
         "muc-tim": "Mực tím trên giấy kem — nét chữ của tuổi cấp hai.",
         "bang-xanh": "Bảng xanh và bụi phấn — trầm, gọn, ra dáng người lớn.",
-        "tia-sang": "Tia sáng công nghệ — xanh biển điện tử, cam neon, lưới tọa độ STEM. Hiện đại, tối ưu cho lập trình.",
+        "tia-sang":
+          "Tia sáng công nghệ — xanh biển điện tử, cam neon, lưới tọa độ STEM. Hiện đại, tối ưu cho lập trình.",
       },
       preview: {
         title: "Xem thử",
@@ -3811,11 +3814,9 @@ export const vi = {
           intro:
             "Giáo viên có thể kiểm soát thứ tự học tập bằng cách hẹn giờ mở khóa Module hoặc yêu cầu mật khẩu.",
           step1Title: "Thiết lập ngày mở khóa Module",
-          step1Body:
-            "Trong cài đặt Module, chọn ngày và giờ mà học sinh mới được phép truy cập.",
+          step1Body: "Trong cài đặt Module, chọn ngày và giờ mà học sinh mới được phép truy cập.",
           step2Title: "Thiết lập mật khẩu bảo vệ Module",
-          step2Body:
-            "Học sinh cần nhập mật khẩu do giáo viên cung cấp để mở khóa chương học.",
+          step2Body: "Học sinh cần nhập mật khẩu do giáo viên cung cấp để mở khóa chương học.",
         },
       },
       quiz: {
@@ -3873,8 +3874,7 @@ export const vi = {
           step1Body:
             "Đặt mô tả đề bài, số tệp tối đa được nộp, định dạng tệp cho phép và tiêu chí chấm điểm (Rubrics).",
           step2Title: "Danh sách bài nộp của học sinh",
-          step2Body:
-            "Xem danh sách học sinh đã nộp bài, thời gian nộp và trạng thái chấm điểm.",
+          step2Body: "Xem danh sách học sinh đã nộp bài, thời gian nộp và trạng thái chấm điểm.",
           step3Title: "Chấm điểm và nhận xét",
           step3Body:
             "Mở bài nộp của từng học sinh, xem file đính kèm, nhập điểm số và phản hồi chi tiết.",
@@ -3900,8 +3900,7 @@ export const vi = {
           step2Body:
             "Hỗ trợ upload video (mp4, webm), âm thanh (mp3, wav), hình ảnh (jpg, png, webp) và tài liệu PDF.",
           step3Title: "Chèn media vào bài học",
-          step3Body:
-            "Chọn tài nguyên từ thư viện và bấm Chèn để thêm vào bài học đang soạn thảo.",
+          step3Body: "Chọn tài nguyên từ thư viện và bấm Chèn để thêm vào bài học đang soạn thảo.",
         },
         videoSource: {
           heading: "Liên kết Video từ nguồn ngoài",
@@ -3952,14 +3951,12 @@ export const vi = {
           heading: "Cấu hình Chứng chỉ Khóa học",
           tierBadge: "premium",
           step1Title: "Mở Cài đặt Chứng chỉ",
-          step1Body:
-            "Trong thanh công cụ khóa học, bấm vào Chứng chỉ để mở bảng cấu hình.",
+          step1Body: "Trong thanh công cụ khóa học, bấm vào Chứng chỉ để mở bảng cấu hình.",
           step2Title: "Kích hoạt và tùy chỉnh",
           step2Body:
             "Bật tính năng cấp chứng chỉ, nhập tên khóa học hiển thị trên chứng chỉ và chọn mẫu thiết kế.",
           step3Title: "Xem danh sách đã cấp",
-          step3Body:
-            "Theo dõi danh sách học sinh đã hoàn thành khóa học và nhận chứng chỉ.",
+          step3Body: "Theo dõi danh sách học sinh đã hoàn thành khóa học và nhận chứng chỉ.",
         },
         verify: {
           heading: "Trang xác minh Chứng chỉ",
@@ -4008,8 +4005,7 @@ export const vi = {
           heading: "Sao lưu và Khôi phục Khóa học",
           tierBadge: "premium",
           step1Title: "Mở bảng Sao lưu & Khôi phục",
-          step1Body:
-            "Trong thanh công cụ khóa học, bấm vào biểu tượng Sao lưu để mở bảng quản lý.",
+          step1Body: "Trong thanh công cụ khóa học, bấm vào biểu tượng Sao lưu để mở bảng quản lý.",
           step2Title: "Tải xuống bản sao lưu",
           step2Body:
             "Bấm Tạo bản sao lưu — hệ thống nén toàn bộ nội dung khóa học (metadata + nội dung bài học) thành tệp .zip.",
@@ -4031,10 +4027,10 @@ export const vi = {
             "Truy cập trang /courses để tìm kiếm khóa học theo danh mục, từ khóa hoặc cấp độ phù hợp.",
           step2Title: "Đăng ký học hoặc Nhận Mã mời Lớp học",
           step2Body:
-            "Bấm \"Đăng ký học\" đối với các khóa học công khai, hoặc chấp nhận lời mời tham gia lớp học qua email do giáo viên gửi.",
+            'Bấm "Đăng ký học" đối với các khóa học công khai, hoặc chấp nhận lời mời tham gia lớp học qua email do giáo viên gửi.',
           step3Title: "Vào không gian Góc học tập",
           step3Body:
-            "Quản lý toàn bộ danh sách các khóa học bạn đang tham gia tại menu \"Góc học tập\" trên thanh điều hướng.",
+            'Quản lý toàn bộ danh sách các khóa học bạn đang tham gia tại menu "Góc học tập" trên thanh điều hướng.',
         },
       },
       studentLearning: {
@@ -4042,8 +4038,7 @@ export const vi = {
         description: "Trình phát bài học, ghi chú và theo dõi tiến độ học tập.",
         player: {
           heading: "Sử dụng Trình phát Bài học",
-          intro:
-            "Giao diện học bài thiết kế tối giản giúp bạn tập trung hoàn toàn vào nội dung.",
+          intro: "Giao diện học bài thiết kế tối giản giúp bạn tập trung hoàn toàn vào nội dung.",
           step1Title: "Điều hướng qua thanh Module",
           step1Body:
             "Thanh rail bên trái hiển thị toàn bộ danh sách Module và Bài học. Bấm vào tên bài học để chuyển trang.",
@@ -4051,8 +4046,7 @@ export const vi = {
           step2Body:
             "Cuối mỗi bài học, bấm nút Hoàn thành để cập nhật tiến độ và mở khóa bài học kế tiếp.",
           step3Title: "Xem lại Video bài học",
-          step3Body:
-            "Video hỗ trợ tốc độ xem từ 0.5x đến 2x, phụ đề và chế độ toàn màn hình.",
+          step3Body: "Video hỗ trợ tốc độ xem từ 0.5x đến 2x, phụ đề và chế độ toàn màn hình.",
         },
         notes: {
           heading: "Ghi chú trong khi học",
@@ -4125,8 +4119,7 @@ export const vi = {
           step1Body:
             "Vào Tài khoản → Chứng chỉ để xem tất cả chứng chỉ đã nhận từ các khóa học đã hoàn thành.",
           step2Title: "Tải xuống chứng chỉ",
-          step2Body:
-            "Bấm vào chứng chỉ để xem chi tiết và tải xuống dạng PDF để lưu hoặc chia sẻ.",
+          step2Body: "Bấm vào chứng chỉ để xem chi tiết và tải xuống dạng PDF để lưu hoặc chia sẻ.",
           step3Title: "Xác minh chứng chỉ",
           step3Body:
             "Chia sẻ mã xác minh duy nhất với nhà tuyển dụng — họ có thể kiểm tra tại trang /certificates/verify.",
