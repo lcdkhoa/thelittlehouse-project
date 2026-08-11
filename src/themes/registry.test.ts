@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { getThemeSkin, isThemeId, resolveSkinId, THEME_IDS, THEMES } from "./registry";
 
 describe("theme registry", () => {
-  it("exposes all 5 theme skins with skin data", () => {
-    expect(THEME_IDS).toEqual(["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh"]);
+  it("exposes all 6 theme skins with skin data", () => {
+    expect(THEME_IDS).toEqual(["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh", "tia-sang"]);
     expect(THEMES["hoc-vui"].skin.semantic.primary.main).toBe("#2563EB");
     expect(THEMES["nha-nho"].skin.semantic.primary.main).toBe("#1F5C43");
     expect(THEMES["hop-mau"].skin.semantic.primary.main).toBe("#0C7A6F");
     expect(THEMES["muc-tim"].skin.semantic.primary.main).toBe("#5C3A9E");
     expect(THEMES["bang-xanh"].skin.semantic.primary.main).toBe("#1B4D5C");
+    expect(THEMES["tia-sang"].skin.semantic.primary.main).toBe("#026597");
   });
 
   it("isThemeId narrows only known ids", () => {
@@ -16,6 +17,7 @@ describe("theme registry", () => {
     expect(isThemeId("hop-mau")).toBe(true);
     expect(isThemeId("muc-tim")).toBe(true);
     expect(isThemeId("bang-xanh")).toBe(true);
+    expect(isThemeId("tia-sang")).toBe(true);
     expect(isThemeId("nope")).toBe(false);
     expect(isThemeId(null)).toBe(false);
   });
@@ -25,6 +27,7 @@ describe("theme registry", () => {
     expect(getThemeSkin("hop-mau").semantic.primary.main).toBe("#0C7A6F");
     expect(getThemeSkin("muc-tim").semantic.primary.main).toBe("#5C3A9E");
     expect(getThemeSkin("bang-xanh").semantic.primary.main).toBe("#1B4D5C");
+    expect(getThemeSkin("tia-sang").semantic.primary.main).toBe("#026597");
     expect(getThemeSkin("unknown-id").semantic.primary.main).toBe("#1F5C43");
     expect(getThemeSkin(undefined).semantic.primary.main).toBe("#1F5C43"); // nha-nho default
   });

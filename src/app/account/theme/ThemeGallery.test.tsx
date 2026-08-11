@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe("ThemeGallery — bày và lọc", () => {
-  it('bày "Mặc định hệ thống" + đủ 5 bộ khi chưa lọc', () => {
+  it('bày "Mặc định hệ thống" + đủ 6 bộ khi chưa lọc', () => {
     pref();
     renderGallery();
 
@@ -77,6 +77,7 @@ describe("ThemeGallery — bày và lọc", () => {
       "themes.names.hop-mau",
       "themes.names.muc-tim",
       "themes.names.bang-xanh",
+      "themes.names.tia-sang",
     ]);
   });
 
@@ -212,12 +213,12 @@ describe("ThemeGallery — hoa văn nền", () => {
 // nên bốn ca dưới đây hôm nay xanh vì cùng một lý do. Chúng là CHỐT CHẶN HỒI QUY:
 // ngày nào có người bọc lại một `FeatureGate` vào đây, ca "free" đỏ trước.
 describe("ThemeGallery — không có cổng tier (D-356 A1)", () => {
-  it.each(["free", "premium", "ultra"])("gói %s thấy đủ 6 bộ và cả 3 nấc hoa văn", (planKey) => {
+  it.each(["free", "premium", "ultra"])("gói %s thấy đủ 7 bộ và cả 3 nấc hoa văn", (planKey) => {
     vi.mocked(useEntitlements).mockReturnValue({ planKey } as never);
     pref();
     renderGallery();
 
-    expect(screen.getAllByTestId("theme-card")).toHaveLength(6);
+    expect(screen.getAllByTestId("theme-card")).toHaveLength(7);
     expect(screen.getByRole("button", { name: /themes\.pattern\.flat/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /themes\.pattern\.bold/ })).toBeInTheDocument();
   });

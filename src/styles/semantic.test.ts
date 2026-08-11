@@ -28,8 +28,8 @@ describe("semanticCssVars — page pattern layer (D-354 pha 4)", () => {
     );
   });
 
-  it("every one of the five skins declares a real pattern key and emits a usable string", () => {
-    expect(THEME_IDS).toHaveLength(5);
+  it("every skin declares a real pattern key and emits a usable string", () => {
+    expect(THEME_IDS).toHaveLength(6);
     for (const id of THEME_IDS) {
       const skin = getThemeSkin(id);
       const key = skin.semantic.background.pattern;
@@ -45,7 +45,7 @@ describe("semanticCssVars — page pattern layer (D-354 pha 4)", () => {
     }
   });
 
-  it("gives all five skins a visually distinct pattern", () => {
+  it("gives all skins a visually distinct pattern", () => {
     const seen = THEME_IDS.map((id) => semanticCssVars(getThemeSkin(id))["--lh-page-pattern"]);
     expect(new Set(seen).size, "two skins share the same pattern string").toBe(THEME_IDS.length);
   });

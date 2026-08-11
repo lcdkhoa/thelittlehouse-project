@@ -9,7 +9,7 @@ import {
   type PagePatternKey,
 } from "./page-pattern";
 
-const KEYS: PagePatternKey[] = ["linen", "clouds", "crayon", "ruled", "chalk"];
+const KEYS: PagePatternKey[] = ["linen", "clouds", "crayon", "ruled", "chalk", "grid"];
 
 describe("buildPagePattern", () => {
   it("derives every pattern from the skin's own ramp, never a hardcoded hex", () => {
@@ -41,6 +41,7 @@ describe("buildPagePattern", () => {
     expect(buildPagePattern("ruled", nhaNho.ramps).size).toBe("100% 28px, 100% 100%");
     expect(buildPagePattern("crayon", nhaNho.ramps).size).toBe("68px 68px");
     expect(buildPagePattern("chalk", nhaNho.ramps).size).toBe("auto, 100% 100%");
+    expect(buildPagePattern("grid", nhaNho.ramps).size).toBe("32px 32px, 32px 32px");
   });
 
   it("uses the accent and premium ramps where the design calls for them", () => {
@@ -66,8 +67,8 @@ describe("buildPagePattern", () => {
     }
   });
 
-  it("lists exactly the six keys the skins may declare", () => {
-    expect([...PAGE_PATTERN_KEYS]).toEqual(["linen", "clouds", "crayon", "ruled", "chalk", "none"]);
+  it("lists Web-safe keys for page patterns", () => {
+    expect([...PAGE_PATTERN_KEYS]).toEqual(["linen", "clouds", "crayon", "ruled", "chalk", "grid", "none"]);
   });
 });
 
