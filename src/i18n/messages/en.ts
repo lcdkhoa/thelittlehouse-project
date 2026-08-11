@@ -512,6 +512,10 @@ export const en: Messages = {
     quickStart: "Quick start",
     contactSupport: "Message our support team",
     openMenu: "Open menu",
+    easterEggTitle: "🎉 Secret from Nhà Nhỏ",
+    easterEggDesc:
+      "Congrats! You found an Easter Egg! Here is a 100% off 1-month promo code for any subscription plan:",
+    easterEggCopied: "Copied HELLO_WORLD! promo code",
   },
   themes: {
     label: "Appearance",
@@ -566,7 +570,8 @@ export const en: Messages = {
         "hop-mau": "A box of 12 crayons — teal, coral, sunny yellow. Playful, still readable.",
         "muc-tim": "Purple ink on cream paper — the handwriting of middle school.",
         "bang-xanh": "Green board and chalk dust — quiet, tidy, grown-up.",
-        "tia-sang": "High-tech ray — electric cyan, neon orange, STEM coordinate grid. Sharp & modern for coding.",
+        "tia-sang":
+          "High-tech ray — electric cyan, neon orange, STEM coordinate grid. Sharp & modern for coding.",
       },
       preview: {
         title: "Preview",
@@ -3784,7 +3789,8 @@ export const en: Messages = {
       },
       quiz: {
         title: "Quizzes & Proctoring",
-        description: "Build quizzes, configure 8 question types, and enable anti-cheating proctoring.",
+        description:
+          "Build quizzes, configure 8 question types, and enable anti-cheating proctoring.",
         examSettings: {
           heading: "Exam & Quiz Settings",
           intro:
@@ -3817,8 +3823,7 @@ export const en: Messages = {
         proctoring: {
           heading: "Anti-Cheating Quiz Proctoring",
           tierBadge: "premium",
-          intro:
-            "Proctoring prevents academic dishonesty when students take remote assessments.",
+          intro: "Proctoring prevents academic dishonesty when students take remote assessments.",
           step1Title: "Enable proctoring",
           step1Body:
             "Turn on Proctoring in course settings, set the away grace period (5–600 seconds), and enter the honesty pledge text.",
@@ -3860,7 +3865,8 @@ export const en: Messages = {
           step2Body:
             "Supports video (mp4, webm), audio (mp3, wav), images (jpg, png, webp), and PDF documents.",
           step3Title: "Insert media into a lesson",
-          step3Body: "Select a resource from the library and click Insert to add it to the lesson editor.",
+          step3Body:
+            "Select a resource from the library and click Insert to add it to the lesson editor.",
         },
         videoSource: {
           heading: "Link external video sources",
@@ -3882,8 +3888,7 @@ export const en: Messages = {
           step1Title: "Open the Announcements tab",
           step1Body: "In the course toolbar, switch to the Announcements tab.",
           step2Title: "Compose and send",
-          step2Body:
-            "Enter the announcement content and select which class to send it to.",
+          step2Body: "Enter the announcement content and select which class to send it to.",
         },
         coTeachers: {
           heading: "Add Co-Teachers",
@@ -3916,7 +3921,8 @@ export const en: Messages = {
           step2Body:
             "Turn on certificate issuance, enter the course name to display on the certificate, and choose a template.",
           step3Title: "View issued certificates",
-          step3Body: "Track which students have completed the course and received their certificate.",
+          step3Body:
+            "Track which students have completed the course and received their certificate.",
         },
         verify: {
           heading: "Certificate Verification Page",
@@ -3932,12 +3938,14 @@ export const en: Messages = {
           tierBadge: "premium",
           intro: "Customize the visual style and branding for your course.",
           step1Title: "Select accent color",
-          step1Body: "Pick a custom brand color for buttons, links, and highlights on the course interface.",
+          step1Body:
+            "Pick a custom brand color for buttons, links, and highlights on the course interface.",
           step2Title: "Choose a theme skin",
           step2Body:
             "Switch between visual theme skins (Bảng Xanh, Tia Sáng, etc.) to inspire a unique learning atmosphere.",
           step3Title: "Set the course player background",
-          step3Body: "Configure a background pattern or image for the student-facing lesson player.",
+          step3Body:
+            "Configure a background pattern or image for the student-facing lesson player.",
         },
       },
       billing: {
@@ -4007,8 +4015,7 @@ export const en: Messages = {
           step1Title: "Open the Notes panel",
           step1Body: "Click the pencil icon in the toolbar to open the notes panel on the right.",
           step2Title: "Create and manage notes",
-          step2Body:
-            "Notes are auto-saved and linked to the current lesson, easy to find later.",
+          step2Body: "Notes are auto-saved and linked to the current lesson, easy to find later.",
         },
       },
       studentQuizGrading: {
@@ -4031,8 +4038,7 @@ export const en: Messages = {
           step1Title: "Read the instructions",
           step1Body: "Review the assignment description, allowed file formats, and deadline.",
           step2Title: "Upload your work",
-          step2Body:
-            "Click Choose file to upload your submission. Multiple files may be allowed.",
+          step2Body: "Click Choose file to upload your submission. Multiple files may be allowed.",
           step3Title: "Confirm submission",
           step3Body:
             "After a successful submission, you receive a confirmation. Wait for your teacher to grade and provide feedback.",
@@ -4056,8 +4062,7 @@ export const en: Messages = {
         liveSessions: {
           heading: "Join a Live Session",
           step1Title: "View the session schedule",
-          step1Body:
-            "The Live Sessions tab shows upcoming sessions and their join links.",
+          step1Body: "The Live Sessions tab shows upcoming sessions and their join links.",
           step2Title: "Join the session",
           step2Body:
             "Click Join now to enter the virtual classroom via Zoom, Meet, or your teacher's platform.",
@@ -4080,8 +4085,7 @@ export const en: Messages = {
         profile: {
           heading: "Update Your Profile",
           step1Title: "Edit personal information",
-          step1Body:
-            "Go to Account → Profile to update your display name, avatar, and bio.",
+          step1Body: "Go to Account → Profile to update your display name, avatar, and bio.",
         },
       },
     },

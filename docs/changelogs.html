@@ -3828,6 +3828,15 @@
         "All unit test suites (27 tests across HeaderAuth and api/health) and typecheck pass 100%.",
       tags: ["Ops", "Infra", "Testing"],
     },
+    {
+      id: "D-372",
+      date: "2026-08-11",
+      decision:
+        "**7-Click Easter Egg in account menu (`HeaderAuth`) implemented with full i18n support.** Consecutive 7 clicks within a 2-second timeout window on the version text (`process.env.NEXT_PUBLIC_APP_VERSION || 'v1.0.0'`) opens an Easter Egg dialog (`ModernDialog`) showing the 100% discount promo code `HELLO_WORLD!` with a copy button (`ModernCopyButton`). Reused existing system components per `AGENTS.md` rules without inventing new standalone components.",
+      notes:
+        "Added i18n keys under `header.easterEggTitle`, `header.easterEggDesc`, and `header.easterEggCopied` in both `vi.ts` and `en.ts`. Unit test suite (25 tests) and TypeScript typecheck pass 100%.",
+      tags: ["Design", "Ops", "Testing"],
+    },
   ];
   // <</DECISIONS>>
 
