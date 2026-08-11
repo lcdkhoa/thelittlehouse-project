@@ -34,6 +34,8 @@ ENV DIRECT_URL=postgresql://build:build@127.0.0.1:5432/build
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_AUTH_GOOGLE=true
 ENV NEXT_PUBLIC_AUTH_GOOGLE=$NEXT_PUBLIC_AUTH_GOOGLE
+ARG NEXT_PUBLIC_APP_VERSION=v1.0.0
+ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN npm run build
 
 # ─── runner ───────────────────────────────────────────────────────────────────

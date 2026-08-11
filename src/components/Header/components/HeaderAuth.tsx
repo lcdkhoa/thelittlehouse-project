@@ -250,6 +250,20 @@ export default function HeaderAuth() {
           </Box>
         </MenuItem>
         <Divider />
+        <Box
+          sx={{
+            px: 2,
+            py: 0.5,
+            fontSize: "11px",
+            color: "text.secondary",
+            fontFamily: "var(--font-mono)",
+            textAlign: "center",
+            userSelect: "none",
+            opacity: 0.8,
+          }}
+        >
+          {process.env.NEXT_PUBLIC_APP_VERSION || "v1.0.0"}
+        </Box>
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <LogInIcon size={20} />

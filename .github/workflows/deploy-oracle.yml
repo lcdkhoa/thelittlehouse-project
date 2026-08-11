@@ -3,6 +3,7 @@ name: Deploy to Oracle
 on:
   push:
     branches: [deploy/oracle]
+    tags: ["v*"]
   workflow_dispatch:
 
 # Không cho hai lần deploy chồng lên nhau: lần sau chờ lần trước xong.
@@ -27,4 +28,4 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_ed25519 \
             "${{ secrets.ORACLE_USER }}@${{ secrets.ORACLE_HOST }}" \
-            "cd /home/ubuntu/littlehouse && git fetch --all --prune && git checkout ${{ github.ref_name }} && git reset --hard origin/${{ github.ref_name }} && bash deploy/deploy.sh ${{ github.ref_name }}"
+            "bash /home/ubuntu/littlehouse/deploy/deploy.sh ${{ github.ref_name }}"

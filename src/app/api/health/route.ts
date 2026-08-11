@@ -12,5 +12,9 @@ export const dynamic = "force-dynamic";
 // dựng lại container, biến sự cố 2 giây thành downtime hàng chục giây.
 // Không cần auth — không lộ gì ngoài uptime.
 export async function GET() {
-  return jsonOk({ status: "ok", uptime: Math.floor(process.uptime()) });
+  return jsonOk({
+    status: "ok",
+    version: process.env.NEXT_PUBLIC_APP_VERSION || "v1.0.0",
+    uptime: Math.floor(process.uptime()),
+  });
 }
