@@ -196,7 +196,10 @@ export async function getCoursePlayerData(
   if (!course) return null;
 
   const isOwnerOrAdmin =
-    !!user && (user.role === "admin" || user.id === course.ownerId || course.teachers.length > 0);
+    !!user &&
+    (user.role === "admin" ||
+      (user.role === "teacher" && (user.id === course.ownerId || course.teachers.length > 0)));
+
   // An anonymous guest is admitted iff their resolved share token belongs to
   // THIS course (D-233). The token stands in for a visibility grant — like an
   // invite — but the guest never has DB progress/enrollment.

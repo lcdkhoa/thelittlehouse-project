@@ -190,7 +190,10 @@ async function _getCourseOverviewData(
 
   // Privileged teacher = owner / admin / accepted co-teacher (Phase 13b).
   const isOwnerOrAdmin =
-    (!!user && (user.role === "admin" || user.id === course.ownerId)) || course.teachers.length > 0;
+    !!user &&
+    (user.role === "admin" ||
+      (user.role === "teacher" && (user.id === course.ownerId || course.teachers.length > 0)));
+
   const enrollment = course.enrollments[0] ?? null;
   const enrolled = enrollment != null;
   if (

@@ -3837,7 +3837,17 @@
         "Added i18n keys under `header.easterEggTitle`, `header.easterEggDesc`, and `header.easterEggCopied` in both `vi.ts` and `en.ts`. Unit test suite (25 tests) and TypeScript typecheck pass 100%.",
       tags: ["Design", "Ops", "Testing"],
     },
+    {
+      id: "D-373",
+      date: "2026-08-11",
+      decision:
+        "**Active role enforcement for course owner & co-teacher privilege gating implemented.** Updated `isOwnerOrAdmin` evaluation across `getCourseOverviewData`, `getCoursePlayerData`, `getCourseViewAccess`, `getLessonGate`, and `toSafeCourse` to strictly require an active teacher or admin session role (`user.role === 'admin' || user.role === 'teacher'`). When a user switches session role to `student` (D-326), `isOwnerOrAdmin` evaluates to `false`, rendering standard student CTAs and preventing unexpected preview mode or 403 redirects when navigating to authoring routes.",
+      notes:
+        "TDD unit test suites in `get-course-overview.test.ts`, `get-course-player.test.ts`, and `course-access.test.ts` updated and passing 100%.",
+      tags: ["Auth", "RBAC", "Player", "Testing"],
+    },
   ];
+
   // <</DECISIONS>>
 
   const TAG_ORDER = [

@@ -321,7 +321,7 @@ export const en: Messages = {
       descTeacher: "You will gain access to course creation, authoring, and class management.",
       descStudentNoData: "Are you sure you want to switch to Student mode?",
       warningHasData:
-        "Your account currently manages {courses} courses and {classes} classes with active enrolled students. Switching to Student mode will temporarily hide your teaching workspace and suspend class management capabilities. Ongoing instruction and student support will be paused.",
+        "Your account currently manages {courses} courses and {classes} classes with active enrolled students. Switching to Student mode will temporarily hide your teaching workspace and suspend class management capabilities, ongoing instruction and student support will be paused.",
       countdownDesc: "Carefully review the impacts above and confirm your intent to switch roles.",
       confirmTeacher: "Switch to Teacher",
       confirmStudent: "Switch to Student",
