@@ -31,7 +31,7 @@ const categories: HelpNavCategory[] = [
 describe("<HelpMobileNav />", () => {
   it("keeps the nav closed until the trigger is pressed", () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+    renderWithProviders(<HelpMobileNav teacherCategories={categories} searchIndex={[]} />, {
       locale: "en",
     });
 
@@ -40,7 +40,7 @@ describe("<HelpMobileNav />", () => {
 
   it("opens the drawer with the full nav list", async () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+    renderWithProviders(<HelpMobileNav teacherCategories={categories} searchIndex={[]} />, {
       locale: "en",
     });
 
@@ -55,7 +55,7 @@ describe("<HelpMobileNav />", () => {
 
   it("gives the drawer an accessible name", async () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+    renderWithProviders(<HelpMobileNav teacherCategories={categories} searchIndex={[]} />, {
       locale: "en",
     });
 

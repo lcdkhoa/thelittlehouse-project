@@ -400,6 +400,7 @@ describe("LessonPane — download certificate without a url", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
+        hasCertificate={true}
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}

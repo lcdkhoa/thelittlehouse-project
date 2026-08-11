@@ -32,7 +32,7 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
   return (
     <Stack
       direction={{ xs: "column", sm: "row" }}
-      sx={{ gap: 2, mt: 6, pt: 3, borderTop: "1px solid", borderColor: "divider" }}
+      sx={{ gap: 2, mt: 6, pt: 3, borderTop: "1px solid", borderColor: "divider", width: "100%" }}
     >
       {previous ? (
         <Paper component={Link} href={`/help/${previous.slug}`} variant="outlined" sx={card}>

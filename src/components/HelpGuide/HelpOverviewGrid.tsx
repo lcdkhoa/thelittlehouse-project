@@ -1,14 +1,23 @@
+"use client";
+
 import { Box } from "@mui/material";
 import HelpGroupCard from "./HelpGroupCard";
 import type { HelpGroupMeta } from "@/lib/help-content";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface HelpOverviewGridProps {
-  groups: HelpGroupMeta[];
+  teacherGroups: HelpGroupMeta[];
+  studentGroups: HelpGroupMeta[];
 }
 
-// Stays a Server Component: `groups` is plain data, and each `HelpGroupCard`
-// resolves its own `t`/`locale` client-side (see HelpGroupCard.tsx).
-export default function HelpOverviewGrid({ groups }: HelpOverviewGridProps) {
+export default function HelpOverviewGrid({
+  teacherGroups,
+  studentGroups,
+}: HelpOverviewGridProps) {
+  const { user } = useAuth();
+  const isStudent = user?.role === "student";
+  const groups = isStudent ? studentGroups : teacherGroups;
+
   return (
     <Box
       sx={{
@@ -17,7 +26,7 @@ export default function HelpOverviewGrid({ groups }: HelpOverviewGridProps) {
           xs: "1fr",
           sm: "repeat(2, 1fr)",
           md: "repeat(3, 1fr)",
-          xl: "repeat(4, 1fr)",
+          xl: "repeat(3, 1fr)",
         },
         gap: 2.5,
       }}

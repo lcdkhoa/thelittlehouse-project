@@ -3734,4 +3734,387 @@ export const vi = {
       preview: "Xem ảnh phóng to",
     },
   },
+  helpContent: {
+    teacher: {
+      getStarted: {
+        title: "Bắt đầu",
+        description: "Mở khóa học đầu tiên và mời học viên vào lớp.",
+        createCourse: {
+          heading: "Tạo khóa học đầu tiên",
+          intro: "Từ trang quản lý /teach, mọi khóa học đều bắt đầu bằng 4 bước cơ bản sau.",
+          step1Title: 'Bấm "Tạo khóa học mới"',
+          step1Body: "Nằm ở góc trên bên phải của bảng điều khiển /teach.",
+          step2Title: "Điền thông tin khóa học",
+          step2Body:
+            "Nhập Tên khóa học, mô tả ngắn, danh mục môn học và cấp độ (Cơ bản / Trung cấp / Nâng cao).",
+          step3Title: "Chọn chế độ hiển thị",
+          step3Body:
+            "Nháp (chỉ mình bạn thấy) · Công khai (mọi học sinh đều đăng ký được) · Riêng tư (chỉ người được mời).",
+          step4Title: "Lưu và bắt đầu soạn nội dung",
+          step4Body:
+            "Khóa học được tạo thành công — bạn có thể thêm các Module và Bài học ở bước tiếp theo.",
+        },
+        inviteStudents: {
+          heading: "Khóa học Riêng tư: Mời học viên vào lớp",
+          tierBadge: "premium",
+          step1Title: 'Mở tab "Mời học viên"',
+          step1Body: "Nằm trong thanh công cụ chỉnh sửa khóa học.",
+          step2Title: "Nhập email học sinh và gửi lời mời",
+          step2Body:
+            "Học sinh nhận được email mời và có thể truy cập bài học ngay lập tức sau khi đăng nhập.",
+        },
+      },
+      authoring: {
+        title: "Soạn nội dung khóa học",
+        description: "Cây Module, loại bài học và trình soạn thảo khối nội dung.",
+        structure: {
+          heading: "Cấu trúc nội dung khóa học",
+          intro:
+            "Khóa học được tổ chức theo chuẩn 3 cấp: Khóa học → Module (Chương/Mục) → Bài học (Lesson).",
+          step1Title: 'Bấm "Thêm Module"',
+          step1Body: "Tạo chương mới để gom nhóm các bài học có cùng chủ đề.",
+          step2Title: "Chọn loại bài học thích hợp",
+          step2Body:
+            "Hệ thống hỗ trợ 5 loại bài học: Bài đọc (Reading), Video, Bài kiểm tra (Quiz), Bài tập (Assignment) và Thảo luận (Discussion).",
+          step3Title: "Soạn thảo bằng Trình biên tập khối (Block Editor)",
+          step3Body:
+            "Sử dụng trình soạn thảo Tiptap WYSIWYG hiện đại để thêm văn bản, hình ảnh, bảng biểu, hộp ghi chú và mã nguồn.",
+          step4Title: "Quản lý cấu trúc khóa học trong bảng điều hướng",
+          step4Body:
+            "Kéo thả để sắp xếp lại thứ tự các Module và Bài học. Nhấn vào tên bài học để mở trình soạn thảo nội dung tương ứng.",
+        },
+        moduleLock: {
+          heading: "Khóa Module theo lịch hoặc mật khẩu",
+          intro:
+            "Giáo viên có thể kiểm soát thứ tự học tập bằng cách hẹn giờ mở khóa Module hoặc yêu cầu mật khẩu.",
+          step1Title: "Thiết lập ngày mở khóa Module",
+          step1Body:
+            "Trong cài đặt Module, chọn ngày và giờ mà học sinh mới được phép truy cập.",
+          step2Title: "Thiết lập mật khẩu bảo vệ Module",
+          step2Body:
+            "Học sinh cần nhập mật khẩu do giáo viên cung cấp để mở khóa chương học.",
+        },
+      },
+      quiz: {
+        title: "Quiz, Kiểm tra & Giám sát",
+        description: "Tạo đề thi, cấu hình 8 loại câu hỏi và thiết lập chống gian lận khi làm bài.",
+        examSettings: {
+          heading: "Cấu hình Đề thi & Bài học Quiz",
+          intro:
+            "Hệ thống cung cấp linh hoạt 2 hình thức kiểm tra: Bài kiểm tra đứng độc lập (Standalone Quiz) và Điểm kiểm tra trong Video (Mid-video Checkpoint).",
+          step1Title: "Thời gian làm bài và Điểm đạt",
+          step1Body:
+            "Đặt thời hạn phút làm bài (ví dụ: 15 phút, 45 phút, 60 phút) và điểm tối thiểu (%) để tính qua bài học (ví dụ: 70%).",
+          step2Title: "Trộn đề & Giới hạn số lần làm lại",
+          step2Body:
+            "Tự động chọn ngẫu nhiên N câu hỏi từ ngân hàng đề, đảo vị trí câu hỏi, đảo đáp án và cài đặt số lần cho phép học sinh làm lại.",
+        },
+        questionTypes: {
+          heading: "Cấu hình Chi tiết 8 Loại Câu hỏi Quiz",
+          type1:
+            "Trắc nghiệm (Choice): Tạo câu hỏi 1 đáp án đúng (Single Choice) hoặc Nhiều đáp án đúng (Multiple Choice), hỗ trợ đính kèm hình ảnh, tệp âm thanh và công thức toán.",
+          type2: "Đúng / Sai (True/False): Đưa ra các mệnh đề để học sinh đánh giá Đúng hoặc Sai.",
+          type3:
+            "Điền từ vào chỗ trống (Fill in the Blank): Đặt ký hiệu vị trí <1>, <2> trực tiếp trong câu đề bài. Hỗ trợ bổ sung từ đồng nghĩa chấp nhận và bàn phím toán học MathLive khi đáp án là công thức.",
+          type4:
+            "Nối câu (Matching): Tạo các cặp thẻ Vế trái và Vế phải. Giao diện tự động căn chỉnh chiều rộng thẻ đồng đều và đảo vị trí vế phải khi học sinh làm bài.",
+          type5:
+            "Phân loại (Classification): Tạo các Hộp/Nhóm phân loại và các Thẻ nội dung để học sinh kéo thả vào đúng nhóm tương ứng.",
+          type6:
+            "Sắp xếp thứ tự (Ordering): Tạo danh sách các bước theo thứ tự chuẩn để học sinh kéo thả xếp lại đúng trình tự logic/thời gian.",
+          type7:
+            "Công thức Toán LaTeX (Math): Soạn đề bài và đáp án toán học dạng inline hoặc display, hiển thị sinh động bằng KaTeX và tự động chấm điểm.",
+          type8:
+            "Nhóm câu hỏi (Group): Đặt ngữ cảnh chung (Bài đọc hiểu, Bài nghe Audio, Sơ đồ hình ảnh) chứa từ 1 đến nhiều câu hỏi con đa dạng bên trong.",
+        },
+        proctoring: {
+          heading: "Giám sát Bài kiểm tra (Anti-Cheating Quiz Proctoring)",
+          tierBadge: "premium",
+          intro:
+            "Tính năng Giám sát giúp ngăn chặn hành vi gian lận khi học sinh làm bài kiểm tra từ xa.",
+          step1Title: "Cấu hình chế độ Giám sát",
+          step1Body:
+            "Bật tính năng Giám sát trong Cài đặt khóa học, thiết lập thời gian ân hạn rời khỏi màn hình (từ 5 đến 600 giây) và nhập Lời cam kết trung thực.",
+          step2Title: "Xem Báo cáo Trung thực trong Sổ điểm",
+          step2Body:
+            "Hệ thống tự động theo dõi số lần học sinh chuyển tab và thời gian rời màn hình. Giáo viên có thể mở Nhật ký chi tiết trong Sổ điểm để đánh giá tính khách quan của bài làm.",
+        },
+      },
+      grading: {
+        title: "Bài tập & Sổ điểm",
+        description: "Bài tập tự luận, quản lý bài nộp và sổ điểm khóa học.",
+        assignments: {
+          heading: "Quản lý Bài tập tự luận",
+          intro: "Giao bài tập tự luận hoặc bài tập đính kèm file cho học sinh làm và nộp bài.",
+          step1Title: "Cấu hình yêu cầu bài tập",
+          step1Body:
+            "Đặt mô tả đề bài, số tệp tối đa được nộp, định dạng tệp cho phép và tiêu chí chấm điểm (Rubrics).",
+          step2Title: "Danh sách bài nộp của học sinh",
+          step2Body:
+            "Xem danh sách học sinh đã nộp bài, thời gian nộp và trạng thái chấm điểm.",
+          step3Title: "Chấm điểm và nhận xét",
+          step3Body:
+            "Mở bài nộp của từng học sinh, xem file đính kèm, nhập điểm số và phản hồi chi tiết.",
+        },
+        gradebook: {
+          heading: "Sổ điểm Tổng quan (Gradebook)",
+          step1Title: "Bảng tổng hợp điểm số khóa học",
+          step1Body:
+            "Theo dõi kết quả học tập của toàn bộ học sinh trong lớp trên một bảng duy nhất, bao gồm điểm bài kiểm tra Quiz, bài tập tự luận và điểm trung thực giám sát.",
+        },
+      },
+      multimedia: {
+        title: "Đa phương tiện",
+        description: "Upload video, âm thanh, hình ảnh và quản lý thư viện media.",
+        upload: {
+          heading: "Upload và quản lý Media",
+          intro:
+            "Thư viện Media tập trung giúp bạn quản lý tất cả tài nguyên đa phương tiện của khóa học.",
+          step1Title: "Mở Thư viện Media",
+          step1Body:
+            "Trong thanh công cụ khóa học, bấm vào biểu tượng Thư viện Media để xem và quản lý toàn bộ tài nguyên.",
+          step2Title: "Upload tệp mới",
+          step2Body:
+            "Hỗ trợ upload video (mp4, webm), âm thanh (mp3, wav), hình ảnh (jpg, png, webp) và tài liệu PDF.",
+          step3Title: "Chèn media vào bài học",
+          step3Body:
+            "Chọn tài nguyên từ thư viện và bấm Chèn để thêm vào bài học đang soạn thảo.",
+        },
+        videoSource: {
+          heading: "Liên kết Video từ nguồn ngoài",
+          step1Title: "Chọn nguồn video",
+          step1Body:
+            "Hỗ trợ liên kết từ YouTube, Vimeo hoặc URL video trực tiếp. Dán URL vào ô nhập liệu.",
+          step2Title: "Cấu hình Video Checkpoint",
+          step2Body:
+            "Thêm câu hỏi kiểm tra nhanh xuất hiện tại các mốc thời gian trong video để tăng tương tác học tập.",
+        },
+      },
+      classroom: {
+        title: "Quản lý Lớp học",
+        description: "Lớp học, thông báo, đồng giảng viên và phiên học trực tiếp.",
+        announcements: {
+          heading: "Thông báo Lớp học",
+          intro:
+            "Gửi thông báo tới học sinh trong một lớp cụ thể — học sinh nhận được ngay trên chuông thông báo.",
+          step1Title: "Mở tab Thông báo",
+          step1Body: "Trong thanh công cụ khóa học, chuyển sang tab Thông báo.",
+          step2Title: "Soạn và gửi thông báo",
+          step2Body:
+            "Nhập nội dung thông báo và chọn lớp nhận. Thông báo xuất hiện ngay trên giao diện học sinh.",
+        },
+        coTeachers: {
+          heading: "Thêm Đồng giảng viên",
+          tierBadge: "premium",
+          step1Title: "Mở tab Đồng giảng viên",
+          step1Body: "Trong thanh công cụ khóa học, chuyển sang tab Đồng giảng viên.",
+          step2Title: "Nhập email đồng giảng viên",
+          step2Body:
+            "Đồng giảng viên nhận email mời, sau khi chấp nhận sẽ có quyền chỉnh sửa nội dung và chấm điểm.",
+        },
+        liveSessions: {
+          heading: "Phiên học Trực tiếp",
+          tierBadge: "premium",
+          step1Title: "Tạo phiên học trực tiếp",
+          step1Body:
+            "Lên lịch buổi học qua Zoom, Google Meet hoặc đường link tùy chỉnh. Học sinh nhận nhắc trước 30 phút.",
+          step2Title: "Xem lịch sử phiên học",
+          step2Body: "Theo dõi các buổi học đã diễn ra và tỷ lệ tham gia của học sinh.",
+        },
+      },
+      certificates: {
+        title: "Chứng chỉ",
+        description: "Cấp chứng chỉ hoàn thành và cho phép học sinh xác minh.",
+        settings: {
+          heading: "Cấu hình Chứng chỉ Khóa học",
+          tierBadge: "premium",
+          step1Title: "Mở Cài đặt Chứng chỉ",
+          step1Body:
+            "Trong thanh công cụ khóa học, bấm vào Chứng chỉ để mở bảng cấu hình.",
+          step2Title: "Kích hoạt và tùy chỉnh",
+          step2Body:
+            "Bật tính năng cấp chứng chỉ, nhập tên khóa học hiển thị trên chứng chỉ và chọn mẫu thiết kế.",
+          step3Title: "Xem danh sách đã cấp",
+          step3Body:
+            "Theo dõi danh sách học sinh đã hoàn thành khóa học và nhận chứng chỉ.",
+        },
+        verify: {
+          heading: "Trang xác minh Chứng chỉ",
+          intro:
+            "Mỗi chứng chỉ có mã xác minh duy nhất. Bất kỳ ai cũng có thể kiểm tra tính xác thực tại trang /certificates/verify.",
+        },
+      },
+      appearance: {
+        title: "Giao diện & Thương hiệu",
+        description: "Màu nhấn, giao diện (theme skin) và nền khóa học.",
+        personalize: {
+          heading: "Cá nhân hóa Giao diện Khóa học",
+          tierBadge: "premium",
+          intro: "Tùy chỉnh thương hiệu và phong cách hiển thị hình ảnh cho khóa học của bạn.",
+          step1Title: "Chọn màu nhấn chủ đạo (Accent Color)",
+          step1Body:
+            "Chọn màu sắc nhận diện riêng cho nút bấm, liên kết và các điểm nhấn trên giao diện khóa học.",
+          step2Title: "Chọn Giao diện Theme Skin",
+          step2Body:
+            "Lựa chọn các mẫu giao diện thẩm mỹ cao (như Bảng Xanh, Tia Sáng) để mang lại cảm hứng học tập độc đáo.",
+          step3Title: "Cấu hình Hình nền Trình phát bài học",
+          step3Body:
+            "Tùy chỉnh chế độ hình nền hoặc ảnh nền họa tiết cho màn hình học bài của học sinh.",
+        },
+      },
+      billing: {
+        title: "Thanh toán & Gói dịch vụ",
+        description: "Nâng cấp gói, lịch sử thanh toán và quản lý đăng ký.",
+        plans: {
+          heading: "Xem Bảng giá & Nâng cấp Gói",
+          step1Title: "Mở trang Bảng giá",
+          step1Body:
+            "Truy cập trang /pricing để so sánh các tính năng giữa gói Free, Premium và Ultra.",
+          step2Title: "Chọn gói và thanh toán",
+          step2Body:
+            "Thanh toán qua VietQR (chuyển khoản ngân hàng) hoặc cổng thanh toán MoMo/VNPay.",
+          step3Title: "Kiểm tra trạng thái đăng ký",
+          step3Body:
+            "Vào Tài khoản → Thanh toán để xem gói hiện tại, ngày hết hạn và lịch sử giao dịch.",
+        },
+      },
+      backup: {
+        title: "Sao lưu & Khôi phục",
+        description: "Sao lưu toàn bộ khóa học và khôi phục từ bản sao lưu.",
+        steps: {
+          heading: "Sao lưu và Khôi phục Khóa học",
+          tierBadge: "premium",
+          step1Title: "Mở bảng Sao lưu & Khôi phục",
+          step1Body:
+            "Trong thanh công cụ khóa học, bấm vào biểu tượng Sao lưu để mở bảng quản lý.",
+          step2Title: "Tải xuống bản sao lưu",
+          step2Body:
+            "Bấm Tạo bản sao lưu — hệ thống nén toàn bộ nội dung khóa học (metadata + nội dung bài học) thành tệp .zip.",
+          step3Title: "Khôi phục từ bản sao lưu",
+          step3Body:
+            "Upload tệp .zip vào ô Khôi phục để tạo lại khóa học với toàn bộ nội dung ban đầu.",
+        },
+      },
+    },
+    student: {
+      studentGetStarted: {
+        title: "Bắt đầu dành cho Học sinh",
+        description: "Duyệt danh mục khóa học, đăng ký học hoặc tham gia lớp qua mã mời.",
+        join: {
+          heading: "Tìm kiếm & Tham gia Khóa học",
+          intro: "Bắt đầu hành trình học tập trên Nhà Nhỏ qua 3 bước đơn giản.",
+          step1Title: "Duyệt Danh mục Khóa học",
+          step1Body:
+            "Truy cập trang /courses để tìm kiếm khóa học theo danh mục, từ khóa hoặc cấp độ phù hợp.",
+          step2Title: "Đăng ký học hoặc Nhận Mã mời Lớp học",
+          step2Body:
+            "Bấm \"Đăng ký học\" đối với các khóa học công khai, hoặc chấp nhận lời mời tham gia lớp học qua email do giáo viên gửi.",
+          step3Title: "Vào không gian Góc học tập",
+          step3Body:
+            "Quản lý toàn bộ danh sách các khóa học bạn đang tham gia tại menu \"Góc học tập\" trên thanh điều hướng.",
+        },
+      },
+      studentLearning: {
+        title: "Học bài & Theo dõi tiến độ",
+        description: "Trình phát bài học, ghi chú và theo dõi tiến độ học tập.",
+        player: {
+          heading: "Sử dụng Trình phát Bài học",
+          intro:
+            "Giao diện học bài thiết kế tối giản giúp bạn tập trung hoàn toàn vào nội dung.",
+          step1Title: "Điều hướng qua thanh Module",
+          step1Body:
+            "Thanh rail bên trái hiển thị toàn bộ danh sách Module và Bài học. Bấm vào tên bài học để chuyển trang.",
+          step2Title: "Đánh dấu hoàn thành bài học",
+          step2Body:
+            "Cuối mỗi bài học, bấm nút Hoàn thành để cập nhật tiến độ và mở khóa bài học kế tiếp.",
+          step3Title: "Xem lại Video bài học",
+          step3Body:
+            "Video hỗ trợ tốc độ xem từ 0.5x đến 2x, phụ đề và chế độ toàn màn hình.",
+        },
+        notes: {
+          heading: "Ghi chú trong khi học",
+          step1Title: "Mở bảng Ghi chú",
+          step1Body:
+            "Bấm vào biểu tượng Bút chì trên thanh công cụ để mở bảng ghi chú bên phải màn hình.",
+          step2Title: "Tạo và quản lý ghi chú",
+          step2Body:
+            "Ghi chú được tự động lưu và gắn với bài học tương ứng, dễ dàng tìm lại sau này.",
+        },
+      },
+      studentQuizGrading: {
+        title: "Quiz & Chấm điểm",
+        description: "Làm bài kiểm tra, xem kết quả và nộp bài tập.",
+        quiz: {
+          heading: "Làm Bài kiểm tra Quiz",
+          step1Title: "Bắt đầu bài kiểm tra",
+          step1Body:
+            "Bấm Bắt đầu làm bài để vào chế độ kiểm tra. Nếu bài có giám sát, bạn cần đọc và xác nhận Lời cam kết trung thực trước.",
+          step2Title: "Trả lời câu hỏi",
+          step2Body:
+            "Hệ thống hỗ trợ 8 loại câu hỏi: Trắc nghiệm, Đúng/Sai, Điền từ, Nối câu, Phân loại, Sắp xếp, Toán và Nhóm câu hỏi.",
+          step3Title: "Nộp bài và Xem kết quả",
+          step3Body:
+            "Sau khi nộp, bạn nhận được điểm số ngay lập tức và có thể xem đáp án đúng cho từng câu.",
+        },
+        assignment: {
+          heading: "Nộp Bài tập",
+          step1Title: "Đọc đề bài và yêu cầu",
+          step1Body: "Xem kỹ mô tả đề bài, định dạng file cho phép và hạn nộp bài.",
+          step2Title: "Upload file bài làm",
+          step2Body:
+            "Bấm Chọn file để tải lên bài làm của bạn. Có thể nộp nhiều file nếu đề cho phép.",
+          step3Title: "Xác nhận nộp bài",
+          step3Body:
+            "Sau khi nộp thành công, bạn nhận được thông báo xác nhận. Chờ giáo viên chấm điểm và phản hồi.",
+        },
+      },
+      studentClassroom: {
+        title: "Lớp học của tôi",
+        description: "Thông báo lớp học, thảo luận bài học và phiên học trực tiếp.",
+        announcements: {
+          heading: "Thông báo từ Giáo viên",
+          step1Title: "Xem thông báo lớp học",
+          step1Body:
+            "Thông báo từ giáo viên xuất hiện trên chuông thông báo và trong tab Thông báo của khóa học.",
+        },
+        discussion: {
+          heading: "Thảo luận Bài học",
+          step1Title: "Tham gia thảo luận",
+          step1Body:
+            "Cuối mỗi bài học dạng Discussion, bạn có thể đặt câu hỏi, chia sẻ ý kiến và phản hồi bài đăng của bạn học.",
+        },
+        liveSessions: {
+          heading: "Tham gia Phiên học Trực tiếp",
+          step1Title: "Xem lịch buổi học",
+          step1Body:
+            "Tab Phiên học trực tiếp hiển thị lịch các buổi học sắp tới và đường dẫn tham gia.",
+          step2Title: "Tham gia buổi học",
+          step2Body:
+            "Bấm Tham gia ngay để vào phòng học qua Zoom, Meet hoặc nền tảng do giáo viên chọn.",
+        },
+      },
+      studentCertificatesProfile: {
+        title: "Chứng chỉ & Hồ sơ",
+        description: "Xem chứng chỉ đã nhận và cập nhật thông tin cá nhân.",
+        certificates: {
+          heading: "Chứng chỉ Hoàn thành của tôi",
+          step1Title: "Xem danh sách chứng chỉ",
+          step1Body:
+            "Vào Tài khoản → Chứng chỉ để xem tất cả chứng chỉ đã nhận từ các khóa học đã hoàn thành.",
+          step2Title: "Tải xuống chứng chỉ",
+          step2Body:
+            "Bấm vào chứng chỉ để xem chi tiết và tải xuống dạng PDF để lưu hoặc chia sẻ.",
+          step3Title: "Xác minh chứng chỉ",
+          step3Body:
+            "Chia sẻ mã xác minh duy nhất với nhà tuyển dụng — họ có thể kiểm tra tại trang /certificates/verify.",
+        },
+        profile: {
+          heading: "Cập nhật Hồ sơ Cá nhân",
+          step1Title: "Chỉnh sửa thông tin cá nhân",
+          step1Body:
+            "Vào Tài khoản → Hồ sơ để cập nhật tên hiển thị, ảnh đại diện và thông tin giới thiệu.",
+        },
+      },
+    },
+  },
 };

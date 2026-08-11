@@ -6,17 +6,27 @@ import { BookOpenIcon } from "@/components/icons";
 import HelpNavList from "./HelpNavList";
 import { HELP_RAIL_WIDTH } from "./constants";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useAuth } from "@/contexts/AuthContext";
 import type { HelpNavCategory, HelpSearchEntry } from "@/lib/help-content";
 
 interface HelpMobileNavProps {
-  categories: HelpNavCategory[];
+  teacherCategories: HelpNavCategory[];
+  studentCategories?: HelpNavCategory[];
   searchIndex: HelpSearchEntry[];
 }
 
 /** Below `md`, the rail collapses into this drawer — same `HelpNavList` inside. */
-export default function HelpMobileNav({ categories, searchIndex }: HelpMobileNavProps) {
+export default function HelpMobileNav({
+  teacherCategories,
+  studentCategories = [],
+  searchIndex,
+}: HelpMobileNavProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+
+  const isStudent = user?.role === "student" && studentCategories.length > 0;
+  const categories = isStudent ? studentCategories : teacherCategories;
 
   return (
     <Box sx={{ display: { xs: "block", md: "none" }, mb: 2.5 }}>
@@ -37,7 +47,7 @@ export default function HelpMobileNav({ categories, searchIndex }: HelpMobileNav
         slotProps={{
           paper: {
             "aria-label": t("help.nav.label"),
-            sx: { width: HELP_RAIL_WIDTH, px: 1.5, py: 2.5 },
+            sx: { width: HELP_RAIL_WIDTH, px: 1.5, py: 2.5, bgcolor: "#ffffff" },
           },
         }}
       >

@@ -3810,6 +3810,15 @@
         "Tất cả 670 test files (7.556 tests) và `npm run typecheck` vượt qua 100%. Đã chạy `npx prettier --write` trên các file chỉnh sửa.",
       tags: ["Infra", "Media", "Testing", "Ops"],
     },
+    {
+      id: "D-370",
+      date: "2026-08-11",
+      decision:
+        "**`/help` content fully migrated from MDX to pre-compiled HTML — `HelpMDXContent`/`next-mdx-remote`/`gray-matter` no longer used at runtime.** All 15 help files (10 teacher + 5 student) in `src/app/help/content/{teacher,student}/` are now `.html`; the MDX compat shim (`parseMdxFileLegacy`, inline `require('gray-matter')`, `extractSections` MDX branch) remains in `src/lib/help-content.ts` only as a dead-code reference path while the test file `HelpMDXContent.test.tsx` and component `HelpMDXContent.tsx` still exist but are no longer invoked by any page. The new canonical renderer is `HelpHTMLContent` (`dangerouslySetInnerHTML` — safe because files are repo-committed and read at build time). Each `.html` file must carry a `<!-- meta ... -->` comment block (title-vi/en, description-vi/en, status) and wrap locale content in `<section data-locale=\"vi|en\">` elements. `extractSections` and `getHelpSearchIndex` detect HTML vs legacy MDX by testing for `data-locale=` in the content string. `AGENTS.md`/`CLAUDE.md` updated to reflect this.",
+      notes:
+        "The `HelpMDXContent` component, its test, `mdx-components.tsx`, `LocaleContent.tsx`, and the legacy MDX branches in `help-content.ts` are retained as dead code — they can be deleted in a future cleanup pass once the codebase is confirmed stable.",
+      tags: ["Design", "Ops"],
+    },
   ];
   // <</DECISIONS>>
 

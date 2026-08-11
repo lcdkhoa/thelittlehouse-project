@@ -1,0 +1,274 @@
+<!-- meta
+title-vi: Quiz, Kiểm tra & Giám sát
+title-en: Quizzes & Proctoring
+description-vi: Tạo đề thi, cấu hình 8 loại câu hỏi và thiết lập chống gian lận khi làm bài.
+description-en: Build quizzes, configure 8 question types, and enable anti-cheating proctoring.
+-->
+
+<section data-locale="vi">
+
+<h2 id="cau-hinh-de-thi-bai-hoc-quiz">Cấu hình Đề thi &amp; Bài học Quiz</h2>
+
+<p>Hệ thống cung cấp linh hoạt 2 hình thức kiểm tra: <strong>Bài kiểm tra đứng độc lập (Standalone Quiz)</strong> và <strong>Điểm kiểm tra trong Video (Mid-video Checkpoint)</strong>.</p>
+
+<ol class="help-steps">
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">1</span>
+      <strong class="help-step-title">Thời gian làm bài và Điểm đạt</strong>
+    </div>
+    <p class="help-step-body">Đặt thời hạn phút làm bài (ví dụ: 15 phút, 45 phút, 60 phút) và điểm tối thiểu (%) để tính qua bài học (ví dụ: 70%).</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-time-limit.png" alt="Cài đặt thời gian và điểm tối thiểu cho bài kiểm tra" loading="lazy" />
+    </figure>
+  </li>
+
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">2</span>
+      <strong class="help-step-title">Trộn đề &amp; Giới hạn số lần làm lại</strong>
+    </div>
+    <p class="help-step-body">Tự động chọn ngẫu nhiên N câu hỏi từ ngân hàng đề, đảo vị trí câu hỏi, đảo đáp án và cài đặt số lần cho phép học sinh làm lại.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-shuffle-settings.png" alt="Cài đặt trộn đề và giới hạn làm lại" loading="lazy" />
+    </figure>
+  </li>
+</ol>
+
+<h2 id="cau-hinh-chi-tiet-8-loai-cau-hoi">Cấu hình Chi tiết 8 Loại Câu hỏi Quiz</h2>
+
+<div class="help-question-type-list">
+  <div class="help-question-type">
+    <div class="help-question-type-badge">1</div>
+    <div class="help-question-type-body">
+      <strong>Trắc nghiệm (Choice)</strong>
+      <p>Tạo câu hỏi 1 đáp án đúng (Single Choice) hoặc Nhiều đáp án đúng (Multiple Choice), hỗ trợ đính kèm hình ảnh, tệp âm thanh và công thức toán.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">2</div>
+    <div class="help-question-type-body">
+      <strong>Đúng / Sai (True/False)</strong>
+      <p>Đưa ra các mệnh đề để học sinh đánh giá Đúng hoặc Sai.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">3</div>
+    <div class="help-question-type-body">
+      <strong>Điền từ vào chỗ trống (Fill in the Blank)</strong>
+      <p>Đặt ký hiệu vị trí <code>&lt;1&gt;</code>, <code>&lt;2&gt;</code> trực tiếp trong câu đề bài. Hỗ trợ bổ sung từ đồng nghĩa chấp nhận và bàn phím toán học MathLive khi đáp án là công thức.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">4</div>
+    <div class="help-question-type-body">
+      <strong>Nối câu (Matching)</strong>
+      <p>Tạo các cặp thẻ Vế trái và Vế phải. Giao diện tự động căn chỉnh chiều rộng thẻ đồng đều và đảo vị trí vế phải khi học sinh làm bài.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">5</div>
+    <div class="help-question-type-body">
+      <strong>Phân loại (Classification)</strong>
+      <p>Tạo các Hộp/Nhóm phân loại và các Thẻ nội dung để học sinh kéo thả vào đúng nhóm tương ứng.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">6</div>
+    <div class="help-question-type-body">
+      <strong>Sắp xếp thứ tự (Ordering)</strong>
+      <p>Tạo danh sách các bước theo thứ tự chuẩn để học sinh kéo thả xếp lại đúng trình tự logic/thời gian.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">7</div>
+    <div class="help-question-type-body">
+      <strong>Công thức Toán LaTeX (Math)</strong>
+      <p>Soạn đề bài và đáp án toán học dạng inline hoặc display, hiển thị sinh động bằng KaTeX và tự động chấm điểm.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">8</div>
+    <div class="help-question-type-body">
+      <strong>Nhóm câu hỏi (Group)</strong>
+      <p>Đặt ngữ cảnh chung (Bài đọc hiểu, Bài nghe Audio, Sơ đồ hình ảnh) chứa từ 1 đến nhiều câu hỏi con đa dạng bên trong.</p>
+    </div>
+  </div>
+</div>
+
+<figure class="help-figure">
+  <img src="/images/help/vi/teacher/quiz/quiz-editor-question-types.png" alt="Trình soạn thảo đề thi với 8 loại câu hỏi" loading="lazy" />
+</figure>
+
+<h2 id="giam-sat-bai-kiem-tra">Giám sát Bài kiểm tra (Anti-Cheating Quiz Proctoring)</h2>
+
+<div class="help-tier-badge help-tier-badge--premium">Premium</div>
+
+<p>Tính năng Giám sát giúp ngăn chặn hành vi gian lận khi học sinh làm bài kiểm tra từ xa.</p>
+
+<ol class="help-steps">
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">1</span>
+      <strong class="help-step-title">Cấu hình chế độ Giám sát</strong>
+    </div>
+    <p class="help-step-body">Bật tính năng Giám sát trong Cài đặt khóa học, thiết lập thời gian ân hạn rời khỏi màn hình (từ 5 đến 600 giây) và nhập Lời cam kết trung thực.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-proctoring-settings.png" alt="Cài đặt chế độ Giám sát cho bài kiểm tra" loading="lazy" />
+    </figure>
+  </li>
+
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">2</span>
+      <strong class="help-step-title">Xem Báo cáo Trung thực trong Sổ điểm</strong>
+    </div>
+    <p class="help-step-body">Hệ thống tự động theo dõi số lần học sinh chuyển tab và thời gian rời màn hình. Giáo viên có thể mở Nhật ký chi tiết trong Sổ điểm để đánh giá tính khách quan của bài làm.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-integrity-report.png" alt="Báo cáo trung thực trong Sổ điểm" loading="lazy" />
+    </figure>
+  </li>
+</ol>
+
+</section>
+
+<section data-locale="en">
+
+<h2 id="exam-quiz-settings">Exam &amp; Quiz Settings</h2>
+
+<p>The system supports two assessment formats: <strong>Standalone Quiz</strong> and <strong>Mid-video Checkpoint</strong>.</p>
+
+<ol class="help-steps">
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">1</span>
+      <strong class="help-step-title">Time limit and passing score</strong>
+    </div>
+    <p class="help-step-body">Set duration in minutes (e.g. 15, 45, 60 min) and minimum passing percentage (e.g. 70%).</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-time-limit.png" alt="Time limit and minimum score settings" loading="lazy" />
+    </figure>
+  </li>
+
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">2</span>
+      <strong class="help-step-title">Question shuffle and pool picking</strong>
+    </div>
+    <p class="help-step-body">Randomly select N questions from the question pool, shuffle question order, shuffle options, and set retake limits.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-shuffle-settings.png" alt="Shuffle and retake limit settings" loading="lazy" />
+    </figure>
+  </li>
+</ol>
+
+<h2 id="8-question-types-supported">8 Question Types Supported</h2>
+
+<div class="help-question-type-list">
+  <div class="help-question-type">
+    <div class="help-question-type-badge">1</div>
+    <div class="help-question-type-body">
+      <strong>Choice</strong>
+      <p>Single or multiple correct answers. Supports images, audio attachments, and math formulas.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">2</div>
+    <div class="help-question-type-body">
+      <strong>True / False</strong>
+      <p>Evaluate statements as True or False.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">3</div>
+    <div class="help-question-type-body">
+      <strong>Fill in the Blank</strong>
+      <p>Place <code>&lt;1&gt;</code>, <code>&lt;2&gt;</code> placeholders directly in the question text. Supports synonym variants and MathLive formula input.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">4</div>
+    <div class="help-question-type-body">
+      <strong>Matching</strong>
+      <p>Pair left and right items. Cards are uniform-width and the right side is shuffled for students.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">5</div>
+    <div class="help-question-type-body">
+      <strong>Classification</strong>
+      <p>Create category boxes and content cards for students to drag into the correct group.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">6</div>
+    <div class="help-question-type-body">
+      <strong>Ordering</strong>
+      <p>Sequence steps or items in the correct chronological or logical order by drag-and-drop.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">7</div>
+    <div class="help-question-type-body">
+      <strong>Math</strong>
+      <p>Write questions and answers with KaTeX inline or display math, automatically graded.</p>
+    </div>
+  </div>
+
+  <div class="help-question-type">
+    <div class="help-question-type-badge">8</div>
+    <div class="help-question-type-body">
+      <strong>Group</strong>
+      <p>A shared reading/audio/image context containing one or more nested sub-questions.</p>
+    </div>
+  </div>
+</div>
+
+<figure class="help-figure">
+  <img src="/images/help/vi/teacher/quiz/quiz-editor-question-types.png" alt="Quiz editor showing 8 question types" loading="lazy" />
+</figure>
+
+<h2 id="anti-cheating-quiz-proctoring">Anti-Cheating Quiz Proctoring</h2>
+
+<div class="help-tier-badge help-tier-badge--premium">Premium</div>
+
+<p>Proctoring prevents academic dishonesty when students take remote assessments.</p>
+
+<ol class="help-steps">
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">1</span>
+      <strong class="help-step-title">Enable proctoring</strong>
+    </div>
+    <p class="help-step-body">Turn on Proctoring in course settings, set the away grace period (5–600 seconds), and enter the honesty pledge text.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-proctoring-settings.png" alt="Proctoring settings panel" loading="lazy" />
+    </figure>
+  </li>
+
+  <li class="help-step">
+    <div class="help-step-header">
+      <span class="help-step-number">2</span>
+      <strong class="help-step-title">Monitor student integrity in Gradebook</strong>
+    </div>
+    <p class="help-step-body">The system tracks tab switches and away time automatically. Teachers can open the integrity log in Gradebook to review each attempt.</p>
+    <figure class="help-figure">
+      <img src="/images/help/vi/teacher/quiz/quiz-integrity-report.png" alt="Integrity report in Gradebook" loading="lazy" />
+    </figure>
+  </li>
+</ol>
+
+</section>

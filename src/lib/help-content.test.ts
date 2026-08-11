@@ -2,14 +2,47 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getAllGroups, getGroupBySlug, HELP_GROUP_ORDER } from "./help-content";
-import { extractSections, getHelpNav, HELP_NAV_CATEGORIES } from "./help-content";
+import {
+  getAllGroups,
+  getGroupBySlug,
+  HELP_GROUP_ORDER,
+  TEACHER_HELP_GROUP_ORDER,
+} from "./help-content";
+import {
+  extractSections,
+  getHelpNav,
+  HELP_NAV_CATEGORIES,
+} from "./help-content";
 import { getHelpSearchIndex } from "./help-content";
 
 let dir: string;
 
-function writeFixture(slug: string, frontmatter: string, body = "hello") {
-  fs.writeFileSync(path.join(dir, `${slug}.mdx`), `---\n${frontmatter}\n---\n\n${body}\n`);
+/**
+ * Creates a `.html` help file with the required <!-- meta ... --> block.
+ *
+ * `meta` keys accepted: title-vi, title-en, description-vi, description-en, status.
+ * `body` is the raw HTML after the comment block.
+ */
+function writeFixture(
+  slug: string,
+  meta: Record<string, string>,
+  body = "<p>hello</p>",
+) {
+  const metaLines = Object.entries(meta)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n");
+  const content = `<!-- meta\n${metaLines}\n-->\n${body}\n`;
+  fs.writeFileSync(path.join(dir, `${slug}.html`), content, "utf8");
+}
+
+function defaultMeta(overrides: Record<string, string> = {}): Record<string, string> {
+  return {
+    "title-vi": "Quiz VI",
+    "title-en": "Quiz",
+    "description-vi": "Mô tả",
+    "description-en": "Description",
+    ...overrides,
+  };
 }
 
 beforeEach(() => {
@@ -20,32 +53,39 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// ─── getAllGroups ─────────────────────────────────────────────────────────────
+
 describe("getAllGroups", () => {
-  it("parses frontmatter and sorts by HELP_GROUP_ORDER, not filename", () => {
-    writeFixture(
-      "quiz",
-      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
-    writeFixture(
-      "getStarted",
-      'title:\n  en: "Getting started"\n  vi: "Bat dau"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
+  it("parses meta comment and sorts by HELP_GROUP_ORDER, not filename", () => {
+    writeFixture("quiz", {
+      "title-vi": "Quiz VI",
+      "title-en": "Quiz",
+      "description-vi": "d",
+      "description-en": "d",
+    });
+    writeFixture("getStarted", {
+      "title-vi": "Bắt đầu",
+      "title-en": "Getting started",
+      "description-vi": "d",
+      "description-en": "d",
+    });
 
     const groups = getAllGroups(dir);
 
     expect(groups.map((g) => g.slug)).toEqual(["getStarted", "quiz"]);
-    expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(HELP_GROUP_ORDER.indexOf("quiz"));
+    expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(
+      HELP_GROUP_ORDER.indexOf("quiz"),
+    );
   });
 
   it("sorts a slug outside HELP_GROUP_ORDER to the end", () => {
-    writeFixture(
-      "quiz",
-      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
-    writeFixture(
-      "unknownTopic",
-      'title:\n  en: "Unknown"\n  vi: "Unknown VI"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
+    writeFixture("quiz", defaultMeta());
+    writeFixture("unknownTopic", {
+      "title-vi": "Unknown VI",
+      "title-en": "Unknown",
+      "description-vi": "d",
+      "description-en": "d",
+    });
 
     const groups = getAllGroups(dir);
 
@@ -53,10 +93,7 @@ describe("getAllGroups", () => {
   });
 
   it('defaults status to "ready" and does not leak the raw content field', () => {
-    writeFixture(
-      "quiz",
-      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
+    writeFixture("quiz", defaultMeta());
 
     const [group] = getAllGroups(dir);
 
@@ -67,126 +104,153 @@ describe("getAllGroups", () => {
   it("reads an explicit comingSoon status", () => {
     writeFixture(
       "backup",
-      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"\nstatus: comingSoon',
+      {
+        "title-vi": "Sao lưu",
+        "title-en": "Backup",
+        "description-vi": "d",
+        "description-en": "d",
+        status: "comingSoon",
+      },
     );
 
     expect(getAllGroups(dir)[0].status).toBe("comingSoon");
   });
 
-  it("throws when required bilingual frontmatter is missing", () => {
-    writeFixture("broken", 'title:\n  en: "Only English"');
+  it("throws when required meta keys are missing", () => {
+    // Missing description-vi
+    fs.writeFileSync(
+      path.join(dir, "broken.html"),
+      "<!-- meta\ntitle-vi: X\ntitle-en: X\ndescription-en: d\n-->\n<p>body</p>",
+      "utf8",
+    );
 
     expect(() => getAllGroups(dir)).toThrow(/missing required frontmatter/);
   });
+
+  it("throws when the meta comment block is absent", () => {
+    fs.writeFileSync(
+      path.join(dir, "broken.html"),
+      "<p>No meta comment at all</p>",
+      "utf8",
+    );
+
+    expect(() => getAllGroups(dir)).toThrow(/missing required.*meta/);
+  });
 });
 
+// ─── getGroupBySlug ──────────────────────────────────────────────────────────
+
 describe("getGroupBySlug", () => {
-  it("returns the parsed group including its raw MDX body", () => {
-    writeFixture(
-      "quiz",
-      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
-      "## Heading\n\nBody text.",
-    );
+  it("returns the parsed group including its HTML body", () => {
+    writeFixture("quiz", defaultMeta(), "<h2 id='heading'>Heading</h2><p>Body text.</p>");
 
     const group = getGroupBySlug("quiz", dir);
 
-    expect(group?.content.trim()).toBe("## Heading\n\nBody text.");
+    expect(group?.content).toContain("Body text.");
+    expect(group?.content).toContain("<h2");
   });
 
   it("returns null for an unknown slug", () => {
     expect(getGroupBySlug("does-not-exist", dir)).toBeNull();
   });
+
+  it("reads title and description from HTML meta comment", () => {
+    writeFixture("quiz", {
+      "title-vi": "Bài kiểm tra",
+      "title-en": "Quiz",
+      "description-vi": "Mô tả VI",
+      "description-en": "Description EN",
+    });
+
+    const group = getGroupBySlug("quiz", dir);
+
+    expect(group?.title).toEqual({ vi: "Bài kiểm tra", en: "Quiz" });
+    expect(group?.description).toEqual({ vi: "Mô tả VI", en: "Description EN" });
+  });
 });
 
-describe("extractSections", () => {
-  it("collects h2 headings per locale block, with github-slugger anchors", () => {
+// ─── extractSections (HTML path) ─────────────────────────────────────────────
+
+describe("extractSections — HTML path", () => {
+  it("collects h2 headings per locale section", () => {
     const content = [
-      '<LocaleContent locale="en">',
-      "",
-      "## Add questions to a quiz",
-      "",
-      "### A sub heading",
-      "",
-      "## Shared question bank",
-      "",
-      "</LocaleContent>",
-      "",
-      '<LocaleContent locale="vi">',
-      "",
-      "## Thêm câu hỏi",
-      "",
-      "</LocaleContent>",
+      '<section data-locale="en">',
+      '  <h2 id="add-questions">Add questions to a quiz</h2>',
+      "  <p>Some text</p>",
+      '  <h2 id="shared-bank">Shared question bank</h2>',
+      "</section>",
+      '<section data-locale="vi">',
+      '  <h2 id="them-cau-hoi">Thêm câu hỏi</h2>',
+      "</section>",
     ].join("\n");
 
     expect(extractSections(content)).toEqual({
       en: [
-        { id: "add-questions-to-a-quiz", text: "Add questions to a quiz" },
-        { id: "shared-question-bank", text: "Shared question bank" },
+        { id: "add-questions", text: "Add questions to a quiz" },
+        { id: "shared-bank", text: "Shared question bank" },
       ],
-      vi: [{ id: "thêm-câu-hỏi", text: "Thêm câu hỏi" }],
+      vi: [{ id: "them-cau-hoi", text: "Thêm câu hỏi" }],
     });
   });
 
-  it("suffixes duplicate anchors the way rehype-slug does, counting h3s too", () => {
+  it("strips inner HTML tags from heading text", () => {
     const content = [
-      '<LocaleContent locale="en">',
-      "## Overview",
-      "### Overview",
-      "## Overview",
-      "</LocaleContent>",
+      '<section data-locale="en">',
+      '  <h2 id="quiz-proctoring">Quiz &amp; <strong>Proctoring</strong></h2>',
+      "</section>",
     ].join("\n");
 
-    // The h3 consumes "overview-1", so the second h2 must be "overview-2".
-    expect(extractSections(content).en).toEqual([
-      { id: "overview", text: "Overview" },
-      { id: "overview-2", text: "Overview" },
-    ]);
+    const sections = extractSections(content);
+    expect(sections.en[0].text).toBe("Quiz & Proctoring");
   });
 
-  it("ignores headings inside fenced code blocks", () => {
-    const content = [
-      '<LocaleContent locale="en">',
-      "## Real heading",
-      "```md",
-      "## Not a heading",
-      "```",
-      "</LocaleContent>",
-    ].join("\n");
+  it("returns empty arrays when no locale sections present", () => {
+    const content = "<h2 id='orphan'>Orphan</h2><p>No locale wrapper</p>";
 
-    expect(extractSections(content).en).toEqual([{ id: "real-heading", text: "Real heading" }]);
-  });
-
-  it("strips inline markdown from the heading text before slugging", () => {
-    const content = [
-      '<LocaleContent locale="en">',
-      "## Use the `Steps` **block**",
-      "</LocaleContent>",
-    ].join("\n");
-
-    expect(extractSections(content).en).toEqual([
-      { id: "use-the-steps-block", text: "Use the Steps block" },
-    ]);
+    expect(extractSections(content)).toEqual({ en: [], vi: [] });
   });
 });
+
+// ─── HELP_NAV_CATEGORIES ─────────────────────────────────────────────────────
 
 describe("HELP_NAV_CATEGORIES", () => {
-  it("covers every group in HELP_GROUP_ORDER exactly once", () => {
+  it("covers every group in TEACHER_HELP_GROUP_ORDER exactly once", () => {
     const inCategories = HELP_NAV_CATEGORIES.flatMap((category) => category.groups);
-    expect([...inCategories].sort()).toEqual([...HELP_GROUP_ORDER].sort());
+    expect([...inCategories].sort()).toEqual([...TEACHER_HELP_GROUP_ORDER].sort());
   });
 });
 
+// ─── getHelpNav ───────────────────────────────────────────────────────────────
+
 describe("getHelpNav", () => {
-  it("groups parsed topics into categories, each carrying its per-locale sections", () => {
+  it("groups HTML topics into categories with per-locale sections", () => {
     writeFixture(
       "getStarted",
-      'title:\n  en: "Getting started"\n  vi: "Bat dau"\ndescription:\n  en: "d"\n  vi: "d"',
-      '<LocaleContent locale="en">\n\n## First steps\n\n</LocaleContent>',
+      {
+        "title-vi": "Bắt đầu",
+        "title-en": "Getting started",
+        "description-vi": "d",
+        "description-en": "d",
+      },
+      [
+        '<section data-locale="en">',
+        '  <h2 id="first-steps">First steps</h2>',
+        "</section>",
+      ].join("\n"),
     );
     writeFixture(
       "quiz",
-      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
-      '<LocaleContent locale="vi">\n\n## Ra de\n\n</LocaleContent>',
+      {
+        "title-vi": "Quiz VI",
+        "title-en": "Quiz",
+        "description-vi": "d",
+        "description-en": "d",
+      },
+      [
+        '<section data-locale="vi">',
+        '  <h2 id="ra-de">Ra de</h2>',
+        "</section>",
+      ].join("\n"),
     );
 
     const nav = getHelpNav(dir);
@@ -198,29 +262,38 @@ describe("getHelpNav", () => {
   });
 
   it("drops categories whose groups have no content file", () => {
-    writeFixture(
-      "billing",
-      'title:\n  en: "Billing"\n  vi: "Thanh toan"\ndescription:\n  en: "d"\n  vi: "d"',
-    );
+    writeFixture("billing", {
+      "title-vi": "Thanh toán",
+      "title-en": "Billing",
+      "description-vi": "d",
+      "description-en": "d",
+    });
 
     expect(getHelpNav(dir).map((category) => category.id)).toEqual(["account"]);
   });
 });
 
-describe("getHelpSearchIndex", () => {
+// ─── getHelpSearchIndex (HTML path) ──────────────────────────────────────────
+
+describe("getHelpSearchIndex — HTML path", () => {
   it("emits one entry per locale + section, with the group title resolved", () => {
     writeFixture(
       "quiz",
-      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
+      {
+        "title-vi": "Quiz",
+        "title-en": "Quizzes",
+        "description-vi": "d",
+        "description-en": "d",
+      },
       [
-        '<LocaleContent locale="en">',
-        "## Add questions",
-        "Eight question types are supported.",
-        "</LocaleContent>",
-        '<LocaleContent locale="vi">',
-        "## Them cau hoi",
-        "Ho tro tam loai cau hoi.",
-        "</LocaleContent>",
+        '<section data-locale="en">',
+        '  <h2 id="add-questions">Add questions</h2>',
+        "  <p>Eight question types are supported.</p>",
+        "</section>",
+        '<section data-locale="vi">',
+        '  <h2 id="them-cau-hoi">Them cau hoi</h2>',
+        "  <p>Ho tro tam loai cau hoi.</p>",
+        "</section>",
       ].join("\n"),
     );
 
@@ -246,148 +319,58 @@ describe("getHelpSearchIndex", () => {
     ]);
   });
 
-  it("keeps <Step> titles and drops the surrounding JSX", () => {
+  it("strips HTML tags from body text", () => {
     writeFixture(
       "quiz",
-      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
+      defaultMeta({
+        "title-vi": "Quiz",
+        "title-en": "Quizzes",
+      }),
       [
-        '<LocaleContent locale="en">',
-        "## Question bank",
-        "<Steps>",
-        '  <Step title="Import from a Word file" image="quiz/import">',
-        "    Upload a .docx to add many questions at once.",
-        "  </Step>",
-        "</Steps>",
-        "</LocaleContent>",
+        '<section data-locale="en">',
+        '  <h2 id="section-1">Section</h2>',
+        "  <p>Text with <strong>bold</strong> and <a href='/'>link</a>.</p>",
+        "</section>",
       ].join("\n"),
     );
 
     const [entry] = getHelpSearchIndex(dir);
-
-    expect(entry.text).toBe(
-      "Import from a Word file Upload a .docx to add many questions at once.",
-    );
+    expect(entry.text).toBe("Text with bold and link.");
     expect(entry.text).not.toContain("<");
   });
 
-  it("ignores content before the first heading in a locale block", () => {
-    writeFixture(
-      "quiz",
-      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
-      ['<LocaleContent locale="en">', "Intro line with no heading.", "</LocaleContent>"].join("\n"),
-    );
-
-    expect(getHelpSearchIndex(dir)).toEqual([]);
-  });
-
-  it("decodes HTML entities in the section body", () => {
+  it("decodes HTML entities in the body text", () => {
     writeFixture(
       "classroom",
-      'title:\n  en: "Classroom"\n  vi: "Lop hoc"\ndescription:\n  en: "d"\n  vi: "d"',
+      defaultMeta({
+        "title-vi": "Lớp học",
+        "title-en": "Classroom",
+      }),
       [
-        '<LocaleContent locale="en">',
-        "## Send classroom announcements",
-        "In the course editor toolbar, next to Backup &amp; Restore.",
-        "</LocaleContent>",
+        '<section data-locale="en">',
+        '  <h2 id="announcements">Announcements</h2>',
+        "  <p>In the course editor toolbar, next to Backup &amp; Restore.</p>",
+        "</section>",
       ].join("\n"),
     );
 
     const [entry] = getHelpSearchIndex(dir);
-
     expect(entry.text).toBe("In the course editor toolbar, next to Backup & Restore.");
     expect(entry.text).not.toContain("&amp;");
   });
 
-  it("collapses JSX string-literal brace escapes in the section body", () => {
+  it("ignores content in sections with no h2 heading", () => {
     writeFixture(
-      "classroom",
-      'title:\n  en: "Classroom"\n  vi: "Lop hoc"\ndescription:\n  en: "d"\n  vi: "d"',
+      "quiz",
+      defaultMeta(),
       [
-        '<LocaleContent locale="en">',
-        "## Per-lesson discussion",
-        "Same view your students use, at /courses/{'{'}slug{'}'}/learn.",
-        "</LocaleContent>",
+        '<section data-locale="en">',
+        "  <p>Intro text with no heading.</p>",
+        "</section>",
       ].join("\n"),
     );
 
-    const [entry] = getHelpSearchIndex(dir);
-
-    expect(entry.text).toBe("Same view your students use, at /courses/{slug}/learn.");
-    expect(entry.text).not.toContain("{'");
-    expect(entry.text).not.toContain("'}");
-  });
-
-  it("skips content inside a fenced code block, including a fake heading", () => {
-    writeFixture(
-      "backup",
-      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
-      [
-        '<LocaleContent locale="en">',
-        "## Real section",
-        "Body before the fence.",
-        "```md",
-        "## Not a real heading",
-        "fenced text should not appear",
-        "```",
-        "Body after the fence.",
-        "</LocaleContent>",
-      ].join("\n"),
-    );
-
-    const [entry] = getHelpSearchIndex(dir);
-
-    expect(entry.sectionTitle).toBe("Real section");
-    expect(entry.text).toBe("Body before the fence. Body after the fence.");
-    expect(entry.text).not.toContain("fenced text");
-    expect(entry.text).not.toContain("Not a real heading");
-  });
-
-  it("ignores a heading (and an orphan sub-heading) that appears outside any locale block", () => {
-    writeFixture(
-      "backup",
-      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
-      [
-        "## Stray heading before any locale block",
-        "### Stray sub-heading, no open section",
-        '<LocaleContent locale="en">',
-        "## Real heading",
-        "Body text.",
-        "</LocaleContent>",
-      ].join("\n"),
-    );
-
-    const index = getHelpSearchIndex(dir);
-
-    expect(index).toEqual([
-      {
-        locale: "en",
-        slug: "backup",
-        sectionId: "real-heading",
-        groupTitle: "Backup",
-        sectionTitle: "Real heading",
-        text: "Body text.",
-      },
-    ]);
-  });
-
-  it("decodes HTML entities and JSX brace escapes in h3 heading text folded into the body", () => {
-    writeFixture(
-      "backup",
-      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
-      [
-        '<LocaleContent locale="en">',
-        "## Course tools",
-        "### Backup &amp; Restore {'{'}beta{'}'}",
-        "See the toolbar for details.",
-        "</LocaleContent>",
-      ].join("\n"),
-    );
-
-    const [entry] = getHelpSearchIndex(dir);
-
-    expect(entry.text).toBe("Backup & Restore {beta} See the toolbar for details.");
-    expect(entry.text).not.toContain("&amp;");
-    expect(entry.text).not.toContain("{'");
-    expect(entry.text).not.toContain("'}");
+    // Expect no entries since there's no h2
+    expect(getHelpSearchIndex(dir)).toHaveLength(0);
   });
 });
