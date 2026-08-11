@@ -69,8 +69,6 @@ describe("page pattern layer (D-354 pha 4)", () => {
     const root = baseline("muc-tim")[":root"] as Record<string, string>;
     expect(root["--lh-page-pattern"]).toContain("linear-gradient");
     expect(root["--lh-page-pattern-size"]).toBe("100% 28px, 100% 100%");
-    expect(baseline("bang-xanh")[":root"]["--lh-page-pattern-size"]).toBe(
-      "32px 32px, 32px 32px",
-    );
+    expect(baseline("bang-xanh")[":root"]["--lh-page-pattern-size"]).toBe("auto, 100% 100%");
   });
 });

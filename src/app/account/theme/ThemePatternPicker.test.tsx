@@ -58,9 +58,9 @@ describe("ThemePatternPicker", () => {
       </ThemeProvider>,
     );
 
-    const gridPattern = buildPagePattern("grid", bangXanh.ramps);
+    const chalk = buildPagePattern("chalk", bangXanh.ramps);
     expect(screen.getByTestId("pattern-swatch-bold")).toHaveStyle({
-      backgroundImage: gridPattern.image,
+      backgroundImage: chalk.image,
     });
     expect(screen.getByTestId("pattern-swatch-bold")).not.toHaveStyle({
       backgroundImage: linen.image,
