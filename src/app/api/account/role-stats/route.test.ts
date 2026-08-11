@@ -62,5 +62,13 @@ describe("GET /api/account/role-stats", () => {
         classesCount: 1,
       },
     });
+    expect(prisma.course.count).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { ownerId: "user-123" },
+          { teachers: { some: { userId: "user-123", status: "ACCEPTED" } } },
+        ],
+      },
+    });
   });
 });

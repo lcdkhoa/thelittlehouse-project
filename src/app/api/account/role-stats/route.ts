@@ -10,9 +10,19 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
 
+    const teacherScope =
+      user.role === "admin"
+        ? {}
+        : {
+            OR: [
+              { ownerId: user.id },
+              { teachers: { some: { userId: user.id, status: "ACCEPTED" } } },
+            ],
+          };
+
     const [createdCoursesCount, classesCount] = await Promise.all([
-      prisma.course.count({ where: { ownerId: user.id } }),
-      prisma.class.count({ where: { course: { ownerId: user.id } } }),
+      prisma.course.count({ where: teacherScope }),
+      prisma.class.count({ where: { course: teacherScope } }),
     ]);
 
     return jsonOk({
