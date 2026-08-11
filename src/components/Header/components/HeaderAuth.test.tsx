@@ -128,7 +128,23 @@ describe("HeaderAuth appearance entry (D-364)", () => {
     const rows = Array.from(list?.children ?? []);
     const signOutIdx = rows.findIndex((el) => el.textContent?.includes("common.signOut"));
     expect(signOutIdx).toBeGreaterThan(0);
-    expect(rows[signOutIdx - 1].tagName.toLowerCase()).toBe("hr");
+    // Divider HR precedes version string and sign-out button
+    expect(rows[signOutIdx - 2].tagName.toLowerCase()).toBe("hr");
+  });
+
+  it("renders the FE version string above sign-out", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.getByText("v1.0.0")).toBeInTheDocument();
   });
 
   it("shows a help-guide item that navigates to /help", () => {

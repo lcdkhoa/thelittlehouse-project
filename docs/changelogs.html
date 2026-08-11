@@ -3819,6 +3819,15 @@
         "The `HelpMDXContent` component, its test, `mdx-components.tsx`, `LocaleContent.tsx`, and the legacy MDX branches in `help-content.ts` are retained as dead code — they can be deleted in a future cleanup pass once the codebase is confirmed stable.",
       tags: ["Design", "Ops"],
     },
+    {
+      id: "D-371",
+      date: "2026-08-11",
+      decision:
+        "**Frontend versioning via GitHub release tags & Docker build args implemented.** Displayed raw tag version string (`process.env.NEXT_PUBLIC_APP_VERSION || 'v1.0.0'`) in avatar menu (`HeaderAuth`) directly above Sign Out without prefix text. Added `version` field to `GET /api/health` response payload. Configured `Dockerfile` builder stage with `ARG NEXT_PUBLIC_APP_VERSION` and `ENV NEXT_PUBLIC_APP_VERSION`, updated `deploy/deploy.sh` to pass build arg and support both branch and tag checkouts, and updated `.github/workflows/deploy-oracle.yml` to trigger on `push: tags: ['v*']`.",
+      notes:
+        "All unit test suites (27 tests across HeaderAuth and api/health) and typecheck pass 100%.",
+      tags: ["Ops", "Infra", "Testing"],
+    },
   ];
   // <</DECISIONS>>
 

@@ -11,11 +11,16 @@ cd "$APP_DIR"
 
 echo "==> Lấy mã nguồn ($REF)"
 git fetch --all --prune
-git checkout "$REF"
-git reset --hard "origin/$REF"
+if git rev-parse --verify "origin/$REF" >/dev/null 2>&1; then
+  git checkout "$REF"
+  git reset --hard "origin/$REF"
+else
+  git checkout "$REF"
+  git reset --hard "$REF"
+fi
 
-echo "==> Build image"
-docker compose --env-file .env.deploy build app
+echo "==> Build image ($REF)"
+docker compose --env-file .env.deploy build --build-arg NEXT_PUBLIC_APP_VERSION="$REF" app
 
 echo "==> Swap container"
 docker compose --env-file .env.deploy up -d

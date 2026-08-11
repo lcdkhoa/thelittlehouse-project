@@ -27,11 +27,13 @@ describe("GET /api/health", () => {
     expect(body.data.status).toBe("ok");
   });
 
-  it("trả uptime là số không âm", async () => {
+  it("trả uptime là số không âm và version hợp lệ", async () => {
     const res = await GET();
     const body = await res.json();
     expect(typeof body.data.uptime).toBe("number");
     expect(body.data.uptime).toBeGreaterThanOrEqual(0);
+    expect(typeof body.data.version).toBe("string");
+    expect(body.data.version).toBeTruthy();
   });
 
   it("KHÔNG truy vấn DB — prisma bị mock rỗng mà vẫn 200", async () => {
