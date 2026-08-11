@@ -17,7 +17,7 @@
 import type { BrandRamps } from "@/brands/types";
 
 /** Hoa văn một bộ giao diện có thể khai. `none` = cố ý không có hoa văn. */
-export const PAGE_PATTERN_KEYS = ["linen", "clouds", "crayon", "ruled", "chalk", "none"] as const;
+export const PAGE_PATTERN_KEYS = ["linen", "clouds", "crayon", "ruled", "chalk", "grid", "none"] as const;
 
 export type PagePatternKey = (typeof PAGE_PATTERN_KEYS)[number];
 
@@ -124,6 +124,16 @@ export function buildPagePattern(key: PagePatternKey, ramps: BrandRamps): PagePa
           `radial-gradient(88% 52% at 18% -4%, ${rgba(white, 0.8)}, transparent 68%)`,
         ].join(", "),
         size: "auto, 100% 100%",
+      };
+
+    // "Lưới tọa độ" — các đường kẻ ô vuông 32px nhẹ nhàng cho STEM / Công nghệ.
+    case "grid":
+      return {
+        image: [
+          `linear-gradient(${rgba(p, 0.08)} 1px, transparent 1px)`,
+          `linear-gradient(90deg, ${rgba(p, 0.08)} 1px, transparent 1px)`,
+        ].join(", "),
+        size: "32px 32px, 32px 32px",
       };
 
     case "none":

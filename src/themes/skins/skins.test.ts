@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { bangXanh } from "./bang-xanh";
 import { hopMau } from "./hop-mau";
 import { mucTim } from "./muc-tim";
+import { tiaSang } from "./tia-sang";
 import type { NeutralRamp, Ramp, ThemeSkin } from "../types";
 
 /** WCAG 2.1 relative luminance calculation */
@@ -65,6 +66,7 @@ const SKINS = [
   { id: "hop-mau", skin: hopMau, name: "hopMau" },
   { id: "muc-tim", skin: mucTim, name: "mucTim" },
   { id: "bang-xanh", skin: bangXanh, name: "bangXanh" },
+  { id: "tia-sang", skin: tiaSang, name: "tiaSang" },
 ] as const;
 
 describe("Theme Skins (Pha 3 - D-356)", () => {
@@ -115,3 +117,26 @@ describe("documented contrast ratios match the measured value (D-357)", () => {
     });
   }
 });
+
+describe("Theme Skin Font Stacks (D-181)", () => {
+  it("every skin defines display, body, and mono font stacks referencing CSS variables", () => {
+    for (const { skin, name } of SKINS) {
+      expect(skin.fonts.display, `${name} display font missing var`).toContain("var(--font-");
+      expect(skin.fonts.body, `${name} body font missing var`).toContain("var(--font-");
+      expect(skin.fonts.mono, `${name} mono font missing var`).toContain("var(--font-");
+    }
+  });
+
+  it("bang-xanh uses roboto-slab display font", () => {
+    expect(bangXanh.fonts.display).toContain("var(--font-roboto-slab)");
+  });
+
+  it("muc-tim uses literata display font", () => {
+    expect(mucTim.fonts.display).toContain("var(--font-literata)");
+  });
+
+  it("tia-sang uses space-grotesk display font", () => {
+    expect(tiaSang.fonts.display).toContain("var(--font-space-grotesk)");
+  });
+});
+

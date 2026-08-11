@@ -524,6 +524,7 @@ export const vi = {
       "hop-mau": "Hộp màu",
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
+      "tia-sang": "Tia sáng",
     },
     pattern: {
       label: "Hoa văn nền",
@@ -555,6 +556,7 @@ export const vi = {
         crayon: "Chấm sáp",
         ruled: "Vở kẻ ngang",
         chalk: "Bụi phấn",
+        grid: "Lưới tọa độ",
         none: "Không hoa văn",
       },
       defaultTag: "Không đặt gì cả",
@@ -565,6 +567,7 @@ export const vi = {
         "hop-mau": "Hộp sáp 12 cây — xanh ngọc, cam san hô, vàng nắng. Vui mà vẫn đọc được.",
         "muc-tim": "Mực tím trên giấy kem — nét chữ của tuổi cấp hai.",
         "bang-xanh": "Bảng xanh và bụi phấn — trầm, gọn, ra dáng người lớn.",
+        "tia-sang": "Tia sáng công nghệ — xanh biển điện tử, cam neon, lưới tọa độ STEM. Hiện đại, tối ưu cho lập trình.",
       },
       preview: {
         title: "Xem thử",

@@ -8,6 +8,7 @@ import type { BrandConfig } from "@/brands/types";
 import { bangXanh } from "./skins/bang-xanh";
 import { hopMau } from "./skins/hop-mau";
 import { mucTim } from "./skins/muc-tim";
+import { tiaSang } from "./skins/tia-sang";
 import type { ThemeId, ThemeMeta, ThemeSkin } from "./types";
 
 const skinOf = (b: BrandConfig): ThemeSkin => ({
@@ -23,9 +24,10 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
   "hop-mau": { id: "hop-mau", nameKey: "themes.names.hop-mau", skin: hopMau },
   "muc-tim": { id: "muc-tim", nameKey: "themes.names.muc-tim", skin: mucTim },
   "bang-xanh": { id: "bang-xanh", nameKey: "themes.names.bang-xanh", skin: bangXanh },
+  "tia-sang": { id: "tia-sang", nameKey: "themes.names.tia-sang", skin: tiaSang },
 };
 
-export const THEME_IDS: ThemeId[] = ["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh"];
+export const THEME_IDS: ThemeId[] = ["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh", "tia-sang"];
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && value in THEMES;

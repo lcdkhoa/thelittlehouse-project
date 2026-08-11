@@ -522,6 +522,7 @@ export const en: Messages = {
       "hop-mau": "Hộp màu",
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
+      "tia-sang": "Light Ray",
     },
     pattern: {
       label: "Background pattern",
@@ -554,6 +555,7 @@ export const en: Messages = {
         crayon: "Crayon specks",
         ruled: "Ruled paper",
         chalk: "Chalk dust",
+        grid: "Coordinate grid",
         none: "No pattern",
       },
       defaultTag: "Nothing set",
@@ -564,6 +566,7 @@ export const en: Messages = {
         "hop-mau": "A box of 12 crayons — teal, coral, sunny yellow. Playful, still readable.",
         "muc-tim": "Purple ink on cream paper — the handwriting of middle school.",
         "bang-xanh": "Green board and chalk dust — quiet, tidy, grown-up.",
+        "tia-sang": "High-tech ray — electric cyan, neon orange, STEM coordinate grid. Sharp & modern for coding.",
       },
       preview: {
         title: "Preview",

@@ -24,6 +24,7 @@ export const THEME_LEVEL: Record<ThemeId, ThemeLevel> = {
   "hop-mau": "primary",
   "muc-tim": "middle",
   "bang-xanh": "high",
+  "tia-sang": "high",
 };
 
 /** Thứ tự chip lọc trên trang. `all` luôn đứng đầu và là mặc định. */

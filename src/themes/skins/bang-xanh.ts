@@ -9,16 +9,16 @@
 import type { ThemeSkin } from "../types";
 
 const primary = {
-  50: "#E9F1F3",
-  100: "#CFE0E4",
-  200: "#A1C2C9",
-  300: "#6FA0AD",
-  400: "#3E7E8E",
-  500: "#286574",
-  600: "#1B4D5C", // main — 9.28:1 on white
-  700: "#143B47",
-  800: "#0D2831",
-  900: "#07191E",
+  50: "#E6F0F2",
+  100: "#C8DCDF",
+  200: "#98B9C1",
+  300: "#6896A3",
+  400: "#3D7382",
+  500: "#215563",
+  600: "#123C47", // main — 11.91:1 on white
+  700: "#0D2C34",
+  800: "#081B21",
+  900: "#040D10",
 } as const;
 
 const accent = {
@@ -105,7 +105,7 @@ export const bangXanh: ThemeSkin = {
   ramps: { primary, accent, premium, neutral, success, error, info },
   semantic: {
     primary: {
-      main: primary[600], // 9.28:1 on white
+      main: primary[600], // 11.46:1 on white
       light: primary[400],
       dark: primary[700],
       contrastText: "#FFFFFF",
@@ -146,7 +146,7 @@ export const bangXanh: ThemeSkin = {
       body: neutral[100], // #ECF1F1
       header: "rgba(247,249,249,0.80)",
       footer: neutral[100],
-      pattern: "chalk", // "Bụi phấn" — vệt giẻ lau, sáng ở góc trên
+      pattern: "chalk", // "Bụi phấn" — vệt giẻ lau & bụi phấn bảng đậm
     },
     text: {
       primary: neutral[900], // #16211E
@@ -167,7 +167,7 @@ export const bangXanh: ThemeSkin = {
   },
   shadowRgbLight: "20,40,45",
   fonts: {
-    display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
+    display: "var(--font-roboto-slab), 'Roboto Slab', serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
