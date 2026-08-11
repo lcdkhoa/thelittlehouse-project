@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
 
-    const teacherScope =
+    const teacherScope: Prisma.CourseWhereInput =
       user.role === "admin"
         ? {}
         : {
