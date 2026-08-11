@@ -115,3 +115,22 @@ describe("documented contrast ratios match the measured value (D-357)", () => {
     });
   }
 });
+
+describe("Theme Skin Font Stacks (D-181)", () => {
+  it("every skin defines display, body, and mono font stacks referencing CSS variables", () => {
+    for (const { skin, name } of SKINS) {
+      expect(skin.fonts.display, `${name} display font missing var`).toContain("var(--font-");
+      expect(skin.fonts.body, `${name} body font missing var`).toContain("var(--font-");
+      expect(skin.fonts.mono, `${name} mono font missing var`).toContain("var(--font-");
+    }
+  });
+
+  it("bang-xanh uses roboto-slab display font", () => {
+    expect(bangXanh.fonts.display).toContain("var(--font-roboto-slab)");
+  });
+
+  it("muc-tim uses literata display font", () => {
+    expect(mucTim.fonts.display).toContain("var(--font-literata)");
+  });
+});
+

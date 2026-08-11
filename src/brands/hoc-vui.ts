@@ -192,10 +192,10 @@ export const hocVui: BrandConfig = {
   // Cool navy-tinted elevation in light mode.
   shadowRgbLight: "20,30,50",
 
-  // Display: Baloo 2 (round, playful — the kid-friendly voice). Body: Nunito
-  // (rounded humanist, sustained reading). Mono shared with the default brand.
+  // Display: Comfortaa (round, playful — the kid-friendly voice, 100% Vietnamese).
+  // Body: Nunito (rounded humanist, sustained reading). Mono shared with default brand.
   fonts: {
-    display: "var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
+    display: "var(--font-comfortaa), 'Comfortaa', var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
     body: "var(--font-nunito), 'Nunito', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },

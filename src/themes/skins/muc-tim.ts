@@ -167,7 +167,7 @@ export const mucTim: ThemeSkin = {
   },
   shadowRgbLight: "40,28,60",
   fonts: {
-    display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
+    display: "var(--font-literata), 'Literata', serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
