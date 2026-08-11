@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { GraduationCapIcon, AlertIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -73,6 +73,14 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
     }
   }, [open, targetRole]);
 
+  // Nạp lại đồng hồ MỖI lần vào bước 2, không chỉ khi modal đóng: bước 2 → Quay
+  // lại → bước 2 phải chờ đủ 10s lần nữa, nếu không thì quãng chờ bị xoá bởi đúng
+  // thao tác của một người đang do dự. Đặt ở effect theo `step` chứ không nhét vào
+  // handler để mọi đường vào bước 2 về sau đều được nạp lại.
+  useEffect(() => {
+    if (step === 2) setCountdown(10);
+  }, [step]);
+
   useEffect(() => {
     let timer: ReturnType<typeof setInterval>;
     if (open && step === 2 && countdown > 0) {
@@ -120,30 +128,18 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
 
   // Một khối cảnh báo dùng cho CẢ hai bước — nội dung đổi theo việc có đọc được
   // thống kê hay không; không khoe "0 khoá học" khi đang lỗi.
+  //
+  // `hideIcon` chứ không phải tự vẽ lại hộp: tiêu đề dialog đã mang AlertIcon màu
+  // warning ngay phía trên, thêm một icon nữa trong hộp là nhắc lại chính nó.
   const warningBox = (
-    <Typography
-      sx={(theme) => {
-        const channel = (theme.vars || theme).palette.warning.mainChannel;
-        return {
-          mb: 2,
-          px: 2,
-          py: 1.5,
-          borderRadius: `${radius.sm}px`,
-          border: `1px solid rgba(${channel} / 0.3)`,
-          backgroundColor: `rgba(${channel} / 0.1)`,
-          color: "warning.dark",
-          fontSize: "0.875rem",
-          lineHeight: 1.5,
-        };
-      }}
-    >
+    <ModernAlert severity="warning" hideIcon sx={{ mb: 2 }}>
       {statsError
         ? t("account.roleSwitch.warningUnknown")
         : t("account.roleSwitch.warningHasData", {
             courses: stats.createdCoursesCount,
             classes: stats.classesCount,
           })}
-    </Typography>
+    </ModernAlert>
   );
 
   const title =
@@ -216,17 +212,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                 )}
                 <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
                   {isTeacherToStudentHasData ? (
-                    <ModernButton
-                      sx={(theme) => {
-                        const p = (theme.vars || theme).palette;
-                        return {
-                          color: p.error.contrastText,
-                          backgroundColor: p.error.main,
-                          "&:hover": { backgroundColor: p.error.dark },
-                        };
-                      }}
-                      onClick={() => setStep(2)}
-                    >
+                    <ModernButton buttonVariant="danger" onClick={() => setStep(2)}>
                       {t("account.roleSwitch.nextStep")}
                     </ModernButton>
                   ) : (
@@ -255,19 +241,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                 </Typography>
                 <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
                   <ModernButton
-                    sx={(theme) => {
-                      const p = (theme.vars || theme).palette;
-                      return {
-                        color: p.error.contrastText,
-                        backgroundColor: p.error.main,
-                        "&:hover": { backgroundColor: p.error.dark },
-                        "&.Mui-disabled": {
-                          opacity: 0.6,
-                          backgroundColor: p.error.main,
-                          color: p.error.contrastText,
-                        },
-                      };
-                    }}
+                    buttonVariant="danger"
                     onClick={handleConfirmRoleChange}
                     loading={submitting}
                     disabled={countdown > 0}

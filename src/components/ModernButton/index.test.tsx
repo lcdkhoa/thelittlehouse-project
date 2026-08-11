@@ -15,7 +15,7 @@ describe("<ModernButton />", () => {
     expect(container.querySelector("button")).toHaveAttribute("data-variant", "primary");
   });
 
-  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+  it.each(["primary", "secondary", "ghost", "son", "straw", "danger"] as const)(
     "reflects the %s variant via data-variant",
     (variant) => {
       const { container } = renderWithProviders(
@@ -24,6 +24,25 @@ describe("<ModernButton />", () => {
       expect(container.querySelector("button")).toHaveAttribute("data-variant", variant);
     },
   );
+
+  // `danger` sinh ra vì RoleSwitchModal cần một nút phá huỷ và trước đó phải tự
+  // bơm `sx` inline với palette error — lặp ở hai chỗ trong cùng một file. Ca này
+  // chốt rằng variant lấy màu từ ramp `error` của theme chứ không phải một hex
+  // chép tay: dựng dưới theme LEGACY (không cssVariables) để computed style trả
+  // về rgb thật thay vì `var(--...)`.
+  it("paints the danger variant from the theme's error ramp", () => {
+    const legacyTheme = createTheme();
+    const { container } = render(
+      <ThemeProvider theme={legacyTheme}>
+        <ModernButton buttonVariant="danger">Xoá</ModernButton>
+      </ThemeProvider>,
+    );
+
+    const button = container.querySelector("button") as HTMLButtonElement;
+    const hex = legacyTheme.palette.error.main.replace("#", "");
+    const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
+    expect(window.getComputedStyle(button).backgroundColor).toBe(`rgb(${rgb})`);
+  });
 
   it("renders the arrow delight icon when withArrow is set", () => {
     const { container } = renderWithProviders(<ModernButton withArrow>Tiếp</ModernButton>);
@@ -91,7 +110,7 @@ describe("<ModernButton />", () => {
   // `&.MuiButton-loading { color: transparent }` (same specificity, serialised later), so the
   // label stayed READABLE underneath the spinner on 18 of 23 call sites. Assert what the user
   // sees — the label must be transparent — not merely that a spinner element exists.
-  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+  it.each(["primary", "secondary", "ghost", "son", "straw", "danger"] as const)(
     "hides the %s variant's label under the spinner while loading",
     (variant: ModernButtonVariant) => {
       const { container } = renderWithProviders(
@@ -104,7 +123,7 @@ describe("<ModernButton />", () => {
     },
   );
 
-  it.each(["primary", "son", "straw"] as const)(
+  it.each(["primary", "son", "straw", "danger"] as const)(
     "keeps the %s variant's label readable with loadingPosition=start (spinner sits beside it)",
     (variant: ModernButtonVariant) => {
       const { container } = renderWithProviders(
@@ -117,7 +136,7 @@ describe("<ModernButton />", () => {
     },
   );
 
-  it.each(["primary", "son", "straw"] as const)(
+  it.each(["primary", "son", "straw", "danger"] as const)(
     "keeps the %s variant's label readable when merely disabled (not loading)",
     (variant: ModernButtonVariant) => {
       const { container } = renderWithProviders(
@@ -149,7 +168,7 @@ describe("<ModernButton />", () => {
     expect(container.querySelector("button")).toBeDisabled();
   });
 
-  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+  it.each(["primary", "secondary", "ghost", "son", "straw", "danger"] as const)(
     "resolves the %s variant's palette via the theme.vars-less fallback under a legacy theme",
     (variant: ModernButtonVariant) => {
       const legacyTheme = createTheme();

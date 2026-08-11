@@ -23,12 +23,38 @@ describe("<ModernAlert />", () => {
     }
   });
 
+  // `hideIcon` tồn tại vì RoleSwitchModal cần đúng cái hộp cảnh báo này nhưng
+  // KHÔNG cần icon (dialog đã có icon cảnh báo ở tiêu đề). Trước khi có prop này
+  // nó tự vẽ lại nguyên công thức màu của ModernAlert — đúng thứ luật reuse cấm.
+  it("drops the leading icon when hideIcon is set, keeps it otherwise", () => {
+    const { rerender } = renderWithProviders(<ModernAlert severity="warning">msg</ModernAlert>);
+    expect(screen.getByRole("alert").querySelector("svg")).not.toBeNull();
+
+    rerender(
+      <ModernAlert severity="warning" hideIcon>
+        msg
+      </ModernAlert>,
+    );
+    expect(screen.getByRole("alert").querySelector("svg")).toBeNull();
+  });
+
+  it("still renders the close button when the icon is hidden", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <ModernAlert hideIcon onClose={onClose}>
+        msg
+      </ModernAlert>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a close button that fires onClose only when provided", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { rerender } = renderWithProviders(
-      <ModernAlert onClose={onClose}>closable</ModernAlert>,
-    );
+    const { rerender } = renderWithProviders(<ModernAlert onClose={onClose}>closable</ModernAlert>);
     await user.click(screen.getByRole("button", { name: "close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
 

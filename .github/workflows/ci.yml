@@ -31,6 +31,12 @@ jobs:
 
       - run: npm run typecheck
 
+      # Khoá i18n mồ côi render ra CHÍNH CÁI KHOÁ cho người dùng (translate() fallback
+      # về key — src/i18n/index.ts:44). `t("common.errors.generic")` sống được nhiều
+      # ngày trên /account/theme vì suite mock `t: k => k` nên assert nào cũng xanh;
+      # chỉ có bước này bắt được. Bỏ qua file test (khoá giả + translator giả).
+      - run: npm run test:i18n
+
       # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
       # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
       #

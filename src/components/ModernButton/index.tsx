@@ -4,7 +4,7 @@ import { Button, type ButtonProps } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { ArrowIcon } from "@/components/icons";
 
-export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";
+export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw" | "danger";
 
 export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> {
   /** Visual intent. Defaults to "primary" (pine solid). */
@@ -79,6 +79,22 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
       backgroundColor: p.warning.main,
       "&:hover": { backgroundColor: p.warning.dark },
       [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.warning.contrastText },
+    };
+  },
+  // Hành động phá huỷ / không lùi lại được (rời vai giáo viên, xoá). `error` ramp,
+  // và khi `disabled` vì đang chờ (đếm ngược ma sát) thì NHÃN PHẢI CÒN ĐỌC ĐƯỢC —
+  // người dùng cần thấy mình đang chờ cái gì, nên giữ nền + chữ, chỉ hạ opacity.
+  danger: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.error.contrastText,
+      backgroundColor: p.error.main,
+      "&:hover": { backgroundColor: p.error.dark },
+      [DISABLED_NOT_LOADING]: {
+        opacity: 0.5,
+        color: p.error.contrastText,
+        backgroundColor: p.error.main,
+      },
     };
   },
 };

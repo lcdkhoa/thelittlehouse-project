@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import RoleSwitchModal from "./RoleSwitchModal";
 
@@ -135,6 +135,39 @@ describe("RoleSwitchModal", () => {
     });
     expect(screen.queryByText("account.roleSwitch.confirmStudent")).toBeNull();
     expect(screen.getByText("account.roleSwitch.nextStep")).toBeDefined();
+  });
+
+  // Ma sát 10s phải tính lại MỖI lần vào bước 2. Trước đây countdown chỉ reset khi
+  // modal đóng, nên bước 2 → Quay lại → bước 2 là bấm được ngay: đúng thao tác một
+  // người đang do dự sẽ làm, và nó xoá sạch quãng chờ.
+  it("re-arms the 10s countdown every time step 2 is entered", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        json: async () => ({ success: true, data: { createdCoursesCount: 2, classesCount: 1 } }),
+      } as Response);
+
+      render(<RoleSwitchModal open={true} onClose={vi.fn()} targetRole="student" />);
+      // Xả chuỗi .then của fetch (microtask, không phải timer).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      fireEvent.click(screen.getByText("account.roleSwitch.nextStep"));
+      expect(screen.getByText(/countdownBtn \{"seconds":10\}/)).toBeDefined();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(screen.getByText(/countdownBtn \{"seconds":7\}/)).toBeDefined();
+
+      fireEvent.click(screen.getByText("common.back"));
+      fireEvent.click(screen.getByText("account.roleSwitch.nextStep"));
+
+      expect(screen.getByText(/countdownBtn \{"seconds":10\}/)).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows no-data path (1-step) when teacher has no courses", async () => {
