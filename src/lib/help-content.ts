@@ -2,7 +2,6 @@ import "server-only";
 
 import fs from "fs";
 import path from "path";
-import GithubSlugger from "github-slugger";
 import type { LocalizedString } from "@/utils/resolve-locale";
 import { resolveLocale } from "@/utils/resolve-locale";
 
@@ -70,24 +69,19 @@ function resolveFilePath(
   role?: HelpTargetRole,
   contentDir: string = HELP_CONTENT_DIR,
 ): string | null {
-  // .html takes priority; fall back to .mdx for backward compat during migration
-  const exts = [".html", ".mdx"];
+  const flatPath = path.join(contentDir, `${slug}.html`);
+  if (fs.existsSync(flatPath)) return flatPath;
 
-  for (const ext of exts) {
-    const flatPath = path.join(contentDir, `${slug}${ext}`);
-    if (fs.existsSync(flatPath)) return flatPath;
-
-    if (role) {
-      const rolePath = path.join(contentDir, role, `${slug}${ext}`);
-      if (fs.existsSync(rolePath)) return rolePath;
-    }
-
-    const teacherPath = path.join(contentDir, "teacher", `${slug}${ext}`);
-    if (fs.existsSync(teacherPath)) return teacherPath;
-
-    const studentPath = path.join(contentDir, "student", `${slug}${ext}`);
-    if (fs.existsSync(studentPath)) return studentPath;
+  if (role) {
+    const rolePath = path.join(contentDir, role, `${slug}.html`);
+    if (fs.existsSync(rolePath)) return rolePath;
   }
+
+  const teacherPath = path.join(contentDir, "teacher", `${slug}.html`);
+  if (fs.existsSync(teacherPath)) return teacherPath;
+
+  const studentPath = path.join(contentDir, "student", `${slug}.html`);
+  if (fs.existsSync(studentPath)) return studentPath;
 
   return null;
 }
@@ -149,54 +143,7 @@ function parseHtmlMeta(
   };
 }
 
-/**
- * Parses a `.mdx` file using frontmatter YAML (legacy, for backward compat
- * during migration). Dynamically imports gray-matter only when needed.
- */
-async function parseMdxFileLegacy(filePath: string, slug: string): Promise<HelpGroupContent> {
-  const { default: matter } = await import("gray-matter");
-  const raw = fs.readFileSync(filePath, "utf8");
-  const { data, content } = matter(raw);
-
-  if (!data.title?.en || !data.title?.vi || !data.description?.en || !data.description?.vi) {
-    throw new Error(
-      `help content "${slug}.mdx" is missing required frontmatter (title.{en,vi}, description.{en,vi})`,
-    );
-  }
-
-  return {
-    slug,
-    title: data.title as LocalizedString,
-    description: data.description as LocalizedString,
-    status: data.status === "comingSoon" ? "comingSoon" : "ready",
-    content,
-  };
-}
-
 function parseHelpFile(filePath: string, slug: string): HelpGroupContent {
-  if (filePath.endsWith(".mdx")) {
-    // Synchronous path for .mdx — gray-matter is still present during migration.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const matter = require("gray-matter") as typeof import("gray-matter");
-    const raw = fs.readFileSync(filePath, "utf8");
-    const { data, content } = matter(raw);
-
-    if (!data.title?.en || !data.title?.vi || !data.description?.en || !data.description?.vi) {
-      throw new Error(
-        `help content "${slug}.mdx" is missing required frontmatter (title.{en,vi}, description.{en,vi})`,
-      );
-    }
-
-    return {
-      slug,
-      title: data.title as LocalizedString,
-      description: data.description as LocalizedString,
-      status: data.status === "comingSoon" ? "comingSoon" : "ready",
-      content,
-    };
-  }
-
-  // .html path
   const raw = fs.readFileSync(filePath, "utf8");
   const { title, description, status, body } = parseHtmlMeta(raw, slug);
   return { slug, title, description, status, content: body };
@@ -213,13 +160,13 @@ export function getAllGroups(
   if (contentDir !== HELP_CONTENT_DIR && fs.existsSync(contentDir)) {
     const files = fs
       .readdirSync(contentDir)
-      .filter((file) => file.endsWith(".html") || file.endsWith(".mdx"));
+      .filter((file) => file.endsWith(".html"));
     if (files.length > 0) {
       return files
         .map((file) =>
           parseHelpFile(
             path.join(contentDir, file),
-            file.replace(/\.(html|mdx)$/, ""),
+            file.replace(/\.html$/, ""),
           ),
         )
         .sort((a, b) => orderIndex(a.slug, role) - orderIndex(b.slug, role))
@@ -291,73 +238,32 @@ export const HELP_NAV_CATEGORIES = TEACHER_HELP_NAV_CATEGORIES;
 /**
  * Extracts H2 headings per locale section from HTML content.
  *
- * HTML content uses `data-locale="vi"` / `data-locale="en"` wrapper sections:
+ * HTML files use `<section data-locale="vi|en">` wrapper elements:
  * ```html
  * <section data-locale="vi">
  *   <h2 id="tao-khoa-hoc">Tạo khóa học</h2>
  * </section>
  * ```
- *
- * For legacy `.mdx` content (during migration), falls back to the old
- * `<LocaleContent locale="...">` / `## heading` parsing.
  */
 export function extractSections(content: string): { en: HelpNavSection[]; vi: HelpNavSection[] } {
   const sections: { en: HelpNavSection[]; vi: HelpNavSection[] } = { en: [], vi: [] };
 
-  // HTML path — look for <section data-locale="...">...</section>
-  if (content.includes('data-locale=')) {
-    const sectionRe = /<section[^>]+data-locale="(en|vi)"[^>]*>([\s\S]*?)<\/section>/gi;
-    const h2Re = /<h2[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gi;
-    const tagRe = /<[^>]+>/g;
+  const sectionRe = /<section[^>]+data-locale="(en|vi)"[^>]*>([\s\S]*?)<\/section>/gi;
+  const h2Re = /<h2[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gi;
 
-    let sectionMatch: RegExpExecArray | null;
-    while ((sectionMatch = sectionRe.exec(content)) !== null) {
-      const locale = sectionMatch[1] as "en" | "vi";
-      const sectionBody = sectionMatch[2];
+  let sectionMatch: RegExpExecArray | null;
+  while ((sectionMatch = sectionRe.exec(content)) !== null) {
+    const locale = sectionMatch[1] as "en" | "vi";
+    const sectionBody = sectionMatch[2];
 
-      let h2Match: RegExpExecArray | null;
-      h2Re.lastIndex = 0;
-      while ((h2Match = h2Re.exec(sectionBody)) !== null) {
-        const id = h2Match[1];
-        const text = htmlToText(h2Match[2]);
-        if (id && text) sections[locale].push({ id, text });
-      }
+    let h2Match: RegExpExecArray | null;
+    h2Re.lastIndex = 0;
+    while ((h2Match = h2Re.exec(sectionBody)) !== null) {
+      const id = h2Match[1];
+      const text = htmlToText(h2Match[2]);
+      if (id && text) sections[locale].push({ id, text });
     }
-    return sections;
   }
-
-  // Legacy MDX path — old `<LocaleContent>` + `## heading` format
-  const slugger = new GithubSlugger();
-  const LOCALE_OPEN = /^<LocaleContent\s+locale="(en|vi)"\s*>/;
-  const LOCALE_CLOSE = /^<\/LocaleContent>/;
-  const HEADING = /^(#{2,6})\s+(.+?)\s*$/;
-
-  function stripInline(text: string): string {
-    return text
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/\*\*([^*]+)\*\*/g, "$1")
-      .replace(/\*([^*]+)\*/g, "$1")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .trim();
-  }
-
-  let locale: "en" | "vi" | null = null;
-  let inFence = false;
-
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("```")) { inFence = !inFence; continue; }
-    if (inFence) continue;
-    const open = LOCALE_OPEN.exec(trimmed);
-    if (open) { locale = open[1] as "en" | "vi"; continue; }
-    if (LOCALE_CLOSE.test(trimmed)) { locale = null; continue; }
-    const heading = HEADING.exec(trimmed);
-    if (!heading) continue;
-    const text = stripInline(heading[2]);
-    const id = slugger.slug(text);
-    if (heading[1].length === 2 && locale) sections[locale].push({ id, text });
-  }
-
   return sections;
 }
 
@@ -377,9 +283,9 @@ export function getHelpNav(
   if (contentDir !== HELP_CONTENT_DIR && fs.existsSync(contentDir)) {
     const files = fs
       .readdirSync(contentDir)
-      .filter((file) => file.endsWith(".html") || file.endsWith(".mdx"));
+      .filter((file) => file.endsWith(".html"));
     for (const file of files) {
-      const slug = file.replace(/\.(html|mdx)$/, "");
+      const slug = file.replace(/\.html$/, "");
       const group = getGroupBySlug(slug, role, contentDir);
       if (!group) continue;
       const { content, ...meta } = group;
@@ -447,8 +353,8 @@ export function getHelpSearchIndex(
     contentDir !== HELP_CONTENT_DIR && fs.existsSync(contentDir)
       ? fs
           .readdirSync(contentDir)
-          .filter((f) => f.endsWith(".html") || f.endsWith(".mdx"))
-          .map((f) => f.replace(/\.(html|mdx)$/, ""))
+          .filter((f) => f.endsWith(".html"))
+          .map((f) => f.replace(/\.html$/, ""))
       : getGroupOrder(role);
 
   const entries: HelpSearchEntry[] = [];
@@ -457,55 +363,30 @@ export function getHelpSearchIndex(
     const group = getGroupBySlug(slug, role, contentDir);
     if (!group) continue;
 
-    const sections = extractSections(group.content);
+    const sectionRe = /<section[^>]+data-locale="(en|vi)"[^>]*>([\s\S]*?)<\/section>/gi;
+    let sectionMatch: RegExpExecArray | null;
 
-    // HTML path — extract text from each locale section
-    if (group.content.includes('data-locale=')) {
-      const sectionRe = /<section[^>]+data-locale="(en|vi)"[^>]*>([\s\S]*?)<\/section>/gi;
-      let sectionMatch: RegExpExecArray | null;
+    while ((sectionMatch = sectionRe.exec(group.content)) !== null) {
+      const locale = sectionMatch[1] as "en" | "vi";
+      const sectionBody = sectionMatch[2];
 
-      while ((sectionMatch = sectionRe.exec(group.content)) !== null) {
-        const locale = sectionMatch[1] as "en" | "vi";
-        const sectionBody = sectionMatch[2];
+      // Walk through the section body, splitting on <h2> boundaries.
+      // We use a position-based scan (exec loop) instead of split() so that
+      // capture groups never bleed into the surrounding text parts.
+      const h2Re = /<h2[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gi;
+      let lastIndex = 0;
+      let currentSectionId: string | null = null;
+      let currentTitle = "";
+      let bodyParts: string[] = [];
+      let h2Match: RegExpExecArray | null;
 
-        // Walk through the section body, splitting on <h2> boundaries.
-        // We use a position-based scan (exec loop) instead of split() so that
-        // capture groups never bleed into the surrounding text parts.
-        const h2Re2 = /<h2[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gi;
-        let lastIndex = 0;
-        let currentSectionId: string | null = null;
-        let currentTitle = "";
-        let bodyParts: string[] = [];
-        let h2MatchInner: RegExpExecArray | null;
-
-        while ((h2MatchInner = h2Re2.exec(sectionBody)) !== null) {
-          // Text between previous h2 (or start) and this h2 → body of current section
-          if (currentSectionId) {
-            const between = sectionBody.slice(lastIndex, h2MatchInner.index);
-            const text = htmlToText(between);
-            if (text) bodyParts.push(text);
-
-            entries.push({
-              locale,
-              slug,
-              sectionId: currentSectionId,
-              groupTitle: resolveLocale(group.title, locale),
-              sectionTitle: currentTitle,
-              text: bodyParts.join(" ").trim(),
-            });
-          }
-
-          currentSectionId = h2MatchInner[1];
-          currentTitle = htmlToText(h2MatchInner[2]);
-          bodyParts = [];
-          lastIndex = h2MatchInner.index + h2MatchInner[0].length;
-        }
-
-        // Flush last section (text after the last h2)
+      while ((h2Match = h2Re.exec(sectionBody)) !== null) {
+        // Text between previous h2 (or start) and this h2 → body of current section
         if (currentSectionId) {
-          const tail = sectionBody.slice(lastIndex);
-          const text = htmlToText(tail);
+          const between = sectionBody.slice(lastIndex, h2Match.index);
+          const text = htmlToText(between);
           if (text) bodyParts.push(text);
+
           entries.push({
             locale,
             slug,
@@ -515,85 +396,25 @@ export function getHelpSearchIndex(
             text: bodyParts.join(" ").trim(),
           });
         }
+
+        currentSectionId = h2Match[1];
+        currentTitle = htmlToText(h2Match[2]);
+        bodyParts = [];
+        lastIndex = h2Match.index + h2Match[0].length;
       }
-      continue;
-    }
 
-    // Legacy MDX path
-    const STEP_TITLE = /title=(?:"([^"]*)"|'([^']*)')/;
-    const JSX_STRING_LITERAL = /\{(['""])([\s\S]*?)\1\}/g;
-    const HTML_ENTITY = /&(amp|lt|gt|quot|#39|nbsp);/g;
-    const HTML_ENTITIES: Record<string, string> = {
-      amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ",
-    };
-    const LOCALE_OPEN = /^<LocaleContent\s+locale="(en|vi)"\s*>/;
-    const LOCALE_CLOSE = /^<\/LocaleContent>/;
-    const HEADING = /^(#{2,6})\s+(.+?)\s*$/;
-
-    function stripInline(text: string): string {
-      return text
-        .replace(/`([^`]+)`/g, "$1")
-        .replace(/\*\*([^*]+)\*\*/g, "$1")
-        .replace(/\*([^*]+)\*/g, "$1")
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-        .trim();
-    }
-    function decodeInlineEscapes(text: string): string {
-      return text
-        .replace(JSX_STRING_LITERAL, "$2")
-        .replace(HTML_ENTITY, (match, name: string) => HTML_ENTITIES[name] ?? match);
-    }
-    function lineToText(line: string): string {
-      const title = STEP_TITLE.exec(line);
-      const withoutTags = decodeInlineEscapes(line.replace(/<[^>]*>/g, " "));
-      const body = stripInline(withoutTags)
-        .replace(/^#{1,6}\s*/, "")
-        .replace(/^[-*]\s+/, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const titleText = decodeInlineEscapes(title?.[1] ?? title?.[2] ?? "");
-      return [titleText, body].filter(Boolean).join(" ").trim();
-    }
-
-    const bodies = new Map<string, string[]>();
-    let locale: "en" | "vi" | null = null;
-    let sectionId: string | null = null;
-    let inFence = false;
-    const slugger = new GithubSlugger();
-
-    for (const line of group.content.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith("```")) { inFence = !inFence; continue; }
-      if (inFence) continue;
-      const open = LOCALE_OPEN.exec(trimmed);
-      if (open) { locale = open[1] as "en" | "vi"; sectionId = null; continue; }
-      if (LOCALE_CLOSE.test(trimmed)) { locale = null; sectionId = null; continue; }
-      const heading = HEADING.exec(trimmed);
-      if (heading) {
-        const text = stripInline(heading[2]);
-        const id = slugger.slug(text);
-        if (heading[1].length === 2) {
-          sectionId = locale ? id : null;
-          if (sectionId) bodies.set(sectionId, []);
-        } else if (sectionId) {
-          bodies.get(sectionId)?.push(decodeInlineEscapes(text));
-        }
-        continue;
-      }
-      if (!locale || !sectionId) continue;
-      const text = lineToText(trimmed);
-      if (text) bodies.get(sectionId)?.push(text);
-    }
-
-    for (const entryLocale of ["en", "vi"] as const) {
-      for (const section of sections[entryLocale]) {
+      // Flush last section (text after the last h2)
+      if (currentSectionId) {
+        const tail = sectionBody.slice(lastIndex);
+        const text = htmlToText(tail);
+        if (text) bodyParts.push(text);
         entries.push({
-          locale: entryLocale,
+          locale,
           slug,
-          sectionId: section.id,
-          groupTitle: resolveLocale(group.title, entryLocale),
-          sectionTitle: section.text,
-          text: (bodies.get(section.id) ?? []).join(" ").trim(),
+          sectionId: currentSectionId,
+          groupTitle: resolveLocale(group.title, locale),
+          sectionTitle: currentTitle,
+          text: bodyParts.join(" ").trim(),
         });
       }
     }
@@ -601,6 +422,3 @@ export function getHelpSearchIndex(
 
   return entries;
 }
-
-// Unused export kept for unused import lint avoidance during migration
-export { parseMdxFileLegacy };
