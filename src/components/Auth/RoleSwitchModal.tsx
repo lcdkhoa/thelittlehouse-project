@@ -138,7 +138,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             {step === 1 ? (
               <>
                 {isTeacherToStudentHasData ? (
-                  <ModernAlert severity="warning" icon={<AlertIcon size={20} />} sx={{ mb: 2 }}>
+                  <ModernAlert severity="warning" sx={{ mb: 2 }}>
                     {t("account.roleSwitch.warningHasData", {
                       courses: stats.createdCoursesCount,
                       classes: stats.classesCount,
@@ -174,7 +174,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
               </>
             ) : (
               <>
-                <ModernAlert severity="error" icon={<AlertIcon size={20} />} sx={{ mb: 2 }}>
+                <ModernAlert severity="error" sx={{ mb: 2 }}>
                   {t("account.roleSwitch.countdownWarning")}
                 </ModernAlert>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
