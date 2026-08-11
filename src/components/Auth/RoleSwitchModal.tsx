@@ -229,6 +229,27 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             ) : (
               <>
                 <Typography
+                  sx={(theme) => {
+                    const channel = (theme.vars || theme).palette.warning.mainChannel;
+                    return {
+                      mb: 2,
+                      px: 2,
+                      py: 1.5,
+                      borderRadius: `${radius.sm}px`,
+                      border: `1px solid rgba(${channel} / 0.3)`,
+                      backgroundColor: `rgba(${channel} / 0.1)`,
+                      color: "warning.dark",
+                      fontSize: "0.875rem",
+                      lineHeight: 1.5,
+                    };
+                  }}
+                >
+                  {t("account.roleSwitch.warningHasData", {
+                    courses: stats.createdCoursesCount,
+                    classes: stats.classesCount,
+                  })}
+                </Typography>
+                <Typography
                   variant="body2"
                   color="text.secondary"
                   sx={{ mb: 2.5, lineHeight: 1.6 }}

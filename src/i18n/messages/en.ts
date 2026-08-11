@@ -316,14 +316,13 @@ export const en: Messages = {
       switchToTeacher: "Switch to Teacher",
       switchToStudent: "Switch to Student",
       titleTeacher: "Switch to Teacher Mode",
-      titleStudentStep1: "Switch to Student Mode",
+      titleStudentStep1: "WARNING: Role Switch",
       titleStudentStep2: "Confirm Role Switch",
       descTeacher: "You will gain access to course creation, authoring, and class management.",
       descStudentNoData: "Are you sure you want to switch to Student mode?",
       warningHasData:
-        "WARNING: Your account currently manages {courses} courses and {classes} classes with active enrolled students. Switching to Student mode will temporarily hide your teaching workspace and suspend class management capabilities. Ongoing instruction and student support will be paused.",
-      countdownDesc:
-        "Please wait 10 seconds to carefully review the impacts above and confirm your intent to switch roles.",
+        "Your account currently manages {courses} courses and {classes} classes with active enrolled students. Switching to Student mode will temporarily hide your teaching workspace and suspend class management capabilities. Ongoing instruction and student support will be paused.",
+      countdownDesc: "Carefully review the impacts above and confirm your intent to switch roles.",
       confirmTeacher: "Switch to Teacher",
       confirmStudent: "Switch to Student",
       confirmStudentFinal: "I understand, switch now",
