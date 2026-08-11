@@ -1,0 +1,209 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Box, Typography } from "@mui/material";
+import ModernDialog from "@/components/ModernDialog";
+import ModernButton from "@/components/ModernButton";
+import ModernAlert from "@/components/ModernAlert";
+import { GraduationCapIcon, BookOpenIcon, AlertIcon } from "@/components/icons";
+import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useRouter } from "nextjs-toploader/app";
+
+interface RoleSwitchModalProps {
+  open: boolean;
+  onClose: () => void;
+  targetRole: "teacher" | "student";
+}
+
+export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitchModalProps) {
+  const { t } = useTranslation();
+  const { refetchSession } = useAuth();
+  const snackbar = useSnackbar();
+  const router = useRouter();
+
+  const [step, setStep] = useState<1 | 2>(1);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [stats, setStats] = useState<{ createdCoursesCount: number; classesCount: number }>({
+    createdCoursesCount: 0,
+    classesCount: 0,
+  });
+  const [countdown, setCountdown] = useState(10);
+
+  useEffect(() => {
+    if (!open) {
+      setStep(1);
+      setCountdown(10);
+      return;
+    }
+
+    if (targetRole === "student") {
+      setLoadingStats(true);
+      fetch("/api/account/role-stats")
+        .then((res) => res.json())
+        .then((json) => {
+          if (json.success && json.data) {
+            setStats(json.data);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingStats(false));
+    }
+  }, [open, targetRole]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval>;
+    if (open && step === 2 && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [open, step, countdown]);
+
+  const hasData = stats.createdCoursesCount > 0 || stats.classesCount > 0;
+
+  const handleConfirmRoleChange = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/account/role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: targetRole }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        await refetchSession();
+        snackbar.success(
+          targetRole === "teacher"
+            ? t("account.roleSwitch.successTeacher")
+            : t("account.roleSwitch.successStudent")
+        );
+        onClose();
+        router.push(targetRole === "teacher" ? "/teach" : "/courses");
+        router.refresh();
+      } else {
+        snackbar.error(json.error || t("errors.generic"));
+      }
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const isTeacherToStudentHasData = targetRole === "student" && hasData;
+
+  const title =
+    targetRole === "teacher"
+      ? t("account.roleSwitch.titleTeacher")
+      : step === 1
+      ? t("account.roleSwitch.titleStudentStep1")
+      : t("account.roleSwitch.titleStudentStep2");
+
+  const icon = targetRole === "teacher" ? <GraduationCapIcon size={22} /> : <BookOpenIcon size={22} />;
+
+  return (
+    <ModernDialog
+      open={open}
+      onClose={submitting ? () => {} : onClose}
+      title={title}
+      icon={icon}
+      showClose={!submitting}
+      maxWidth="xs"
+    >
+      <Box sx={{ py: 1 }}>
+        {targetRole === "teacher" ? (
+          <>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+              {t("account.roleSwitch.descTeacher")}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
+              <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
+                {t("common.cancel")}
+              </ModernButton>
+              <ModernButton
+                buttonVariant="primary"
+                onClick={handleConfirmRoleChange}
+                loading={submitting}
+              >
+                {t("account.roleSwitch.confirmTeacher")}
+              </ModernButton>
+            </Box>
+          </>
+        ) : (
+          <>
+            {step === 1 ? (
+              <>
+                {isTeacherToStudentHasData ? (
+                  <ModernAlert severity="warning" icon={<AlertIcon size={20} />} sx={{ mb: 2 }}>
+                    {t("account.roleSwitch.warningHasData", {
+                      courses: stats.createdCoursesCount,
+                      classes: stats.classesCount,
+                    })}
+                  </ModernAlert>
+                ) : (
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                    {t("account.roleSwitch.descStudentNoData")}
+                  </Typography>
+                )}
+                <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
+                  <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
+                    {t("common.cancel")}
+                  </ModernButton>
+                  {isTeacherToStudentHasData ? (
+                    <ModernButton
+                      buttonVariant="straw"
+                      onClick={() => setStep(2)}
+                      loading={loadingStats}
+                    >
+                      {t("account.roleSwitch.nextStep")}
+                    </ModernButton>
+                  ) : (
+                    <ModernButton
+                      buttonVariant="primary"
+                      onClick={handleConfirmRoleChange}
+                      loading={submitting}
+                    >
+                      {t("account.roleSwitch.confirmStudent")}
+                    </ModernButton>
+                  )}
+                </Box>
+              </>
+            ) : (
+              <>
+                <ModernAlert severity="error" icon={<AlertIcon size={20} />} sx={{ mb: 2 }}>
+                  {t("account.roleSwitch.countdownWarning")}
+                </ModernAlert>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
+                  {t("account.roleSwitch.countdownDesc")}
+                </Typography>
+                <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
+                  <ModernButton
+                    buttonVariant="secondary"
+                    onClick={() => setStep(1)}
+                    disabled={submitting}
+                  >
+                    {t("common.back")}
+                  </ModernButton>
+                  <ModernButton
+                    buttonVariant="son"
+                    onClick={handleConfirmRoleChange}
+                    loading={submitting}
+                    disabled={countdown > 0}
+                  >
+                    {countdown > 0
+                      ? t("account.roleSwitch.countdownBtn", { seconds: countdown })
+                      : t("account.roleSwitch.confirmStudentFinal")}
+                  </ModernButton>
+                </Box>
+              </>
+            )}
+          </>
+        )}
+      </Box>
+    </ModernDialog>
+  );
+}
