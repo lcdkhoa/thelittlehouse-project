@@ -31,7 +31,6 @@
     "test:new-files": "tsx scripts/check-new-files-have-tests.ts",
     "test:cert-gen": "tsx --conditions=react-server scripts/check-cert-generator.ts",
     "test:apply": "tsx --env-file=.env.test scripts/test-apply-subscription.ts",
-    "help:manifest": "tsx scripts/generate-help-image-exists.ts",
     "backfill:media": "tsx --conditions=react-server scripts/backfill-media-assets.ts",
     "db:backfill:assignments": "tsx scripts/backfill-assignment-rows.ts",
     "db:backfill:classes": "tsx --conditions=react-server scripts/backfill-classes.ts",
