@@ -7,6 +7,7 @@ import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
 import { ChevronIcon } from "@/components/icons";
 import { GROUP_ICONS } from "./groupIcons";
 import HelpSearch from "./HelpSearch";
+import { scrollToElement } from "./HelpTableOfContents";
 import { useActiveHeading } from "@/hooks/useActiveHeading";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { resolveLocale } from "@/utils/resolve-locale";
@@ -75,13 +76,11 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           gap: 1.25,
                           px: 1.5,
                           py: 1.125,
-                          borderLeft: "2px solid",
-                          borderColor: isActive ? "primary.main" : "transparent",
                           textDecoration: "none",
                           color: isActive ? "primary.main" : "text.primary",
                           fontSize: 13.5,
                           fontWeight: isActive ? 800 : 600,
-                          borderRadius: "0 6px 6px 0",
+                          borderRadius: "6px",
                           transition: "all 0.15s ease",
                           "&:hover": {
                             bgcolor: "action.hover",
@@ -149,9 +148,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                                         document.getElementById(decodedId);
                                       if (el) {
                                         e.preventDefault();
-                                        const top =
-                                          el.getBoundingClientRect().top + window.scrollY - 84;
-                                        window.scrollTo({ top, behavior: "smooth" });
+                                        scrollToElement(el, 84);
                                         if (window.history.pushState) {
                                           window.history.pushState(null, "", `${href}#${section.id}`);
                                         }
@@ -163,8 +160,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                                     display: "block",
                                     px: 1.5,
                                     py: 0.75,
-                                    borderLeft: "2px solid",
-                                    borderColor: isCurrent ? "primary.main" : "divider",
+                                    borderRadius: "6px",
                                     bgcolor: isCurrent ? "primary.50" : "transparent",
                                     textDecoration: "none",
                                     fontSize: 12.5,

@@ -146,3 +146,35 @@ body {
       100% 0%;
   }
 }
+
+/* ─── Help guide: prose images ───────────────────────────────────────────────
+   Applied to every <img> inside a .help-figure within .help-prose (the help
+   HTML content container). Makes images responsive and visually consistent
+   across all screen sizes without touching the individual HTML source files.
+   ─────────────────────────────────────────────────────────────────────────── */
+.help-prose .help-figure {
+  margin: 1.25rem 0;
+}
+
+.help-prose .help-figure img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+
+.help-prose[data-active-locale="vi"] section[data-locale]:not([data-locale="vi"]),
+.help-prose[data-active-locale="en"] section[data-locale]:not([data-locale="en"]) {
+  display: none !important;
+}
+
+.help-prose h2,
+.help-prose h3,
+.help-prose h4,
+.help-prose h5,
+.help-prose h6,
+.help-prose .help-step {
+  scroll-margin-top: 88px;
+}
