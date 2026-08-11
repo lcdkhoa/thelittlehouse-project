@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
 
     const [createdCoursesCount, classesCount] = await Promise.all([
       prisma.course.count({ where: { ownerId: user.id } }),
-      prisma.class.count({ where: { ownerId: user.id } }),
+      prisma.class.count({ where: { course: { ownerId: user.id } } }),
     ]);
 
     return jsonOk({
