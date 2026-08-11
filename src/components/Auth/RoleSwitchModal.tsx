@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import ModernButton from "@/components/ModernButton";
-import ModernAlert from "@/components/ModernAlert";
 import { GraduationCapIcon, AlertIcon } from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -134,7 +134,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
       title={title}
       icon={icon}
       showClose={!submitting}
-      maxWidth="xs"
+      maxWidth="sm"
     >
       <Box sx={{ py: 1 }}>
         {targetRole === "teacher" ? (
@@ -167,12 +167,27 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             {step === 1 ? (
               <>
                 {isTeacherToStudentHasData ? (
-                  <ModernAlert severity="warning" sx={{ mb: 2 }}>
+                  <Typography
+                    sx={(theme) => {
+                      const channel = (theme.vars || theme).palette.warning.mainChannel;
+                      return {
+                        mb: 2,
+                        px: 2,
+                        py: 1.5,
+                        borderRadius: `${radius.sm}px`,
+                        border: `1px solid rgba(${channel} / 0.3)`,
+                        backgroundColor: `rgba(${channel} / 0.1)`,
+                        color: "warning.dark",
+                        fontSize: "0.875rem",
+                        lineHeight: 1.5,
+                      };
+                    }}
+                  >
                     {t("account.roleSwitch.warningHasData", {
                       courses: stats.createdCoursesCount,
                       classes: stats.classesCount,
                     })}
-                  </ModernAlert>
+                  </Typography>
                 ) : (
                   <Typography
                     variant="body2"
