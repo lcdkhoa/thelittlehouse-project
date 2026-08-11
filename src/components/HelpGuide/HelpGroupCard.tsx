@@ -12,11 +12,6 @@ interface HelpGroupCardProps {
   group: HelpGroupMeta;
 }
 
-// "use client" for two reasons: it resolves its own `t`/`locale` (a function
-// can't cross the server→client prop boundary — see HelpSidebarNav.tsx), and
-// it hands `next/link`'s Link to MUI's `component` prop, which only a Client
-// Component can do (same D-19 constraint PageHeader documents for its
-// breadcrumb).
 export default function HelpGroupCard({ group }: HelpGroupCardProps) {
   const { t, locale } = useTranslation();
   const Icon = GROUP_ICONS[group.slug];
@@ -28,44 +23,50 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
       variant="outlined"
       sx={{
         display: "block",
-        p: 2.5,
-        borderRadius: 2.25,
+        p: 3,
+        borderRadius: 3,
         borderColor: "divider",
+        bgcolor: "#ffffff",
         textDecoration: "none",
         color: "inherit",
-        transition: "border-color 0.15s ease, transform 0.15s ease",
-        "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" },
+        transition: "all 0.2s ease",
+        boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+        "&:hover": {
+          borderColor: "primary.main",
+          transform: "translateY(-3px)",
+          boxShadow: "0 8px 20px rgba(16,185,129,0.1)",
+        },
       }}
     >
       <Stack
         direction="row"
-        sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 1.5 }}
+        sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 2 }}
       >
         <Box
           sx={{
-            width: 38,
-            height: 38,
-            borderRadius: 1.5,
-            bgcolor: "primary.light",
-            color: "primary.dark",
+            width: 42,
+            height: 42,
+            borderRadius: 2,
+            bgcolor: "primary.50",
+            color: "primary.main",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
           }}
         >
-          {Icon ? <Icon size={20} /> : null}
+          {Icon ? <Icon size={22} /> : null}
         </Box>
         {group.status === "comingSoon" ? (
           <Chip size="small" label={t("help.comingSoon")} sx={{ fontSize: 11, fontWeight: 700 }} />
         ) : null}
       </Stack>
       <Typography
-        sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, mb: 0.5 }}
+        sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, mb: 0.75 }}
       >
         {resolveLocale(group.title, locale)}
       </Typography>
-      <Typography sx={{ fontSize: 13.5, color: "text.secondary", mb: 1.5 }}>
+      <Typography sx={{ fontSize: 13.5, color: "text.secondary", mb: 2, lineHeight: 1.5 }}>
         {resolveLocale(group.description, locale)}
       </Typography>
       <Stack
@@ -73,7 +74,7 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
         sx={{
           alignItems: "center",
           gap: 0.5,
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: 700,
           color: "primary.main",
         }}

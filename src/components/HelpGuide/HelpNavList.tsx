@@ -7,6 +7,7 @@ import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
 import { ChevronIcon } from "@/components/icons";
 import { GROUP_ICONS } from "./groupIcons";
 import HelpSearch from "./HelpSearch";
+import { scrollToElement } from "./HelpTableOfContents";
 import { useActiveHeading } from "@/hooks/useActiveHeading";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { resolveLocale } from "@/utils/resolve-locale";
@@ -19,9 +20,6 @@ interface HelpNavListProps {
   onNavigate?: () => void;
 }
 
-// Resolves its own `t`/`locale` via `useTranslation()`: this renders from a
-// Server Component layout, and a function can't cross the server→client prop
-// boundary.
 export default function HelpNavList({ categories, searchIndex, onNavigate }: HelpNavListProps) {
   const pathname = usePathname();
   const { t, locale } = useTranslation();
@@ -78,22 +76,19 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           gap: 1.25,
                           px: 1.5,
                           py: 1.125,
-                          // Accent-line active language shared with SectionNav's
-                          // underline and the section sub-items' left border
-                          // (D-189) — a 2px pine bar, not a filled pill.
-                          borderLeft: "2px solid",
-                          borderColor: isActive ? "primary.main" : "transparent",
                           textDecoration: "none",
                           color: isActive ? "primary.main" : "text.primary",
                           fontSize: 13.5,
                           fontWeight: isActive ? 800 : 600,
+                          borderRadius: "6px",
+                          transition: "all 0.15s ease",
                           "&:hover": {
                             bgcolor: "action.hover",
                             color: isActive ? "primary.main" : "text.primary",
                           },
                         }}
                       >
-                        {Icon ? <Icon size={18} sx={{ opacity: 0.75 }} /> : null}
+                        {Icon ? <Icon size={18} sx={{ opacity: 0.8 }} /> : null}
                         <Typography
                           component="span"
                           sx={{ fontSize: "inherit", fontWeight: "inherit" }}
@@ -131,24 +126,48 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           sx={{ listStyle: "none", m: 0, mt: 0.25, p: 0, ml: 2.75, gap: 0.125 }}
                         >
                           {sections.map((section) => {
-                            const isCurrent = isActive && activeSectionId === section.id;
+                            const isCurrent =
+                              isActive &&
+                              (activeSectionId === section.id ||
+                                activeSectionId === decodeURIComponent(section.id) ||
+                                decodeURIComponent(activeSectionId) === section.id ||
+                                decodeURIComponent(activeSectionId) ===
+                                  decodeURIComponent(section.id));
+
                             return (
                               <Box component="li" key={section.id}>
                                 <Typography
                                   component={Link}
                                   href={`${href}#${section.id}`}
-                                  onClick={onNavigate}
+                                  onClick={(e) => {
+                                    onNavigate?.();
+                                    if (isActive) {
+                                      const decodedId = decodeURIComponent(section.id);
+                                      const el =
+                                        document.getElementById(section.id) ||
+                                        document.getElementById(decodedId);
+                                      if (el) {
+                                        e.preventDefault();
+                                        scrollToElement(el, 84);
+                                        if (window.history.pushState) {
+                                          window.history.pushState(null, "", `${href}#${section.id}`);
+                                        }
+                                        window.dispatchEvent(new Event("hashchange"));
+                                      }
+                                    }
+                                  }}
                                   sx={{
                                     display: "block",
                                     px: 1.5,
                                     py: 0.75,
-                                    borderLeft: "2px solid",
-                                    borderColor: isCurrent ? "primary.main" : "divider",
+                                    borderRadius: "6px",
+                                    bgcolor: isCurrent ? "primary.50" : "transparent",
                                     textDecoration: "none",
                                     fontSize: 12.5,
                                     fontWeight: isCurrent ? 700 : 500,
                                     color: isCurrent ? "primary.main" : "text.secondary",
-                                    "&:hover": { color: "primary.main" },
+                                    transition: "all 0.15s ease",
+                                    "&:hover": { color: "primary.main", bgcolor: "action.hover" },
                                   }}
                                 >
                                   {section.text}

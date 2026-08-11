@@ -31,7 +31,7 @@ const categories: HelpNavCategory[] = [
 describe("<HelpSidebarNav />", () => {
   it("renders the nav list inside a labelled landmark", () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpSidebarNav categories={categories} searchIndex={[]} />, {
+    renderWithProviders(<HelpSidebarNav teacherCategories={categories} searchIndex={[]} />, {
       locale: "en",
     });
 

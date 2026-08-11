@@ -3728,4 +3728,362 @@ export const en: Messages = {
       preview: "Image preview",
     },
   },
+  helpContent: {
+    teacher: {
+      getStarted: {
+        title: "Getting Started",
+        description: "Open your first course and invite students in.",
+        createCourse: {
+          heading: "Create your first course",
+          intro: "From the /teach dashboard, start your first course in four steps.",
+          step1Title: 'Click "Create new course"',
+          step1Body: "Top-right corner of your /teach dashboard.",
+          step2Title: "Fill in the basics",
+          step2Body: "Title, short description, category, and level.",
+          step3Title: "Choose visibility",
+          step3Body: "Draft, Public, or Private.",
+          step4Title: "Save and add content",
+          step4Body: "Start adding modules and lessons to your course.",
+        },
+        inviteStudents: {
+          heading: "Private courses: Invite students",
+          tierBadge: "premium",
+          step1Title: 'Open the "Invite students" tab',
+          step1Body: "In the course editor toolbar.",
+          step2Title: "Enter student email and send",
+          step2Body: "The student receives an invite and can join immediately after signing in.",
+        },
+      },
+      authoring: {
+        title: "Course Authoring",
+        description: "Module tree, lesson types, and block editor.",
+        structure: {
+          heading: "Structure your course content",
+          intro: "Organize content using a 3-level structure: Course → Module → Lesson.",
+          step1Title: 'Click "Add module"',
+          step1Body: "Create a section to group related lessons.",
+          step2Title: "Choose a lesson type",
+          step2Body: "Select Reading, Video, Quiz, Assignment, or Discussion.",
+          step3Title: "Edit content with Block Editor",
+          step3Body:
+            "Use the Tiptap block editor to compose text, images, tables, callouts, and code blocks.",
+          step4Title: "Manage structure in the course panel",
+          step4Body:
+            "Drag and drop to reorder modules and lessons. Click a lesson name to open its editor.",
+        },
+        moduleLock: {
+          heading: "Lock modules by schedule or password",
+          intro:
+            "Control the learning sequence by scheduling module unlock dates or requiring a password.",
+          step1Title: "Set a module unlock date",
+          step1Body:
+            "In module settings, choose the date and time when students will be allowed access.",
+          step2Title: "Set a module password",
+          step2Body: "Students must enter the password you provide to unlock the module.",
+        },
+      },
+      quiz: {
+        title: "Quizzes & Proctoring",
+        description: "Build quizzes, configure 8 question types, and enable anti-cheating proctoring.",
+        examSettings: {
+          heading: "Exam & Quiz Settings",
+          intro:
+            "The system supports two assessment formats: Standalone Quiz and Mid-video Checkpoint.",
+          step1Title: "Time limit and passing score",
+          step1Body:
+            "Set duration in minutes (e.g. 15, 45, 60 min) and minimum passing percentage (e.g. 70%).",
+          step2Title: "Question shuffle and pool picking",
+          step2Body:
+            "Randomly select N questions from the question pool, shuffle question order, shuffle options, and set retake limits.",
+        },
+        questionTypes: {
+          heading: "8 Question Types Supported",
+          type1:
+            "Choice: Single or multiple correct answer questions, supports images, audio, and math formulas.",
+          type2: "True / False: Evaluate statements as True or False.",
+          type3:
+            "Fill in the Blank: Place <1>, <2> placeholders in the question text. Supports synonym variants and MathLive formula input.",
+          type4:
+            "Matching: Pair left and right items with uniform card width. Right side is shuffled for students.",
+          type5:
+            "Classification: Create category boxes and content cards for students to drag into the correct group.",
+          type6:
+            "Ordering: Sequence items in the correct chronological or logical order by drag-and-drop.",
+          type7:
+            "Math: Write questions and answers using KaTeX inline or display math, automatically graded.",
+          type8:
+            "Group: A shared reading/audio/image context containing one or more nested sub-questions.",
+        },
+        proctoring: {
+          heading: "Anti-Cheating Quiz Proctoring",
+          tierBadge: "premium",
+          intro:
+            "Proctoring prevents academic dishonesty when students take remote assessments.",
+          step1Title: "Enable proctoring",
+          step1Body:
+            "Turn on Proctoring in course settings, set the away grace period (5–600 seconds), and enter the honesty pledge text.",
+          step2Title: "Monitor student integrity in Gradebook",
+          step2Body:
+            "The system tracks tab switches and away time automatically. Teachers can open the integrity log in Gradebook to review each attempt.",
+        },
+      },
+      grading: {
+        title: "Assignments & Gradebook",
+        description: "Assignments, submissions, and course gradebook.",
+        assignments: {
+          heading: "Manage Assignments",
+          intro: "Create essay or file submission assignments for students.",
+          step1Title: "Configure assignment instructions",
+          step1Body: "Set submission limits, allowed file types, and grading rubrics.",
+          step2Title: "Review student submissions",
+          step2Body: "View submitted files and text responses.",
+          step3Title: "Grade and provide feedback",
+          step3Body: "Enter score and detailed feedback for each student.",
+        },
+        gradebook: {
+          heading: "Course Gradebook",
+          step1Title: "Overview of all student grades",
+          step1Body:
+            "View consolidated scores across all quizzes, assignments, and proctoring integrity reports.",
+        },
+      },
+      multimedia: {
+        title: "Multimedia",
+        description: "Upload video, audio, images, and manage your media library.",
+        upload: {
+          heading: "Upload and manage Media",
+          intro: "The centralized Media Library helps you manage all course media resources.",
+          step1Title: "Open the Media Library",
+          step1Body:
+            "In the course toolbar, click the Media Library icon to view and manage all resources.",
+          step2Title: "Upload new files",
+          step2Body:
+            "Supports video (mp4, webm), audio (mp3, wav), images (jpg, png, webp), and PDF documents.",
+          step3Title: "Insert media into a lesson",
+          step3Body: "Select a resource from the library and click Insert to add it to the lesson editor.",
+        },
+        videoSource: {
+          heading: "Link external video sources",
+          step1Title: "Choose a video source",
+          step1Body:
+            "Supports YouTube, Vimeo, or direct video URLs. Paste the URL into the input field.",
+          step2Title: "Configure Video Checkpoints",
+          step2Body:
+            "Add quick quiz questions that appear at specific timestamps in the video to boost engagement.",
+        },
+      },
+      classroom: {
+        title: "Classroom Management",
+        description: "Classes, announcements, co-teachers, and live sessions.",
+        announcements: {
+          heading: "Class Announcements",
+          intro:
+            "Send announcements to students in a specific class — they appear on students' notification bell instantly.",
+          step1Title: "Open the Announcements tab",
+          step1Body: "In the course toolbar, switch to the Announcements tab.",
+          step2Title: "Compose and send",
+          step2Body:
+            "Enter the announcement content and select which class to send it to.",
+        },
+        coTeachers: {
+          heading: "Add Co-Teachers",
+          tierBadge: "premium",
+          step1Title: "Open the Co-Teachers tab",
+          step1Body: "In the course toolbar, switch to the Co-Teachers tab.",
+          step2Title: "Enter co-teacher email",
+          step2Body:
+            "The co-teacher receives an invitation email. Once accepted, they can edit content and grade submissions.",
+        },
+        liveSessions: {
+          heading: "Live Sessions",
+          tierBadge: "premium",
+          step1Title: "Create a live session",
+          step1Body:
+            "Schedule a session via Zoom, Google Meet, or a custom link. Students receive a reminder 30 minutes before.",
+          step2Title: "View session history",
+          step2Body: "Track past sessions and student attendance rates.",
+        },
+      },
+      certificates: {
+        title: "Certificates",
+        description: "Issue completion certificates and let students verify them.",
+        settings: {
+          heading: "Certificate Settings",
+          tierBadge: "premium",
+          step1Title: "Open Certificate Settings",
+          step1Body: "In the course toolbar, click Certificates to open the settings panel.",
+          step2Title: "Enable and customize",
+          step2Body:
+            "Turn on certificate issuance, enter the course name to display on the certificate, and choose a template.",
+          step3Title: "View issued certificates",
+          step3Body: "Track which students have completed the course and received their certificate.",
+        },
+        verify: {
+          heading: "Certificate Verification Page",
+          intro:
+            "Each certificate has a unique verification code. Anyone can check authenticity at /certificates/verify.",
+        },
+      },
+      appearance: {
+        title: "Appearance & Branding",
+        description: "Accent colors, theme skins, and course backgrounds.",
+        personalize: {
+          heading: "Personalize Course Appearance",
+          tierBadge: "premium",
+          intro: "Customize the visual style and branding for your course.",
+          step1Title: "Select accent color",
+          step1Body: "Pick a custom brand color for buttons, links, and highlights on the course interface.",
+          step2Title: "Choose a theme skin",
+          step2Body:
+            "Switch between visual theme skins (Bảng Xanh, Tia Sáng, etc.) to inspire a unique learning atmosphere.",
+          step3Title: "Set the course player background",
+          step3Body: "Configure a background pattern or image for the student-facing lesson player.",
+        },
+      },
+      billing: {
+        title: "Billing & Plans",
+        description: "Upgrade plans, payment history, and subscription management.",
+        plans: {
+          heading: "View Plans & Upgrade",
+          step1Title: "Open the Pricing page",
+          step1Body: "Visit /pricing to compare features across Free, Premium, and Ultra plans.",
+          step2Title: "Choose a plan and pay",
+          step2Body: "Pay via VietQR (bank transfer) or MoMo/VNPay payment gateway.",
+          step3Title: "Check subscription status",
+          step3Body:
+            "Go to Account → Payment to see your current plan, expiry date, and transaction history.",
+        },
+      },
+      backup: {
+        title: "Backup & Restore",
+        description: "Back up your entire course and restore from a backup.",
+        steps: {
+          heading: "Backup and Restore a Course",
+          tierBadge: "premium",
+          step1Title: "Open the Backup & Restore panel",
+          step1Body: "In the course toolbar, click the Backup icon to open the management panel.",
+          step2Title: "Download a backup",
+          step2Body:
+            "Click Create backup — the system compresses all course content (metadata + lesson bodies) into a .zip file.",
+          step3Title: "Restore from a backup",
+          step3Body:
+            "Upload the .zip file in the Restore section to recreate the course with all original content.",
+        },
+      },
+    },
+    student: {
+      studentGetStarted: {
+        title: "Getting Started for Students",
+        description: "Browse course catalog, enroll in courses, or join via class invite.",
+        join: {
+          heading: "Find and Join Courses",
+          intro: "Start your learning journey in three steps.",
+          step1Title: "Explore Course Catalog",
+          step1Body: "Browse available courses at /courses by category, keyword, or level.",
+          step2Title: "Enroll or Join via Class Invite",
+          step2Body:
+            "Click Enroll on public courses, or accept your teacher's class invitation email.",
+          step3Title: "Access My Learning",
+          step3Body: 'Find all enrolled courses in the "My Learning" menu in the header.',
+        },
+      },
+      studentLearning: {
+        title: "Learning & Progress",
+        description: "Lesson player, notes, and tracking your progress.",
+        player: {
+          heading: "Using the Lesson Player",
+          intro: "The minimal lesson interface helps you stay focused on the content.",
+          step1Title: "Navigate via the module rail",
+          step1Body:
+            "The left-side rail shows all modules and lessons. Click a lesson name to open it.",
+          step2Title: "Mark a lesson complete",
+          step2Body:
+            "At the end of each lesson, click Complete to update your progress and unlock the next lesson.",
+          step3Title: "Rewatch video lessons",
+          step3Body: "Videos support speeds from 0.5× to 2×, subtitles, and fullscreen mode.",
+        },
+        notes: {
+          heading: "Taking Notes while Learning",
+          step1Title: "Open the Notes panel",
+          step1Body: "Click the pencil icon in the toolbar to open the notes panel on the right.",
+          step2Title: "Create and manage notes",
+          step2Body:
+            "Notes are auto-saved and linked to the current lesson, easy to find later.",
+        },
+      },
+      studentQuizGrading: {
+        title: "Quizzes & Grading",
+        description: "Take assessments, view results, and submit assignments.",
+        quiz: {
+          heading: "Taking a Quiz",
+          step1Title: "Start the quiz",
+          step1Body:
+            "Click Start quiz. If proctoring is enabled, read and confirm the honesty pledge first.",
+          step2Title: "Answer questions",
+          step2Body:
+            "The system supports 8 question types: Choice, True/False, Fill in the Blank, Matching, Classification, Ordering, Math, and Group.",
+          step3Title: "Submit and view results",
+          step3Body:
+            "After submitting, you get your score immediately and can review the correct answers.",
+        },
+        assignment: {
+          heading: "Submitting an Assignment",
+          step1Title: "Read the instructions",
+          step1Body: "Review the assignment description, allowed file formats, and deadline.",
+          step2Title: "Upload your work",
+          step2Body:
+            "Click Choose file to upload your submission. Multiple files may be allowed.",
+          step3Title: "Confirm submission",
+          step3Body:
+            "After a successful submission, you receive a confirmation. Wait for your teacher to grade and provide feedback.",
+        },
+      },
+      studentClassroom: {
+        title: "My Classroom",
+        description: "Class announcements, lesson discussions, and live sessions.",
+        announcements: {
+          heading: "Teacher Announcements",
+          step1Title: "View class announcements",
+          step1Body:
+            "Announcements from your teacher appear on the notification bell and in the course Announcements tab.",
+        },
+        discussion: {
+          heading: "Lesson Discussion",
+          step1Title: "Join the discussion",
+          step1Body:
+            "At the end of each Discussion lesson, ask questions, share thoughts, and reply to classmates.",
+        },
+        liveSessions: {
+          heading: "Join a Live Session",
+          step1Title: "View the session schedule",
+          step1Body:
+            "The Live Sessions tab shows upcoming sessions and their join links.",
+          step2Title: "Join the session",
+          step2Body:
+            "Click Join now to enter the virtual classroom via Zoom, Meet, or your teacher's platform.",
+        },
+      },
+      studentCertificatesProfile: {
+        title: "Certificates & Profile",
+        description: "View earned certificates and update your personal information.",
+        certificates: {
+          heading: "My Completion Certificates",
+          step1Title: "View certificate list",
+          step1Body:
+            "Go to Account → Certificates to see all certificates earned from completed courses.",
+          step2Title: "Download a certificate",
+          step2Body: "Click a certificate to view details and download it as a PDF.",
+          step3Title: "Verify a certificate",
+          step3Body:
+            "Share the unique verification code with employers — they can check authenticity at /certificates/verify.",
+        },
+        profile: {
+          heading: "Update Your Profile",
+          step1Title: "Edit personal information",
+          step1Body:
+            "Go to Account → Profile to update your display name, avatar, and bio.",
+        },
+      },
+    },
+  },
 };
