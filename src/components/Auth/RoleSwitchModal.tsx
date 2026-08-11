@@ -134,15 +134,15 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
               {t("account.roleSwitch.descTeacher")}
             </Typography>
             <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
-              <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
-                {t("common.cancel")}
-              </ModernButton>
               <ModernButton
                 buttonVariant="primary"
                 onClick={handleConfirmRoleChange}
                 loading={submitting}
               >
                 {t("account.roleSwitch.confirmTeacher")}
+              </ModernButton>
+              <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
+                {t("common.cancel")}
               </ModernButton>
             </Box>
           </>
@@ -170,12 +170,16 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                   </Typography>
                 )}
                 <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
-                  <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
-                    {t("common.cancel")}
-                  </ModernButton>
                   {isTeacherToStudentHasData ? (
                     <ModernButton
-                      buttonVariant="straw"
+                      sx={(theme) => {
+                        const p = (theme.vars || theme).palette;
+                        return {
+                          color: p.error.contrastText,
+                          backgroundColor: p.error.main,
+                          "&:hover": { backgroundColor: p.error.dark },
+                        };
+                      }}
                       onClick={() => setStep(2)}
                     >
                       {t("account.roleSwitch.nextStep")}
@@ -189,6 +193,9 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                       {t("account.roleSwitch.confirmStudent")}
                     </ModernButton>
                   )}
+                  <ModernButton buttonVariant="secondary" onClick={onClose} disabled={submitting}>
+                    {t("common.cancel")}
+                  </ModernButton>
                 </Box>
               </>
             ) : (
@@ -201,14 +208,19 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                 </Typography>
                 <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2 }}>
                   <ModernButton
-                    buttonVariant="secondary"
-                    onClick={() => setStep(1)}
-                    disabled={submitting}
-                  >
-                    {t("common.back")}
-                  </ModernButton>
-                  <ModernButton
-                    buttonVariant="son"
+                    sx={(theme) => {
+                      const p = (theme.vars || theme).palette;
+                      return {
+                        color: p.error.contrastText,
+                        backgroundColor: p.error.main,
+                        "&:hover": { backgroundColor: p.error.dark },
+                        "&.Mui-disabled": {
+                          opacity: 0.6,
+                          backgroundColor: p.error.main,
+                          color: p.error.contrastText,
+                        },
+                      };
+                    }}
                     onClick={handleConfirmRoleChange}
                     loading={submitting}
                     disabled={countdown > 0}
@@ -216,6 +228,13 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
                     {countdown > 0
                       ? t("account.roleSwitch.countdownBtn", { seconds: countdown })
                       : t("account.roleSwitch.confirmStudentFinal")}
+                  </ModernButton>
+                  <ModernButton
+                    buttonVariant="secondary"
+                    onClick={() => setStep(1)}
+                    disabled={submitting}
+                  >
+                    {t("common.back")}
                   </ModernButton>
                 </Box>
               </>

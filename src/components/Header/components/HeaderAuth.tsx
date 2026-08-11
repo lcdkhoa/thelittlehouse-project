@@ -213,21 +213,6 @@ export default function HeaderAuth() {
             {t("header.myLearning")}
           </MenuItem>
         )}
-        {user.role !== "admin" ? (
-          <MenuItem
-            onClick={() => {
-              close();
-              setRoleSwitchOpen(true);
-            }}
-          >
-            <ListItemIcon>
-              {user.role === "teacher" ? <BookOpenIcon size={20} /> : <GraduationCapIcon size={20} />}
-            </ListItemIcon>
-            {user.role === "teacher"
-              ? t("account.roleSwitch.switchToStudent")
-              : t("account.roleSwitch.switchToTeacher")}
-          </MenuItem>
-        ) : null}
         <MenuItem
           onClick={() => {
             close();
@@ -262,11 +247,6 @@ export default function HeaderAuth() {
           {t("header.help")}
         </MenuItem>
         <Divider />
-        {/* Một dòng thay cho 9 (D-364). Danh sách radio cũ — 6 bộ giao diện + 3
-            nấc hoa văn — bắt người ta chọn trang trí bằng CHỮ, ngay giữa một
-            menu điều hướng. Nó đã dọn sang /account/theme, nơi mỗi bộ có ảnh
-            trang thu nhỏ. Năm ô màu giữ lại để vẫn nhận ra mình đang ở bộ nào
-            mà không tốn thêm dòng nào. */}
         <MenuItem
           onClick={() => {
             close();
@@ -297,6 +277,22 @@ export default function HeaderAuth() {
             <ChevronIcon size={16} />
           </Box>
         </MenuItem>
+        <Divider />
+        {user.role !== "admin" ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              setRoleSwitchOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              {user.role === "teacher" ? <BookOpenIcon size={20} /> : <GraduationCapIcon size={20} />}
+            </ListItemIcon>
+            {user.role === "teacher"
+              ? t("account.roleSwitch.switchToStudent")
+              : t("account.roleSwitch.switchToTeacher")}
+          </MenuItem>
+        ) : null}
         <Divider />
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
