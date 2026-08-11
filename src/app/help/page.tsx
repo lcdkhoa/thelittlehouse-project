@@ -13,11 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("help.title");
 }
 
-// Public teacher help guide overview. No DB reads and no per-user data, so this
-// page stays statically renderable — do not add runtime/dynamic exports here.
+// Public help guide overview. Statically renderable for performance.
 export default async function HelpPage() {
   const t = await getT();
-  const groups = getAllGroups();
+  const teacherGroups = getAllGroups("teacher");
+  const studentGroups = getAllGroups("student");
 
   return (
     <Box sx={{ maxWidth: HELP_BLOCK_MAX, mx: "auto" }}>
@@ -26,7 +26,7 @@ export default async function HelpPage() {
         title={t("help.title")}
         subtitle={t("help.subtitle")}
       />
-      <HelpOverviewGrid groups={groups} />
+      <HelpOverviewGrid teacherGroups={teacherGroups} studentGroups={studentGroups} />
     </Box>
   );
 }

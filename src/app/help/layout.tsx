@@ -11,24 +11,37 @@ import { HELP_RAIL_WIDTH } from "@/components/HelpGuide/constants";
 // documentation surface, not an app screen. The rail is fixed to the viewport's
 // left edge and <main> offsets itself by exactly the rail's width.
 export default async function HelpLayout({ children }: { children: React.ReactNode }) {
-  const categories = getHelpNav();
-  const searchIndex = getHelpSearchIndex();
+  const teacherCategories = getHelpNav("teacher");
+  const studentCategories = getHelpNav("student");
+  const teacherSearch = getHelpSearchIndex("teacher");
+  const studentSearch = getHelpSearchIndex("student");
+  const searchIndex = [...teacherSearch, ...studentSearch];
 
   return (
-    <>
-      <HelpSidebarNav categories={categories} searchIndex={searchIndex} />
+    <Box sx={{ bgcolor: "#ffffff", minHeight: "100vh" }}>
+      <HelpSidebarNav
+        teacherCategories={teacherCategories}
+        studentCategories={studentCategories}
+        searchIndex={searchIndex}
+      />
       <Box
         component="main"
         sx={{
           ml: { xs: 0, md: `${HELP_RAIL_WIDTH}px` },
-          px: { xs: 2, md: 4 },
+          px: { xs: 2.5, md: 6 },
           py: { xs: 3, md: 5 },
+          bgcolor: "#ffffff",
+          minHeight: "100vh",
         }}
       >
-        <HelpMobileNav categories={categories} searchIndex={searchIndex} />
+        <HelpMobileNav
+          teacherCategories={teacherCategories}
+          studentCategories={studentCategories}
+          searchIndex={searchIndex}
+        />
         {children}
       </Box>
       <HelpScrollTop />
-    </>
+    </Box>
   );
 }

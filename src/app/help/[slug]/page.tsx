@@ -2,13 +2,13 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Box, Paper, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { getLocale, getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { getAllGroups, getGroupBySlug, HELP_GROUP_ORDER } from "@/lib/help-content";
+import { getAllGroups, getGroupBySlug, STUDENT_HELP_GROUP_ORDER } from "@/lib/help-content";
 import { resolveLocale } from "@/utils/resolve-locale";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
-import HelpMDXContent from "@/components/HelpGuide/HelpMDXContent";
+import HelpHTMLContent from "@/components/HelpGuide/HelpHTMLContent";
 import HelpTableOfContents from "@/components/HelpGuide/HelpTableOfContents";
 import HelpTocDrawer from "@/components/HelpGuide/HelpTocDrawer";
 import HelpPager from "@/components/HelpGuide/HelpPager";
@@ -20,7 +20,9 @@ interface HelpGroupPageProps {
 }
 
 export async function generateStaticParams() {
-  return getAllGroups().map((group) => ({ slug: group.slug }));
+  const teacherSlugs = getAllGroups("teacher").map((group) => ({ slug: group.slug }));
+  const studentSlugs = getAllGroups("student").map((group) => ({ slug: group.slug }));
+  return [...teacherSlugs, ...studentSlugs];
 }
 
 export async function generateMetadata({ params }: HelpGroupPageProps): Promise<Metadata> {
@@ -30,9 +32,7 @@ export async function generateMetadata({ params }: HelpGroupPageProps): Promise<
   return pageTitleFromLabel(resolveLocale(group.title, "en"));
 }
 
-// Public teacher help guide, one page per group. No DB reads and no per-user
-// data, so this page stays statically renderable — do not add runtime/dynamic
-// exports here.
+// Public help guide, one page per group. Statically renderable.
 export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
   const { slug } = await params;
   const group = getGroupBySlug(slug);
@@ -40,8 +40,12 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
 
   const [t, locale] = await Promise.all([getT(), getLocale()]);
 
-  const groups = getAllGroups();
-  const index = HELP_GROUP_ORDER.indexOf(slug as (typeof HELP_GROUP_ORDER)[number]);
+  const isStudentGroup = (STUDENT_HELP_GROUP_ORDER as readonly string[]).includes(slug);
+  const role = isStudentGroup ? "student" : "teacher";
+  const groups = getAllGroups(role);
+
+  const groupSlugs = groups.map((g) => g.slug);
+  const index = groupSlugs.indexOf(slug);
   const previous = index > 0 ? groups[index - 1] : undefined;
   const next = index >= 0 && index < groups.length - 1 ? groups[index + 1] : undefined;
 
@@ -53,43 +57,42 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
           xs: "1fr",
           lg: `minmax(0, ${HELP_CONTENT_MAX}px) ${HELP_TOC_WIDTH}px`,
         },
-        gap: 4,
+        gap: 5,
         alignItems: "start",
         maxWidth: HELP_BLOCK_MAX,
         mx: "auto",
       }}
     >
-      <Paper
-        variant="outlined"
-        sx={{ minWidth: 0, p: { xs: 2.5, md: 5 }, borderRadius: 3, borderColor: "divider" }}
-      >
+      <Box component="article" sx={{ minWidth: 0 }}>
         <ModernBreadcrumb
           items={[
             { label: t("common.home"), href: "/" },
             { label: t("help.title"), href: "/help" },
             { label: resolveLocale(group.title, locale) },
           ]}
-          sx={{ mb: 2 }}
+          sx={{ mb: 2.5 }}
         />
         <Typography
           component="h1"
           sx={{
             fontFamily: "var(--font-display)",
             fontWeight: 800,
-            fontSize: { xs: 26, md: 34 },
-            mb: 1,
+            fontSize: { xs: 28, md: 36 },
+            letterSpacing: "-0.02em",
+            mb: 1.5,
+            color: "text.primary",
           }}
         >
           {resolveLocale(group.title, locale)}
         </Typography>
-        <Typography sx={{ fontSize: 15, color: "text.secondary", mb: 3 }}>
+        <Typography sx={{ fontSize: 16, color: "text.secondary", mb: 4, lineHeight: 1.6 }}>
           {resolveLocale(group.description, locale)}
         </Typography>
 
         <HelpTocDrawer />
-        <HelpMDXContent content={group.content} />
+        <HelpHTMLContent content={group.content} />
         <HelpPager previous={previous} next={next} />
-      </Paper>
+      </Box>
 
       <Box
         sx={{

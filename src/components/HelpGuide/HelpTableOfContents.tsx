@@ -16,10 +16,8 @@ interface HelpTableOfContentsProps {
   articleSelector?: string;
 }
 
-const SCROLL_OFFSET = HEADER_HEIGHT + 26;
+const SCROLL_OFFSET = HEADER_HEIGHT + 24;
 
-// Resolves its own `t` via `useTranslation()` — a function can't cross the
-// server→client prop boundary.
 export default function HelpTableOfContents({
   articleSelector = ".help-prose",
 }: HelpTableOfContentsProps) {
@@ -30,9 +28,19 @@ export default function HelpTableOfContents({
     const article = document.querySelector(articleSelector);
     if (!article) return;
 
+    // Filter only VISIBLE headings (excludes hidden locale content blocks)
     const items = Array.from(article.querySelectorAll<HTMLElement>("h2, h3"))
-      .map((el) => ({ id: el.id, text: el.textContent ?? "", level: Number(el.tagName[1]) }))
-      .filter((item) => item.id);
+      .filter((el) => {
+        if (!el.id) return false;
+        const hiddenParent = el.closest('[style*="display: none"], [style*="display:none"]');
+        if (hiddenParent) return false;
+        return true;
+      })
+      .map((el) => ({
+        id: el.id,
+        text: el.textContent?.replace(/^#\s*/, "").trim() ?? "",
+        level: Number(el.tagName[1]),
+      }));
 
     setToc(items);
   }, [articleSelector]);
@@ -43,10 +51,15 @@ export default function HelpTableOfContents({
   if (toc.length === 0) return null;
 
   const handleClick = (id: string) => {
-    const el = document.getElementById(id);
+    const decodedId = decodeURIComponent(id);
+    const el = document.getElementById(id) || document.getElementById(decodedId);
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY - SCROLL_OFFSET;
     window.scrollTo({ top, behavior: "smooth" });
+    if (window.history.pushState) {
+      window.history.pushState(null, "", `#${id}`);
+    }
+    window.dispatchEvent(new Event("hashchange"));
   };
 
   return (
@@ -59,8 +72,9 @@ export default function HelpTableOfContents({
         borderRadius: 2.5,
         border: "1px solid",
         borderColor: "divider",
-        bgcolor: "background.paper",
-        p: 2,
+        bgcolor: "#ffffff",
+        p: 2.5,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
       }}
     >
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
@@ -68,10 +82,11 @@ export default function HelpTableOfContents({
         <Typography
           variant="caption"
           sx={{
-            fontWeight: 700,
-            letterSpacing: "0.06em",
+            fontWeight: 800,
+            letterSpacing: "0.08em",
             textTransform: "uppercase",
             color: "text.secondary",
+            fontSize: 11,
           }}
         >
           {t("help.onThisPage")}
@@ -80,7 +95,12 @@ export default function HelpTableOfContents({
 
       <Box component="ol" sx={{ m: 0, p: 0, listStyle: "none" }}>
         {toc.map((item) => {
-          const isActive = activeId === item.id;
+          const isActive =
+            activeId === item.id ||
+            activeId === decodeURIComponent(item.id) ||
+            decodeURIComponent(activeId) === item.id ||
+            decodeURIComponent(activeId) === decodeURIComponent(item.id);
+
           return (
             <Box
               key={item.id}
@@ -103,10 +123,11 @@ export default function HelpTableOfContents({
                   borderLeft: "2px solid",
                   borderColor: isActive ? "primary.main" : "transparent",
                   borderRadius: "0 6px 6px 0",
-                  fontSize: item.level === 3 ? 12 : 12.5,
+                  fontSize: item.level === 3 ? 12 : 13,
                   fontWeight: isActive ? 700 : 500,
                   color: isActive ? "primary.main" : "text.secondary",
-                  bgcolor: isActive ? "action.selected" : "transparent",
+                  bgcolor: isActive ? "primary.50" : "transparent",
+                  transition: "all 0.15s ease",
                   "&:hover": { bgcolor: "action.hover", color: "primary.main" },
                 }}
               >
