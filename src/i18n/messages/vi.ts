@@ -326,7 +326,7 @@ export const vi = {
       titleStudentStep2: "Xác nhận chuyển đổi vai trò",
       descTeacher: "Bạn sẽ được mở quyền tạo khóa học, bài giảng và quản lý lớp học.",
       descStudentNoData: "Bạn có chắc chắn muốn chuyển sang giao diện Học sinh?",
-      warningHasData: "Tài khoản của bạn hiện có {courses} khóa học và {classes} lớp học. Khi chuyển sang giao diện Học sinh, khu vực quản lý giảng dạy (/teach) sẽ tạm ẩn. Toàn bộ dữ liệu của bạn vẫn được giữ an toàn 100%.",
+      warningHasData: "CẢNH BÁO MẠNH: Tài khoản của bạn đang quản lý {courses} khóa học và {classes} lớp học với các học viên đang theo học. Khi chuyển sang giao diện Học sinh, khu vực giảng dạy (/teach) và các công cụ quản lý lớp sẽ tạm thời bị ẩn. Mặc dù bài giảng và tiến trình của học viên vẫn an toàn 100%, công tác giảng dạy và hỗ trợ học viên sẽ bị gián đoạn.",
       countdownWarning: "Lưu ý quan trọng",
       countdownDesc: "Vui lòng chờ 10 giây để đảm bảo bạn không vô tình bấm nhầm.",
       confirmTeacher: "Chuyển sang Giáo viên",
