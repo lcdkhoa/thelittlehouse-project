@@ -5,7 +5,7 @@ import { Box, CircularProgress, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import ModernButton from "@/components/ModernButton";
 import ModernAlert from "@/components/ModernAlert";
-import { GraduationCapIcon, BookOpenIcon } from "@/components/icons";
+import { GraduationCapIcon, AlertIcon } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -116,7 +116,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
       ? t("account.roleSwitch.titleStudentStep1")
       : t("account.roleSwitch.titleStudentStep2");
 
-  const icon = targetRole === "teacher" ? <GraduationCapIcon size={22} /> : <BookOpenIcon size={22} />;
+  const icon = targetRole === "teacher" ? <GraduationCapIcon size={22} /> : <AlertIcon size={22} />;
 
   return (
     <ModernDialog
