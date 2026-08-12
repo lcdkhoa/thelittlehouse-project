@@ -13,6 +13,7 @@
 import type { BrandConfig } from "@/brands/types";
 import {
   LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
   LESSON_TYPE_WASH_VAR,
   lessonTypeColors,
 } from "./lesson-type-colors";
@@ -36,10 +37,14 @@ export function semanticCssVars(
   // theme.ts để `SkinThemeProvider` bọc lại được theo subtree — học sinh thấy màu
   // theo skin của CHỦ khoá học, giống mọi biến --lh-* khác.
   const lessonVars = Object.fromEntries(
-    Object.entries(lessonTypeColors(brand)).flatMap(([type, { color, wash }]) => [
-      [LESSON_TYPE_COLOR_VAR[type as keyof typeof LESSON_TYPE_COLOR_VAR], color],
-      [LESSON_TYPE_WASH_VAR[type as keyof typeof LESSON_TYPE_WASH_VAR], wash],
-    ]),
+    Object.entries(lessonTypeColors(brand)).flatMap(([type, { color, wash, rgb }]) => {
+      const k = type as keyof typeof LESSON_TYPE_COLOR_VAR;
+      return [
+        [LESSON_TYPE_COLOR_VAR[k], color],
+        [LESSON_TYPE_WASH_VAR[k], wash],
+        [LESSON_TYPE_RGB_VAR[k], rgb],
+      ];
+    }),
   );
   return {
     "--lh-surface-page": s.background.default,

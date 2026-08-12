@@ -2253,7 +2253,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
         key: l.id,
         depth: 2,
         label: l.title,
-        dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+        dot: LESSON_TYPE_META[l.type].color,
       });
     for (const sec of mod.sections) {
       rows.push({ key: `s-${sec.id}`, depth: 2, label: sec.title, dot: "text.disabled" });
@@ -2262,7 +2262,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
           key: l.id,
           depth: 3,
           label: l.title,
-          dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+          dot: LESSON_TYPE_META[l.type].color,
         });
     }
   }
@@ -2972,7 +2972,7 @@ function LessonDialog({
           >
             {LESSON_TYPES.map((lt) => {
               const active = type === lt;
-              const palette = LESSON_TYPE_META[lt].palette;
+              const meta = LESSON_TYPE_META[lt];
               return (
                 <Box
                   key={lt}
@@ -2986,31 +2986,27 @@ function LessonDialog({
                       setType(lt);
                     }
                   }}
-                  sx={(theme) => {
-                    /* v8 ignore next -- theme.vars is always populated by the cssVariables
-                       theme (D-157); the plain `theme` fallback only applies pre-hydration. */
-                    const p = (theme.vars || theme).palette;
-                    return {
-                      display: "flex",
-                      gap: 1.5,
-                      alignItems: "flex-start",
-                      p: 1.5,
-                      cursor: "pointer",
-                      borderRadius: `${tokens.radius.md}px`,
-                      border: "1.5px solid",
-                      borderColor: active ? `${palette}.main` : "divider",
-                      bgcolor: active ? `rgba(${p[palette].mainChannel} / 0.08)` : "transparent",
-                      boxShadow: active
-                        ? `0 0 0 3px rgba(${p[palette].mainChannel} / 0.16)`
-                        : "none",
-                      transition: "all .14s",
-                      "&:hover": { borderColor: `${palette}.main` },
-                      "&:focus-visible": {
-                        outline: "2px solid",
-                        outlineColor: `${palette}.main`,
-                        outlineOffset: 2,
-                      },
-                    };
+                  sx={{
+                    display: "flex",
+                    gap: 1.5,
+                    alignItems: "flex-start",
+                    p: 1.5,
+                    cursor: "pointer",
+                    borderRadius: `${tokens.radius.md}px`,
+                    border: "1.5px solid",
+                    // Màu theo LOẠI BÀI qua biến CSS (D-383). Alpha tự chọn từ bộ ba
+                    // kênh `--lh-lesson-*-rgb` — biến CSS không có `mainChannel` của
+                    // MUI, nên `theme.vars.palette[...]` không dùng được ở đây nữa.
+                    borderColor: active ? meta.color : "divider",
+                    bgcolor: active ? `rgba(${meta.rgb} / 0.08)` : "transparent",
+                    boxShadow: active ? `0 0 0 3px rgba(${meta.rgb} / 0.16)` : "none",
+                    transition: "all .14s",
+                    "&:hover": { borderColor: meta.color },
+                    "&:focus-visible": {
+                      outline: "2px solid",
+                      outlineColor: meta.color,
+                      outlineOffset: 2,
+                    },
                   }}
                 >
                   <LessonTypeIcon type={lt} size={40} />
@@ -3020,7 +3016,7 @@ function LessonDialog({
                         {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
                       </Typography>
                       {active ? (
-                        <CheckIcon size={18} sx={{ ml: "auto", color: `${palette}.main` }} />
+                        <CheckIcon size={18} sx={{ ml: "auto", color: meta.color }} />
                       ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>

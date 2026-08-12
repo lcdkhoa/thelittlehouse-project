@@ -60,3 +60,34 @@ describe("LessonTypeIcon — màu theo loại bài (D-383)", () => {
     expect(document.querySelector('[data-testid="hook-tile"]')?.tagName.toLowerCase()).toBe("svg");
   });
 });
+
+describe("LessonTypeIcon — chuẩn hoá prop sx (nhánh mảng vs đơn)", () => {
+  // `sx` được gộp bằng `Array.isArray(sx) ? sx : sx ? [sx] : []` ở CẢ hai nhánh
+  // tile/không-tile ⇒ 6 nhánh. Test cho đủ để cỡ/màu do call site đè vẫn ăn.
+  //
+  // LƯU Ý API dễ nhầm (chính test này đã nhầm lúc đầu): khi `tile` bật, `sx` đi
+  // vào Box BỌC NGOÀI còn `data-testid` đi vào <svg> BÊN TRONG — hai node khác
+  // nhau. Nên phải đọc style ở đúng node mang sx.
+  const sxNode = (testid: string, tile: boolean) => {
+    const svg = document.querySelector(`[data-testid="${testid}"]`) as HTMLElement;
+    return tile ? (svg.parentElement as HTMLElement) : svg;
+  };
+  it.each([true, false])("nhận sx dạng MẢNG (tile=%s)", (tile) => {
+    renderWithProviders(
+      <LessonTypeIcon type="READING" tile={tile} sx={[{ opacity: 0.5 }]} data-testid="sx-arr" />,
+    );
+    expect(getComputedStyle(sxNode("sx-arr", tile)).opacity).toBe("0.5");
+  });
+
+  it.each([true, false])("nhận sx dạng OBJECT đơn (tile=%s)", (tile) => {
+    renderWithProviders(
+      <LessonTypeIcon type="READING" tile={tile} sx={{ opacity: 0.25 }} data-testid="sx-obj" />,
+    );
+    expect(getComputedStyle(sxNode("sx-obj", tile)).opacity).toBe("0.25");
+  });
+
+  it.each([true, false])("không có sx thì vẫn dựng bình thường (tile=%s)", (tile) => {
+    renderWithProviders(<LessonTypeIcon type="READING" tile={tile} data-testid="sx-none" />);
+    expect(document.querySelector('[data-testid="sx-none"]')).toBeTruthy();
+  });
+});

@@ -5,6 +5,7 @@ import { blend, contrast, srgbToOklch } from "./oklch";
 import {
   LESSON_TYPE_COLOR_VAR,
   LESSON_TYPE_HUE,
+  LESSON_TYPE_RGB_VAR,
   LESSON_TYPE_WASH_VAR,
   lessonTypeColors,
 } from "./lesson-type-colors";
@@ -61,6 +62,17 @@ describe("lessonTypeColors", () => {
         }
       });
 
+      it("rgb là bộ ba kênh 0-255 khớp đúng màu hex", () => {
+        for (const t of LESSON_TYPES) {
+          expect(colors[t].rgb).toMatch(/^\d{1,3} \d{1,3} \d{1,3}$/);
+          const parts = colors[t].rgb.split(" ").map(Number);
+          const fromHex = (colors[t].color.slice(1).match(/../g) as string[]).map((h) =>
+            parseInt(h, 16),
+          );
+          expect(parts).toEqual(fromHex);
+        }
+      });
+
       it("wash đúng là màu trộn 12% lên thẻ", () => {
         for (const t of LESSON_TYPES) {
           expect(colors[t].wash).toBe(blend(colors[t].color, card, 0.12));
@@ -92,6 +104,9 @@ describe("lessonTypeColors", () => {
     expect(new Set(all).size).toBe(12);
     expect(LESSON_TYPE_COLOR_VAR.READING).toBe("--lh-lesson-reading");
     expect(LESSON_TYPE_WASH_VAR.READING).toBe("--lh-lesson-reading-wash");
+    expect(LESSON_TYPE_RGB_VAR.READING).toBe("--lh-lesson-reading-rgb");
+    const rgbNames = LESSON_TYPES.map((t) => LESSON_TYPE_RGB_VAR[t]);
+    expect(new Set([...all, ...rgbNames]).size).toBe(18);
   });
 
   it("skin ít bão hoà KHÔNG ra màu bùn — chroma phải theo tỉ lệ appetite", () => {

@@ -13,7 +13,7 @@ import type { BrandConfig } from "@/brands/types";
 // của mọi trang qua semantic.ts → theme.ts. `import type` bị xoá lúc biên dịch nên
 // không tạo cạnh runtime. Danh sách khoá lấy từ LESSON_TYPE_HUE bên dưới.
 import type { LessonType } from "@/lib/validation";
-import { blend, contrast, maxChroma, oklchToHex, srgbToOklch } from "./oklch";
+import { blend, contrast, hexToRgb, maxChroma, oklchToHex, srgbToOklch } from "./oklch";
 
 export type LessonColorSkin = Pick<BrandConfig, "semantic" | "ramps">;
 
@@ -43,6 +43,18 @@ const varMap = (suffix: string) =>
 
 export const LESSON_TYPE_COLOR_VAR = varMap("");
 export const LESSON_TYPE_WASH_VAR = varMap("-wash");
+/**
+ * Bộ ba kênh `"r g b"` để call site tự chọn alpha — thay cho
+ * `palette[x].mainChannel` của MUI mà biến CSS không có. Cùng khuôn với
+ * `--lh-shadow-rgb` đã có trong `semantic.ts`.
+ *
+ * Dùng cho tint TRANG TRÍ ở alpha tuỳ ý (ví dụ bộ chọn loại bài trong
+ * CourseEditor: 0.08 nền, 0.16 vòng focus). KHÔNG dùng nó thay `-wash` cho tile:
+ * `-wash` là hex ĐẶC đã trộn sẵn lên thẻ, nên bảo đảm AA của nó là xác định;
+ * một lớp `rgba()` trong suốt thì màu thật phụ thuộc thứ nằm sau tile, tức bảo
+ * đảm AA sẽ không còn kiểm được.
+ */
+export const LESSON_TYPE_RGB_VAR = varMap("-rgb");
 
 /** Độ mờ của tile trong `LessonTypeIcon` — wash phải khớp con số này. */
 const WASH_ALPHA = 0.12;
@@ -82,17 +94,22 @@ function deriveOne(
       contrast(color, wash) >= AA;
     // Chốt an toàn để vòng lặp luôn kết thúc; với 6 skin hiện tại không bao giờ
     // chạm (đậm thêm nhiều nhất là ΔL 0.025, ở Trời Xanh/DISCUSSION).
-    if (ok || L <= 0.2) return { color, wash };
+    if (ok || L <= 0.2) {
+      const rgb = hexToRgb(color)
+        .map((v) => Math.round(v * 255))
+        .join(" ");
+      return { color, wash, rgb };
+    }
     L -= 0.005;
   }
   /* c8 ignore next 2 -- vòng lặp trên luôn return trước khi cạn 400 bước */
   throw new Error("lessonTypeColors: không hội tụ");
 }
 
-/** 6 màu + 6 wash cho một skin. Thuần: cùng input luôn cho cùng output. */
+/** 6 màu + wash + bộ ba kênh cho một skin. Thuần: cùng input luôn cùng output. */
 export function lessonTypeColors(
   skin: LessonColorSkin,
-): Record<LessonType, { color: string; wash: string }> {
+): Record<LessonType, { color: string; wash: string; rgb: string }> {
   const card = skin.semantic.background.paper;
   const page = skin.semantic.background.default;
   const body = skin.semantic.background.body;
@@ -100,5 +117,5 @@ export function lessonTypeColors(
   const appetite = base.C / maxChroma(base.L, base.h);
   return Object.fromEntries(
     ALL_TYPES.map((t) => [t, deriveOne(appetite, base.L, LESSON_TYPE_HUE[t], card, page, body)]),
-  ) as Record<LessonType, { color: string; wash: string }>;
+  ) as Record<LessonType, { color: string; wash: string; rgb: string }>;
 }

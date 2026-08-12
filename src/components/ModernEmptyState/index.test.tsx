@@ -59,3 +59,27 @@ describe("ModernEmptyState — cỡ icon (Đ-9a, D-383)", () => {
     expect(getComputedStyle(svg).fontSize).not.toBe("38px");
   });
 });
+
+describe("ModernEmptyState — chuẩn hoá prop sx", () => {
+  it("nhận sx dạng MẢNG", () => {
+    const { container } = renderWithProviders(
+      <ModernEmptyState
+        icon={<GraduationCapIcon size={32} />}
+        description="x"
+        sx={[{ opacity: 0.5 }]}
+      />,
+    );
+    expect(getComputedStyle(container.firstElementChild as HTMLElement).opacity).toBe("0.5");
+  });
+
+  it("nhận sx dạng OBJECT đơn", () => {
+    const { container } = renderWithProviders(
+      <ModernEmptyState
+        icon={<GraduationCapIcon size={32} />}
+        description="x"
+        sx={{ opacity: 0.25 }}
+      />,
+    );
+    expect(getComputedStyle(container.firstElementChild as HTMLElement).opacity).toBe("0.25");
+  });
+});

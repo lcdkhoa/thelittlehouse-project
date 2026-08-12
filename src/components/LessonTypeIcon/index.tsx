@@ -5,7 +5,11 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { ComponentType } from "react";
 import type { LessonType } from "@/lib/validation";
 import { radius } from "@/styles/brand.config";
-import { LESSON_TYPE_COLOR_VAR, LESSON_TYPE_WASH_VAR } from "@/styles/lesson-type-colors";
+import {
+  LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
+  LESSON_TYPE_WASH_VAR,
+} from "@/styles/lesson-type-colors";
 import {
   BookOpenIcon,
   PlayIcon,
@@ -24,6 +28,8 @@ export type { LessonType };
 const vars = (t: LessonType) => ({
   color: `var(${LESSON_TYPE_COLOR_VAR[t]})`,
   wash: `var(${LESSON_TYPE_WASH_VAR[t]})`,
+  /** Bộ ba kênh "r g b" cho call site cần alpha riêng: `rgba(${rgb} / 0.08)`. */
+  rgb: `var(${LESSON_TYPE_RGB_VAR[t]})`,
 });
 
 /**
@@ -39,7 +45,7 @@ const vars = (t: LessonType) => ({
  */
 export const LESSON_TYPE_META: Record<
   LessonType,
-  { color: string; wash: string; Icon: ComponentType<IconProps> }
+  { color: string; wash: string; rgb: string; Icon: ComponentType<IconProps> }
 > = {
   READING: { ...vars("READING"), Icon: BookOpenIcon },
   VIDEO: { ...vars("VIDEO"), Icon: PlayIcon },

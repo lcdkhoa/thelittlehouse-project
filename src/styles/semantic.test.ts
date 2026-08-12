@@ -4,6 +4,7 @@ import { LESSON_TYPES } from "@/lib/validation";
 import { getThemeSkin, THEME_IDS, THEMES } from "@/themes/registry";
 import {
   LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
   LESSON_TYPE_WASH_VAR,
   lessonTypeColors,
 } from "./lesson-type-colors";
@@ -58,11 +59,12 @@ describe("semanticCssVars — page pattern layer (D-354 pha 4)", () => {
 });
 
 describe("semanticCssVars — màu loại bài (D-383)", () => {
-  it("bơm đủ 12 biến loại bài, giá trị là hex đặc", () => {
+  it("bơm đủ 18 biến loại bài: màu + wash là hex đặc, rgb là bộ ba kênh", () => {
     const vars = semanticCssVars(THEMES["nha-nho"].skin);
     for (const t of LESSON_TYPES) {
       expect(vars[LESSON_TYPE_COLOR_VAR[t]]).toMatch(/^#[0-9A-F]{6}$/);
       expect(vars[LESSON_TYPE_WASH_VAR[t]]).toMatch(/^#[0-9A-F]{6}$/);
+      expect(vars[LESSON_TYPE_RGB_VAR[t]]).toMatch(/^\d{1,3} \d{1,3} \d{1,3}$/);
     }
   });
 
@@ -88,6 +90,7 @@ describe("semanticCssVars — màu loại bài (D-383)", () => {
       const keys = [
         ...LESSON_TYPES.map((t) => LESSON_TYPE_COLOR_VAR[t]),
         ...LESSON_TYPES.map((t) => LESSON_TYPE_WASH_VAR[t]),
+        ...LESSON_TYPES.map((t) => LESSON_TYPE_RGB_VAR[t]),
       ];
       for (const k of keys) expect(vars[k], `${id} thiếu ${k}`).toBeTruthy();
     }
