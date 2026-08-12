@@ -75,6 +75,24 @@ describe("packMemory", () => {
     ]);
   });
 
+  it("KHÔNG lùa việc đang staged của người dùng vào commit ảnh chụp", async () => {
+    // `git commit` không có pathspec commit MỌI thứ đang staged. Chạy memory:pack
+    // giữa lúc đang dở việc thì việc đó bị commit kèm, dưới một message nói về
+    // memory — sai lịch sử mà không có gì báo.
+    const f = await fixture();
+    await writeFile(path.join(f.repoDir, "dang-lam-do.txt"), "việc chưa xong\n", "utf8");
+    git(f.repoDir, "add", "dang-lam-do.txt");
+
+    await f.run();
+
+    expect(git(f.repoDir, "show", "--name-only", "--format=", "HEAD").split("\n").sort()).toEqual([
+      ".memory-backup/manifest.json",
+      ".memory-backup/memory.zip",
+    ]);
+    // ...và việc kia vẫn còn staged, chưa bị lấy đi.
+    expect(git(f.repoDir, "diff", "--cached", "--name-only")).toBe("dang-lam-do.txt");
+  });
+
   it("KHÔNG có trailer Co-Authored-By (luật repo)", async () => {
     const f = await fixture();
     await f.run();

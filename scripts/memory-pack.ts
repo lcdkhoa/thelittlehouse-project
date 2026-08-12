@@ -149,12 +149,17 @@ export async function packMemory(opts: PackOptions): Promise<PackResult> {
   }
 
   const message = `chore(memory): ảnh chụp memory — ${manifest.fileCount} file, ${fmtKB(manifest.zipBytes)}`;
+  // `-- <pathspec>` là BẮT BUỘC, không phải cho gọn: `git commit` không có
+  // pathspec commit MỌI thứ đang staged, nên chạy script này giữa lúc đang dở
+  // việc sẽ lùa việc đó vào commit ảnh chụp memory — sai lịch sử, không ai báo.
   const commit = git(opts.repoDir, [
     "commit",
     "-q",
     "--author=lcdkhoa <lcdkhoa@hotmail.com>",
     "-m",
     message,
+    "--",
+    ...rel,
   ]);
   if (commit.status !== 0) throw new Error(`git commit thất bại: ${commit.stdout}`);
   opts.log(`✓ Đã commit: ${message}`);
