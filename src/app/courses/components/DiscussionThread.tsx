@@ -467,7 +467,7 @@ export default function DiscussionThread({
 
       {topLevel.length === 0 ? (
         <ModernEmptyState
-          icon={<ChatIcon size={38} />}
+          icon={<ChatIcon size={32} />}
           description={t("courses.discussion.empty")}
         />
       ) : (

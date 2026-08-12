@@ -82,7 +82,10 @@ export default function RevocationQueue({
       )}
 
       {items.length === 0 ? (
-        <ModernEmptyState icon={<CheckCircleIcon />} description={t("admin.certificates.empty")} />
+        <ModernEmptyState
+          icon={<CheckCircleIcon size={32} />}
+          description={t("admin.certificates.empty")}
+        />
       ) : (
         <ModernPanel title={t("common.list")} count={items.length}>
           <Stack spacing={2}>

@@ -42,7 +42,7 @@ export default function FallingBehindPanel({
     >
       {rows.length === 0 ? (
         <ModernEmptyState
-          icon={<SproutIcon size={28} />}
+          icon={<SproutIcon size={32} />}
           description={t("teach.hub.overview.behindEmpty")}
         />
       ) : (

@@ -78,7 +78,7 @@ export default function PendingInvitesList({ classId }: { classId: string | null
         </Typography>
       ) : rows.length === 0 ? (
         <ModernEmptyState
-          icon={<UsersIcon size={28} />}
+          icon={<UsersIcon size={32} />}
           description={t("teach.class.pendingInvitesEmpty")}
         />
       ) : (

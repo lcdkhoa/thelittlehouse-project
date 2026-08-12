@@ -303,7 +303,7 @@ export default function RosterTable({
         {classKind === "OPEN" && rows.length === 0 ? (
           <Box sx={{ p: 2 }}>
             <ModernEmptyState
-              icon={<UsersIcon size={28} />}
+              icon={<UsersIcon size={32} />}
               description={t("teach.class.openLearnersEmpty")}
             />
           </Box>

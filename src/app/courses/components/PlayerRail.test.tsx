@@ -48,9 +48,7 @@ describe("PlayerRail", () => {
     // Title + back link render, but in the pinned header — not inside the scroll
     // area — so they stay put while the module tree scrolls.
     expect(scroll).not.toContainElement(screen.getByText("Course One"));
-    expect(scroll).not.toContainElement(
-      screen.getByRole("link", { name: /all courses/i }),
-    );
+    expect(scroll).not.toContainElement(screen.getByRole("link", { name: /all courses/i }));
     // A module (part of the scrolling tree) is inside the scroll container.
     expect(scroll).toContainElement(screen.getByRole("button", { name: /module one/i }));
   });
@@ -263,5 +261,34 @@ describe("PlayerRail", () => {
     renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} />);
     expect(screen.getByText("Discussion")).toBeInTheDocument();
     expect(screen.getByText("Assignment")).toBeInTheDocument();
+  });
+});
+
+describe("PlayerRail — icon loại bài GIỮ MỜ có chủ ý (D-383)", () => {
+  // Chốt một QUYẾT ĐỊNH THIẾT KẾ, không phải một bug: nếu phiên sau đổi rãnh sang
+  // màu loại bài thì test này đỏ và buộc đọc lại lý do ở comment trong PlayerRail.
+  // Đã chứng minh test đỏ được: tạm đổi sx thành LESSON_TYPE_META[...].color thì
+  // cả hai test dưới đây fail.
+  it("dùng text.secondary, KHÔNG dùng biến màu loại bài", () => {
+    renderWithProviders(<PlayerRail {...baseProps} />);
+    const icon = screen.getAllByTestId("rail-lesson-type-icon")[0];
+    const color = getComputedStyle(icon).color;
+    expect(color).not.toContain("--lh-lesson");
+  });
+
+  it("hai loại bài khác nhau vẫn cho CÙNG một màu ở rãnh", () => {
+    const mod = {
+      ...baseProps.modules[0],
+      groups: [
+        {
+          ...baseProps.modules[0].groups[0],
+          lessons: [lesson({ id: "a", type: "READING" }), lesson({ id: "b", type: "VIDEO" })],
+        },
+      ],
+    } as PlayerModule;
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} />);
+    const icons = screen.getAllByTestId("rail-lesson-type-icon");
+    expect(icons.length).toBeGreaterThanOrEqual(2);
+    expect(getComputedStyle(icons[0]).color).toBe(getComputedStyle(icons[1]).color);
   });
 });

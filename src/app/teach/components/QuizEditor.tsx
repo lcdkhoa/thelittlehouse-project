@@ -3555,7 +3555,7 @@ function QuizEditor({
 
           {questions.length === 0 ? (
             <ModernEmptyState
-              icon={<StackIcon size={38} />}
+              icon={<StackIcon size={32} />}
               title={t("teach.quiz.emptyQuestionsTitle")}
               description={t("teach.quiz.emptyQuestionsBody")}
               action={

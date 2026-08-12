@@ -6,6 +6,11 @@ import type { ComponentType } from "react";
 import type { LessonType } from "@/lib/validation";
 import { radius } from "@/styles/brand.config";
 import {
+  LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
+  LESSON_TYPE_WASH_VAR,
+} from "@/styles/lesson-type-colors";
+import {
   BookOpenIcon,
   PlayIcon,
   HeadphonesIcon,
@@ -19,41 +24,60 @@ import {
 // call sites keep working; the definition itself lives in @/lib/validation next to
 // LESSON_TYPES, where pure/server code can reach it too (D-282).
 export type { LessonType };
-export type LessonPaletteKey = "primary" | "secondary" | "success" | "error" | "info";
+
+const vars = (t: LessonType) => ({
+  color: `var(${LESSON_TYPE_COLOR_VAR[t]})`,
+  wash: `var(${LESSON_TYPE_WASH_VAR[t]})`,
+  /** Bộ ba kênh "r g b" cho call site cần alpha riêng: `rgba(${rgb} / 0.08)`. */
+  rgb: `var(${LESSON_TYPE_RGB_VAR[t]})`,
+});
 
 /**
- * The four (+assignment) lesson-type "rooms" (Playful-Editorial §6): each type
- * owns a palette + a custom line-icon. Single source shared by the teacher
- * editor and the player rail — replaces the duplicated local meta maps.
+ * Sáu "phòng học" (Playful-Editorial §6): mỗi loại bài có màu + line-icon riêng.
+ * Nguồn duy nhất, dùng chung cho editor của giáo viên và bề mặt học sinh.
+ *
+ * Màu đi qua biến CSS `--lh-lesson-*` (D-383) chứ KHÔNG qua token semantic MUI:
+ * đo được là 6 token semantic không đủ hue — `tia-sang` khai
+ * `primary[600] === info[600] === "#026597"` nên chỉ còn 5 hue phân biệt cho 6
+ * loại bài, tức bất khả thi chứ không phải khó. Dùng biến CSS cũng để
+ * `SkinThemeProvider` bọc lại được theo subtree, nhờ đó học sinh thấy màu theo
+ * skin của CHỦ khoá học.
  */
 export const LESSON_TYPE_META: Record<
   LessonType,
-  { palette: LessonPaletteKey; Icon: ComponentType<IconProps> }
+  { color: string; wash: string; rgb: string; Icon: ComponentType<IconProps> }
 > = {
-  READING: { palette: "primary", Icon: BookOpenIcon },
-  VIDEO: { palette: "error", Icon: PlayIcon },
-  AUDIO: { palette: "info", Icon: HeadphonesIcon },
-  QUIZ: { palette: "secondary", Icon: HelpIcon },
-  DISCUSSION: { palette: "success", Icon: ChatIcon },
-  ASSIGNMENT: { palette: "info", Icon: FileIcon },
+  READING: { ...vars("READING"), Icon: BookOpenIcon },
+  VIDEO: { ...vars("VIDEO"), Icon: PlayIcon },
+  AUDIO: { ...vars("AUDIO"), Icon: HeadphonesIcon },
+  QUIZ: { ...vars("QUIZ"), Icon: HelpIcon },
+  DISCUSSION: { ...vars("DISCUSSION"), Icon: ChatIcon },
+  ASSIGNMENT: { ...vars("ASSIGNMENT"), Icon: FileIcon },
 };
 
 /**
  * LessonTypeIcon — a lesson type's identity. `tile` (default) renders a
  * soft-tinted rounded square holding the icon, which tilts/scales on hover
  * (suppressed under reduced-motion); `tile={false}` renders just the icon
- * (inline, e.g. the player rail). Color derives from the type's palette token.
+ * (inline, e.g. the player rail). Color comes from the type's `--lh-lesson-*` var.
  */
 export default function LessonTypeIcon({
   type,
   size = 32,
   tile = true,
   sx,
+  "data-testid": dataTestId,
 }: {
   type: LessonType;
   size?: number;
   tile?: boolean;
   sx?: SxProps<Theme>;
+  /**
+   * Chuyển thẳng xuống `IconBase` (nó đã nhận prop này). Phải là prop tường minh
+   * chứ không phải `data-*` tuỳ ý: `IconBase` KHÔNG spread `...rest`, nên mọi
+   * `data-*` khác bị bỏ rơi im lặng và test bám vào nó sẽ "xanh rỗng".
+   */
+  "data-testid"?: string;
 }) {
   const meta = LESSON_TYPE_META[type];
   const Icon = meta.Icon;
@@ -62,7 +86,8 @@ export default function LessonTypeIcon({
     return (
       <Icon
         size={size}
-        sx={[{ color: `${meta.palette}.main` }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+        data-testid={dataTestId}
+        sx={[{ color: meta.color }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       />
     );
   }
@@ -70,15 +95,17 @@ export default function LessonTypeIcon({
   return (
     <Box
       sx={[
-        (theme) => ({
+        {
           width: size,
           height: size,
           borderRadius: `${radius.sm}px`,
           display: "grid",
           placeItems: "center",
           flexShrink: 0,
-          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
-          color: `${meta.palette}.main`,
+          // Wash tính trước ở tầng biến CSS (không dùng `color-mix`: repo chưa có
+          // tiền lệ nào), nên ở đây không cần channel triple từ theme nữa.
+          bgcolor: meta.wash,
+          color: meta.color,
           "& > svg": { transition: "transform 0.15s ease" },
           "@media (hover: hover)": {
             "&:hover > svg": { transform: "rotate(-4deg) scale(1.08)" },
@@ -87,11 +114,11 @@ export default function LessonTypeIcon({
             "& > svg": { transition: "none" },
             "&:hover > svg": { transform: "none" },
           },
-        }),
+        },
         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
       ]}
     >
-      <Icon size={Math.round(size * 0.55)} />
+      <Icon size={Math.round(size * 0.55)} data-testid={dataTestId} />
     </Box>
   );
 }

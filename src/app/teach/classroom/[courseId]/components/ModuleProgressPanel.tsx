@@ -56,7 +56,7 @@ export default function ModuleProgressPanel({
     >
       {modules.length === 0 ? (
         <ModernEmptyState
-          icon={<StackIcon size={28} />}
+          icon={<StackIcon size={32} />}
           description={t("teach.hub.overview.noModules")}
         />
       ) : (
