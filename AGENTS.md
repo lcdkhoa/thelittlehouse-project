@@ -35,7 +35,7 @@ This file provides guidance to Codex and other coding agents when working with c
 > which are authoritative:
 >
 > - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-380**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-381**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.agents/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
@@ -245,8 +245,17 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
     Oracle Cloud); sau này sẽ thêm môi trường khác theo cùng tiền tố.
   - **TUYỆT ĐỐI KHÔNG**: `git branch -d/-D deploy/*`, `git push --delete`, `push --force`, rebase,
     reset, hay commit thẳng lên nó. Khi dọn nhánh cũ (`git branch --merged` rồi xoá hàng loạt),
-    `deploy/*` **luôn nằm ngoài danh sách** — kể cả khi nó hiện ra là "đã merged". Nhánh merged mà
-    xoá được **không** đồng nghĩa với nên xoá: nó là con trỏ tới thứ đang chạy trên máy thật.
+    `deploy/*` **luôn nằm ngoài danh sách** — kể cả khi nó hiện ra là "đã merged", và kể cả khi đo
+    ra nó **không chứa nội dung riêng nào**. Đây là quyết định của owner về một con trỏ môi trường,
+    không phải suy luận từ nội dung nhánh; giữ hay xoá là quyền của owner, không phải của agent.
+  - **Đo được 2026-08-12, ghi ra để đừng suy lung tung về nhánh này:** `deploy/oracle` đi trước
+    `master` 8 commit nhưng **cả 8 đều là merge commit** (`git log --no-merges master..deploy/oracle`
+    rỗng) và **tree hash của nó trùng khít master** ⇒ không có code riêng. Toàn bộ cấu hình deploy
+    (`deploy/deploy.sh`, `deploy/crontab.oracle`, `deploy/run-cron.sh`, `docker-compose.yml`,
+    `.github/workflows/deploy-oracle.yml`) nằm **trên `master`**. Workflow deploy **không tham chiếu
+    nhánh này** — nó chạy `deploy.sh ${{ github.ref_name }}`, tức tên **tag**; còn `deploy.sh` mặc
+    định `REF="${1:-master}"` rồi `git reset --hard origin/$REF`. Nhánh chỉ có tác dụng nếu ai đó
+    chạy tay `deploy.sh deploy/oracle` trên máy.
   - **Điểm xuất phát của mọi thay đổi là `master`.** Tạo nhánh việc luôn kèm điểm gốc tường minh:
     `git checkout -b <tên> master`. Không bao giờ nhánh ra **từ** `deploy/*`, không cherry-pick
     ngược từ nó.
