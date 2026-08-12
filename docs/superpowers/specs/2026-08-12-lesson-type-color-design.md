@@ -113,19 +113,33 @@ phải kiểm lại bằng tay mỗi lần thêm skin.
    Có chốt an toàn `L ≤ 0.2` để vòng lặp không chạy vô hạn; với 6 skin hiện tại nó **không
    bao giờ chạm** (đậm thêm nhiều nhất là ΔL 0.01, ở Trời Xanh/DISCUSSION).
 
-**Ba nền phải kiểm** — thiếu nền thứ ba là đúng cái đã ship một chip 4.28:1 lần trước:
+**Bốn nền phải kiểm:**
 
-1. `semantic.background.paper` — icon/nhãn trên thẻ.
-2. `semantic.background.default` — `SyllabusAccordion`, `HeroChapterRail`.
-3. **wash 12% của chính nó** trộn lên thẻ — `LessonTypeIcon/index.tsx:80` đặt
+1. `semantic.background.paper` — icon/nhãn trên thẻ (`neutral[0]` = `#FFFFFF` ở cả 6 skin).
+2. `semantic.background.default` — `SyllabusAccordion`, `HeroChapterRail` (`neutral[50]`).
+3. `semantic.background.body` — `--lh-surface-raised`, mặt nổi nhẹ (`neutral[100]`).
+   **Đây là nền TỐI NHẤT trong ba mặt sáng, và là nền thực sự RÀNG BUỘC.**
+4. **wash 12% của chính nó** trộn lên thẻ — `LessonTypeIcon/index.tsx:80` đặt
    `bgcolor: rgba(main / 0.12)` rồi `color: main` lên trên.
+
+**Đính chính khung ban đầu của chính spec này:** bản nháp đầu chỉ kiểm nền 1, 2 và 4, và mô tả
+nền 4 (wash) là "nền khó nhất". **Sai, đo được.** `contrast(màu, wash)` bằng
+`contrast(màu, thẻ)` tới 2 chữ số thập phân ở **cả 36** trường hợp — wash 12% của một màu tối
+trộn lên trắng vẫn gần trắng, nên phép kiểm đó gần như **không bao giờ ràng buộc**. Nền wash chỉ
+khó ở ca _chip môn học_ (wash gần-trắng cố định, có chroma), không phải ở đây.
+
+Bỏ sót nền 3 làm **3 trong 36 màu tụt dưới AA**, tất cả ở Trời Xanh: READING **4.22**,
+DISCUSSION **4.31**, ASSIGNMENT **4.44**. Đây đúng là **lặp lại** loại lỗi "kiểm thiếu nền" đã
+ghi ở D-382. Thêm nền 3 vào thì vòng đậm-dần tự xử lý (ΔL 0.005–0.025) và 3 hex đổi thành
+`#8C6823` / `#347C22` / `#26787C`.
 
 Hàm phải **đọc token** `semantic.background.paper` / `.default`, **không hardcode** `#FFFFFF`.
 Đã đo: cả 6 skin hiện tại đều có `paper: neutral[0]` = `#FFFFFF`, nhưng skin sau có thể dùng
 thẻ hơi ngà — hardcode thì AA sai âm thầm.
 
-**Kết quả đã kiểm** (`design-review.local/validate-rooms-fixed.mjs`): 6 skin × 6 loại =
-**36 màu, thấp nhất 4.51:1, 0 màu dưới AA**, tách hue nhỏ nhất 60°.
+**Kết quả đã kiểm** (`design-review.local/validate-rooms-fixed.mjs`, đã tính cả nền 3): 6 skin ×
+6 loại = **36 màu, thấp nhất 4.51:1, 0 màu dưới AA**, tách hue nhỏ nhất 60°. Ràng buộc chặt nhất
+là AUDIO của Trời Xanh, **4.51:1 trên `background.body`**.
 
 **Đường dẫn tới component** — dùng hook có sẵn, không thêm cơ chế:
 
@@ -147,6 +161,24 @@ READING: { color: "var(--lh-lesson-reading)", wash: "var(--lh-lesson-reading-was
 `LessonTypeIcon` dùng `meta.color` cho `color` và `meta.wash` cho `bgcolor` của tile — bỏ
 `rgba(...mainChannel / 0.12)` vì biến CSS không có channel triple. `LessonPaletteKey` chỉ
 được tham chiếu **trong chính file của nó** (đã grep cả repo) ⇒ xoá được, không lan.
+
+`LessonTypeIcon` thêm một prop optional `data-testid` **chuyển tiếp thẳng xuống `IconBase`**
+(`IconBase` đã nhận sẵn prop này — `IconBase.tsx:33`; chỉ `LessonTypeIcon` là không chuyển
+tiếp). Owner đã đồng ý thêm. Cần nó để test chốt được "rãnh giữ mờ" ở §2.1 — nếu không,
+`IconBase` **không** spread `...rest` nên mọi `data-*` khác bị **bỏ rơi im lặng** và test thành
+xanh rỗng.
+
+**Ràng buộc import (quan trọng):** `lesson-type-colors.ts` chỉ được
+`import type { LessonType }`, **không** `import { LESSON_TYPES }` ở runtime.
+Lý do đo được: `src/lib/validation.ts:1-14` kéo theo zod + ~14 module `lib/*`
+(`assignment-questions`, `chart-question`, `group-question`, `quiz-proctor`,
+`admin-audit-actions`, …). `semantic.ts` được `theme.ts` dùng, mà `theme.ts` nằm trên đường
+client của **mọi** trang; hiện `semantic.ts` chỉ import `page-pattern` + type. Nên danh sách
+khoá ở runtime lấy từ `Object.keys(LESSON_TYPE_HUE)`; kiểu `Record<LessonType, number>` vẫn
+làm "thêm loại bài mà quên bảng màu" thành **lỗi biên dịch**, giữ nguyên bảo đảm D-282.
+(Đã kiểm: **không** có vòng import — `themes/registry.ts` chỉ import brands/skins/types, không
+chạm `styles/semantic`. Và **không** có vấn đề hiệu năng: `semanticCssVars` chỉ được gọi từ
+`theme.ts:247` (đã memo) và `skin-css-vars.ts:41` (có cache riêng) ⇒ chạy một lần mỗi skin.)
 
 ### 2.3 Đ-9a — `ModernEmptyState`
 
@@ -176,12 +208,16 @@ Ngưỡng: ~70% trên code mới (D-234). Bug fix phải có test **đỏ trư�
 
 - **`src/styles/lesson-type-colors.test.ts`** — cổng thật, test theo **tính chất** chứ không
   snapshot hex: với **mọi** skin trong `THEMES` × mọi `LESSON_TYPES`, assert AA ≥ 4.5 trên cả
-  ba nền và tách hue ≥ 60°. Vì lặp qua registry nên **skin thêm sau cũng bị soi**, và sửa ramp
-  làm tụt tương phản sẽ đỏ. Snapshot hex thì chỉ "xanh rỗng".
+  **bốn** nền và tách hue ≥ 60°. Vì lặp qua registry nên **skin thêm sau cũng bị soi**, và sửa
+  ramp làm tụt tương phản sẽ đỏ. Snapshot hex thì chỉ "xanh rỗng".
 - **`LessonPane`** — assert nhãn + icon lấy màu **theo loại bài**, và hai loại khác nhau cho
-  hai màu khác nhau (viết trước, phải thấy ĐỎ với code hiện tại). Kèm vòng **đủ 4 vai**
-  (student / teacher-owner / co-teacher ACCEPTED / admin) assert **cả bốn ra CÙNG một màu** —
+  hai màu khác nhau (viết trước, phải thấy ĐỎ với code hiện tại). Kèm vòng vai
+  (student / teacher-owner / co-teacher ACCEPTED / admin) assert **tất cả ra CÙNG một màu** —
   bề mặt này không được rẽ theo vai (D-213).
+  **Nói thẳng giới hạn của test này:** `LessonPane` chỉ nhận `isTeacher` / `canModerate` /
+  `preview` / `isGuest` — không có tham số nào phân biệt _co-teacher_ với _admin_, nên 4 vai
+  gọi tên thực chất chỉ còn **3 tổ hợp prop khác nhau**. Ghi đúng như vậy trong test thay vì
+  nhận là "phủ 4 vai"; muốn phủ thật 4 vai thì phải test ở tầng resolve prop, ngoài phạm vi đợt này.
 - **`PlayerRail`** — test chốt icon loại bài **vẫn mờ**, để lựa chọn có chủ ý ở §2.1 không bị
   phiên sau lặng lẽ đảo.
 - **`ModernEmptyState`** — assert icon dựng ra có `width`/`height` = `32` dạng **attribute**.
