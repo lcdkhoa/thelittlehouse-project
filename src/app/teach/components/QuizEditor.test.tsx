@@ -130,13 +130,7 @@ vi.mock("./BankPickerDialog", () => ({
 // Image picker: a control surface so the Image insert action can be driven
 // end-to-end (media-thumb render + remove branches).
 vi.mock("@/components/Media/ImagePickerDialog", () => ({
-  default: ({
-    open,
-    onSelect,
-  }: {
-    open: boolean;
-    onSelect: (img: { url: string }) => void;
-  }) =>
+  default: ({ open, onSelect }: { open: boolean; onSelect: (img: { url: string }) => void }) =>
     open ? (
       <button onClick={() => onSelect({ url: "https://img.example/pic.png" })}>
         MOCK_PICK_IMAGE
@@ -214,7 +208,9 @@ describe("QuizEditor import toolbar (Batch B)", () => {
     expect(importBtn).toHaveAttribute("data-variant", "secondary");
 
     await user.click(importBtn);
-    expect(await screen.findByRole("menuitem", { name: /import from \.docx/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("menuitem", { name: /import from \.docx/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /add from bank/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /import json/i })).toBeInTheDocument();
   });
@@ -512,5 +508,48 @@ describe("QuizEditor save flow", () => {
     const save = screen.getByRole("button", { name: /save quiz/i });
     await user.click(save);
     expect(await screen.findByText(/validation failed/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Đ-7 — 11 ô trong file này chỉ có `placeholder` (không phải tên khả truy cập),
+ * cộng 2 ô tích bọc `FormControlLabel label=""` tức VÔ DANH. Tất cả nằm trong
+ * hàng LẶP nên tên phải mang chỉ số.
+ *
+ * Ràng buộc D-186 phải giữ: nút "Insert content" (chèn công thức / media) đứng
+ * cạnh từng ô đáp án. Nếu việc thêm nhãn làm React remount control thì nút đó
+ * hoặc state MathLive có thể mất — có test chốt nó còn.
+ */
+describe("QuizEditor — tên khả truy cập của các ô (Đ-7)", () => {
+  // Dùng helper CHUNG `ensureStarterQuestion` (quizEditorTestUtils) thay vì tự
+  // đoán tên nút: nó lo cả CTA rỗng ("add the first question"), dialog chọn
+  // loại, và mở rộng thẻ câu hỏi. Tôi đã đoán sai tên nút một lần ở đây.
+  const addQuestion = async () => {
+    const u = userEvent.setup();
+    renderQuiz();
+    await ensureStarterQuestion(u);
+    return u;
+  };
+
+  it("mỗi ô phương án có tên riêng theo chỉ số", async () => {
+    await addQuestion();
+    expect(screen.getByLabelText("Option 1")).toBeInstanceOf(HTMLTextAreaElement);
+    expect(screen.getByLabelText("Option 2")).toBeInstanceOf(HTMLTextAreaElement);
+  });
+
+  it("ô tích 'đáp án đúng' có tên riêng theo chỉ số — nó bọc FormControlLabel label=\"\"", async () => {
+    await addQuestion();
+    expect(screen.getByLabelText("Option 1 is correct")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Option 2 is correct")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("thêm nhãn KHÔNG làm mất nút chèn công thức/media (D-186)", async () => {
+    await addQuestion();
+    expect(screen.getAllByRole("button", { name: /insert content/i }).length).toBeGreaterThan(0);
+  });
+
+  it("đúng MỘT element trả lời tên 'Option 1' — nhãn không nhân đôi", async () => {
+    await addQuestion();
+    expect(screen.getAllByLabelText("Option 1")).toHaveLength(1);
   });
 });

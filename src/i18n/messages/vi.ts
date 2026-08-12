@@ -2926,6 +2926,14 @@ export const vi = {
       optionsLabelSingle: "Các phương án (Chọn 1 đáp án duy nhất đúng)",
       optionsLabelMulti: "Các phương án (Tích chọn tất cả đáp án đúng)",
       optionPlaceholder: "Phương án số {number}",
+      // Đ-7: mọi ô dưới đây nằm trong hàng LẶP — xem ghi chú ở en.ts.
+      optionCorrect: "Phương án {n} là đáp án đúng",
+      trueFalseValue: "Mệnh đề {n} đúng hay sai",
+      newVariant: "Biến thể mới được chấp nhận",
+      newBlankDistractor: "Đáp án gây nhiễu mới",
+      pairLeftItem: "Vế trái, cặp {n}",
+      pairRightItem: "Vế phải, cặp {n}",
+      extraRightItem: "Đáp án gây nhiễu {n}",
       addOption: "Thêm phương án",
       blanksLabel: "Từ khóa đáp án & Chỗ trống",
       blankLabel: "Chỗ trống {number}",
@@ -3063,6 +3071,9 @@ export const vi = {
         categoriesLabel: "Nhóm phân loại",
         hint: "Học sinh phân loại đáp án bằng cách kéo thả vào đúng nhóm. Một nhóm chứa thể được nhiều đáp án.",
         categoryPlaceholder: "Tên của nhóm",
+        // Đ-7: hàng LẶP ⇒ tên mang chỉ số.
+        categoryItem: "Tên của nhóm {n}",
+        answersItem: "Các đáp án thuộc nhóm {n}",
         addCategory: "Thêm nhóm mới",
         answersPlaceholder: "Nhập các đáp án, ngăn cách bằng dấu , hoặc ;  (VD: 150, 152; 155)",
         answerCount: "{count} đáp án",
@@ -3105,10 +3116,14 @@ export const vi = {
         seriesHint:
           "Khai báo các thành phần của biểu đồ để làm đáp án chuẩn. Lưu ý: Tổng phần trăm cột phải đạt 100% đối với biểu đồ Tròn/Miền.",
         partLabelPlaceholder: "Tên thành phần (VD: Công nghiệp)",
+        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số — xem ghi chú ở en.ts.
+        partItem: "Tên thành phần {n}",
         addSeries: "Thêm thành phần",
         xLabelsLabel: "Cột mốc trục X (dành cho biểu đồ miền)",
         xLabelPlaceholder: "VD: Năm 1990",
+        xLabelItem: "Cột mốc trục X {n}",
         addXLabel: "Thêm mốc mới",
+        newDistractor: "Nhãn gây nhiễu mới",
         distractorsLabel: "Đáp án gây nhiễu",
         distractorsHint:
           "Nhãn nhiễu sai được thêm vào danh sách lựa chọn để tăng độ thử thách. Bỏ trống nếu không cần thiết.",

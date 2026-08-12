@@ -2931,6 +2931,15 @@ export const en: Messages = {
       optionsLabelSingle: "Options (select the one correct answer)",
       optionsLabelMulti: "Options (check all correct answers)",
       optionPlaceholder: "Option {number}",
+      // Đ-7: mọi ô dưới đây nằm trong hàng LẶP, nên tên phải mang chỉ số —
+      // không thì đáp án 1 và đáp án 5 đều đọc là "Đáp án".
+      optionCorrect: "Option {n} is correct",
+      trueFalseValue: "Statement {n} is true or false",
+      newVariant: "New accepted variant",
+      newBlankDistractor: "New distractor",
+      pairLeftItem: "Left item, pair {n}",
+      pairRightItem: "Right item, pair {n}",
+      extraRightItem: "Distractor answer {n}",
       addOption: "Add option",
       blanksLabel: "Blanks & accepted answers",
       blankLabel: "Blank {number}",
@@ -3068,6 +3077,9 @@ export const en: Messages = {
         categoriesLabel: "Categories (bins)",
         hint: "Learners drag each answer into the correct category. A category can hold many answers.",
         categoryPlaceholder: "Category name",
+        // Đ-7: hàng LẶP ⇒ tên mang chỉ số.
+        categoryItem: "Category {n} name",
+        answersItem: "Answers for category {n}",
         addCategory: "Add category",
         answersPlaceholder: "Answers in this category, separated by , or ;  (e.g. 150, 152; 155)",
         answerCount: "{count} answers",
@@ -3108,10 +3120,15 @@ export const en: Messages = {
         seriesHint:
           "Each row is one chart part with its label and correct value. Students rebuild this chart. For pie/area charts, values must total 100% (per column).",
         partLabelPlaceholder: "Part name (e.g. Agriculture)",
+        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số. GroupCard chỉ vẽ nhãn, nó KHÔNG
+        // dựng role="group" nên không cấp ngữ cảnh nhóm cho screen reader.
+        partItem: "Part {n} name",
         addSeries: "Add part",
         xLabelsLabel: "X-axis points (area chart)",
         xLabelPlaceholder: "e.g. 1990",
+        xLabelItem: "X-axis point {n}",
         addXLabel: "Add point",
+        newDistractor: "New distractor label",
         distractorsLabel: "Distractor labels",
         distractorsHint:
           "Wrong labels mixed into the chip tray to make labeling harder. Leave empty if not needed.",

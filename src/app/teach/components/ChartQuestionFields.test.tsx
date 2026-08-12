@@ -498,7 +498,9 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
         { label: "B", values: [50, 50] },
       ],
     });
-    const { getByDisplayValue } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
     fireEvent.change(getByDisplayValue("1"), { target: { value: "Year 1" } });
     expect((onChange.mock.calls[0][0] as ChartData).xLabels?.[0]).toBe("Year 1");
   });
@@ -513,7 +515,9 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
         { label: "B", values: [70, 70, 60] },
       ],
     });
-    const { getByDisplayValue } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
     const row = getByDisplayValue("3").closest(".MuiStack-root") as HTMLElement;
     fireEvent.click(row.querySelector("button") as HTMLElement);
     const next = onChange.mock.calls[0][0] as ChartData;
@@ -686,7 +690,10 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
 
   it("shows BAR axis defaults when chart.axis is undefined, and each field's onChange fills the other's fallback", () => {
     const onChange = vi.fn();
-    const chart = { ...normalizeChartData({ kind: "BAR" }), axis: undefined } as unknown as ChartData;
+    const chart = {
+      ...normalizeChartData({ kind: "BAR" }),
+      axis: undefined,
+    } as unknown as ChartData;
     const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
     expect((getByLabelText("Y-axis maximum") as HTMLInputElement).value).toBe("100");
     expect((getByLabelText("Unit") as HTMLInputElement).value).toBe("%");
@@ -719,5 +726,35 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
     fireEvent.change(tol, { target: { value: "" } });
     const next = onChange.mock.calls[0][0] as ChartData;
     expect(next.tolerance).toBe(0);
+  });
+});
+
+/**
+ * Đ-7 — 3 ô trong file này chỉ có `placeholder`, tức KHÔNG có tên khả truy cập
+ * (placeholder biến mất khi gõ). Hai trong đó là hàng LẶP nên tên phải mang chỉ
+ * số. `GroupCard` chỉ vẽ nhãn, nó KHÔNG dựng `role="group"` nên không cấp ngữ
+ * cảnh nhóm — vì vậy chỉ số phải nằm trong chính tên của ô.
+ *
+ * Dùng `Wrapper` (i18n THẬT). Các describe khác trong file này truyền
+ * `t = (k) => k`, và với translator đó thì tham số `{n}` bị bỏ qua hoàn toàn —
+ * assert ở đó sẽ là xanh rỗng.
+ */
+describe("ChartQuestionFields — tên khả truy cập của các ô (Đ-7)", () => {
+  it("mỗi ô tên thành phần có tên riêng theo chỉ số", () => {
+    renderWithProviders(<Wrapper chart={emptyChartData()} onChange={vi.fn()} />);
+    expect(screen.getByLabelText("Part 1 name")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Part 2 name")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("ô thêm nhãn gây nhiễu có tên, không chỉ có placeholder", () => {
+    renderWithProviders(<Wrapper chart={emptyChartData()} onChange={vi.fn()} />);
+    expect(screen.getByLabelText("New distractor label")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("với biểu đồ AREA, mỗi cột mốc trục X có tên riêng theo chỉ số", () => {
+    const area = { ...emptyChartData(), kind: "AREA" as const, xLabels: ["1990", "2000"] };
+    renderWithProviders(<Wrapper chart={area} onChange={vi.fn()} />);
+    expect(screen.getByLabelText("X-axis point 1")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("X-axis point 2")).toBeInstanceOf(HTMLInputElement);
   });
 });
