@@ -427,6 +427,8 @@ export const vi = {
       subtitle: "Kiểm soát các email và cập nhật khóa học bạn muốn nhận.",
       description: "Chọn loại nội dung bạn muốn nhận qua email.",
       courseTitle: "Thông báo khóa học",
+      // Đ-7: một Select cho MỖI khoá học — xem ghi chú ở en.ts.
+      coursePick: "Thông báo cho {course}",
       courseDescription:
         "Bật tắt và tùy chỉnh thông báo, lời nhắc hoặc hoạt động thảo luận từ các khóa học bạn đã tham gia.",
       selectedCount: "Đã chọn {count}/{count}",
@@ -2535,6 +2537,8 @@ export const vi = {
       // Đ-7: mỗi HÀNG đáp án cần tên riêng có chỉ số — xem ghi chú ở en.ts.
       optionItem: "Đáp án {n}",
       optionCorrect: "Đáp án {n} là đáp án đúng",
+      // Đ-7: ô tích chọn một câu hỏi trong dialog ngân hàng — xem ghi chú ở en.ts.
+      selectQuestion: "Chọn câu hỏi này",
       correct: "Đúng",
       trueLabel: "Đúng",
       falseLabel: "Sai",
@@ -2779,6 +2783,8 @@ export const vi = {
     },
     class: {
       openClassLabel: "Học tự do",
+      // Đ-7: Select chọn lớp đang xem — xem ghi chú ở en.ts.
+      pickClass: "Lớp đang xem",
       seatCount: "{count} ghế đang dùng",
       ended: "Đã kết thúc",
       create: "Tạo lớp",
@@ -2833,6 +2839,8 @@ export const vi = {
       admitSelected: "Nhận vào lớp ({count})",
       admitted: "Đã nhận {count} học viên vào lớp",
       selectAll: "Chọn tất cả",
+      // Đ-7: ô tích chọn từng học viên — xem ghi chú ở en.ts.
+      selectLearner: "Chọn {name}",
       seatsLocked: "Hết ghế (đang dùng {current}/{limit}). Nâng gói để nhận thêm.",
       upgradeSeats: "Nâng gói",
       admitByEmailTitle: "Mời / nhận bằng email",

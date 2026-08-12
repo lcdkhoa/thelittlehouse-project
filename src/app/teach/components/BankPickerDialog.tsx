@@ -205,7 +205,13 @@ export default function BankPickerDialog({
                 "&:hover": { bgcolor: "action.hover" },
               }}
             >
-              <Checkbox checked={!!selected[row.id]} sx={{ p: 0.5, mt: -0.25 }} />
+              {/* Thẻ bọc là <Stack> trần nên ô tích không lấy được tên từ nội
+                  dung hàng. `slotProps.input`, không `inputProps` (MUI 9). */}
+              <Checkbox
+                slotProps={{ input: { "aria-label": t("teach.bank.selectQuestion") } }}
+                checked={!!selected[row.id]}
+                sx={{ p: 0.5, mt: -0.25 }}
+              />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500 }}>
                   {row.prompt.length > 140 ? `${row.prompt.slice(0, 140)}…` : row.prompt}

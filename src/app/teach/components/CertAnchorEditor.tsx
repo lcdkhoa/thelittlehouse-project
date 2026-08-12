@@ -233,6 +233,7 @@ export default function CertAnchorEditor({
               {t("certs.fontSize")}
             </Typography>
             <Slider
+              aria-label={t("certs.fontSize")}
               size="small"
               min={0.02}
               max={0.25}

@@ -423,6 +423,8 @@ export const en: Messages = {
       subtitle: "Control which emails and course alerts you receive.",
       description: "Choose what we may send to your inbox.",
       courseTitle: "Course communications",
+      // Đ-7: một Select cho MỖI khoá học, nên tên phải kèm tên khoá.
+      coursePick: "Notifications for {course}",
       courseDescription:
         "Toggle and customize alerts for relevant announcements, reminders, or discussion forums activity for courses you're enrolled in.",
       selectedCount: "{count} of {count} selected",
@@ -2540,6 +2542,9 @@ export const en: Messages = {
       // thì người dùng screen reader không phân biệt được hàng 2 với hàng 5.
       optionItem: "Option {n}",
       optionCorrect: "Option {n} is correct",
+      // Đ-7: ô tích chọn một câu hỏi trong dialog lấy từ ngân hàng. Thẻ bọc là
+      // <Stack> trần nên ô tích không lấy được tên từ nội dung hàng.
+      selectQuestion: "Select this question",
       correct: "Correct",
       trueLabel: "True",
       falseLabel: "False",
@@ -2785,6 +2790,9 @@ export const en: Messages = {
     },
     class: {
       openClassLabel: "Self-paced learners",
+      // Đ-7: Select chọn lớp đang xem. FormControl bọc nó KHÔNG có InputLabel
+      // nên combobox vô danh — đo được.
+      pickClass: "Class being viewed",
       seatCount: "{count} seats in use",
       ended: "Ended",
       create: "Create class",
@@ -2839,6 +2847,10 @@ export const en: Messages = {
       admitSelected: "Admit to class ({count})",
       admitted: "Admitted {count} learners to the class",
       selectAll: "Select all",
+      // Đ-7: ô tích chọn từng học viên. Thẻ bọc là một <Box> trần (KHÔNG
+      // `component="label"`) nên ô tích không lấy được tên từ nội dung hàng —
+      // đo được, đây là ca thật, khác với ChoiceOptionCard.
+      selectLearner: "Select {name}",
       seatsLocked: "Out of seats ({current}/{limit} in use). Upgrade to admit more.",
       upgradeSeats: "Upgrade",
       admitByEmailTitle: "Invite / admit by email",
