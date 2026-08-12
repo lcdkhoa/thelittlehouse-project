@@ -314,6 +314,11 @@ Quy tắc suy ra đường dẫn nếu máy khác: `<HOME>/.claude/projects/<đ�
 không-phải-chữ-số-bằng-dấu-gạch-ngang>/memory/` — ở đây `D:\personal_repo\littlehouse-project` →
 `D--personal-repo-littlehouse-project`.
 
+**Máy mới, thư mục đó rỗng?** Nó có bản sao trong repo: `npm run memory:restore` giải nén
+`.memory-backup/memory.zip` về đúng chỗ (memory đang có được dời sang `memory.bak-<stamp>`, không bị
+ghi đè). Trước khi rời một máy: `npm run memory:pack` gói + commit lại. Đường thoát khi `npm install`
+chết trên máy trần: `.memory-backup/README.md` (D-385).
+
 Mỗi sự việc = **một file `.md` riêng** trong thư mục đó, **cộng một dòng chỉ mục** trong
 `MEMORY.md` cùng thư mục (`- [Tiêu đề](ten-file.md) — móc câu ngắn`). `MEMORY.md` **chỉ là mục
 lục** — đừng nhét nội dung vào đó. Frontmatter của file memory:
