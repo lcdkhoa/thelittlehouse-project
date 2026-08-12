@@ -126,3 +126,44 @@ describe("ModernTextField — hint & labelVariant (Đ-7)", () => {
     expect(input).not.toHaveAttribute("labelvariant");
   });
 });
+
+/**
+ * Đ-7 — BUG: `aria-label` / `aria-labelledby` truyền vào ModernTextField rơi vào
+ * `<div>` gốc của MUI TextField (mọi prop DOM lạ đi lên root FormControl), KHÔNG
+ * vào `<input>`. Nên nó im lặng KHÔNG đặt tên cho ô. MUI 9 muốn
+ * `slotProps.htmlInput`. Bắt buộc phải sửa ở component: 24 ô của Pha 3 chỉ có
+ * nhãn ẩn, và làm tay từng chỗ thì vừa lặp vừa dễ sai.
+ */
+describe("ModernTextField — aria-label phải tới <input>, không phải div gốc (Đ-7)", () => {
+  it("aria-label đặt tên cho chính ô nhập", () => {
+    renderWithProviders(<ModernTextField aria-label="Search by name" />);
+    expect(screen.getByLabelText("Search by name")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it('hoạt động với kind="search" (nhánh có adornment riêng)', () => {
+    renderWithProviders(<ModernTextField kind="search" aria-label="Tìm theo tên" />);
+    expect(screen.getByLabelText("Tìm theo tên")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it('hoạt động với kind="textarea"', () => {
+    renderWithProviders(<ModernTextField kind="textarea" aria-label="Ghi chú" />);
+    expect(screen.getByLabelText("Ghi chú")).toBeInstanceOf(HTMLTextAreaElement);
+  });
+
+  it("aria-labelledby cũng tới <input>", () => {
+    renderWithProviders(
+      <>
+        <span id="ext-label">Nhãn ngoài</span>
+        <ModernTextField aria-labelledby="ext-label" />
+      </>,
+    );
+    expect(screen.getByLabelText("Nhãn ngoài")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("caller vẫn đè được qua slotProps.htmlInput", () => {
+    renderWithProviders(
+      <ModernTextField aria-label="thua" slotProps={{ htmlInput: { "aria-label": "thắng" } }} />,
+    );
+    expect(screen.getByLabelText("thắng")).toBeInstanceOf(HTMLInputElement);
+  });
+});

@@ -93,7 +93,27 @@ export default function ModernTextField({
   const above = labelPlacement === "above" && props.label != null && props.label !== "";
   const captionLabel = props.label;
   const fieldId = props.id ?? (above ? generatedId : undefined);
-  const fieldProps = above ? { ...props, id: fieldId, label: undefined } : props;
+  const baseProps = above ? { ...props, id: fieldId, label: undefined } : props;
+
+  // `aria-label` / `aria-labelledby` must land on the `<input>`, not on the root
+  // FormControl `<div>` — MUI forwards unrecognised DOM props to the root, so
+  // passing them straight through named a DIV and left the field anonymous
+  // (measured: `getByLabelText` returned the div). MUI 9's slot for the real
+  // input element is `htmlInput`. Caller-supplied `slotProps.htmlInput` wins, so
+  // an explicit override still works.
+  const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, ...restProps } = baseProps;
+  const fieldProps = restProps;
+  const mergedSlotProps =
+    ariaLabel != null || ariaLabelledBy != null
+      ? {
+          ...slotProps,
+          htmlInput: {
+            ...(ariaLabel != null ? { "aria-label": ariaLabel } : null),
+            ...(ariaLabelledBy != null ? { "aria-labelledby": ariaLabelledBy } : null),
+            ...((slotProps?.htmlInput as object) ?? null),
+          },
+        }
+      : slotProps;
 
   const compact = labelVariant === "compact";
   const withLabelAbove = (field: React.ReactElement) =>
@@ -149,7 +169,7 @@ export default function ModernTextField({
         {...fieldProps}
         variant={variant}
         multiline
-        slotProps={slotProps}
+        slotProps={mergedSlotProps}
         sx={[{ "& textarea": { resize } }, ...(Array.isArray(sx) ? sx : [sx])]}
       />,
     );
@@ -163,7 +183,7 @@ export default function ModernTextField({
         type={showPassword ? "text" : "password"}
         sx={sx}
         slotProps={{
-          ...slotProps,
+          ...mergedSlotProps,
           input: {
             ...(slotProps?.input as object),
             endAdornment: (
@@ -193,7 +213,7 @@ export default function ModernTextField({
         type="text"
         sx={sx}
         slotProps={{
-          ...slotProps,
+          ...mergedSlotProps,
           input: {
             ...(slotProps?.input as object),
             startAdornment: (
@@ -221,6 +241,6 @@ export default function ModernTextField({
   }
 
   return withLabelAbove(
-    <TextField {...fieldProps} variant={variant} sx={sx} slotProps={slotProps} />,
+    <TextField {...fieldProps} variant={variant} sx={sx} slotProps={mergedSlotProps} />,
   );
 }
