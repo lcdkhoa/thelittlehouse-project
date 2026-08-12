@@ -43,7 +43,17 @@ import { join, resolve as resolvePath } from "node:path";
 
 export type Finding = { path: string; line: number; tag: string };
 
-/** Thẻ được soi. Chỉ những thẻ mà "không có tên" là lỗi thực sự. */
+/**
+ * Thẻ được soi. Chỉ những thẻ mà "không có tên" là lỗi thực sự.
+ *
+ * `InputBase` và `input` thuần được THÊM sau khi /verify chạy app thật và bắt
+ * được 3 ô vô danh mà bản đầu của cổng này bỏ qua: `HeaderSearchBar` (một
+ * `<InputBase>`, xuất hiện ở MỌI trang) và hộp tìm kiếm catalog
+ * (`CoursesIndexClient`, hai `<input>` thuần — desktop + mobile). Bản đầu chỉ
+ * soi 6 thẻ nên nó báo "✓ mọi input có tên" trong khi hộp tìm kiếm dùng nhiều
+ * nhất của sản phẩm không có tên — đúng kiểu xanh-rỗng mà cổng này tồn tại để
+ * chặn.
+ */
 export const WATCHED_TAGS = [
   "ModernTextField",
   "TextField",
@@ -51,7 +61,17 @@ export const WATCHED_TAGS = [
   "Slider",
   "Checkbox",
   "Radio",
+  "InputBase",
+  "input",
 ] as const;
+
+/**
+ * `<input>` KHÔNG cần tên: `type="hidden"` (không phải control), và
+ * `type="file"` ẩn sau một nút bấm có nhãn riêng (khuôn phổ biến của repo:
+ * `<input type="file" hidden>` + `<ModernButton>` mở nó). Với ca `file`, tên
+ * nằm trên cái nút, không phải trên input.
+ */
+const EXEMPT_INPUT_TYPES = /type=\{?["']?(hidden|file)["']?\}?/;
 
 /**
  * Mọi cách đặt tên được công nhận. `aria-label=` (JSX prop) và `"aria-label":`
@@ -241,6 +261,7 @@ export function findUnnamedInputs(files: { path: string; source: string }[]): Fi
     for (const tag of WATCHED_TAGS) {
       for (const { line, idx, attrs } of elementBlocks(code, tag)) {
         if (NAME_PATTERNS.some((re) => re.test(attrs))) continue;
+        if (tag === "input" && EXEMPT_INPUT_TYPES.test(attrs)) continue;
         if (namedByWrappingFormControlLabel(code, idx)) continue;
         findings.push({ path: norm(path), line, tag });
       }

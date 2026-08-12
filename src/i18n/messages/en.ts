@@ -1934,6 +1934,10 @@ export const en: Messages = {
       accentLabel: "Course accent color",
       background: {
         label: "Content background",
+        // Đ-7/verify: tên cho ToggleButtonGroup chọn KIỂU nền, nằm bên trong
+        // ModernField đã mang tên "Content background". Phải KHÁC tên bọc ngoài,
+        // không thì hai group lồng nhau cùng tên (đúng lỗi đã sửa ở ProfileSection).
+        typeLabel: "Background type",
         none: "None",
         color: "Color",
         image: "Image",

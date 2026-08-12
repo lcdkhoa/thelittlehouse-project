@@ -265,6 +265,7 @@ export default function CoursesIndexClient({
                     <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
+                      aria-label={t("courses.index.searchPlaceholder")}
                       defaultValue={query}
                       placeholder={t("courses.index.searchPlaceholder")}
                       style={{
@@ -384,6 +385,7 @@ export default function CoursesIndexClient({
                     <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
+                      aria-label={t("courses.index.searchPlaceholder")}
                       defaultValue={query}
                       placeholder={t("courses.index.searchPlaceholder")}
                       style={{

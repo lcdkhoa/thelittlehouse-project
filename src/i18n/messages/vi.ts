@@ -1935,6 +1935,8 @@ export const vi = {
       accentLabel: "Màu sắc chủ đạo",
       background: {
         label: "Màu nền nội dung",
+        // Đ-7/verify: tên cho nhóm chọn KIỂU nền — xem ghi chú ở en.ts.
+        typeLabel: "Kiểu nền",
         none: "Không có",
         color: "Dùng màu",
         image: "Hình ảnh",

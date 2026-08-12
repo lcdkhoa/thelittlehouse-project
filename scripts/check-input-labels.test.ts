@@ -165,3 +165,44 @@ describe("findUnnamedInputs — FormControlLabel bọc ngoài (lớp FP 5)", () 
     expect(at(src)).toHaveLength(1);
   });
 });
+
+/**
+ * `InputBase` + `<input>` thuần — THÊM sau khi /verify chạy app thật và bắt được
+ * 3 ô vô danh mà bản đầu (chỉ 6 thẻ) bỏ qua: `HeaderSearchBar` (`InputBase`, có
+ * ở MỌI trang) và hộp tìm kiếm catalog (`CoursesIndexClient`, 2 `<input>` thuần).
+ */
+describe("findUnnamedInputs — InputBase và <input> thuần", () => {
+  it("bắt InputBase không có tên", () => {
+    expect(at(`<InputBase placeholder={t("k")} value={v} />`)).toHaveLength(1);
+  });
+
+  it("bỏ qua InputBase có inputProps aria-label (dạng MUI của InputBase)", () => {
+    expect(at(`<InputBase inputProps={{ "aria-label": t("k") }} placeholder={p} />`)).toHaveLength(
+      0,
+    );
+  });
+
+  it("bắt <input> thuần không có tên", () => {
+    expect(at(`<input name="q" placeholder={t("k")} />`)).toHaveLength(1);
+  });
+
+  it("bỏ qua <input> thuần có aria-label", () => {
+    expect(at(`<input name="q" aria-label={t("k")} />`)).toHaveLength(0);
+  });
+
+  it('MIỄN `type="hidden"` — không phải control', () => {
+    expect(at(`<input type="hidden" name="csrf" value={x} />`)).toHaveLength(0);
+  });
+
+  it('MIỄN `type="file"` — tên nằm trên cái nút mở nó, không trên input', () => {
+    expect(at(`<input type="file" hidden onChange={f} />`)).toHaveLength(0);
+  });
+
+  it("KHÔNG lẫn `<input>` với thẻ khác bắt đầu bằng input (vd `<inputFoo>`)", () => {
+    expect(at(`<inputFoo />`)).toHaveLength(0);
+  });
+
+  it('vẫn bắt `<input type="color">` — nó là control thật', () => {
+    expect(at(`<input type="color" value={c} onChange={f} />`)).toHaveLength(1);
+  });
+});

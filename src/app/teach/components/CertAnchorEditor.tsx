@@ -274,6 +274,7 @@ export default function CertAnchorEditor({
                 </Typography>
                 <input
                   type="color"
+                  aria-label={t("certs.accentColor")}
                   value={sel.color}
                   onChange={(e) => setAnchor(selected, { color: e.target.value })}
                   style={{
