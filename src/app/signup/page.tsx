@@ -68,9 +68,11 @@ export default function SignupPage() {
       }
     >
       {/* Cùng điều kiện với LoginForm.tsx:120. Trước D-326 trang này render vô
-          điều kiện, nên brand nào tắt socialLogin (Học Vui Online — redirect URI
-          chưa đăng ký cho domain của họ) vẫn hiện nút Google ở trang ĐĂNG KÝ mà
-          trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch. */}
+          điều kiện, nên brand nào tắt `flags.socialLogin` (redirect URI chưa
+          đăng ký cho domain riêng của brand đó) vẫn hiện nút Google ở trang ĐĂNG
+          KÝ mà trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch.
+          Không brand nào đang tắt cờ này (D-378), nhưng nhánh phải ở lại — nó là
+          thứ chặn đúng bug trên, cho brand white-label kế tiếp. */}
       {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>

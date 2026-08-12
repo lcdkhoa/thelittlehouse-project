@@ -1,17 +1,24 @@
-// ─── Brand "Học Vui Online" — white-label client brand (D-154) ───────────────
-// Identity: friendly primary blue (sky/learning), cool blue-tinted neutrals,
-// coral celebration accent, sunny gold premium, grass green success — extracted
-// from the client's landing design. ⚠️ PALETTE IS A PROPOSAL pending the
-// client's official brand sheet; hex values were sampled/derived from the
-// design image. Every main/contrastText pair below is AA-checked (ratios in
-// comments, same discipline as nha-nho.ts).
+// ─── Theme Skin: Trời Xanh (`hoc-vui`) ────────────────────────────────────────
+// Targeted for primary / elementary level ("Trời xanh và mây trắng").
+// Identity: Trời (#2563EB) · San hô (#C2410C) · Nắng (#D9930D) · Mây (neutral
+// xanh lạnh). Fonts: Comfortaa (display) + Nunito (body).
 //
-// Assets under public/brands/hoc-vui/ are PLACEHOLDERS until the client
-// delivers the real mascot/logo/favicon.
+// NGUỒN GỐC (D-378): bộ màu này trước đây là brand white-label `src/brands/
+// hoc-vui.ts`. Hợp đồng kết thúc ⇒ phần IDENTITY (tên site, logo, mascot,
+// hostname, cờ billing, landing riêng) đã bị xoá; phần THỊ GIÁC ở lại đây làm
+// một skin dùng chung, chọn được từ /account/theme như mọi skin khác.
+// `ThemeId` giữ nguyên chuỗi `"hoc-vui"` **có chủ đích**: `User.themePreset`
+// trong DB đang lưu chuỗi này cho người dùng thật — đổi id là phải migration,
+// quên một hàng là họ âm thầm rơi về skin mặc định (`resolveSkinId` fail-closed).
+// Tên hiển thị đã đổi sang "Trời xanh" ở `themes.names.hoc-vui` (vi + en).
+//
+// All main/contrastText pairs AA verified (contrast >= 4.5:1). Every ratio in
+// this file is machine-checked against the colour by `skins.test.ts` (D-357) —
+// edit a hex and the test fails until you update its comment.
+// ⚠ `error` (#D32F2F) is the tightest pair in the set at 4.98:1: only 0.48 above
+// the AA floor. Darken it, don't lighten it.
 
-import type { BrandConfig } from "./types";
-
-// ── Color ramps (50 → 900/950) ───────────────────────────────────────────────
+import type { ThemeSkin } from "../types";
 
 /** Primary — "Trời" (sky blue). The action color. */
 const primary = {
@@ -21,14 +28,14 @@ const primary = {
   300: "#93C5FD",
   400: "#60A5FA",
   500: "#3B82F6",
-  600: "#2563EB", // main (light mode) — 5.2:1 on white
+  600: "#2563EB", // main — 5.17:1 on white
   700: "#1D4ED8",
   800: "#1E40AF",
   900: "#1E3A8A",
   950: "#172554",
 } as const;
 
-/** Accent — "San hô" (coral). Celebration highlights (pencil/backpack warmth) — NOT error. */
+/** Accent — "San hô" (coral). Celebration highlights — NOT error. */
 const accent = {
   50: "#FFF3EC",
   100: "#FFE3D3",
@@ -36,7 +43,7 @@ const accent = {
   300: "#FB9A6C",
   400: "#F47443",
   500: "#E25822",
-  600: "#C2410C", // main (light mode) — 5.2:1 on white
+  600: "#C2410C", // main — 5.18:1 on white
   700: "#9A3412",
   800: "#7C2D12",
   900: "#5C210D",
@@ -49,7 +56,7 @@ const premium = {
   200: "#FDE68A",
   300: "#FCD34D",
   400: "#FBBF24",
-  500: "#D9930D", // main — >5:1 with dark contrast text
+  500: "#D9930D", // main — 5.91:1 with dark contrast text #2E2410
   600: "#B45309",
   700: "#92400E",
   800: "#78350F",
@@ -59,17 +66,17 @@ const premium = {
 /** Neutral — "Mây" (cloud). Cool blue-tinted grays; page grounds, text, borders. */
 const neutral = {
   0: "#FFFFFF",
-  50: "#F5F9FE", // page background (light) — the design's blue-white sky
+  50: "#F5F9FE", // page background — the blue-white sky
   100: "#EBF2FA",
   200: "#DCE7F2",
   300: "#C2D2E2",
   400: "#97A9BD",
   500: "#71839A",
-  600: "#57687D",
+  600: "#57687D", // secondary text — 5.70:1 on white
   700: "#3F4D5F",
   800: "#2A3441",
   900: "#1B222C",
-  950: "#10151C", // darkest ground
+  950: "#10151C",
 } as const;
 
 /** Success — "Cỏ" (grass green). Progress / correct. */
@@ -79,7 +86,7 @@ const success = {
   200: "#A1E4BE",
   300: "#6CCD97",
   400: "#3BAD6C",
-  500: "#15803D", // main — 5.0:1 on white
+  500: "#15803D", // main — 5.02:1 on white
   600: "#126E35",
   700: "#0F5C2D",
   800: "#0C4823",
@@ -93,7 +100,7 @@ const error = {
   200: "#F4A8A8",
   300: "#EC7676",
   400: "#E14D4D",
-  500: "#D32F2F", // main — 5.0:1 on white
+  500: "#D32F2F", // main — 4.98:1 on white
   600: "#B62828",
   700: "#962222",
   800: "#711A1A",
@@ -107,58 +114,49 @@ const info = {
   200: "#99D6E5",
   300: "#61B9CF",
   400: "#3399B3",
-  500: "#12718A", // main — 5.6:1 on white
+  500: "#12718A", // main — 5.59:1 on white
   600: "#0F6076",
   700: "#0C5062",
   800: "#093C4A",
   900: "#062B36",
 } as const;
 
-export const hocVui: BrandConfig = {
-  id: "hoc-vui",
-  // ⚠️ Add the client's production domain(s) here at go-live (plus Vercel
-  // domain config + Better Auth trusted origin — see the D-154 spec §6).
-  // `hocvui.localhost` resolves to 127.0.0.1 without hosts-file edits, so the
-  // brand can be previewed at http://hocvui.localhost:3000 in dev.
-  hostnames: ["hocvui.localhost", "hocvui.ngoinhanho.com.vn"],
-  siteName: "Học Vui Online",
-  siteTitle: "Học Vui Online | Nền tảng học tập dành cho học sinh Tiểu học",
-
+export const hocVui: ThemeSkin = {
   ramps: { primary, accent, premium, neutral, success, error, info },
 
   semantic: {
     primary: {
-      main: primary[600], // 5.2:1 on white
+      main: primary[600], // 5.17:1 on white
       light: primary[400],
       dark: primary[700],
       contrastText: "#FFFFFF",
     },
     secondary: {
-      main: accent[600], // 5.2:1 with white text
+      main: accent[600], // 5.18:1 on white
       light: accent[300],
       dark: accent[700],
       contrastText: "#FFFFFF",
     },
     success: {
-      main: success[500], // 5.0:1 on white
+      main: success[500], // 5.02:1 on white
       light: success[300],
       dark: success[700],
       contrastText: "#FFFFFF",
     },
     warning: {
-      main: premium[500], // >5:1 with dark text
+      main: premium[500], // 5.91:1 with dark text #2E2410
       light: premium[300],
       dark: premium[700],
       contrastText: "#2E2410",
     },
     error: {
-      main: error[500], // 5.0:1 on white
+      main: error[500], // 4.98:1 on white
       light: error[300],
       dark: error[700],
       contrastText: "#FFFFFF",
     },
     info: {
-      main: info[500], // 5.6:1 on white
+      main: info[500], // 5.59:1 on white
       light: info[300],
       dark: info[700],
       contrastText: "#FFFFFF",
@@ -172,8 +170,8 @@ export const hocVui: BrandConfig = {
       pattern: "clouds", // "Mây trời" — vệt mây loang, sáng dần lên đỉnh trang
     },
     text: {
-      primary: "#1C2530", // cool near-black ink
-      secondary: neutral[600], // 6.2:1 on white
+      primary: "#1C2530", // cool near-black ink — 15.48:1 on white
+      secondary: neutral[600],
       disabled: neutral[400],
     },
     divider: neutral[200],
@@ -193,27 +191,11 @@ export const hocVui: BrandConfig = {
   shadowRgbLight: "20,30,50",
 
   // Display: Comfortaa (round, playful — the kid-friendly voice, 100% Vietnamese).
-  // Body: Nunito (rounded humanist, sustained reading). Mono shared with default brand.
+  // Body: Nunito (rounded humanist, sustained reading). Mono shared with the host.
   fonts: {
-    display: "var(--font-comfortaa), 'Comfortaa', var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
+    display:
+      "var(--font-comfortaa), 'Comfortaa', var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
     body: "var(--font-nunito), 'Nunito', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-  },
-
-  assets: {
-    favicon: "/brands/hoc-vui/favicon.svg",
-    logo: "/brands/hoc-vui/logo.svg",
-    // The client's mascot is a VIDEO (drop the file at this path). The SVG
-    // stays as the static fallback while the file is absent/fails to load,
-    // and for reduced-data contexts.
-    mascotClip: "/brands/hoc-vui/hi.webm",
-    mascotImage: "/brands/hoc-vui/mascot.svg",
-  },
-
-  email: { name: "Học Vui Online" },
-
-  flags: {
-    billing: false, // the client never touches payments — hide every billing surface
-    socialLogin: false, // OAuth redirect URIs not registered for the client domain (v1)
   },
 };

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bangXanh } from "./bang-xanh";
+import { hocVui } from "./hoc-vui";
 import { hopMau } from "./hop-mau";
 import { mucTim } from "./muc-tim";
 import { tiaSang } from "./tia-sang";
@@ -63,6 +64,9 @@ function verifySkinStructure(skin: ThemeSkin, name: string) {
 }
 
 const SKINS = [
+  // `hoc-vui` was a white-label BRAND until D-378; only its visual layer stayed,
+  // so it is held to the same ramp/contrast discipline as the born-as-skin ones.
+  { id: "hoc-vui", skin: hocVui, name: "hocVui" },
   { id: "hop-mau", skin: hopMau, name: "hopMau" },
   { id: "muc-tim", skin: mucTim, name: "mucTim" },
   { id: "bang-xanh", skin: bangXanh, name: "bangXanh" },
@@ -139,4 +143,3 @@ describe("Theme Skin Font Stacks (D-181)", () => {
     expect(tiaSang.fonts.display).toContain("var(--font-space-grotesk)");
   });
 });
-

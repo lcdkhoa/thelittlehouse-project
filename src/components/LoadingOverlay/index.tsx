@@ -14,8 +14,13 @@ interface LoadingOverlayProps {
  * LoadingOverlay — a shared, theme-aware blocking spinner shown while an async
  * action is in flight (API calls, deletes, reorders). Drop it into any view and
  * drive `open` from the local `busy`/`saving` state so users get clear feedback
- * that something is happening. Covers the whole nearest positioned ancestor;
- * render it at the root of a page/section for a full-screen effect.
+ * that something is happening.
+ *
+ * ⚠ Phủ CẢ VIEWPORT, không phải "tổ tiên có position gần nhất" — `sx` bên dưới
+ * đặt `position: fixed`. Docstring cũ ghi ngược (D-379) và đã lừa được một lượt
+ * sửa: bọc trong `position: relative` KHÔNG giữ được nó. Muốn neo vào một vùng
+ * thì vùng đó phải có `transform` / `filter` / `contain` — chỉ những thuộc tính
+ * đó mới tạo containing block cho con `fixed`.
  */
 export default function LoadingOverlay({ open, label }: LoadingOverlayProps) {
   const { t } = useTranslation();

@@ -1,10 +1,39 @@
-import { describe, expect, it, vi } from "vitest";
-import { BrandProvider } from "@/brands/BrandContext";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "../../../../test/render";
 import HeaderPricingLink from "./HeaderPricingLink";
 
 const mockAuth = vi.fn();
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth() }));
+
+/**
+ * `flags.billing: false` is a live branch with no brand currently setting it —
+ * D-378 removed the one white-label customer that did. Until then this case was
+ * covered by `<BrandProvider brandId="hoc-vui">`; after the removal `getBrand`
+ * falls back to the DEFAULT brand, so that render would have silently become a
+ * second copy of the billing=true case and could never fail again.
+ *
+ * So the flag is overridden at the context seam while everything else (the real
+ * brand data, the real provider) stays untouched. `null` = pass through.
+ */
+const brandStore = vi.hoisted(() => ({ billing: null as boolean | null }));
+
+vi.mock("@/brands/BrandContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/brands/BrandContext")>();
+  return {
+    ...actual,
+    useBrand: () => {
+      const brand = actual.useBrand();
+      if (brandStore.billing === null) return brand;
+      return { ...brand, flags: { ...brand.flags, billing: brandStore.billing } };
+    },
+  };
+});
+
+const { BrandProvider } = await import("@/brands/BrandContext");
+
+beforeEach(() => {
+  brandStore.billing = null;
+});
 
 describe("HeaderPricingLink", () => {
   it("brand mặc định (Nhà Nhỏ, flags.billing=true): hiện link tới /pricing", () => {
@@ -18,10 +47,11 @@ describe("HeaderPricingLink", () => {
     expect(screen.getByRole("link", { name: "Bảng giá" })).toHaveAttribute("href", "/pricing");
   });
 
-  it("brand flags.billing=false (Học Vui): KHÔNG render gì cả", () => {
+  it("brand flags.billing=false: KHÔNG render gì cả", () => {
+    brandStore.billing = false;
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const { container } = renderWithProviders(
-      <BrandProvider brandId="hoc-vui">
+      <BrandProvider brandId="nha-nho">
         <HeaderPricingLink />
       </BrandProvider>,
       { locale: "vi" },
@@ -64,4 +94,3 @@ describe("HeaderPricingLink", () => {
     expect(screen.getByRole("link", { name: "Bảng giá" })).toHaveAttribute("href", "/pricing");
   });
 });
-

@@ -14,7 +14,8 @@
 // cycle with `src/styles/page-pattern.ts` (which imports `BrandRamps` back).
 import type { PagePatternKey } from "@/styles/page-pattern";
 
-export type BrandId = "nha-nho" | "hoc-vui";
+/** Add a new white-label customer here + one entry in `registry.ts` (D-378). */
+export type BrandId = "nha-nho";
 
 export type RampShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
 

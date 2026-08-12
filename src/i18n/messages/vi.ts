@@ -546,7 +546,7 @@ export const vi = {
     default: "Mặc định hệ thống",
     names: {
       "nha-nho": "Nhà nhỏ",
-      "hoc-vui": "Học vui",
+      "hoc-vui": "Trời xanh",
       "hop-mau": "Hộp màu",
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
@@ -1118,22 +1118,6 @@ export const vi = {
     },
   },
   landing: {
-    hocVui: {
-      tagline: "Nền tảng học tập dành cho học sinh Tiểu học",
-      badges: "An toàn · Thân thiện · Hiệu quả",
-      welcome: "Chào mừng bạn quay trở lại!",
-      slogan: "Học mỗi ngày, tiến bộ từng bước nhỏ!",
-      signInTitle: "Đăng nhập",
-      noAccount: "Chưa có tài khoản?",
-      feature1Title: "Bài học sinh động",
-      feature1Desc: "Dễ hiểu, dễ nhớ",
-      feature2Title: "Học mà như đang chơi",
-      feature2Desc: "Trải nghiệm học đầy niềm vui",
-      feature3Title: "Tiến bộ mỗi ngày",
-      feature3Desc: "Nhận huy hiệu xứng đáng",
-      feature4Title: "Môi trường an toàn",
-      feature4Desc: "Bảo vệ thông tin cá nhân",
-    },
     features: {
       heading: "Một ngôi trường trong căn nhà nhỏ",
       subheading: "Mọi thứ bạn cần để học tập sâu và dạy tốt — gói gọn trong một không gian ấm áp.",

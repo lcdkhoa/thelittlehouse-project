@@ -66,8 +66,17 @@ describe("ThemeRegistry", () => {
     expect(screen.getByTestId("primary-main")).not.toHaveTextContent(NHA_NHO);
   });
 
-  it("keeps the course-owner's host brand when the viewer has no preset", () => {
-    renderRegistry({ themePreset: null }, "hoc-vui");
-    expect(screen.getByTestId("primary-main")).toHaveTextContent(HOC_VUI);
+  /**
+   * `hostBrandId` is the fallback when the viewer picked nothing. Passing a
+   * value that differs from the default is what makes this test able to fail —
+   * with `"nha-nho"` it would be a duplicate of the first case. Since D-378 the
+   * registry holds a single brand, so the distinguishable value is a skin id;
+   * `resolveSkinId` takes a plain string and does not care which registry it
+   * came from, which is precisely the fallback under test here.
+   */
+  it("falls back to the host id's skin when the viewer has no preset", () => {
+    renderRegistry({ themePreset: null }, "hop-mau");
+    expect(screen.getByTestId("primary-main")).toHaveTextContent(HOP_MAU);
+    expect(screen.getByTestId("primary-main")).not.toHaveTextContent(NHA_NHO);
   });
 });
