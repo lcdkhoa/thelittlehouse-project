@@ -35,14 +35,14 @@ A JSON file whose root is an **array** of question objects:
 ]
 ```
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `question` | yes | prompt text |
-| `answers` | yes | array of answer texts |
-| `correct` | yes | 1-based position(s) of the correct answer(s), comma-separated |
-| `audioFile` / `videoFile` / `imageFile` | no | **0 or 1** of the three; a plain text question has none |
-| `explanation` | no | shown to the learner after submission |
-| `tags` | no | applied to the bank question; lets a batch be filtered later |
+| Field                                   | Required | Notes                                                         |
+| --------------------------------------- | -------- | ------------------------------------------------------------- |
+| `question`                              | yes      | prompt text                                                   |
+| `answers`                               | yes      | array of answer texts                                         |
+| `correct`                               | yes      | 1-based position(s) of the correct answer(s), comma-separated |
+| `audioFile` / `videoFile` / `imageFile` | no       | **0 or 1** of the three; a plain text question has none       |
+| `explanation`                           | no       | shown to the learner after submission                         |
+| `tags`                                  | no       | applied to the bank question; lets a batch be filtered later  |
 
 `correct` is **1-based**: `"3"` → index 2 of `answers`. `"3,2"` → indices 2 and 1,
 and makes the question multiple-choice.
@@ -56,16 +56,16 @@ one with `audioFile`, all single-answer, one exact duplicate pair.
 
 Any of these aborts the whole import with no per-item report:
 
-| Condition | Code | HTTP |
-| --- | --- | --- |
-| No `file` field in the form | `MISSING_FILE` | 400 |
-| Size 0 | `EMPTY_FILE` | 400 |
-| Size > 5 MB | `FILE_TOO_LARGE` | 413 |
-| Extension not `.json`, or MIME not `application/json`/empty | `BAD_FILE_TYPE` | 415 |
-| Not parseable as JSON | `INVALID_JSON` | 422 |
-| Root is not an array | `NOT_AN_ARRAY` | 422 |
-| Array is empty | `NO_QUESTIONS` | 422 |
-| More than 500 items | `TOO_MANY_ITEMS` | 422 |
+| Condition                                                   | Code             | HTTP |
+| ----------------------------------------------------------- | ---------------- | ---- |
+| No `file` field in the form                                 | `MISSING_FILE`   | 400  |
+| Size 0                                                      | `EMPTY_FILE`     | 400  |
+| Size > 5 MB                                                 | `FILE_TOO_LARGE` | 413  |
+| Extension not `.json`, or MIME not `application/json`/empty | `BAD_FILE_TYPE`  | 415  |
+| Not parseable as JSON                                       | `INVALID_JSON`   | 422  |
+| Root is not an array                                        | `NOT_AN_ARRAY`   | 422  |
+| Array is empty                                              | `NO_QUESTIONS`   | 422  |
+| More than 500 items                                         | `TOO_MANY_ITEMS` | 422  |
 
 5 MB matches the existing `.docx` routes (`MAX_BYTES`).
 
@@ -74,18 +74,18 @@ Any of these aborts the whole import with no per-item report:
 Items are numbered **1-based** in every message. A failing item is reported and
 **skipped**; the rest still import.
 
-| Rule | Failure code |
-| --- | --- |
-| `question` is a string, non-empty after trim | `MISSING_QUESTION` |
-| `answers` is an array of strings, 2–20 entries, each non-empty after trim | `INVALID_ANSWERS` |
-| `correct` present (string or number) | `MISSING_CORRECT` |
-| every comma-separated part parses as an integer | `INVALID_CORRECT` |
-| every index is `1 ≤ n ≤ answers.length` | `CORRECT_OUT_OF_RANGE` |
-| no repeated index | `DUPLICATE_CORRECT` |
-| at most one of `audioFile`/`videoFile`/`imageFile` is present | `MULTIPLE_MEDIA` |
-| a present media value is an `https:` URL ≤ 2048 chars | `INVALID_MEDIA_URL` |
-| `tags`, if present, is an array of ≤ 20 non-empty strings | `INVALID_TAGS` |
-| `explanation`, if present, is a string | `INVALID_EXPLANATION` |
+| Rule                                                                      | Failure code           |
+| ------------------------------------------------------------------------- | ---------------------- |
+| `question` is a string, non-empty after trim                              | `MISSING_QUESTION`     |
+| `answers` is an array of strings, 2–20 entries, each non-empty after trim | `INVALID_ANSWERS`      |
+| `correct` present (string or number)                                      | `MISSING_CORRECT`      |
+| every comma-separated part parses as an integer                           | `INVALID_CORRECT`      |
+| every index is `1 ≤ n ≤ answers.length`                                   | `CORRECT_OUT_OF_RANGE` |
+| no repeated index                                                         | `DUPLICATE_CORRECT`    |
+| at most one of `audioFile`/`videoFile`/`imageFile` is present             | `MULTIPLE_MEDIA`       |
+| a present media value is an `https:` URL ≤ 2048 chars                     | `INVALID_MEDIA_URL`    |
+| `tags`, if present, is an array of ≤ 20 non-empty strings                 | `INVALID_TAGS`         |
+| `explanation`, if present, is a string                                    | `INVALID_EXPLANATION`  |
 
 A non-string `explanation` fails the item rather than being silently dropped —
 this code was added during planning; the rest of the table is as approved.
@@ -96,11 +96,11 @@ library, no host allowlist.
 
 ### 3.3 Warnings (item still imports)
 
-| Condition | Code |
-| --- | --- |
-| Unrecognised top-level key (catches typos like `audioFIle`) | `UNKNOWN_FIELD` |
-| Every answer marked correct | `ALL_ANSWERS_CORRECT` |
-| Item identical to an earlier item in the same file | `DUPLICATE_ITEM` |
+| Condition                                                   | Code                  |
+| ----------------------------------------------------------- | --------------------- |
+| Unrecognised top-level key (catches typos like `audioFIle`) | `UNKNOWN_FIELD`       |
+| Every answer marked correct                                 | `ALL_ANSWERS_CORRECT` |
+| Item identical to an earlier item in the same file          | `DUPLICATE_ITEM`      |
 
 Duplicates are **imported as-is** — the warning exists only so the teacher can clean
 the source file. Duplicates are compared within the file only, never against the
@@ -173,7 +173,7 @@ New **"Import JSON"** button beside the existing `.docx` import toolbar
 (`QuizEditor.tsx:3029`).
 
 1. File chosen → `POST /api/lessons/[id]/quiz/import-json`.
-   The server parses and returns **the report *and* the normalised draft** in one
+   The server parses and returns **the report _and_ the normalised draft** in one
    response. Nothing is persisted, so no second call is needed.
 2. The preview dialog renders the same report.
 3. On confirm the valid questions are **appended to the end** of the editor's
@@ -187,11 +187,11 @@ The draft → editor mapping must carry media: `media: { url, kind }` on the que
 
 ## 6. Entitlement gates
 
-| Gate | Where | Behaviour |
-| --- | --- | --- |
-| `quiz_import_docx` | both routes, via `withFeature` | JSON import is treated as the same capability as Word import — **no new registry key**, no seed/i18n/plan migration |
-| `question_bank_size` | bank route, both phases | `requireWithin(req, …, used + N - 1)` — the whole batch must fit, same as `import-docx/route.ts:54` |
-| `quiz_media` | bank route, both phases | `requireFeature(req, FEATURES.QUIZ_MEDIA)` when any valid item carries media — actor-scoped, matching `POST /api/bank/questions` (`route.ts:64`) |
+| Gate                 | Where                          | Behaviour                                                                                                                                        |
+| -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `quiz_import_docx`   | both routes, via `withFeature` | JSON import is treated as the same capability as Word import — **no new registry key**, no seed/i18n/plan migration                              |
+| `question_bank_size` | bank route, both phases        | `requireWithin(req, …, used + N - 1)` — the whole batch must fit, same as `import-docx/route.ts:54`                                              |
+| `quiz_media`         | bank route, both phases        | `requireFeature(req, FEATURES.QUIZ_MEDIA)` when any valid item carries media — actor-scoped, matching `POST /api/bank/questions` (`route.ts:64`) |
 
 Running the gates during `commit=false` is the point of the dry run: an over-quota or
 media-locked import surfaces in the preview dialog instead of failing after the

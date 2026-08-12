@@ -215,14 +215,14 @@ npm run db:migrate            # local dev
 
 ## Tài liệu
 
-| Tài liệu                                                                   | Nội dung                                       |
-| -------------------------------------------------------------------------- | ---------------------------------------------- |
-| [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, roadmap          |
-| [`docs/changelogs.html`](docs/changelogs.html)                             | **Decision Log** (D-01 → D-207, searchable)    |
-| [`docs/auth.md`](docs/auth.md)                                             | Better Auth, RBAC, schema, email adapter       |
-| [`docs/design_philosophy.md`](docs/design_philosophy.md)                   | Hệ thiết kế Lumen (màu, type, layout, motion)  |
-| [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md)                                   | Biến môi trường                                |
-| [`docs/notifications.md`](docs/notifications.md)                           | Hệ thống thông báo in-app                      |
-| `CLAUDE.md`                                                                | Ghi chú kiến trúc cho AI / dev mới             |
+| Tài liệu                                                                   | Nội dung                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------- |
+| [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, roadmap         |
+| [`docs/changelogs.html`](docs/changelogs.html)                             | **Decision Log** (D-01 → D-207, searchable)   |
+| [`docs/auth.md`](docs/auth.md)                                             | Better Auth, RBAC, schema, email adapter      |
+| [`docs/design_philosophy.md`](docs/design_philosophy.md)                   | Hệ thiết kế Lumen (màu, type, layout, motion) |
+| [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md)                                   | Biến môi trường                               |
+| [`docs/notifications.md`](docs/notifications.md)                           | Hệ thống thông báo in-app                     |
+| `CLAUDE.md`                                                                | Ghi chú kiến trúc cho AI / dev mới            |
 
 > Module **Learning** (blog MDX + `/learning`) và tài liệu `docs/MDX_EDITOR.md` đã **retired** — không còn trong codebase.

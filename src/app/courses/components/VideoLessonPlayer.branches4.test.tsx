@@ -55,7 +55,10 @@ vi.mock("hls.js", () => {
 
 type FetchStub = (url: string, init?: RequestInit) => unknown;
 function stub(fn: FetchStub) {
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => fn(String(url), init)));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => fn(String(url), init)),
+  );
 }
 
 function mockQuiz(opts: {
@@ -82,7 +85,10 @@ function mockQuiz(opts: {
         ok: submitOk,
         json: async () =>
           submitOk
-            ? { success: true, data: { score: submitPassed ? 100 : 40, passed: submitPassed, passingScore: 70 } }
+            ? {
+                success: true,
+                data: { score: submitPassed ? 100 : 40, passed: submitPassed, passingScore: 70 },
+              }
             : { success: false, error: "Submission failed." },
       };
     if (u.includes("/quiz"))
@@ -420,7 +426,12 @@ describe("VideoLessonPlayer — finalize error paths", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", 10)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", 10)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -592,10 +603,7 @@ describe("VideoLessonPlayer — strict mode ended()", () => {
 // ── Rewatch guard (D-143): blocks a stale re-trigger while the seek is in flight ──
 describe("VideoLessonPlayer — rewatch guard race", () => {
   it("does not reopen the checkpoint on a stale tick, then reopens once truly rewound", async () => {
-    mockQuizMultiFor(
-      [choiceQ("q1", 60)],
-      { checkCorrect: true },
-    );
+    mockQuizMultiFor([choiceQ("q1", 60)], { checkCorrect: true });
     const { container } = render();
     const video = container.querySelector("video") as HTMLVideoElement;
     video.play = vi.fn(() => Promise.resolve());
@@ -923,7 +931,9 @@ describe("VideoLessonPlayer — YouTube source", () => {
       destroy: vi.fn(),
     };
     capturedCfg!.events.onReady({ target: fakePlayer });
-    expect(onControllerReady).toHaveBeenCalledWith(expect.objectContaining({ getTime: expect.any(Function) }));
+    expect(onControllerReady).toHaveBeenCalledWith(
+      expect.objectContaining({ getTime: expect.any(Function) }),
+    );
 
     // The controller's getTime/getDuration wrap the SDK's own getters with a
     // `|| 0` fallback (YouTube can report 0/undefined before playback truly
@@ -964,8 +974,7 @@ describe("VideoLessonPlayer — YouTube source", () => {
     (script as unknown as { onload: () => void }).onload();
     await waitFor(() =>
       expect(
-        typeof (window as unknown as { onYouTubeIframeAPIReady?: unknown })
-          .onYouTubeIframeAPIReady,
+        typeof (window as unknown as { onYouTubeIframeAPIReady?: unknown }).onYouTubeIframeAPIReady,
       ).toBe("function"),
     );
 
@@ -1382,7 +1391,12 @@ describe("VideoLessonPlayer — /quiz/check error paths", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", 10)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", 10)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1408,7 +1422,12 @@ describe("VideoLessonPlayer — /quiz/check error paths", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", 10)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", 10)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1437,7 +1456,12 @@ describe("VideoLessonPlayer — /quiz/check error paths", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", 10)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", 10)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1465,7 +1489,12 @@ describe("VideoLessonPlayer — /quiz/check error paths", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", 10)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", 10)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1495,7 +1524,12 @@ describe("VideoLessonPlayer — finalize() error message fallback", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", null)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", null)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1524,7 +1558,12 @@ describe("VideoLessonPlayer — finalize() error message fallback", () => {
           ok: true,
           json: async () => ({
             success: true,
-            data: { passingScore: 70, required: true, questions: [choiceQ("q1", null)], userProgress: null },
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", null)],
+              userProgress: null,
+            },
           }),
         };
       return { ok: true, json: async () => ({ success: true, data: {} }) };
@@ -1571,4 +1610,3 @@ describe("VideoLessonPlayer — same-timestamp checkpoint chaining", () => {
     expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
-

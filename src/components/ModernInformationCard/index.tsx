@@ -34,10 +34,7 @@ export default function ModernInformationCard({
   return (
     <Paper
       elevation={0}
-      sx={[
-        { borderRadius: `${tokens.radius.md}px`, p: 2.5 },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
+      sx={[{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         {icon}

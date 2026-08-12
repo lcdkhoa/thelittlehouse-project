@@ -93,10 +93,7 @@ describe("LiveSessionsPanel — status derivation & join button", () => {
       "data-tone",
       "info",
     );
-    expect(screen.getByText("Past").closest("[data-tone]")).toHaveAttribute(
-      "data-tone",
-      "neutral",
-    );
+    expect(screen.getByText("Past").closest("[data-tone]")).toHaveAttribute("data-tone", "neutral");
   });
 
   it("hides the join button for a non-teacher when the session isn't joinable yet", async () => {

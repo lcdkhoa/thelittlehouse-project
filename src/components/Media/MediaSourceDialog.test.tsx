@@ -9,9 +9,7 @@ vi.mock("./MediaLibraryPicker", () => ({
   default: ({ onPick }: { onPick: (v: unknown) => void }) => (
     <button
       type="button"
-      onClick={() =>
-        onPick({ url: "https://lib/v.m3u8", bunnyVideoId: "lib1", durationSec: 42 })
-      }
+      onClick={() => onPick({ url: "https://lib/v.m3u8", bunnyVideoId: "lib1", durationSec: 42 })}
     >
       pick-library-video
     </button>
@@ -253,20 +251,21 @@ describe("MediaSourceDialog audio upload (D-192)", () => {
   it("uploads via the signed PUT then selects the public URL", async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
-    const fetchMock = vi.fn(async (url: string) =>
-      String(url).includes("audio-upload-url")
-        ? {
-            ok: true,
-            json: async () => ({
-              success: true,
-              data: {
-                uploadUrl: "https://put.example.com/a.mp3",
-                publicUrl: "https://pub.example.com/a.mp3",
-                assetId: "a1",
-              },
-            }),
-          }
-        : { ok: true }, // the storage PUT
+    const fetchMock = vi.fn(
+      async (url: string) =>
+        String(url).includes("audio-upload-url")
+          ? {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: {
+                  uploadUrl: "https://put.example.com/a.mp3",
+                  publicUrl: "https://pub.example.com/a.mp3",
+                  assetId: "a1",
+                },
+              }),
+            }
+          : { ok: true }, // the storage PUT
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -287,16 +286,17 @@ describe("MediaSourceDialog audio upload (D-192)", () => {
   });
 
   it("surfaces an error when the storage PUT fails", async () => {
-    const fetchMock = vi.fn(async (url: string) =>
-      String(url).includes("audio-upload-url")
-        ? {
-            ok: true,
-            json: async () => ({
-              success: true,
-              data: { uploadUrl: "https://put", publicUrl: "https://pub/a.mp3", assetId: "a1" },
-            }),
-          }
-        : { ok: false }, // PUT rejected
+    const fetchMock = vi.fn(
+      async (url: string) =>
+        String(url).includes("audio-upload-url")
+          ? {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: { uploadUrl: "https://put", publicUrl: "https://pub/a.mp3", assetId: "a1" },
+              }),
+            }
+          : { ok: false }, // PUT rejected
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -361,12 +361,18 @@ describe("MediaSourceDialog encoding poll — extra branches", () => {
       if (call === 2) {
         // Neither finished nor failed: the `sj.data?.finished` false branch,
         // looping for another tick.
-        return { ok: true, json: async () => ({ success: true, data: { finished: false, failed: false } }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { finished: false, failed: false } }),
+        };
       }
       // Finished, but durationSec isn't a number: the ternary's null branch.
       return {
         ok: true,
-        json: async () => ({ success: true, data: { finished: true, failed: false, durationSec: null } }),
+        json: async () => ({
+          success: true,
+          data: { finished: true, failed: false, durationSec: null },
+        }),
       };
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -387,7 +393,10 @@ describe("MediaSourceDialog encoding poll — extra branches", () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(async (url: string) =>
       String(url).includes("/status")
-        ? { ok: true, json: async () => ({ success: true, data: { finished: false, failed: false } }) }
+        ? {
+            ok: true,
+            json: async () => ({ success: true, data: { finished: false, failed: false } }),
+          }
         : { ok: true, json: async () => CREATE_OK },
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -452,12 +461,12 @@ describe("MediaSourceDialog — default courseId", () => {
     });
 
     await waitFor(() => {
-      const createCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("audio-upload-url"));
+      const createCall = fetchMock.mock.calls.find((c) =>
+        String(c[0]).includes("audio-upload-url"),
+      );
       expect(createCall).toBeTruthy();
     });
-    const createCall = fetchMock.mock.calls.find((c) =>
-      String(c[0]).includes("audio-upload-url"),
-    )!;
+    const createCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("audio-upload-url"))!;
     const body = JSON.parse((createCall[1] as { body: string }).body);
     expect(body.courseId).toBeNull();
   });
@@ -489,7 +498,10 @@ describe("MediaSourceDialog — error fallback text when the server omits `error
 describe("MediaSourceDialog — non-Error rejections fall back to the generic message", () => {
   it("video: tus rejecting with a plain string still shows the translated fallback", async () => {
     tusState.mode = { error: "network hiccup" };
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => CREATE_OK })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => CREATE_OK })),
+    );
     renderDialog();
     uploadAFile();
     await waitFor(() =>
@@ -538,7 +550,10 @@ describe("MediaSourceDialog — busy close guard", () => {
     const onClose = vi.fn();
     stubFetch(() => ({
       ok: true,
-      json: async () => ({ success: true, data: { finished: true, failed: false, durationSec: 1 } }),
+      json: async () => ({
+        success: true,
+        data: { finished: true, failed: false, durationSec: 1 },
+      }),
     }));
     renderDialog({ onClose });
     uploadAFile();

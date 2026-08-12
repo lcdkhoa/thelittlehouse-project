@@ -7,8 +7,7 @@ import SyllabusAccordion from "./SyllabusAccordion";
 
 vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({
-    t: (k: string, vars?: Record<string, unknown>) =>
-      vars ? `${k}:${JSON.stringify(vars)}` : k,
+    t: (k: string, vars?: Record<string, unknown>) => (vars ? `${k}:${JSON.stringify(vars)}` : k),
     locale: "en",
   }),
 }));
@@ -34,8 +33,22 @@ describe("SyllabusAccordion", () => {
         summary: "A summary",
         sections: [],
         lessons: [
-          { id: "l1", title: "Intro", type: "READING", estimatedMinutes: 10, optional: false, sectionId: null },
-          { id: "l2", title: "Bonus", type: "VIDEO", estimatedMinutes: null, optional: true, sectionId: null },
+          {
+            id: "l1",
+            title: "Intro",
+            type: "READING",
+            estimatedMinutes: 10,
+            optional: false,
+            sectionId: null,
+          },
+          {
+            id: "l2",
+            title: "Bonus",
+            type: "VIDEO",
+            estimatedMinutes: null,
+            optional: true,
+            sectionId: null,
+          },
         ],
       },
     ]);
@@ -58,7 +71,14 @@ describe("SyllabusAccordion", () => {
           { id: "s2", title: "Empty Section" },
         ],
         lessons: [
-          { id: "l1", title: "Grouped Lesson", type: "QUIZ", estimatedMinutes: 5, optional: false, sectionId: "s1" },
+          {
+            id: "l1",
+            title: "Grouped Lesson",
+            type: "QUIZ",
+            estimatedMinutes: 5,
+            optional: false,
+            sectionId: "s1",
+          },
         ],
       },
     ]);
@@ -76,7 +96,14 @@ describe("SyllabusAccordion", () => {
         summary: null,
         sections: [],
         lessons: [
-          { id: "l1", title: "Odd", type: "MYSTERY", estimatedMinutes: null, optional: false, sectionId: null },
+          {
+            id: "l1",
+            title: "Odd",
+            type: "MYSTERY",
+            estimatedMinutes: null,
+            optional: false,
+            sectionId: null,
+          },
         ],
       },
     ]);

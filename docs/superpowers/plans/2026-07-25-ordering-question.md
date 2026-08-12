@@ -4,7 +4,7 @@
 
 **Goal:** Add an `ORDERING` question type where the learner drags shuffled sentences into numbered slots to rebuild a paragraph in the correct order (APTIS reading task).
 
-**Architecture:** The payload lives in `Question.data.ordering` as `{ items: string[]; partialCredit: boolean }` where the array order **is** the answer key — no new tables. The wire answer copies `MATCHING`: `answers[qid][i]` is the *text* the learner placed in slot `i`, graded by `answerMatches` at that index. Grading by text (not by id) is deliberate — ids come from a monotonic counter and would leak the authored order. The learner UI copies `ClassificationField`'s drag + tap interaction but adds the one-item-per-slot constraint it lacks.
+**Architecture:** The payload lives in `Question.data.ordering` as `{ items: string[]; partialCredit: boolean }` where the array order **is** the answer key — no new tables. The wire answer copies `MATCHING`: `answers[qid][i]` is the _text_ the learner placed in slot `i`, graded by `answerMatches` at that index. Grading by text (not by id) is deliberate — ids come from a monotonic counter and would leak the authored order. The learner UI copies `ClassificationField`'s drag + tap interaction but adds the one-item-per-slot constraint it lacks.
 
 **Tech Stack:** Next.js 16 App Router, React 19, MUI 9 + Emotion, TypeScript, Prisma 7 / PostgreSQL (Supabase, `littlehouse` schema), zod validation.
 
@@ -27,7 +27,7 @@
 - **Never hardcode colors/sizes.** Pull from `theme.palette.*` / `theme.typography.*` /
   `src/styles/brand.config` (`radius`, `motion`). There is no dark mode — do not add
   `theme.applyStyles("dark", …)` or `[data-color-scheme]` selectors (D-157).
-- **All answer comparison** — server grading *and* client correct/wrong colouring — must
+- **All answer comparison** — server grading _and_ client correct/wrong colouring — must
   go through `answerMatches` (`src/lib/math-answer.ts`) or a `quiz-grade-core.ts` helper
   that wraps it. A hand-rolled `trim().toLowerCase()` is the bug D-186 fixed.
 - **Every learner-facing text render** goes through `MathText`
@@ -52,42 +52,44 @@
 
 **Created**
 
-| File | Responsibility |
-| --- | --- |
-| `prisma/migrations/20260725000000_ordering_question_type/migration.sql` | Add `ORDERING` to the `QuestionType` enum |
-| `src/lib/ordering-question.ts` | Payload types, `stripOrdering`, `splitOrderingLines`, `duplicateItemTexts`. Pure — no `server-only`, no Prisma, no React |
-| `src/app/courses/components/OrderingField.tsx` | The entire learner interaction (slots + tray, drag + tap, review reveal) |
+| File                                                                    | Responsibility                                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `prisma/migrations/20260725000000_ordering_question_type/migration.sql` | Add `ORDERING` to the `QuestionType` enum                                                                                |
+| `src/lib/ordering-question.ts`                                          | Payload types, `stripOrdering`, `splitOrderingLines`, `duplicateItemTexts`. Pure — no `server-only`, no Prisma, no React |
+| `src/app/courses/components/OrderingField.tsx`                          | The entire learner interaction (slots + tray, drag + tap, review reveal)                                                 |
 
 **Modified**
 
-| File | Change |
-| --- | --- |
-| `prisma/schema.prisma` | `enum QuestionType` gains `ORDERING` |
-| `src/lib/quiz-grade-core.ts` | `gradeOrdering` next to `gradeMatchingPairs` |
-| `src/lib/validation.ts` | `QUESTION_TYPES`, `orderingDataSchema`, payload wiring, `questionsUseOrdering` |
-| `src/lib/quiz-grade.ts` | Dispatch `ORDERING`, return `correctOrdering` |
-| `src/lib/group-question.ts` | Allow ORDERING as a GROUP child (types, `stripLeaf`, `gradeLeaf`) |
-| `src/app/api/lessons/[id]/quiz/route.ts` | Strip the key on serve; gate on save |
-| `src/app/api/lessons/[id]/quiz/start/route.ts` | Strip the key on the exam serve path |
-| `src/app/courses/components/QuizQuestionItem.tsx` | `QResult.correctOrdering`, `unansweredKey` ×2, render dispatch |
-| `src/app/courses/components/GroupField.tsx` | Render an ORDERING child |
-| `src/app/courses/components/VideoLessonPlayer.tsx` | `RICH_TYPES` |
-| `src/app/teach/components/QuizEditor.tsx` | Draft field, load/save mapping, type picker + padlock, `OrderingFields`, `isDirty` |
-| `src/app/teach/components/BankManager.tsx` | Exclude ORDERING from the bank |
-| `src/components/quiz/questionTypeMeta.tsx` | Palette + icon |
-| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | All new copy + reword one feature name |
-| `src/app/help/content/quiz.mdx` | Document the type |
-| `docs/changelogs.html` | Decision Log entry D-254 |
+| File                                                 | Change                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                               | `enum QuestionType` gains `ORDERING`                                               |
+| `src/lib/quiz-grade-core.ts`                         | `gradeOrdering` next to `gradeMatchingPairs`                                       |
+| `src/lib/validation.ts`                              | `QUESTION_TYPES`, `orderingDataSchema`, payload wiring, `questionsUseOrdering`     |
+| `src/lib/quiz-grade.ts`                              | Dispatch `ORDERING`, return `correctOrdering`                                      |
+| `src/lib/group-question.ts`                          | Allow ORDERING as a GROUP child (types, `stripLeaf`, `gradeLeaf`)                  |
+| `src/app/api/lessons/[id]/quiz/route.ts`             | Strip the key on serve; gate on save                                               |
+| `src/app/api/lessons/[id]/quiz/start/route.ts`       | Strip the key on the exam serve path                                               |
+| `src/app/courses/components/QuizQuestionItem.tsx`    | `QResult.correctOrdering`, `unansweredKey` ×2, render dispatch                     |
+| `src/app/courses/components/GroupField.tsx`          | Render an ORDERING child                                                           |
+| `src/app/courses/components/VideoLessonPlayer.tsx`   | `RICH_TYPES`                                                                       |
+| `src/app/teach/components/QuizEditor.tsx`            | Draft field, load/save mapping, type picker + padlock, `OrderingFields`, `isDirty` |
+| `src/app/teach/components/BankManager.tsx`           | Exclude ORDERING from the bank                                                     |
+| `src/components/quiz/questionTypeMeta.tsx`           | Palette + icon                                                                     |
+| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | All new copy + reword one feature name                                             |
+| `src/app/help/content/quiz.mdx`                      | Document the type                                                                  |
+| `docs/changelogs.html`                               | Decision Log entry D-254                                                           |
 
 ---
 
 ## Task 1: Database enum
 
 **Files:**
+
 - Modify: `prisma/schema.prisma:339-354`
 - Create: `prisma/migrations/20260725000000_ordering_question_type/migration.sql`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: the Prisma enum value `ORDERING` on `QuestionType`, usable as
   `q.type === "ORDERING"` with full type-checking everywhere.
@@ -153,10 +155,12 @@ git commit -m "feat(quiz): add ORDERING to the QuestionType enum (D-254)"
 ## Task 2: Pure lib + grading core
 
 **Files:**
+
 - Create: `src/lib/ordering-question.ts`
 - Modify: `src/lib/quiz-grade-core.ts` (append after `gradeMatchingPairs`, which ends at `:106`)
 
 **Interfaces:**
+
 - Consumes: `answerMatches(accept: string, given: string): boolean` from `@/lib/math-answer`.
   It already returns `false` for an empty `given` (`math-answer.ts:67`), so an empty slot
   never matches and needs no special case.
@@ -339,11 +343,13 @@ git commit -m "feat(quiz): pure ORDERING payload helpers + slot grading (D-254)"
 ## Task 3: Validation
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` — `:130` (`QUESTION_TYPES`), `:426`-area (new schema),
   `:492` and `:549` (payload fields), `:519` (GROUP child), `:605` (top level), `:785`
   (bank question), `:674`-area (new gate helper)
 
 **Interfaces:**
+
 - Consumes: `OrderingData`, `duplicateItemTexts` from Task 2.
 - Produces:
   - `"ORDERING"` present in `QUESTION_TYPES`
@@ -463,8 +469,7 @@ export function questionsUseOrdering(
   return questions.some(
     (q) =>
       q.type === "ORDERING" ||
-      (q.type === "GROUP" &&
-        (q.data?.group?.children ?? []).some((c) => c.type === "ORDERING")),
+      (q.type === "GROUP" && (q.data?.group?.children ?? []).some((c) => c.type === "ORDERING")),
   );
 }
 ```
@@ -491,6 +496,7 @@ git commit -m "feat(quiz): validate the ORDERING payload on every write path (D-
 ## Task 4: Server grading + serve stripping + save gate
 
 **Files:**
+
 - Modify: `src/lib/quiz-grade.ts` (`:75-83` data type, new branch after `:157`)
 - Modify: `src/app/api/lessons/[id]/quiz/route.ts` (`:200-208` data type, new strip branch
   after `:235`, gate after `:301`, imports at `:13`/`:28`)
@@ -498,6 +504,7 @@ git commit -m "feat(quiz): validate the ORDERING payload on every write path (D-
   import at `:11`)
 
 **Interfaces:**
+
 - Consumes: `gradeOrdering` (Task 2), `stripOrdering` / `OrderingData` (Task 2),
   `questionsUseOrdering` (Task 3).
 - Produces: `QuestionGrade.correctOrdering?: string[]` — the texts in correct order,
@@ -528,27 +535,22 @@ Then insert a new branch after the CLASSIFICATION branch (which ends at `:157`) 
 the GROUP branch:
 
 ```ts
-  // Ordering (D-254): answers[qid][i] is the TEXT the learner placed in slot i.
-  // Slot-based grading by absolute position; partial credit per teacher config.
-  if (q.type === "ORDERING" && data.ordering) {
-    const items = data.ordering.items;
-    const { correct, earned } = gradeOrdering(
-      items,
-      given,
-      data.ordering.partialCredit,
-      q.points,
-    );
-    return {
-      questionId: q.id,
-      correct,
-      earned,
-      points: q.points,
-      correctOptionIds: [],
-      // Answer key for the review reveal: the texts in correct order (D-216).
-      correctOrdering: items,
-      explanation: q.explanation,
-    };
-  }
+// Ordering (D-254): answers[qid][i] is the TEXT the learner placed in slot i.
+// Slot-based grading by absolute position; partial credit per teacher config.
+if (q.type === "ORDERING" && data.ordering) {
+  const items = data.ordering.items;
+  const { correct, earned } = gradeOrdering(items, given, data.ordering.partialCredit, q.points);
+  return {
+    questionId: q.id,
+    correct,
+    earned,
+    points: q.points,
+    correctOptionIds: [],
+    // Answer key for the review reveal: the texts in correct order (D-216).
+    correctOrdering: items,
+    explanation: q.explanation,
+  };
+}
 ```
 
 - [ ] **Step 2: Strip the key on the normal serve path**
@@ -562,23 +564,20 @@ In `src/app/api/lessons/[id]/quiz/route.ts`, add to the `d` cast at `:200-208`:
 Extend the import at `:13`:
 
 ```ts
-import {
-  stripOrdering,
-  type OrderingData,
-} from "@/lib/ordering-question";
+import { stripOrdering, type OrderingData } from "@/lib/ordering-question";
 ```
 
 Add a strip branch after the CLASSIFICATION branch (which ends at `:235`):
 
 ```ts
-        if (q.type === "ORDERING") {
-          // Stripping IS shuffling here: the authored order is the whole answer key, so
-          // serving it would leak the answer in DevTools no matter what the UI draws.
-          return {
-            ...base,
-            data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null,
-          };
-        }
+if (q.type === "ORDERING") {
+  // Stripping IS shuffling here: the authored order is the whole answer key, so
+  // serving it would leak the answer in DevTools no matter what the UI draws.
+  return {
+    ...base,
+    data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null,
+  };
+}
 ```
 
 - [ ] **Step 3: Gate the save on the owner's tier**
@@ -586,10 +585,10 @@ Add a strip branch after the CLASSIFICATION branch (which ends at `:235`):
 In the same file, after the CLASSIFICATION gate at `:300-301`, add:
 
 ```ts
-    // Drag-and-drop ORDERING reuses the classification key on purpose (D-254) — no new
-    // feature key, so no production reseed. Owner tier, never the actor's (D-203).
-    if (questionsUseOrdering(data.questions))
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION);
+// Drag-and-drop ORDERING reuses the classification key on purpose (D-254) — no new
+// feature key, so no production reseed. Owner tier, never the actor's (D-203).
+if (questionsUseOrdering(data.questions))
+  await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION);
 ```
 
 Add `questionsUseOrdering` to the existing `@/lib/validation` import list around `:28`.
@@ -601,13 +600,13 @@ forget — missing it leaks the answer key for every pooled/timed exam. After th
 CLASSIFICATION branch (which ends at `:222`) add:
 
 ```ts
-      if (q.type === "ORDERING") {
-        const d = (q.data ?? {}) as { ordering?: OrderingData };
-        return {
-          ...base,
-          data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null,
-        };
-      }
+if (q.type === "ORDERING") {
+  const d = (q.data ?? {}) as { ordering?: OrderingData };
+  return {
+    ...base,
+    data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null,
+  };
+}
 ```
 
 Match the surrounding code's exact shape for `base` and the return — read `:210-225`
@@ -633,11 +632,13 @@ git commit -m "feat(quiz): grade, serve and gate ORDERING questions (D-254)"
 ## Task 5: GROUP child support
 
 **Files:**
+
 - Modify: `src/lib/group-question.ts` — `:36-42` (`GROUP_CHILD_TYPES`), `:75-85` (`LeafData`),
   `:118-134` (`PublicLeafPayload`), `:150-175` (`stripLeaf`), `:227-272` (`gradeLeaf`),
   and the `LeafResult` interface
 
 **Interfaces:**
+
 - Consumes: `OrderingData`, `PublicOrderingData`, `stripOrdering` (Task 2), `gradeOrdering`
   (Task 2).
 - Produces: `"ORDERING"` in `GROUP_CHILD_TYPES` (so `GroupChildType` widens),
@@ -667,11 +668,7 @@ In `PublicLeafPayload` (`:118-134`) add beside `classification`:
 Extend the existing `@/lib/ordering-question` import (add one if this file has none yet):
 
 ```ts
-import {
-  stripOrdering,
-  type OrderingData,
-  type PublicOrderingData,
-} from "@/lib/ordering-question";
+import { stripOrdering, type OrderingData, type PublicOrderingData } from "@/lib/ordering-question";
 ```
 
 - [ ] **Step 3: Strip the child's key**
@@ -679,9 +676,9 @@ import {
 In `stripLeaf`, after the CLASSIFICATION branch at `:173-175`:
 
 ```ts
-  if (child.type === "ORDERING") {
-    return d.ordering ? { ordering: stripOrdering(d.ordering) } : {};
-  }
+if (child.type === "ORDERING") {
+  return d.ordering ? { ordering: stripOrdering(d.ordering) } : {};
+}
 ```
 
 - [ ] **Step 4: Grade the child**
@@ -690,12 +687,12 @@ Add `correctOrdering?: string[] | null;` to the `LeafResult` interface in this f
 `correctClassification`). Then in `gradeLeaf`, after the CLASSIFICATION branch at `:260-272`:
 
 ```ts
-  if (child.type === "ORDERING") {
-    const o = d.ordering;
-    if (!o) return { ...base, correct: false, earned: 0, correctOrdering: null };
-    const { correct, earned } = gradeOrdering(o.items, given, o.partialCredit, child.points);
-    return { ...base, correct, earned, correctOrdering: o.items };
-  }
+if (child.type === "ORDERING") {
+  const o = d.ordering;
+  if (!o) return { ...base, correct: false, earned: 0, correctOrdering: null };
+  const { correct, earned } = gradeOrdering(o.items, given, o.partialCredit, child.points);
+  return { ...base, correct, earned, correctOrdering: o.items };
+}
 ```
 
 Add `gradeOrdering` to this file's existing `@/lib/quiz-grade-core` import list.
@@ -725,6 +722,7 @@ Do this **before** the components, so they have real keys to call and you never 
 string "temporarily".
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` — learner keys after `:1126`, type label in the block at
   `:2133-2141`, a new `ordering` block after the `classification` block, feature name at `:2464`
 - Modify: `src/i18n/messages/en.ts` — the same four places (learner keys after `:1135`,
@@ -732,6 +730,7 @@ string "temporarily".
 - Modify: `src/components/quiz/questionTypeMeta.tsx:26-38`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: these keys, used verbatim by Tasks 7–9:
   `courses.quiz.orderingTapHint`, `courses.quiz.orderingTrayLabel`,
@@ -864,9 +863,11 @@ git commit -m "feat(quiz): copy + visual identity for ORDERING questions (D-254)
 ## Task 7: `OrderingField` — the learner component
 
 **Files:**
+
 - Create: `src/app/courses/components/OrderingField.tsx`
 
 **Interfaces:**
+
 - Consumes: `answerMatches` (`@/lib/math-answer`), `MathText`, `NumberBadge`
   (`@/components/NumberBadge`, props `{ n, size?, sx? }`), `GripIcon` / `CheckCircleIcon` /
   `XIcon` (`@/components/icons`), `motion` + `radius` (`@/styles/brand.config`), and the
@@ -876,7 +877,7 @@ git commit -m "feat(quiz): copy + visual identity for ORDERING questions (D-254)
   Tasks 8 uses this exact prop list.
 
 **Why the model is safe:** validation guarantees every item text is unique (Task 3), so the
-component can identify a sentence *by its text* — `slots.indexOf(text)` is unambiguous. That
+component can identify a sentence _by its text_ — `slots.indexOf(text)` is unambiguous. That
 is what lets the whole thing be stateless apart from the mount shuffle and the tap selection.
 
 - [ ] **Step 1: Write the component**
@@ -956,10 +957,7 @@ export default function OrderingField({
   const n = items.length;
 
   // Slot i → the text placed there ("" = empty). Always exactly `n` entries.
-  const slots = useMemo(
-    () => Array.from({ length: n }, (_, i) => value[i] ?? ""),
-    [value, n],
-  );
+  const slots = useMemo(() => Array.from({ length: n }, (_, i) => value[i] ?? ""), [value, n]);
   const trayItems = useMemo(
     () => trayOrder.filter((text) => !slots.includes(text)),
     [trayOrder, slots],
@@ -1205,11 +1203,7 @@ export default function OrderingField({
               gap: 1,
               border: "1.5px dashed",
               borderColor:
-                overZone === "__tray__"
-                  ? "primary.main"
-                  : inviting
-                    ? "primary.light"
-                    : "divider",
+                overZone === "__tray__" ? "primary.main" : inviting ? "primary.light" : "divider",
               borderRadius: `${radius.md}px`,
               bgcolor: overZone === "__tray__" ? "action.hover" : "background.default",
               cursor: inviting ? "pointer" : "default",
@@ -1275,6 +1269,7 @@ git commit -m "feat(quiz): OrderingField learner UI with slot swap + review reve
 ## Task 8: Player wiring
 
 **Files:**
+
 - Modify: `src/app/courses/components/QuizQuestionItem.tsx` — `QuestionData` type (`:85-92`),
   `QResult` (`:116-140`), `unansweredKey` (new branch after `:312`, GROUP arm at `:322-324`),
   render dispatch (after `:568`)
@@ -1282,6 +1277,7 @@ git commit -m "feat(quiz): OrderingField learner UI with slot swap + review reve
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx:155`
 
 **Interfaces:**
+
 - Consumes: `OrderingField` (Task 7), `PublicOrderingData` + `OrderingData` (Task 2),
   `QResult.correctOrdering` (Task 4), `LeafResult.correctOrdering` (Task 5).
 - Produces: nothing new — this task makes the type visible to learners.
@@ -1310,12 +1306,12 @@ here (`{ items, partialCredit }`), which is the point — see the design doc §3
 Add after the CLASSIFICATION branch (`:307-312`):
 
 ```ts
-  if (q.type === "ORDERING") {
-    const total = q.data?.ordering?.items.length ?? 0;
-    return Array.from({ length: total }).every((_, i) => (selected[i] ?? "") !== "")
-      ? null
-      : "courses.quiz.unansweredError";
-  }
+if (q.type === "ORDERING") {
+  const total = q.data?.ordering?.items.length ?? 0;
+  return Array.from({ length: total }).every((_, i) => (selected[i] ?? "") !== "")
+    ? null
+    : "courses.quiz.unansweredError";
+}
 ```
 
 and inside the GROUP loop, beside the CLASSIFICATION arm at `:322-324`:
@@ -1353,20 +1349,20 @@ In `GroupField.tsx`, after the CLASSIFICATION branch (`:193-207`), reusing the *
 component:
 
 ```tsx
-  if (child.type === "ORDERING") {
-    const o = p.ordering;
-    if (!o) return null;
-    return (
-      <OrderingField
-        items={o.items}
-        value={selected}
-        disabled={disabled}
-        onChange={onSelect}
-        correctOrdering={cr?.correctOrdering ?? null}
-        t={t}
-      />
-    );
-  }
+if (child.type === "ORDERING") {
+  const o = p.ordering;
+  if (!o) return null;
+  return (
+    <OrderingField
+      items={o.items}
+      value={selected}
+      disabled={disabled}
+      onChange={onSelect}
+      correctOrdering={cr?.correctOrdering ?? null}
+      t={t}
+    />
+  );
+}
 ```
 
 Import `OrderingField` here too.
@@ -1405,6 +1401,7 @@ The largest task, and the one with the known trap. `QuizEditor.tsx` is ~3963 lin
 line references and read each site before editing.
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` — draft type (`:194`), `emptyOrdering`
   (near `:203`), `baseQuestionFields` (`:219-243`), `mapWireQuestion` (`:352-362`),
   `serializeChild` (`:392-402`), type-picker guard (`:880-903`) + padlock (`:911-928`),
@@ -1415,6 +1412,7 @@ line references and read each site before editing.
 - Modify: `src/app/teach/components/BankManager.tsx:55`
 
 **Interfaces:**
+
 - Consumes: `OrderingData`, `splitOrderingLines`, `duplicateItemTexts` (Task 2); the i18n
   keys from Task 6; the existing `canClassify` / `onLockedClassify` props (already threaded
   through `QuestionCard` at `:666-667`, `:690-691` — do **not** add new props).
@@ -1425,8 +1423,8 @@ line references and read each site before editing.
 Add to the `Question` draft type (the block ending at `:194`):
 
 ```ts
-  // ORDERING config incl. the answer key = the array order (D-254).
-  ordering: OrderingData;
+// ORDERING config incl. the answer key = the array order (D-254).
+ordering: OrderingData;
 ```
 
 Add a constructor next to `emptyClassification` (`:203-215`):
@@ -1482,12 +1480,12 @@ In `save()` (`:3450-3468`), add the matching arm to the top-level ternary:
 and add `ORDERING` to the list of types that persist **no** `options` rows (`:3437-3443`):
 
 ```ts
-              q.type === "FILL_BLANK" ||
-              q.type === "MATCHING" ||
-              q.type === "CHART" ||
-              q.type === "CLASSIFICATION" ||
-              q.type === "ORDERING" ||
-              q.type === "GROUP"
+q.type === "FILL_BLANK" ||
+  q.type === "MATCHING" ||
+  q.type === "CHART" ||
+  q.type === "CLASSIFICATION" ||
+  q.type === "ORDERING" ||
+  q.type === "GROUP";
 ```
 
 - [ ] **Step 4: Gate the type picker**
@@ -1496,10 +1494,10 @@ At the type-change handler (`:880-903`), add a guard beside the CLASSIFICATION o
 — reusing the **same** flag, since the entitlement is shared:
 
 ```ts
-                if (newType === "ORDERING" && !canClassify) {
-                  onLockedClassify();
-                  return;
-                }
+if (newType === "ORDERING" && !canClassify) {
+  onLockedClassify();
+  return;
+}
 ```
 
 Read `:880-890` first and copy the exact shape of the neighbouring guards (the early-return
@@ -1508,11 +1506,11 @@ and where `patch` is built).
 Then in the padlock computation (`:912-915`):
 
 ```ts
-                const locked =
-                  (type === "CHART" && !canChart) ||
-                  (type === "CLASSIFICATION" && !canClassify) ||
-                  (type === "ORDERING" && !canClassify) ||
-                  (type === "GROUP" && !canGroup);
+const locked =
+  (type === "CHART" && !canChart) ||
+  (type === "CLASSIFICATION" && !canClassify) ||
+  (type === "ORDERING" && !canClassify) ||
+  (type === "GROUP" && !canGroup);
 ```
 
 `canClassify` comes from `useOwnerFeature` (`:58`, `:666`) — the **owner-tier** hook. Do not
@@ -1523,7 +1521,7 @@ the wrong padlock (D-219).
 
 There are **two** independent fields dispatches in this file, and missing the second one is a
 silent bug: an ORDERING child of a GROUP would fall through to the `else` arm and show the
-teacher a *choice-options* editor, so the payload would never be authored and every save
+teacher a _choice-options_ editor, so the payload would never be authored and every save
 would fail server validation with "ordering config required".
 
 **5a — top level.** In the fields dispatch, after the CLASSIFICATION arm (`:988-1002`):
@@ -1725,13 +1723,13 @@ file (they are used by `ClassificationFields`) — verify rather than adding dup
 Beside `fillInvalid` / `chartInvalid` (`:2958-2962`) add:
 
 ```ts
-  // A question with <2 sentences or duplicate texts would be rejected by the server's zod
-  // schema, so stop it here instead of surfacing a 400.
-  const orderingInvalid = questions.some(
-    (q) =>
-      q.type === "ORDERING" &&
-      (q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0),
-  );
+// A question with <2 sentences or duplicate texts would be rejected by the server's zod
+// schema, so stop it here instead of surfacing a 400.
+const orderingInvalid = questions.some(
+  (q) =>
+    q.type === "ORDERING" &&
+    (q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0),
+);
 ```
 
 Then add `orderingInvalid` to **every** place `chartInvalid` already appears as a save
@@ -1744,12 +1742,9 @@ and handle each hit; missing one leaves a path that saves invalid data.
 In `isDirty` (`:2864-2954`), beside the CLASSIFICATION comparison at `:2942-2947`:
 
 ```ts
-      if (
-        q1.type === "ORDERING" &&
-        JSON.stringify(q1.ordering) !== JSON.stringify(q2.ordering)
-      ) {
-        return true;
-      }
+if (q1.type === "ORDERING" && JSON.stringify(q1.ordering) !== JSON.stringify(q2.ordering)) {
+  return true;
+}
 ```
 
 **This step is not optional.** `isDirty` compares fields by hand; a draft field it does not
@@ -1813,12 +1808,13 @@ Open `http://localhost:3000`.
 Sign in as a **premium or ultra** teacher, open a quiz lesson under `/teach`, add a question
 and pick "Sắp xếp thứ tự kéo-thả". Paste five sentences, one per line, **including at least
 one with a comma inside it**. Confirm:
-  - the comma does **not** split that sentence into two items,
-  - the numbered preview under the textarea shows exactly five items,
-  - the Save button becomes enabled (the D-253 trap — if Save stays grey, Task 9 Step 8 is
-    wrong or missing),
-  - Save succeeds, then reload the page and the five sentences come back in the authored
-    order.
+
+- the comma does **not** split that sentence into two items,
+- the numbered preview under the textarea shows exactly five items,
+- the Save button becomes enabled (the D-253 trap — if Save stays grey, Task 9 Step 8 is
+  wrong or missing),
+- Save succeeds, then reload the page and the five sentences come back in the authored
+  order.
 
 - [ ] **Step 4: Check the duplicate and minimum guards**
 
@@ -1833,15 +1829,16 @@ padlock and selecting it opens the upsell instead of switching type.
 - [ ] **Step 6: Take the quiz as a student**
 
 Sign in as an enrolled student and open the lesson. Confirm:
-  - the tray order differs from the authored order,
-  - dragging a sentence into a slot works, and **dropping onto an occupied slot swaps** the
-    two rather than losing one,
-  - dragging a placed sentence back to the tray un-places it,
-  - tapping a sentence then tapping a slot places it (test with the browser in a narrow /
-    mobile viewport),
-  - Submit is blocked while any slot is empty,
-  - after submitting, correct slots go green, wrong ones red, and each missed slot (including
-    one left empty) shows the sentence that belonged there.
+
+- the tray order differs from the authored order,
+- dragging a sentence into a slot works, and **dropping onto an occupied slot swaps** the
+  two rather than losing one,
+- dragging a placed sentence back to the tray un-places it,
+- tapping a sentence then tapping a slot places it (test with the browser in a narrow /
+  mobile viewport),
+- Submit is blocked while any slot is empty,
+- after submitting, correct slots go green, wrong ones red, and each missed slot (including
+  one left empty) shows the sentence that belonged there.
 
 - [ ] **Step 7: Confirm the answer key does not leak**
 
@@ -1874,6 +1871,7 @@ Expected: build completes.
 ## Task 11: Close-out documentation
 
 **Files:**
+
 - Modify: `src/app/help/content/quiz.mdx`
 - Modify: `docs/changelogs.html` (append to the `DECISIONS[]` array)
 - Modify: `docs/superpowers/specs/2026-07-25-ordering-question-design.md` (status line)

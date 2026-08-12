@@ -165,12 +165,7 @@ describe("OrderingField", () => {
     expect(screen.getByText("A")).toBeInTheDocument();
 
     rerender(
-      <OrderingField
-        items={["X", "Y", "Z"]}
-        value={["", "", ""]}
-        onChange={vi.fn()}
-        t={t}
-      />,
+      <OrderingField items={["X", "Y", "Z"]} value={["", "", ""]} onChange={vi.fn()} t={t} />,
     );
     expect(screen.getByText("X")).toBeInTheDocument();
     expect(screen.queryByText("A")).not.toBeInTheDocument();

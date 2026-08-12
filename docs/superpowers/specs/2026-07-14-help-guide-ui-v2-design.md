@@ -79,13 +79,13 @@ Two new build-time readers, both pure Node/`fs` in a `"server-only"` module. Exi
 **`getHelpNav(): HelpNavCategory[]`** — the rail's data.
 
 - Code-owned categories, mirroring the existing `HELP_GROUP_ORDER` convention:
-  | category id | groups |
-  | --- | --- |
-  | `start` | `getStarted` |
-  | `teach` | `authoring`, `quiz`, `grading`, `classroom` |
-  | `advanced` | `certificates`, `appearance`, `backup` |
-  | `account` | `billing` |
-  Labels live in i18n (`help.nav.start` …), never in the data.
+  | category id                                                  | groups                                      |
+  | ------------------------------------------------------------ | ------------------------------------------- |
+  | `start`                                                      | `getStarted`                                |
+  | `teach`                                                      | `authoring`, `quiz`, `grading`, `classroom` |
+  | `advanced`                                                   | `certificates`, `appearance`, `backup`      |
+  | `account`                                                    | `billing`                                   |
+  | Labels live in i18n (`help.nav.start` …), never in the data. |
 - Each group carries its **H2 sections per locale**: parse the raw MDX, track which
   `<LocaleContent locale="xx">` block each `## ` heading falls inside, and slugify with
   **`github-slugger`** so the ids match exactly what `rehype-slug` produces at render time

@@ -244,7 +244,6 @@ describe("getCourseViewAccess", () => {
     expect(res?.canView).toBe(true);
   });
 
-
   it("treats a user with role 'student' as non-staff (isOwnerOrAdmin=false) even if owner or co-teacher", async () => {
     const studentOwner = { id: "owner1", email: "owner@x.com", role: "student" };
     prismaMock.course.findUnique.mockResolvedValue({
@@ -257,7 +256,6 @@ describe("getCourseViewAccess", () => {
     const res = await getCourseViewAccess("c1", studentOwner);
     expect(res?.isOwnerOrAdmin).toBe(false);
   });
-
 
   it("a stranger cannot view a PRIVATE course without invite/enroll", async () => {
     prismaMock.course.findUnique.mockResolvedValue({

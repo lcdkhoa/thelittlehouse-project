@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getBrand } from "@/brands/registry";
-import {
-  AUTH,
-  DEFAULT_ROUTE,
-  HOME,
-  SIGNUP_ROLES,
-  SITE_NAME,
-  SITE_TITLE,
-} from "./constants";
+import { AUTH, DEFAULT_ROUTE, HOME, SIGNUP_ROLES, SITE_NAME, SITE_TITLE } from "./constants";
 
 /**
  * App-wide constants. The site name/title derive from the DEFAULT brand (per-

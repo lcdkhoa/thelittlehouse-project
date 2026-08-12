@@ -64,20 +64,13 @@ describe("<ModernTable />", () => {
     const cols: ModernTableColumn<Row>[] = [
       { key: "name", title: "Name", renderFn: (r) => <span>NM:{r.name}</span> },
     ];
-    renderWithProviders(
-      <ModernTable columns={cols} data={rows} rowKey="id" paginated={false} />,
-    );
+    renderWithProviders(<ModernTable columns={cols} data={rows} rowKey="id" paginated={false} />);
     expect(screen.getByText("NM:Alice")).toBeInTheDocument();
   });
 
   it("shows the empty state with a custom message when there is no data", () => {
     renderWithProviders(
-      <ModernTable
-        columns={columns}
-        data={[]}
-        rowKey="id"
-        emptyMessage="Nothing here yet"
-      />,
+      <ModernTable columns={columns} data={[]} rowKey="id" emptyMessage="Nothing here yet" />,
     );
     expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
     expect(screen.queryByText("Alice")).not.toBeInTheDocument();
@@ -155,21 +148,14 @@ describe("<ModernTable />", () => {
     // 40 items / 10 per page = 4 pages → navigation is present.
     expect(screen.getByRole("navigation")).toBeInTheDocument();
 
-    rerender(
-      <ModernTable columns={columns} data={rows} rowKey="id" paginated={false} />,
-    );
+    rerender(<ModernTable columns={columns} data={rows} rowKey="id" paginated={false} />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
   it("accepts a function rowKey", () => {
     // Purely that it renders without throwing on a functional key.
     renderWithProviders(
-      <ModernTable
-        columns={columns}
-        data={rows}
-        rowKey={(r) => `k-${r.id}`}
-        paginated={false}
-      />,
+      <ModernTable columns={columns} data={rows} rowKey={(r) => `k-${r.id}`} paginated={false} />,
     );
     expect(screen.getByText("Alice")).toBeInTheDocument();
   });

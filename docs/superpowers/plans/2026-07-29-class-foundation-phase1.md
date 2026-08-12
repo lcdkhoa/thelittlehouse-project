@@ -27,18 +27,18 @@
 
 ## File Structure
 
-| File | Trách nhiệm | PR |
-|---|---|---|
-| `prisma/schema.prisma` | 3 enum + `Class` + `ClassMembership` + cột mới trên `Course`/`Enrollment` | 1, 3 |
-| `prisma/migrations/20260729100000_class_foundation/migration.sql` | expand: bảng + cột nullable | 1 |
-| `prisma/migrations/20260729300000_class_foundation_not_null/migration.sql` | contract: `SET NOT NULL` | 3 |
-| `src/lib/class-service.ts` | `getOrCreateOpenClass` — đảm bảo mọi khóa có đúng một lớp OPEN | 2 |
-| `src/lib/class-service.test.ts` | test cho trên | 2 |
-| `src/lib/class-backfill.ts` | `backfillCourseClasses`, `backfillCourseCompletedAt` — logic chuyển đổi, thuần DB, test được bằng mock | 2 |
-| `src/lib/class-backfill.test.ts` | test cho trên | 2 |
-| `scripts/backfill-classes.ts` | driver mỏng: lặp mọi khóa, gọi 2 hàm trên, in tiến trình | 2 |
-| `src/app/api/courses/route.ts` | tạo khóa + lớp OPEN trong một transaction | 2 |
-| `src/app/api/courses/route.test.ts` | test cho trên | 2 |
+| File                                                                       | Trách nhiệm                                                                                            | PR   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---- |
+| `prisma/schema.prisma`                                                     | 3 enum + `Class` + `ClassMembership` + cột mới trên `Course`/`Enrollment`                              | 1, 3 |
+| `prisma/migrations/20260729100000_class_foundation/migration.sql`          | expand: bảng + cột nullable                                                                            | 1    |
+| `prisma/migrations/20260729300000_class_foundation_not_null/migration.sql` | contract: `SET NOT NULL`                                                                               | 3    |
+| `src/lib/class-service.ts`                                                 | `getOrCreateOpenClass` — đảm bảo mọi khóa có đúng một lớp OPEN                                         | 2    |
+| `src/lib/class-service.test.ts`                                            | test cho trên                                                                                          | 2    |
+| `src/lib/class-backfill.ts`                                                | `backfillCourseClasses`, `backfillCourseCompletedAt` — logic chuyển đổi, thuần DB, test được bằng mock | 2    |
+| `src/lib/class-backfill.test.ts`                                           | test cho trên                                                                                          | 2    |
+| `scripts/backfill-classes.ts`                                              | driver mỏng: lặp mọi khóa, gọi 2 hàm trên, in tiến trình                                               | 2    |
+| `src/app/api/courses/route.ts`                                             | tạo khóa + lớp OPEN trong một transaction                                                              | 2    |
+| `src/app/api/courses/route.test.ts`                                        | test cho trên                                                                                          | 2    |
 
 Tách `class-backfill.ts` (logic) khỏi `scripts/backfill-classes.ts` (driver) là có chủ ý: script chạy một lần trên production, nên logic của nó phải test được bằng `prismaMock` chứ không phải "chạy thử xem sao".
 
@@ -47,10 +47,12 @@ Tách `class-backfill.ts` (logic) khỏi `scripts/backfill-classes.ts` (driver) 
 ## Task 1: Schema + migration expand (PR 1)
 
 **Files:**
+
 - Modify: `prisma/schema.prisma`
 - Create: `prisma/migrations/20260729100000_class_foundation/migration.sql`
 
 **Interfaces:**
+
 - Consumes: —
 - Produces: model `Class`, `ClassMembership`; `Course.openClassId` (nullable, unique), `Course.classes`, `Course.openClass`; `Enrollment.classId` / `classJoinedAt` / `completedAt` (tất cả nullable ở PR này); enum `ClassKind` / `ClassStatus` / `ScheduleAnchor`.
 
@@ -278,10 +280,12 @@ Expected: `Applied 1 migration`.
 ## Task 2: `getOrCreateOpenClass` (PR 2)
 
 **Files:**
+
 - Create: `src/lib/class-service.ts`
 - Test: `src/lib/class-service.test.ts`
 
 **Interfaces:**
+
 - Consumes: model `Class`, `Course.openClassId` từ Task 1.
 - Produces: `getOrCreateOpenClass(courseId: string): Promise<string>` — trả về id của lớp OPEN, tạo nếu chưa có. Ném `Error("Course not found")` khi khóa không tồn tại.
 
@@ -409,10 +413,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(class
 ## Task 3: Tạo khóa thì sinh luôn lớp OPEN (PR 2)
 
 **Files:**
+
 - Modify: `src/app/api/courses/route.ts:61-65`
 - Test: `src/app/api/courses/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Class` model (Task 1).
 - Produces: mọi `Course` tạo qua API đều có `openClassId` khác null ngay khi trả về.
 
@@ -426,7 +432,9 @@ Thêm test này vào `describe` của `POST`:
 
 ```ts
 it("tạo khóa kèm một lớp OPEN và trỏ openClassId sang nó", async () => {
-  mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher", role: "teacher" } } as never);
+  mockedRequirePermission.mockResolvedValue({
+    user: { id: "u-teacher", role: "teacher" },
+  } as never);
   prismaMock.course.create.mockResolvedValue({ id: "c-new", title: "Khóa mới" });
   prismaMock.class.create.mockResolvedValue({ id: "cls-open" });
 
@@ -453,21 +461,21 @@ Expected: FAIL — `prismaMock.class.create` chưa từng được gọi.
 Sửa `src/app/api/courses/route.ts`, thay khối `prisma.course.create` (dòng 61-65) bằng:
 
 ```ts
-    // Khóa và lớp OPEN của nó phải sinh ra CÙNG LÚC: một khóa không có lớp OPEN
-    // sẽ làm lần ghi danh tự do đầu tiên nổ vì không có classId hợp lệ.
-    const created = await prisma.$transaction(async (tx) => {
-      const course = await tx.course.create({
-        data: { ...data, ownerId: ctx.user!.id },
-        select: COURSE_CARD_SELECT,
-      });
-      const openClass = await tx.class.create({
-        data: { courseId: course.id, kind: "OPEN", status: "ACTIVE" },
-        select: { id: true },
-      });
-      await tx.course.update({ where: { id: course.id }, data: { openClassId: openClass.id } });
-      return course;
-    });
-    return jsonOk(created, 201);
+// Khóa và lớp OPEN của nó phải sinh ra CÙNG LÚC: một khóa không có lớp OPEN
+// sẽ làm lần ghi danh tự do đầu tiên nổ vì không có classId hợp lệ.
+const created = await prisma.$transaction(async (tx) => {
+  const course = await tx.course.create({
+    data: { ...data, ownerId: ctx.user!.id },
+    select: COURSE_CARD_SELECT,
+  });
+  const openClass = await tx.class.create({
+    data: { courseId: course.id, kind: "OPEN", status: "ACTIVE" },
+    select: { id: true },
+  });
+  await tx.course.update({ where: { id: course.id }, data: { openClassId: openClass.id } });
+  return course;
+});
+return jsonOk(created, 201);
 ```
 
 - [ ] **Step 4: Chạy cả bộ test của route**
@@ -487,10 +495,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(cours
 ## Task 4: Logic backfill lớp (PR 2)
 
 **Files:**
+
 - Create: `src/lib/class-backfill.ts`
 - Test: `src/lib/class-backfill.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getOrCreateOpenClass` (Task 2), model `Class` / `ClassMembership` (Task 1).
 - Produces: `backfillCourseClasses(courseId: string): Promise<{ openClassId: string; managedClassId: string | null; movedEnrollments: number }>`
 
@@ -722,10 +732,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(class
 ## Task 5: Backfill `completedAt` (PR 2)
 
 **Files:**
+
 - Modify: `src/lib/class-backfill.ts`
 - Test: `src/lib/class-backfill.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Enrollment.completedAt` (Task 1).
 - Produces: `backfillCourseCompletedAt(courseId: string): Promise<number>` — trả về số ghi danh được đánh dấu tốt nghiệp.
 
@@ -808,9 +820,7 @@ export async function backfillCourseCompletedAt(courseId: string): Promise<numbe
     _count: { _all: true },
   });
 
-  const graduated = done
-    .filter((row) => row._count._all >= requiredTotal)
-    .map((row) => row.userId);
+  const graduated = done.filter((row) => row._count._all >= requiredTotal).map((row) => row.userId);
   if (graduated.length === 0) return 0;
 
   const res = await prisma.enrollment.updateMany({
@@ -838,9 +848,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(class
 ## Task 6: Script chạy backfill (PR 2)
 
 **Files:**
+
 - Create: `scripts/backfill-classes.ts`
 
 **Interfaces:**
+
 - Consumes: `backfillCourseClasses`, `backfillCourseCompletedAt` (Task 4, 5).
 - Produces: lệnh chạy một lần `npx tsx scripts/backfill-classes.ts`.
 
@@ -951,10 +963,12 @@ Expected: kết thúc bằng `✓ Không còn ghi danh nào thiếu classId — 
 ## Task 7: Migration contract — `SET NOT NULL` (PR 3)
 
 **Files:**
+
 - Modify: `prisma/schema.prisma`
 - Create: `prisma/migrations/20260729300000_class_foundation_not_null/migration.sql`
 
 **Interfaces:**
+
 - Consumes: dữ liệu đã backfill sạch (Task 6).
 - Produces: `Enrollment.classId: String` và `Enrollment.classJoinedAt: DateTime` (không còn nullable) — mọi code sau này được phép giả định chúng luôn có giá trị.
 

@@ -80,9 +80,7 @@ describe("GET /api/media/video-duration — resolving lengths (mocked fetch)", (
 
   it("reads a YouTube length via the Data API and parses the ISO-8601 duration", async () => {
     vi.stubEnv("YTB_API_KEY", "key-123");
-    fetchMock.mockResolvedValue(
-      fakeRes({ items: [{ contentDetails: { duration: "PT1H2M3S" } }] }),
-    );
+    fetchMock.mockResolvedValue(fakeRes({ items: [{ contentDetails: { duration: "PT1H2M3S" } }] }));
     const res = await GET(makeReq("https://www.youtube.com/watch?v=abc123"));
     const body = await res.json();
     expect(body.data.seconds).toBe(3723); // 1h2m3s

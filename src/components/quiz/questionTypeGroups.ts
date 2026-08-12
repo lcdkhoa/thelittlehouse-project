@@ -2,13 +2,7 @@
 
 import type { QuestionType } from "@/lib/validation";
 
-export type QuestionTypeGroupId =
-  | "choose"
-  | "type"
-  | "pair"
-  | "drag"
-  | "visual"
-  | "structure";
+export type QuestionTypeGroupId = "choose" | "type" | "pair" | "drag" | "visual" | "structure";
 
 export type QuestionTypeGroupDef = {
   id: QuestionTypeGroupId;

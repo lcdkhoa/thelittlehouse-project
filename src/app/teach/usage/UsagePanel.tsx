@@ -43,9 +43,7 @@ function UsageRow({
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {label}
           </Typography>
-          {info ? (
-            <ModernHelpTooltip title={info} variant="info" bare ariaLabel={label} />
-          ) : null}
+          {info ? <ModernHelpTooltip title={info} variant="info" bare ariaLabel={label} /> : null}
         </Stack>
         <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular" }}>
           {used.toLocaleString(bcp47)} / {limit.toLocaleString(bcp47)} {unit}

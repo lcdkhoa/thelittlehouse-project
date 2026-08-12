@@ -417,8 +417,9 @@ describe("ReadingAnnotator", () => {
     });
 
     it("skips a note with no anchor when painting", () => {
-      const CSSMock = (globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } })
-        .CSS;
+      const CSSMock = (
+        globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } }
+      ).CSS;
       const notes = [noteFixture({ id: "n1", anchor: null })];
       renderWithProviders(
         <ReadingAnnotator
@@ -433,8 +434,9 @@ describe("ReadingAnnotator", () => {
     });
 
     it("buckets a note with no explicit color under yellow", () => {
-      const CSSMock = (globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } })
-        .CSS;
+      const CSSMock = (
+        globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } }
+      ).CSS;
       const notes = [noteFixture({ id: "n1", anchor: { exact: "world" } as never, color: null })];
       renderWithProviders(
         <ReadingAnnotator

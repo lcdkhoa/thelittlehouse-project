@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  SYMBOL_GROUPS,
-  SYMBOL_GROUP_ORDER,
-  type SymbolGroupKey,
-} from "./symbols";
+import { SYMBOL_GROUPS, SYMBOL_GROUP_ORDER, type SymbolGroupKey } from "./symbols";
 
 const EXPECTED_GROUPS: SymbolGroupKey[] = ["math", "greek", "arrows", "chemistry"];
 

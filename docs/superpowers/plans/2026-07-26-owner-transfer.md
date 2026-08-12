@@ -75,41 +75,43 @@ Task 1 sửa prisma/schema.prisma nên phải chạy migration thật vào DB. T
 
 **Tạo mới**
 
-| File | Trách nhiệm |
-| --- | --- |
-| `prisma/migrations/<ts>_course_owner_transfer/migration.sql` | Bảng + enum + partial unique index viết tay |
-| `src/lib/owner-transfer-core.ts` | Hàm **thuần** `evaluateTransfer` + các type mã lỗi. Không import prisma |
-| `src/lib/owner-transfer.ts` | `server-only`. Thu thập facts từ Prisma, `acceptOwnerTransfer` (transaction), `resolveRecipient` |
-| `src/app/api/courses/[id]/transfer/route.ts` | GET trạng thái / POST tạo lời mời / DELETE huỷ |
-| `src/app/api/courses/[id]/transfer/preview/route.ts` | POST preview cho owner trước khi gửi |
-| `src/app/api/owner-transfers/[id]/route.ts` | GET chi tiết cho người nhận |
-| `src/app/api/owner-transfers/[id]/respond/route.ts` | POST accept / decline |
-| `src/app/teach/transfers/[id]/page.tsx` | Trang chấp nhận (server component) |
-| `src/app/teach/components/classroom/OwnerTransferPanel.tsx` | Panel gửi lời mời (owner-only) |
-| `src/app/teach/components/classroom/OwnerTransferAcceptView.tsx` | UI chấp nhận / từ chối |
+| File                                                             | Trách nhiệm                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `prisma/migrations/<ts>_course_owner_transfer/migration.sql`     | Bảng + enum + partial unique index viết tay                                                      |
+| `src/lib/owner-transfer-core.ts`                                 | Hàm **thuần** `evaluateTransfer` + các type mã lỗi. Không import prisma                          |
+| `src/lib/owner-transfer.ts`                                      | `server-only`. Thu thập facts từ Prisma, `acceptOwnerTransfer` (transaction), `resolveRecipient` |
+| `src/app/api/courses/[id]/transfer/route.ts`                     | GET trạng thái / POST tạo lời mời / DELETE huỷ                                                   |
+| `src/app/api/courses/[id]/transfer/preview/route.ts`             | POST preview cho owner trước khi gửi                                                             |
+| `src/app/api/owner-transfers/[id]/route.ts`                      | GET chi tiết cho người nhận                                                                      |
+| `src/app/api/owner-transfers/[id]/respond/route.ts`              | POST accept / decline                                                                            |
+| `src/app/teach/transfers/[id]/page.tsx`                          | Trang chấp nhận (server component)                                                               |
+| `src/app/teach/components/classroom/OwnerTransferPanel.tsx`      | Panel gửi lời mời (owner-only)                                                                   |
+| `src/app/teach/components/classroom/OwnerTransferAcceptView.tsx` | UI chấp nhận / từ chối                                                                           |
 
 **Sửa**
 
-| File | Sửa gì |
-| --- | --- |
-| `prisma/schema.prisma` | enum `OwnerTransferStatus`, model `CourseOwnerTransfer`, 3 quan hệ ngược |
-| `src/lib/validation.ts` | `ownerTransferCreateSchema`, `ownerTransferPreviewSchema`, `ownerTransferRespondSchema` |
-| `src/configs/admin-audit-actions.ts` | 4 action mới |
-| `src/lib/email/templates.ts` | `ownerTransferInviteEmail`, `ownerTransferResultEmail` |
-| `src/app/teach/components/CourseEditor.tsx` | Mount panel (owner-only) + toast §9.1 |
-| `src/app/teach/components/LessonEditor.tsx`, `src/app/teach/components/QuizEditor.tsx` | Toast §9.1 |
-| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | Namespace `teach.classroom.ownerTransfer.*` + nhãn audit |
-| `docs/changelogs.html`, `docs/learning-platform-redesign.md`, `docs/auth.md`, MEMORY.md | Tài liệu |
+| File                                                                                    | Sửa gì                                                                                  |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                                                                  | enum `OwnerTransferStatus`, model `CourseOwnerTransfer`, 3 quan hệ ngược                |
+| `src/lib/validation.ts`                                                                 | `ownerTransferCreateSchema`, `ownerTransferPreviewSchema`, `ownerTransferRespondSchema` |
+| `src/configs/admin-audit-actions.ts`                                                    | 4 action mới                                                                            |
+| `src/lib/email/templates.ts`                                                            | `ownerTransferInviteEmail`, `ownerTransferResultEmail`                                  |
+| `src/app/teach/components/CourseEditor.tsx`                                             | Mount panel (owner-only) + toast §9.1                                                   |
+| `src/app/teach/components/LessonEditor.tsx`, `src/app/teach/components/QuizEditor.tsx`  | Toast §9.1                                                                              |
+| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`                                    | Namespace `teach.classroom.ownerTransfer.*` + nhãn audit                                |
+| `docs/changelogs.html`, `docs/learning-platform-redesign.md`, `docs/auth.md`, MEMORY.md | Tài liệu                                                                                |
 
 ---
 
 ## Task 1: Schema, enum, migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma`
 - Create: `prisma/migrations/<timestamp>_course_owner_transfer/migration.sql`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: Prisma client types `CourseOwnerTransfer`, `OwnerTransferStatus` (`"PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED"`); các task sau dùng `prisma.courseOwnerTransfer.*`.
 
@@ -224,9 +226,11 @@ git commit -m "feat(db): add CourseOwnerTransfer model for course ownership hand
 ## Task 2: Lõi thuần `evaluateTransfer`
 
 **Files:**
+
 - Create: `src/lib/owner-transfer-core.ts`
 
 **Interfaces:**
+
 - Consumes: nothing (thuần, không import prisma, không `server-only`).
 - Produces: `TransferFacts`, `TransferBlocker`, `TransferWarning`, `TransferEffectCode`, `TransferEvaluation`, `evaluateTransfer(facts): TransferEvaluation`, `TRANSFER_INVITE_TTL_MS`, `TRANSFER_COOLDOWN_MS`.
 
@@ -248,10 +252,7 @@ export const TRANSFER_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Minimum gap between two settled transfers of the same course (spec §6). */
 export const TRANSFER_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type TransferBlockerCode =
-  | "PRIVATE_QUOTA"
-  | "STORAGE_QUOTA"
-  | "CERT_ENABLED_WITH_STUDENTS";
+export type TransferBlockerCode = "PRIVATE_QUOTA" | "STORAGE_QUOTA" | "CERT_ENABLED_WITH_STUDENTS";
 
 export type TransferWarningCode =
   | "CERT_DISABLED"
@@ -461,9 +462,11 @@ git commit -m "feat(transfer): add pure evaluation core for owner transfer"
 ## Task 3: Lớp server — thu thập facts + transaction nhận khóa
 
 **Files:**
+
 - Create: `src/lib/owner-transfer.ts`
 
 **Interfaces:**
+
 - Consumes: `evaluateTransfer`, `TransferFacts`, `TransferEvaluation`, `TRANSFER_COOLDOWN_MS` (Task 2); `prisma`; `effectiveTier` (`@/lib/subscription-core`); `getLimitForTier`, `hasFeatureForTier` (`@/lib/entitlements`); `FEATURES` (`@/configs/features`); `courseDefaultsFromOwner`, `normalizeCourseSettings` (`@/lib/course-settings`).
 - Produces:
   - `resolveRecipient(email): Promise<{ ok: true; user: { id; email; name; tier; tierExpiresAt; themePreset; brandId } } | { ok: false; code: "NOT_TEACHER" }>`
@@ -565,7 +568,12 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export async function collectFacts(
   db: Db,
   courseId: string,
-  recipient: { id: string; tier: string | null; tierExpiresAt: Date | null; themePreset: string | null },
+  recipient: {
+    id: string;
+    tier: string | null;
+    tierExpiresAt: Date | null;
+    themePreset: string | null;
+  },
   keepAsCoTeacher: boolean,
 ): Promise<TransferFacts | null> {
   const course = await db.course.findUnique({
@@ -740,7 +748,12 @@ async function collectAdvancedContent(db: Db, courseId: string) {
 /** Convenience wrapper for the preview/detail routes (outside a transaction). */
 export async function evaluateForCourse(
   courseId: string,
-  recipient: { id: string; tier: string | null; tierExpiresAt: Date | null; themePreset: string | null },
+  recipient: {
+    id: string;
+    tier: string | null;
+    tierExpiresAt: Date | null;
+    themePreset: string | null;
+  },
   keepAsCoTeacher: boolean,
 ): Promise<TransferEvaluation | null> {
   const facts = await collectFacts(prisma, courseId, recipient, keepAsCoTeacher);
@@ -969,10 +982,12 @@ git commit -m "feat(transfer): add fact collection and atomic accept for owner t
 ## Task 4: Zod schema + đăng ký audit action
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (thêm sau `teacherInviteRespondSchema`, khoảng dòng 1112)
 - Modify: `src/configs/admin-audit-actions.ts`
 
 **Interfaces:**
+
 - Produces: `ownerTransferCreateSchema`, `ownerTransferPreviewSchema`, `ownerTransferRespondSchema`; 4 giá trị mới trong `ADMIN_AUDIT_ACTIONS`.
 
 - [ ] **Step 1: Thêm schema vào `src/lib/validation.ts`**
@@ -1026,9 +1041,11 @@ git commit -m "feat(transfer): add validation schemas and audit actions for owne
 ## Task 5: Email template
 
 **Files:**
+
 - Modify: `src/lib/email/templates.ts`
 
 **Interfaces:**
+
 - Consumes: `layout`, `escapeHtml`, `EmailMessage`, `getBrand`, `BrandConfig` (đã có trong file).
 - Produces: `ownerTransferInviteEmail(to, input, brand?)`, `ownerTransferResultEmail(to, input, brand?)`.
 
@@ -1075,7 +1092,9 @@ export function ownerTransferResultEmail(
 ): EmailMessage {
   const course = escapeHtml(input.courseTitle);
   const who = escapeHtml(input.toName);
-  const heading = input.accepted ? "Khóa học đã được chuyển giao" : "Lời mời chuyển giao bị từ chối";
+  const heading = input.accepted
+    ? "Khóa học đã được chuyển giao"
+    : "Lời mời chuyển giao bị từ chối";
   const intro = input.accepted
     ? `<strong>${who}</strong> đã nhận quyền sở hữu khóa học <strong>${course}</strong>. ${
         input.keepAsCoTeacher
@@ -1116,10 +1135,12 @@ git commit -m "feat(transfer): add owner transfer invite and result email templa
 ## Task 6: Route phía owner — trạng thái, tạo, huỷ, preview
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/transfer/route.ts`
 - Create: `src/app/api/courses/[id]/transfer/preview/route.ts`
 
 **Interfaces:**
+
 - Consumes: `requirePermission` (`@/lib/auth`), `getCourseOwner` (`@/lib/course-access`), `resolveRecipient` / `evaluateForCourse` / `getCooldown` (Task 3), `evaluateTransfer` types (Task 2), `TRANSFER_INVITE_TTL_MS` (Task 2), `ownerTransferCreateSchema` / `ownerTransferPreviewSchema` (Task 4), `createTransactionalNotification` (`@/lib/notifications`), `sendEmail` (`@/lib/email`), `ownerTransferInviteEmail` (Task 5), `logAdminAction` (`@/lib/admin-audit`), `enforceRateLimit` (`@/lib/rate-limit`), `getBrand` (`@/brands/registry`).
 - Produces: `GET|POST|DELETE /api/courses/[id]/transfer`, `POST /api/courses/[id]/transfer/preview`.
 
@@ -1400,10 +1421,12 @@ git commit -m "feat(transfer): add owner-side transfer invite, cancel and previe
 ## Task 7: Route phía người nhận — chi tiết + phản hồi
 
 **Files:**
+
 - Create: `src/app/api/owner-transfers/[id]/route.ts`
 - Create: `src/app/api/owner-transfers/[id]/respond/route.ts`
 
 **Interfaces:**
+
 - Consumes: `requireAuth` (`@/lib/auth`), `acceptOwnerTransfer` / `evaluateForCourse` (Task 3), `ownerTransferRespondSchema` (Task 4), `createTransactionalNotification` / `createCourseAnnouncement` (`@/lib/notifications`), `ownerTransferResultEmail` (Task 5), `logAdminAction`.
 - Produces: `GET /api/owner-transfers/[id]`, `POST /api/owner-transfers/[id]/respond`.
 
@@ -1555,7 +1578,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const result = await acceptOwnerTransfer(row.id, { id: user.id, email: user.email });
     if (!result.ok) {
-      return jsonError(result.status, result.code, result.blockers ? { blockers: result.blockers } : undefined);
+      return jsonError(
+        result.status,
+        result.code,
+        result.blockers ? { blockers: result.blockers } : undefined,
+      );
     }
 
     // Everything below is best-effort: the handover already committed, so a
@@ -1617,10 +1644,12 @@ git commit -m "feat(transfer): add recipient detail and accept/decline routes"
 ## Task 8: i18n
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: namespace `teach.classroom.ownerTransfer.*` (dùng bởi Task 9, 10, 11) + 4 nhãn audit.
 
 - [ ] **Step 1: Thêm vào `teach.classroom` trong `vi.ts`**
@@ -1737,10 +1766,12 @@ git commit -m "feat(transfer): add owner transfer i18n messages"
 ## Task 9: Panel gửi lời mời + mount vào CourseEditor
 
 **Files:**
+
 - Create: `src/app/teach/components/classroom/OwnerTransferPanel.tsx`
 - Modify: `src/app/teach/components/CourseEditor.tsx` (cạnh chỗ mount `CoTeachersManager`, khoảng dòng 1201-1231)
 
 **Interfaces:**
+
 - Consumes: `apiClient`, `useSnackbar`, `useTranslation`, `ModernTextField`, `ModernButton`, `ModernAlert`, `ModernDialog`, `ModernChip`; API Task 6.
 - Produces: default export `OwnerTransferPanel({ courseId, isOwner })`.
 
@@ -1751,7 +1782,7 @@ git commit -m "feat(transfer): add owner transfer i18n messages"
 Yêu cầu hành vi, viết đúng bằng các primitive đã nêu:
 
 1. `if (!isOwner) return <Typography variant="body2" color="text.secondary">{t("teach.classroom.coTeachers.ownerOnly")}</Typography>;` — tái dụng đúng key đó, không thêm key trùng nghĩa.
-2. `useEffect` gọi `apiClient<{ pending, cooldown }>(\`/api/courses/${courseId}/transfer\`)` khi `isOwner`.
+2. `useEffect` gọi `apiClient<{ pending, cooldown }>(\`/api/courses/${courseId}/transfer\`)`khi`isOwner`.
 3. Nếu `pending != null`: hiện email người nhận (`pending.to.email`), `ModernChip` trạng thái chờ, dòng `expiresAt`, nút **Huỷ lời mời** gọi `apiClient(..., "DELETE")` rồi load lại. Không render form.
 4. Nếu `pending == null`: form gồm `ModernTextField` email, hai `Radio` (MUI) cho `keepAsCoTeacher`, `ModernTextField multiline` cho `message`.
 5. Nút **Kiểm tra** (hoặc gọi tự động khi email hợp lệ + blur) gọi `POST /api/courses/${courseId}/transfer/preview` với `{ email, keepAsCoTeacher }`; lưu `blockers` / `warnings` / `effects` vào state.
@@ -1922,7 +1953,11 @@ export default function OwnerTransferPanel({
       {pending ? (
         <Stack spacing={1}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <ModernChip label={t("teach.classroom.coTeachers.status.PENDING")} tone="warning" size="small" />
+            <ModernChip
+              label={t("teach.classroom.coTeachers.status.PENDING")}
+              tone="warning"
+              size="small"
+            />
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {t("teach.classroom.ownerTransfer.pendingTo", { email: pending.to.email })}
             </Typography>
@@ -2068,10 +2103,12 @@ git commit -m "feat(transfer): add owner transfer panel to the classroom tab"
 ## Task 10: Trang chấp nhận
 
 **Files:**
+
 - Create: `src/app/teach/transfers/[id]/page.tsx`
 - Create: `src/app/teach/components/classroom/OwnerTransferAcceptView.tsx`
 
 **Interfaces:**
+
 - Consumes: `getCurrentUser` (`@/lib/auth`), `prisma`, `pageTitleFromLabel` (`@/lib/page-metadata`), API Task 7.
 - Produces: route `/teach/transfers/[id]`.
 
@@ -2155,11 +2192,13 @@ git commit -m "feat(transfer): add transfer acceptance page for the recipient"
 ## Task 11: Toast khi mất quyền giữa phiên
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx`
 - Modify: `src/app/teach/components/LessonEditor.tsx`
 - Modify: `src/app/teach/components/QuizEditor.tsx`
 
 **Interfaces:**
+
 - Consumes: `useSnackbar`, `useRouter`, key `teach.classroom.ownerTransfer.ownershipChanged` (Task 8).
 - Produces: không có export mới.
 
@@ -2198,6 +2237,7 @@ git commit -m "feat(transfer): warn and refresh when a stale editor tab loses ow
 ## Task 12: Tài liệu
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (chỉ `Edit` phần đuôi `];`, KHÔNG đọc cả file ~100k token)
 - Modify: `docs/learning-platform-redesign.md`
 - Modify: `docs/auth.md`

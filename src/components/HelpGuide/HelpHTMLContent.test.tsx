@@ -38,10 +38,9 @@ describe("HelpHTMLContent", () => {
   });
 
   it("hides the non-active locale section on mount (en locale)", async () => {
-    const { container } = renderWithProviders(
-      <HelpHTMLContent content={BILINGUAL_CONTENT} />,
-      { locale: "en" },
-    );
+    const { container } = renderWithProviders(<HelpHTMLContent content={BILINGUAL_CONTENT} />, {
+      locale: "en",
+    });
 
     await act(async () => {});
 
@@ -53,10 +52,9 @@ describe("HelpHTMLContent", () => {
   });
 
   it("hides the non-active locale section on mount (vi locale)", async () => {
-    const { container } = renderWithProviders(
-      <HelpHTMLContent content={BILINGUAL_CONTENT} />,
-      { locale: "vi" },
-    );
+    const { container } = renderWithProviders(<HelpHTMLContent content={BILINGUAL_CONTENT} />, {
+      locale: "vi",
+    });
 
     await act(async () => {});
 

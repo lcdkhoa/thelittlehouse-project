@@ -20,9 +20,11 @@
 ### Task 1: Declare Google Font Union in `src/app/layout.tsx`
 
 **Files:**
+
 - Modify: `src/app/layout.tsx:1-55`
 
 **Interfaces:**
+
 - Consumes: `next/font/google` (`Comfortaa`, `Roboto_Slab`, `Literata`, `Baloo_2`, `Be_Vietnam_Pro`, `Nunito`, `IBM_Plex_Mono`)
 - Produces: CSS variables `--font-comfortaa`, `--font-roboto-slab`, `--font-literata` and updated `ALL_FONT_CLASSES` string attached to `<html>`.
 
@@ -31,6 +33,7 @@
 In `src/app/layout.tsx`, import `Comfortaa`, `Roboto_Slab`, and `Literata` from `"next/font/google"`.
 
 Add declarations:
+
 ```typescript
 const fontComfortaa = Comfortaa({
   subsets: ["latin", "vietnamese"],
@@ -53,6 +56,7 @@ const fontLiterata = Literata({
 ```
 
 Update `ALL_FONT_CLASSES`:
+
 ```typescript
 const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${monoFont.variable}`;
 ```
@@ -74,17 +78,20 @@ git commit -m "feat(typography): add Comfortaa, Roboto Slab, Literata font union
 ### Task 2: Update Theme Skin Font Stacks
 
 **Files:**
+
 - Modify: `src/brands/hoc-vui.ts:100-110`
 - Modify: `src/themes/skins/bang-xanh.ts:169-174`
 - Modify: `src/themes/skins/muc-tim.ts:169-174`
 
 **Interfaces:**
+
 - Consumes: CSS variables `--font-comfortaa`, `--font-roboto-slab`, `--font-literata`
 - Produces: `ThemeSkin.fonts` and `BrandConfig.fonts` records pointing to custom display fonts.
 
 - [ ] **Step 1: Update `src/brands/hoc-vui.ts` font stack**
 
 Update `hocVui.fonts`:
+
 ```typescript
   fonts: {
     display: "var(--font-comfortaa), 'Comfortaa', var(--font-baloo2), cursive, sans-serif",
@@ -96,6 +103,7 @@ Update `hocVui.fonts`:
 - [ ] **Step 2: Update `src/themes/skins/bang-xanh.ts` font stack**
 
 Update `bangXanh.fonts`:
+
 ```typescript
   fonts: {
     display: "var(--font-roboto-slab), 'Roboto Slab', serif",
@@ -107,6 +115,7 @@ Update `bangXanh.fonts`:
 - [ ] **Step 3: Update `src/themes/skins/muc-tim.ts` font stack**
 
 Update `mucTim.fonts`:
+
 ```typescript
   fonts: {
     display: "var(--font-literata), 'Literata', serif",
@@ -127,15 +136,18 @@ git commit -m "feat(typography): update font stacks for hoc-vui, bang-xanh, and 
 ### Task 3: Unit Tests for Theme Skin Font Stacks
 
 **Files:**
+
 - Modify: `src/themes/skins/skins.test.ts`
 
 **Interfaces:**
+
 - Consumes: Theme skins `hopMau`, `mucTim`, `bangXanh`
 - Produces: Test verification of font stack CSS variable declarations.
 
 - [ ] **Step 1: Write unit tests in `src/themes/skins/skins.test.ts`**
 
 Add test assertions verifying font stacks:
+
 ```typescript
 describe("Theme Skin Font Stacks", () => {
   it("each skin defines display, body, and mono font stacks referencing CSS variables", () => {

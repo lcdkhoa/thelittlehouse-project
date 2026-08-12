@@ -45,9 +45,7 @@ export const DEFAULT_COURSE_BACKGROUND: CourseBackground = {
 /** Coerce a DB row (string columns aren't narrowed) into a typed background. */
 export function normalizeCourseBackground(
   row:
-    | { bgType?: string | null; bgColor?: string | null; bgImage?: string | null }
-    | null
-    | undefined,
+    { bgType?: string | null; bgColor?: string | null; bgImage?: string | null } | null | undefined,
 ): CourseBackground {
   if (!row) return { ...DEFAULT_COURSE_BACKGROUND };
   return {

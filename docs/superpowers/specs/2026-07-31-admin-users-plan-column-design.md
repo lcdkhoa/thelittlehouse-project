@@ -24,7 +24,7 @@ Fallback: `null` / missing → treat as `free`.
 ## UI
 
 | Column order | Name | Email | Role | Registration date | **Plan** | Status |
-|---|---|---|---|---|---|---|
+| ------------ | ---- | ----- | ---- | ----------------- | -------- | ------ |
 
 - Render with `ModernChip` (same pattern as role/status).
 - Tone: `free` → `neutral`, `premium` → `brand`, `ultra` → `son`.

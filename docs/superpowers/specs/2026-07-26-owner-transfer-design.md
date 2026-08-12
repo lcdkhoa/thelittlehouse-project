@@ -139,10 +139,7 @@ khoá bi quan.
 "facts" đã thu thập sẵn và trả về ba danh sách.
 
 ```ts
-export type TransferBlockerCode =
-  | "PRIVATE_QUOTA"
-  | "STORAGE_QUOTA"
-  | "CERT_ENABLED_WITH_STUDENTS";
+export type TransferBlockerCode = "PRIVATE_QUOTA" | "STORAGE_QUOTA" | "CERT_ENABLED_WITH_STUDENTS";
 
 export type TransferWarningCode =
   | "CERT_DISABLED"
@@ -195,10 +192,10 @@ nhận, nên nhận quá hạn mức là đưa **cả tài khoản** vào trạn
 `co_teachers_per_course` và `max_students_per_course` là capacity của riêng một khóa: phần vượt bị
 giam trong khóa đó, không tái phân phối được, và chỉ **co lại** được chứ không nở ra (§5.3).
 
-| Mã | Điều kiện | Vì sao chặn |
-| --- | --- | --- |
-| `PRIVATE_QUOTA` | `visibility === "PRIVATE"` và số khóa PRIVATE của người nhận ≥ `max_private_courses` của họ | Khóa PRIVATE trên tài khoản free (hạn mức 0) là trạng thái không hợp lệ. Gate hiện tại chỉ chạy khi khóa _flip vào_ PRIVATE (`src/app/api/courses/[id]/route.ts:94`), nên nếu không chặn ở đây thì transfer là đường lách quota |
-| `STORAGE_QUOTA` | dung lượng đang dùng của người nhận + tổng dung lượng media **có `courseId`** của khóa > `storage_max_mb` của họ | Đẩy dung lượng sang tài khoản người khác là lạm dụng kinh điển. Ràng buộc trực tiếp với việc chuyển `MediaAsset` ở §7 — chỉ tính đúng phần thực sự chuyển, xem §7.1 về ảnh |
+| Mã                           | Điều kiện                                                                                                          | Vì sao chặn                                                                                                                                                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PRIVATE_QUOTA`              | `visibility === "PRIVATE"` và số khóa PRIVATE của người nhận ≥ `max_private_courses` của họ                        | Khóa PRIVATE trên tài khoản free (hạn mức 0) là trạng thái không hợp lệ. Gate hiện tại chỉ chạy khi khóa _flip vào_ PRIVATE (`src/app/api/courses/[id]/route.ts:94`), nên nếu không chặn ở đây thì transfer là đường lách quota                                         |
+| `STORAGE_QUOTA`              | dung lượng đang dùng của người nhận + tổng dung lượng media **có `courseId`** của khóa > `storage_max_mb` của họ   | Đẩy dung lượng sang tài khoản người khác là lạm dụng kinh điển. Ràng buộc trực tiếp với việc chuyển `MediaAsset` ở §7 — chỉ tính đúng phần thực sự chuyển, xem §7.1 về ảnh                                                                                              |
 | `CERT_ENABLED_WITH_STUDENTS` | `CourseCertConfig.enabled === true`, khóa đã có ít nhất một `Enrollment`, và người nhận thiếu `course_certificate` | Khóa đã hứa chứng chỉ với học viên đang học. Người được phép huỷ lời hứa đó phải là **người đã hứa**: owner cũ phải tự tắt chứng chỉ trước khi chuyển, chịu trách nhiệm cho quyết định của mình. Không đẩy việc phá cam kết sang cho người nhận làm hộ một cách vô tình |
 
 Blocker được kiểm **hai lần**: lúc owner gửi lời mời (để owner biết trước, không làm người nhận mất
@@ -210,15 +207,15 @@ học viên đều có thể đã đổi trong lúc chờ).
 Người nhận phải thấy danh sách cụ thể (có số liệu thật, không phải câu chung chung) và tick "Tôi đã
 đọc và đồng ý" trước khi nút Nhận khóa mở.
 
-| Mã | Nội dung hiển thị |
-| --- | --- |
-| `CERT_DISABLED` | Khóa đang bật chứng chỉ, gói của anh không có → **hệ thống sẽ tự tắt** tính năng này. Chỉ là cảnh báo khi khóa **chưa có học viên nào ghi danh**; đã có học viên thì đây là blocker `CERT_ENABLED_WITH_STUDENTS` (§5.1) |
-| `STUDENT_CAP_BELOW_CURRENT` | Lớp đang có N học viên, hạn mức của anh là M → học viên hiện tại giữ nguyên, không nhận thêm được |
-| `COTEACHER_OVER_LIMIT` | Khóa đang có K trợ giảng (kể cả owner cũ nếu họ ở lại), hạn mức của anh là L → giữ nguyên, **không mời thêm được ai**, và ai bị xoá là mất chỗ vĩnh viễn |
-| `IMAGES_STAY_WITH_OLD_OWNER` | Ảnh đã chèn trong bài học vẫn nằm trong thư viện của giáo viên cũ — nếu họ xoá ảnh khỏi thư viện, ảnh trong khóa sẽ hỏng (§7.1) |
-| `QUIZ_ADVANCED_READONLY` | Câu hỏi có ảnh / biểu đồ / phân loại **hoặc sắp xếp (ORDERING)** / nhóm / random pool sẽ **chỉ đọc** — học viên vẫn làm được nhưng anh không lưu sửa được |
-| `MODULE_LOCK_READONLY` | Module đang khóa mật khẩu hoặc hẹn giờ: chỉ đọc |
-| `APPEARANCE_CHANGE` | Giao diện/skin của khóa sẽ đổi theo tài khoản của anh |
+| Mã                           | Nội dung hiển thị                                                                                                                                                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CERT_DISABLED`              | Khóa đang bật chứng chỉ, gói của anh không có → **hệ thống sẽ tự tắt** tính năng này. Chỉ là cảnh báo khi khóa **chưa có học viên nào ghi danh**; đã có học viên thì đây là blocker `CERT_ENABLED_WITH_STUDENTS` (§5.1) |
+| `STUDENT_CAP_BELOW_CURRENT`  | Lớp đang có N học viên, hạn mức của anh là M → học viên hiện tại giữ nguyên, không nhận thêm được                                                                                                                       |
+| `COTEACHER_OVER_LIMIT`       | Khóa đang có K trợ giảng (kể cả owner cũ nếu họ ở lại), hạn mức của anh là L → giữ nguyên, **không mời thêm được ai**, và ai bị xoá là mất chỗ vĩnh viễn                                                                |
+| `IMAGES_STAY_WITH_OLD_OWNER` | Ảnh đã chèn trong bài học vẫn nằm trong thư viện của giáo viên cũ — nếu họ xoá ảnh khỏi thư viện, ảnh trong khóa sẽ hỏng (§7.1)                                                                                         |
+| `QUIZ_ADVANCED_READONLY`     | Câu hỏi có ảnh / biểu đồ / phân loại **hoặc sắp xếp (ORDERING)** / nhóm / random pool sẽ **chỉ đọc** — học viên vẫn làm được nhưng anh không lưu sửa được                                                               |
+| `MODULE_LOCK_READONLY`       | Module đang khóa mật khẩu hoặc hẹn giờ: chỉ đọc                                                                                                                                                                         |
+| `APPEARANCE_CHANGE`          | Giao diện/skin của khóa sẽ đổi theo tài khoản của anh                                                                                                                                                                   |
 
 ### 5.3 Bucket 3 — Giữ nguyên, không đụng
 
@@ -254,13 +251,13 @@ Sự bất đối xứng này phải được ghi vào Decision Log để lần 
 chấp nhận thì bất kỳ ai cũng đẩy được khóa vi phạm nội dung hoặc khóa ngốn dung lượng sang tài khoản
 người khác.
 
-| Ràng buộc | Giá trị | Lý do |
-| --- | --- | --- |
-| Hết hạn lời mời | 7 ngày kể từ khi gửi | Lời mời treo vô hạn là rác. Trạng thái chuyển `EXPIRED` được tính lười (khi đọc/khi respond), không cần cron |
-| Số lời mời PENDING | tối đa 1 mỗi khóa | Cưỡng chế bằng partial unique index (§4.2); giải quyết luôn race |
-| Huỷ | owner huỷ được bất cứ lúc nào khi còn PENDING | |
-| Rate limit | 5 lần / ngày, khoá theo `courseId`, tên `course-owner-transfer` | Theo mẫu backup (`src/app/api/courses/[id]/backup/route.ts:22`) |
-| Cooldown | 7 ngày kể từ lần `ACCEPTED` gần nhất của khóa | Chống chuyền khóa qua lại. **Ngoại lệ duy nhất:** chuyển ngược về đúng owner liền trước được miễn cooldown |
+| Ràng buộc          | Giá trị                                                         | Lý do                                                                                                        |
+| ------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Hết hạn lời mời    | 7 ngày kể từ khi gửi                                            | Lời mời treo vô hạn là rác. Trạng thái chuyển `EXPIRED` được tính lười (khi đọc/khi respond), không cần cron |
+| Số lời mời PENDING | tối đa 1 mỗi khóa                                               | Cưỡng chế bằng partial unique index (§4.2); giải quyết luôn race                                             |
+| Huỷ                | owner huỷ được bất cứ lúc nào khi còn PENDING                   |                                                                                                              |
+| Rate limit         | 5 lần / ngày, khoá theo `courseId`, tên `course-owner-transfer` | Theo mẫu backup (`src/app/api/courses/[id]/backup/route.ts:22`)                                              |
+| Cooldown           | 7 ngày kể từ lần `ACCEPTED` gần nhất của khóa                   | Chống chuyền khóa qua lại. **Ngoại lệ duy nhất:** chuyển ngược về đúng owner liền trước được miễn cooldown   |
 
 **Về cooldown:** đề xuất ban đầu là 30 ngày, đã hạ xuống 7 ngày kèm ngoại lệ chuyển-ngược. Lý do: 30
 ngày không ngoại lệ sẽ chặn luôn đường sửa sai khi owner chuyển nhầm người, mà thiệt hại đó lớn hơn
@@ -280,24 +277,24 @@ ngày, và mỗi lượt vẫn cần cả hai bên đồng ý cộng audit đầ
 
 Đây là danh sách phải hiển thị nguyên văn cho cả người gửi và người nhận (nguyên tắc 3).
 
-| Đối tượng | Xử lý | Lý do |
-| --- | --- | --- |
-| `Course.ownerId` | **Chuyển** | |
-| `MediaAsset` **có `courseId`** trỏ khóa (video + audio) | **Chuyển** `ownerId` sang owner mới | Để dung lượng đi cùng tài sản, và cắt quyền owner cũ xoá video/audio của khóa đã chuyển |
-| `MediaAsset` **ảnh** | **Không chuyển được** — xem §7.1, đây là hạn chế đã biết | Ảnh luôn được tạo với `courseId: null` |
-| `Course.seriesId` | **Gỡ về null** | Kệ series là tài sản cá nhân của owner cũ; nếu để nguyên, khóa hiển thị công khai trong series người khác vô thời hạn (validation "chỉ gán series mình sở hữu" chỉ chạy khi _đổi_ seriesId, `src/app/api/courses/[id]/route.ts:78`) |
-| `CourseSetting` của owner cũ | **Copy** 5 field ngoại hình sang row của owner mới: `bgType`, `bgColor`, `bgImage`, `fontScale`, `contentWidth` — đúng tập mà `courseDefaultsFromOwner` (`src/lib/course-settings.ts:36`) coi là "look của khóa". `focusMode` / `hideWidgets` là sở thích cá nhân, **không** copy | `resolvePlayerChrome` lấy "look mặc định của khóa" từ row của owner (`src/app/courses/components/player-chrome.ts:51-58`). Không copy thì mọi học viên chưa tự chỉnh sẽ thấy khóa reset về mặc định — vi phạm nguyên tắc 2 |
-| `CourseCertConfig.issuerName` / `issuerTitle` / `signatureKey` / `logoKey` | **Xoá**, bắt owner mới khai lại | Không thể ký chứng chỉ bằng tên và chữ ký của người không còn dạy. Đây là vấn đề pháp lý, không phải UX |
-| `CourseCertConfig.enabled` | **Tắt** nếu owner mới thiếu `course_certificate` | §5.4 |
-| Row `CourseTeacher` của người nhận | **Xoá** | Nếu để lại, owner hiện lên trong danh sách trợ giảng của chính mình, và `POST /api/courses/[id]/teachers` sẽ trả `ALREADY_OWNER` một cách kỳ quặc |
-| Row `CourseTeacher` cho owner cũ | **Tạo** với `status: ACCEPTED` nếu `keepAsCoTeacher`, **bỏ qua quota `co_teachers_per_course`** — nhưng ngoại lệ này bị giới hạn ở **đúng một row, đúng một người (owner cũ), đúng một thời điểm (lúc accept)**, và số trợ giảng sau chuyển giao phải được hiện rõ cho người nhận (`COTEACHER_OVER_LIMIT`) | Người viết ra khóa không nên bị hạn mức của người nhận chặn khỏi nội dung của chính mình. Đây là **lệnh ghi mới vượt hạn mức**, khác về bản chất với grandfather các row cũ, nên phải bị đóng khung chặt: không thể thay thế nếu bị xoá, và ratchet ở §5.3 giữ cho tổng số chỉ đi xuống |
-| `Course.shareToken` | **Giữ** nếu owner cũ ở lại làm trợ giảng; **xoá về null** nếu owner cũ rời hẳn (owner mới bật lại được bất cứ lúc nào qua `POST /api/courses/[id]/share`) | Vô hiệu hoá vô điều kiện sẽ giết link đã phát cho học viên. Vô hiệu hoá khi người cũ rời hẳn là quy tắc "đổi chủ thì đổi credential" |
-| Thông báo cho học viên đã ghi danh | **Gửi** qua `createCourseAnnouncement`, trừ khóa DRAFT hoặc khóa không có ai ghi danh | GitHub báo watcher, Google báo người được chia sẻ. Chỉ dùng thông báo trong app — **không** gửi email, nên không đụng gate `announcement_email` |
-| `CourseProctorConfig` | **Không đụng** | §5.4 |
-| Chứng chỉ đã phát, `QuizAttempt`, `Submission`, `LessonProgress`, `LessonNote`, `Enrollment`, `AdminAuditLog` | **Không đụng** | Bản ghi lịch sử |
-| `BankQuestion` | **Không đi theo** | Tài sản cá nhân. Câu hỏi trong quiz đã là snapshot nên khóa chạy bình thường — nhưng phải nói rõ trong UI kẻo owner mới tưởng mất dữ liệu |
-| Nội dung bài học trong R2 | **Không đụng** | Key theo `courseId`, không theo owner |
-| `CourseInvite.invitedBy`, `CourseTeacher.invitedById`, `Notification.createdBy` | **Không đụng** | Tồn đọng vô hại, và là bản ghi lịch sử |
+| Đối tượng                                                                                                     | Xử lý                                                                                                                                                                                                                                                                                                      | Lý do                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Course.ownerId`                                                                                              | **Chuyển**                                                                                                                                                                                                                                                                                                 |                                                                                                                                                                                                                                                                                         |
+| `MediaAsset` **có `courseId`** trỏ khóa (video + audio)                                                       | **Chuyển** `ownerId` sang owner mới                                                                                                                                                                                                                                                                        | Để dung lượng đi cùng tài sản, và cắt quyền owner cũ xoá video/audio của khóa đã chuyển                                                                                                                                                                                                 |
+| `MediaAsset` **ảnh**                                                                                          | **Không chuyển được** — xem §7.1, đây là hạn chế đã biết                                                                                                                                                                                                                                                   | Ảnh luôn được tạo với `courseId: null`                                                                                                                                                                                                                                                  |
+| `Course.seriesId`                                                                                             | **Gỡ về null**                                                                                                                                                                                                                                                                                             | Kệ series là tài sản cá nhân của owner cũ; nếu để nguyên, khóa hiển thị công khai trong series người khác vô thời hạn (validation "chỉ gán series mình sở hữu" chỉ chạy khi _đổi_ seriesId, `src/app/api/courses/[id]/route.ts:78`)                                                     |
+| `CourseSetting` của owner cũ                                                                                  | **Copy** 5 field ngoại hình sang row của owner mới: `bgType`, `bgColor`, `bgImage`, `fontScale`, `contentWidth` — đúng tập mà `courseDefaultsFromOwner` (`src/lib/course-settings.ts:36`) coi là "look của khóa". `focusMode` / `hideWidgets` là sở thích cá nhân, **không** copy                          | `resolvePlayerChrome` lấy "look mặc định của khóa" từ row của owner (`src/app/courses/components/player-chrome.ts:51-58`). Không copy thì mọi học viên chưa tự chỉnh sẽ thấy khóa reset về mặc định — vi phạm nguyên tắc 2                                                              |
+| `CourseCertConfig.issuerName` / `issuerTitle` / `signatureKey` / `logoKey`                                    | **Xoá**, bắt owner mới khai lại                                                                                                                                                                                                                                                                            | Không thể ký chứng chỉ bằng tên và chữ ký của người không còn dạy. Đây là vấn đề pháp lý, không phải UX                                                                                                                                                                                 |
+| `CourseCertConfig.enabled`                                                                                    | **Tắt** nếu owner mới thiếu `course_certificate`                                                                                                                                                                                                                                                           | §5.4                                                                                                                                                                                                                                                                                    |
+| Row `CourseTeacher` của người nhận                                                                            | **Xoá**                                                                                                                                                                                                                                                                                                    | Nếu để lại, owner hiện lên trong danh sách trợ giảng của chính mình, và `POST /api/courses/[id]/teachers` sẽ trả `ALREADY_OWNER` một cách kỳ quặc                                                                                                                                       |
+| Row `CourseTeacher` cho owner cũ                                                                              | **Tạo** với `status: ACCEPTED` nếu `keepAsCoTeacher`, **bỏ qua quota `co_teachers_per_course`** — nhưng ngoại lệ này bị giới hạn ở **đúng một row, đúng một người (owner cũ), đúng một thời điểm (lúc accept)**, và số trợ giảng sau chuyển giao phải được hiện rõ cho người nhận (`COTEACHER_OVER_LIMIT`) | Người viết ra khóa không nên bị hạn mức của người nhận chặn khỏi nội dung của chính mình. Đây là **lệnh ghi mới vượt hạn mức**, khác về bản chất với grandfather các row cũ, nên phải bị đóng khung chặt: không thể thay thế nếu bị xoá, và ratchet ở §5.3 giữ cho tổng số chỉ đi xuống |
+| `Course.shareToken`                                                                                           | **Giữ** nếu owner cũ ở lại làm trợ giảng; **xoá về null** nếu owner cũ rời hẳn (owner mới bật lại được bất cứ lúc nào qua `POST /api/courses/[id]/share`)                                                                                                                                                  | Vô hiệu hoá vô điều kiện sẽ giết link đã phát cho học viên. Vô hiệu hoá khi người cũ rời hẳn là quy tắc "đổi chủ thì đổi credential"                                                                                                                                                    |
+| Thông báo cho học viên đã ghi danh                                                                            | **Gửi** qua `createCourseAnnouncement`, trừ khóa DRAFT hoặc khóa không có ai ghi danh                                                                                                                                                                                                                      | GitHub báo watcher, Google báo người được chia sẻ. Chỉ dùng thông báo trong app — **không** gửi email, nên không đụng gate `announcement_email`                                                                                                                                         |
+| `CourseProctorConfig`                                                                                         | **Không đụng**                                                                                                                                                                                                                                                                                             | §5.4                                                                                                                                                                                                                                                                                    |
+| Chứng chỉ đã phát, `QuizAttempt`, `Submission`, `LessonProgress`, `LessonNote`, `Enrollment`, `AdminAuditLog` | **Không đụng**                                                                                                                                                                                                                                                                                             | Bản ghi lịch sử                                                                                                                                                                                                                                                                         |
+| `BankQuestion`                                                                                                | **Không đi theo**                                                                                                                                                                                                                                                                                          | Tài sản cá nhân. Câu hỏi trong quiz đã là snapshot nên khóa chạy bình thường — nhưng phải nói rõ trong UI kẻo owner mới tưởng mất dữ liệu                                                                                                                                               |
+| Nội dung bài học trong R2                                                                                     | **Không đụng**                                                                                                                                                                                                                                                                                             | Key theo `courseId`, không theo owner                                                                                                                                                                                                                                                   |
+| `CourseInvite.invitedBy`, `CourseTeacher.invitedById`, `Notification.createdBy`                               | **Không đụng**                                                                                                                                                                                                                                                                                             | Tồn đọng vô hại, và là bản ghi lịch sử                                                                                                                                                                                                                                                  |
 
 ### 7.1 Hạn chế đã biết: ảnh không đi theo khóa
 
@@ -426,20 +423,20 @@ owner cũ; `createCourseAnnouncement` cho học viên nếu `visibility !== "DRA
 
 ### 8.5 Bảng mã lỗi
 
-| HTTP | Mã | Khi nào |
-| --- | --- | --- |
-| 400 | `EXPIRED` | Lời mời quá `expiresAt` |
-| 400 | `ALREADY_RESPONDED` | Lời mời không còn `PENDING` |
-| 400 | `NOT_TEACHER` | Người nhận không tồn tại hoặc `role !== "teacher"` |
-| 400 | `ALREADY_OWNER` | Người nhận chính là owner hiện tại |
-| 403 | — | Không phải người nhận (`respond`), hoặc không phải owner (`courses/[id]/transfer`) |
-| 404 | — | Khóa hoặc lời mời không tồn tại, hoặc người gọi không có quyền thấy nó |
-| 409 | `ACTIVE_TRANSFER_EXISTS` | Đã có lời mời PENDING cho khóa |
-| 409 | `TRANSFER_COOLDOWN` | Trong cooldown, kèm `availableAt` |
-| 409 | `TRANSFER_BLOCKED` | Có blocker, kèm `blockers[]` |
-| 409 | `OWNER_CHANGED` | `ownerId` đã đổi giữa lúc mời và lúc accept |
-| 409 | `RECIPIENT_UNAVAILABLE` | Người nhận bị ban hoặc mất role teacher trước khi accept |
-| 429 | — | Vượt rate limit (`RateLimitError` → `handleApiError`) |
+| HTTP | Mã                       | Khi nào                                                                            |
+| ---- | ------------------------ | ---------------------------------------------------------------------------------- |
+| 400  | `EXPIRED`                | Lời mời quá `expiresAt`                                                            |
+| 400  | `ALREADY_RESPONDED`      | Lời mời không còn `PENDING`                                                        |
+| 400  | `NOT_TEACHER`            | Người nhận không tồn tại hoặc `role !== "teacher"`                                 |
+| 400  | `ALREADY_OWNER`          | Người nhận chính là owner hiện tại                                                 |
+| 403  | —                        | Không phải người nhận (`respond`), hoặc không phải owner (`courses/[id]/transfer`) |
+| 404  | —                        | Khóa hoặc lời mời không tồn tại, hoặc người gọi không có quyền thấy nó             |
+| 409  | `ACTIVE_TRANSFER_EXISTS` | Đã có lời mời PENDING cho khóa                                                     |
+| 409  | `TRANSFER_COOLDOWN`      | Trong cooldown, kèm `availableAt`                                                  |
+| 409  | `TRANSFER_BLOCKED`       | Có blocker, kèm `blockers[]`                                                       |
+| 409  | `OWNER_CHANGED`          | `ownerId` đã đổi giữa lúc mời và lúc accept                                        |
+| 409  | `RECIPIENT_UNAVAILABLE`  | Người nhận bị ban hoặc mất role teacher trước khi accept                           |
+| 429  | —                        | Vượt rate limit (`RateLimitError` → `handleApiError`)                              |
 
 ---
 
@@ -502,13 +499,13 @@ Hai điều **cố ý không làm**, vì cả hai đều tạo bug ẩn:
 Notification qua `createTransactionalNotification` (`src/lib/notifications.ts:202`), `data` mang
 `{ courseId, transferId, type: "owner_transfer_*" }`:
 
-| Sự kiện | Người nhận thông báo |
-| --- | --- |
-| Gửi lời mời | Giáo viên được mời |
-| Huỷ lời mời | Giáo viên được mời |
-| Từ chối | Owner cũ |
-| Chấp nhận | Owner cũ |
-| Chấp nhận | Học viên đã ghi danh (`createCourseAnnouncement`, trừ DRAFT / không có ai ghi danh) |
+| Sự kiện     | Người nhận thông báo                                                                |
+| ----------- | ----------------------------------------------------------------------------------- |
+| Gửi lời mời | Giáo viên được mời                                                                  |
+| Huỷ lời mời | Giáo viên được mời                                                                  |
+| Từ chối     | Owner cũ                                                                            |
+| Chấp nhận   | Owner cũ                                                                            |
+| Chấp nhận   | Học viên đã ghi danh (`createCourseAnnouncement`, trừ DRAFT / không có ai ghi danh) |
 
 **Email:** thêm một template `ownerTransferInviteEmail` vào `src/lib/email/templates.ts`, gửi qua
 `sendEmail` (`src/lib/email/index.ts:35`) cho lời mời và cho kết quả gửi tới owner cũ. Đây là điểm

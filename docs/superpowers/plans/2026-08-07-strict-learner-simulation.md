@@ -47,39 +47,39 @@ PostgreSQL, Vitest + Testing Library.
 
 **Created**
 
-| File | Responsibility |
-|---|---|
-| `src/lib/sim-unlock.ts` | Session-cookie store for simulated password unlocks: cookie name, parse, serialize, read helper. Server-only. |
-| `src/lib/sim-unlock.test.ts` | Unit tests for the above. |
-| `src/hooks/useSimulationSession.ts` | Ephemeral learner session (progress, quiz attempts, audio plays) for both guest and simulate modes. Replaces `useGuestSession.ts`. |
-| `src/hooks/useSimulationSession.test.ts` | Unit tests (moved from `useGuestSession.test.ts`). |
-| `src/contexts/SimulationSessionContext.tsx` | Player-wide provider + `useSimulationSessionContext()`. Replaces `GuestSessionContext.tsx`. |
-| `src/contexts/SimulationSessionContext.test.tsx` | Provider tests (moved). |
-| `src/app/courses/components/SimulationToggle.tsx` | The banner toggle + tooltip + restart action. |
-| `src/app/courses/components/SimulationToggle.test.tsx` | Toggle tests. |
+| File                                                   | Responsibility                                                                                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/sim-unlock.ts`                                | Session-cookie store for simulated password unlocks: cookie name, parse, serialize, read helper. Server-only.                      |
+| `src/lib/sim-unlock.test.ts`                           | Unit tests for the above.                                                                                                          |
+| `src/hooks/useSimulationSession.ts`                    | Ephemeral learner session (progress, quiz attempts, audio plays) for both guest and simulate modes. Replaces `useGuestSession.ts`. |
+| `src/hooks/useSimulationSession.test.ts`               | Unit tests (moved from `useGuestSession.test.ts`).                                                                                 |
+| `src/contexts/SimulationSessionContext.tsx`            | Player-wide provider + `useSimulationSessionContext()`. Replaces `GuestSessionContext.tsx`.                                        |
+| `src/contexts/SimulationSessionContext.test.tsx`       | Provider tests (moved).                                                                                                            |
+| `src/app/courses/components/SimulationToggle.tsx`      | The banner toggle + tooltip + restart action.                                                                                      |
+| `src/app/courses/components/SimulationToggle.test.tsx` | Toggle tests.                                                                                                                      |
 
 **Modified**
 
-| File | Change |
-|---|---|
-| `src/utils/get-course-player.ts` | `opts.simulate`; feed cookie unlocks; apply `isOwnerOrAdmin && !simulate` to the lock only. |
-| `src/lib/course-access.ts` | `getLessonGate(lessonId, user, opts)` gains `simulate`, same one-place application. |
-| `src/app/courses/[slug]/learn/page.tsx` | Parse `simulate`, thread it to the loader and children, keep it sticky in nav links. |
-| `src/app/api/modules/[id]/unlock/route.ts` | `?simulate=1` branch: staff-authorized, verifies password, sets cookie, writes no row. |
-| `src/app/api/lessons/[id]/content/route.ts` | Pass `simulate` into `getLessonGate`. |
-| `src/app/api/lessons/[id]/quiz/route.ts` | Pass `simulate`; fix the lock guard and the staff answer-key early return. |
-| `src/app/api/lessons/[id]/quiz/start/route.ts` | Pass `simulate`; fix lock guard; serve `audioMaxPlays` when simulating. |
-| `src/app/api/lessons/[id]/quiz/submit/route.ts` | Pass `simulate` so a locked module cannot be graded. |
-| `src/app/courses/components/GuestAwareRail.tsx` · `GuestAwareProgressBar.tsx` | Read the generalized session; compute completion from the session (replace, not overlay). |
-| `src/app/courses/components/PlayerShell.tsx` | Provider rename + `mode` prop. |
-| `src/app/courses/components/LessonPane.tsx` | Render `SimulationToggle`; thread `simulate` down; keep notes disabled. |
-| `src/app/courses/components/PlayerRail.tsx` | Keep `&simulate=1` in lesson links. |
-| `src/app/courses/components/LessonActions.tsx` | Completion goes to the session in simulate. |
-| `src/app/courses/components/VideoLessonPlayer.tsx` | Anti-seek on when simulating; audio plays counted in session. |
-| `src/app/courses/components/QuizRunner.tsx` | Attempt cap from the session; audio plays from the session. |
-| `src/app/courses/components/AssignmentSubmit.tsx` | Fillable in simulate; local "try submit"; local file attach (no upload). |
-| `src/i18n/messages/vi.ts` · `en.ts` | New `courses.player.simulate.*` keys. |
-| `docs/changelogs.html` | Append `D-349`. |
+| File                                                                          | Change                                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/utils/get-course-player.ts`                                              | `opts.simulate`; feed cookie unlocks; apply `isOwnerOrAdmin && !simulate` to the lock only. |
+| `src/lib/course-access.ts`                                                    | `getLessonGate(lessonId, user, opts)` gains `simulate`, same one-place application.         |
+| `src/app/courses/[slug]/learn/page.tsx`                                       | Parse `simulate`, thread it to the loader and children, keep it sticky in nav links.        |
+| `src/app/api/modules/[id]/unlock/route.ts`                                    | `?simulate=1` branch: staff-authorized, verifies password, sets cookie, writes no row.      |
+| `src/app/api/lessons/[id]/content/route.ts`                                   | Pass `simulate` into `getLessonGate`.                                                       |
+| `src/app/api/lessons/[id]/quiz/route.ts`                                      | Pass `simulate`; fix the lock guard and the staff answer-key early return.                  |
+| `src/app/api/lessons/[id]/quiz/start/route.ts`                                | Pass `simulate`; fix lock guard; serve `audioMaxPlays` when simulating.                     |
+| `src/app/api/lessons/[id]/quiz/submit/route.ts`                               | Pass `simulate` so a locked module cannot be graded.                                        |
+| `src/app/courses/components/GuestAwareRail.tsx` · `GuestAwareProgressBar.tsx` | Read the generalized session; compute completion from the session (replace, not overlay).   |
+| `src/app/courses/components/PlayerShell.tsx`                                  | Provider rename + `mode` prop.                                                              |
+| `src/app/courses/components/LessonPane.tsx`                                   | Render `SimulationToggle`; thread `simulate` down; keep notes disabled.                     |
+| `src/app/courses/components/PlayerRail.tsx`                                   | Keep `&simulate=1` in lesson links.                                                         |
+| `src/app/courses/components/LessonActions.tsx`                                | Completion goes to the session in simulate.                                                 |
+| `src/app/courses/components/VideoLessonPlayer.tsx`                            | Anti-seek on when simulating; audio plays counted in session.                               |
+| `src/app/courses/components/QuizRunner.tsx`                                   | Attempt cap from the session; audio plays from the session.                                 |
+| `src/app/courses/components/AssignmentSubmit.tsx`                             | Fillable in simulate; local "try submit"; local file attach (no upload).                    |
+| `src/i18n/messages/vi.ts` · `en.ts`                                           | New `courses.player.simulate.*` keys.                                                       |
+| `docs/changelogs.html`                                                        | Append `D-349`.                                                                             |
 
 ---
 
@@ -174,15 +174,15 @@ export async function getLessonGate(
 then, leaving every `canView` / `isOwnerOrAdmin` expression untouched:
 
 ```ts
-  const lock = computeModuleLock({
-    passwordHash: mod.passwordHash,
-    availableFrom: mod.availableFrom,
-    availableUntil: mod.availableUntil,
-    isUnlocked: mod.unlocks.length > 0,
-    // The ONLY place `simulate` is allowed to appear. Feeding it into any
-    // visibility check would 404 an owner out of their own DRAFT course.
-    isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
-  });
+const lock = computeModuleLock({
+  passwordHash: mod.passwordHash,
+  availableFrom: mod.availableFrom,
+  availableUntil: mod.availableUntil,
+  isUnlocked: mod.unlocks.length > 0,
+  // The ONLY place `simulate` is allowed to appear. Feeding it into any
+  // visibility check would 404 an owner out of their own DRAFT course.
+  isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
+});
 ```
 
 `src/utils/get-course-player.ts` — same two edits:
@@ -196,14 +196,14 @@ export async function getCoursePlayerData(
 ```
 
 ```ts
-    const lock = computeModuleLock({
-      passwordHash: m.passwordHash,
-      availableFrom: m.availableFrom,
-      availableUntil: m.availableUntil,
-      isUnlocked: unlockedModuleIds.has(m.id),
-      isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
-      now,
-    });
+const lock = computeModuleLock({
+  passwordHash: m.passwordHash,
+  availableFrom: m.availableFrom,
+  availableUntil: m.availableUntil,
+  isUnlocked: unlockedModuleIds.has(m.id),
+  isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
+  now,
+});
 ```
 
 - [ ] **Step 4: Run the tests and confirm green**
@@ -335,10 +335,10 @@ Expected: PASS.
 `src/utils/get-course-player.ts`, right after the existing `unlockedModuleIds` block (`:213-230`):
 
 ```ts
-  // Simulated unlocks live in a session cookie, never in ModuleUnlock (D-349).
-  if (opts.simulate) {
-    for (const id of await readSimUnlockedModuleIds(course.id)) unlockedModuleIds.add(id);
-  }
+// Simulated unlocks live in a session cookie, never in ModuleUnlock (D-349).
+if (opts.simulate) {
+  for (const id of await readSimUnlockedModuleIds(course.id)) unlockedModuleIds.add(id);
+}
 ```
 
 `src/lib/course-access.ts` in `getLessonGate`, replacing the `isUnlocked` argument:
@@ -364,17 +364,31 @@ In `src/lib/course-access.test.ts` — mock `next/headers`:
 
 ```ts
 vi.mock("next/headers", () => ({
-  cookies: vi.fn(async () => ({ get: (n: string) => (n === "lh-sim-unlock-c1" ? { value: "m1" } : undefined) })),
+  cookies: vi.fn(async () => ({
+    get: (n: string) => (n === "lh-sim-unlock-c1" ? { value: "m1" } : undefined),
+  })),
 }));
 
 it("treats a module listed in the sim-unlock cookie as unlocked while simulating", async () => {
-  mockLesson({ ownerId: "owner1", moduleId: "m1", courseId: "c1", passwordHash: "hash", visibility: "PUBLIC" });
+  mockLesson({
+    ownerId: "owner1",
+    moduleId: "m1",
+    courseId: "c1",
+    passwordHash: "hash",
+    visibility: "PUBLIC",
+  });
   const gate = await getLessonGate("l1", owner, { simulate: true });
   expect(gate!.lock.locked).toBe(false);
 });
 
 it("ignores the cookie when NOT simulating (no accidental unlock leakage)", async () => {
-  mockLesson({ ownerId: "owner1", moduleId: "m1", courseId: "c1", passwordHash: "hash", visibility: "PUBLIC" });
+  mockLesson({
+    ownerId: "owner1",
+    moduleId: "m1",
+    courseId: "c1",
+    passwordHash: "hash",
+    visibility: "PUBLIC",
+  });
   const gate = await getLessonGate("l1", student, {});
   expect(gate!.lock.locked).toBe(true);
 });
@@ -409,7 +423,10 @@ git commit -m "feat(player): session-cookie store for simulated module unlocks (
 it("owner + simulate=1 + correct password → cookie set, NO ModuleUnlock row", async () => {
   mockModule({ passwordHash: goodHash, courseId: "c1" });
   mockAccess({ isOwnerOrAdmin: true, canViewContent: true });
-  const res = await POST(reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }), params("m1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }),
+    params("m1"),
+  );
   expect(res.status).toBe(200);
   expect(prisma.moduleUnlock.upsert).not.toHaveBeenCalled();
   expect(cookieStore.set).toHaveBeenCalledWith(
@@ -426,34 +443,52 @@ it("appends to an existing cookie instead of replacing it", async () => {
   expect(cookieStore.set).toHaveBeenCalledWith("lh-sim-unlock-c1", "m9,m1", expect.anything());
 });
 
-it("wrong password → 403 and no cookie, even for the owner", async () => { /* expect(res.status).toBe(403); expect(cookieStore.set).not.toHaveBeenCalled(); */ });
+it("wrong password → 403 and no cookie, even for the owner", async () => {
+  /* expect(res.status).toBe(403); expect(cookieStore.set).not.toHaveBeenCalled(); */
+});
 
-it("ACCEPTED co-teacher may unlock in simulation", async () => { /* isOwnerOrAdmin true via teachers[] → 200 */ });
+it("ACCEPTED co-teacher may unlock in simulation", async () => {
+  /* isOwnerOrAdmin true via teachers[] → 200 */
+});
 
-it("admin may unlock in simulation", async () => { /* → 200 */ });
+it("admin may unlock in simulation", async () => {
+  /* → 200 */
+});
 
 it("STUDENT with simulate=1 takes the normal path: writes ModuleUnlock, sets no cookie", async () => {
   mockAccess({ isOwnerOrAdmin: false, canViewContent: true });
-  const res = await POST(reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }), params("m1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }),
+    params("m1"),
+  );
   expect(res.status).toBe(200);
   expect(prisma.moduleUnlock.upsert).toHaveBeenCalled();
   expect(cookieStore.set).not.toHaveBeenCalled();
 });
 
 it("teacher WITHOUT simulate=1 is still rejected by assertLearner (D-150 intact)", async () => {
-  const res = await POST(reqWith({ url: "http://x/api/modules/m1/unlock", body: { password: "letmein" } }), params("m1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/modules/m1/unlock", body: { password: "letmein" } }),
+    params("m1"),
+  );
   expect(res.status).toBe(403);
 });
 
 it("a non-team teacher cannot use the simulate branch", async () => {
-  mockAccess({ isOwnerOrAdmin: false, canViewContent: true });   // teacher, but not staff here
-  const res = await POST(reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }), params("m1"));
-  expect(res.status).toBe(403);   // falls through to assertLearner
+  mockAccess({ isOwnerOrAdmin: false, canViewContent: true }); // teacher, but not staff here
+  const res = await POST(
+    reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }),
+    params("m1"),
+  );
+  expect(res.status).toBe(403); // falls through to assertLearner
 });
 
 it("keeps the rate limit on the simulate branch", async () => {
   vi.mocked(enforceRateLimit).mockRejectedValueOnce(new RateLimitError("slow down"));
-  const res = await POST(reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }), params("m1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }),
+    params("m1"),
+  );
   expect(res.status).toBe(429);
 });
 ```
@@ -576,7 +611,9 @@ const staffBypass = gate.isOwnerOrAdmin && !simulate;
 ```ts
 it("strips the answer key for a simulating OWNER (no isCorrect, no explanation)", async () => {
   mockGate({ isOwnerOrAdmin: true, canView: true, locked: false });
-  mockQuiz({ questions: [{ id: "q1", explanation: "because", options: [{ id: "o1", isCorrect: true }] }] });
+  mockQuiz({
+    questions: [{ id: "q1", explanation: "because", options: [{ id: "o1", isCorrect: true }] }],
+  });
   const res = await GET(reqWith({ url: "http://x/api/lessons/l1/quiz?simulate=1" }), params("l1"));
   const body = await res.json();
   expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
@@ -594,9 +631,15 @@ it("refuses a locked module's quiz to a simulating owner", async () => {
   expect(res.status).toBe(403);
 });
 
-it("co-teacher simulating also gets the stripped payload", async () => { /* … */ });
-it("admin simulating also gets the stripped payload", async () => { /* … */ });
-it("a student is unaffected by ?simulate=1", async () => { /* compare payload with and without the param */ });
+it("co-teacher simulating also gets the stripped payload", async () => {
+  /* … */
+});
+it("admin simulating also gets the stripped payload", async () => {
+  /* … */
+});
+it("a student is unaffected by ?simulate=1", async () => {
+  /* compare payload with and without the param */
+});
 ```
 
 `content/route.test.ts`:
@@ -604,7 +647,10 @@ it("a student is unaffected by ?simulate=1", async () => { /* compare payload wi
 ```ts
 it("withholds a locked module's body from a simulating owner", async () => {
   mockGate({ isOwnerOrAdmin: true, canView: true, lockedWhenSimulating: true });
-  const res = await GET(reqWith({ url: "http://x/api/lessons/l1/content?simulate=1" }), params("l1"));
+  const res = await GET(
+    reqWith({ url: "http://x/api/lessons/l1/content?simulate=1" }),
+    params("l1"),
+  );
   expect(res.status).toBe(403);
 });
 ```
@@ -613,15 +659,23 @@ it("withholds a locked module's body from a simulating owner", async () => {
 
 ```ts
 it("creates no QuizAttempt for a simulating owner", async () => {
-  const res = await POST(reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }), params("l1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }),
+    params("l1"),
+  );
   expect(res.status).toBe(200);
   expect(prisma.quizAttempt.create).not.toHaveBeenCalled();
   expect((await res.json()).data.attemptId).toBeNull();
 });
 
 it("serves audioMaxPlays with audioPlaysUsed:0 when simulating", async () => {
-  mockQuiz({ questions: [{ id: "q1", mediaKind: "AUDIO", mediaUrl: "a.mp3", data: { audioMaxPlays: 2 } }] });
-  const res = await POST(reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }), params("l1"));
+  mockQuiz({
+    questions: [{ id: "q1", mediaKind: "AUDIO", mediaUrl: "a.mp3", data: { audioMaxPlays: 2 } }],
+  });
+  const res = await POST(
+    reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }),
+    params("l1"),
+  );
   const q = (await res.json()).data.questions[0];
   expect(q.audioMaxPlays).toBe(2);
   expect(q.audioPlaysUsed).toBe(0);
@@ -630,7 +684,10 @@ it("serves audioMaxPlays with audioPlaysUsed:0 when simulating", async () => {
 
 it("refuses to start on a locked module when simulating", async () => {
   mockGate({ isOwnerOrAdmin: true, canView: true, lockedWhenSimulating: true });
-  const res = await POST(reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }), params("l1"));
+  const res = await POST(
+    reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }),
+    params("l1"),
+  );
   expect(res.status).toBe(403);
 });
 ```
@@ -681,7 +738,7 @@ and where `playsByQuestion` is built (`:124`), keep persistence out but serve th
 ```ts
 // A simulation gets the BUDGET (so the author feels the limit) but no rows:
 // plays are counted client-side in the simulation session (D-349).
-const playRows = ephemeral ? [] : await prisma.quizAudioPlay.findMany({ /* unchanged */ });
+const playRows = ephemeral ? [] : await prisma.quizAudioPlay.findMany({/* unchanged */});
 ```
 
 then at the per-question mapping (`:149`), replace `!ephemeral` with `(!ephemeral || simulate)`:
@@ -807,7 +864,8 @@ type Progress = {
 // Guest keys are FROZEN: an existing guest must keep their progress (D-233/237).
 const prefix = (mode: SimulationMode) => (mode === "guest" ? "guest" : "sim");
 const nameKey = (courseId: string, mode: SimulationMode) => `${prefix(mode)}-name:${courseId}`;
-const progressKey = (courseId: string, mode: SimulationMode) => `${prefix(mode)}-progress:${courseId}`;
+const progressKey = (courseId: string, mode: SimulationMode) =>
+  `${prefix(mode)}-progress:${courseId}`;
 ```
 
 `emptyProgress()` gains `quizAttemptsUsed: {}` and `audioPlaysUsed: {}`, and `readProgress` defaults
@@ -835,7 +893,10 @@ const notePlay = useCallback(
     setProgress((prev) => {
       const next = {
         ...prev,
-        audioPlaysUsed: { ...prev.audioPlaysUsed, [questionId]: (prev.audioPlaysUsed[questionId] ?? 0) + 1 },
+        audioPlaysUsed: {
+          ...prev.audioPlaysUsed,
+          [questionId]: (prev.audioPlaysUsed[questionId] ?? 0) + 1,
+        },
       };
       writeProgress(courseId, mode, next);
       return next;
@@ -1023,7 +1084,11 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
  * typed this module's password", it dies with the browser session, and forcing a
  * re-type on every restart is friction with no safety value.
  */
-export default function SimulationToggle({ simulate, lessonId, courseSlug }: {
+export default function SimulationToggle({
+  simulate,
+  lessonId,
+  courseSlug,
+}: {
   simulate: boolean;
   lessonId: string | null;
   courseSlug: string;
@@ -1097,16 +1162,22 @@ from the page.
 - [ ] **Step 6: Render it in the banner** — `LessonPane.tsx:392`
 
 ```tsx
-{preview ? (
-  <ModernAlert severity="info" sx={{ mb: 3 }}>
-    <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-      <Box sx={{ flex: 1, minWidth: 200 }}>
-        {simulate ? t("courses.player.simulate.banner") : t("courses.player.previewBanner")}
-      </Box>
-      <SimulationToggle simulate={simulate} lessonId={lesson?.id ?? null} courseSlug={courseSlug} />
-    </Stack>
-  </ModernAlert>
-) : null}
+{
+  preview ? (
+    <ModernAlert severity="info" sx={{ mb: 3 }}>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        <Box sx={{ flex: 1, minWidth: 200 }}>
+          {simulate ? t("courses.player.simulate.banner") : t("courses.player.previewBanner")}
+        </Box>
+        <SimulationToggle
+          simulate={simulate}
+          lessonId={lesson?.id ?? null}
+          courseSlug={courseSlug}
+        />
+      </Stack>
+    </ModernAlert>
+  ) : null;
+}
 ```
 
 Notes stay off — `notesEnabled` at `:119` already excludes preview; add the explanation next to the
@@ -1157,7 +1228,10 @@ it("counts audio plays in the session and never calls the audio-play route while
   render(<LimitedAudioPlayer {...audioProps} questionId="q1" simulate />);
   await userEvent.click(screen.getByRole("button", { name: /play/i }));
   expect(notePlay).toHaveBeenCalledWith("q1");
-  expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/audio-play"), expect.anything());
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    expect.stringContaining("/audio-play"),
+    expect.anything(),
+  );
 });
 
 it("blocks the play button once the simulated budget is spent", async () => {
@@ -1249,14 +1323,24 @@ it("stays read-only in a plain preview (unchanged D-227 behaviour)", async () =>
 });
 
 it("stays read-only for a teacher browsing without preview", async () => {
-  render(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} simulate={false} role="teacher" />);
+  render(
+    <AssignmentSubmit
+      lessonId="l1"
+      isAuthenticated
+      preview={false}
+      simulate={false}
+      role="teacher"
+    />,
+  );
   expect(screen.queryByRole("button", { name: /submit/i })).toBeNull();
 });
 
 it("still validates empty work before the simulated submit", async () => {
   render(<AssignmentSubmit lessonId="l1" isAuthenticated preview simulate />);
   await userEvent.click(screen.getByRole("button", { name: /submit/i }));
-  expect(await screen.findByText(/assignmentEmpty|không được để trống|cannot be empty/i)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/assignmentEmpty|không được để trống|cannot be empty/i),
+  ).toBeInTheDocument();
 });
 ```
 
@@ -1367,7 +1451,15 @@ it("does not cap a LOOSE preview (unchanged)", async () => {
 
 it("leaves a real student on the server's count, not the session's", async () => {
   sessionMock.quizAttemptsUsed = { l1: 99 };
-  render(<QuizRunner {...props} preview={false} simulate={false} quiz={{ ...quiz, maxAttempts: 2 }} attemptsCount={0} />);
+  render(
+    <QuizRunner
+      {...props}
+      preview={false}
+      simulate={false}
+      quiz={{ ...quiz, maxAttempts: 2 }}
+      attemptsCount={0}
+    />,
+  );
   expect(screen.getByRole("button", { name: /start/i })).toBeEnabled();
 });
 ```
@@ -1421,17 +1513,33 @@ One test file that drives the four simulating routes with a fully mocked `prisma
 write surface is untouched. This is the guard that catches a future edit re-introducing persistence.
 
 ```ts
-const WRITE_METHODS = ["create", "createMany", "update", "updateMany", "upsert", "delete", "deleteMany"] as const;
+const WRITE_METHODS = [
+  "create",
+  "createMany",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+] as const;
 const GUARDED_MODELS = [
-  "lessonProgress", "quizAttempt", "quizAudioPlay", "moduleUnlock",
-  "submission", "enrollment", "note", "certificate",
+  "lessonProgress",
+  "quizAttempt",
+  "quizAudioPlay",
+  "moduleUnlock",
+  "submission",
+  "enrollment",
+  "note",
+  "certificate",
 ] as const;
 
 function expectNoWrites() {
   for (const model of GUARDED_MODELS) {
     for (const method of WRITE_METHODS) {
       expect(
-        (prisma as never as Record<string, Record<string, { mock?: { calls: unknown[] } }>>)[model]?.[method],
+        (prisma as never as Record<string, Record<string, { mock?: { calls: unknown[] } }>>)[
+          model
+        ]?.[method],
         `${model}.${method} was called during simulation`,
       ).not.toHaveBeenCalled();
     }
@@ -1440,9 +1548,18 @@ function expectNoWrites() {
 
 it("writes nothing when an owner runs quiz start + submit + unlock + content in simulation", async () => {
   await GETContent(reqWith({ url: "http://x/api/lessons/l1/content?simulate=1" }), params("l1"));
-  await POSTStart(reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }), params("l1"));
-  await POSTSubmit(reqWith({ url: "http://x/api/lessons/l1/quiz/submit?preview=1&simulate=1", body: submitBody }), params("l1"));
-  await POSTUnlock(reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }), params("m1"));
+  await POSTStart(
+    reqWith({ url: "http://x/api/lessons/l1/quiz/start?preview=1&simulate=1" }),
+    params("l1"),
+  );
+  await POSTSubmit(
+    reqWith({ url: "http://x/api/lessons/l1/quiz/submit?preview=1&simulate=1", body: submitBody }),
+    params("l1"),
+  );
+  await POSTUnlock(
+    reqWith({ url: "http://x/api/modules/m1/unlock?simulate=1", body: { password: "letmein" } }),
+    params("m1"),
+  );
   expectNoWrites();
 });
 ```
@@ -1495,8 +1612,7 @@ Task 1 (invariants 2 & 4), Tasks 3–4 (invariant 3), Task 5 (invariant 5). §10
 test step. §3 non-goals → Task 6 keeps notes off with an explanation; nothing implements
 certificates/gradebook/cooldown, by design.
 
-**Type consistency.** `SimulationMode = "guest" | "simulate"` is used identically in Tasks 5, 6, 7,
-9. `readSimUnlockedModuleIds` (Task 2) is consumed only in Tasks 1–2; `simUnlockCookieName` /
+**Type consistency.** `SimulationMode = "guest" | "simulate"` is used identically in Tasks 5, 6, 7, 9. `readSimUnlockedModuleIds` (Task 2) is consumed only in Tasks 1–2; `simUnlockCookieName` /
 `parseSimUnlock` / `serializeSimUnlock` in Tasks 2–3. `opts.simulate` has the same shape in
 `getCoursePlayerData` and `getLessonGate`.
 

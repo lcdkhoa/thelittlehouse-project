@@ -47,8 +47,7 @@ export default function QuestionTypeDialog({
 
   useEffect(() => {
     if (!open) return;
-    const next =
-      allowedTypes.find((k) => k === initialType) ?? allowedTypes[0] ?? "SINGLE_CHOICE";
+    const next = allowedTypes.find((k) => k === initialType) ?? allowedTypes[0] ?? "SINGLE_CHOICE";
     setSelected(next);
   }, [open, initialType, allowedTypes]);
 
@@ -74,7 +73,9 @@ export default function QuestionTypeDialog({
       onClose={onClose}
       maxWidth="md"
       title={
-        mode === "create" ? t("teach.quiz.typeDialog.createTitle") : t("teach.quiz.typeDialog.changeTitle")
+        mode === "create"
+          ? t("teach.quiz.typeDialog.createTitle")
+          : t("teach.quiz.typeDialog.changeTitle")
       }
       footer={
         <>

@@ -1110,135 +1110,131 @@ describe("QuizEditor — GROUP save serializes each child type", () => {
   // Load a fully-authored GROUP from the wire (instead of building it via 4
   // type-dialog round-trips). Under full-suite starvation the UI path timed out
   // (~20s floor); serializeChild is still exercised on the dirty→PUT path.
-  it(
-    "builds the wire group payload for choice/fill-blank/matching/classification children",
-    async () => {
-      const fetchMock = vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          success: true,
-          data: {
-            passingScore: 70,
-            required: true,
-            questions: [
-              {
-                prompt: "Group prompt",
-                type: "GROUP",
-                points: 4,
-                explanation: null,
-                atSeconds: null,
-                options: [],
-                data: {
-                  group: {
-                    stimulus: "Shared text",
-                    children: [
-                      {
-                        id: "c1",
-                        prompt: "Child1 prompt",
-                        type: "SINGLE_CHOICE",
-                        points: 1,
-                        options: [
-                          { text: "A", isCorrect: true },
-                          { text: "B", isCorrect: false },
+  it("builds the wire group payload for choice/fill-blank/matching/classification children", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          passingScore: 70,
+          required: true,
+          questions: [
+            {
+              prompt: "Group prompt",
+              type: "GROUP",
+              points: 4,
+              explanation: null,
+              atSeconds: null,
+              options: [],
+              data: {
+                group: {
+                  stimulus: "Shared text",
+                  children: [
+                    {
+                      id: "c1",
+                      prompt: "Child1 prompt",
+                      type: "SINGLE_CHOICE",
+                      points: 1,
+                      options: [
+                        { text: "A", isCorrect: true },
+                        { text: "B", isCorrect: false },
+                      ],
+                    },
+                    {
+                      id: "c2",
+                      prompt: "Fill <1>",
+                      type: "FILL_BLANK",
+                      points: 1,
+                      options: [],
+                      data: { blanks: [{ accept: ["x"] }] },
+                    },
+                    {
+                      id: "c3",
+                      prompt: "Match2",
+                      type: "MATCHING",
+                      points: 1,
+                      options: [],
+                      data: {
+                        pairs: [
+                          { left: "L1", right: "R1" },
+                          { left: "L2", right: "R2" },
                         ],
+                        matchPartial: true,
                       },
-                      {
-                        id: "c2",
-                        prompt: "Fill <1>",
-                        type: "FILL_BLANK",
-                        points: 1,
-                        options: [],
-                        data: { blanks: [{ accept: ["x"] }] },
-                      },
-                      {
-                        id: "c3",
-                        prompt: "Match2",
-                        type: "MATCHING",
-                        points: 1,
-                        options: [],
-                        data: {
-                          pairs: [
-                            { left: "L1", right: "R1" },
-                            { left: "L2", right: "R2" },
+                    },
+                    {
+                      id: "c4",
+                      prompt: "Classify",
+                      type: "CLASSIFICATION",
+                      points: 1,
+                      options: [],
+                      data: {
+                        classification: {
+                          categories: [
+                            { id: "even", label: "Even" },
+                            { id: "odd", label: "Odd" },
                           ],
-                          matchPartial: true,
+                          cards: [
+                            { id: "t1", text: "2", categoryId: "even" },
+                            { id: "t2", text: "4", categoryId: "even" },
+                            { id: "t3", text: "1", categoryId: "odd" },
+                            { id: "t4", text: "3", categoryId: "odd" },
+                          ],
                         },
                       },
-                      {
-                        id: "c4",
-                        prompt: "Classify",
-                        type: "CLASSIFICATION",
-                        points: 1,
-                        options: [],
-                        data: {
-                          classification: {
-                            categories: [
-                              { id: "even", label: "Even" },
-                              { id: "odd", label: "Odd" },
-                            ],
-                            cards: [
-                              { id: "t1", text: "2", categoryId: "even" },
-                              { id: "t2", text: "4", categoryId: "even" },
-                              { id: "t3", text: "1", categoryId: "odd" },
-                              { id: "t4", text: "3", categoryId: "odd" },
-                            ],
-                          },
-                        },
-                      },
-                    ],
-                  },
+                    },
+                  ],
                 },
               },
-            ],
-          },
-        }),
-      }));
-      vi.stubGlobal("fetch", fetchMock);
-      renderQuiz();
-      await expandLoadedQuiz();
-      await screen.findByDisplayValue("Group prompt");
+            },
+          ],
+        },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderQuiz();
+    await expandLoadedQuiz();
+    await screen.findByDisplayValue("Group prompt");
 
-      // Dirty so Save enables, then PUT.
-      fireEvent.change(screen.getByDisplayValue("Group prompt"), {
-        target: { value: "Group prompt!" },
-      });
-      fireEvent.click(saveBtn());
-      await waitFor(() => {
-        const putCall = fetchMock.mock.calls.find(
-          ([, init]) => (init as RequestInit)?.method === "PUT",
-        );
-        expect(putCall).toBeDefined();
-      });
-      const [, putInit] = fetchMock.mock.calls.find(
+    // Dirty so Save enables, then PUT.
+    fireEvent.change(screen.getByDisplayValue("Group prompt"), {
+      target: { value: "Group prompt!" },
+    });
+    fireEvent.click(saveBtn());
+    await waitFor(() => {
+      const putCall = fetchMock.mock.calls.find(
         ([, init]) => (init as RequestInit)?.method === "PUT",
-      )!;
-      const body = JSON.parse((putInit as RequestInit).body as string);
-      const children = body.questions[0].data.group.children;
-      expect(children).toHaveLength(4);
+      );
+      expect(putCall).toBeDefined();
+    });
+    const [, putInit] = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit)?.method === "PUT",
+    )!;
+    const body = JSON.parse((putInit as RequestInit).body as string);
+    const children = body.questions[0].data.group.children;
+    expect(children).toHaveLength(4);
 
-      expect(children[0].type).toBe("SINGLE_CHOICE");
-      expect(children[0].options).toEqual([
-        { text: "A", isCorrect: true, mediaUrl: null, mediaKind: null },
-        { text: "B", isCorrect: false, mediaUrl: null, mediaKind: null },
-      ]);
-      expect(children[0].data).toBeUndefined();
+    expect(children[0].type).toBe("SINGLE_CHOICE");
+    expect(children[0].options).toEqual([
+      { text: "A", isCorrect: true, mediaUrl: null, mediaKind: null },
+      { text: "B", isCorrect: false, mediaUrl: null, mediaKind: null },
+    ]);
+    expect(children[0].data).toBeUndefined();
 
-      expect(children[1].type).toBe("FILL_BLANK");
-      expect(children[1].options).toEqual([]);
-      expect(children[1].data).toEqual({ blanks: [{ accept: ["x"] }] });
+    expect(children[1].type).toBe("FILL_BLANK");
+    expect(children[1].options).toEqual([]);
+    expect(children[1].data).toEqual({ blanks: [{ accept: ["x"] }] });
 
-      expect(children[2].type).toBe("MATCHING");
-      expect(children[2].data.pairs).toEqual([
-        { left: "L1", right: "R1", leftMedia: null, rightMedia: null },
-        { left: "L2", right: "R2", leftMedia: null, rightMedia: null },
-      ]);
-      expect(children[2].data.matchPartial).toBe(true);
+    expect(children[2].type).toBe("MATCHING");
+    expect(children[2].data.pairs).toEqual([
+      { left: "L1", right: "R1", leftMedia: null, rightMedia: null },
+      { left: "L2", right: "R2", leftMedia: null, rightMedia: null },
+    ]);
+    expect(children[2].data.matchPartial).toBe(true);
 
-      expect(children[3].type).toBe("CLASSIFICATION");
-      expect(
-        children[3].data.classification.categories.map((c: { label: string }) => c.label),
-      ).toEqual(["Even", "Odd"]);
-    },
-    60_000,
-  );
+    expect(children[3].type).toBe("CLASSIFICATION");
+    expect(
+      children[3].data.classification.categories.map((c: { label: string }) => c.label),
+    ).toEqual(["Even", "Odd"]);
+  }, 60_000);
 });

@@ -73,9 +73,7 @@ interface HelpGroup {
   topics: HelpTopic[];
 }
 
-export const HELP_GUIDE: HelpGroup[] = [
-  /* 9 entries */
-];
+export const HELP_GUIDE: HelpGroup[] = [/* 9 entries */];
 ```
 
 A single generic `<HelpGroupSection>` / `<HelpTopicCard>` pair (in `src/components/HelpGuide/`)

@@ -30,32 +30,34 @@
 
 ## File Structure
 
-| File | Trách nhiệm |
-| --- | --- |
-| `prisma/schema.prisma` | Model `QuizAudioPlay` (+ quan hệ ngược trên `User`, `Lesson`). |
-| `prisma/migrations/<ts>_quiz_audio_plays/migration.sql` **(tạo mới)** | SQL additive hand-author. |
-| `src/lib/quiz-audio-plays.ts` **(tạo mới)** | Logic thuần: `resolveAudioMaxPlays()`, `attemptKeyOf()`, `remainingPlays()`. Không Prisma, không React. |
-| `src/lib/quiz-audio-plays.test.ts` **(tạo mới)** | Test Task 2. |
-| `src/lib/validation.ts` | `audioMaxPlays` trong `questionDataSchema` + `leafChildSchema.data`; schema body của route mới. |
-| `src/app/api/lessons/[id]/quiz/audio-play/route.ts` **(tạo mới)** | Cấp một lượt nghe (nguồn sự thật). |
-| `src/app/api/lessons/[id]/quiz/audio-play/route.test.ts` **(tạo mới)** | Test Task 4, phủ mọi role. |
-| `src/app/api/lessons/[id]/quiz/route.ts`, `.../quiz/start/route.ts` | Serve thêm `audioMaxPlays` + `audioPlaysUsed`. (`src/lib/group-question.ts` **không** phải sửa — `stripLeaf` là hàm pure không truy vấn DB được, và GROUP child không có slot media riêng.) |
-| `src/components/quiz/LimitedAudioPlayer.tsx` **(tạo mới)** | Player không thanh tua, xin lượt trước khi phát, badge số lượt còn lại. |
-| `src/components/quiz/QuizFieldMedia.tsx` | Khi có budget ⇒ render `LimitedAudioPlayer` thay `<audio controls>`. |
-| `src/app/courses/components/QuizQuestionItem.tsx` | Truyền budget xuống `QuizFieldMedia` (~L367). |
-| `src/app/teach/components/QuizEditor.tsx` | Ô "Số lần được nghe" khi media của câu là AUDIO. |
-| `src/i18n/messages/vi.ts` / `en.ts` | Chuỗi mới. |
-| `docs/changelogs.html` | Decision Log D-250. |
+| File                                                                   | Trách nhiệm                                                                                                                                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                                                 | Model `QuizAudioPlay` (+ quan hệ ngược trên `User`, `Lesson`).                                                                                                                              |
+| `prisma/migrations/<ts>_quiz_audio_plays/migration.sql` **(tạo mới)**  | SQL additive hand-author.                                                                                                                                                                   |
+| `src/lib/quiz-audio-plays.ts` **(tạo mới)**                            | Logic thuần: `resolveAudioMaxPlays()`, `attemptKeyOf()`, `remainingPlays()`. Không Prisma, không React.                                                                                     |
+| `src/lib/quiz-audio-plays.test.ts` **(tạo mới)**                       | Test Task 2.                                                                                                                                                                                |
+| `src/lib/validation.ts`                                                | `audioMaxPlays` trong `questionDataSchema` + `leafChildSchema.data`; schema body của route mới.                                                                                             |
+| `src/app/api/lessons/[id]/quiz/audio-play/route.ts` **(tạo mới)**      | Cấp một lượt nghe (nguồn sự thật).                                                                                                                                                          |
+| `src/app/api/lessons/[id]/quiz/audio-play/route.test.ts` **(tạo mới)** | Test Task 4, phủ mọi role.                                                                                                                                                                  |
+| `src/app/api/lessons/[id]/quiz/route.ts`, `.../quiz/start/route.ts`    | Serve thêm `audioMaxPlays` + `audioPlaysUsed`. (`src/lib/group-question.ts` **không** phải sửa — `stripLeaf` là hàm pure không truy vấn DB được, và GROUP child không có slot media riêng.) |
+| `src/components/quiz/LimitedAudioPlayer.tsx` **(tạo mới)**             | Player không thanh tua, xin lượt trước khi phát, badge số lượt còn lại.                                                                                                                     |
+| `src/components/quiz/QuizFieldMedia.tsx`                               | Khi có budget ⇒ render `LimitedAudioPlayer` thay `<audio controls>`.                                                                                                                        |
+| `src/app/courses/components/QuizQuestionItem.tsx`                      | Truyền budget xuống `QuizFieldMedia` (~L367).                                                                                                                                               |
+| `src/app/teach/components/QuizEditor.tsx`                              | Ô "Số lần được nghe" khi media của câu là AUDIO.                                                                                                                                            |
+| `src/i18n/messages/vi.ts` / `en.ts`                                    | Chuỗi mới.                                                                                                                                                                                  |
+| `docs/changelogs.html`                                                 | Decision Log D-250.                                                                                                                                                                         |
 
 ---
 
 ### Task 1: Bảng `QuizAudioPlay` + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (thêm model; thêm quan hệ ngược ở `model User` và `model Lesson`)
 - Create: `prisma/migrations/20260725000000_quiz_audio_plays/migration.sql`
 
 **Interfaces:**
+
 - Produces: `prisma.quizAudioPlay` với unique `userId_questionId_attemptKey`.
 
 - [ ] **Step 1: Thêm model vào `schema.prisma`**
@@ -148,10 +150,12 @@ git commit -m "feat(quiz): QuizAudioPlay table for server-counted audio play bud
 ### Task 2: Logic thuần `quiz-audio-plays.ts`
 
 **Files:**
+
 - Create: `src/lib/quiz-audio-plays.ts`
 - Test: `src/lib/quiz-audio-plays.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `const AUDIO_MAX_PLAYS_LIMIT = 10`
   - `function resolveAudioMaxPlays(data: unknown): number` — `0` = không giới hạn.
@@ -304,9 +308,11 @@ git commit -m "feat(quiz): pure helpers for the audio play budget"
 ### Task 3: Validation `audioMaxPlays` + body schema của route
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` — `questionDataSchema` (L460-469), `leafChildSchema.data` (L412-417), thêm export mới ở cuối vùng quiz
 
 **Interfaces:**
+
 - Produces: `data.audioMaxPlays?: number` được nhận trên mọi đường ghi câu hỏi; `export const quizAudioPlaySchema` cho body của route Task 4.
 
 > `questionDataSchema` được dùng chung bởi `quizQuestionSchema.data`, `bankQuestionShape.data` và `course-backup-schema.ts` — thêm một lần là phủ cả 3. `leafChildSchema` có object `data` riêng nên phải thêm lần hai. **Không** cần sửa nhánh `superRefine` nào: `audioMaxPlays` hợp lệ với **mọi** type (kể cả choice types, vốn để `data` null).
@@ -352,10 +358,12 @@ git commit -m "feat(quiz): validate audioMaxPlays + audio-play request body"
 ### Task 4: Route `POST /api/lessons/[id]/quiz/audio-play` (chốt bảo mật)
 
 **Files:**
+
 - Create: `src/app/api/lessons/[id]/quiz/audio-play/route.ts`
 - Test: `src/app/api/lessons/[id]/quiz/audio-play/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getLessonGate` (`@/lib/course-access`), `getAuthContext`/`AuthError`/`assertLearner` (`@/lib/auth`), `verifyShareToken` (`@/lib/share-access`), `enforceRateLimit` (`@/lib/rate-limit`), `quizAudioPlaySchema`, `resolveAudioMaxPlays`/`attemptKeyOf`/`hasPlaysLeft`/`remainingPlays`.
 - Produces: response `{ url, maxPlays, playsUsed, remaining, unlimited }`. Hết lượt ⇒ 403 với `error` là `"AUDIO_PLAYS_EXHAUSTED"`.
 
@@ -553,12 +561,14 @@ git commit -m "feat(quiz): server-counted audio play grant endpoint"
 ### Task 5: Player `LimitedAudioPlayer` (không thanh tua)
 
 **Files:**
+
 - Create: `src/components/quiz/LimitedAudioPlayer.tsx`
 - Modify: `src/components/quiz/QuizFieldMedia.tsx`
 - Modify: `src/app/courses/components/QuizQuestionItem.tsx:367`
 - Modify: `src/app/api/lessons/[id]/quiz/route.ts`, `.../quiz/start/route.ts`, `src/lib/group-question.ts` (serve `audioMaxPlays` + `audioPlaysUsed`)
 
 **Interfaces:**
+
 - Consumes: `hasPlaysLeft`, `remainingPlays` từ Task 2; endpoint Task 4.
 - Produces: `<LimitedAudioPlayer url lessonId questionId maxPlays playsUsed attemptId shareToken disabled t />`; `QuizFieldMedia` nhận prop mới:
 
@@ -595,15 +605,15 @@ git commit -m "feat(quiz): server-counted audio play grant endpoint"
 `playsByQuestion` dựng **một truy vấn cho cả lesson**, không phải mỗi câu một truy vấn:
 
 ```ts
-    // Số lượt đã nghe của learner này cho từng câu (D-250). Guest/preview không
-    // có hàng nào ⇒ map rỗng ⇒ playsUsed 0.
-    const playRows = user
-      ? await prisma.quizAudioPlay.findMany({
-          where: { userId: user.id, lessonId: id, attemptKey: attemptKeyOf(attemptId) },
-          select: { questionId: true, plays: true },
-        })
-      : [];
-    const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
+// Số lượt đã nghe của learner này cho từng câu (D-250). Guest/preview không
+// có hàng nào ⇒ map rỗng ⇒ playsUsed 0.
+const playRows = user
+  ? await prisma.quizAudioPlay.findMany({
+      where: { userId: user.id, lessonId: id, attemptKey: attemptKeyOf(attemptId) },
+      select: { questionId: true, plays: true },
+    })
+  : [];
+const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
 ```
 
 - Ở `quiz/route.ts` (quiz thường): `attemptId = null`.
@@ -615,7 +625,15 @@ git commit -m "feat(quiz): server-counted audio play grant endpoint"
 ```tsx
 "use client";
 
-import { Box, CircularProgress, IconButton, Stack, Typography, alpha, useTheme } from "@mui/material";
+import {
+  Box,
+  CircularProgress,
+  IconButton,
+  Stack,
+  Typography,
+  alpha,
+  useTheme,
+} from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PlayIcon from "@/components/icons/PlayIcon";
 import PauseIcon from "@/components/icons/PauseIcon";
@@ -788,7 +806,13 @@ export default function LimitedAudioPlayer({
           color="primary"
           aria-label={t(playing ? "courses.quiz.audioPause" : "courses.quiz.audioPlay")}
         >
-          {loading ? <CircularProgress size={20} /> : playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+          {loading ? (
+            <CircularProgress size={20} />
+          ) : playing ? (
+            <PauseIcon size={20} />
+          ) : (
+            <PlayIcon size={20} />
+          )}
         </IconButton>
 
         {/* Thanh tiến trình chỉ để XEM — không onClick, không con trượt. */}
@@ -828,20 +852,20 @@ export default function LimitedAudioPlayer({
 Thêm prop `audioBudget` và nhánh rẽ **trước** nhánh `kind === "AUDIO"` hiện có:
 
 ```tsx
-  if (kind === "AUDIO" && audioBudget && audioBudget.maxPlays > 0) {
-    return (
-      <LimitedAudioPlayer
-        url={url}
-        lessonId={audioBudget.lessonId}
-        questionId={audioBudget.questionId}
-        maxPlays={audioBudget.maxPlays}
-        playsUsed={audioBudget.playsUsed}
-        attemptId={audioBudget.attemptId ?? null}
-        shareToken={audioBudget.shareToken ?? null}
-        t={audioBudget.t}
-      />
-    );
-  }
+if (kind === "AUDIO" && audioBudget && audioBudget.maxPlays > 0) {
+  return (
+    <LimitedAudioPlayer
+      url={url}
+      lessonId={audioBudget.lessonId}
+      questionId={audioBudget.questionId}
+      maxPlays={audioBudget.maxPlays}
+      playsUsed={audioBudget.playsUsed}
+      attemptId={audioBudget.attemptId ?? null}
+      shareToken={audioBudget.shareToken ?? null}
+      t={audioBudget.t}
+    />
+  );
+}
 ```
 
 `maxPlays === 0` hoặc không có `audioBudget` ⇒ rơi xuống `<audio controls>` như cũ (mọi audio hiện có không đổi).
@@ -851,22 +875,22 @@ Thêm prop `audioBudget` và nhánh rẽ **trước** nhánh `kind === "AUDIO"` 
 Ở L367, đổi thành:
 
 ```tsx
-      <QuizFieldMedia
-        media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }}
-        audioBudget={
-          q.mediaKind === "AUDIO" && (q.audioMaxPlays ?? 0) > 0
-            ? {
-                lessonId,
-                questionId: q.id,
-                maxPlays: q.audioMaxPlays!,
-                playsUsed: q.audioPlaysUsed ?? 0,
-                attemptId,
-                shareToken,
-                t,
-              }
-            : undefined
+<QuizFieldMedia
+  media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }}
+  audioBudget={
+    q.mediaKind === "AUDIO" && (q.audioMaxPlays ?? 0) > 0
+      ? {
+          lessonId,
+          questionId: q.id,
+          maxPlays: q.audioMaxPlays!,
+          playsUsed: q.audioPlaysUsed ?? 0,
+          attemptId,
+          shareToken,
+          t,
         }
-      />
+      : undefined
+  }
+/>
 ```
 
 `lessonId`, `attemptId`, `shareToken` phải được truyền vào `QuizQuestionItem` qua props từ `QuizRunner`/`VideoLessonPlayer` (đọc chỗ gọi hiện có; `QuizRunner` đã giữ `attemptId`). Thêm `audioMaxPlays?: number; audioPlaysUsed?: number;` vào type `Question` trong `QuizQuestionItem.tsx`.
@@ -893,9 +917,11 @@ Nợ test (D-245): chưa có test component cho LimitedAudioPlayer."
 ### Task 6: Editor — ô "Số lần được nghe"
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` — draft type (~L150), `emptyQuestion` (~L193), `mapWireQuestion` (~L298), serialize top-level (~L2974) + `serializeChild` (~L344), dirty-check (~L2490), UI cạnh `MediaThumb` của prompt (~L687)
 
 **Interfaces:**
+
 - Produces: draft field `audioMaxPlays: number` (0 = không giới hạn), ghi vào `data.audioMaxPlays`.
 
 > **Cẩn thận:** `data` hiện chỉ được serialize cho FILL_BLANK / MATCHING / CLASSIFICATION / CHART / GROUP. `audioMaxPlays` phải đi cùng **mọi** type (câu trắc nghiệm có audio là ca dùng chính). ⇒ Chỗ serialize phải **trộn** `audioMaxPlays` vào `data` **bất kể type**, và khi type là choice thì `data` không còn là `undefined` mà là `{ audioMaxPlays: n }`.
@@ -923,31 +949,33 @@ Dirty-check thêm: `if (q1.audioMaxPlays !== q2.audioMaxPlays) return true;`
 Ngay sau `<MediaThumb media={q.media} … />` của prompt (~L687), thêm — **chỉ hiện khi media là AUDIO**:
 
 ```tsx
-            {q.media?.kind === "AUDIO" ? (
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1, mt: 1 }}>
-                <ModernTextField
-                  label={t("teach.quiz.audioMaxPlays")}
-                  type="number"
-                  size="small"
-                  value={q.audioMaxPlays}
-                  onChange={(e) =>
-                    updateQuestion(qi, {
-                      audioMaxPlays: Math.max(
-                        0,
-                        Math.min(AUDIO_MAX_PLAYS_LIMIT, Number(e.target.value) || 0),
-                      ),
-                    })
-                  }
-                  sx={{ width: 160 }}
-                />
-                <ModernHelpTooltip
-                  title={t("teach.quiz.audioMaxPlaysHint")}
-                  variant="info"
-                  bare
-                  ariaLabel={t("teach.quiz.audioMaxPlays")}
-                />
-              </Stack>
-            ) : null}
+{
+  q.media?.kind === "AUDIO" ? (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1, mt: 1 }}>
+      <ModernTextField
+        label={t("teach.quiz.audioMaxPlays")}
+        type="number"
+        size="small"
+        value={q.audioMaxPlays}
+        onChange={(e) =>
+          updateQuestion(qi, {
+            audioMaxPlays: Math.max(
+              0,
+              Math.min(AUDIO_MAX_PLAYS_LIMIT, Number(e.target.value) || 0),
+            ),
+          })
+        }
+        sx={{ width: 160 }}
+      />
+      <ModernHelpTooltip
+        title={t("teach.quiz.audioMaxPlaysHint")}
+        variant="info"
+        bare
+        ariaLabel={t("teach.quiz.audioMaxPlays")}
+      />
+    </Stack>
+  ) : null;
+}
 ```
 
 Import `AUDIO_MAX_PLAYS_LIMIT` từ `@/lib/quiz-audio-plays`.
@@ -974,6 +1002,7 @@ Nợ test (D-245): chưa có test component cho ô audioMaxPlays."
 ### Task 7: i18n (vi + en)
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 - [ ] **Step 1: Khối `teach.quiz`**
@@ -1044,6 +1073,7 @@ Teacher (premium+): tạo một câu quiz có audio ở prompt, đặt **Số l�
 - [ ] **Step 2: Kiểm thử học sinh (bắt buộc, D-213)**
 
 Với **student đã enroll**:
+
 - [ ] Player hiện **không có thanh tua**, badge "Còn 2/2 lượt nghe".
 - [ ] Phát lần 1 → badge còn 1/2. Tạm dừng giữa bài rồi phát tiếp ⇒ **không** trừ thêm.
 - [ ] Nghe hết bài, bấm phát lại ⇒ trừ thành 0/2.

@@ -10,15 +10,9 @@ import type { ChartData } from "@/lib/chart-question";
 // (both the found-part and the missing-part/fallback arms) — something the
 // inert stub can never reach.
 vi.mock("@/components/quiz/ChartInteractive", () => ({
-  default: ({
-    onChange,
-  }: {
-    onChange: (parts: { values: number[] }[]) => void;
-  }) => (
+  default: ({ onChange }: { onChange: (parts: { values: number[] }[]) => void }) => (
     <div data-testid="chart-interactive">
-      <button onClick={() => onChange([{ values: [11] }, { values: [22] }])}>
-        emit-full
-      </button>
+      <button onClick={() => onChange([{ values: [11] }, { values: [22] }])}>emit-full</button>
       {/* A shorter matrix than chart.series.length exercises the `?? s.values` fallback. */}
       <button onClick={() => onChange([{ values: [33] }])}>emit-short</button>
     </div>

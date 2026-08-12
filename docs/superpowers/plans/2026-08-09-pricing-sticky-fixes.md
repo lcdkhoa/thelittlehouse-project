@@ -39,29 +39,29 @@ spec §5.2's "pick 2 plans to compare" mode rather than by sideways scrolling.
 
 All measured in Chrome against `localhost:3000/pricing` on 2026-08-09. Do not re-derive.
 
-| Question | Measurement |
-| --- | --- |
-| Is the inner box actually scrollable today? | `clientHeight 2110` = `scrollHeight 2110` → **no**. It is a scrollport that never scrolls, which is why `top: 0` never engages. |
-| Does the header stick today? | Page scrolled +900px: header cell top `806 → −94`, its container `806 → −94`. Identical delta ⇒ **zero sticking**. |
-| Does removing both scrollports fix it? | With `Paper{overflow:clip}` + `Box{overflow:visible}` + `th{top:0}`: header pins at viewport **y=64** and stays there across a 1400px scroll. |
-| `overflow: clip` vs `hidden` on the Paper | `clip` → sticky works (pinned 64). `hidden` → sticky dead (−594). **`clip` clips without creating a scrollport.** This is why we keep rounded corners for free. |
-| Should `top` be `0` or `HEADER_HEIGHT`? | `top: 0` pins at **64** (correct — flush under the header). `top: 64` pins at **128** (64px gap). `ClientWrapper` already reserves the offset via `pt: 64px` (`ClientWrapper/index.tsx:44`). **Use `top: 0`.** `b0af5d93` used `HEADER_HEIGHT` and would have been wrong even after this rebuild. |
-| Where does the 3-plan table stop fitting? | container `852px` → table `850px`, no overflow. container `672px` (≈720px viewport) → table `670px`, no overflow. container `552px` → table forced to `640px`, **88px overflow**. container `332px` → **308px overflow**. Spec §5.2's 720px breakpoint is empirically correct. |
-| Could we just let the table shrink on mobile? | With all `minWidth` cleared, the 3-plan table still wants `362px` inside a `332px` container. Doesn't fit, and feature names wrap heavily. **Rejected.** |
-| Site header stacking | `position: fixed`, `z-index: 1100`, `background rgba(250,247,242,.8)`, `backdrop-filter blur(12px)`. Table cells at z-index 12/14 never win over it (hit-test confirms the header stays interactive). Content showing through the frosted bar is app-wide and pre-existing. |
-| Header separator after `1e4f5d5f` | header `th` border-bottom `rgb(252,251,250)` (MUI's lightened `TableCell.border` default) on a `rgb(255,255,255)` cell → invisible. Body `td` uses the real divider `rgb(231,225,214)` → visible. |
+| Question                                      | Measurement                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Is the inner box actually scrollable today?   | `clientHeight 2110` = `scrollHeight 2110` → **no**. It is a scrollport that never scrolls, which is why `top: 0` never engages.                                                                                                                                                                   |
+| Does the header stick today?                  | Page scrolled +900px: header cell top `806 → −94`, its container `806 → −94`. Identical delta ⇒ **zero sticking**.                                                                                                                                                                                |
+| Does removing both scrollports fix it?        | With `Paper{overflow:clip}` + `Box{overflow:visible}` + `th{top:0}`: header pins at viewport **y=64** and stays there across a 1400px scroll.                                                                                                                                                     |
+| `overflow: clip` vs `hidden` on the Paper     | `clip` → sticky works (pinned 64). `hidden` → sticky dead (−594). **`clip` clips without creating a scrollport.** This is why we keep rounded corners for free.                                                                                                                                   |
+| Should `top` be `0` or `HEADER_HEIGHT`?       | `top: 0` pins at **64** (correct — flush under the header). `top: 64` pins at **128** (64px gap). `ClientWrapper` already reserves the offset via `pt: 64px` (`ClientWrapper/index.tsx:44`). **Use `top: 0`.** `b0af5d93` used `HEADER_HEIGHT` and would have been wrong even after this rebuild. |
+| Where does the 3-plan table stop fitting?     | container `852px` → table `850px`, no overflow. container `672px` (≈720px viewport) → table `670px`, no overflow. container `552px` → table forced to `640px`, **88px overflow**. container `332px` → **308px overflow**. Spec §5.2's 720px breakpoint is empirically correct.                    |
+| Could we just let the table shrink on mobile? | With all `minWidth` cleared, the 3-plan table still wants `362px` inside a `332px` container. Doesn't fit, and feature names wrap heavily. **Rejected.**                                                                                                                                          |
+| Site header stacking                          | `position: fixed`, `z-index: 1100`, `background rgba(250,247,242,.8)`, `backdrop-filter blur(12px)`. Table cells at z-index 12/14 never win over it (hit-test confirms the header stays interactive). Content showing through the frosted bar is app-wide and pre-existing.                       |
+| Header separator after `1e4f5d5f`             | header `th` border-bottom `rgb(252,251,250)` (MUI's lightened `TableCell.border` default) on a `rgb(255,255,255)` cell → invisible. Body `td` uses the real divider `rgb(231,225,214)` → visible.                                                                                                 |
 
 ---
 
 ## File Structure
 
-| File | Responsibility | Change |
-| --- | --- | --- |
-| `src/app/pricing/PricingTable.tsx` | The whole pricing surface: plan cards, filters, comparison matrix. | Modify — sticky rebuild, narrow-width compare mode, mockup conformance, filter edge case. |
-| `src/app/pricing/PricingTable.test.tsx` | Behaviour tests for the above. | Modify — replace the toothless sticky assertion, add regression + compare-mode tests. |
-| `src/app/pricing/page.tsx` | Server component; maps DB rows → props. | Modify — resolve feature category from the code registry (F8). |
-| `src/i18n/messages/vi.ts` · `en.ts` | Copy. | Modify — compare-mode strings. |
-| `docs/changelogs.html` | Decision Log. | Modify — append reversing entry D-359. |
+| File                                    | Responsibility                                                     | Change                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `src/app/pricing/PricingTable.tsx`      | The whole pricing surface: plan cards, filters, comparison matrix. | Modify — sticky rebuild, narrow-width compare mode, mockup conformance, filter edge case. |
+| `src/app/pricing/PricingTable.test.tsx` | Behaviour tests for the above.                                     | Modify — replace the toothless sticky assertion, add regression + compare-mode tests.     |
+| `src/app/pricing/page.tsx`              | Server component; maps DB rows → props.                            | Modify — resolve feature category from the code registry (F8).                            |
+| `src/i18n/messages/vi.ts` · `en.ts`     | Copy.                                                              | Modify — compare-mode strings.                                                            |
+| `docs/changelogs.html`                  | Decision Log.                                                      | Modify — append reversing entry D-359.                                                    |
 
 `PricingTable.tsx` is ~700 lines and doing three jobs (term switch + plan cards + matrix). Splitting
 it is **out of scope here** — it would bury this diff. Noted as debt in the D-359 entry.
@@ -83,7 +83,7 @@ it is **out of scope here** — it would bury this diff. Noted as debt in the D-
 - [ ] **Step 1: Write the failing test**
 
 Replace the existing `applies correct z-index hierarchy...` test (`PricingTable.test.tsx:445-456`)
-with the two below. The first is the real regression guard: it asserts the *structural precondition*
+with the two below. The first is the real regression guard: it asserts the _structural precondition_
 sticky needs, which is the thing both `b0af5d93` and `1e4f5d5f` broke while the old test stayed green.
 
 ```tsx
@@ -99,7 +99,11 @@ it("leaves no scroll-container ancestor between the sticky header and the page",
   let el: HTMLElement | null = corner.parentElement;
   while (el && el !== document.body) {
     const cs = getComputedStyle(el);
-    if ([cs.overflow, cs.overflowX, cs.overflowY].some((v) => ["auto", "scroll", "hidden"].includes(v))) {
+    if (
+      [cs.overflow, cs.overflowX, cs.overflowY].some((v) =>
+        ["auto", "scroll", "hidden"].includes(v),
+      )
+    ) {
       scrollports.push(`${el.tagName}[${el.className}] → ${cs.overflow || cs.overflowY}`);
     }
     el = el.parentElement;
@@ -119,8 +123,14 @@ it("pins the header at the top of the page scroller, not below a second header o
   expect(planHeader).toHaveStyle({ position: "sticky", top: "0px", zIndex: 12 });
 
   // The z-index ladder from spec §13.3 still holds below the header.
-  expect(screen.getByText("Autosave").closest("td")).toHaveStyle({ position: "sticky", zIndex: 11 });
-  expect(screen.getByText("Authoring").closest("td")).toHaveStyle({ position: "sticky", zIndex: 10 });
+  expect(screen.getByText("Autosave").closest("td")).toHaveStyle({
+    position: "sticky",
+    zIndex: 11,
+  });
+  expect(screen.getByText("Authoring").closest("td")).toHaveStyle({
+    position: "sticky",
+    zIndex: 10,
+  });
 });
 ```
 
@@ -170,51 +180,51 @@ inner scrollbox; the owner removed the `maxHeight` that made it scroll in `1e4f5
 callback:
 
 ```tsx
-                <TableCell
-                  sx={{
-                    fontWeight: 700,
-                    color: "text.secondary",
-                    // top: 0 — NOT HEADER_HEIGHT. ClientWrapper reserves the 64px
-                    // header with `pt`, so 0 lands flush under it; 64 would leave
-                    // a 64px gap (measured).
-                    position: "sticky",
-                    top: 0,
-                    left: 0,
-                    zIndex: 14,
-                    bgcolor: "background.paper",
-                    minWidth: { xs: 150, sm: 235 },
-                    py: 1.5,
-                  }}
-                >
-                  {t("pricing.features")}
-                </TableCell>
+<TableCell
+  sx={{
+    fontWeight: 700,
+    color: "text.secondary",
+    // top: 0 — NOT HEADER_HEIGHT. ClientWrapper reserves the 64px
+    // header with `pt`, so 0 lands flush under it; 64 would leave
+    // a 64px gap (measured).
+    position: "sticky",
+    top: 0,
+    left: 0,
+    zIndex: 14,
+    bgcolor: "background.paper",
+    minWidth: { xs: 150, sm: 235 },
+    py: 1.5,
+  }}
+>
+  {t("pricing.features")}
+</TableCell>
 ```
 
 `PricingTable.tsx:556-573` — add `data-plan` (Task 2 needs it) and keep `top: 0`:
 
 ```tsx
-                    <TableCell
-                      key={p.id}
-                      data-plan={p.id}
-                      align="center"
-                      sx={(theme) => ({
-                        position: "sticky",
-                        top: 0,
-                        zIndex: 12,
-                        bgcolor: isHighlighted ? "primary.50" : "background.paper",
-                        fontWeight: 700,
-                        color: isHighlighted ? "primary.main" : "text.primary",
-                        py: 1.5,
-                        ...(isHighlighted
-                          ? {
-                              borderLeft: `2px solid ${theme.palette.primary.main}`,
-                              borderRight: `2px solid ${theme.palette.primary.main}`,
-                            }
-                          : {}),
-                      })}
-                    >
-                      {p.name}
-                    </TableCell>
+<TableCell
+  key={p.id}
+  data-plan={p.id}
+  align="center"
+  sx={(theme) => ({
+    position: "sticky",
+    top: 0,
+    zIndex: 12,
+    bgcolor: isHighlighted ? "primary.50" : "background.paper",
+    fontWeight: 700,
+    color: isHighlighted ? "primary.main" : "text.primary",
+    py: 1.5,
+    ...(isHighlighted
+      ? {
+          borderLeft: `2px solid ${theme.palette.primary.main}`,
+          borderRight: `2px solid ${theme.palette.primary.main}`,
+        }
+      : {}),
+  })}
+>
+  {p.name}
+</TableCell>
 ```
 
 Also add `data-plan={p.id}` to the body `<TableCell>` at `PricingTable.tsx:639-641`:
@@ -246,9 +256,9 @@ Load `http://localhost:3000/pricing`, scroll past the table top, and confirm the
 pinned flush under the site header (not 64px below it, not gone). In DevTools console:
 
 ```js
-const th = document.querySelector('thead th');
-document.querySelector('main').closest('div[class*="MuiGrid-root"]').scrollTop = 1400;
-setTimeout(() => console.log('pinned at', th.getBoundingClientRect().top), 300); // expect 64
+const th = document.querySelector("thead th");
+document.querySelector("main").closest('div[class*="MuiGrid-root"]').scrollTop = 1400;
+setTimeout(() => console.log("pinned at", th.getBoundingClientRect().top), 300); // expect 64
 ```
 
 - [ ] **Step 9: Commit**
@@ -286,7 +296,7 @@ drags the whole page sideways.
 **Approach — CSS breakpoint, not `useMediaQuery`.** `HeaderMobileNav.tsx:15-17` records the rule
 from the previous phase: `useMediaQuery` returns `false` on the first render, so a JS-gated switch
 flashes the desktop layout on narrow devices. We therefore keep one table in the DOM and hide the
-non-selected plan's cells with a CSS `@media` rule; only the *selection state* lives in JS.
+non-selected plan's cells with a CSS `@media` rule; only the _selection state_ lives in JS.
 
 - [ ] **Step 1: Add the i18n strings**
 
@@ -365,30 +375,30 @@ Expected: **FAIL** — `Unable to find role="group" with name /compare two plans
 Below `const [diffsOnly, setDiffsOnly] = useState(false);` (`PricingTable.tsx:91`):
 
 ```tsx
-  // Spec §5.2: under 720px the 3-column matrix does not fit (measured: it wants
-  // 362px inside a 332px container even with every min-width cleared), and the
-  // table no longer has its own horizontal scrollport. So a narrow screen
-  // compares exactly two plans. Default = the visitor's current plan and the
-  // next tier up, which is the comparison they actually came for.
-  const defaultPair = (): string[] => {
-    const byRank = [...plans].sort((a, b) => a.rank - b.rank);
-    const currentIdx = Math.max(
-      0,
-      byRank.findIndex((p) => p.key === currentPlanKey),
-    );
-    const pair = byRank.slice(currentIdx, currentIdx + 2);
-    return (pair.length === 2 ? pair : byRank.slice(-2)).map((p) => p.id);
-  };
-  const [comparePair, setComparePair] = useState<string[]>(defaultPair);
+// Spec §5.2: under 720px the 3-column matrix does not fit (measured: it wants
+// 362px inside a 332px container even with every min-width cleared), and the
+// table no longer has its own horizontal scrollport. So a narrow screen
+// compares exactly two plans. Default = the visitor's current plan and the
+// next tier up, which is the comparison they actually came for.
+const defaultPair = (): string[] => {
+  const byRank = [...plans].sort((a, b) => a.rank - b.rank);
+  const currentIdx = Math.max(
+    0,
+    byRank.findIndex((p) => p.key === currentPlanKey),
+  );
+  const pair = byRank.slice(currentIdx, currentIdx + 2);
+  return (pair.length === 2 ? pair : byRank.slice(-2)).map((p) => p.id);
+};
+const [comparePair, setComparePair] = useState<string[]>(defaultPair);
 
-  // Never fewer than two: clicking a selected plan is a no-op, clicking a third
-  // evicts the older of the pair (FIFO) so the picker can't reach an empty or
-  // single-column state.
-  function toggleCompare(planId: string) {
-    setComparePair((prev) => (prev.includes(planId) ? prev : [prev[1], planId]));
-  }
+// Never fewer than two: clicking a selected plan is a no-op, clicking a third
+// evicts the older of the pair (FIFO) so the picker can't reach an empty or
+// single-column state.
+function toggleCompare(planId: string) {
+  setComparePair((prev) => (prev.includes(planId) ? prev : [prev[1], planId]));
+}
 
-  const hiddenPlanIds = plans.filter((p) => !comparePair.includes(p.id)).map((p) => p.id);
+const hiddenPlanIds = plans.filter((p) => !comparePair.includes(p.id)).map((p) => p.id);
 ```
 
 - [ ] **Step 5: Render the picker inside the control bar**
@@ -396,27 +406,27 @@ Below `const [diffsOnly, setDiffsOnly] = useState(false);` (`PricingTable.tsx:91
 Inside the control-bar `<Box>` (`PricingTable.tsx:495-523`), after the `ModernToggle`:
 
 ```tsx
-          <ToggleButtonGroup
-            value={comparePair}
-            aria-label={t("pricing.comparePlans")}
-            size="small"
-            sx={{
-              // Narrow-only control; the >=720px table shows all three columns.
-              display: { xs: "flex", sm: "none" },
-              "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 600, flex: 1 },
-            }}
-          >
-            {plans.map((p) => (
-              <ToggleButton
-                key={p.id}
-                value={p.id}
-                selected={comparePair.includes(p.id)}
-                onClick={() => toggleCompare(p.id)}
-              >
-                {p.name}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+<ToggleButtonGroup
+  value={comparePair}
+  aria-label={t("pricing.comparePlans")}
+  size="small"
+  sx={{
+    // Narrow-only control; the >=720px table shows all three columns.
+    display: { xs: "flex", sm: "none" },
+    "& .MuiToggleButton-root": { textTransform: "none", fontWeight: 600, flex: 1 },
+  }}
+>
+  {plans.map((p) => (
+    <ToggleButton
+      key={p.id}
+      value={p.id}
+      selected={comparePair.includes(p.id)}
+      onClick={() => toggleCompare(p.id)}
+    >
+      {p.name}
+    </ToggleButton>
+  ))}
+</ToggleButtonGroup>
 ```
 
 > `sm` is 600 in the MUI default scale, not 720. Use an explicit query so the control and the column
@@ -494,7 +504,7 @@ flashes the wrong layout on first paint."
 
 **Interfaces:** consumes Task 1's cell structure; produces nothing.
 
-> **Owner decision, settled 2026-08-09:** the separator is **`1px solid divider`**, *not* the
+> **Owner decision, settled 2026-08-09:** the separator is **`1px solid divider`**, _not_ the
 > mockup's `2px solid primary`. `1e4f5d5f` removed the loud version deliberately and that intent
 > stands; but the row now floats over scrolling content, so it cannot be edgeless, and MUI's default
 > measured `rgb(252,251,250)` on a white cell — invisible. `1px` `#E7E1D6` is the same line the body
@@ -621,10 +631,7 @@ lossless.
 it("labels a category from the canonical registry key, in the active locale", async () => {
   const u = userEvent.setup();
   renderWithProviders(
-    <PricingTable
-      {...baseProps}
-      features={[{ ...features[0], category: "teaching" }]}
-    />,
+    <PricingTable {...baseProps} features={[{ ...features[0], category: "teaching" }]} />,
     { locale: "vi" },
   );
   expect(screen.getByText("Công cụ Giảng dạy")).toBeInTheDocument();
@@ -674,17 +681,17 @@ null category is silently labelled "Teaching".
 `:189` label the group directly:
 
 ```tsx
-      const categoryLabel = catKey ? t(`features.category.${catKey}`) : "";
+const categoryLabel = catKey ? t(`features.category.${catKey}`) : "";
 ```
 
 `PricingTable.tsx:202-212` — the sort no longer needs normalization:
 
 ```tsx
-  categoryGroups.sort((a, b) => {
-    const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
-    const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
-    return orderA - orderB;
-  });
+categoryGroups.sort((a, b) => {
+  const orderA = a.categoryKey ? (categoryOrderMap.get(a.categoryKey) ?? 99) : 99;
+  const orderB = b.categoryKey ? (categoryOrderMap.get(b.categoryKey) ?? 99) : 99;
+  return orderA - orderB;
+});
 ```
 
 - [ ] **Step 5: Run the tests and verify they pass**
@@ -743,14 +750,16 @@ Expected: **FAIL** — the toggle renders.
 Wrap the `ModernToggle` (`PricingTable.tsx:517-522`):
 
 ```tsx
-          {plans.length > 1 && (
-            <ModernToggle
-              checked={diffsOnly}
-              onChange={(e) => setDiffsOnly(e.target.checked)}
-              label={t("pricing.showDiffsOnly")}
-              size="small"
-            />
-          )}
+{
+  plans.length > 1 && (
+    <ModernToggle
+      checked={diffsOnly}
+      onChange={(e) => setDiffsOnly(e.target.checked)}
+      label={t("pricing.showDiffsOnly")}
+      size="small"
+    />
+  );
+}
 ```
 
 - [ ] **Step 4: Run the tests and verify they pass**
@@ -855,7 +864,7 @@ change, so `PricingTable`'s interface at `:52` needs no edit.
 
 ## Decisions locked by the owner (2026-08-09) — do not re-open
 
-1. **Header separator = `1px solid divider`** (Task 3), *not* the mockup's `2px solid primary`. The
+1. **Header separator = `1px solid divider`** (Task 3), _not_ the mockup's `2px solid primary`. The
    toned-down intent of `1e4f5d5f` stands; only "invisible" is rejected. Deliberate mockup
    divergence — recorded in D-359.
 2. **Default compared pair = current plan + next tier up** (Task 2). A free visitor lands on

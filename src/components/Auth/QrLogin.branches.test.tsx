@@ -47,7 +47,6 @@ describe("QrLogin — extra branch coverage", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
-         
         throw "offline";
       }),
     );
@@ -149,7 +148,7 @@ describe("QrLogin — extra branch coverage", () => {
       if (url === "/api/device-link") {
         return jsonResponse({ success: true, data: { requestId: "req-1" } });
       }
-       
+
       throw "network down";
     });
     vi.stubGlobal("fetch", fetchMock);

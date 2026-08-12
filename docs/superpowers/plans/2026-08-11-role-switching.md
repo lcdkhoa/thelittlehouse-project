@@ -4,12 +4,13 @@
 
 **Goal:** Provide a safe, friction-aware role switching mechanism between Student (`student`) and Teacher (`teacher`) with 2-step verification and a 10-second countdown for teachers owning courses/classes.
 
-**Architecture:** 
+**Architecture:**
 A lightweight `/api/account/role-stats` API checks user's course and class counts. A reusable `RoleSwitchModal` component manages the confirmation dialog, handling 1-step confirm for students and 2-step countdown confirm for teachers. This modal is integrated into both `HeaderAuth` and `/account` `ProfileSection`.
 
 **Tech Stack:** Next.js 16 App Router, React 19, MUI 9, TypeScript, Prisma 7, Better Auth, Vitest, React Testing Library.
 
 ## Global Constraints
+
 - Re-use existing components (`ModernDialog`, `ModernButton`, `ModernAlert`, `ModernChip`). Do not invent new modal primitives.
 - Follow AGENTS.md rule: Admin role (`user.role === "admin"`) must NEVER be self-assigned or demoted via self-service. Hide role switching triggers for admins.
 - Ensure test coverage on new code is >= 70%.
@@ -19,10 +20,12 @@ A lightweight `/api/account/role-stats` API checks user's course and class count
 ### Task 1: API Endpoint `/api/account/role-stats`
 
 **Files:**
+
 - Create: `src/app/api/account/role-stats/route.ts`
 - Create: `src/app/api/account/role-stats/route.test.ts`
 
 **Interfaces:**
+
 - Produces: `GET /api/account/role-stats` returning `{ success: true, data: { createdCoursesCount: number, classesCount: number } }`
 
 - [ ] **Step 1: Write failing test for `/api/account/role-stats`**
@@ -49,7 +52,9 @@ describe("GET /api/account/role-stats", () => {
   });
 
   it("returns 401 when not authenticated", async () => {
-    vi.mocked(authLib.requireAuth).mockRejectedValue(new authLib.AuthError(401, "Authentication required"));
+    vi.mocked(authLib.requireAuth).mockRejectedValue(
+      new authLib.AuthError(401, "Authentication required"),
+    );
     const req = new NextRequest("http://localhost/api/account/role-stats");
     const res = await GET(req);
     expect(res.status).toBe(401);
@@ -138,10 +143,12 @@ git commit -m "feat(auth): add /api/account/role-stats endpoint"
 ### Task 2: Reusable `RoleSwitchModal` Component
 
 **Files:**
+
 - Create: `src/components/Auth/RoleSwitchModal.tsx`
 - Create: `src/components/Auth/RoleSwitchModal.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `ModernDialog`, `ModernButton`, `ModernAlert`, `useAuth`, `useSnackbar`, `useTranslation`
 - Produces: `<RoleSwitchModal open={boolean} onClose={() => void} targetRole={"teacher" | "student"} />`
 
@@ -437,6 +444,7 @@ git commit -m "feat(auth): create reusable RoleSwitchModal component"
 ### Task 3: Integrate `RoleSwitchModal` in `HeaderAuth` & `ProfileSection`
 
 **Files:**
+
 - Modify: `src/components/Header/components/HeaderAuth.tsx`
 - Modify: `src/components/Auth/ProfileSection.tsx`
 - Test: `src/components/Header/components/HeaderAuth.test.tsx`
@@ -465,5 +473,6 @@ git commit -m "feat(auth): integrate RoleSwitchModal in HeaderAuth and ProfileSe
 ---
 
 ## Verification & Final Check
+
 - Run `npm run test` to verify all Vitest unit tests pass.
 - Verify test coverage on new files is >= 70%.

@@ -203,7 +203,9 @@ export const QUESTION_TYPE_SPECS = {
       // answers are matched by TEXT, so a duplicate would silently turn a
       // distractor into a correct answer. Same helper the server validates with,
       // so the client and the API can never disagree about what is legal.
-      if (duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights)).length) {
+      if (
+        duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights)).length
+      ) {
         errors.extraRights = t("teach.quiz.extraRightDuplicate");
       }
       return errors;

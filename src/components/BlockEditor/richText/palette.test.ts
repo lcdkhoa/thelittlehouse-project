@@ -1,10 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  TEXT_COLORS,
-  HIGHLIGHT_COLORS,
-  ALLOWED_COLOR_VALUES,
-  richColorVars,
-} from "./palette";
+import { TEXT_COLORS, HIGHLIGHT_COLORS, ALLOWED_COLOR_VALUES, richColorVars } from "./palette";
 
 describe("TEXT_COLORS", () => {
   it("derives cssVar/value from the key under the --rc-text- prefix", () => {

@@ -25,7 +25,7 @@ qua `@aws-sdk/client-s3` + `s3-request-presigner`, MUI 9, Vitest + RTL.
   có bảo mật "unlisted URL" (`src/utils/cloudflare-bucket.ts:151-153`) ⇒ mất kiểm soát quyền. Mọi
   download đi qua presigned GET do route phát sau khi kiểm quyền.
 - **Không proxy bits qua route handler.** Không dùng `formData()` + `Buffer.from(await
-  file.arrayBuffer())` (khuôn của `submissions/upload`) — file 80 MB sẽ OOM trên serverless.
+file.arrayBuffer())` (khuôn của `submissions/upload`) — file 80 MB sẽ OOM trên serverless.
 - **Gate resolve trên tier của course OWNER**, không phải actor (D-219). Client dùng
   `useOwnerLimit` từ `OwnerEntitlementContext`, **không** `useFeature`.
 - **Admin bypass** mọi tier check và mọi ownership check.
@@ -47,13 +47,13 @@ qua `@aws-sdk/client-s3` + `s3-request-presigner`, MUI 9, Vitest + RTL.
 
 ## Quyết định của owner đã chốt (2026-08-05)
 
-| # | Câu hỏi | Chốt |
-|---|---|---|
-| A | Phạm vi | Tab Tệp hiện **2 nhóm**: "Tệp của bài này" + "Tệp của khoá học" |
-| B | Đường serve | **Presigned, không public domain** |
-| C | Gate tier | Key mới **`lesson_attachment_max_mb`** (không boolean gate — free vẫn upload được) |
-| D | Data model | **Bảng riêng** (không dùng `MediaKind.DOCUMENT` / `MediaAsset`) |
-| E | Loại bài | **Cả 6 loại**. Giáo viên tự chịu trách nhiệm nội dung; ta chỉ dựng khung |
+| #   | Câu hỏi     | Chốt                                                                               |
+| --- | ----------- | ---------------------------------------------------------------------------------- |
+| A   | Phạm vi     | Tab Tệp hiện **2 nhóm**: "Tệp của bài này" + "Tệp của khoá học"                    |
+| B   | Đường serve | **Presigned, không public domain**                                                 |
+| C   | Gate tier   | Key mới **`lesson_attachment_max_mb`** (không boolean gate — free vẫn upload được) |
+| D   | Data model  | **Bảng riêng** (không dùng `MediaKind.DOCUMENT` / `MediaAsset`)                    |
+| E   | Loại bài    | **Cả 6 loại**. Giáo viên tự chịu trách nhiệm nội dung; ta chỉ dựng khung           |
 
 **Hệ quả bắt buộc của (D):** `usedBytesForOwner()` (`src/lib/media-storage.ts`) hiện **chỉ** cộng
 `MediaAsset.sizeBytes`. Chọn bảng riêng ⇒ nếu không sửa hàm này thì tệp đính kèm **không tính vào
@@ -62,61 +62,65 @@ quota**, giáo viên free upload PDF vô hạn. Task 1 sửa việc đó — **k
 ## File Structure
 
 **Tạo mới**
-| File | Trách nhiệm |
-|---|---|
-| `prisma/migrations/20260805120000_lesson_attachments/migration.sql` | Bảng `lesson_attachments` (thuần cộng thêm) |
-| `src/lib/attachment-mime.ts` | Allowlist MIME + map đuôi file + `contentDispositionAttachment()` (RFC 5987) |
-| `src/lib/attachment-mime.test.ts` | Test cho trên |
-| `src/utils/attachment-content.ts` | Key builder R2 + presign PUT/GET (server-only) |
-| `src/utils/attachment-content.test.ts` | Test cho trên |
-| `src/lib/lesson-attachments.ts` | Đọc attachment cho player + gate download (server-only) |
-| `src/lib/lesson-attachments.test.ts` | Test cho trên |
-| `src/app/api/courses/[id]/attachments/upload-url/route.ts` | POST — presign PUT + kiểm cap/quota |
-| `src/app/api/courses/[id]/attachments/upload-url/route.test.ts` | Test |
-| `src/app/api/courses/[id]/attachments/route.ts` | GET list + POST register |
-| `src/app/api/courses/[id]/attachments/route.test.ts` | Test |
-| `src/app/api/attachments/[id]/route.ts` | PATCH rename + DELETE |
-| `src/app/api/attachments/[id]/route.test.ts` | Test |
-| `src/app/api/attachments/[id]/download/route.ts` | GET — gate + 302 tới presigned URL |
-| `src/app/api/attachments/[id]/download/route.test.ts` | Test |
-| `src/app/teach/components/AttachmentManager.tsx` | UI quản lý tệp (dùng cho cả bài & khoá) |
-| `src/app/teach/components/AttachmentManager.test.tsx` | Test |
-| `src/app/courses/components/AttachmentList.tsx` | UI danh sách tệp cho learner (2 nhóm) |
-| `src/app/courses/components/AttachmentList.test.tsx` | Test |
-| `scripts/backfill-lesson-attachment-feature.ts` | Seed row DB cho key mới |
+
+| File                                                                | Trách nhiệm                                                                  |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `prisma/migrations/20260805120000_lesson_attachments/migration.sql` | Bảng `lesson_attachments` (thuần cộng thêm)                                  |
+| `src/lib/attachment-mime.ts`                                        | Allowlist MIME + map đuôi file + `contentDispositionAttachment()` (RFC 5987) |
+| `src/lib/attachment-mime.test.ts`                                   | Test cho trên                                                                |
+| `src/utils/attachment-content.ts`                                   | Key builder R2 + presign PUT/GET (server-only)                               |
+| `src/utils/attachment-content.test.ts`                              | Test cho trên                                                                |
+| `src/lib/lesson-attachments.ts`                                     | Đọc attachment cho player + gate download (server-only)                      |
+| `src/lib/lesson-attachments.test.ts`                                | Test cho trên                                                                |
+| `src/app/api/courses/[id]/attachments/upload-url/route.ts`          | POST — presign PUT + kiểm cap/quota                                          |
+| `src/app/api/courses/[id]/attachments/upload-url/route.test.ts`     | Test                                                                         |
+| `src/app/api/courses/[id]/attachments/route.ts`                     | GET list + POST register                                                     |
+| `src/app/api/courses/[id]/attachments/route.test.ts`                | Test                                                                         |
+| `src/app/api/attachments/[id]/route.ts`                             | PATCH rename + DELETE                                                        |
+| `src/app/api/attachments/[id]/route.test.ts`                        | Test                                                                         |
+| `src/app/api/attachments/[id]/download/route.ts`                    | GET — gate + 302 tới presigned URL                                           |
+| `src/app/api/attachments/[id]/download/route.test.ts`               | Test                                                                         |
+| `src/app/teach/components/AttachmentManager.tsx`                    | UI quản lý tệp (dùng cho cả bài & khoá)                                      |
+| `src/app/teach/components/AttachmentManager.test.tsx`               | Test                                                                         |
+| `src/app/courses/components/AttachmentList.tsx`                     | UI danh sách tệp cho learner (2 nhóm)                                        |
+| `src/app/courses/components/AttachmentList.test.tsx`                | Test                                                                         |
+| `scripts/backfill-lesson-attachment-feature.ts`                     | Seed row DB cho key mới                                                      |
 
 **Sửa**
-| File | Sửa gì |
-|---|---|
-| `prisma/schema.prisma` | Model `LessonAttachment` + quan hệ ở `Course`/`Lesson`/`User` |
-| `src/lib/media-storage.ts` | `usedBytesForOwner` cộng thêm `lessonAttachment` |
-| `src/configs/features.ts` | Thêm `lesson_attachment_max_mb` |
-| `prisma/seed-content/plans.ts` | `SEED_FEATURES` + 3 ô `SEED_MATRIX` |
-| `src/i18n/messages/vi.ts`, `en.ts` | `features.names.*`, `courses.notes.*`, `courses.attachments.*`, `teach.attachments.*`, `errors.field.*` |
-| `src/utils/get-course-player.ts` | `PlayerLesson.attachments`, `CoursePlayerData.courseAttachments`, che khi module locked |
-| `src/app/courses/[slug]/learn/page.tsx` | Truyền `courseAttachments` xuống `LessonPane` |
-| `src/app/courses/components/LessonPane.tsx` | Truyền attachment vào `LessonSideRail` |
-| `src/app/courses/components/LessonSideRail.tsx` | Bật tab `files`, render `AttachmentList` |
-| `src/app/teach/components/LessonEditor.tsx` | Chèn `AttachmentManager` (mọi loại bài) |
-| `src/app/teach/components/CourseEditor.tsx` | Nút toolbar + `ModernFormDrawer` chứa `AttachmentManager` cấp khoá |
-| `src/lib/course-backup-schema.ts` | `attachments` ở lesson + `courseAttachments` ở gốc |
-| `src/lib/course-backup-export.ts` | Xuất attachment |
-| `src/lib/course-backup-restore.ts` | Khôi phục attachment |
-| `docs/changelogs.html` | Entry D-329 |
+
+| File                                            | Sửa gì                                                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                          | Model `LessonAttachment` + quan hệ ở `Course`/`Lesson`/`User`                                           |
+| `src/lib/media-storage.ts`                      | `usedBytesForOwner` cộng thêm `lessonAttachment`                                                        |
+| `src/configs/features.ts`                       | Thêm `lesson_attachment_max_mb`                                                                         |
+| `prisma/seed-content/plans.ts`                  | `SEED_FEATURES` + 3 ô `SEED_MATRIX`                                                                     |
+| `src/i18n/messages/vi.ts`, `en.ts`              | `features.names.*`, `courses.notes.*`, `courses.attachments.*`, `teach.attachments.*`, `errors.field.*` |
+| `src/utils/get-course-player.ts`                | `PlayerLesson.attachments`, `CoursePlayerData.courseAttachments`, che khi module locked                 |
+| `src/app/courses/[slug]/learn/page.tsx`         | Truyền `courseAttachments` xuống `LessonPane`                                                           |
+| `src/app/courses/components/LessonPane.tsx`     | Truyền attachment vào `LessonSideRail`                                                                  |
+| `src/app/courses/components/LessonSideRail.tsx` | Bật tab `files`, render `AttachmentList`                                                                |
+| `src/app/teach/components/LessonEditor.tsx`     | Chèn `AttachmentManager` (mọi loại bài)                                                                 |
+| `src/app/teach/components/CourseEditor.tsx`     | Nút toolbar + `ModernFormDrawer` chứa `AttachmentManager` cấp khoá                                      |
+| `src/lib/course-backup-schema.ts`               | `attachments` ở lesson + `courseAttachments` ở gốc                                                      |
+| `src/lib/course-backup-export.ts`               | Xuất attachment                                                                                         |
+| `src/lib/course-backup-restore.ts`              | Khôi phục attachment                                                                                    |
+| `docs/changelogs.html`                          | Entry D-329                                                                                             |
 
 ---
 
 ### Task 1: Bảng `LessonAttachment` + migration + sửa quota
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (thêm model; thêm quan hệ vào `Course` ~dòng 536, `Lesson` ~dòng 825, `User`)
 - Create: `prisma/migrations/20260805120000_lesson_attachments/migration.sql`
 - Modify: `src/lib/media-storage.ts:7-13`
 - Test: `src/lib/media-storage.test.ts`
 
 **Interfaces:**
+
 - Produces: model Prisma `prisma.lessonAttachment` với các cột `id, courseId, lessonId, name,
-  fileName, r2Key, mime, sizeBytes, sortOrder, ownerId, uploadedById, createdAt, updatedAt`.
+fileName, r2Key, mime, sizeBytes, sortOrder, ownerId, uploadedById, createdAt, updatedAt`.
   `lessonId === null` ⇒ tệp cấp khoá học. `usedBytesForOwner(ownerId)` giữ nguyên signature
   `(ownerId: string) => Promise<number>` nhưng cộng cả attachment.
 
@@ -271,6 +275,7 @@ ALTER TABLE "littlehouse"."lesson_attachments" ADD CONSTRAINT "lesson_attachment
 npm run db:generate
 npm run db:migrate:deploy
 ```
+
 Expected: migration mới được áp, không lỗi.
 
 - [ ] **Step 6: Sửa `usedBytesForOwner`**
@@ -320,6 +325,7 @@ git commit -m "feat(attachments): bang LessonAttachment + quota cong ca tep dinh
 ### Task 2: Feature key `lesson_attachment_max_mb`
 
 **Files:**
+
 - Modify: `src/configs/features.ts` (chèn sau `audio_upload_max_mb`, ~dòng 285)
 - Modify: `prisma/seed-content/plans.ts` (`SEED_FEATURES` + 3 ô `SEED_MATRIX`)
 - Modify: `src/i18n/messages/vi.ts:3157` vùng, `src/i18n/messages/en.ts:3156` vùng
@@ -327,9 +333,10 @@ git commit -m "feat(attachments): bang LessonAttachment + quota cong ca tep dinh
 - Test: `npm run test:features` (script `scripts/check-feature-sync.ts` — không cần file test mới)
 
 **Interfaces:**
+
 - Consumes: `FEATURE_REGISTRY`, `FeatureCategory` từ Task 0 (đã có sẵn trong repo).
 - Produces: key `"lesson_attachment_max_mb"` dùng được với `getLimitForTier(tier,
-  "lesson_attachment_max_mb")` → số MB. free 10 / premium 50 / ultra 200.
+"lesson_attachment_max_mb")` → số MB. free 10 / premium 50 / ultra 200.
 
 - [ ] **Step 1: Thêm vào registry**
 
@@ -499,10 +506,12 @@ git commit -m "feat(attachments): key lesson_attachment_max_mb + seed + backfill
 ### Task 3: Allowlist MIME + `Content-Disposition` an toàn
 
 **Files:**
+
 - Create: `src/lib/attachment-mime.ts`
 - Test: `src/lib/attachment-mime.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `ATTACHMENT_MIME: Record<string, string>` — MIME → đuôi file chuẩn.
   - `isAllowedAttachment(mime: string, fileName: string): boolean` — khớp **cả** MIME **và** đuôi.
@@ -699,10 +708,12 @@ git commit -m "feat(attachments): allowlist MIME + Content-Disposition RFC 5987 
 ### Task 4: Key builder R2 + presign PUT/GET
 
 **Files:**
+
 - Create: `src/utils/attachment-content.ts`
 - Test: `src/utils/attachment-content.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getR2Client`, `getR2Bucket`, `objectExists`, `deleteObject`, `buildObjectKey` từ
   `src/utils/cloudflare-bucket.ts` (đã có); `contentDispositionAttachment` từ Task 3.
 - Produces:
@@ -872,10 +883,12 @@ git commit -m "feat(attachments): key builder R2 + presign PUT/GET (D-329)"
 ### Task 5: Route presign upload — `POST /api/courses/[id]/attachments/upload-url`
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/attachments/upload-url/route.ts`
 - Test: `src/app/api/courses/[id]/attachments/upload-url/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requirePermission` (`@/lib/auth`), `getLimitForTier` (`@/lib/entitlements`),
   `effectiveTier` (`@/lib/subscription-core`), `assertStorageWithin` (`@/lib/media-storage`),
   `isAllowedAttachment`/`attachmentExt` (Task 3), `buildAttachmentKey`/`presignAttachmentPut`
@@ -1082,11 +1095,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     if (user!.role !== "admin") {
-      const ownerTier = effectiveTier(
-        course.owner?.tier,
-        course.owner?.tierExpiresAt,
-        new Date(),
-      );
+      const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
       const capMb = await getLimitForTier(ownerTier, "lesson_attachment_max_mb");
       if (size > capMb * 1024 * 1024) {
         return jsonError(413, "errors.field.attachmentTooLarge", { field: "file" });
@@ -1129,10 +1138,12 @@ git commit -m "feat(attachments): route presign upload theo tier owner (D-329)"
 ### Task 6: Route list + register — `GET/POST /api/courses/[id]/attachments`
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/attachments/route.ts`
 - Test: `src/app/api/courses/[id]/attachments/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requirePermission`, `getCourseViewAccess` (`@/lib/course-access`),
   `attachmentObjectExists`/`deleteAttachmentObject` (Task 4), `isAllowedAttachment` (Task 3).
 - Produces:
@@ -1442,10 +1453,12 @@ git commit -m "feat(attachments): route list + register sau khi xac nhan object 
 ### Task 7: Route rename + delete — `PATCH/DELETE /api/attachments/[id]`
 
 **Files:**
+
 - Create: `src/app/api/attachments/[id]/route.ts`
 - Test: `src/app/api/attachments/[id]/route.test.ts`
 
 **Interfaces:**
+
 - Produces: `PATCH { name }` → `jsonOk({ attachment })`; `DELETE` → `jsonOk({ deleted: true })`
   và xoá bits trên R2 trước khi xoá row.
 
@@ -1517,8 +1530,7 @@ describe("PATCH /api/attachments/[id]", () => {
 });
 
 describe("DELETE /api/attachments/[id]", () => {
-  const req = () =>
-    new Request("http://x/api/attachments/a1", { method: "DELETE" }) as never;
+  const req = () => new Request("http://x/api/attachments/a1", { method: "DELETE" }) as never;
 
   it("xoá bits trên R2 rồi mới xoá row", async () => {
     const res = await DELETE(req(), params);
@@ -1637,12 +1649,14 @@ git commit -m "feat(attachments): route doi ten + xoa tep (D-329)"
 ### Task 8: Route download — cổng kiểm quyền
 
 **Files:**
+
 - Create: `src/lib/lesson-attachments.ts`
 - Create: `src/lib/lesson-attachments.test.ts`
 - Create: `src/app/api/attachments/[id]/download/route.ts`
 - Create: `src/app/api/attachments/[id]/download/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getLessonGate`, `getCourseViewAccess` (`@/lib/course-access`),
   `presignAttachmentGet` (Task 4).
 - Produces: `canDownloadAttachment(attachment, user): Promise<boolean>` trong
@@ -1650,6 +1664,7 @@ git commit -m "feat(attachments): route doi ten + xoa tep (D-329)"
   presigned URL.
 
 **Đây là task quan trọng nhất về bảo mật.** Ba nhánh quyền:
+
 - Tệp gắn **bài học** ⇒ `getLessonGate(lessonId, user)`: cần `canView` **và** module không bị
   khoá (owner/admin/co-teacher bỏ qua lock).
 - Tệp cấp **khoá học** ⇒ `getCourseViewAccess(courseId, user).canViewContent`.
@@ -1955,11 +1970,13 @@ git commit -m "feat(attachments): route download kiem quyen + presign ngan han (
 ### Task 9: Payload cho player — che tệp khi module khoá
 
 **Files:**
+
 - Modify: `src/utils/get-course-player.ts` (type `PlayerLesson` dòng 23-45, interface
   `CoursePlayerData`, prisma `include` dòng 116-133, map lesson dòng ~226-243)
 - Test: `src/utils/get-course-player.test.ts` (file đã có — thêm case)
 
 **Interfaces:**
+
 - Produces:
   - `PlayerAttachment = { id: string; name: string; fileName: string; mime: string; sizeBytes: number }`
   - `PlayerLesson.attachments: PlayerAttachment[]` — `[]` khi module khoá.
@@ -2099,6 +2116,7 @@ git commit -m "feat(attachments): payload player + che tep khi module khoa (D-32
 ### Task 10: UI learner — tab Tệp với 2 nhóm
 
 **Files:**
+
 - Create: `src/app/courses/components/AttachmentList.tsx`
 - Test: `src/app/courses/components/AttachmentList.test.tsx`
 - Modify: `src/app/courses/components/LessonSideRail.tsx:22,107-131,306-326`
@@ -2108,6 +2126,7 @@ git commit -m "feat(attachments): payload player + che tep khi module khoa (D-32
 - Test: `src/app/courses/components/LessonSideRail.test.tsx` (thêm case)
 
 **Interfaces:**
+
 - Consumes: `PlayerAttachment` (Task 9), route download (Task 8).
 - Produces: `<AttachmentList lessonFiles={...} courseFiles={...} />`.
 
@@ -2313,7 +2332,8 @@ function Row({ file }: { file: PlayerAttachment }) {
 /** KB dưới 1 MB, còn lại MB — làm tròn 0/1 chữ số cho gọn trong rail hẹp. */
 function formatSize(bytes: number, t: (k: string, v?: Record<string, unknown>) => string): string {
   const mb = bytes / (1024 * 1024);
-  if (mb < 1) return t("courses.attachments.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) });
+  if (mb < 1)
+    return t("courses.attachments.sizeKb", { size: Math.max(1, Math.round(bytes / 1024)) });
   return t("courses.attachments.sizeMb", { size: Math.round(mb * 10) / 10 });
 }
 ```
@@ -2333,21 +2353,25 @@ Expected: PASS toàn bộ.
 Sửa `src/app/courses/components/LessonSideRail.tsx`:
 
 Thêm import:
+
 ```tsx
 import AttachmentList from "./AttachmentList";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 ```
 
 Thêm props vào chữ ký component (sau `hintsLessonId`):
+
 ```tsx
   /** Tệp của bài đang xem (D-329). Đã bị che rỗng nếu module khoá. */
   lessonFiles?: PlayerAttachment[];
   /** Tệp cấp khoá học — hiện ở mọi bài. */
   courseFiles?: PlayerAttachment[];
 ```
+
 với default `lessonFiles = []`, `courseFiles = []`.
 
 Sửa entry `files` trong `TABS` (dòng 130):
+
 ```tsx
     {
       key: "files",
@@ -2360,6 +2384,7 @@ Sửa entry `files` trong `TABS` (dòng 130):
 ```
 
 Thêm nhánh render trước nhánh placeholder cuối (trước dòng 306 `) : (`):
+
 ```tsx
           ) : tab === "files" ? (
             <>
@@ -2389,6 +2414,7 @@ Trong `src/app/courses/[slug]/learn/page.tsx`, truyền `data.courseAttachments`
 
 Trong `src/app/courses/components/LessonPane.tsx`, nhận prop `courseAttachments` và truyền xuống
 (sửa block dòng 679-690):
+
 ```tsx
           lessonFiles={lesson.attachments ?? []}
           courseFiles={courseAttachments ?? []}
@@ -2437,11 +2463,13 @@ git commit -m "feat(attachments): bat tab Tep voi 2 nhom bai + khoa hoc (D-329)"
 ### Task 11: UI giáo viên — `AttachmentManager` dùng chung
 
 **Files:**
+
 - Create: `src/app/teach/components/AttachmentManager.tsx`
 - Test: `src/app/teach/components/AttachmentManager.test.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `en.ts` (khối `teach.attachments`, `errors.field.*`)
 
 **Interfaces:**
+
 - Consumes: routes Task 5/6/7; `ModernDropzone`, `ModernField`, `ModernAlert`, `useFormErrors`,
   `useOwnerLimit` (`@/contexts/OwnerEntitlementContext`).
 - Produces: `<AttachmentManager courseId={...} lessonId={null | string} />` — tự fetch, tự upload,
@@ -2563,7 +2591,10 @@ describe("AttachmentManager", () => {
       const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
       calls.push(key);
       if (key === "GET /api/courses/c1/attachments") {
-        return { ok: true, json: async () => ({ success: true, data: { attachments: [] } }) } as never;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { attachments: [] } }),
+        } as never;
       }
       if (key === "POST /api/courses/c1/attachments/upload-url") {
         return {
@@ -2574,9 +2605,13 @@ describe("AttachmentManager", () => {
           }),
         } as never;
       }
-      if (key === "PUT https://r2.example/PUT") return { ok: true, json: async () => ({}) } as never;
+      if (key === "PUT https://r2.example/PUT")
+        return { ok: true, json: async () => ({}) } as never;
       if (key === "POST /api/courses/c1/attachments") {
-        return { ok: true, json: async () => ({ success: true, data: { attachment: ROW } }) } as never;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { attachment: ROW } }),
+        } as never;
       }
       throw new Error(`unmocked: ${key}`);
     }) as never;
@@ -2600,7 +2635,10 @@ describe("AttachmentManager", () => {
       const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
       calls.push(key);
       if (key === "GET /api/courses/c1/attachments") {
-        return { ok: true, json: async () => ({ success: true, data: { attachments: [] } }) } as never;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { attachments: [] } }),
+        } as never;
       }
       if (key === "POST /api/courses/c1/attachments/upload-url") {
         return {
@@ -2628,7 +2666,10 @@ describe("AttachmentManager", () => {
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method ?? "GET"} ${String(url).split("?")[0]}`;
       if (key === "GET /api/courses/c1/attachments") {
-        return { ok: true, json: async () => ({ success: true, data: { attachments: [] } }) } as never;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { attachments: [] } }),
+        } as never;
       }
       return {
         ok: false,
@@ -2906,11 +2947,13 @@ git commit -m "feat(attachments): AttachmentManager dung chung cho bai + khoa (D
 ### Task 12: Nối `AttachmentManager` vào `LessonEditor` (mọi loại bài)
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx`
 - Test: `src/app/teach/components/LessonEditor.attachments.test.tsx` (file test mới, tránh làm
   nặng thêm 5 file test LessonEditor đang có)
 
 **Interfaces:**
+
 - Consumes: `AttachmentManager` (Task 11).
 
 **Quyết định E:** hiện panel cho **cả 6 loại bài** (READING/VIDEO/AUDIO/QUIZ/DISCUSSION/ASSIGNMENT).
@@ -2967,6 +3010,7 @@ Expected: FAIL — không tìm thấy `attachment-manager`.
 Trong `src/app/teach/components/LessonEditor.tsx`:
 
 Thêm import:
+
 ```tsx
 import AttachmentManager from "./AttachmentManager";
 ```
@@ -2977,14 +3021,16 @@ mục khác (kiểm tra `GroupCard` đã được import trong file; nếu chưa
 `import GroupCard from "@/components/GroupCard";`):
 
 ```tsx
-      {/* ── Tệp đính kèm (D-329) ──
+{
+  /* ── Tệp đính kèm (D-329) ──
           Hiện cho MỌI loại bài theo quyết định owner 2026-08-05: giáo viên toàn
           quyền trong khoá của mình và tự chịu trách nhiệm gắn tệp nào vào bài
           nào; nền tảng chỉ dựng khung. Kể cả bài QUIZ — một bảng công thức đính
-          kèm là hợp lệ, và ta không đoán thay giáo viên. */}
-      <GroupCard sx={{ mb: 3 }}>
-        <AttachmentManager courseId={lesson.courseId} lessonId={lesson.id} />
-      </GroupCard>
+          kèm là hợp lệ, và ta không đoán thay giáo viên. */
+}
+<GroupCard sx={{ mb: 3 }}>
+  <AttachmentManager courseId={lesson.courseId} lessonId={lesson.id} />
+</GroupCard>;
 ```
 
 > **Kiểm tra trước:** xác nhận prop `lesson` của `LessonEditor` có `courseId` (file đã dùng
@@ -3016,6 +3062,7 @@ git commit -m "feat(attachments): panel tep trong LessonEditor cho ca 6 loai bai
 ### Task 13: Drawer "Tệp của khoá học" trong `CourseEditor`
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx` (toolbar ~dòng 733-745, state ~dòng 394,
   drawer ~dòng 1233-1248)
 - Test: `src/app/teach/components/CourseEditor.attachments.test.tsx`
@@ -3078,51 +3125,59 @@ Expected: FAIL — không tìm thấy nút.
 Trong `src/app/teach/components/CourseEditor.tsx`:
 
 Thêm import:
+
 ```tsx
 import AttachmentManager from "./AttachmentManager";
 ```
 
 Thêm state cạnh `backupOpen` (dòng 394):
+
 ```tsx
-  const [filesOpen, setFilesOpen] = useState(false);
+const [filesOpen, setFilesOpen] = useState(false);
 ```
 
 Thêm nút vào toolbar, ngay sau block `backupOpen` (sau dòng 745):
+
 ```tsx
-          {isOwner ? (
-            <>
-              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<FileIcon size={18} />}
-                onClick={() => setFilesOpen(true)}
-              >
-                {t("teach.attachments.courseTitle")}
-              </ModernButton>
-            </>
-          ) : null}
+{
+  isOwner ? (
+    <>
+      <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+      <ModernButton
+        buttonVariant="ghost"
+        size="small"
+        startIcon={<FileIcon size={18} />}
+        onClick={() => setFilesOpen(true)}
+      >
+        {t("teach.attachments.courseTitle")}
+      </ModernButton>
+    </>
+  ) : null;
+}
 ```
 
 Thêm drawer sau drawer Backup (sau dòng 1248):
+
 ```tsx
-      {/* ── Tệp của khoá học (D-329) ──
+{
+  /* ── Tệp của khoá học (D-329) ──
           Phạm vi KHÓA: lessonId = null. Những tệp này hiện ở nhóm "Tệp của khoá
-          học" trong tab Tệp của MỌI bài, nên syllabus không bị chôn ở Bài 1. */}
-      <ModernFormDrawer
-        open={filesOpen}
-        onClose={() => setFilesOpen(false)}
-        title={t("teach.attachments.courseTitle")}
-        footer={
-          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" onClick={() => setFilesOpen(false)}>
-              {t("common.close")}
-            </Button>
-          </Stack>
-        }
-      >
-        <AttachmentManager courseId={course.id} lessonId={null} />
-      </ModernFormDrawer>
+          học" trong tab Tệp của MỌI bài, nên syllabus không bị chôn ở Bài 1. */
+}
+<ModernFormDrawer
+  open={filesOpen}
+  onClose={() => setFilesOpen(false)}
+  title={t("teach.attachments.courseTitle")}
+  footer={
+    <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+      <Button variant="outlined" onClick={() => setFilesOpen(false)}>
+        {t("common.close")}
+      </Button>
+    </Stack>
+  }
+>
+  <AttachmentManager courseId={course.id} lessonId={null} />
+</ModernFormDrawer>;
 ```
 
 > **Kiểm tra trước:** `FileIcon` đã được import trong `CourseEditor.tsx` chưa — nếu chưa, thêm vào
@@ -3151,6 +3206,7 @@ git commit -m "feat(attachments): drawer tep cap khoa hoc trong CourseEditor (D-
 ### Task 14: Backup & Restore — đừng để mất tệp im lặng
 
 **Files:**
+
 - Modify: `src/lib/course-backup-schema.ts:79-99` (lesson) + schema gốc dòng ~124-133
 - Modify: `src/lib/course-backup-export.ts:110-125`
 - Modify: `src/lib/course-backup-restore.ts` (vùng tạo lesson ~dòng 175-195)
@@ -3299,36 +3355,36 @@ map vào `CourseBackupLesson`; thêm truy vấn tệp cấp khoá và đưa vào
 Trong `src/lib/course-backup-restore.ts`, trong transaction, **trước** khi tạo lại module/lesson:
 
 ```ts
-    // Tệp đính kèm: xoá hết của khoá rồi tạo lại từ file. Xoá trước là BẮT BUỘC
-    // — `r2Key` là unique, nên tạo lại một row cùng key khi row cũ còn sống sẽ
-    // P2002. Chỉ xoá ROW, KHÔNG xoá object R2: file backup trỏ lại đúng object
-    // đó, xoá bits là tự phá bản restore của chính mình.
-    await tx.lessonAttachment.deleteMany({ where: { courseId } });
+// Tệp đính kèm: xoá hết của khoá rồi tạo lại từ file. Xoá trước là BẮT BUỘC
+// — `r2Key` là unique, nên tạo lại một row cùng key khi row cũ còn sống sẽ
+// P2002. Chỉ xoá ROW, KHÔNG xoá object R2: file backup trỏ lại đúng object
+// đó, xoá bits là tự phá bản restore của chính mình.
+await tx.lessonAttachment.deleteMany({ where: { courseId } });
 ```
 
 Và sau khi tạo lesson xong, tạo lại attachment:
 
 ```ts
-      const attachmentRows = [
-        ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null })),
-        ...backup.modules.flatMap((m) =>
-          m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
-        ),
-      ].map((a) => ({
-        id: a.id,
-        courseId,
-        lessonId: a.lessonId,
-        name: a.name,
-        fileName: a.fileName,
-        r2Key: a.r2Key,
-        mime: a.mime,
-        sizeBytes: a.sizeBytes,
-        sortOrder: a.sortOrder,
-        ownerId,
-      }));
-      if (attachmentRows.length > 0) {
-        await tx.lessonAttachment.createMany({ data: attachmentRows });
-      }
+const attachmentRows = [
+  ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null })),
+  ...backup.modules.flatMap((m) =>
+    m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
+  ),
+].map((a) => ({
+  id: a.id,
+  courseId,
+  lessonId: a.lessonId,
+  name: a.name,
+  fileName: a.fileName,
+  r2Key: a.r2Key,
+  mime: a.mime,
+  sizeBytes: a.sizeBytes,
+  sortOrder: a.sortOrder,
+  ownerId,
+}));
+if (attachmentRows.length > 0) {
+  await tx.lessonAttachment.createMany({ data: attachmentRows });
+}
 ```
 
 > **Kiểm tra trước:** đọc `course-backup-restore.ts` để biết `ownerId` có sẵn trong scope chưa (và
@@ -3353,6 +3409,7 @@ git commit -m "feat(attachments): backup + restore giu tep dinh kem (D-329)"
 ### Task 15: Kiểm tra toàn cục + Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append `DECISIONS[]`)
 
 - [ ] **Step 1: Lint + build**
@@ -3361,6 +3418,7 @@ git commit -m "feat(attachments): backup + restore giu tep dinh kem (D-329)"
 npm run lint
 npm run build
 ```
+
 Expected: cả hai xanh. Nếu type lỗi ở route cũ, xoá `.next` rồi build lại.
 
 - [ ] **Step 2: Chạy toàn bộ test**
@@ -3369,12 +3427,14 @@ Expected: cả hai xanh. Nếu type lỗi ở route cũ, xoá `.next` rồi buil
 npm test
 npm run test:features
 ```
+
 Expected: 0 đỏ (mốc D-296: mọi đỏ từ nay là của nhánh đang làm; save-flow flaky đã biết thì xác
 nhận nó đỏ cả trước thay đổi).
 
 - [ ] **Step 3: Tự soi như QA khó tính — đủ 4 vai + hành vi ẩn**
 
 Đi qua checklist, ghi lại kết luận vào phần "Nợ kỹ thuật" dưới đây nếu phát hiện thêm:
+
 - `student` đã ghi danh, module mở → thấy tab Tệp, tải được cả 2 nhóm.
 - `student`, module **khoá** → rail không render; gọi thẳng route download → **403**.
 - `student` chỉ được **mời** (khoá PRIVATE) → `canViewContent` false → **403**.
@@ -3426,6 +3486,7 @@ git commit -m "docs: D-329 tep dinh kem bai hoc va khoa hoc"
 ## Self-Review
 
 **Spec coverage** — 5 quyết định của owner:
+
 - (A) 2 nhóm → Task 9 (`courseAttachments` không chịu lock), Task 10 (`AttachmentList` 2 nhóm),
   Task 13 (drawer cấp khoá). ✅
 - (B) presigned, không public domain → Task 4 (không có `publicUrlFor`), Task 8 (302 + no-store). ✅
@@ -3441,7 +3502,7 @@ module lock (T8/T9), quota (T1), test 4 vai (T15 checklist + test từng route).
 **Placeholder scan:** không còn "TBD"/"xử lý lỗi phù hợp"/"tương tự Task N". Bốn chỗ cố ý yêu cầu
 **đọc file trước khi code** thay vì đoán (fixture `makeLesson`/`makeCourse`/`makeBackup`, chữ ký
 `jsonError(…, { field })`, `applyError`/`useOwnerLimit`, `lesson.courseId`, `ownerId` trong
-restore) — đây là chỉ dẫn *chống bịa code* theo `CLAUDE.md`, không phải placeholder.
+restore) — đây là chỉ dẫn _chống bịa code_ theo `CLAUDE.md`, không phải placeholder.
 
 **Type consistency:** `PlayerAttachment` (T9) dùng nhất quán ở T10; `AttachmentDto` của route (T6)
 và của `AttachmentManager` (T11) cùng field và **cùng không có `r2Key`**;

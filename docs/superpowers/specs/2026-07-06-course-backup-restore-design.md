@@ -124,15 +124,9 @@ Five units:
           "completionRule": "MANUAL",
           "completionThreshold": null,
           "completionEnforced": true,
-          "content": {
-            /* Tiptap JSON, READING/ASSIGNMENT only, else omitted */
-          },
-          "quiz": {
-            /* see below, QUIZ lessons only */
-          },
-          "assignment": {
-            /* see below, ASSIGNMENT lessons only */
-          },
+          "content": {/* Tiptap JSON, READING/ASSIGNMENT only, else omitted */},
+          "quiz": {/* see below, QUIZ lessons only */},
+          "assignment": {/* see below, ASSIGNMENT lessons only */},
         },
       ],
     },

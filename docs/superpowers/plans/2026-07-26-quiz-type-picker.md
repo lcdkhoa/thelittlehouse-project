@@ -34,20 +34,20 @@
 
 **Created**
 
-| File | Responsibility |
-| --- | --- |
-| `src/components/quiz/questionTypeGroups.ts` | Behavior taxonomy + `groupsForTypes(allowed)` |
-| `src/components/quiz/QuestionTypePicker.tsx` | Trigger + popover / bottom drawer UI |
+| File                                         | Responsibility                                |
+| -------------------------------------------- | --------------------------------------------- |
+| `src/components/quiz/questionTypeGroups.ts`  | Behavior taxonomy + `groupsForTypes(allowed)` |
+| `src/components/quiz/QuestionTypePicker.tsx` | Trigger + popover / bottom drawer UI          |
 
 **Modified**
 
-| File | Change |
-| --- | --- |
-| `src/i18n/messages/vi.ts` | `teach.quiz.typeGroups.*` labels + hints |
-| `src/i18n/messages/en.ts` | Same keys in English |
-| `src/app/teach/components/QuizEditor.tsx` | Replace both type `Select`s with `QuestionTypePicker` |
-| `docs/superpowers/specs/2026-07-26-quiz-type-picker-design.md` | Status → implemented |
-| `docs/changelogs.html` | New `D-###` decision entry |
+| File                                                           | Change                                                |
+| -------------------------------------------------------------- | ----------------------------------------------------- |
+| `src/i18n/messages/vi.ts`                                      | `teach.quiz.typeGroups.*` labels + hints              |
+| `src/i18n/messages/en.ts`                                      | Same keys in English                                  |
+| `src/app/teach/components/QuizEditor.tsx`                      | Replace both type `Select`s with `QuestionTypePicker` |
+| `docs/superpowers/specs/2026-07-26-quiz-type-picker-design.md` | Status → implemented                                  |
+| `docs/changelogs.html`                                         | New `D-###` decision entry                            |
 
 **Unchanged (do not touch)**
 
@@ -59,11 +59,13 @@
 ### Task 1: Taxonomy helper + i18n
 
 **Files:**
+
 - Create: `src/components/quiz/questionTypeGroups.ts`
 - Modify: `src/i18n/messages/vi.ts` (inside `teach.quiz`, after `types`)
 - Modify: `src/i18n/messages/en.ts` (same location)
 
 **Interfaces:**
+
 - Consumes: nothing from later tasks.
 - Produces:
   - `QUESTION_TYPE_GROUP_DEFS` — ordered list of `{ id, typeKeys }`
@@ -87,24 +89,24 @@ typeGroups: {
 
 **Vietnamese (exact):**
 
-| id | label | hint |
-| --- | --- | --- |
-| choose | Chọn đáp án | Học sinh chọn / đánh dấu trong danh sách |
-| type | Gõ chữ | Học sinh nhập văn bản / công thức |
-| pair | Ghép nối | Nối cặp trái ↔ phải |
-| drag | Kéo-thả | Di chuyển thẻ vào chỗ đúng |
-| visual | Tương tác hình | Chỉnh giá trị / nhãn trên biểu đồ |
-| structure | Cấu trúc đề | Chứa nhiều câu con |
+| id        | label          | hint                                     |
+| --------- | -------------- | ---------------------------------------- |
+| choose    | Chọn đáp án    | Học sinh chọn / đánh dấu trong danh sách |
+| type      | Gõ chữ         | Học sinh nhập văn bản / công thức        |
+| pair      | Ghép nối       | Nối cặp trái ↔ phải                      |
+| drag      | Kéo-thả        | Di chuyển thẻ vào chỗ đúng               |
+| visual    | Tương tác hình | Chỉnh giá trị / nhãn trên biểu đồ        |
+| structure | Cấu trúc đề    | Chứa nhiều câu con                       |
 
 **English (exact):**
 
-| id | label | hint |
-| --- | --- | --- |
-| choose | Choose an answer | Learner picks / marks from a list |
-| type | Type an answer | Learner types text / formulas |
-| pair | Match pairs | Connect left ↔ right |
-| drag | Drag and drop | Move cards into place |
-| visual | Interactive visual | Set values / labels on a chart |
+| id        | label              | hint                                |
+| --------- | ------------------ | ----------------------------------- |
+| choose    | Choose an answer   | Learner picks / marks from a list   |
+| type      | Type an answer     | Learner types text / formulas       |
+| pair      | Match pairs        | Connect left ↔ right                |
+| drag      | Drag and drop      | Move cards into place               |
+| visual    | Interactive visual | Set values / labels on a chart      |
 | structure | Question structure | Container for several sub-questions |
 
 - [ ] **Step 2: Create `questionTypeGroups.ts`**
@@ -112,13 +114,7 @@ typeGroups: {
 ```ts
 /** Behavior-grouped quiz question types (Approach A — D-TBD). */
 
-export type QuestionTypeGroupId =
-  | "choose"
-  | "type"
-  | "pair"
-  | "drag"
-  | "visual"
-  | "structure";
+export type QuestionTypeGroupId = "choose" | "type" | "pair" | "drag" | "visual" | "structure";
 
 export type QuestionTypeGroupDef = {
   id: QuestionTypeGroupId;
@@ -173,9 +169,11 @@ Expected: both green (i18n keys unused yet is fine).
 ### Task 2: `QuestionTypePicker` component
 
 **Files:**
+
 - Create: `src/components/quiz/QuestionTypePicker.tsx`
 
 **Interfaces:**
+
 - Consumes: `groupsForTypes`, `QuestionTypeIcon`, `LockIcon`, `ChevronIcon`, `useTranslation`, MUI `Popover` / `Drawer` / `useMediaQuery`
 - Produces: default export
 
@@ -201,15 +199,7 @@ Full implementation outline (engineer should produce a complete file matching th
 "use client";
 
 import { useId, useRef, useState } from "react";
-import {
-  Box,
-  Drawer,
-  Popover,
-  Stack,
-  Typography,
-  useMediaQuery,
-  type Theme,
-} from "@mui/material";
+import { Box, Drawer, Popover, Stack, Typography, useMediaQuery, type Theme } from "@mui/material";
 import { ChevronIcon, LockIcon } from "@/components/icons";
 import { QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import { groupsForTypes } from "@/components/quiz/questionTypeGroups";
@@ -320,7 +310,9 @@ export default function QuestionTypePicker({
                         {t(`teach.quiz.types.${type}`)}
                       </Typography>
                     </Box>
-                    {locked ? <LockIcon size={15} sx={{ color: "warning.main", flexShrink: 0 }} /> : null}
+                    {locked ? (
+                      <LockIcon size={15} sx={{ color: "warning.main", flexShrink: 0 }} />
+                    ) : null}
                   </Box>
                 );
               })}
@@ -443,9 +435,11 @@ Expected: both green. Fix any unused-import / `sx` typing issues.
 ### Task 3: Wire top-level question editor
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` (the `ModernTextField select` for `q.type` near the settings row — currently ~lines 841–904)
 
 **Interfaces:**
+
 - Consumes: `QuestionTypePicker`, `QUESTION_TYPES` (already imported)
 - Produces: same type-change behavior as today (locks + TRUE_FALSE / GROUP patches)
 
@@ -520,9 +514,11 @@ Run: `npm run lint` then `npm run build`
 ### Task 4: Wire GROUP child type picker
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` (child type `ModernTextField select` ~lines 2732–2760)
 
 **Interfaces:**
+
 - Consumes: `QuestionTypePicker`, `GROUP_CHILD_TYPES` (already imported)
 - Produces: child type changes with CLASSIFICATION/ORDERING lock only (same as today — no CHART/GROUP in list)
 
@@ -533,9 +529,7 @@ Run: `npm run lint` then `npm run build`
   value={child.type}
   allowedTypes={GROUP_CHILD_TYPES}
   size="small"
-  isLocked={(type) =>
-    (type === "CLASSIFICATION" || type === "ORDERING") && !canClassify
-  }
+  isLocked={(type) => (type === "CLASSIFICATION" || type === "ORDERING") && !canClassify}
   onLocked={() => onLockedClassify()}
   onChange={(newType) => {
     updateChild(ci, { type: newType });
@@ -560,6 +554,7 @@ Run: `npm run lint` then `npm run build`
 ### Task 5: Decision Log + spec close-out
 
 **Files:**
+
 - Modify: `docs/changelogs.html` — append one object before the closing `];` of `DECISIONS[]` (do **not** read the whole file; grep the highest `D-###` first)
 - Modify: `docs/superpowers/specs/2026-07-26-quiz-type-picker-design.md` — set Status to implemented + cite the new D-id
 
@@ -596,19 +591,19 @@ Expected: both green.
 
 ## Spec coverage (self-review)
 
-| Spec requirement | Task |
-| --- | --- |
-| Behavior taxonomy 6 groups | Task 1 |
-| i18n vi+en group labels/hints | Task 1 |
-| Popover desktop | Task 2 |
-| Bottom sheet mobile | Task 2 |
-| Tiles + QuestionTypeIcon + lock | Task 2 |
-| Locked → upsell, no type change | Tasks 2–3 |
-| Top-level QUESTION_TYPES | Task 3 |
-| GROUP child filter | Task 4 |
-| No schema/grading change | Global + File Structure |
-| Decision Log + graphify | Task 5 |
-| Tests paused / lint+build gate | Global Constraints |
+| Spec requirement                | Task                    |
+| ------------------------------- | ----------------------- |
+| Behavior taxonomy 6 groups      | Task 1                  |
+| i18n vi+en group labels/hints   | Task 1                  |
+| Popover desktop                 | Task 2                  |
+| Bottom sheet mobile             | Task 2                  |
+| Tiles + QuestionTypeIcon + lock | Task 2                  |
+| Locked → upsell, no type change | Tasks 2–3               |
+| Top-level QUESTION_TYPES        | Task 3                  |
+| GROUP child filter              | Task 4                  |
+| No schema/grading change        | Global + File Structure |
+| Decision Log + graphify         | Task 5                  |
+| Tests paused / lint+build gate  | Global Constraints      |
 
 ## Placeholder scan
 
@@ -622,7 +617,7 @@ Plan complete and saved to `docs/superpowers/plans/2026-07-26-quiz-type-picker.m
 
 **Two execution options:**
 
-1. **Subagent-Driven (recommended)** — fresh subagent per task, review between tasks  
-2. **Inline Execution** — implement in this session with executing-plans checkpoints  
+1. **Subagent-Driven (recommended)** — fresh subagent per task, review between tasks
+2. **Inline Execution** — implement in this session with executing-plans checkpoints
 
 Which approach?

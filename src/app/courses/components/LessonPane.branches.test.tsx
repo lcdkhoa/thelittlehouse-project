@@ -393,10 +393,7 @@ describe("LessonPane — download certificate without a url", () => {
 
   it("does not open a window when the cert endpoint returns no url", async () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
     renderPane(
       <LessonPane
         {...BASE_PROPS}

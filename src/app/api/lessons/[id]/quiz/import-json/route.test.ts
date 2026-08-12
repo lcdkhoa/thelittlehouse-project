@@ -105,14 +105,20 @@ describe("POST /api/lessons/[id]/quiz/import-json", () => {
   it("returns 404 when the lesson does not exist", async () => {
     mockedGetLessonContext.mockResolvedValue(null);
 
-    const res = await POST(makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])), params);
+    const res = await POST(
+      makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])),
+      params,
+    );
     expect(res.status).toBe(404);
   });
 
   it("maps requirePermission AuthError to 403", async () => {
     mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
 
-    const res = await POST(makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])), params);
+    const res = await POST(
+      makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])),
+      params,
+    );
     expect(res.status).toBe(403);
   });
 

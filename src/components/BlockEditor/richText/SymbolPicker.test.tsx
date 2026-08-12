@@ -30,7 +30,9 @@ const renderT = () =>
 
 // Symbol cells are <div role="button">; MUI tab buttons are real <button>.
 const symbolCells = () =>
-  screen.getAllByRole("button").filter((b) => b.tagName === "DIV" && b.getAttribute("tabindex") === "0");
+  screen
+    .getAllByRole("button")
+    .filter((b) => b.tagName === "DIV" && b.getAttribute("tabindex") === "0");
 
 describe("SymbolPicker", () => {
   beforeEach(() => {

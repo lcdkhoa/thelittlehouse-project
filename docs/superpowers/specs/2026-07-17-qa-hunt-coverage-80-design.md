@@ -24,13 +24,13 @@ Bối cảnh ràng buộc (từ memory, đã xác nhận với `vitest.config.ts
 
 ## Quyết định của owner (2026-07-17)
 
-| Câu hỏi | Chọn |
-|---|---|
-| Phạm vi QA | **Cả 4 mảng**: Billing & entitlements · Quiz & chấm điểm · Enrollment & player/progress · Authoring & backup |
-| Khối lượng | Cả 4 mảng **+ fix luôn** Critical/High rõ ràng; chỉ hỏi khi có tranh luận thiết kế |
-| 3 finding cũ | **Fix luôn** trong phiên này |
-| Cách lên 80% | **Ratchet dần** 72 → 75 → 78 → 80, không flip thẳng (CI luôn xanh) |
-| Ép test | **Rule trong CLAUDE.md** + **Claude Code hook**; *không* dùng CI gate |
+| Câu hỏi      | Chọn                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| Phạm vi QA   | **Cả 4 mảng**: Billing & entitlements · Quiz & chấm điểm · Enrollment & player/progress · Authoring & backup |
+| Khối lượng   | Cả 4 mảng **+ fix luôn** Critical/High rõ ràng; chỉ hỏi khi có tranh luận thiết kế                           |
+| 3 finding cũ | **Fix luôn** trong phiên này                                                                                 |
+| Cách lên 80% | **Ratchet dần** 72 → 75 → 78 → 80, không flip thẳng (CI luôn xanh)                                           |
+| Ép test      | **Rule trong CLAUDE.md** + **Claude Code hook**; _không_ dùng CI gate                                        |
 
 ## Phần 1 — Săn bug ẩn 4 mảng
 
@@ -47,18 +47,18 @@ lưu lại → toggle tắt-rồi-bật-lại → đổi loại/nguồn → xoá
 
 ### Bốn mảng và trọng tâm truy
 
-| # | Mảng | Trọng tâm |
-|---|---|---|
-| 1 | Billing & entitlements | gate theo **actor vs course-owner** (D-152 rule), đường "tắt tính năng" bị gate nhầm (phải luôn không gate), IPN double-fulfillment trong transaction, proration biên (0/âm/rất lớn), discount no-stacking + floor 1000đ + redemption tại PENDING→PAID, `requireWithin` quota off-by-one, admin bypass |
-| 2 | Quiz & chấm điểm | renderer fork lệch tái phát (D-183/186/187), mọi so sánh đáp án phải qua `quiz-grade-core`/`answerMatches` — không `trim().toLowerCase()` thủ công, GROUP child dùng đúng component per-type, `MathText` ở mọi render learner-facing, `quiz_retries` đếm attempt, proctoring bật/tắt transition |
-| 3 | Enrollment & player/progress | 2 finding đang mở, module gating password/schedule, LessonProgress ↔ certificate ↔ `canUnenroll` nhất quán, optional lesson |
-| 4 | Authoring & backup | dirty/save baseline lệch sau `router.refresh()`, logic "chỉ chạy lần đầu" (videoSeconds), backup restore diff-sync **ID-preserving** (không được delete-then-recreate → cascade wipe progress) |
+| #   | Mảng                         | Trọng tâm                                                                                                                                                                                                                                                                                              |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Billing & entitlements       | gate theo **actor vs course-owner** (D-152 rule), đường "tắt tính năng" bị gate nhầm (phải luôn không gate), IPN double-fulfillment trong transaction, proration biên (0/âm/rất lớn), discount no-stacking + floor 1000đ + redemption tại PENDING→PAID, `requireWithin` quota off-by-one, admin bypass |
+| 2   | Quiz & chấm điểm             | renderer fork lệch tái phát (D-183/186/187), mọi so sánh đáp án phải qua `quiz-grade-core`/`answerMatches` — không `trim().toLowerCase()` thủ công, GROUP child dùng đúng component per-type, `MathText` ở mọi render learner-facing, `quiz_retries` đếm attempt, proctoring bật/tắt transition        |
+| 3   | Enrollment & player/progress | 2 finding đang mở, module gating password/schedule, LessonProgress ↔ certificate ↔ `canUnenroll` nhất quán, optional lesson                                                                                                                                                                            |
+| 4   | Authoring & backup           | dirty/save baseline lệch sau `router.refresh()`, logic "chỉ chạy lần đầu" (videoSeconds), backup restore diff-sync **ID-preserving** (không được delete-then-recreate → cascade wipe progress)                                                                                                         |
 
 ### Xử lý kết quả
 
 - **Critical/High + root cause rõ + test đỏ** → fix ngay trong phiên, test chuyển xanh.
-- **Có tranh luận thiết kế** → dừng, hỏi owner. Đã biết trước một ca: *"course complete" nên là
-  required-only (theo `cert-service.ts` + D-151) hay percent-of-all-lessons (theo UI My Learning)?*
+- **Có tranh luận thiết kế** → dừng, hỏi owner. Đã biết trước một ca: _"course complete" nên là
+  required-only (theo `cert-service.ts` + D-151) hay percent-of-all-lessons (theo UI My Learning)?_
   Đây là quyết định sản phẩm, không phải bug kỹ thuật — phải hỏi.
 - **Medium/Low** → báo cáo, không tự fix.
 
@@ -71,7 +71,7 @@ lưu lại → toggle tắt-rồi-bật-lại → đổi loại/nguồn → xoá
    — bản fork thiếu xử lý giờ (90 phút hiện `90:05` thay vì `1:30:05`).
 3. **"Course complete" hai định nghĩa**: cần owner chốt định nghĩa chuẩn trước khi sửa. Bằng chứng
    nghiêng về **required-only** (D-151 gọi đích danh percent-of-ALL là bug, và comment
-   `momentum.ts:31` đã *tưởng* rule đó được áp upstream trong khi `page.tsx` không áp).
+   `momentum.ts:31` đã _tưởng_ rule đó được áp upstream trong khi `page.tsx` không áp).
 
 ## Phần 2 — Coverage ratchet lên 80%
 

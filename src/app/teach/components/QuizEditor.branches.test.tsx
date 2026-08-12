@@ -5,11 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
-import {
-  ensureStarterQuestion,
-  expandLoadedQuiz,
-  switchType,
-} from "./quizEditorTestUtils";
+import { ensureStarterQuestion, expandLoadedQuiz, switchType } from "./quizEditorTestUtils";
 
 // `useRouter` comes from nextjs-toploader/app (not next/navigation).
 vi.mock("nextjs-toploader/app", () => ({
@@ -216,67 +212,63 @@ describe("QuizEditor per-type save validation", () => {
     );
   });
 
-  it(
-    "GROUP: blocks save when the default child is incomplete",
-    async () => {
-      // Wire-load a GROUP with one empty SINGLE_CHOICE child — avoids type-dialog
-      // round-trips that starve under full-suite + v8 coverage.
-      const fetchMock = vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          success: true,
-          data: {
-            passingScore: 70,
-            required: true,
-            questions: [
-              {
-                prompt: "Read then answer",
-                type: "GROUP",
-                points: 1,
-                explanation: null,
-                atSeconds: null,
-                options: [],
-                data: {
-                  group: {
-                    stimulus: "",
-                    children: [
-                      {
-                        id: "c1",
-                        prompt: "",
-                        type: "SINGLE_CHOICE",
-                        points: 1,
-                        options: [
-                          { text: "", isCorrect: false },
-                          { text: "", isCorrect: false },
-                        ],
-                      },
-                    ],
-                  },
+  it("GROUP: blocks save when the default child is incomplete", async () => {
+    // Wire-load a GROUP with one empty SINGLE_CHOICE child — avoids type-dialog
+    // round-trips that starve under full-suite + v8 coverage.
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          passingScore: 70,
+          required: true,
+          questions: [
+            {
+              prompt: "Read then answer",
+              type: "GROUP",
+              points: 1,
+              explanation: null,
+              atSeconds: null,
+              options: [],
+              data: {
+                group: {
+                  stimulus: "",
+                  children: [
+                    {
+                      id: "c1",
+                      prompt: "",
+                      type: "SINGLE_CHOICE",
+                      points: 1,
+                      options: [
+                        { text: "", isCorrect: false },
+                        { text: "", isCorrect: false },
+                      ],
+                    },
+                  ],
                 },
               },
-            ],
-          },
-        }),
-      }));
-      vi.stubGlobal("fetch", fetchMock);
-      renderQuiz();
-      await expandLoadedQuiz();
-      await screen.findByDisplayValue("Read then answer");
+            },
+          ],
+        },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderQuiz();
+    await expandLoadedQuiz();
+    await screen.findByDisplayValue("Read then answer");
 
-      // Dirty so Save enables.
-      fireEvent.change(screen.getByDisplayValue("Read then answer"), {
-        target: { value: "Read then answer!" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: /save quiz/i }));
-      expect(
-        await screen.findByText("Validation failed. Please check the marked fields."),
-      ).toBeInTheDocument();
-      expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PUT")).toBe(
-        false,
-      );
-    },
-    60_000,
-  );
+    // Dirty so Save enables.
+    fireEvent.change(screen.getByDisplayValue("Read then answer"), {
+      target: { value: "Read then answer!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save quiz/i }));
+    expect(
+      await screen.findByText("Validation failed. Please check the marked fields."),
+    ).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PUT")).toBe(
+      false,
+    );
+  }, 60_000);
 });
 
 describe("QuizEditor save error surfacing", () => {

@@ -129,7 +129,10 @@ describe("POST /api/courses/[id]/certificate/preview", () => {
     mockedAssetUrl.mockImplementation(async (key: string) =>
       key === "sig.png" ? ("https://r2/sig" as never) : (null as never),
     );
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) })),
+    );
 
     const res = await POST(
       makeReq({ ...config, logoKey: "logo.png", signatureKey: "sig.png" }),

@@ -327,9 +327,9 @@ describe("DiscussionThread — composer attach/remove image controls", () => {
     fireEvent.change(fileInput, { target: { files: [] } });
     // No upload call should ever be made since pickImage returns early.
     await new Promise((r) => setTimeout(r, 0));
-    expect(
-      fetchMock.mock.calls.some(([u]) => String(u).includes("/discussion/upload-image")),
-    ).toBe(false);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/discussion/upload-image"))).toBe(
+      false,
+    );
   });
 
   it("opens the native file picker when the attach-image button is clicked", async () => {
@@ -418,7 +418,9 @@ describe("DiscussionThread — post() early-return / error-message branches", ()
     await screen.findByText("Reply msg");
     const deleteBtns = screen
       .getAllByRole("button")
-      .filter((b) => b.querySelector("svg") && !b.textContent && b.className.includes("colorError"));
+      .filter(
+        (b) => b.querySelector("svg") && !b.textContent && b.className.includes("colorError"),
+      );
     // First error-colored delete button belongs to the parent comment.
     fireEvent.click(deleteBtns[0]);
     const dialog = (await screen.findByText("Confirm deletion")).closest(
@@ -461,7 +463,13 @@ describe("DiscussionThread — role/authorization branches on message actions", 
     installFetch({
       messages: [
         { ...MSG, id: "p1", body: "Parent msg" },
-        { ...MSG, id: "r1", parentId: "p1", body: "Reply msg", author: { ...MSG.author!, name: "Bob" } },
+        {
+          ...MSG,
+          id: "r1",
+          parentId: "p1",
+          body: "Reply msg",
+          author: { ...MSG.author!, name: "Bob" },
+        },
       ],
     });
     renderThread(thread());

@@ -20,10 +20,12 @@
 ### Task 1: Add "grid" Page Pattern in `src/styles/page-pattern.ts`
 
 **Files:**
+
 - Modify: `src/styles/page-pattern.ts`
 - Test: `src/styles/page-pattern.test.ts`
 
 **Interfaces:**
+
 - Consumes: `PAGE_PATTERN_KEYS` union
 - Produces: `"grid"` pattern key producing linear-gradient grid background.
 
@@ -40,11 +42,21 @@ it("builds grid pattern with primary color", () => {
 - [ ] **Step 2: Add `"grid"` pattern to `src/styles/page-pattern.ts`**
 
 Update `PAGE_PATTERN_KEYS`:
+
 ```typescript
-export const PAGE_PATTERN_KEYS = ["linen", "clouds", "crayon", "ruled", "chalk", "grid", "none"] as const;
+export const PAGE_PATTERN_KEYS = [
+  "linen",
+  "clouds",
+  "crayon",
+  "ruled",
+  "chalk",
+  "grid",
+  "none",
+] as const;
 ```
 
 In `buildPagePattern`:
+
 ```typescript
     // "Lưới tọa độ" — đường kẻ ô vuông 32px nhẹ nhàng cho STEM / Công nghệ.
     case "grid":
@@ -74,10 +86,12 @@ git commit -m "feat(styles): add grid page pattern for STEM/Tech themes"
 ### Task 2: Create `src/themes/skins/tia-sang.ts` & Update Theme Types
 
 **Files:**
+
 - Create: `src/themes/skins/tia-sang.ts`
 - Modify: `src/themes/types.ts`
 
 **Interfaces:**
+
 - Consumes: `ThemeSkin` type
 - Produces: `tiaSang: ThemeSkin` object with AA-verified ramps, semantic scheme, and Space Grotesk font stack.
 
@@ -278,12 +292,14 @@ git commit -m "feat(themes): add tia-sang theme skin definition"
 ### Task 3: Theme Registry, Theme Catalog & i18n Translations
 
 **Files:**
+
 - Modify: `src/themes/registry.ts`
 - Modify: `src/app/account/theme/theme-catalog.ts`
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `tiaSang` ThemeSkin
 - Produces: Updated theme registry list `THEME_IDS` and catalog map `THEME_LEVEL`.
 
@@ -291,12 +307,22 @@ git commit -m "feat(themes): add tia-sang theme skin definition"
 
 Import `tiaSang` from `./skins/tia-sang`.
 Update `THEMES`:
+
 ```typescript
   "tia-sang": { id: "tia-sang", nameKey: "themes.names.tia-sang", skin: tiaSang },
 ```
+
 Update `THEME_IDS`:
+
 ```typescript
-export const THEME_IDS: ThemeId[] = ["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh", "tia-sang"];
+export const THEME_IDS: ThemeId[] = [
+  "nha-nho",
+  "hoc-vui",
+  "hop-mau",
+  "muc-tim",
+  "bang-xanh",
+  "tia-sang",
+];
 ```
 
 - [ ] **Step 2: Update `THEME_LEVEL` in `src/app/account/theme/theme-catalog.ts`**
@@ -315,19 +341,25 @@ export const THEME_LEVEL: Record<ThemeId, ThemeLevel> = {
 - [ ] **Step 3: Add translations in `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts`**
 
 In `vi.ts` under `themes.names`:
+
 ```typescript
 "tia-sang": "Tia sáng",
 ```
+
 In `vi.ts` under `themes.descriptions`:
+
 ```typescript
 "tia-sang": "Tia sáng công nghệ — xanh biển điện tử, cam neon, lưới tọa độ STEM. Hiện đại, tối ưu cho lập trình.",
 ```
 
 In `en.ts` under `themes.names`:
+
 ```typescript
 "tia-sang": "Light Ray",
 ```
+
 In `en.ts` under `themes.descriptions`:
+
 ```typescript
 "tia-sang": "High-tech ray — electric cyan, neon orange, STEM coordinate grid. Sharp & modern for coding.",
 ```
@@ -344,6 +376,7 @@ git commit -m "feat(themes): register tia-sang theme in registry, catalog, and i
 ### Task 4: Unit Testing & Verification
 
 **Files:**
+
 - Modify: `src/themes/skins/skins.test.ts`
 - Modify: `src/themes/registry.test.ts`
 - Modify: `src/themes/server.test.ts`

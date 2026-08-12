@@ -7,6 +7,7 @@ then only your assigned files. Do NOT read all of CLAUDE.md / changelogs.html (t
 everything binding is distilled here.
 
 ## Your assignment & the execution model (READ CAREFULLY)
+
 You run in the **shared main working tree** alongside up to 4 other agents. The orchestrator
 gives you an **exact list of source files you own** + a **unique agent id** (a1..a5). You touch
 **only** the `*.test.ts(x)` files for your sources (+ the source file itself if fixing a bug).
@@ -21,6 +22,7 @@ To see coverage gaps without clashing with parallel agents, write coverage to YO
 `lcov.info` or the text summary. Never run the full `npm run test:coverage`.
 
 ## The 10 non-negotiable rules
+
 1. **NEVER touch `vitest.config.ts` or `coverage-baseline.json`, and NEVER run git.** The
    orchestrator owns the ratchet + all commits. Never lower any threshold. More coverage = more tests.
 2. **Test BEHAVIOR, across ALL roles** (repo rule D-213). If a unit branches by role
@@ -37,7 +39,7 @@ To see coverage gaps without clashing with parallel agents, write coverage to YO
      fix inline via TDD (red first) and record in the ledger row (`BUG-FIXED: <desc>`).
    - **Ambiguous / behavior-or-design change** (e.g. "should the scrubber hard-lock?",
      changing what a user sees by choice) → **DO NOT fix**. Record `NEEDS-OWNER-DECISION:
-     <desc + file:line>` in your report and move on. Owner decides.
+<desc + file:line>` in your report and move on. Owner decides.
 5. **Git author `lcdkhoa <lcdkhoa@hotmail.com>`; NO `Co-Authored-By` trailer.** (Repo override.)
 6. **NEVER run `npm run format`** — it reformats the whole repo. Prettier/ESLint only the files
    you touched.
@@ -52,6 +54,7 @@ To see coverage gaps without clashing with parallel agents, write coverage to YO
     `npm run test:coverage` (slow) — scope to your files with your own `coverage-<agentid>` dir.
 
 ## ⚠️ Do NOT get stuck waiting on background runs (READ THIS)
+
 Heavy vitest runs (esp. with `--coverage`) routinely exceed your 120s foreground cap and the harness
 auto-moves them to the **background**. If you then end your turn "waiting for the completion
 notification", you STALL and waste an orchestrator round-trip. **Never end your turn waiting on a
@@ -62,6 +65,7 @@ verification** after you report. Your job is to WRITE the tests and best-effort-
 the exact files. When in doubt, report early with what you've written rather than blocking on a run.
 
 ## Per-file workflow
+
 1. Read this playbook + your source file(s) + the existing `*.test.tsx?` beside them (if any).
 2. See current gaps for ONE file (fast, scoped, your own dir):
    `npx vitest run <path/to/File.test.tsx> --coverage --coverage.reportsDirectory=coverage-<agentid> --coverage.include='<path/to/File.tsx>'`
@@ -72,6 +76,7 @@ the exact files. When in doubt, report early with what you've written rather tha
 6. Next file. When all your files are done, write your final report (below).
 
 ## Known gotchas (don't rediscover — costs hours)
+
 - **Heavy components** (`QuizEditor`, `CourseEditor`, `LessonEditor`, `VideoLessonPlayer`,
   `QuizRunner`, `QuizQuestionItem`): use `fireEvent`, NOT `userEvent`, to avoid full-suite
   timeouts. `QuizEditor.test.tsx` / `CourseEditor.test.tsx` already have pre-existing flaky
@@ -90,10 +95,12 @@ the exact files. When in doubt, report early with what you've written rather tha
   Component; call `useTranslation()` inside.
 
 ## Final report back to orchestrator (keep it tight — this is what the orchestrator keeps)
+
 For EACH file you owned:
+
 - `path` — coverage before → after (branches).
 - test file added/edited + # of tests.
 - bugs: `BUG-FIXED: <desc>` (with the red-test name) OR `NEEDS-OWNER-DECISION: <desc + file:line>`.
 - any `v8 ignore` added + the reason.
 - exact list of test files you created/edited (so the orchestrator commits them).
-Do NOT paste file contents back. Just the summary above. Do NOT commit — the orchestrator does.
+  Do NOT paste file contents back. Just the summary above. Do NOT commit — the orchestrator does.

@@ -295,7 +295,6 @@ describe("QuizQuestionItem — review (result) rendering per type", () => {
   });
 });
 
-
 describe("QuizQuestionItem — pure helper branch arms", () => {
   it("normalizeData carries learner-shape media arrays through unchanged", () => {
     const out = normalizeData({
@@ -488,9 +487,7 @@ describe("QuizQuestionItem — pure helper branch arms", () => {
         },
       },
     };
-    expect(
-      unansweredKey(q, { qc2: [JSON.stringify({ card: "card1", cat: "cat1" })] }),
-    ).toBeNull();
+    expect(unansweredKey(q, { qc2: [JSON.stringify({ card: "card1", cat: "cat1" })] })).toBeNull();
   });
 
   it("unansweredKey GROUP: a MATCHING child with fewer sub-answers than lefts hits the per-index fallback", () => {
@@ -503,7 +500,13 @@ describe("QuizQuestionItem — pure helper branch arms", () => {
       data: {
         group: {
           children: [
-            { id: "cm", type: "MATCHING", prompt: "m", points: 1, payload: { lefts: ["L1", "L2"] } },
+            {
+              id: "cm",
+              type: "MATCHING",
+              prompt: "m",
+              points: 1,
+              payload: { lefts: ["L1", "L2"] },
+            },
           ],
         },
       },

@@ -34,9 +34,7 @@ afterEach(() => {
 
 describe("prisma singleton", () => {
   it("throws when DATABASE_URL is not set", async () => {
-    await expect(import("./prisma")).rejects.toThrow(
-      "Missing DATABASE_URL environment variable.",
-    );
+    await expect(import("./prisma")).rejects.toThrow("Missing DATABASE_URL environment variable.");
   });
 
   it("constructs a new client via the pg adapter and caches it on globalThis outside production", async () => {
@@ -62,9 +60,7 @@ describe("prisma singleton", () => {
       connectionString: "postgres://user:pass@localhost:5432/db",
     });
     // logging defaults off -> only warn/error levels
-    expect(clientCtorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ log: ["warn", "error"] }),
-    );
+    expect(clientCtorSpy).toHaveBeenCalledWith(expect.objectContaining({ log: ["warn", "error"] }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((globalThis as any).prisma).toBe(mod.prisma);
   });

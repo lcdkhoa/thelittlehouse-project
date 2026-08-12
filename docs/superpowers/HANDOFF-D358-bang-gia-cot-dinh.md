@@ -23,12 +23,12 @@
 
 ## 1. Bối cảnh — đọc trước khi gõ dòng nào
 
-| #   | File                                                                        | Đọc phần nào                                                                     |
-| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | `AGENTS.md` (gốc repo)                                                      | **Toàn bộ.** Đây là luật, không phải gợi ý.                                       |
-| 2   | `docs/superpowers/specs/2026-08-09-landing-header-pricing-theme-design.md`   | **§5 (Phần C)** = phạm vi pha này. **§10** = kỷ luật QA. **§12** = rủi ro còn mở. |
-| 3   | `docs/superpowers/specs/2026-08-09-landing-header-pricing-theme-mockup.html` | Nguồn sự thật về **HÌNH**. Nhấp đúp là mở. Owner ra lệnh **bám sát mockup**.      |
-| 4   | `docs/changelogs.html`                                                      | **CHỈ** `grep` `D-354`, `D-355`, `D-356`, `D-357`. **ĐỪNG đọc cả file** (~100k token). |
+| #   | File                                                                         | Đọc phần nào                                                                           |
+| --- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1   | `AGENTS.md` (gốc repo)                                                       | **Toàn bộ.** Đây là luật, không phải gợi ý.                                            |
+| 2   | `docs/superpowers/specs/2026-08-09-landing-header-pricing-theme-design.md`   | **§5 (Phần C)** = phạm vi pha này. **§10** = kỷ luật QA. **§12** = rủi ro còn mở.      |
+| 3   | `docs/superpowers/specs/2026-08-09-landing-header-pricing-theme-mockup.html` | Nguồn sự thật về **HÌNH**. Nhấp đúp là mở. Owner ra lệnh **bám sát mockup**.           |
+| 4   | `docs/changelogs.html`                                                       | **CHỈ** `grep` `D-354`, `D-355`, `D-356`, `D-357`. **ĐỪNG đọc cả file** (~100k token). |
 
 **Trạng thái epic D-354 (6 pha):** pha 1 (Header, D-355) **đã merge và đã lên production**. Pha 3
 (tách gate theme + 3 skin, D-356 + nghiệm thu D-357) **xong, đang ở nhánh `feat/theme-gate-split`,
@@ -86,7 +86,7 @@ Sửa **tại chỗ** trong `src/app/pricing/PricingTable.tsx` — **không dự
 - **Đổi giá, đụng `Plan.price`, bật giá QUÝ/NĂM.** Xem §4 bẫy 3 — chuyện này **đã xong sẵn**, đừng
   đụng vào.
 - Hoa văn nền (pha 4) · Landing (pha 5) · icon theo môn (pha 6) · theme skin (pha 3, nhánh khác).
-- **Đừng đụng `src/lib/entitlements.ts`** hay registry cờ. Bảng giá chỉ *đọc*.
+- **Đừng đụng `src/lib/entitlements.ts`** hay registry cờ. Bảng giá chỉ _đọc_.
 
 ---
 
@@ -94,18 +94,18 @@ Sửa **tại chỗ** trong `src/app/pricing/PricingTable.tsx` — **không dự
 
 > Số dòng đúng tại thời điểm giao. **Vẫn phải `grep` xác nhận trước khi sửa.**
 
-| File                                | Sự thật đã kiểm                                                                                        |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `src/app/pricing/PricingTable.tsx`  | 534 dòng, client component, **là nơi duy nhất phải sửa**                                                |
-| `PricingTable.tsx:405`              | `<Table sx={{ borderCollapse: "separate", borderSpacing: 0 }}>` — **điều kiện tiên quyết của spec §5.2 ĐÃ CÓ SẴN**, đừng "sửa" lại |
-| `PricingTable.tsx:401`              | `Paper` bọc ngoài có `overflowX: "auto"` — xem **bẫy 1**, đây là chỗ dễ vỡ nhất của pha này            |
-| `PricingTable.tsx:404`              | `<Box sx={{ minWidth: 640 }}>` — cơ chế cuộn ngang hiện tại                                            |
-| `PricingTable.tsx:451`              | `features.map(...)` — vòng lặp bạn sẽ lọc                                                              |
-| `PricingTable.tsx:49`               | `category: string \| null` — khai báo nhưng **chưa render** (xem §2.1)                                  |
-| `PricingTable.tsx:77-145`           | `ToggleButtonGroup` chọn kỳ hạn — **đã có sẵn và đã tự ẩn đúng**, xem bẫy 3                            |
-| `src/app/pricing/page.tsx:43`       | `if (!(await getRequestBrand()).flags.billing) redirect("/courses")` — brand tắt billing không vào được |
-| `src/app/pricing/page.tsx:57`       | `prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } })` — nguồn hàng tính năng |
-| `src/app/pricing/PricingTable.test.tsx` | 323 dòng, đã có sẵn — **mở rộng, đừng viết file test thứ hai**                                      |
+| File                                    | Sự thật đã kiểm                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/pricing/PricingTable.tsx`      | 534 dòng, client component, **là nơi duy nhất phải sửa**                                                                           |
+| `PricingTable.tsx:405`                  | `<Table sx={{ borderCollapse: "separate", borderSpacing: 0 }}>` — **điều kiện tiên quyết của spec §5.2 ĐÃ CÓ SẴN**, đừng "sửa" lại |
+| `PricingTable.tsx:401`                  | `Paper` bọc ngoài có `overflowX: "auto"` — xem **bẫy 1**, đây là chỗ dễ vỡ nhất của pha này                                        |
+| `PricingTable.tsx:404`                  | `<Box sx={{ minWidth: 640 }}>` — cơ chế cuộn ngang hiện tại                                                                        |
+| `PricingTable.tsx:451`                  | `features.map(...)` — vòng lặp bạn sẽ lọc                                                                                          |
+| `PricingTable.tsx:49`                   | `category: string \| null` — khai báo nhưng **chưa render** (xem §2.1)                                                             |
+| `PricingTable.tsx:77-145`               | `ToggleButtonGroup` chọn kỳ hạn — **đã có sẵn và đã tự ẩn đúng**, xem bẫy 3                                                        |
+| `src/app/pricing/page.tsx:43`           | `if (!(await getRequestBrand()).flags.billing) redirect("/courses")` — brand tắt billing không vào được                            |
+| `src/app/pricing/page.tsx:57`           | `prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } })` — nguồn hàng tính năng                          |
+| `src/app/pricing/PricingTable.test.tsx` | 323 dòng, đã có sẵn — **mở rộng, đừng viết file test thứ hai**                                                                     |
 
 ### Ba cái bẫy — đừng phát hiện lại
 

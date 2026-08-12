@@ -54,7 +54,10 @@ describe("IntegrityDetailDialog", () => {
 
   it("renders nothing when the cell has no integrity report", () => {
     const { container } = renderT(
-      <IntegrityDetailDialog {...baseProps} cell={{ questionTimes: {} } as unknown as GradebookCell} />,
+      <IntegrityDetailDialog
+        {...baseProps}
+        cell={{ questionTimes: {} } as unknown as GradebookCell}
+      />,
     );
     expect(container).toBeEmptyDOMElement();
   });

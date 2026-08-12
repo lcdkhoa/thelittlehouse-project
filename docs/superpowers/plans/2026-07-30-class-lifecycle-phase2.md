@@ -89,13 +89,13 @@ npx vitest run src/app/teach/components/TeachNav.test.tsx src/components/Pricing
 
 **ĐÃ ĐO (2026-07-30 @ `906684d`) — mốc thật là 4 đỏ / 3 file, KHÔNG phải 7/4 như dự kiến:**
 
-| File                       | Dự kiến | Đo được                            |
-| -------------------------- | ------- | ---------------------------------- |
-| `TeachNav`                 | 1       | **1** (`:24`)                      |
-| `course-backup-export`     | 1       | **1** (`:82`)                      |
-| `entitlements`             | 2       | **2** (`:189`, `:264` — drift 4k)  |
-| `PricingTable`             | 3       | **0 — đã XANH**                    |
-| **Tổng**                   | 7       | **4 đỏ / 27 xanh / 31 test**       |
+| File                   | Dự kiến | Đo được                           |
+| ---------------------- | ------- | --------------------------------- |
+| `TeachNav`             | 1       | **1** (`:24`)                     |
+| `course-backup-export` | 1       | **1** (`:82`)                     |
+| `entitlements`         | 2       | **2** (`:189`, `:264` — drift 4k) |
+| `PricingTable`         | 3       | **0 — đã XANH**                   |
+| **Tổng**               | 7       | **4 đỏ / 27 xanh / 31 test**      |
 
 Số đỏ **giảm** nên an toàn đi tiếp: mốc này tồn tại để bắt đỏ **mới**, và cả 4 đỏ còn lại đều nằm trong tập đã biết với đúng nguyên nhân đã ghi. `PricingTable` được sửa ở đâu đó mà MEMORY.md chưa cập nhật (đã sửa lại memory). Nếu về sau đo ra **nhiều hơn 4** ⇒ dừng, báo owner.
 

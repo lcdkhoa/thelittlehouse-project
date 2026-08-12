@@ -59,10 +59,7 @@ describe("POST /api/courses/[id]/transfer/preview", () => {
       effects: ["MEDIA_MOVED"],
     });
 
-    const res = await POST(
-      makeReq({ email: "t2@x.com", keepAsCoTeacher: true }),
-      params,
-    );
+    const res = await POST(makeReq({ email: "t2@x.com", keepAsCoTeacher: true }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -72,17 +69,11 @@ describe("POST /api/courses/[id]/transfer/preview", () => {
       warnings: [{ code: "IMAGES_STAY_WITH_OLD_OWNER" }],
       effects: ["MEDIA_MOVED"],
     });
-    expect(mockedRequirePermission).toHaveBeenCalledWith(
-      expect.anything(),
-      "update",
-      "course",
-      { courseId: "c1", requireOwner: true },
-    );
-    expect(mockedEvaluate).toHaveBeenCalledWith(
-      "c1",
-      expect.objectContaining({ id: "t2" }),
-      true,
-    );
+    expect(mockedRequirePermission).toHaveBeenCalledWith(expect.anything(), "update", "course", {
+      courseId: "c1",
+      requireOwner: true,
+    });
+    expect(mockedEvaluate).toHaveBeenCalledWith("c1", expect.objectContaining({ id: "t2" }), true);
   });
 
   it("defaults keepAsCoTeacher to true when omitted", async () => {

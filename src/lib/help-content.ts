@@ -43,10 +43,7 @@ export const STUDENT_HELP_GROUP_ORDER = [
   "studentCertificatesProfile",
 ] as const;
 
-export const HELP_GROUP_ORDER = [
-  ...TEACHER_HELP_GROUP_ORDER,
-  ...STUDENT_HELP_GROUP_ORDER,
-] as const;
+export const HELP_GROUP_ORDER = [...TEACHER_HELP_GROUP_ORDER, ...STUDENT_HELP_GROUP_ORDER] as const;
 
 const HELP_CONTENT_DIR = path.join(process.cwd(), "src/app/help/content");
 
@@ -149,26 +146,16 @@ function parseHelpFile(filePath: string, slug: string): HelpGroupContent {
   return { slug, title, description, status, content: body };
 }
 
-export function getAllGroups(
-  roleOrDir?: HelpTargetRole | string,
-  dir?: string,
-): HelpGroupMeta[] {
+export function getAllGroups(roleOrDir?: HelpTargetRole | string, dir?: string): HelpGroupMeta[] {
   const role: HelpTargetRole = isRole(roleOrDir) ? roleOrDir : "teacher";
   const contentDir =
     typeof roleOrDir === "string" && !isRole(roleOrDir) ? roleOrDir : (dir ?? HELP_CONTENT_DIR);
 
   if (contentDir !== HELP_CONTENT_DIR && fs.existsSync(contentDir)) {
-    const files = fs
-      .readdirSync(contentDir)
-      .filter((file) => file.endsWith(".html"));
+    const files = fs.readdirSync(contentDir).filter((file) => file.endsWith(".html"));
     if (files.length > 0) {
       return files
-        .map((file) =>
-          parseHelpFile(
-            path.join(contentDir, file),
-            file.replace(/\.html$/, ""),
-          ),
-        )
+        .map((file) => parseHelpFile(path.join(contentDir, file), file.replace(/\.html$/, "")))
         .sort((a, b) => orderIndex(a.slug, role) - orderIndex(b.slug, role))
         .map(({ content: _content, ...meta }) => meta);
     }
@@ -268,10 +255,7 @@ export function extractSections(content: string): { en: HelpNavSection[]; vi: He
 }
 
 /** The rail's data: categories → groups → the group's own H2 sections. */
-export function getHelpNav(
-  roleOrDir?: HelpTargetRole | string,
-  dir?: string,
-): HelpNavCategory[] {
+export function getHelpNav(roleOrDir?: HelpTargetRole | string, dir?: string): HelpNavCategory[] {
   const role: HelpTargetRole = isRole(roleOrDir) ? roleOrDir : "teacher";
   const contentDir =
     typeof roleOrDir === "string" && !isRole(roleOrDir) ? roleOrDir : (dir ?? HELP_CONTENT_DIR);
@@ -281,9 +265,7 @@ export function getHelpNav(
   const categories = role === "student" ? STUDENT_HELP_NAV_CATEGORIES : TEACHER_HELP_NAV_CATEGORIES;
 
   if (contentDir !== HELP_CONTENT_DIR && fs.existsSync(contentDir)) {
-    const files = fs
-      .readdirSync(contentDir)
-      .filter((file) => file.endsWith(".html"));
+    const files = fs.readdirSync(contentDir).filter((file) => file.endsWith(".html"));
     for (const file of files) {
       const slug = file.replace(/\.html$/, "");
       const group = getGroupBySlug(slug, role, contentDir);

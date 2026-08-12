@@ -18,12 +18,12 @@
 
 ## Components
 
-| Piece | Role |
-| --- | --- |
-| `questionTypeGroups.ts` | Keep — taxonomy + `groupsForTypes` |
-| `QuestionTypeDialog.tsx` | New — create/change dialog |
-| `QuestionTypePicker.tsx` | **Delete** — replaced by dialog |
-| `QuizEditor.tsx` | Empty state, dialog wiring, header change-type button |
+| Piece                    | Role                                                  |
+| ------------------------ | ----------------------------------------------------- |
+| `questionTypeGroups.ts`  | Keep — taxonomy + `groupsForTypes`                    |
+| `QuestionTypeDialog.tsx` | New — create/change dialog                            |
+| `QuestionTypePicker.tsx` | **Delete** — replaced by dialog                       |
+| `QuizEditor.tsx`         | Empty state, dialog wiring, header change-type button |
 
 ## Type-change patch (unchanged semantics)
 

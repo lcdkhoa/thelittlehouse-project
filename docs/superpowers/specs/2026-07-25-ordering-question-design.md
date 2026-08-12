@@ -22,17 +22,17 @@ This ships as a **new** `QuestionType` value, `ORDERING`.
 The owner first tried the two zero-code workarounds. Both failed for reasons that are
 structural, not user error:
 
-| Workaround | Why it fails | Evidence |
-| --- | --- | --- |
-| `CLASSIFICATION` with categories named "1".."5" | The card textarea splits on **every** `,` and `;`, protecting only `$…$` math runs. A sentence containing a comma becomes two cards. No escape hatch exists. | `QuizEditor.tsx:2024` → `splitOutsideMath`; `math-answer.ts:91` `if (!inMath && (ch === "," \|\| ch === ";"))`. The placeholder confirms the field was designed for short answers: *"…ngăn cách bằng dấu , hoặc ; (VD: 150, 152; 155)"* |
-| `MATCHING` with `matchStyle: "dropdown"`, left = "1".."5" | Both columns are mandatory, so the teacher fills a meaningless left cell for every row; and the dropdown lets the same sentence be picked for two slots. | `validation.ts:362-363` `left`/`right` both `.trim().min(1)`; `MatchingField.tsx:325-327` comment: *"duplicates are legal here"* |
+| Workaround                                                | Why it fails                                                                                                                                                 | Evidence                                                                                                                                                                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLASSIFICATION` with categories named "1".."5"           | The card textarea splits on **every** `,` and `;`, protecting only `$…$` math runs. A sentence containing a comma becomes two cards. No escape hatch exists. | `QuizEditor.tsx:2024` → `splitOutsideMath`; `math-answer.ts:91` `if (!inMath && (ch === "," \|\| ch === ";"))`. The placeholder confirms the field was designed for short answers: _"…ngăn cách bằng dấu , hoặc ; (VD: 150, 152; 155)"_ |
+| `MATCHING` with `matchStyle: "dropdown"`, left = "1".."5" | Both columns are mandatory, so the teacher fills a meaningless left cell for every row; and the dropdown lets the same sentence be picked for two slots.     | `validation.ts:362-363` `left`/`right` both `.trim().min(1)`; `MatchingField.tsx:325-327` comment: _"duplicates are legal here"_                                                                                                        |
 
 Bolting an `orderMode` flag onto `CLASSIFICATION` was rejected on evidence:
 `classificationDataSchema` (`validation.ts:426-460`) requires `categories.min(2)` with
 non-empty labels and validates every `card.categoryId` against that list. An ordering
 question would have to persist N dummy categories with fake labels purely to satisfy a
 schema built for a different feature. The ordering payload is strictly simpler — the
-array order *is* the answer key.
+array order _is_ the answer key.
 
 ### 2.1 The correct base is MATCHING's wire, not CLASSIFICATION's
 
@@ -91,8 +91,8 @@ requires all answer comparison to route through that module:
 
 ```ts
 export function gradeOrdering(
-  items: string[],          // correct order
-  given: string[],          // slot i → placed text
+  items: string[], // correct order
+  given: string[], // slot i → placed text
   partialCredit: boolean | undefined,
   points: number,
 ): { correct: boolean; earned: number; correctCount: number };
@@ -136,8 +136,8 @@ either one is a bug:
 
 1. **Server (`stripOrdering`) — answer-key protection.** Without it the correct order
    ships inside `data.ordering.items` and is readable in DevTools. This is the same
-   principle as the transcript note at `QuizQuestionItem.tsx:106-112`: *"a
-   hidden-but-shipped transcript would be readable in DevTools"* — there is no such thing
+   principle as the transcript note at `QuizQuestionItem.tsx:106-112`: _"a
+   hidden-but-shipped transcript would be readable in DevTools"_ — there is no such thing
    as a client-side gate on an answer key.
 2. **Client (`OrderingField`, once on mount) — the teacher-preview path.** Owner preview
    feeds the renderer the **raw authoring payload**, never a stripped one: the quiz GET
@@ -199,7 +199,7 @@ have nothing in common).
   tray is itself a drop/tap target that **un-places** a sentence, so a learner can always
   undo — the `onDrop(null)` / `onZoneClick(null)` pair at
   `ClassificationField.tsx:286-288`. Without it a placed sentence would be stuck.
-- **Locked once graded:** all interaction stops when the question is disabled *or* a
+- **Locked once graded:** all interaction stops when the question is disabled _or_ a
   result has arrived, matching `interactive = !disabled && !graded`
   (`ClassificationField.tsx:72-73`).
 - **After grading:** each filled slot self-marks correct/wrong, and every slot the
@@ -218,7 +218,7 @@ there is no desync path.
 - `QResult` in `QuizQuestionItem.tsx:116-140`
 - `LeafResult` (GROUP children) in `group-question.ts`
 
-Serving the key only *after* grading is the same channel `correctPairs`/
+Serving the key only _after_ grading is the same channel `correctPairs`/
 `correctClassification` already use, so the "answer hidden until submit" property is
 inherited, not re-invented.
 
@@ -266,7 +266,7 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
 - `src/app/api/lessons/[id]/quiz/route.ts:228` — `ORDERING` → `stripOrdering`.
 - `src/app/api/lessons/[id]/quiz/start/route.ts:217` — same.
 - `route.ts:300` — gate: `if (questionsUseOrdering(data.questions)) await
-  requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION)`.
+requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION)`.
 
 **GROUP support** (`src/lib/group-question.ts`)
 
@@ -282,7 +282,7 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
 - `QuizQuestionItem.tsx:322` — the GROUP-child arm of the same check.
 - `QuizQuestionItem.tsx:557` — render `<OrderingField>`. **Extend this dispatch only**;
   a second renderer is the bug D-183/D-187 fixed.
-- `GroupField.tsx:193` — render the child through the *same* `OrderingField`.
+- `GroupField.tsx:193` — render the child through the _same_ `OrderingField`.
 - `VideoLessonPlayer.tsx:155` `RICH_TYPES` — add `"ORDERING"` so the checkpoint dialog
   opens at `maxWidth="md"` (`:1206`). A two-column drag surface in a `"sm"` dialog would
   be unusable.
@@ -302,7 +302,7 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
 - `:988` — render `OrderingFields`.
 - `:2471` `GROUP_CHILD_TYPES.map` — inherited automatically once the constant grows.
 - **`:2864` `isDirty` — add `if (q1.type === "ORDERING" && JSON.stringify(q1.ordering)
-  !== JSON.stringify(q2.ordering)) return true;`** next to the CLASSIFICATION line at
+!== JSON.stringify(q2.ordering)) return true;`** next to the CLASSIFICATION line at
   `:2942-2947`. Omitting this leaves Save permanently greyed out and the change silently
   unsaveable — the exact D-253 bug, and the whole-object `JSON.stringify` form avoids
   repeating it per-field. `setInitialData` (`:3479`) spreads `...q`, so the snapshot side
@@ -326,14 +326,14 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
   - `courses.quiz.ordering*` — `tapHint`, `slotEmpty`, `slotEmptyTap`, `trayLabel`,
     `trayEmpty`
   - **Reword the existing `features.names.interactive_classification`**
-    (`vi.ts:2464`, `en.ts:2471`) to cover both types — e.g. vi *"Câu hỏi kéo-thả (phân
-    loại & sắp xếp thứ tự)"*. i18n only; the DB `Feature.name` column is unused by the UI.
+    (`vi.ts:2464`, `en.ts:2471`) to cover both types — e.g. vi _"Câu hỏi kéo-thả (phân
+    loại & sắp xếp thứ tự)"_. i18n only; the DB `Feature.name` column is unused by the UI.
 - `src/app/help/content/quiz.mdx` — document the new type.
 
 **Verified to need NO change** (checked, so nobody has to re-derive it)
 
 - `src/app/api/lessons/[id]/quiz/check/route.ts` — the in-video required-checkpoint
-  grader calls the same `gradeQuestion` (`:44-50`) and special-cases only *choice* types
+  grader calls the same `gradeQuestion` (`:44-50`) and special-cases only _choice_ types
   with zero options (`:37-40`). `ORDERING` is not in `CHOICE_TYPES`, so it flows through
   once the `quiz-grade.ts` dispatch grows.
 - **Course backup / restore** — `course-backup-schema.ts:52` validates the type with
@@ -390,12 +390,12 @@ regardless of the owner's tier, matching the `interactive_classification` commen
 
 ## 9. Modules and boundaries
 
-| Unit | Responsibility | Depends on |
-| --- | --- | --- |
-| `ordering-question.ts` | payload types, strip-for-serving, duplicate detection, line split | `math-answer.ts` (`answerMatches`) |
-| `gradeOrdering` in `quiz-grade-core.ts` | slot-by-slot correctness + partial credit | `answerMatches` |
-| `OrderingField.tsx` | the whole learner interaction; derives all state from `value` | `MathText`, i18n `t` |
-| `OrderingFields` in `QuizEditor.tsx` | one textarea → `items[]`, inline validation | `ordering-question.ts`, `MathPreview` |
+| Unit                                    | Responsibility                                                    | Depends on                            |
+| --------------------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| `ordering-question.ts`                  | payload types, strip-for-serving, duplicate detection, line split | `math-answer.ts` (`answerMatches`)    |
+| `gradeOrdering` in `quiz-grade-core.ts` | slot-by-slot correctness + partial credit                         | `answerMatches`                       |
+| `OrderingField.tsx`                     | the whole learner interaction; derives all state from `value`     | `MathText`, i18n `t`                  |
+| `OrderingFields` in `QuizEditor.tsx`    | one textarea → `items[]`, inline validation                       | `ordering-question.ts`, `MathPreview` |
 
 Each is independently testable: the two libs are pure, and both components take plain
 props with no data fetching.

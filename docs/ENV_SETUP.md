@@ -320,10 +320,12 @@ CLOUDINARY_API_SECRET=your_api_secret
 Vì file `.env.local` nằm trong `.gitignore` (không tự sync qua Git để bảo mật), khi dự án có thêm hoặc cập nhật biến môi trường trên Server Oracle, thực hiện theo quy trình sau:
 
 ### 1. Khai báo ở mã nguồn (Máy Dev Local)
+
 1. **Cập nhật `.env.sample`**: Khai báo tên key mới kèm chú thích / giá trị mẫu. Commit `.env.sample` lên Git.
 2. **Cập nhật `.env.local` ở máy dev**: Thêm giá trị thực tế bên máy dev local.
 
 ### 2. Nạp biến mới lên Server Oracle
+
 1. **SSH vào Server**:
    ```bash
    cd /home/ubuntu/littlehouse
@@ -331,6 +333,7 @@ Vì file `.env.local` nằm trong `.gitignore` (không tự sync qua Git để b
    ```
 2. **Thêm/chỉnh sửa biến trong `.env.local`**.
    > ⚠️ **Lưu ý quan trọng về định dạng `.env`**:
+   >
    > - Chuỗi secret (như `BETTER_AUTH_SECRET`) **không được chứa ký tự `#`** (kể cả trong dấu ngoặc kép `"`), vì các trình đọc `.env` sẽ hiểu `#` là bắt đầu của ghi chú (comment) và làm cắt xén/mất giá trị biến. Nên dùng chuỗi Hex/Base64 thuần túy (vd: `openssl rand -hex 32`).
 3. **Khởi chạy lại container để nạp biến mới**:
    - Nếu là biến **Server-only** (không có tiền tố `NEXT_PUBLIC_`):
@@ -343,9 +346,10 @@ Vì file `.env.local` nằm trong `.gitignore` (không tự sync qua Git để b
      ```
 
 ### 3. Kiểm tra biến môi trường đang chạy trên Server
+
 Do `docker-compose.yml` yêu cầu file `.env.deploy` chứa `TUNNEL_TOKEN`, các lệnh `docker compose` thủ công trên server luôn cần truyền cờ `--env-file .env.deploy`:
+
 ```bash
 # Kiểm tra 1 biến cụ thể trong container
 docker compose --env-file .env.deploy exec app env | grep BETTER_AUTH_SECRET
 ```
-

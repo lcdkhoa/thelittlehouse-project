@@ -10,7 +10,7 @@ cắt domain chính sang.
 
 **Architecture:** Một container Next.js (standalone output) + một container `cloudflared`, nối nhau
 qua một Docker network nội bộ. **Không publish port nào ra ngoài** — Cloudflare Tunnel mở kết nối
-*đi ra*, nên iptables giữ nguyên chỉ mở 22 và Security List không phải đụng tới. Image build **ngay
+_đi ra_, nên iptables giữ nguyên chỉ mở 22 và Security List không phải đụng tới. Image build **ngay
 trên máy Oracle** (aarch64) để tránh cross-compile/QEMU. GitHub Actions chỉ chạy kiểm thử, rồi SSH
 vào máy ra lệnh build + swap container.
 
@@ -42,7 +42,7 @@ Mọi task đều ngầm chịu các ràng buộc dưới đây.
   `npm run format` (đụng ~873 file vì CRLF).
 - **Commit** với author `lcdkhoa <lcdkhoa@hotmail.com>`, **không** thêm trailer `Co-Authored-By:`.
 - **Không cập nhật `docs/html/` + `docs/md/`** (blueprint). Theo `CLAUDE.md`, blueprint chỉ đổi khi
-  thay đổi lớn về *cấu trúc kỹ thuật của 8 chủ đề đã bao phủ* (DB, auth, RBAC, ghi danh, block editor,
+  thay đổi lớn về _cấu trúc kỹ thuật của 8 chủ đề đã bao phủ_ (DB, auth, RBAC, ghi danh, block editor,
   entitlements, thanh toán thủ công, thanh toán cổng). Đổi hosting không thuộc nhóm đó.
 - Làm toàn bộ trên branch `feat/oracle-deploy`, tách khỏi `master`.
 
@@ -54,25 +54,25 @@ Trước khi chia task, đây là toàn bộ file sẽ tạo/sửa và trách nh
 
 **Tạo mới trong repo:**
 
-| File | Trách nhiệm |
-|---|---|
-| `src/app/api/health/route.ts` | Liveness probe cho Docker healthcheck. **Không** chạm DB. |
-| `src/app/api/health/route.test.ts` | Test cho trên (bắt buộc theo `CLAUDE.md`). |
-| `Dockerfile` | Build 3 stage: deps → builder → runner (standalone). |
-| `.dockerignore` | Giữ build context nhỏ; **chặn `.env*` lọt vào image**. |
-| `docker-compose.yml` | Hai service `app` + `cloudflared` trên network nội bộ. |
-| `deploy/deploy.sh` | Script chạy **trên máy Oracle**: pull → build → swap → verify. |
-| `deploy/run-cron.sh` | Gọi một cron endpoint kèm `CRON_SECRET` — **chỉ dùng từ Task 11**. |
-| `deploy/crontab.oracle` | 4 dòng cron thay `vercel.json` — **chỉ cài ở Task 11**. |
-| `.github/workflows/ci.yml` | PR: lint + typecheck + test. |
-| `.github/workflows/deploy-oracle.yml` | Push `master`: SSH vào máy chạy `deploy/deploy.sh`. |
+| File                                  | Trách nhiệm                                                        |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| `src/app/api/health/route.ts`         | Liveness probe cho Docker healthcheck. **Không** chạm DB.          |
+| `src/app/api/health/route.test.ts`    | Test cho trên (bắt buộc theo `CLAUDE.md`).                         |
+| `Dockerfile`                          | Build 3 stage: deps → builder → runner (standalone).               |
+| `.dockerignore`                       | Giữ build context nhỏ; **chặn `.env*` lọt vào image**.             |
+| `docker-compose.yml`                  | Hai service `app` + `cloudflared` trên network nội bộ.             |
+| `deploy/deploy.sh`                    | Script chạy **trên máy Oracle**: pull → build → swap → verify.     |
+| `deploy/run-cron.sh`                  | Gọi một cron endpoint kèm `CRON_SECRET` — **chỉ dùng từ Task 11**. |
+| `deploy/crontab.oracle`               | 4 dòng cron thay `vercel.json` — **chỉ cài ở Task 11**.            |
+| `.github/workflows/ci.yml`            | PR: lint + typecheck + test.                                       |
+| `.github/workflows/deploy-oracle.yml` | Push `master`: SSH vào máy chạy `deploy/deploy.sh`.                |
 
 **Sửa file có sẵn:**
 
-| File | Sửa gì |
-|---|---|
+| File             | Sửa gì                                                            |
+| ---------------- | ----------------------------------------------------------------- |
 | `next.config.ts` | Thêm `output: "standalone"`; **bỏ** khối `env: { DATABASE_URL }`. |
-| `.gitignore` | Thêm `.env.deploy` (file compose-level chứa `TUNNEL_TOKEN`). |
+| `.gitignore`     | Thêm `.env.deploy` (file compose-level chứa `TUNNEL_TOKEN`).      |
 
 **Chỉ nằm trên máy Oracle, KHÔNG vào git:**
 
@@ -89,7 +89,7 @@ Docker cần một URL trả 200 để biết container đã sẵn sàng, và Co
 khởi động sau khi app sống. Repo hiện **không có** route nào như vậy (đã kiểm: `src/app/api/health`
 không tồn tại).
 
-Route này **cố ý không truy vấn DB**. Đây là *liveness* (tiến trình còn sống), không phải *readiness*.
+Route này **cố ý không truy vấn DB**. Đây là _liveness_ (tiến trình còn sống), không phải _readiness_.
 Nếu cho nó ping DB, một cú chớp mạng tới Supabase sẽ làm Docker giết và khởi động lại container —
 biến sự cố 2 giây thành downtime 30 giây.
 
@@ -755,12 +755,12 @@ Kỳ vọng: `/`, `/pricing`, `/login`, `/help` → 200 (đều nằm trong `PUB
 
 Việc này **owner làm tay** trên `https://staging.ngoinhanho.com.vn`. Với mỗi vai, xác nhận:
 
-| Vai | Phải thấy |
-|---|---|
-| `student` | `/courses` liệt kê khoá đã ghi danh; vào `/learn` được; thanh tiến độ đúng |
-| `teacher` (chủ khoá) | `/teach` liệt kê khoá của mình; mở được `/teach/courses/[id]` |
+| Vai                       | Phải thấy                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `student`                 | `/courses` liệt kê khoá đã ghi danh; vào `/learn` được; thanh tiến độ đúng              |
+| `teacher` (chủ khoá)      | `/teach` liệt kê khoá của mình; mở được `/teach/courses/[id]`                           |
 | **co-teacher** (ACCEPTED) | thấy khoá được mời; **ổ khoá tính theo tier của CHỦ khoá**, không phải của mình (D-219) |
-| `admin` | vào được khu admin; bỏ qua mọi cổng tier |
+| `admin`                   | vào được khu admin; bỏ qua mọi cổng tier                                                |
 
 - [ ] **Step 3: Kiểm ba thứ chắc chắn khác Vercel**
 
@@ -1232,7 +1232,7 @@ Sửa `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\me
 
 - [ ] **Step 3: Sửa `CLAUDE.md` + `AGENTS.md`**
 
-Dòng trong phần Overview hiện ghi *"Deploys to Vercel automatically when a PR is merged to `master`"*
+Dòng trong phần Overview hiện ghi _"Deploys to Vercel automatically when a PR is merged to `master`"_
 — không còn đúng. Sửa thành mô tả deploy sang Oracle.
 
 **Bắt buộc sửa CẢ HAI file** với nội dung giống hệt nhau (`CLAUDE.md` và `AGENTS.md` ở thư mục gốc);
@@ -1251,15 +1251,15 @@ git commit -m "docs: ghi D-368 chuyen hosting sang Oracle, cap nhat CLAUDE.md + 
 
 ### Dựng máy (Task 6, 2026-08-10)
 
-| Hạng mục | Kết quả |
-|---|---|
-| Image `littlehouse:local` | **525 MB** |
-| Container khoẻ sau | 4 giây · `next start` 150 ms |
-| RAM container | **417 MB** / 23.4 GB |
-| Đĩa sau khi có image | 7.8 GB / 45 GB (18%) |
-| `staging.ngoinhanho.com.vn` | `/api/health` 200 · `/pricing` 200 · `/login` 200 |
+| Hạng mục                      | Kết quả                                              |
+| ----------------------------- | ---------------------------------------------------- |
+| Image `littlehouse:local`     | **525 MB**                                           |
+| Container khoẻ sau            | 4 giây · `next start` 150 ms                         |
+| RAM container                 | **417 MB** / 23.4 GB                                 |
+| Đĩa sau khi có image          | 7.8 GB / 45 GB (18%)                                 |
+| `staging.ngoinhanho.com.vn`   | `/api/health` 200 · `/pricing` 200 · `/login` 200    |
 | Port 80/443/3000 **từ ngoài** | **đóng cả ba** (TimeoutError) — mục tiêu cốt lõi đạt |
-| TTFB từ VN | `/pricing` 476 ms · `/login` 248 ms |
+| TTFB từ VN                    | `/pricing` 476 ms · `/login` 248 ms                  |
 
 **Lỗi thật đã sửa dọc đường:** build đầu hỏng với
 `PrismaConfigEnvError: Cannot resolve environment variable: DIRECT_URL`.
@@ -1272,10 +1272,10 @@ bước `npm test`, `npm ci` sẽ hỏng y hệt) — đã đưa lên mức job.
 
 Khách ẩn danh trên staging — khớp chính xác `src/proxy.ts`:
 
-| Route | Kết quả |
-|---|---|
+| Route                                 | Kết quả                        |
+| ------------------------------------- | ------------------------------ |
 | `/` · `/pricing` · `/login` · `/help` | 200 (nằm trong `PUBLIC_PATHS`) |
-| `/courses` · `/teach` · `/account` | 307 → `/login?next=…` |
+| `/courses` · `/teach` · `/account`    | 307 → `/login?next=…`          |
 
 **Playwright `e2e/auth.spec.ts`: 2 đỏ / 1 xanh trên staging — nhưng ĐỎ Y HỆT trên Vercel
 production.** Không phải lỗi di trú. Nguyên nhân: trang login render **tiếng Việt** ("Mật khẩu",
@@ -1283,21 +1283,21 @@ production.** Không phải lỗi di trú. Nguyên nhân: trang login render **t
 `getByRole("link", {name:/sign up/i})`). Nợ có sẵn giữa e2e và app, **ngoài phạm vi plan này** —
 xem mục "cố ý không làm".
 
-| Vai | Kết quả | Ghi chú |
-|---|---|---|
-| ẩn danh | ✅ | bảng trên |
-| student | | owner kiểm tay |
-| teacher (chủ khoá) | | owner kiểm tay |
-| co-teacher (ACCEPTED) | | owner kiểm tay — **ổ khoá phải theo tier CHỦ khoá** (D-219) |
-| admin | | owner kiểm tay |
-| Google login | | cần thêm redirect URI staging vào Google Console |
-| next/image (sharp) | | owner kiểm tay |
+| Vai                   | Kết quả | Ghi chú                                                     |
+| --------------------- | ------- | ----------------------------------------------------------- |
+| ẩn danh               | ✅      | bảng trên                                                   |
+| student               |         | owner kiểm tay                                              |
+| teacher (chủ khoá)    |         | owner kiểm tay                                              |
+| co-teacher (ACCEPTED) |         | owner kiểm tay — **ổ khoá phải theo tier CHỦ khoá** (D-219) |
+| admin                 |         | owner kiểm tay                                              |
+| Google login          |         | cần thêm redirect URI staging vào Google Console            |
+| next/image (sharp)    |         | owner kiểm tay                                              |
 
 ### Chạy song song (Task 10)
 
 | Ngày | Oracle `/pricing` ttfb | Vercel `/pricing` ttfb | Restart | RAM | Đĩa | Ghi chú |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+| ---- | ---------------------- | ---------------------- | ------- | --- | --- | ------- |
+|      |                        |                        |         |     |     |         |
 
 ---
 
@@ -1313,7 +1313,7 @@ Ghi ra để phiên sau không tưởng là bỏ sót:
   xin lại được. Chưa kiểm chứng bằng số đo, nhưng rủi ro đủ lớn để không thử.
 - **k8s / k3s, API gateway, dashboard quản lý tự viết.** Đã phân tích và loại: repo tham chiếu của
   owner (`360f-portcontrol-backend`) chạy `replicas: 1`, cpu limit `0.3` — k8s ở đó giải bài toán
-  *nhiều service × nhiều team × 3 môi trường*, không phải HA cho một service. littlehouse có một
+  _nhiều service × nhiều team × 3 môi trường_, không phải HA cho một service. littlehouse có một
   service, một môi trường, một người.
 - **Sửa geo logging.** `src/proxy.ts` đọc `x-vercel-ip-*`; trên Oracle sẽ rỗng. Chấp nhận suy giảm.
 - **Sửa 3 route upload đang đụng trần 4.5 MB của Vercel.** Trần đó biến mất khi rời Vercel, nhưng

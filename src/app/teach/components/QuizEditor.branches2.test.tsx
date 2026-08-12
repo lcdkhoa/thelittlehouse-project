@@ -5,11 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
-import {
-  attachVideoLink,
-  ensureStarterQuestion,
-  switchType,
-} from "./quizEditorTestUtils";
+import { attachVideoLink, ensureStarterQuestion, switchType } from "./quizEditorTestUtils";
 
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
@@ -53,7 +49,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
     locale: "en",
   });
 }
-
 
 beforeEach(() => {
   openUpgradeMock.mockClear();

@@ -117,7 +117,9 @@ describe("FillBlankPrompt — inline blanks in place of `<n>` markers", () => {
 
   it("renders a MathLive input for a math-flagged blank (mathBlanks)", async () => {
     renderWithProviders(
-      <FillBlankPrompt {...promptProps({ prompt: "Fill <1>", values: [""], mathBlanks: [true] })} />,
+      <FillBlankPrompt
+        {...promptProps({ prompt: "Fill <1>", values: [""], mathBlanks: [true] })}
+      />,
     );
     // Math blank → MathAnswerField mounts a mathfield rather than a plain <input>.
     expect(await screen.findByTestId("mathfield")).toBeInTheDocument();

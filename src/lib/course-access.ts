@@ -244,8 +244,7 @@ export async function getCourseViewAccess(
   const isOwnerOrAdmin =
     !!viewer &&
     (viewer.role === "admin" ||
-      (viewer.role === "teacher" &&
-        (viewer.id === course.ownerId || course.teachers.length > 0)));
+      (viewer.role === "teacher" && (viewer.id === course.ownerId || course.teachers.length > 0)));
   const rel = {
     invited: course.invites.length > 0,
     enrolled: course.enrollments.length > 0,

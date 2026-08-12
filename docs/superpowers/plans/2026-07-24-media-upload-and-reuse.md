@@ -23,11 +23,13 @@
 ## File Structure
 
 **New files**
+
 - `src/components/Media/upload-helpers.ts` — pure client upload primitives (image/audio/video), incl. the TUS + encode-poll video flow moved out of `MediaSourceDialog`. One responsibility: "given a File, upload it through the right route and return the registered asset".
 - `src/components/Media/MediaLibraryPicker.tsx` — kind-parameterised reuse grid/list (generalises `VideoLibraryPicker`).
 - `src/components/Media/MediaUploadDialog.tsx` — the `/teach/multimedia` Single/Bulk upload dialog with the pre-upload size check.
 
 **Modified files**
+
 - `src/app/api/media/video/create/route.ts` — allow non-admin uploads with no `courseId` (cap/quota on the actor tier).
 - `src/components/Media/MediaSourceDialog.tsx` — consume `upload-helpers`; add a Library tab for **audio** (video already has one) via `MediaLibraryPicker`.
 - `src/components/Media/ImagePickerDialog.tsx` — add a third "From library" tab (`MediaLibraryPicker` kind=IMAGE).
@@ -38,6 +40,7 @@
 - `docs/changelogs.html` — Decision Log entry at the end.
 
 **Deleted files**
+
 - `src/components/Media/VideoLibraryPicker.tsx` + `src/components/Media/VideoLibraryPicker.test.tsx` — superseded by `MediaLibraryPicker` (Task 3). Deleting a component's own test is allowed here (it's not lowering coverage of retained code).
 
 ---
@@ -47,9 +50,11 @@
 **Why:** `/teach/multimedia` uploads are not course-scoped. `POST /api/media/video/create` currently rejects a non-admin with no `courseId` (`return jsonError(400, "Missing courseId")`), so a teacher could never upload a video from the library page. Mirror the actor-tier branch that `audio-upload-url` already has.
 
 **Files:**
+
 - Modify: `src/app/api/media/video/create/route.ts:36-51`
 
 **Interfaces:**
+
 - Produces: unchanged response shape `{ videoId, libraryId, signature, expiration, hlsUrl, assetId }`. New accepted input: `courseId` omitted/null for a non-admin teacher.
 
 - [ ] **Step 1: Replace the tier-resolution block** so a missing `courseId` falls back to the actor's tier instead of 400.
@@ -57,30 +62,30 @@
 Replace lines 36–51 (`if (user.role === "admin") { … } else { if (!courseId) return jsonError(400 …) … }`) with:
 
 ```ts
-    let capMb: number;
-    let allow4k: boolean;
-    let ownerTier: string | null = null;
-    if (user.role === "admin") {
-      capMb = Number.MAX_SAFE_INTEGER;
-      allow4k = true;
-    } else if (courseId) {
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-        select: { owner: { select: { tier: true, tierExpiresAt: true } } },
-      });
-      if (!course) return jsonError(404, "Course not found");
-      // Effective tier: a paid tier that has expired (before the daily cron
-      // flips the column) reads as free, so it can't grant a larger cap / 4k.
-      ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
-      capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
-      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
-    } else {
-      // Library-page upload (no course): resolve on the actor's own tier, exactly
-      // as audio-upload-url does for a question-bank upload.
-      ownerTier = user.tier;
-      capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
-      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
-    }
+let capMb: number;
+let allow4k: boolean;
+let ownerTier: string | null = null;
+if (user.role === "admin") {
+  capMb = Number.MAX_SAFE_INTEGER;
+  allow4k = true;
+} else if (courseId) {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { owner: { select: { tier: true, tierExpiresAt: true } } },
+  });
+  if (!course) return jsonError(404, "Course not found");
+  // Effective tier: a paid tier that has expired (before the daily cron
+  // flips the column) reads as free, so it can't grant a larger cap / 4k.
+  ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+  capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
+  allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
+} else {
+  // Library-page upload (no course): resolve on the actor's own tier, exactly
+  // as audio-upload-url does for a question-bank upload.
+  ownerTier = user.tier;
+  capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
+  allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
+}
 ```
 
 Everything below (the `capMb <= 0` guard, size/resolution checks, `resolveOwnerId`, `assertStorageWithin`, `createBunnyVideo`, `createMediaAsset`) is unchanged — `resolveOwnerId(user, null)` already resolves to the actor.
@@ -106,10 +111,12 @@ git commit -m "feat(media): allow video upload with no courseId (actor-tier cap)
 **Why (DRY):** the video TUS-upload + encode-poll flow and the audio presign+PUT flow live only inside `MediaSourceDialog`. Task 7's upload dialog needs the same logic; duplicating the TUS/poll code invites drift. Extract once, consume in both.
 
 **Files:**
+
 - Create: `src/components/Media/upload-helpers.ts`
 - Modify: `src/components/Media/MediaSourceDialog.tsx` (remove the inlined `pollUntilEncoded`/`uploadVideo`/`uploadAudio`, call the helpers)
 
 **Interfaces:**
+
 - Produces (consumed by MediaSourceDialog + Task 7):
 
 ```ts
@@ -194,7 +201,10 @@ export async function uploadImageFile(file: File): Promise<UploadedAsset> {
   return { url: json.data.url, bunnyVideoId: null, durationSec: null, assetId: null };
 }
 
-export async function uploadAudioFile(file: File, courseId?: string | null): Promise<UploadedAsset> {
+export async function uploadAudioFile(
+  file: File,
+  courseId?: string | null,
+): Promise<UploadedAsset> {
   const res = await fetch("/api/media/audio-upload-url", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -213,7 +223,12 @@ export async function uploadAudioFile(file: File, courseId?: string | null): Pro
     body: file,
   });
   if (!put.ok) throw new Error("Upload failed");
-  return { url: json.data.publicUrl, bunnyVideoId: null, durationSec: null, assetId: json.data.assetId };
+  return {
+    url: json.data.publicUrl,
+    bunnyVideoId: null,
+    durationSec: null,
+    assetId: json.data.assetId,
+  };
 }
 
 export async function uploadVideoFile(
@@ -231,7 +246,12 @@ export async function uploadVideoFile(
   const res = await fetch("/api/media/video/create", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: file.name, size: file.size, sourceHeight, courseId: courseId ?? null }),
+    body: JSON.stringify({
+      title: file.name,
+      size: file.size,
+      sourceHeight,
+      courseId: courseId ?? null,
+    }),
   });
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
@@ -266,36 +286,36 @@ import { AUDIO_ACCEPT, VIDEO_ACCEPT, uploadAudioFile, uploadVideoFile } from "./
 ```
 
 ```ts
-  const uploadVideo = async (file: File) => {
-    setError(null);
-    setProgress(0);
-    try {
-      const result = await uploadVideoFile(file, {
-        courseId,
-        onProgress: setProgress,
-        onPhase: setPhase,
-        t,
-      });
-      onSelect(result);
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
-      setPhase("idle");
-    }
-  };
+const uploadVideo = async (file: File) => {
+  setError(null);
+  setProgress(0);
+  try {
+    const result = await uploadVideoFile(file, {
+      courseId,
+      onProgress: setProgress,
+      onPhase: setPhase,
+      t,
+    });
+    onSelect(result);
+    onClose();
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
+    setPhase("idle");
+  }
+};
 
-  const uploadAudio = async (file: File) => {
-    setError(null);
-    setPhase("uploading");
-    try {
-      const result = await uploadAudioFile(file, courseId);
-      onSelect({ url: result.url, bunnyVideoId: null, assetId: result.assetId });
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
-      setPhase("idle");
-    }
-  };
+const uploadAudio = async (file: File) => {
+  setError(null);
+  setPhase("uploading");
+  try {
+    const result = await uploadAudioFile(file, courseId);
+    onSelect({ url: result.url, bunnyVideoId: null, assetId: result.assetId });
+    onClose();
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
+    setPhase("idle");
+  }
+};
 ```
 
 Note `MediaSourceResult` already matches `UploadedAsset`'s fields (`url`/`bunnyVideoId`/`durationSec`/`assetId`), so `onSelect(result)` type-checks for video.
@@ -323,12 +343,14 @@ git commit -m "refactor(media): extract shared upload helpers; MediaSourceDialog
 **Why:** the reuse grid is video-only. Make it work for AUDIO and IMAGE so every dialog can offer a "From library" tab.
 
 **Files:**
+
 - Create: `src/components/Media/MediaLibraryPicker.tsx`
 - Modify: `src/components/Media/MediaSourceDialog.tsx` (use it for the video tab **and** add an audio Library tab)
 - Modify: `src/i18n/messages/en.ts`, `src/i18n/messages/vi.ts`
 - Delete: `src/components/Media/VideoLibraryPicker.tsx`, `src/components/Media/VideoLibraryPicker.test.tsx`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -443,7 +465,12 @@ export default function MediaLibraryPicker({
   }, [rows, q]);
 
   const pick = (r: AssetRow) =>
-    onPick({ url: r.url as string, bunnyVideoId: r.bunnyVideoId, durationSec: r.durationSec, name: r.name });
+    onPick({
+      url: r.url as string,
+      bunnyVideoId: r.bunnyVideoId,
+      durationSec: r.durationSec,
+      name: r.name,
+    });
 
   if (error) return <ModernAlert severity="error">{t("editor.media.libraryError")}</ModernAlert>;
   if (rows === null)
@@ -570,15 +597,17 @@ export default function MediaLibraryPicker({
 Replace the video-only library panel (lines 328–339) with a kind-aware one:
 
 ```tsx
-        {tab === "library" ? (
-          <MediaLibraryPicker
-            kind={isVideo ? "VIDEO" : "AUDIO"}
-            onPick={(a) => {
-              onSelect({ url: a.url, bunnyVideoId: a.bunnyVideoId, durationSec: a.durationSec });
-              onClose();
-            }}
-          />
-        ) : null}
+{
+  tab === "library" ? (
+    <MediaLibraryPicker
+      kind={isVideo ? "VIDEO" : "AUDIO"}
+      onPick={(a) => {
+        onSelect({ url: a.url, bunnyVideoId: a.bunnyVideoId, durationSec: a.durationSec });
+        onClose();
+      }}
+    />
+  ) : null;
+}
 ```
 
 - [ ] **Step 4: Delete the old picker + its test.**
@@ -610,10 +639,12 @@ git commit -m "feat(media): kind-aware MediaLibraryPicker; audio gets a library 
 **Why:** the image insert dialog (block editor cover/image, quiz image) has only Upload + URL. Add library reuse (owner's request; Phase-2 in the D-198 spec, pulled forward).
 
 **Files:**
+
 - Modify: `src/components/Media/ImagePickerDialog.tsx`
 - Modify: `src/i18n/messages/en.ts`, `src/i18n/messages/vi.ts` (add `editor.image.tabLibrary` if not added in Task 3)
 
 **Interfaces:**
+
 - Consumes: `MediaLibraryPicker` (Task 3), `editor.image.tabLibrary`.
 - Produces: no signature change — `onSelect({ url, alt, caption })` unchanged; every caller (`CourseEditor`, `QuizEditor`, `ImageNode`, `CourseSettingsDialog`, block `Toolbar`) is unaffected.
 
@@ -632,30 +663,32 @@ git commit -m "feat(media): kind-aware MediaLibraryPicker; audio gets a library 
 - [ ] **Step 2: Render the library panel** after the URL branch. When a file is picked, store its url + drive the existing `preview`:
 
 ```tsx
-        {tab === 2 ? (
-          <MediaLibraryPicker
-            kind="IMAGE"
-            onPick={(a) => {
-              setLibraryUrl(a.url);
-              setPreview(a.url);
-            }}
-          />
-        ) : null}
+{
+  tab === 2 ? (
+    <MediaLibraryPicker
+      kind="IMAGE"
+      onPick={(a) => {
+        setLibraryUrl(a.url);
+        setPreview(a.url);
+      }}
+    />
+  ) : null;
+}
 ```
 
 - [ ] **Step 3: Wire submit.** Update `canSubmit` and `confirm` to handle tab 2:
 
 ```tsx
-  const canSubmit = tab === 0 ? !!file : tab === 1 ? !!directUrl.trim() : !!libraryUrl;
+const canSubmit = tab === 0 ? !!file : tab === 1 ? !!directUrl.trim() : !!libraryUrl;
 ```
 
 ```tsx
-  const confirm = async () => {
-    const url = tab === 0 ? await upload() : tab === 1 ? directUrl.trim() : libraryUrl;
-    if (!url) return;
-    onSelect({ url, alt, caption });
-    close();
-  };
+const confirm = async () => {
+  const url = tab === 0 ? await upload() : tab === 1 ? directUrl.trim() : libraryUrl;
+  if (!url) return;
+  onSelect({ url, alt, caption });
+  close();
+};
 ```
 
 The `withMeta` alt/caption fields already render below the tab body, so a library pick can still get alt/caption before confirm.
@@ -683,6 +716,7 @@ git commit -m "feat(media): image insert dialog can reuse a library image"
 **Why:** a reused library video is a Bunny `.m3u8` HLS URL. `VideoEmbed.parseVideoUrl` classifies any non-YouTube/Vimeo URL as `direct` and binds it straight to `<video src>`, which won't play HLS in most browsers. Attach `hls.js` for `.m3u8` (helper already exists at `src/utils/attach-hls.ts`, used by the player + MediaManager preview). This is prerequisite for the quiz video Library tab (Task 6) and benefits every VideoEmbed render.
 
 **Files:**
+
 - Modify: `src/components/content/VideoEmbed.tsx`
 
 - [ ] **Step 1: Add the HLS effect.** Add imports + a ref + effect; in the `direct` branch, render `<video ref>` **without** a static `src` (the effect sets it).
@@ -695,22 +729,22 @@ import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 Inside the component, before `return`:
 
 ```tsx
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => {
-    const v = videoRef.current;
-    if (type !== "direct" || !v) return;
-    let instance: Awaited<ReturnType<typeof attachHls>> | null = null;
-    if (isHlsUrl(embedUrl)) {
-      void attachHls(v, embedUrl).then((i) => {
-        instance = i;
-      });
-    } else {
-      v.src = embedUrl;
-    }
-    return () => {
-      instance?.destroy();
-    };
-  }, [type, embedUrl]);
+const videoRef = useRef<HTMLVideoElement | null>(null);
+useEffect(() => {
+  const v = videoRef.current;
+  if (type !== "direct" || !v) return;
+  let instance: Awaited<ReturnType<typeof attachHls>> | null = null;
+  if (isHlsUrl(embedUrl)) {
+    void attachHls(v, embedUrl).then((i) => {
+      instance = i;
+    });
+  } else {
+    v.src = embedUrl;
+  }
+  return () => {
+    instance?.destroy();
+  };
+}, [type, embedUrl]);
 ```
 
 Change the direct `<Box component="video" … src={embedUrl} … />` to `<Box component="video" ref={videoRef} … />` (drop `src`; keep `controls preload="metadata" title` and the `sx`).
@@ -738,9 +772,11 @@ git commit -m "feat(media): VideoEmbed plays Bunny HLS (.m3u8) via attach-hls"
 **Why:** the quiz builder uses a bespoke inline video `ModernDialog` (URL-only) and `AudioSourceDialog` (upload + URL, no library). Owner chose to consolidate onto the shared `MediaSourceDialog` (Upload · Link · Library) so audio+video get uploads, links, and library reuse in one consistent place. Image stays on `ImagePickerDialog` (now with a library tab from Task 4).
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` (the media dialogs region ~lines 3353–3425; imports; the `videoUrl` state)
 
 **Interfaces:**
+
 - Consumes: `MediaSourceDialog` (`onSelect: (r: MediaSourceResult) => void`), `mediaTarget: { kind: "IMAGE"|"VIDEO"|"AUDIO"; onPick: (url: string) => void }`.
 - The quiz stores media as a plain `mediaUrl` string; a library/uploaded video yields an HLS URL that renders through `QuizFieldMedia` → `VideoEmbed` (now HLS-capable, Task 5).
 
@@ -749,20 +785,24 @@ git commit -m "feat(media): VideoEmbed plays Bunny HLS (.m3u8) via attach-hls"
 - [ ] **Step 2: Replace the VIDEO `ModernDialog` (lines 3364–3413) and the `AudioSourceDialog` (lines 3418–3425) with one shared dialog.** Insert (after the `ImagePickerDialog` at 3354–3362, replacing both old blocks):
 
 ```tsx
-      {/* Video/audio attach = shared upload · link · library dialog (D-246). A
+{
+  /* Video/audio attach = shared upload · link · library dialog (D-246). A
           library/uploaded video is a Bunny HLS URL, rendered by QuizFieldMedia →
-          VideoEmbed. No courseId here → caps resolve on the actor's tier. */}
-      {mediaTarget?.kind === "VIDEO" || mediaTarget?.kind === "AUDIO" ? (
-        <MediaSourceDialog
-          open
-          onClose={() => setMediaTarget(null)}
-          mediaType={mediaTarget.kind === "VIDEO" ? "video" : "audio"}
-          onSelect={({ url }) => {
-            mediaTarget?.onPick(url);
-            setMediaTarget(null);
-          }}
-        />
-      ) : null}
+          VideoEmbed. No courseId here → caps resolve on the actor's tier. */
+}
+{
+  mediaTarget?.kind === "VIDEO" || mediaTarget?.kind === "AUDIO" ? (
+    <MediaSourceDialog
+      open
+      onClose={() => setMediaTarget(null)}
+      mediaType={mediaTarget.kind === "VIDEO" ? "video" : "audio"}
+      onSelect={({ url }) => {
+        mediaTarget?.onPick(url);
+        setMediaTarget(null);
+      }}
+    />
+  ) : null;
+}
 ```
 
 - [ ] **Step 3: Remove the now-dead `videoUrl` state + `VideoEmbed` preview usage** that only the old inline video dialog used. Grep first: `git grep -n "videoUrl\|VideoEmbed\|setVideoUrl" src/app/teach/components/QuizEditor.tsx`. Remove the `const [videoUrl, setVideoUrl] = useState(...)` declaration and, **only if** the grep shows no other user, the `VideoEmbed` import. If `VideoEmbed` is used elsewhere in the file, leave the import.
@@ -795,10 +835,12 @@ git commit -m "feat(quiz): unify question audio/video attach onto the shared Med
 **Why:** the core ask — upload media directly on `/teach/multimedia`, single or bulk, and warn **before** uploading if the selected files would exceed the storage quota. Bulk is audio + image only (owner's choice); single also supports video (via the Task 2 helper).
 
 **Files:**
+
 - Create: `src/components/Media/MediaUploadDialog.tsx`
 - Modify: `src/i18n/messages/en.ts`, `src/i18n/messages/vi.ts`
 
 **Interfaces:**
+
 - Consumes: `uploadImageFile`, `uploadAudioFile`, `uploadVideoFile`, `IMAGE_ACCEPT`, `AUDIO_ACCEPT`, `VIDEO_ACCEPT` from `upload-helpers` (Task 2).
 - Produces:
 
@@ -806,9 +848,9 @@ git commit -m "feat(quiz): unify question audio/video attach onto the shared Med
 export default function MediaUploadDialog(props: {
   open: boolean;
   onClose: () => void;
-  onUploaded: () => void;   // parent reloads the list + quota bar
-  remainingBytes: number;   // capBytes - usedBytes (Infinity-safe for admin)
-  isAdmin: boolean;         // admin skips the client pre-check (server bypasses anyway)
+  onUploaded: () => void; // parent reloads the list + quota bar
+  remainingBytes: number; // capBytes - usedBytes (Infinity-safe for admin)
+  isAdmin: boolean; // admin skips the client pre-check (server bypasses anyway)
 }): JSX.Element;
 ```
 
@@ -920,7 +962,11 @@ export default function MediaUploadDialog({
   const bulkVideos = mode === "bulk" ? files.filter((f) => kindOf(f) === "VIDEO") : [];
   const unsupported = files.filter((f) => kindOf(f) === null);
   const canUpload =
-    files.length > 0 && !busy && !overQuota && oversizeImages.length === 0 && unsupported.length === 0;
+    files.length > 0 &&
+    !busy &&
+    !overQuota &&
+    oversizeImages.length === 0 &&
+    unsupported.length === 0;
 
   const pickFiles = (list: FileList | null) => {
     if (!list) return;
@@ -934,7 +980,12 @@ export default function MediaUploadDialog({
       if (k === "IMAGE") await uploadImageFile(file);
       else if (k === "AUDIO") await uploadAudioFile(file, null);
       else if (k === "VIDEO")
-        await uploadVideoFile(file, { courseId: null, onProgress: setPct, onPhase: () => setPct(0), t });
+        await uploadVideoFile(file, {
+          courseId: null,
+          onProgress: setPct,
+          onPhase: () => setPct(0),
+          t,
+        });
       else return false;
       return true;
     } catch {
@@ -999,7 +1050,11 @@ export default function MediaUploadDialog({
           type="file"
           hidden
           multiple={mode === "bulk"}
-          accept={mode === "bulk" ? `${IMAGE_ACCEPT},${AUDIO_ACCEPT}` : `${IMAGE_ACCEPT},${AUDIO_ACCEPT},${VIDEO_ACCEPT}`}
+          accept={
+            mode === "bulk"
+              ? `${IMAGE_ACCEPT},${AUDIO_ACCEPT}`
+              : `${IMAGE_ACCEPT},${AUDIO_ACCEPT},${VIDEO_ACCEPT}`
+          }
           onChange={(e) => pickFiles(e.target.files)}
         />
         <Box
@@ -1043,7 +1098,10 @@ export default function MediaUploadDialog({
 
         {overQuota ? (
           <ModernAlert severity="error" sx={{ mt: 2 }}>
-            {t("teach.media.uploadOverQuota", { size: fmt(totalBytes), remaining: fmt(Math.max(0, remainingBytes)) })}
+            {t("teach.media.uploadOverQuota", {
+              size: fmt(totalBytes),
+              remaining: fmt(Math.max(0, remainingBytes)),
+            })}
           </ModernAlert>
         ) : null}
         {oversizeImages.map((f) => (
@@ -1056,7 +1114,9 @@ export default function MediaUploadDialog({
             {t("teach.media.uploadVideoInBulk", { name: f.name })}
           </ModernAlert>
         ))}
-        {busy && pct !== null ? <LinearProgress variant="determinate" value={pct} sx={{ mt: 2 }} /> : null}
+        {busy && pct !== null ? (
+          <LinearProgress variant="determinate" value={pct} sx={{ mt: 2 }} />
+        ) : null}
         {busy && pct === null ? <LinearProgress sx={{ mt: 2 }} /> : null}
       </Box>
     </ModernDialog>
@@ -1092,9 +1152,11 @@ git commit -m "feat(media): MediaUploadDialog with single/bulk upload + pre-uplo
 **Why:** surface `MediaUploadDialog` on `/teach/multimedia` and refresh the list + quota bar after an upload.
 
 **Files:**
+
 - Modify: `src/app/teach/multimedia/MediaManager.tsx`
 
 **Interfaces:**
+
 - Consumes: `MediaUploadDialog` (Task 7). `capBytes`/`usedBytes` already computed in the component; `remainingBytes = Math.max(0, capBytes - usedBytes)`.
 
 - [ ] **Step 1: Add state + import.** `import MediaUploadDialog from "@/components/Media/MediaUploadDialog";` and `const [uploadOpen, setUploadOpen] = useState(false);`.
@@ -1102,21 +1164,21 @@ git commit -m "feat(media): MediaUploadDialog with single/bulk upload + pre-uplo
 - [ ] **Step 2: Add the Upload button to the panel toolbar.** In the `ModernPanel` `toolbar` Stack, prepend an Upload CTA:
 
 ```tsx
-            <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
-              {t("teach.media.uploadCta")}
-            </ModernButton>
+<ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
+  {t("teach.media.uploadCta")}
+</ModernButton>
 ```
 
 - [ ] **Step 3: Render the dialog** (near the other dialogs at the end of the JSX):
 
 ```tsx
-      <MediaUploadDialog
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        onUploaded={() => void load()}
-        remainingBytes={Math.max(0, capBytes - usedBytes)}
-        isAdmin={isAdmin}
-      />
+<MediaUploadDialog
+  open={uploadOpen}
+  onClose={() => setUploadOpen(false)}
+  onUploaded={() => void load()}
+  remainingBytes={Math.max(0, capBytes - usedBytes)}
+  isAdmin={isAdmin}
+/>
 ```
 
 - [ ] **Step 4: Self-review.** `load()` re-fetches the list AND `usedBytes` (the list route returns `usedBytes`), so the quota bar updates after upload. Confirm `capBytes` is already in scope (`const capBytes = capMb * 1024 * 1024`). For admin, `capMb` from `useLimit` is the generous admin value → `remainingBytes` large → no false block.
@@ -1140,6 +1202,7 @@ git commit -m "feat(media): Upload button + dialog on /teach/multimedia with liv
 ## Task 9: Decision Log + docs
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append `D-246` before the `];` tail — do not read the whole file)
 - Modify: `MEMORY.md` in the memory dir (one index line) + a small memory file for this epic's state
 
@@ -1165,6 +1228,7 @@ git commit -m "docs: log D-246 (media upload + reuse-from-library)"
 ## Test Debt (D-245) — repay before this epic is "truly done"
 
 Not part of this plan's execution, but record as the top TODO for the test-resumption pass:
+
 - `upload-helpers.ts` unit tests (image/audio/video happy + error paths, mocked `fetch`/`tus`).
 - `MediaLibraryPicker` (per-kind render, empty, error, pick callback), `MediaUploadDialog` (pre-check block, bulk skips video, per-file image cap), route test for `video/create` no-courseId actor-tier branch.
 - Quiz media behavior tests across roles/modes (D-213): teacher attaches via MediaSourceDialog; learner exam-serve renders + **plays HLS video** and audio.

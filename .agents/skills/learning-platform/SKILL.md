@@ -63,13 +63,13 @@ otherwise) in the same change so docs never drift from code. If you complete a p
 
 ## Map of truth
 
-| Topic                                    | Source                                                                      |
-| ---------------------------------------- | --------------------------------------------------------------------------- |
-| Vision, hierarchy, phasing               | `docs/learning-platform-redesign.md`                                        |
-| Decision Log (D-01 → D-207)              | `docs/changelogs.html`                                                       |
-| Auth, RBAC, schema, email adapter, env   | `docs/auth.md`                                                              |
-| Design tokens (Lumen)                    | `docs/design_philosophy.md`                                                 |
-| Block editor (Tiptap)                    | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |
-| Teacher authoring UI                     | `src/app/teach/`                                                            |
-| Course player                            | `src/app/courses/`                                                          |
-| Env setup                                | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |
+| Topic                                  | Source                                                                      |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| Vision, hierarchy, phasing             | `docs/learning-platform-redesign.md`                                        |
+| Decision Log (D-01 → D-207)            | `docs/changelogs.html`                                                      |
+| Auth, RBAC, schema, email adapter, env | `docs/auth.md`                                                              |
+| Design tokens (Lumen)                  | `docs/design_philosophy.md`                                                 |
+| Block editor (Tiptap)                  | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |
+| Teacher authoring UI                   | `src/app/teach/`                                                            |
+| Course player                          | `src/app/courses/`                                                          |
+| Env setup                              | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |

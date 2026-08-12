@@ -6,7 +6,7 @@
 >
 > **Renamed in spirit, 2026-08-01 (D-306).** This started life as a plan to turn a flat MDX-notes
 > blog into a "Coursera-style course platform". That migration finished long ago, and the product
-> then kept moving — toward a **teacher-run LMS**. §1 below now describes what the thing *is*, not
+> then kept moving — toward a **teacher-run LMS**. §1 below now describes what the thing _is_, not
 > what it was migrating from.
 
 Related docs: [`auth.md`](./auth.md) · [`design_philosophy.md`](./design_philosophy.md) (Lumen) ·
@@ -21,23 +21,23 @@ A **teacher-run LMS shaped like Moodle**, wearing a **Coursera-shaped learner sk
 **SaaS to individual teachers**. Three layers, each answering a different question. **Never infer
 one from another** — most design mistakes here come from reading capability off the skin.
 
-| Layer                        | Shaped like     | What it owns                                                                                                                                                                                                                            |
-| ---------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Teaching & assessment**    | **Moodle / LMS** | Classes & rosters, gradebook, assignments + rubrics, cross-course question bank, quiz attempts/pools/time limits, proctoring, restrict-access, co-teachers, announcements, live sessions, backup & restore                              |
-| **Learner surface**          | **Coursera**    | Public catalog, course overview landing + Enroll CTA, `/learn` player (module rail, progress checks), notes & highlights, series, certificates                                                                                          |
-| **Commercials**              | **Neither**     | Tiers (free/premium/ultra), **seats**, per-course caps, discounts, orders — SaaS constructs Moodle has no concept of and Coursera solves at institution scale, not per-teacher                                                            |
+| Layer                     | Shaped like      | What it owns                                                                                                                                                                                               |
+| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Teaching & assessment** | **Moodle / LMS** | Classes & rosters, gradebook, assignments + rubrics, cross-course question bank, quiz attempts/pools/time limits, proctoring, restrict-access, co-teachers, announcements, live sessions, backup & restore |
+| **Learner surface**       | **Coursera**     | Public catalog, course overview landing + Enroll CTA, `/learn` player (module rail, progress checks), notes & highlights, series, certificates                                                             |
+| **Commercials**           | **Neither**      | Tiers (free/premium/ultra), **seats**, per-course caps, discounts, orders — SaaS constructs Moodle has no concept of and Coursera solves at institution scale, not per-teacher                             |
 
 ### 1.1 The governing rule
 
 **When the Moodle model and the Coursera model disagree, Moodle wins.** The learner surface is
-*presentation*. Worked example — **capacity**: the Coursera answer is cumulative sign-ups, the
+_presentation_. Worked example — **capacity**: the Coursera answer is cumulative sign-ups, the
 Moodle answer is a concurrent roster. **D-288** deleted the 30-day enrolment window and made a seat
-= a member of an ACTIVE `MANAGED` class; the class spec called the old cap *"mảnh Coursera cuối
-cùng còn sót lại"*.
+= a member of an ACTIVE `MANAGED` class; the class spec called the old cap _"mảnh Coursera cuối
+cùng còn sót lại"_.
 
 **Corollary: the teacher is sovereign inside their own course.** Don't invent restrictions on a
 teacher's own course or class in the name of "protecting self-paced learners" — module gating
-(password *and* schedule) applies to every learner regardless of class kind (§5, D-307).
+(password _and_ schedule) applies to every learner regardless of class kind (§5, D-307).
 
 ### 1.2 Where the shift was decided
 
@@ -132,7 +132,6 @@ store localized text per-block where needed. Locale remains a client preference 
 > Reminder from §1: the player is the **learner skin**. Its Coursera look says nothing about what
 > the platform can do — capability lives in the class/gradebook layer.
 
-
 - **Left rail:** collapsible module tree; each lesson shows type icon + completion check; current lesson highlighted.
 - **Top bar:** "X / N items" progress + progress bar (per §6).
 - **Main pane:** renders the lesson by type (reading blocks / video player / quiz / discussion).
@@ -207,12 +206,12 @@ and the 2026-07-02 audit remediation (D-116).
 The numbered phases above stop at the Coursera-shaped product. What came next is what made this an
 LMS (§1), and it is **not** in the table because it was not part of the original roadmap:
 
-| Epic                      | Scope                                                                                                                                                                                                                                                                                                                    | Status                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Teacher hub**           | `/teach/classroom` — course grid, grading queue, attention panel, per-course roster and per-student journey. See **D-257**.                                                                                                                                                                                              | **done**                        |
-| **Owner transfer**        | Owner-only two-step invite → accept (`CourseOwnerTransfer`): recipient's account quotas hard-block the handover, per-course capacity only warns, whole handover commits in one transaction. Invite UI lives in the course **Settings** drawer, not Classroom. Spec: `docs/superpowers/specs/2026-07-26-owner-transfer-design.md`. See **D-263/D-264**. | **done**                        |
-| **Classes & cohorts**     | `Class`/`ClassMembership`/`ClassInvite`; one auto `OPEN` self-study class + 0..n `MANAGED` rosters per course; seats replace the time-windowed enrolment cap; class schedule anchor; reset-progress. Spec: `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`. See **D-287 → D-294**. | **phases 1–2 done, 3 pending** |
-| **Groups within a class** | Moodle-style groups (split a class into teams, assign work per team).                                                                                                                                                                                                                                                    | not started                     |
+| Epic                      | Scope                                                                                                                                                                                                                                                                                                                                                  | Status                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| **Teacher hub**           | `/teach/classroom` — course grid, grading queue, attention panel, per-course roster and per-student journey. See **D-257**.                                                                                                                                                                                                                            | **done**                       |
+| **Owner transfer**        | Owner-only two-step invite → accept (`CourseOwnerTransfer`): recipient's account quotas hard-block the handover, per-course capacity only warns, whole handover commits in one transaction. Invite UI lives in the course **Settings** drawer, not Classroom. Spec: `docs/superpowers/specs/2026-07-26-owner-transfer-design.md`. See **D-263/D-264**. | **done**                       |
+| **Classes & cohorts**     | `Class`/`ClassMembership`/`ClassInvite`; one auto `OPEN` self-study class + 0..n `MANAGED` rosters per course; seats replace the time-windowed enrolment cap; class schedule anchor; reset-progress. Spec: `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`. See **D-287 → D-294**.                                               | **phases 1–2 done, 3 pending** |
+| **Groups within a class** | Moodle-style groups (split a class into teams, assign work per team).                                                                                                                                                                                                                                                                                  | not started                    |
 
 **This epic — not Phase 14 — is the platform's current centre of gravity.** Read the class spec
 before designing anything that touches enrolment, capacity, scheduling, or the gradebook.

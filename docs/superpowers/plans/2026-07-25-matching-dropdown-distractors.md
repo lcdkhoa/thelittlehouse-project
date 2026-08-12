@@ -4,7 +4,7 @@
 
 **Goal:** Cho phép một câu `MATCHING` có **nhiều đáp án hơn số dòng** (đáp án dư / distractor) và hiển thị dưới dạng **danh sách thả xuống** cho từng dòng, để dựng được dạng đề APTIS Listening Multiple Matching (1 audio, 4 speaker, pool 6 đáp án).
 
-**Architecture:** Không thêm question type mới, không migration DB. Hai field **optional** mới nằm trong `Question.data` (JSON): `extraRights: string[]` (đáp án dư, không thuộc cặp nào) và `matchStyle: "connect" | "dropdown"` (mặc định `"connect"` ⇒ mọi câu cũ giữ nguyên hành vi). Vì đáp án được chấm **theo TEXT** (`gradeMatchingPairs` chỉ so `pairs[i].right` với `given[i]`), thêm distractor **không cần sửa một dòng nào của lớp chấm điểm** — chọn distractor thì không khớp cặp nào ⇒ sai. Việc thật sự phải làm là: (1) chỗ *serve* phải gộp `extraRights` vào cột phải, (2) `MatchingField` hiện giả định `rights.length === lefts.length` nên phải tách hai cột, (3) thêm chế độ render dropdown, (4) editor.
+**Architecture:** Không thêm question type mới, không migration DB. Hai field **optional** mới nằm trong `Question.data` (JSON): `extraRights: string[]` (đáp án dư, không thuộc cặp nào) và `matchStyle: "connect" | "dropdown"` (mặc định `"connect"` ⇒ mọi câu cũ giữ nguyên hành vi). Vì đáp án được chấm **theo TEXT** (`gradeMatchingPairs` chỉ so `pairs[i].right` với `given[i]`), thêm distractor **không cần sửa một dòng nào của lớp chấm điểm** — chọn distractor thì không khớp cặp nào ⇒ sai. Việc thật sự phải làm là: (1) chỗ _serve_ phải gộp `extraRights` vào cột phải, (2) `MatchingField` hiện giả định `rights.length === lefts.length` nên phải tách hai cột, (3) thêm chế độ render dropdown, (4) editor.
 
 **Tech Stack:** Next.js 16 App Router, React 19, MUI 9 + Emotion, TypeScript, Prisma 7 (không đổi schema), zod, Vitest + RTL.
 
@@ -32,31 +32,33 @@
 
 ## File Structure
 
-| File | Trách nhiệm |
-| --- | --- |
-| `src/lib/matching-question.ts` **(tạo mới)** | Nguồn sự thật duy nhất cho payload MATCHING: type `MatchingPair`/`MatchingData`/`MatchStyle`, `assembleRights()` (gộp + shuffle cột phải), `duplicateRightTexts()` (tìm text trùng cho validation). Pure — không `server-only`, không React, không Prisma (dùng được ở cả server route và client component). Đặt cạnh `chart-question.ts` / `classification-question.ts` / `group-question.ts` cho đúng pattern sẵn có. |
-| `src/lib/matching-question.test.ts` **(tạo mới)** | Test cho Task 1. |
-| `src/lib/validation.ts` | Thêm `extraRights` + `matchStyle` vào 3 chỗ khai báo `data` của MATCHING (question data ~L415, GROUP child ~L463, backup/restore ~L653) + rule chặn text trùng. |
-| `src/app/api/lessons/[id]/quiz/route.ts` | Stripper của quiz thường (~L169) dùng `assembleRights`, trả thêm `matchStyle`. |
-| `src/app/api/lessons/[id]/quiz/start/route.ts` | Stripper của quiz dạng exam (~L138) — đúng cùng thay đổi. **Hai đường code khác nhau cho học sinh và giáo viên, đây chính là bug D-213, phải sửa cả hai.** |
-| `src/lib/group-question.ts` | `stripLeaf` cho MATCHING child (~L155) + type `LeafData`. |
-| `src/app/courses/components/MatchingField.tsx` | Tách hai cột (số phải ≠ số trái) + thêm chế độ `dropdown` + reveal đáp án cho dropdown. |
-| `src/app/courses/components/QuizQuestionItem.tsx` | `normalizeData` đọc thêm `extraRights`/`matchStyle`; truyền `style` xuống `MatchingField` (~L382). |
-| `src/app/courses/components/GroupField.tsx` | Truyền `style` xuống `MatchingField` cho MATCHING child. |
-| `src/app/teach/components/QuizEditor.tsx` | Draft type + `emptyQuestion` + `mapWireQuestion` + `serialize` + dirty-check + UI `MatchingFields`. |
-| `src/app/teach/components/BankPickerDialog.tsx` | Type của `data` khi lấy câu từ bank (~L43). |
-| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | Chuỗi mới cho editor + player. |
-| `docs/changelogs.html` | Decision Log D-249. |
+| File                                                 | Trách nhiệm                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/matching-question.ts` **(tạo mới)**         | Nguồn sự thật duy nhất cho payload MATCHING: type `MatchingPair`/`MatchingData`/`MatchStyle`, `assembleRights()` (gộp + shuffle cột phải), `duplicateRightTexts()` (tìm text trùng cho validation). Pure — không `server-only`, không React, không Prisma (dùng được ở cả server route và client component). Đặt cạnh `chart-question.ts` / `classification-question.ts` / `group-question.ts` cho đúng pattern sẵn có. |
+| `src/lib/matching-question.test.ts` **(tạo mới)**    | Test cho Task 1.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `src/lib/validation.ts`                              | Thêm `extraRights` + `matchStyle` vào 3 chỗ khai báo `data` của MATCHING (question data ~L415, GROUP child ~L463, backup/restore ~L653) + rule chặn text trùng.                                                                                                                                                                                                                                                         |
+| `src/app/api/lessons/[id]/quiz/route.ts`             | Stripper của quiz thường (~L169) dùng `assembleRights`, trả thêm `matchStyle`.                                                                                                                                                                                                                                                                                                                                          |
+| `src/app/api/lessons/[id]/quiz/start/route.ts`       | Stripper của quiz dạng exam (~L138) — đúng cùng thay đổi. **Hai đường code khác nhau cho học sinh và giáo viên, đây chính là bug D-213, phải sửa cả hai.**                                                                                                                                                                                                                                                              |
+| `src/lib/group-question.ts`                          | `stripLeaf` cho MATCHING child (~L155) + type `LeafData`.                                                                                                                                                                                                                                                                                                                                                               |
+| `src/app/courses/components/MatchingField.tsx`       | Tách hai cột (số phải ≠ số trái) + thêm chế độ `dropdown` + reveal đáp án cho dropdown.                                                                                                                                                                                                                                                                                                                                 |
+| `src/app/courses/components/QuizQuestionItem.tsx`    | `normalizeData` đọc thêm `extraRights`/`matchStyle`; truyền `style` xuống `MatchingField` (~L382).                                                                                                                                                                                                                                                                                                                      |
+| `src/app/courses/components/GroupField.tsx`          | Truyền `style` xuống `MatchingField` cho MATCHING child.                                                                                                                                                                                                                                                                                                                                                                |
+| `src/app/teach/components/QuizEditor.tsx`            | Draft type + `emptyQuestion` + `mapWireQuestion` + `serialize` + dirty-check + UI `MatchingFields`.                                                                                                                                                                                                                                                                                                                     |
+| `src/app/teach/components/BankPickerDialog.tsx`      | Type của `data` khi lấy câu từ bank (~L43).                                                                                                                                                                                                                                                                                                                                                                             |
+| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | Chuỗi mới cho editor + player.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `docs/changelogs.html`                               | Decision Log D-249.                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
 
 ### Task 1: Pure helper `matching-question.ts`
 
 **Files:**
+
 - Create: `src/lib/matching-question.ts`
 - Test: `src/lib/matching-question.test.ts`
 
 **Interfaces:**
+
 - Consumes: `answerMatches` từ `@/lib/math-answer`.
 - Produces:
   - `type MatchStyle = "connect" | "dropdown"`
@@ -82,7 +84,7 @@ import {
 } from "./matching-question";
 
 /** Shuffle giả: giữ nguyên thứ tự, để assert được kết quả. */
-const noShuffle = <T,>(a: T[]): T[] => [...a];
+const noShuffle = <T>(a: T[]): T[] => [...a];
 
 const pairs: MatchingPair[] = [
   { left: "Speaker A", right: "communicate with friends" },
@@ -121,7 +123,7 @@ describe("assembleRights", () => {
       { left: "B", right: "r2", rightMedia: null },
     ];
     // Shuffle đảo ngược: media phải đi theo text, không được lệch index.
-    const reverse = <T,>(a: T[]): T[] => [...a].reverse();
+    const reverse = <T>(a: T[]): T[] => [...a].reverse();
     const { rights, rightsMedia } = assembleRights(withMedia, ["r3"], reverse);
     const i = rights.indexOf("r1");
     expect(rightsMedia[i]).toEqual({ url: "u1", kind: "IMAGE" });
@@ -158,10 +160,7 @@ describe("duplicateRightTexts", () => {
   });
 
   it("KHÔNG báo lỗi khi hai cặp sẵn có trùng right (dữ liệu cũ, không hồi tố)", () => {
-    const dupPairs = [
-      { right: "same" },
-      { right: "same" },
-    ];
+    const dupPairs = [{ right: "same" }, { right: "same" }];
     expect(duplicateRightTexts(dupPairs, undefined)).toEqual([]);
   });
 });
@@ -305,10 +304,12 @@ git commit -m "feat(quiz): matching payload helpers for distractor answers + dro
 ### Task 2: Validation cho `extraRights` + `matchStyle`
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` — **2 chỗ khai báo shape**: `leafChildSchema.data` (object inline, L412-417) và `questionDataSchema` (L460-469). **3 nhánh `superRefine`**: `leafChildSchema` (~L435), `quizQuestionSchema` (~L506), `bankQuestionRefine` (~L679).
 - Test: `src/lib/validation.matching.test.ts` (tạo mới)
 
 **Interfaces:**
+
 - Consumes: `duplicateRightTexts` từ Task 1.
 - Produces: `data.extraRights?: string[]`, `data.matchStyle?: "connect" | "dropdown"` được chấp nhận trên cả 3 đường ghi. Lỗi trùng text báo tại path `["data", "extraRights"]`.
 
@@ -361,24 +362,18 @@ describe("quizSchema — MATCHING extraRights/matchStyle", () => {
 
   it("từ chối distractor trùng text với đáp án đúng của một cặp", () => {
     expect(() =>
-      quizSchema.parse(
-        quizWith({ pairs: basePairs, extraRights: ["Buy Groceries Online"] }),
-      ),
+      quizSchema.parse(quizWith({ pairs: basePairs, extraRights: ["Buy Groceries Online"] })),
     ).toThrow(/trùng|duplicate/i);
   });
 
   it("từ chối hai distractor trùng nhau", () => {
     expect(() =>
-      quizSchema.parse(
-        quizWith({ pairs: basePairs, extraRights: ["watch films", "watch films"] }),
-      ),
+      quizSchema.parse(quizWith({ pairs: basePairs, extraRights: ["watch films", "watch films"] })),
     ).toThrow(/trùng|duplicate/i);
   });
 
   it("từ chối distractor rỗng", () => {
-    expect(() =>
-      quizSchema.parse(quizWith({ pairs: basePairs, extraRights: [""] })),
-    ).toThrow();
+    expect(() => quizSchema.parse(quizWith({ pairs: basePairs, extraRights: [""] }))).toThrow();
   });
 });
 ```
@@ -419,13 +414,13 @@ import { duplicateRightTexts } from "@/lib/matching-question";
 Ở **cả ba** nhánh `superRefine` cho MATCHING (khoảng L435 cho GROUP child, L506 cho question, L679 cho restore), ngay sau đoạn kiểm tra `pairs.length < 2` hiện có, thêm:
 
 ```ts
-      const dupes = duplicateRightTexts(child.data?.pairs ?? [], child.data?.extraRights);
-      if (dupes.length)
-        ctx.addIssue({
-          code: "custom",
-          message: `duplicate answer text (trùng đáp án): ${dupes.join(", ")}`,
-          path: ["data", "extraRights"],
-        });
+const dupes = duplicateRightTexts(child.data?.pairs ?? [], child.data?.extraRights);
+if (dupes.length)
+  ctx.addIssue({
+    code: "custom",
+    message: `duplicate answer text (trùng đáp án): ${dupes.join(", ")}`,
+    path: ["data", "extraRights"],
+  });
 ```
 
 > Ở nhánh của question top-level, biến là `q` chứ không phải `child`; ở nhánh restore là biến của khối đó. **Đọc code xung quanh và dùng đúng tên biến của từng nhánh** — đừng copy nguyên `child`.
@@ -452,11 +447,13 @@ git commit -m "feat(quiz): validate MATCHING extraRights + matchStyle, reject du
 ### Task 3: Serve `extraRights` + `matchStyle` cho learner (cả 3 đường)
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/quiz/route.ts:169-184` (quiz thường)
 - Modify: `src/app/api/lessons/[id]/quiz/start/route.ts:138-157` (quiz dạng exam)
 - Modify: `src/lib/group-question.ts:59-76` (`LeafData`), `:109-120` (`PublicLeafPayload`), `:155-164` (`stripLeaf`)
 
 **Interfaces:**
+
 - Consumes: `assembleRights` từ Task 1.
 - Produces: payload MATCHING gửi cho learner có thêm `matchStyle: MatchStyle`, và `rights`/`rightsMedia` đã bao gồm distractor. `lefts`/`leftsMedia` không đổi.
 
@@ -473,22 +470,22 @@ import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 Thay khối `if (q.type === "MATCHING")` (L169-184) bằng:
 
 ```ts
-        if (q.type === "MATCHING") {
-          const pairs = d.pairs ?? [];
-          // Cột phải = đáp án của các cặp + đáp án dư (D-249), trộn theo đơn vị
-          // (text + media) nên media không lệch index.
-          const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
-          return {
-            ...base,
-            data: {
-              lefts: pairs.map((p) => p.left),
-              leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-              rights,
-              rightsMedia,
-              matchStyle: resolveMatchStyle(d.matchStyle),
-            },
-          };
-        }
+if (q.type === "MATCHING") {
+  const pairs = d.pairs ?? [];
+  // Cột phải = đáp án của các cặp + đáp án dư (D-249), trộn theo đơn vị
+  // (text + media) nên media không lệch index.
+  const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+  return {
+    ...base,
+    data: {
+      lefts: pairs.map((p) => p.left),
+      leftsMedia: pairs.map((p) => p.leftMedia ?? null),
+      rights,
+      rightsMedia,
+      matchStyle: resolveMatchStyle(d.matchStyle),
+    },
+  };
+}
 ```
 
 Mở rộng type của `d` ở scope đó để có `extraRights?: string[]; matchStyle?: string;` (tìm khai báo `const d = (q.data ?? {}) as {...}` phía trên và thêm hai field).
@@ -500,27 +497,27 @@ Xoá `shuffle` local nếu nó không còn được dùng ở file này; nếu v
 Import cùng hai hàm, rồi thay khối MATCHING (L138-157):
 
 ```ts
-      if (q.type === "MATCHING") {
-        type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" } | null;
-        const d = (q.data ?? {}) as {
-          pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
-          extraRights?: string[];
-          matchStyle?: string;
-        };
-        const pairs = d.pairs ?? [];
-        const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
-        return {
-          ...base,
-          options: [],
-          data: {
-            lefts: pairs.map((p) => p.left),
-            leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-            rights,
-            rightsMedia,
-            matchStyle: resolveMatchStyle(d.matchStyle),
-          },
-        };
-      }
+if (q.type === "MATCHING") {
+  type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" } | null;
+  const d = (q.data ?? {}) as {
+    pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
+    extraRights?: string[];
+    matchStyle?: string;
+  };
+  const pairs = d.pairs ?? [];
+  const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+  return {
+    ...base,
+    options: [],
+    data: {
+      lefts: pairs.map((p) => p.left),
+      leftsMedia: pairs.map((p) => p.leftMedia ?? null),
+      rights,
+      rightsMedia,
+      matchStyle: resolveMatchStyle(d.matchStyle),
+    },
+  };
+}
 ```
 
 > Chú ý: bản cũ ở đây **không trộn** cột phải (comment nói client tự trộn). Giờ đã trộn ở server — vẫn đúng, vì `MatchingField` trộn thêm một lần nữa cũng vô hại (đáp án khớp theo text, không theo index).
@@ -549,17 +546,17 @@ import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matchi
 Thay nhánh MATCHING của `stripLeaf` (L155-164):
 
 ```ts
-  if (child.type === "MATCHING") {
-    const pairs = d.pairs ?? [];
-    const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
-    return {
-      lefts: pairs.map((p) => p.left),
-      leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-      rights,
-      rightsMedia,
-      matchStyle: resolveMatchStyle(d.matchStyle),
-    };
-  }
+if (child.type === "MATCHING") {
+  const pairs = d.pairs ?? [];
+  const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+  return {
+    lefts: pairs.map((p) => p.left),
+    leftsMedia: pairs.map((p) => p.leftMedia ?? null),
+    rights,
+    rightsMedia,
+    matchStyle: resolveMatchStyle(d.matchStyle),
+  };
+}
 ```
 
 Xoá hàm `shuffle` local trong `group-question.ts` **chỉ khi** không còn chỗ nào dùng (kiểm tra: `stripClassification` có shuffle riêng trong `classification-question.ts`).
@@ -588,9 +585,11 @@ Nợ test (D-245): chưa có test route cho payload extraRights/matchStyle."
 ### Task 4: `MatchingField` — tách hai cột (số đáp án ≠ số dòng)
 
 **Files:**
+
 - Modify: `src/app/courses/components/MatchingField.tsx:341-363` (khối grid)
 
 **Interfaces:**
+
 - Consumes: props hiện có (`lefts`, `rights`, …) — chưa thêm prop mới ở task này.
 - Produces: chế độ `connect` render đúng khi `rights.length > lefts.length`.
 
@@ -624,19 +623,19 @@ Expected: FAIL — không tìm thấy "listen to the radio".
 Thay khối `<Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", … }}>` (L348-363) bằng hai cột riêng, mỗi cột là một Stack:
 
 ```tsx
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          columnGap: { xs: 5, sm: 8 },
-          alignItems: "start",
-        }}
-      >
-        <Stack spacing={1.5}>{lefts.map((left, i) => card("L", i, left, leftsMedia[i] ?? null))}</Stack>
-        <Stack spacing={1.5}>
-          {rights.map((right, i) => card("R", i, right, rightsMedia[i] ?? null))}
-        </Stack>
-      </Box>
+<Box
+  sx={{
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    columnGap: { xs: 5, sm: 8 },
+    alignItems: "start",
+  }}
+>
+  <Stack spacing={1.5}>{lefts.map((left, i) => card("L", i, left, leftsMedia[i] ?? null))}</Stack>
+  <Stack spacing={1.5}>
+    {rights.map((right, i) => card("R", i, right, rightsMedia[i] ?? null))}
+  </Stack>
+</Box>
 ```
 
 `card()` đang trả về JSX không có `key` (trước đây `<Fragment key>` bọc ngoài). Thêm `key` vào Box ngoài cùng của `card()`:
@@ -668,11 +667,13 @@ git commit -m "fix(quiz): render every MATCHING answer when there are more answe
 ### Task 5: `MatchingField` — chế độ dropdown
 
 **Files:**
+
 - Modify: `src/app/courses/components/MatchingField.tsx`
 - Modify: `src/app/courses/components/QuizQuestionItem.tsx` (`normalizeData` ~L128-140, nhánh MATCHING ~L380-392)
 - Modify: `src/app/courses/components/GroupField.tsx` (chỗ render `MatchingField`)
 
 **Interfaces:**
+
 - Consumes: `matchStyle` trong payload (Task 3), `pairMatches` (`@/lib/quiz-grade-core`).
 - Produces: `MatchingField` nhận prop mới `style?: MatchStyle` (mặc định `"connect"`). `normalizeData` trả thêm `matchStyle: MatchStyle`.
 
@@ -751,65 +752,65 @@ Trong signature, thêm `style = "connect"` vào destructure và `style?: MatchSt
 Ngay sau các `useState` khởi tạo (sau khối `const [{ rights, rightsMedia }] = useState(...)`), thêm nhánh render sớm — **trước** mọi effect liên quan canvas thì không được (hook phải chạy vô điều kiện), nên đặt **return có điều kiện ngay trước `return` chính**, sau tất cả hook:
 
 ```tsx
-  // ── Chế độ dropdown (D-249) ────────────────────────────────────────────────
-  // Mỗi dòng bên trái một <Select> liệt kê ĐỦ cột phải (kể cả distractor và cả
-  // đáp án dòng khác đã chọn — chọn trùng là hợp lệ về UI, sai khi chấm). Không
-  // có canvas/dot: không tua kéo, không đường SVG.
-  if (resolveMatchStyle(style) === "dropdown") {
-    return (
-      <Stack spacing={1.5} sx={{ mt: 1 }}>
-        {lefts.map((left, i) => {
-          const expect_ = wrongLeftReveal(i);
-          const rowColor = !correctPairs
-            ? undefined
-            : pairMatches(correctPairs.find((p) => p.left === lefts[i])?.right, value[i] ?? "")
-              ? "success.main"
-              : "error.main";
-          return (
-            <Box key={i}>
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                spacing={{ xs: 0.5, sm: 2 }}
-                sx={{ alignItems: { sm: "center" } }}
-              >
-                <Box sx={{ minWidth: { sm: 140 }, flexShrink: 0 }}>
-                  <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>
-                    <MathText text={left} />
-                  </Typography>
-                  {leftsMedia[i] ? <QuizFieldMedia media={leftsMedia[i]!} maxHeight={110} /> : null}
-                </Box>
-                <ModernTextField
-                  select
-                  fullWidth
-                  size="small"
-                  disabled={disabled}
-                  value={rights.includes(value[i] ?? "") ? value[i] : ""}
-                  onChange={(e) => onSet(i, e.target.value)}
-                  slotProps={{ input: { sx: rowColor ? { color: rowColor } : undefined } }}
-                >
-                  {rights.map((r, ri) => (
-                    <MenuItem key={ri} value={r}>
-                      <MathText text={r} />
-                    </MenuItem>
-                  ))}
-                </ModernTextField>
-              </Stack>
-              {expect_ ? (
-                <Typography
-                  data-testid={`matching-reveal-${i}`}
-                  variant="caption"
-                  component="div"
-                  sx={{ color: "success.main", mt: 0.25 }}
-                >
-                  <MathText text={expect_} />
+// ── Chế độ dropdown (D-249) ────────────────────────────────────────────────
+// Mỗi dòng bên trái một <Select> liệt kê ĐỦ cột phải (kể cả distractor và cả
+// đáp án dòng khác đã chọn — chọn trùng là hợp lệ về UI, sai khi chấm). Không
+// có canvas/dot: không tua kéo, không đường SVG.
+if (resolveMatchStyle(style) === "dropdown") {
+  return (
+    <Stack spacing={1.5} sx={{ mt: 1 }}>
+      {lefts.map((left, i) => {
+        const expect_ = wrongLeftReveal(i);
+        const rowColor = !correctPairs
+          ? undefined
+          : pairMatches(correctPairs.find((p) => p.left === lefts[i])?.right, value[i] ?? "")
+            ? "success.main"
+            : "error.main";
+        return (
+          <Box key={i}>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={{ xs: 0.5, sm: 2 }}
+              sx={{ alignItems: { sm: "center" } }}
+            >
+              <Box sx={{ minWidth: { sm: 140 }, flexShrink: 0 }}>
+                <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>
+                  <MathText text={left} />
                 </Typography>
-              ) : null}
-            </Box>
-          );
-        })}
-      </Stack>
-    );
-  }
+                {leftsMedia[i] ? <QuizFieldMedia media={leftsMedia[i]!} maxHeight={110} /> : null}
+              </Box>
+              <ModernTextField
+                select
+                fullWidth
+                size="small"
+                disabled={disabled}
+                value={rights.includes(value[i] ?? "") ? value[i] : ""}
+                onChange={(e) => onSet(i, e.target.value)}
+                slotProps={{ input: { sx: rowColor ? { color: rowColor } : undefined } }}
+              >
+                {rights.map((r, ri) => (
+                  <MenuItem key={ri} value={r}>
+                    <MathText text={r} />
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+            </Stack>
+            {expect_ ? (
+              <Typography
+                data-testid={`matching-reveal-${i}`}
+                variant="caption"
+                component="div"
+                sx={{ color: "success.main", mt: 0.25 }}
+              >
+                <MathText text={expect_} />
+              </Typography>
+            ) : null}
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
 ```
 
 Thêm `MenuItem` vào import từ `@mui/material`.
@@ -821,7 +822,7 @@ Thêm `MenuItem` vào import từ `@mui/material`.
 Trong `normalizeData` (~L128), thêm vào cuối:
 
 ```ts
-  const matchStyle = resolveMatchStyle(data?.matchStyle);
+const matchStyle = resolveMatchStyle(data?.matchStyle);
 ```
 
 và thêm `matchStyle` vào object trả về. Mở rộng type `QuestionData` (khai báo ở đầu file) với `extraRights?: string[]; matchStyle?: string;`.
@@ -829,17 +830,17 @@ và thêm `matchStyle` vào object trả về. Mở rộng type `QuestionData` (
 Ở nhánh render MATCHING (~L382) thêm prop:
 
 ```tsx
-            <MatchingField
-              lefts={lefts}
-              rights={rights}
-              leftsMedia={leftsMedia}
-              rightsMedia={rightsMedia}
-              style={matchStyle}
-              value={selected}
-              disabled={disabled}
-              onSet={(li, val) => setIndexed(q, li, val)}
-              correctPairs={r?.correctPairs}
-            />
+<MatchingField
+  lefts={lefts}
+  rights={rights}
+  leftsMedia={leftsMedia}
+  rightsMedia={rightsMedia}
+  style={matchStyle}
+  value={selected}
+  disabled={disabled}
+  onSet={(li, val) => setIndexed(q, li, val)}
+  correctPairs={r?.correctPairs}
+/>
 ```
 
 Nhớ destructure `matchStyle` từ `normalizeData(...)` ở chỗ đang lấy `lefts, rights, …`.
@@ -873,10 +874,12 @@ git commit -m "feat(quiz): dropdown answer mode for MATCHING questions"
 ### Task 6: Editor — nhập đáp án dư + chọn kiểu trả lời
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx` — draft type (~L150-160), `emptyQuestion` (~L193-206), `emptyChild` (~L211-218), wire type (~L256), `mapWireQuestion` (~L298), `serializeChild` (~L344), `serialize` top-level (~L2974), dirty-check (~L2490), bank-import mapping (~L2696), UI `MatchingFields` (~L1329-1568)
 - Modify: `src/app/teach/components/BankPickerDialog.tsx:43`
 
 **Interfaces:**
+
 - Consumes: `MatchStyle` từ Task 1.
 - Produces: draft `Question` có `extraRights: string[]` và `matchStyle: MatchStyle`; `serializePairs` không đổi, thêm `serializeExtraRights(list: string[]): string[]`.
 
@@ -941,8 +944,8 @@ Bank-import mapping (~L2696) thêm `extraRights: [], matchStyle: "connect",` c�
 Dirty-check (~L2490) thêm ngay sau dòng `matchPartial`:
 
 ```ts
-        if (q1.matchStyle !== q2.matchStyle) return true;
-        if (q1.extraRights.join("") !== q2.extraRights.join("")) return true;
+if (q1.matchStyle !== q2.matchStyle) return true;
+if (q1.extraRights.join("") !== q2.extraRights.join("")) return true;
 ```
 
 `BankPickerDialog.tsx:43` thêm vào type `data`: `extraRights?: string[]; matchStyle?: "connect" | "dropdown";`
@@ -952,26 +955,26 @@ Dirty-check (~L2490) thêm ngay sau dòng `matchPartial`:
 Trong `MatchingFields`, ngay trước khối `<Stack direction="row" …>{t("teach.quiz.pairsLabel")}` (L1377), thêm:
 
 ```tsx
-      <ModernTextField
-        select
-        size="small"
-        label={t("teach.quiz.matchStyleLabel")}
-        value={q.matchStyle}
-        onChange={(e) => {
-          const next = e.target.value as MatchStyle;
-          // Dropdown = chuẩn đề thi: đủ mọi dòng mới tính một câu đúng ⇒ tắt
-          // partial credit. Giáo viên vẫn bật lại được bằng công tắc bên dưới.
-          updateQuestion(qi, {
-            matchStyle: next,
-            ...(next === "dropdown" ? { matchPartial: false } : {}),
-          });
-        }}
-        sx={{ width: 260, mb: 1.5 }}
-        helperText={t("teach.quiz.matchStyleHint")}
-      >
-        <MenuItem value="connect">{t("teach.quiz.matchStyleConnect")}</MenuItem>
-        <MenuItem value="dropdown">{t("teach.quiz.matchStyleDropdown")}</MenuItem>
-      </ModernTextField>
+<ModernTextField
+  select
+  size="small"
+  label={t("teach.quiz.matchStyleLabel")}
+  value={q.matchStyle}
+  onChange={(e) => {
+    const next = e.target.value as MatchStyle;
+    // Dropdown = chuẩn đề thi: đủ mọi dòng mới tính một câu đúng ⇒ tắt
+    // partial credit. Giáo viên vẫn bật lại được bằng công tắc bên dưới.
+    updateQuestion(qi, {
+      matchStyle: next,
+      ...(next === "dropdown" ? { matchPartial: false } : {}),
+    });
+  }}
+  sx={{ width: 260, mb: 1.5 }}
+  helperText={t("teach.quiz.matchStyleHint")}
+>
+  <MenuItem value="connect">{t("teach.quiz.matchStyleConnect")}</MenuItem>
+  <MenuItem value="dropdown">{t("teach.quiz.matchStyleDropdown")}</MenuItem>
+</ModernTextField>
 ```
 
 - [ ] **Step 4: UI — danh sách đáp án dư**
@@ -979,60 +982,60 @@ Trong `MatchingFields`, ngay trước khối `<Stack direction="row" …>{t("tea
 Ngay **trước** khối `<Box>` chứa nút `addPair` (L1518), thêm:
 
 ```tsx
-        <Box>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
-            <Typography variant="caption">{t("teach.quiz.extraRightsLabel")}</Typography>
-            <ModernHelpTooltip
-              title={t("teach.quiz.extraRightsHint")}
-              variant="info"
-              bare
-              ariaLabel={t("teach.quiz.extraRightsLabel")}
-            />
-          </Stack>
-          {errors.extraRights ? (
-            <Typography variant="caption" color="error.main" sx={{ mb: 1, display: "block" }}>
-              {errors.extraRights}
-            </Typography>
-          ) : null}
-          <Stack spacing={1}>
-            {q.extraRights.map((r, ri) => (
-              <Stack key={ri} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <ModernTextField
-                  value={r}
-                  onChange={(e) =>
-                    updateQuestion(qi, {
-                      extraRights: q.extraRights.map((x, j) => (j === ri ? e.target.value : x)),
-                    })
-                  }
-                  placeholder={t("teach.quiz.extraRightPlaceholder")}
-                  fullWidth
-                  size="small"
-                />
-                <IconButton
-                  size="small"
-                  color="error"
-                  onClick={() =>
-                    updateQuestion(qi, {
-                      extraRights: q.extraRights.filter((_, j) => j !== ri),
-                    })
-                  }
-                >
-                  <TrashIcon size={18} />
-                </IconButton>
-              </Stack>
-            ))}
-            <Box>
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<PlusIcon size={16} />}
-                onClick={() => updateQuestion(qi, { extraRights: [...q.extraRights, ""] })}
-              >
-                {t("teach.quiz.addExtraRight")}
-              </ModernButton>
-            </Box>
-          </Stack>
-        </Box>
+<Box>
+  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+    <Typography variant="caption">{t("teach.quiz.extraRightsLabel")}</Typography>
+    <ModernHelpTooltip
+      title={t("teach.quiz.extraRightsHint")}
+      variant="info"
+      bare
+      ariaLabel={t("teach.quiz.extraRightsLabel")}
+    />
+  </Stack>
+  {errors.extraRights ? (
+    <Typography variant="caption" color="error.main" sx={{ mb: 1, display: "block" }}>
+      {errors.extraRights}
+    </Typography>
+  ) : null}
+  <Stack spacing={1}>
+    {q.extraRights.map((r, ri) => (
+      <Stack key={ri} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+        <ModernTextField
+          value={r}
+          onChange={(e) =>
+            updateQuestion(qi, {
+              extraRights: q.extraRights.map((x, j) => (j === ri ? e.target.value : x)),
+            })
+          }
+          placeholder={t("teach.quiz.extraRightPlaceholder")}
+          fullWidth
+          size="small"
+        />
+        <IconButton
+          size="small"
+          color="error"
+          onClick={() =>
+            updateQuestion(qi, {
+              extraRights: q.extraRights.filter((_, j) => j !== ri),
+            })
+          }
+        >
+          <TrashIcon size={18} />
+        </IconButton>
+      </Stack>
+    ))}
+    <Box>
+      <ModernButton
+        buttonVariant="ghost"
+        size="small"
+        startIcon={<PlusIcon size={16} />}
+        onClick={() => updateQuestion(qi, { extraRights: [...q.extraRights, ""] })}
+      >
+        {t("teach.quiz.addExtraRight")}
+      </ModernButton>
+    </Box>
+  </Stack>
+</Box>
 ```
 
 - [ ] **Step 5: Chặn lưu khi đáp án trùng**
@@ -1040,13 +1043,13 @@ Ngay **trước** khối `<Box>` chứa nút `addPair` (L1518), thêm:
 Tìm hàm `save()` trong `QuizEditor.tsx` (chỗ set `errors.pairs` / `errors.classification`). Thêm kiểm tra cho mỗi câu MATCHING, dùng đúng helper của Task 1 để client và server không lệch luật:
 
 ```ts
-      if (q.type === "MATCHING") {
-        const dupes = duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights));
-        if (dupes.length) {
-          nextErrors[`q_${qi}`] = { extraRights: t("teach.quiz.extraRightDuplicate") };
-          invalid = true;
-        }
-      }
+if (q.type === "MATCHING") {
+  const dupes = duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights));
+  if (dupes.length) {
+    nextErrors[`q_${qi}`] = { extraRights: t("teach.quiz.extraRightDuplicate") };
+    invalid = true;
+  }
+}
 ```
 
 > **Đọc code `save()` trước khi viết:** tên biến tích lỗi (`nextErrors`, `invalid`) và hình dạng map lỗi phải theo đúng pattern đang có trong hàm đó — đừng bịa tên. Import `duplicateRightTexts` từ `@/lib/matching-question`.
@@ -1073,10 +1076,12 @@ Nợ test (D-245): chưa có test component cho ô đáp án dư và select ki�
 ### Task 7: i18n (vi + en)
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (khối `teach.quiz` quanh L2056; khối `courses.quiz`)
 - Modify: `src/i18n/messages/en.ts` (khối `teach.quiz` quanh L2068; khối `courses.quiz`)
 
 **Interfaces:**
+
 - Produces: các key `teach.quiz.matchStyleLabel/matchStyleHint/matchStyleConnect/matchStyleDropdown/extraRightsLabel/extraRightsHint/extraRightPlaceholder/addExtraRight/extraRightDuplicate` và `courses.quiz.selectOption`.
 
 - [ ] **Step 1: Thêm key vào `vi.ts`, cạnh `matchPartial`**
@@ -1143,6 +1148,7 @@ git commit -m "i18n(quiz): vi+en copy for MATCHING answer style and extra answer
 ### Task 8: Kiểm thử thủ công + Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append vào đuôi `DECISIONS[]`)
 
 - [ ] **Step 1: Dựng một câu APTIS thật trên dev**
@@ -1150,18 +1156,21 @@ git commit -m "i18n(quiz): vi+en copy for MATCHING answer style and extra answer
 Run: `npm run dev`
 
 Với tài khoản teacher (tier premium+ vì cần `quiz_media` để gắn audio):
+
 1. `/teach` → một khoá học → bài học QUIZ → thêm câu, chọn type **MATCHING**.
 2. Prompt: "Four people are talking about their purpose of using the Internet." → **Chèn → Audio**, chọn/upload một file.
 3. 4 cặp: Speaker A/B/C/D ↔ 4 đáp án đúng. Thêm **2 đáp án dư**.
 4. Kiểu trả lời → **Danh sách thả xuống**. Xác nhận công tắc "Tính điểm cho từng cặp đúng" **tự tắt**. Điểm = 1. Lưu.
 
 Xác nhận:
+
 - [ ] Nhập một đáp án dư trùng chữ với một đáp án đúng ⇒ **không lưu được**, báo lỗi đúng chỗ.
 - [ ] Xem trước (preview) hiện 4 dropdown, mỗi dropdown **6 lựa chọn**, có audio phía trên.
 
 - [ ] **Step 2: Kiểm thử phía học sinh (bắt buộc — D-213)**
 
 Đăng nhập một tài khoản **student đã enroll**, mở đúng bài đó:
+
 - [ ] 4 dropdown, mỗi cái 6 lựa chọn, thứ tự **trộn**.
 - [ ] Bỏ trống 1 dropdown → bấm nộp ⇒ bị chặn với thông báo "chưa trả lời".
 - [ ] Chọn đủ 4, sai 1 ⇒ **cả câu 0 điểm** (all-or-nothing).

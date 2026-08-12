@@ -12,7 +12,17 @@ import SelectionPopover, { type VirtualAnchor } from "./SelectionPopover";
 function makeAnchor(): VirtualAnchor {
   return {
     getBoundingClientRect: () =>
-      ({ top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10, x: 0, y: 0, toJSON() {} }) as DOMRect,
+      ({
+        top: 0,
+        left: 0,
+        bottom: 10,
+        right: 10,
+        width: 10,
+        height: 10,
+        x: 0,
+        y: 0,
+        toJSON() {},
+      }) as DOMRect,
   };
 }
 

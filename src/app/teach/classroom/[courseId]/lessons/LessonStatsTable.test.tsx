@@ -40,10 +40,9 @@ describe("LessonStatsTable", () => {
   });
 
   it("null missing renders an em-dash, not 0 (0 would imply everyone submitted)", () => {
-    renderWithProviders(
-      <LessonStatsTable courseId="c1" rows={[base({ missing: null })]} />,
-      { locale: "en" },
-    );
+    renderWithProviders(<LessonStatsTable courseId="c1" rows={[base({ missing: null })]} />, {
+      locale: "en",
+    });
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
@@ -97,10 +96,7 @@ describe("LessonStatsTable", () => {
 
   it("highRisk without ungraded shows alert chip (no Grade button)", () => {
     renderWithProviders(
-      <LessonStatsTable
-        courseId="c1"
-        rows={[base({ ungraded: 0, highRisk: 2, type: "QUIZ" })]}
-      />,
+      <LessonStatsTable courseId="c1" rows={[base({ ungraded: 0, highRisk: 2, type: "QUIZ" })]} />,
       { locale: "en" },
     );
     expect(screen.getByText("2 alerts")).toBeInTheDocument();

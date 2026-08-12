@@ -163,7 +163,6 @@ describe("getCourseOverviewData", () => {
     expect(coRes!.isOwnerOrAdmin).toBe(false);
   });
 
-
   it("computes progress and canUnenroll for an enrolled, incomplete user", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({ enrollments: [{ lastLessonId: "l1" }] }),
@@ -275,14 +274,32 @@ describe("getCourseOverviewData", () => {
             title: "Module 1",
             summary: null,
             sections: [],
-            lessons: [{ id: "l1", title: "L1", type: "READING", estimatedMinutes: 10, optional: false, sectionId: null }],
+            lessons: [
+              {
+                id: "l1",
+                title: "L1",
+                type: "READING",
+                estimatedMinutes: 10,
+                optional: false,
+                sectionId: null,
+              },
+            ],
           },
           {
             id: "m2",
             title: "Module 2",
             summary: null,
             sections: [],
-            lessons: [{ id: "l2", title: "L2", type: "READING", estimatedMinutes: 10, optional: false, sectionId: null }],
+            lessons: [
+              {
+                id: "l2",
+                title: "L2",
+                type: "READING",
+                estimatedMinutes: 10,
+                optional: false,
+                sectionId: null,
+              },
+            ],
           },
         ],
         enrollments: [{ lastLessonId: "l2" }],

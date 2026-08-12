@@ -150,7 +150,11 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                                         e.preventDefault();
                                         scrollToElement(el, 84);
                                         if (window.history.pushState) {
-                                          window.history.pushState(null, "", `${href}#${section.id}`);
+                                          window.history.pushState(
+                                            null,
+                                            "",
+                                            `${href}#${section.id}`,
+                                          );
                                         }
                                         window.dispatchEvent(new Event("hashchange"));
                                       }

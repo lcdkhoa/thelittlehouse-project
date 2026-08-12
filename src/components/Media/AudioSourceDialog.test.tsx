@@ -60,9 +60,7 @@ describe("AudioSourceDialog", () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     }) as unknown as typeof fetch;
 
-    render(
-      <AudioSourceDialog open onClose={onClose} onSelect={onSelect} courseId="c1" />,
-    );
+    render(<AudioSourceDialog open onClose={onClose} onSelect={onSelect} courseId="c1" />);
     fireEvent.change(fileInput(), { target: { files: [audioFile()] } });
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith("https://r2/song.mp3"));
     expect(onClose).toHaveBeenCalled();
@@ -70,7 +68,10 @@ describe("AudioSourceDialog", () => {
 
   it("shows an error when the presign request fails", async () => {
     global.fetch = vi.fn(() =>
-      Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "nope" }) }),
+      Promise.resolve({
+        ok: false,
+        json: () => Promise.resolve({ success: false, error: "nope" }),
+      }),
     ) as unknown as typeof fetch;
     render(<AudioSourceDialog open onClose={() => {}} onSelect={() => {}} />);
     fireEvent.change(fileInput(), { target: { files: [audioFile()] } });
@@ -83,15 +84,16 @@ describe("AudioSourceDialog", () => {
         return Promise.resolve({
           ok: true,
           json: () =>
-            Promise.resolve({ success: true, data: { uploadUrl: "https://r2/put", publicUrl: "u" } }),
+            Promise.resolve({
+              success: true,
+              data: { uploadUrl: "https://r2/put", publicUrl: "u" },
+            }),
         });
       }
       return Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
     }) as unknown as typeof fetch;
     const onSelect = vi.fn();
-    render(
-      <AudioSourceDialog open onClose={() => {}} onSelect={onSelect} />,
-    );
+    render(<AudioSourceDialog open onClose={() => {}} onSelect={onSelect} />);
     fireEvent.change(fileInput(), { target: { files: [audioFile()] } });
     await waitFor(() => expect(screen.getByText("editor.audio.uploadError")).toBeInTheDocument());
     expect(onSelect).not.toHaveBeenCalled();

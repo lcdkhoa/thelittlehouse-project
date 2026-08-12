@@ -12,21 +12,21 @@ Cho phép giáo viên chia sẻ một khóa học qua **link** (kiểu Google Dr
 
 ## 2. Quyết định đã chốt (brainstorm 2026-07-23)
 
-| # | Quyết định |
-|---|---|
-| Phạm vi | **Cấp khóa học** (share cả course, không phải từng bài). |
-| Cơ chế link | **Độc lập với `visibility`** — token riêng trên `Course`, không đụng enum DRAFT/PRIVATE/PUBLIC. Một khóa Riêng tư/Nháp vẫn bật được link. |
-| Guest chỉ khi | **"Bất kỳ ai có link"**. Chế độ "Giới hạn" = chỉ người được mời (email) như hiện tại, bắt buộc đăng nhập, không có guest. |
-| Loại bài cho guest | **Mở:** Bài đọc, Video (+ checkpoint), Trắc nghiệm. **Khóa:** Assignment, Discussion, Ghi chú/đánh dấu, Chứng chỉ → CTA đăng nhập. |
-| Lưu trạng thái guest | **localStorage** (theo courseId). F5/mở lại tab vẫn còn; không bao giờ ghi DB. |
-| Chấm quiz guest | Tái dùng **đường "chấm-không-lưu" của preview D-227** — đáp án ở lại server (không lộ client), không tạo `QuizAttempt`. |
-| Gate theo tier | **Không.** Miễn phí cho mọi teacher (mục tiêu growth). |
-| Dialog chia sẻ | **Một dialog chung** — mời email (tái dùng `CourseInvite`) + Quyền truy cập chung (Giới hạn ↔ Ai có link) + Copy link. |
-| Danh tính guest | Chỉ hỏi **tên** (xưng hô), lưu localStorage. Người đã đăng nhập mở link → bỏ qua, học bình thường (có lưu). |
+| #                    | Quyết định                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Phạm vi              | **Cấp khóa học** (share cả course, không phải từng bài).                                                                                  |
+| Cơ chế link          | **Độc lập với `visibility`** — token riêng trên `Course`, không đụng enum DRAFT/PRIVATE/PUBLIC. Một khóa Riêng tư/Nháp vẫn bật được link. |
+| Guest chỉ khi        | **"Bất kỳ ai có link"**. Chế độ "Giới hạn" = chỉ người được mời (email) như hiện tại, bắt buộc đăng nhập, không có guest.                 |
+| Loại bài cho guest   | **Mở:** Bài đọc, Video (+ checkpoint), Trắc nghiệm. **Khóa:** Assignment, Discussion, Ghi chú/đánh dấu, Chứng chỉ → CTA đăng nhập.        |
+| Lưu trạng thái guest | **localStorage** (theo courseId). F5/mở lại tab vẫn còn; không bao giờ ghi DB.                                                            |
+| Chấm quiz guest      | Tái dùng **đường "chấm-không-lưu" của preview D-227** — đáp án ở lại server (không lộ client), không tạo `QuizAttempt`.                   |
+| Gate theo tier       | **Không.** Miễn phí cho mọi teacher (mục tiêu growth).                                                                                    |
+| Dialog chia sẻ       | **Một dialog chung** — mời email (tái dùng `CourseInvite`) + Quyền truy cập chung (Giới hạn ↔ Ai có link) + Copy link.                    |
+| Danh tính guest      | Chỉ hỏi **tên** (xưng hô), lưu localStorage. Người đã đăng nhập mở link → bỏ qua, học bình thường (có lưu).                               |
 
 ## 3. Kiến trúc tổng quát
 
-Guest Mode là một biến thể ẩn-danh của **preview mode** đã có: cả hai đều *render player + chấm điểm nhưng không ghi DB*. Khác biệt: preview = owner/admin đã đăng nhập; guest = không có session, được cấp quyền xem bởi **share token hợp lệ**.
+Guest Mode là một biến thể ẩn-danh của **preview mode** đã có: cả hai đều _render player + chấm điểm nhưng không ghi DB_. Khác biệt: preview = owner/admin đã đăng nhập; guest = không có session, được cấp quyền xem bởi **share token hợp lệ**.
 
 ```
 Teacher                         Guest (ẩn danh)
@@ -61,7 +61,7 @@ model Course {
 Hôm nay `CourseViewer` (course-access.ts) luôn là user đã đăng nhập. Thêm khái niệm **guest viewer** ở tầng loader/route, KHÔNG chèn vào `CourseViewer`:
 
 ```ts
-type ShareGuest = { kind: "guest"; courseId: string };   // resolved từ token, không có id/email
+type ShareGuest = { kind: "guest"; courseId: string }; // resolved từ token, không có id/email
 ```
 
 Guest **chỉ** có quyền xem-đọc; mọi ghi DB đều từ chối. Việc phân giải:
@@ -71,7 +71,7 @@ Guest **chỉ** có quyền xem-đọc; mọi ghi DB đều từ chối. Việc 
 async function resolveShareGuest(slug, token): Promise<ShareGuest | null> {
   if (!token) return null;
   const course = await prisma.course.findFirst({
-    where: { slug, shareToken: token },   // token khớp đúng khóa
+    where: { slug, shareToken: token }, // token khớp đúng khóa
     select: { id: true },
   });
   return course ? { kind: "guest", courseId: course.id } : null;
@@ -84,9 +84,10 @@ async function resolveShareGuest(slug, token): Promise<ShareGuest | null> {
 
 ```ts
 // trong proxy(), trước optimistic auth gate:
-const sharedLearn =
-  /^\/courses\/[^/]+\/learn$/.test(pathname) && nextUrl.searchParams.has("share");
-if (!isPublicPath(pathname) && !sharedLearn && !getSessionCookie(request)) { /* redirect login */ }
+const sharedLearn = /^\/courses\/[^/]+\/learn$/.test(pathname) && nextUrl.searchParams.has("share");
+if (!isPublicPath(pathname) && !sharedLearn && !getSessionCookie(request)) {
+  /* redirect login */
+}
 ```
 
 Token thật được kiểm ở loader (middleware chỉ nới cửa; không tin `?share` là hợp lệ).
@@ -106,8 +107,10 @@ const user = await getCurrentUser();
 const shareToken = typeof sp.share === "string" ? sp.share : undefined;
 // Người đã đăng nhập: bỏ qua token, học bình thường (có lưu).
 const guest = !user && shareToken ? await resolveShareGuest(slug, shareToken) : null;
-if (!user && !guest) { /* middleware đã chặn; notFound() phòng hờ */ }
-const data = await getCoursePlayerData(slug, user, { guest });   // guest → progress rỗng, enrolled=false
+if (!user && !guest) {
+  /* middleware đã chặn; notFound() phòng hờ */
+}
+const data = await getCoursePlayerData(slug, user, { guest }); // guest → progress rỗng, enrolled=false
 ```
 
 `getCoursePlayerData` nhận thêm `{ guest }`: khi là guest, bỏ qua truy vấn `LessonProgress`/`Enrollment` (guest chưa từng có), trả `progress.completed = 0`, `enrolled = false`, và **canView = true vì token hợp lệ** (bỏ qua visibility như một invite). Module gating (password/schedule) vẫn áp dụng — guest như học sinh chưa unlock.
@@ -116,12 +119,12 @@ const data = await getCoursePlayerData(slug, user, { guest });   // guest → pr
 
 Các route sau phải chấp nhận **guest via token** thay cho `requireAuth`, và **không ghi gì**:
 
-| Route | Guest behavior |
-|---|---|
-| `GET /api/lessons/[id]/content` | Trả body R2 nếu token khớp khóa chứa lesson + module không khóa. |
-| `POST /api/lessons/[id]/quiz/start` | Nhánh guest **giống hệt nhánh `preview`** (D-227): `drawServed`, trả câu hỏi đã strip đáp án, `attemptId: null`, **không** `assertLearner`, **không** kiểm enrollment, **không** kiểm cap, **không** tạo `QuizAttempt`. |
-| `POST /api/lessons/[id]/quiz/submit` | Nhánh guest: chấm subset `servedQuestionIds` client gửi lên (đã có field optional từ D-227), trả kết quả + reveal, **không** tạo/ghi `QuizAttempt`. |
-| `POST /api/lessons/[id]/quiz/check` (checkpoint video) | Chấm một câu, không ghi (vốn đã client-friendly). |
+| Route                                                  | Guest behavior                                                                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/lessons/[id]/content`                        | Trả body R2 nếu token khớp khóa chứa lesson + module không khóa.                                                                                                                                                        |
+| `POST /api/lessons/[id]/quiz/start`                    | Nhánh guest **giống hệt nhánh `preview`** (D-227): `drawServed`, trả câu hỏi đã strip đáp án, `attemptId: null`, **không** `assertLearner`, **không** kiểm enrollment, **không** kiểm cap, **không** tạo `QuizAttempt`. |
+| `POST /api/lessons/[id]/quiz/submit`                   | Nhánh guest: chấm subset `servedQuestionIds` client gửi lên (đã có field optional từ D-227), trả kết quả + reveal, **không** tạo/ghi `QuizAttempt`.                                                                     |
+| `POST /api/lessons/[id]/quiz/check` (checkpoint video) | Chấm một câu, không ghi (vốn đã client-friendly).                                                                                                                                                                       |
 
 Cách nhận diện guest ở route: đọc `?share=<token>` từ request, `resolveShareGuest`, đối chiếu `courseId` của lesson. Không có token hợp lệ + không có session → 401 như cũ.
 
@@ -161,6 +164,7 @@ Loader truyền `isGuest` + `guestCourseId` xuống `PlayerShell`/`LessonPane` (
 ### 6.3 Dialog danh tính (`GuestEntryDialog`)
 
 Hiện khi `isGuest && !localStorage['guest-name:<courseId>']`:
+
 1. Hai lựa chọn: **Tôi đã có tài khoản** → `/login?redirect=<current>`; **Vào học với tư cách khách** → bước nhập tên.
 2. Nhập tên → lưu `localStorage['guest-name:<courseId>']` → đóng dialog, bắt đầu học.
 
@@ -175,6 +179,7 @@ Thêm nút **"Chia sẻ khóa học…"** trong drawer cài đặt khóa (`Cours
 ### 7.2 `ShareCourseDialog` (dùng `ModernDialog`)
 
 Một dialog gồm 3 phần (theo mockup đã duyệt):
+
 1. **Mời email** — input + nút Mời, list người đã mời. Tái dùng API `CourseInvite` (`/api/courses/[id]/invites`). Vai trò luôn Học sinh.
 2. **Quyền truy cập chung** — hàng chọn "Giới hạn" ↔ "Bất kỳ ai có link". Gạt sang "Ai có link" → gọi `POST share` (sinh token) → hiện hộp link + cờ "Ai có link sẽ vào học với tư cách khách (tiến độ không lưu)". Gạt về "Giới hạn" → `DELETE share` (token null).
 3. **Copy link** + nút Xong.
@@ -219,6 +224,6 @@ Coverage giữ ratchet ≥ mức hiện tại; file mới trong `src/lib`/`src/a
 
 - **Middleware nới cửa `/learn?share`**: token thật vẫn phải kiểm ở loader — đừng tin query ở middleware.
 - **Đường guest phải dùng đúng stripper đáp án** như học sinh thật, nếu không sẽ lộ đáp án (đây là lý do loại phương án client-thuần).
-- **Không đụng đường persist của học sinh thật**: mọi nhánh guest là *thêm mới*, không sửa hành vi user đã đăng nhập (tránh hồi quy D-227/D-182).
+- **Không đụng đường persist của học sinh thật**: mọi nhánh guest là _thêm mới_, không sửa hành vi user đã đăng nhập (tránh hồi quy D-227/D-182).
 - **Proctoring (D-182)**: nếu khóa bật proctoring, guest vẫn nhận `proctor` policy như học sinh (đường start đã trả `getProctorPolicy`); chấp nhận được vì guest đi đúng luồng thi.
 - Xoay token là hành động phá hủy (link cũ chết) → xác nhận trong UI.

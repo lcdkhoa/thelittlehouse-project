@@ -58,29 +58,29 @@ chỉ trên trang cài đặt.
 
 ## 3. Bốn quyết định đã chốt
 
-| # | Câu hỏi | Chốt |
-|---|---------|------|
-| A | Menu còn danh sách nhanh không? | **Bỏ hẳn 9 dòng.** Còn 1 dòng dẫn sang trang + 5 ô màu chỉ báo. |
-| B | Nhãn cấp học: gợi ý hay bộ lọc? | **Bộ lọc**, kèm nhãn trên từng thẻ. |
-| C | Đổi là lưu luôn, hay có nút Lưu? | **Lưu luôn**, cập nhật lạc quan + lăn ngược khi lỗi — giữ nguyên cách `HeaderAuth.tsx:96` đang làm. |
-| D | Ai xem được trang? | **Mọi người, mọi thương hiệu.** D-356 đã gỡ cổng tier khỏi theme app; tab hiện cho cả nhãn trắng (khác `flags.billing` ở `AccountNav.tsx:26`, vì giao diện không phải billing). |
+| #   | Câu hỏi                          | Chốt                                                                                                                                                                            |
+| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | Menu còn danh sách nhanh không?  | **Bỏ hẳn 9 dòng.** Còn 1 dòng dẫn sang trang + 5 ô màu chỉ báo.                                                                                                                 |
+| B   | Nhãn cấp học: gợi ý hay bộ lọc?  | **Bộ lọc**, kèm nhãn trên từng thẻ.                                                                                                                                             |
+| C   | Đổi là lưu luôn, hay có nút Lưu? | **Lưu luôn**, cập nhật lạc quan + lăn ngược khi lỗi — giữ nguyên cách `HeaderAuth.tsx:96` đang làm.                                                                             |
+| D   | Ai xem được trang?               | **Mọi người, mọi thương hiệu.** D-356 đã gỡ cổng tier khỏi theme app; tab hiện cho cả nhãn trắng (khác `flags.billing` ở `AccountNav.tsx:26`, vì giao diện không phải billing). |
 
 ## 4. Kiến trúc
 
 ### 4.1 File mới — `src/app/account/theme/`
 
-| File | Vai trò |
-|------|---------|
-| `page.tsx` | RSC. `generateMetadata` + `PageContainer` + `PageHeader` + `<ThemeGallery />`. Không logic. |
-| `theme-catalog.ts` | Dữ liệu thuần: `ThemeId → ThemeLevel`, danh sách bộ lọc, hàm `matchesLevel`. Testable, không JSX. |
-| `ThemeGallery.tsx` | Client. Giữ state bộ lọc, đọc `useThemePreference`, cầm hai hàm lưu, ghép ba khối con. |
-| `ThemeSkinCard.tsx` | Client. Một thẻ + ảnh thu nhỏ dựng từ ramp. |
-| `ThemePatternPicker.tsx` | Client. Ba nấc hoa văn của bộ đang chọn. |
-| `ThemePreviewPanel.tsx` | Client, thuần trình bày. Đọc theme MUI hiện hành. |
+| File                     | Vai trò                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `page.tsx`               | RSC. `generateMetadata` + `PageContainer` + `PageHeader` + `<ThemeGallery />`. Không logic.       |
+| `theme-catalog.ts`       | Dữ liệu thuần: `ThemeId → ThemeLevel`, danh sách bộ lọc, hàm `matchesLevel`. Testable, không JSX. |
+| `ThemeGallery.tsx`       | Client. Giữ state bộ lọc, đọc `useThemePreference`, cầm hai hàm lưu, ghép ba khối con.            |
+| `ThemeSkinCard.tsx`      | Client. Một thẻ + ảnh thu nhỏ dựng từ ramp.                                                       |
+| `ThemePatternPicker.tsx` | Client. Ba nấc hoa văn của bộ đang chọn.                                                          |
+| `ThemePreviewPanel.tsx`  | Client, thuần trình bày. Đọc theme MUI hiện hành.                                                 |
 
 Tách nhỏ vì hai lý do: ảnh thu nhỏ và ô hoa văn là hai thứ **dựng từ ramp bằng tay**
 (không qua `theme.palette`) nên chúng dễ sai theo cách riêng và cần test riêng;
-và `ThemeGallery` giữ phần *hành vi* (lưu, lăn ngược, lọc) để test hành vi không phải
+và `ThemeGallery` giữ phần _hành vi_ (lưu, lăn ngược, lọc) để test hành vi không phải
 lội qua CSS.
 
 ### 4.2 File sửa
@@ -119,7 +119,7 @@ hai lần ghi (bẫy đã ghi ở `HeaderAuth.tsx:113-115`).
 2. **Hoa văn phải suy bằng `buildPagePattern`**, không chép chuỗi. `page-pattern.test.ts`
    ép chuỗi phải đổi theo ramp; chép cứng là lệch âm thầm khi ai đó đổi màu.
 3. **`prefers-contrast: more` tắt hoa văn toàn cục** (`theme.ts:286-288`). Ô hoa văn trên
-   trang này là *mẫu*, không phải nền trang, nên **không** tắt theo — nhưng nếu tắt thì
+   trang này là _mẫu_, không phải nền trang, nên **không** tắt theo — nhưng nếu tắt thì
    người dùng chọn "Rõ" mà nền trang vẫn phẳng. Đây là hành vi có sẵn, không phát sinh từ
    trang này; ghi lại để không ai coi là bug mới.
 4. **"Mặc định hệ thống" ≠ một bộ.** Nó là `themePreset = null`; skin thật là của **thương

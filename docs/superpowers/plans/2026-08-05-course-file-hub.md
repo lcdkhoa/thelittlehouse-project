@@ -41,48 +41,51 @@ khoá**. Ba UI (panel bài, Hub, danh sách học sinh) dùng chung một module
 
 ## Nền đã có (D-329) — đọc trước khi bắt đầu
 
-| Thứ | Ở đâu | Ghi chú |
-|---|---|---|
-| Model `LessonAttachment` | `prisma/schema.prisma:854` | `lessonId == null` ⇒ tệp cấp khoá |
-| DTO + GET/POST danh sách | `src/app/api/courses/[id]/attachments/route.ts` | GET **đã** hỗ trợ: không truyền `lessonId` ⇒ trả cả khoá; `?lessonId=course` ⇒ chỉ cấp khoá |
-| PATCH đổi tên + DELETE | `src/app/api/attachments/[id]/route.ts` | PATCH hiện **chỉ** nhận `name` |
-| Presign PUT / GET | `src/utils/attachment-content.ts` | |
-| Allowlist MIME | `src/lib/attachment-mime.ts` | |
-| Panel hiện tại | `src/app/teach/components/AttachmentManager.tsx` (223 dòng) | dropzone + list phẳng + `window.confirm` |
-| Danh sách học sinh | `src/app/courses/components/AttachmentList.tsx` (106 dòng) | có `formatSize` cục bộ |
-| Quota | `src/lib/media-storage.ts` | `usedBytesForOwner` **đã** cộng attachment |
+| Thứ                      | Ở đâu                                                       | Ghi chú                                                                                     |
+| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Model `LessonAttachment` | `prisma/schema.prisma:854`                                  | `lessonId == null` ⇒ tệp cấp khoá                                                           |
+| DTO + GET/POST danh sách | `src/app/api/courses/[id]/attachments/route.ts`             | GET **đã** hỗ trợ: không truyền `lessonId` ⇒ trả cả khoá; `?lessonId=course` ⇒ chỉ cấp khoá |
+| PATCH đổi tên + DELETE   | `src/app/api/attachments/[id]/route.ts`                     | PATCH hiện **chỉ** nhận `name`                                                              |
+| Presign PUT / GET        | `src/utils/attachment-content.ts`                           |                                                                                             |
+| Allowlist MIME           | `src/lib/attachment-mime.ts`                                |                                                                                             |
+| Panel hiện tại           | `src/app/teach/components/AttachmentManager.tsx` (223 dòng) | dropzone + list phẳng + `window.confirm`                                                    |
+| Danh sách học sinh       | `src/app/courses/components/AttachmentList.tsx` (106 dòng)  | có `formatSize` cục bộ                                                                      |
+| Quota                    | `src/lib/media-storage.ts`                                  | `usedBytesForOwner` **đã** cộng attachment                                                  |
 
 **GET danh sách đã trả cả khoá trong một lượt** — Hub **không** cần route mới cho việc đó.
 
 ## File Structure
 
 **Tạo mới**
-| File | Trách nhiệm |
-|---|---|
-| `src/lib/attachment-display.ts` | Nhãn loại tệp + tông màu + `formatSize` — dùng chung 3 UI |
-| `src/lib/attachment-display.test.ts` | Test cho trên |
-| `src/app/api/attachments/bulk/route.ts` | POST xoá / đổi phạm vi nhiều tệp |
-| `src/app/api/attachments/bulk/route.test.ts` | Test cho trên |
-| `src/app/teach/components/CourseFileHub.tsx` | Trung tâm tệp: cây + lưới + chọn nhiều |
-| `src/app/teach/components/CourseFileHub.test.tsx` | Test cho trên |
+
+| File                                              | Trách nhiệm                                               |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| `src/lib/attachment-display.ts`                   | Nhãn loại tệp + tông màu + `formatSize` — dùng chung 3 UI |
+| `src/lib/attachment-display.test.ts`              | Test cho trên                                             |
+| `src/app/api/attachments/bulk/route.ts`           | POST xoá / đổi phạm vi nhiều tệp                          |
+| `src/app/api/attachments/bulk/route.test.ts`      | Test cho trên                                             |
+| `src/app/teach/components/CourseFileHub.tsx`      | Trung tâm tệp: cây + lưới + chọn nhiều                    |
+| `src/app/teach/components/CourseFileHub.test.tsx` | Test cho trên                                             |
 
 **Sửa**
-| File | Sửa gì |
-|---|---|
-| `src/lib/usage-metering.ts` | **Bug:** dung lượng phải cộng cả attachment |
-| `src/app/api/attachments/[id]/route.ts` | PATCH nhận thêm `sortOrder` + `lessonId` |
-| `src/app/api/courses/[id]/attachments/route.ts` | GET nhận `?withStorage=1` |
+
+| File                                             | Sửa gì                                       |
+| ------------------------------------------------ | -------------------------------------------- |
+| `src/lib/usage-metering.ts`                      | **Bug:** dung lượng phải cộng cả attachment  |
+| `src/app/api/attachments/[id]/route.ts`          | PATCH nhận thêm `sortOrder` + `lessonId`     |
+| `src/app/api/courses/[id]/attachments/route.ts`  | GET nhận `?withStorage=1`                    |
 | `src/app/teach/components/AttachmentManager.tsx` | 2 thẻ phạm vi, tải về, đổi tên, xoá tại dòng |
-| `src/app/courses/components/AttachmentList.tsx` | Dùng `attachment-display`; trạng thái khoá |
-| `src/app/teach/components/CourseEditor.tsx` | Drawer tệp → `CourseFileHub`, `width={840}` |
-| `src/i18n/messages/vi.ts`, `en.ts` | Chuỗi mới |
-| `docs/changelogs.html` | Entry D-331 |
+| `src/app/courses/components/AttachmentList.tsx`  | Dùng `attachment-display`; trạng thái khoá   |
+| `src/app/teach/components/CourseEditor.tsx`      | Drawer tệp → `CourseFileHub`, `width={840}`  |
+| `src/i18n/messages/vi.ts`, `en.ts`               | Chuỗi mới                                    |
+| `docs/changelogs.html`                           | Entry D-331                                  |
 
 ---
 
 ### Task 1: BUG — trang Mức sử dụng không đếm tệp đính kèm
 
 **Files:**
+
 - Modify: `src/lib/usage-metering.ts:85`
 - Test: `src/lib/usage-metering.test.ts`
 
@@ -133,12 +136,12 @@ Trong `getUsageSummary`, thay phần tử thứ 3 của `Promise.all` (dòng 85)
 tính `usedMb`:
 
 ```ts
-  // Dùng usedBytesForOwner (KHÔNG tự aggregate mediaAsset) để con số hiển thị
-  // luôn khớp với cổng chặn upload — assertStorageWithin cũng gọi đúng hàm này.
-  // Trước D-331 chỗ này chỉ cộng mediaAsset, nên từ khi có tệp đính kèm (D-329)
-  // trang Mức sử dụng báo thiếu và giáo viên bị chặn upload ở một con số khác
-  // với con số họ nhìn thấy.
-  const usedMb = storageBytes / (1024 * 1024);
+// Dùng usedBytesForOwner (KHÔNG tự aggregate mediaAsset) để con số hiển thị
+// luôn khớp với cổng chặn upload — assertStorageWithin cũng gọi đúng hàm này.
+// Trước D-331 chỗ này chỉ cộng mediaAsset, nên từ khi có tệp đính kèm (D-329)
+// trang Mức sử dụng báo thiếu và giáo viên bị chặn upload ở một con số khác
+// với con số họ nhìn thấy.
+const usedMb = storageBytes / (1024 * 1024);
 ```
 
 - [ ] **Step 4: Chạy test, xác nhận XANH**
@@ -159,6 +162,7 @@ git commit -m "fix(usage): dung luong hien thi cong ca tep dinh kem (D-331)"
 ### Task 2: Chuỗi i18n
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (khối `teach.attachments`, ~dòng 1497)
 - Modify: `src/i18n/messages/en.ts` (khối `teach.attachments`, ~dòng 1498)
 
@@ -296,11 +300,13 @@ git commit -m "feat(attachments): chuoi i18n vi+en cho trung tam tep (D-331)"
 ### Task 3: Module hiển thị dùng chung `attachment-display.ts`
 
 **Files:**
+
 - Create: `src/lib/attachment-display.ts`
 - Test: `src/lib/attachment-display.test.ts`
 - Modify: `src/app/courses/components/AttachmentList.tsx` (bỏ `formatSize` cục bộ, import từ lib)
 
 **Interfaces:**
+
 - Produces:
   - `attachmentLabel(mime: string, fileName: string): string` — nhãn ngắn in trên thẻ ("PDF",
     "DOCX", "ZIP"), viết hoa, tối đa 4 ký tự.
@@ -325,16 +331,17 @@ Tạo `src/lib/attachment-display.test.ts`:
 import { describe, it, expect } from "vitest";
 import { attachmentLabel, attachmentTone, formatSize } from "./attachment-display";
 
-const t = ((key: string, vars?: Record<string, unknown>) =>
-  `${key}:${vars?.size}`) as never;
+const t = ((key: string, vars?: Record<string, unknown>) => `${key}:${vars?.size}`) as never;
 
 describe("attachmentLabel", () => {
   it("lấy đuôi file làm nhãn, viết hoa", () => {
     expect(attachmentLabel("application/pdf", "de-cuong.pdf")).toBe("PDF");
-    expect(attachmentLabel(
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "huong-dan.docx",
-    )).toBe("DOCX");
+    expect(
+      attachmentLabel(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "huong-dan.docx",
+      ),
+    ).toBe("DOCX");
   });
 
   it("tên nhiều dấu chấm thì lấy đoạn cuối cùng", () => {
@@ -358,13 +365,13 @@ describe("attachmentTone", () => {
   it("gộp các định dạng cùng họ về một tông", () => {
     expect(attachmentTone("application/pdf")).toBe("pdf");
     expect(attachmentTone("application/msword")).toBe("doc");
-    expect(attachmentTone(
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    )).toBe("doc");
+    expect(
+      attachmentTone("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ).toBe("doc");
     expect(attachmentTone("application/vnd.ms-excel")).toBe("sheet");
-    expect(attachmentTone(
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    )).toBe("slides");
+    expect(
+      attachmentTone("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    ).toBe("slides");
     expect(attachmentTone("application/zip")).toBe("archive");
     expect(attachmentTone("image/png")).toBe("image");
     expect(attachmentTone("text/plain")).toBe("plain");
@@ -419,14 +426,7 @@ import type { Translator } from "@/i18n";
  * được ngay, không cần học bộ icon, và không mượn màu thương hiệu của hãng khác.
  */
 
-export type AttachmentTone =
-  | "pdf"
-  | "doc"
-  | "sheet"
-  | "slides"
-  | "archive"
-  | "image"
-  | "plain";
+export type AttachmentTone = "pdf" | "doc" | "sheet" | "slides" | "archive" | "image" | "plain";
 
 const TONE_BY_MIME: Record<string, AttachmentTone> = {
   "application/pdf": "pdf",
@@ -507,10 +507,12 @@ git commit -m "feat(attachments): module hien thi dung chung cho 3 UI (D-331)"
 ### Task 4: `PATCH /api/attachments/[id]` nhận `sortOrder` + `lessonId`
 
 **Files:**
+
 - Modify: `src/app/api/attachments/[id]/route.ts:13` (schema) và thân `PATCH`
 - Test: `src/app/api/attachments/[id]/route.test.ts`
 
 **Interfaces:**
+
 - Produces: `PATCH { name?, sortOrder?, lessonId? }` → `jsonOk({ attachment })` với DTO gồm
   `{ id, name, lessonId, sortOrder }`.
 - `lessonId: null` ⇒ chuyển lên cấp khoá. `lessonId: "<id>"` ⇒ chuyển sang bài đó.
@@ -634,38 +636,38 @@ const patchSchema = z.object({
 Thay thân `PATCH` (giữ nguyên phần tìm row + `requirePermission`):
 
 ```ts
-    const body = patchSchema.parse(await req.json());
+const body = patchSchema.parse(await req.json());
 
-    // Phân biệt "không gửi" với "gửi null": lessonId === null là chuyển lên cấp
-    // khoá, còn vắng mặt là không đụng tới phạm vi.
-    const data: { name?: string; sortOrder?: number; lessonId?: string | null } = {};
-    if (body.name !== undefined) data.name = body.name;
-    if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
-    if (body.lessonId !== undefined) data.lessonId = body.lessonId;
+// Phân biệt "không gửi" với "gửi null": lessonId === null là chuyển lên cấp
+// khoá, còn vắng mặt là không đụng tới phạm vi.
+const data: { name?: string; sortOrder?: number; lessonId?: string | null } = {};
+if (body.name !== undefined) data.name = body.name;
+if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
+if (body.lessonId !== undefined) data.lessonId = body.lessonId;
 
-    if (Object.keys(data).length === 0) {
-      return jsonError(400, "errors.validation", { field: "name" });
-    }
+if (Object.keys(data).length === 0) {
+  return jsonError(400, "errors.validation", { field: "name" });
+}
 
-    // Bài đích phải thuộc ĐÚNG khoá của tệp. Thiếu chốt này thì một giáo viên có
-    // quyền trên khoá A đẩy được tệp sang bài của khoá B — POST register đã chặn
-    // y hệt, PATCH là đường thứ hai đặt lessonId nên phải chặn lại.
-    if (typeof data.lessonId === "string") {
-      const lesson = await prisma.lesson.findUnique({
-        where: { id: data.lessonId },
-        select: { module: { select: { courseId: true } } },
-      });
-      if (lesson?.module.courseId !== row.courseId) {
-        return jsonError(400, "errors.validation", { field: "lessonId" });
-      }
-    }
+// Bài đích phải thuộc ĐÚNG khoá của tệp. Thiếu chốt này thì một giáo viên có
+// quyền trên khoá A đẩy được tệp sang bài của khoá B — POST register đã chặn
+// y hệt, PATCH là đường thứ hai đặt lessonId nên phải chặn lại.
+if (typeof data.lessonId === "string") {
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: data.lessonId },
+    select: { module: { select: { courseId: true } } },
+  });
+  if (lesson?.module.courseId !== row.courseId) {
+    return jsonError(400, "errors.validation", { field: "lessonId" });
+  }
+}
 
-    const attachment = await prisma.lessonAttachment.update({
-      where: { id },
-      data,
-      select: { id: true, name: true, lessonId: true, sortOrder: true },
-    });
-    return jsonOk({ attachment });
+const attachment = await prisma.lessonAttachment.update({
+  where: { id },
+  data,
+  select: { id: true, name: true, lessonId: true, sortOrder: true },
+});
+return jsonOk({ attachment });
 ```
 
 Cập nhật comment đầu hàm PATCH cho khớp:
@@ -695,10 +697,12 @@ git commit -m "feat(attachments): PATCH nhan sortOrder va doi pham vi co chan ch
 ### Task 5: `POST /api/attachments/bulk`
 
 **Files:**
+
 - Create: `src/app/api/attachments/bulk/route.ts`
 - Test: `src/app/api/attachments/bulk/route.test.ts`
 
 **Interfaces:**
+
 - Produces: `POST { ids: string[], action: "delete" | "move", lessonId?: string | null }` →
   `jsonOk({ affected: number })`.
 
@@ -869,12 +873,7 @@ export async function POST(req: NextRequest) {
     if (courseIds.size !== 1) return jsonError(400, "errors.validation");
     const courseId = rows[0].courseId;
 
-    await requirePermission(
-      req,
-      action === "delete" ? "delete" : "update",
-      "lesson",
-      { courseId },
-    );
+    await requirePermission(req, action === "delete" ? "delete" : "update", "lesson", { courseId });
 
     if (action === "move") {
       // Bài đích phải thuộc đúng khoá này — cùng chốt như PATCH đơn lẻ.
@@ -924,10 +923,12 @@ git commit -m "feat(attachments): route bulk xoa/doi pham vi nhieu tep (D-331)"
 ### Task 6: `GET …/attachments?withStorage=1`
 
 **Files:**
+
 - Modify: `src/app/api/courses/[id]/attachments/route.ts` (thân `GET`)
 - Test: `src/app/api/courses/[id]/attachments/route.test.ts`
 
 **Interfaces:**
+
 - Produces: khi có `?withStorage=1`, response thêm
   `storage: { usedMb: number; limitMb: number }` — tính trên **chủ khoá**, không phải người gọi.
 
@@ -959,10 +960,7 @@ describe("GET ?withStorage=1 (D-331)", () => {
     });
     asMock(usedBytesForOwner).mockResolvedValue(50 * 1024 * 1024);
     asMock(getLimitForTier).mockResolvedValue(200);
-    const res = await GET(
-      reqUrl("http://x/api/courses/c1/attachments?withStorage=1"),
-      params,
-    );
+    const res = await GET(reqUrl("http://x/api/courses/c1/attachments?withStorage=1"), params);
     const json = await res.json();
     expect(usedBytesForOwner).toHaveBeenCalledWith("owner-1");
     expect(json.data.storage).toEqual({ usedMb: 50, limitMb: 200 });
@@ -970,10 +968,7 @@ describe("GET ?withStorage=1 (D-331)", () => {
 
   it("khoá mồ côi (ownerId null) không làm sập route", async () => {
     asMock(prisma.course.findUnique).mockResolvedValue({ ownerId: null, owner: null });
-    const res = await GET(
-      reqUrl("http://x/api/courses/c1/attachments?withStorage=1"),
-      params,
-    );
+    const res = await GET(reqUrl("http://x/api/courses/c1/attachments?withStorage=1"), params);
     expect(res.status).toBe(200);
     expect((await res.json()).data.storage).toBeNull();
   });
@@ -1002,44 +997,40 @@ import { effectiveTier } from "@/lib/subscription-core";
 Trong `GET`, sau khi có `rows` và trước `return`:
 
 ```ts
-    // Dung lượng chỉ tính khi Trung tâm tệp hỏi (?withStorage=1). Panel trong
-    // trình soạn bài gọi route này liên tục, không nên bắt nó trả giá cho hai
-    // truy vấn tổng hợp mà nó không hiển thị.
-    //
-    // Tính trên CHỦ KHOÁ chứ không phải người gọi: /api/teach/usage trả quota
-    // của chính người đăng nhập, nên một co-teacher sẽ thấy con số của mình —
-    // sai, và sai theo kiểu khó phát hiện. Cổng upload cũng tính trên chủ khoá.
-    let storage: { usedMb: number; limitMb: number } | null | undefined;
-    if (url.searchParams.get("withStorage") === "1") {
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-        select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
-      });
-      if (!course?.ownerId) {
-        // Khoá mồ côi (chủ đã bị xoá): không có ai để tính quota. Trả null để
-        // client ẩn thanh dung lượng, thay vì hiện 0/0 trông như hết chỗ.
-        storage = null;
-      } else {
-        const ownerTier = effectiveTier(
-          course.owner?.tier,
-          course.owner?.tierExpiresAt,
-          new Date(),
-        );
-        const [usedBytes, limitMb] = await Promise.all([
-          usedBytesForOwner(course.ownerId),
-          getLimitForTier(ownerTier, "storage_max_mb"),
-        ]);
-        storage = {
-          usedMb: Math.round((usedBytes / (1024 * 1024)) * 100) / 100,
-          limitMb,
-        };
-      }
-    }
+// Dung lượng chỉ tính khi Trung tâm tệp hỏi (?withStorage=1). Panel trong
+// trình soạn bài gọi route này liên tục, không nên bắt nó trả giá cho hai
+// truy vấn tổng hợp mà nó không hiển thị.
+//
+// Tính trên CHỦ KHOÁ chứ không phải người gọi: /api/teach/usage trả quota
+// của chính người đăng nhập, nên một co-teacher sẽ thấy con số của mình —
+// sai, và sai theo kiểu khó phát hiện. Cổng upload cũng tính trên chủ khoá.
+let storage: { usedMb: number; limitMb: number } | null | undefined;
+if (url.searchParams.get("withStorage") === "1") {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+  });
+  if (!course?.ownerId) {
+    // Khoá mồ côi (chủ đã bị xoá): không có ai để tính quota. Trả null để
+    // client ẩn thanh dung lượng, thay vì hiện 0/0 trông như hết chỗ.
+    storage = null;
+  } else {
+    const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+    const [usedBytes, limitMb] = await Promise.all([
+      usedBytesForOwner(course.ownerId),
+      getLimitForTier(ownerTier, "storage_max_mb"),
+    ]);
+    storage = {
+      usedMb: Math.round((usedBytes / (1024 * 1024)) * 100) / 100,
+      limitMb,
+    };
+  }
+}
 
-    return jsonOk({
-      attachments: rows.map(toAttachmentDto),
-      ...(storage === undefined ? {} : { storage }),
-    });
+return jsonOk({
+  attachments: rows.map(toAttachmentDto),
+  ...(storage === undefined ? {} : { storage }),
+});
 ```
 
 > **Kiểm trước khi code:** grep `storage_max_mb` trong `src/configs/features.ts` để xác nhận đúng
@@ -1063,10 +1054,12 @@ git commit -m "feat(attachments): GET withStorage tinh quota tren chu khoa (D-33
 ### Task 7: Panel tệp trong trình soạn bài
 
 **Files:**
+
 - Modify: `src/app/teach/components/AttachmentManager.tsx` (viết lại phần render + thêm handler)
 - Test: `src/app/teach/components/AttachmentManager.test.tsx`
 
 **Interfaces:**
+
 - Props **không đổi**: `{ courseId: string; lessonId: string | null }`.
 - Consumes: `attachmentLabel` / `attachmentTone` / `formatSize` (Task 3); PATCH (Task 4).
 
@@ -1243,230 +1236,234 @@ import type { AttachmentTone } from "@/lib/attachment-display";
 Thêm state (cạnh các `useState` sẵn có):
 
 ```tsx
-  const [scope, setScope] = useState<"lesson" | "course">("lesson");
-  const [courseFiles, setCourseFiles] = useState<AttachmentDto[]>([]);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameText, setRenameText] = useState("");
-  const [confirming, setConfirming] = useState<string | null>(null);
+const [scope, setScope] = useState<"lesson" | "course">("lesson");
+const [courseFiles, setCourseFiles] = useState<AttachmentDto[]>([]);
+const [renaming, setRenaming] = useState<string | null>(null);
+const [renameText, setRenameText] = useState("");
+const [confirming, setConfirming] = useState<string | null>(null);
 ```
 
 Thêm effect tải tệp cấp khoá (chỉ khi đang soạn một bài):
 
 ```tsx
-  // Tệp cấp khoá hiện ở MỌI bài, nên giáo viên cần thấy chúng ngay đây — không
-  // thấy thì dễ tải trùng một bản đề cương vào từng bài. Chỉ tải khi đang soạn
-  // một bài; ở phạm vi khoá thì danh sách chính đã là nó rồi.
-  useEffect(() => {
-    if (!lessonId) return;
-    let alive = true;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/courses/${courseId}/attachments?lessonId=course`);
-        const json = await res.json();
-        if (alive && res.ok && json.success && Array.isArray(json.data?.attachments)) {
-          setCourseFiles(json.data.attachments);
-        }
-      } catch {
-        // Thẻ phụ không tải được không nên chặn việc soạn bài.
+// Tệp cấp khoá hiện ở MỌI bài, nên giáo viên cần thấy chúng ngay đây — không
+// thấy thì dễ tải trùng một bản đề cương vào từng bài. Chỉ tải khi đang soạn
+// một bài; ở phạm vi khoá thì danh sách chính đã là nó rồi.
+useEffect(() => {
+  if (!lessonId) return;
+  let alive = true;
+  void (async () => {
+    try {
+      const res = await fetch(`/api/courses/${courseId}/attachments?lessonId=course`);
+      const json = await res.json();
+      if (alive && res.ok && json.success && Array.isArray(json.data?.attachments)) {
+        setCourseFiles(json.data.attachments);
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [courseId, lessonId]);
+    } catch {
+      // Thẻ phụ không tải được không nên chặn việc soạn bài.
+    }
+  })();
+  return () => {
+    alive = false;
+  };
+}, [courseId, lessonId]);
 ```
 
 Thêm handler đổi tên:
 
 ```tsx
-  const saveRename = async (id: string) => {
-    const name = renameText.trim();
-    // Tên rỗng thì thôi, không gọi API để nhận về đúng lỗi zod mình đoán trước được.
-    if (!name) return;
-    try {
-      const res = await fetch(`/api/attachments/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        applyError(json, res.status);
-        return;
-      }
-      setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
-      setRenaming(null);
-    } catch {
-      snackbar.error(t("teach.attachments.uploadFailed"));
+const saveRename = async (id: string) => {
+  const name = renameText.trim();
+  // Tên rỗng thì thôi, không gọi API để nhận về đúng lỗi zod mình đoán trước được.
+  if (!name) return;
+  try {
+    const res = await fetch(`/api/attachments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      applyError(json, res.status);
+      return;
     }
-  };
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
+    setRenaming(null);
+  } catch {
+    snackbar.error(t("teach.attachments.uploadFailed"));
+  }
+};
 ```
 
 Thay `remove` (bỏ `window.confirm`):
 
 ```tsx
-  // Xác nhận nằm ngay tại dòng thay vì window.confirm: hộp thoại xám của trình
-  // duyệt không nói được tệp nào, không theo theme, và không test được tử tế.
-  const remove = async (id: string) => {
-    setConfirming(null);
-    try {
-      const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
-      if (res.ok) setFiles((prev) => prev.filter((f) => f.id !== id));
-      else snackbar.error(t("teach.attachments.uploadFailed"));
-    } catch {
-      snackbar.error(t("teach.attachments.uploadFailed"));
-    }
-  };
+// Xác nhận nằm ngay tại dòng thay vì window.confirm: hộp thoại xám của trình
+// duyệt không nói được tệp nào, không theo theme, và không test được tử tế.
+const remove = async (id: string) => {
+  setConfirming(null);
+  try {
+    const res = await fetch(`/api/attachments/${id}`, { method: "DELETE" });
+    if (res.ok) setFiles((prev) => prev.filter((f) => f.id !== id));
+    else snackbar.error(t("teach.attachments.uploadFailed"));
+  } catch {
+    snackbar.error(t("teach.attachments.uploadFailed"));
+  }
+};
 ```
 
 Thay phần render danh sách (dòng 192-220 hiện tại) bằng:
 
 ```tsx
-      {lessonId ? (
-        <ModernTabs
-          size="small"
-          ariaLabel={t("teach.attachments.lessonTitle")}
-          value={scope}
-          onChange={(v) => setScope(v)}
-          items={[
-            { value: "lesson", label: `${t("teach.attachments.tabLesson")} (${files.length})` },
-            {
-              value: "course",
-              label: `${t("teach.attachments.tabCourse")} (${courseFiles.length})`,
-            },
-          ]}
-          sx={{ mt: 1.5 }}
-        />
-      ) : null}
+{
+  lessonId ? (
+    <ModernTabs
+      size="small"
+      ariaLabel={t("teach.attachments.lessonTitle")}
+      value={scope}
+      onChange={(v) => setScope(v)}
+      items={[
+        { value: "lesson", label: `${t("teach.attachments.tabLesson")} (${files.length})` },
+        {
+          value: "course",
+          label: `${t("teach.attachments.tabCourse")} (${courseFiles.length})`,
+        },
+      ]}
+      sx={{ mt: 1.5 }}
+    />
+  ) : null;
+}
 
-      {lessonId && scope === "course" ? (
-        <>
-          <ModernAlert severity="info" sx={{ mt: 1.5 }}>
-            {t("teach.attachments.courseReadonly")}
-          </ModernAlert>
-          <Stack sx={{ gap: 0.5, mt: 1 }}>
-            {courseFiles.map((f) => (
-              <FileRow key={f.id} file={f} readOnly />
-            ))}
-          </Stack>
-        </>
-      ) : (
-        <Stack sx={{ gap: 0.5, mt: 1.5 }}>
-          {files.map((f) => (
-            <FileRow key={f.id} file={f} readOnly={false} />
-          ))}
-        </Stack>
-      )}
+{
+  lessonId && scope === "course" ? (
+    <>
+      <ModernAlert severity="info" sx={{ mt: 1.5 }}>
+        {t("teach.attachments.courseReadonly")}
+      </ModernAlert>
+      <Stack sx={{ gap: 0.5, mt: 1 }}>
+        {courseFiles.map((f) => (
+          <FileRow key={f.id} file={f} readOnly />
+        ))}
+      </Stack>
+    </>
+  ) : (
+    <Stack sx={{ gap: 0.5, mt: 1.5 }}>
+      {files.map((f) => (
+        <FileRow key={f.id} file={f} readOnly={false} />
+      ))}
+    </Stack>
+  );
+}
 ```
 
 Thêm `FileRow` **bên trong** component (nó cần `renaming`/`confirming`/`t`; định nghĩa ngoài sẽ
 phải khoan 8 prop xuống):
 
 ```tsx
-  function FileRow({ file: f, readOnly }: { file: AttachmentDto; readOnly: boolean }) {
-    const isRenaming = renaming === f.id;
-    const isConfirming = confirming === f.id;
-    return (
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          gap: 1,
-          px: 1.25,
-          py: 0.75,
-          borderRadius: `${tokens.radius.sm}px`,
-          bgcolor: "action.hover",
-        }}
-      >
-        <TypeChip mime={f.mime} fileName={f.fileName} />
-        {isRenaming ? (
-          <>
-            <ModernTextField
-              id={`attachment-rename-${f.id}`}
-              size="small"
-              label={t("teach.attachments.rename")}
-              value={renameText}
-              onChange={(e) => setRenameText(e.target.value)}
-              sx={{ flex: 1, minWidth: 0 }}
-            />
-            <ModernButton size="small" buttonVariant="primary" onClick={() => void saveRename(f.id)}>
-              {t("teach.attachments.renameSave")}
-            </ModernButton>
-            <ModernButton size="small" buttonVariant="ghost" onClick={() => setRenaming(null)}>
-              {t("teach.attachments.renameCancel")}
-            </ModernButton>
-          </>
-        ) : (
-          <>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                {f.name}
+function FileRow({ file: f, readOnly }: { file: AttachmentDto; readOnly: boolean }) {
+  const isRenaming = renaming === f.id;
+  const isConfirming = confirming === f.id;
+  return (
+    <Stack
+      direction="row"
+      sx={{
+        alignItems: "center",
+        gap: 1,
+        px: 1.25,
+        py: 0.75,
+        borderRadius: `${tokens.radius.sm}px`,
+        bgcolor: "action.hover",
+      }}
+    >
+      <TypeChip mime={f.mime} fileName={f.fileName} />
+      {isRenaming ? (
+        <>
+          <ModernTextField
+            id={`attachment-rename-${f.id}`}
+            size="small"
+            label={t("teach.attachments.rename")}
+            value={renameText}
+            onChange={(e) => setRenameText(e.target.value)}
+            sx={{ flex: 1, minWidth: 0 }}
+          />
+          <ModernButton size="small" buttonVariant="primary" onClick={() => void saveRename(f.id)}>
+            {t("teach.attachments.renameSave")}
+          </ModernButton>
+          <ModernButton size="small" buttonVariant="ghost" onClick={() => setRenaming(null)}>
+            {t("teach.attachments.renameCancel")}
+          </ModernButton>
+        </>
+      ) : (
+        <>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+              {f.name}
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {formatSize(f.sizeBytes, t)}
+            </Typography>
+          </Box>
+          {isConfirming ? (
+            <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+              <Typography variant="caption" sx={{ color: "error.main", fontWeight: 600 }}>
+                {t("teach.attachments.deleteAsk")}
               </Typography>
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {formatSize(f.sizeBytes, t)}
-              </Typography>
-            </Box>
-            {isConfirming ? (
-              <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                <Typography variant="caption" sx={{ color: "error.main", fontWeight: 600 }}>
-                  {t("teach.attachments.deleteAsk")}
-                </Typography>
-                {/* ĐÃ KIỂM: ModernButtonVariant chỉ có primary|secondary|ghost|son|straw
+              {/* ĐÃ KIỂM: ModernButtonVariant chỉ có primary|secondary|ghost|son|straw
                     (src/components/ModernButton/index.tsx:7) — KHÔNG có "danger".
                     Đè màu bằng sx thay vì thêm variant vào component dùng chung. */}
-                <ModernButton
-                  size="small"
-                  buttonVariant="primary"
-                  sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
-                  onClick={() => void remove(f.id)}
-                >
-                  {t("teach.attachments.deleteYes")}
-                </ModernButton>
-                <ModernButton size="small" buttonVariant="ghost" onClick={() => setConfirming(null)}>
-                  {t("teach.attachments.deleteNo")}
-                </ModernButton>
-              </Stack>
-            ) : (
-              <Stack direction="row" sx={{ gap: 0.25 }}>
-                {/* Link thật chứ không phải onClick+fetch: trình duyệt tự lo
+              <ModernButton
+                size="small"
+                buttonVariant="primary"
+                sx={{ bgcolor: "error.main", "&:hover": { bgcolor: "error.dark" } }}
+                onClick={() => void remove(f.id)}
+              >
+                {t("teach.attachments.deleteYes")}
+              </ModernButton>
+              <ModernButton size="small" buttonVariant="ghost" onClick={() => setConfirming(null)}>
+                {t("teach.attachments.deleteNo")}
+              </ModernButton>
+            </Stack>
+          ) : (
+            <Stack direction="row" sx={{ gap: 0.25 }}>
+              {/* Link thật chứ không phải onClick+fetch: trình duyệt tự lo
                     phần tải, và route download trả 302 sang URL đã ký. */}
-                <IconButton
-                  size="small"
-                  component={MuiLink}
-                  href={`/api/attachments/${f.id}/download`}
-                  aria-label={t("teach.attachments.download")}
-                >
-                  <DownloadIcon size={16} />
-                </IconButton>
-                {readOnly ? null : (
-                  <>
-                    <IconButton
-                      size="small"
-                      aria-label={t("teach.attachments.rename")}
-                      onClick={() => {
-                        setRenameText(f.name);
-                        setRenaming(f.id);
-                      }}
-                    >
-                      <PencilIcon size={16} />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      aria-label={t("teach.attachments.deleteYes")}
-                      onClick={() => setConfirming(f.id)}
-                    >
-                      <TrashIcon size={16} />
-                    </IconButton>
-                  </>
-                )}
-              </Stack>
-            )}
-          </>
-        )}
-      </Stack>
-    );
-  }
+              <IconButton
+                size="small"
+                component={MuiLink}
+                href={`/api/attachments/${f.id}/download`}
+                aria-label={t("teach.attachments.download")}
+              >
+                <DownloadIcon size={16} />
+              </IconButton>
+              {readOnly ? null : (
+                <>
+                  <IconButton
+                    size="small"
+                    aria-label={t("teach.attachments.rename")}
+                    onClick={() => {
+                      setRenameText(f.name);
+                      setRenaming(f.id);
+                    }}
+                  >
+                    <PencilIcon size={16} />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    color="error"
+                    aria-label={t("teach.attachments.deleteYes")}
+                    onClick={() => setConfirming(f.id)}
+                  >
+                    <TrashIcon size={16} />
+                  </IconButton>
+                </>
+              )}
+            </Stack>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}
 ```
 
 Thêm `TypeChip` ở **cuối file, ngoài** component chính (thuần props → JSX, không state):
@@ -1540,16 +1537,25 @@ git commit -m "feat(attachments): panel tep co 2 the pham vi, tai ve, doi ten, x
 ### Task 8: `CourseFileHub` — Trung tâm tệp
 
 **Files:**
+
 - Create: `src/app/teach/components/CourseFileHub.tsx`
 - Test: `src/app/teach/components/CourseFileHub.test.tsx`
 
 **Interfaces:**
+
 - Consumes: GET `?withStorage=1` (Task 6), bulk (Task 5), `attachment-display` (Task 3).
 - Produces:
 
 ```ts
-export interface HubLesson { id: string; title: string }
-export interface HubModule { id: string; title: string; lessons: HubLesson[] }
+export interface HubLesson {
+  id: string;
+  title: string;
+}
+export interface HubModule {
+  id: string;
+  title: string;
+  lessons: HubLesson[];
+}
 
 export default function CourseFileHub(props: {
   courseId: string;
@@ -1584,12 +1590,26 @@ const MODULES = [
 ];
 
 const FILES = [
-  { id: "a1", name: "Đề cương", fileName: "de-cuong.pdf", mime: "application/pdf",
-    sizeBytes: 1024 * 1024, lessonId: null, sortOrder: 0, createdAt: "2026-08-01T00:00:00.000Z" },
-  { id: "a2", name: "Slide bài mở đầu", fileName: "slide.pptx",
+  {
+    id: "a1",
+    name: "Đề cương",
+    fileName: "de-cuong.pdf",
+    mime: "application/pdf",
+    sizeBytes: 1024 * 1024,
+    lessonId: null,
+    sortOrder: 0,
+    createdAt: "2026-08-01T00:00:00.000Z",
+  },
+  {
+    id: "a2",
+    name: "Slide bài mở đầu",
+    fileName: "slide.pptx",
     mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    sizeBytes: 2 * 1024 * 1024, lessonId: "l1", sortOrder: 0,
-    createdAt: "2026-08-02T00:00:00.000Z" },
+    sizeBytes: 2 * 1024 * 1024,
+    lessonId: "l1",
+    sortOrder: 0,
+    createdAt: "2026-08-02T00:00:00.000Z",
+  },
 ];
 
 function mockFetch(handlers: Record<string, () => unknown>) {
@@ -1601,10 +1621,12 @@ function mockFetch(handlers: Record<string, () => unknown>) {
   }) as never;
 }
 
-const listOk = (storage: unknown = { usedMb: 96.5, limitMb: 200 }) => () => ({
-  success: true,
-  data: { attachments: FILES, storage },
-});
+const listOk =
+  (storage: unknown = { usedMb: 96.5, limitMb: 200 }) =>
+  () => ({
+    success: true,
+    data: { attachments: FILES, storage },
+  });
 
 const render = (node: ReactNode) =>
   renderWithProviders(<SnackbarProvider>{node}</SnackbarProvider>, { locale: "vi" });
@@ -1828,10 +1850,7 @@ export default function CourseFileHub({
     for (const m of modules) for (const l of m.lessons) map.set(l.id, l.title);
     return map;
   }, [modules]);
-  const lessonCount = useMemo(
-    () => modules.reduce((n, m) => n + m.lessons.length, 0),
-    [modules],
-  );
+  const lessonCount = useMemo(() => modules.reduce((n, m) => n + m.lessons.length, 0), [modules]);
 
   const load = useCallback(async () => {
     try {
@@ -2401,6 +2420,7 @@ git commit -m "feat(attachments): CourseFileHub cay song lung + luoi + hang loat
 ### Task 9: Ráp Hub vào `CourseEditor` (ngăn kéo 840px)
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx` (~dòng 1266-1282)
 
 **Quyết định đã chốt:** ngăn kéo, **không** phải tab riêng — cả 7 mục khác trên thanh quản lí đều mở
@@ -2422,35 +2442,37 @@ import CourseFileHub from "./CourseFileHub";
 Trong khối `{/* ── Tệp của khoá học (D-329) ── */}` (~dòng 1266), đổi `ModernFormDrawer` thành:
 
 ```tsx
-      {/* ── Trung tâm tệp của khoá (D-329 → D-331) ──
+{
+  /* ── Trung tâm tệp của khoá (D-329 → D-331) ──
           840px thay vì 520 mặc định: cây chương→bài và lưới thẻ đều cần bề
           ngang. `width` là prop có sẵn của ModernFormDrawer và nó tự thu về
-          100% dưới breakpoint sm, nên máy nhỏ không bị tràn. */}
-      <ModernFormDrawer
-        open={filesOpen}
-        onClose={() => setFilesOpen(false)}
-        width={840}
-        title={t("teach.attachments.hubTitle")}
-        footer={
-          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" onClick={() => setFilesOpen(false)}>
-              {t("common.close")}
-            </Button>
-          </Stack>
-        }
-      >
-        <CourseFileHub
-          courseId={course.id}
-          modules={course.modules.map((m) => ({
-            id: m.id,
-            title: resolveLocale(m.title as LocalizedString, locale),
-            lessons: m.lessons.map((l) => ({
-              id: l.id,
-              title: resolveLocale(l.title as LocalizedString, locale),
-            })),
-          }))}
-        />
-      </ModernFormDrawer>
+          100% dưới breakpoint sm, nên máy nhỏ không bị tràn. */
+}
+<ModernFormDrawer
+  open={filesOpen}
+  onClose={() => setFilesOpen(false)}
+  width={840}
+  title={t("teach.attachments.hubTitle")}
+  footer={
+    <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+      <Button variant="outlined" onClick={() => setFilesOpen(false)}>
+        {t("common.close")}
+      </Button>
+    </Stack>
+  }
+>
+  <CourseFileHub
+    courseId={course.id}
+    modules={course.modules.map((m) => ({
+      id: m.id,
+      title: resolveLocale(m.title as LocalizedString, locale),
+      lessons: m.lessons.map((l) => ({
+        id: l.id,
+        title: resolveLocale(l.title as LocalizedString, locale),
+      })),
+    }))}
+  />
+</ModernFormDrawer>;
 ```
 
 > **Kiểm trước khi code:** `resolveLocale` và `locale` đã được import/khai báo trong file này
@@ -2465,6 +2487,7 @@ npx vitest run src/app/teach/components/CourseEditor.test.tsx
 npm run lint
 npm run build
 ```
+
 Expected: xanh. Test save-flow flaky có sẵn nếu đỏ thì chạy lại xác nhận là flake.
 
 - [ ] **Step 4: Commit**
@@ -2480,6 +2503,7 @@ git commit -m "feat(attachments): ngan keo tep dung CourseFileHub rong 840px (D-
 ### Task 10: Danh sách tệp phía học sinh
 
 **Files:**
+
 - Modify: `src/app/courses/components/AttachmentList.tsx`
 - Test: `src/app/courses/components/AttachmentList.test.tsx`
 
@@ -2516,18 +2540,18 @@ Expected: FAIL — chưa có nhãn loại tệp, chưa có prop `locked`.
 Thêm prop `locked?: boolean` vào `AttachmentList`, và nhánh sớm **trước** nhánh rỗng hiện có:
 
 ```tsx
-  // Chương bị khoá thì tệp cũng khoá — nhưng phải nói vì sao. Hiện "chưa có tệp
-  // nào" ở đây là nói dối: tệp có, chỉ chưa tới lúc.
-  if (locked) {
-    return (
-      <Box sx={{ textAlign: "center", color: "text.secondary", py: 4, px: 1 }}>
-        <LockIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
-        <Typography variant="body2" sx={{ maxWidth: "26ch", mx: "auto" }}>
-          {t("courses.notes.filesLocked")}
-        </Typography>
-      </Box>
-    );
-  }
+// Chương bị khoá thì tệp cũng khoá — nhưng phải nói vì sao. Hiện "chưa có tệp
+// nào" ở đây là nói dối: tệp có, chỉ chưa tới lúc.
+if (locked) {
+  return (
+    <Box sx={{ textAlign: "center", color: "text.secondary", py: 4, px: 1 }}>
+      <LockIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
+      <Typography variant="body2" sx={{ maxWidth: "26ch", mx: "auto" }}>
+        {t("courses.notes.filesLocked")}
+      </Typography>
+    </Box>
+  );
+}
 ```
 
 Trong `Row`, thay `<FileIcon size={18} …/>` bằng thẻ nhãn loại tệp (dùng đúng `TONE_COLOR` +
@@ -2565,6 +2589,7 @@ git commit -m "feat(attachments): danh sach hoc sinh co nhan loai tep va trang t
 ### Task 11: Decision Log + kiểm tra cuối
 
 **Files:**
+
 - Modify: `docs/changelogs.html`
 
 - [ ] **Step 1: Chạy toàn bộ kiểm tra**
@@ -2574,6 +2599,7 @@ npm run lint
 npm run build
 npx vitest run src/lib/attachment-display.test.ts src/lib/usage-metering.test.ts src/app/api/attachments src/app/teach/components/AttachmentManager.test.tsx src/app/teach/components/CourseFileHub.test.tsx src/app/courses/components/AttachmentList.test.tsx
 ```
+
 Expected: tất cả xanh.
 
 - [ ] **Step 2: Append entry**
@@ -2597,13 +2623,13 @@ git commit -m "docs: D-331 trung tam tep cua khoa"
 
 ## Nợ kỹ thuật (cố ý để lại)
 
-| Món | Vì sao hoãn |
-|---|---|
-| Thanh tiến trình từng tệp lúc tải lên | Cần đổi `fetch` sang `XMLHttpRequest` để đọc `upload.onprogress` — `fetch` không báo tiến trình upload. Đủ lớn để tách riêng; hiện dùng `busy` của `ModernDropzone`. |
-| Kéo thả sắp thứ tự tệp | API đã sẵn sàng (Task 4 nhận `sortOrder`) nhưng UI cần `dnd-kit` như `CourseEditor` đang dùng. Làm sau, không chặn gì. |
-| Dropzone ngang thấp như bản thiết kế | Phải thêm prop `dense` vào `ModernDropzone` dùng chung ⇒ theo `CLAUDE.md` phải hỏi owner trước. |
-| Bits mồ côi trên R2 khi tải hỏng giữa chừng | Có từ D-329. Trung tâm tệp là chỗ hợp lí để thêm mục dọn dẹp sau này. |
-| `locked` cho `AttachmentList` nếu nơi gọi chưa có cờ khoá | Xem Task 10 Step 4 — hành vi vẫn đúng (player đã che), chỉ thiếu thông điệp. |
+| Món                                                       | Vì sao hoãn                                                                                                                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thanh tiến trình từng tệp lúc tải lên                     | Cần đổi `fetch` sang `XMLHttpRequest` để đọc `upload.onprogress` — `fetch` không báo tiến trình upload. Đủ lớn để tách riêng; hiện dùng `busy` của `ModernDropzone`. |
+| Kéo thả sắp thứ tự tệp                                    | API đã sẵn sàng (Task 4 nhận `sortOrder`) nhưng UI cần `dnd-kit` như `CourseEditor` đang dùng. Làm sau, không chặn gì.                                               |
+| Dropzone ngang thấp như bản thiết kế                      | Phải thêm prop `dense` vào `ModernDropzone` dùng chung ⇒ theo `CLAUDE.md` phải hỏi owner trước.                                                                      |
+| Bits mồ côi trên R2 khi tải hỏng giữa chừng               | Có từ D-329. Trung tâm tệp là chỗ hợp lí để thêm mục dọn dẹp sau này.                                                                                                |
+| `locked` cho `AttachmentList` nếu nơi gọi chưa có cờ khoá | Xem Task 10 Step 4 — hành vi vẫn đúng (player đã che), chỉ thiếu thông điệp.                                                                                         |
 
 ## Self-review
 
@@ -2616,5 +2642,5 @@ git commit -m "docs: D-331 trung tam tep cua khoa"
   viết đều nói rõ đọc gì và phải làm gì với từng khả năng — không để người thi hành tự đoán.
 - **Type nhất quán:** `AttachmentTone` (7 giá trị) khai ở Task 3, dùng nguyên ở Task 7 và 8.
   `Attachment`/`AttachmentDto` cùng bộ trường với DTO server (`id, name, fileName, mime, sizeBytes,
-  lessonId, sortOrder, createdAt`). `storage` là `{usedMb, limitMb} | null` ở cả Task 6 (server) và
+lessonId, sortOrder, createdAt`). `storage` là `{usedMb, limitMb} | null` ở cả Task 6 (server) và
   Task 8 (client). Bulk body `{ids, action, lessonId?}` khớp giữa Task 5 và Task 8.
