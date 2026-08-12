@@ -9,9 +9,10 @@ import { useTranslation } from "@/contexts/LocaleContext";
 /**
  * Nút "Bảng giá" trong header.
  *
- * Brand có `flags.billing: false` (Học Vui — `src/brands/hoc-vui.ts:215`) thì
- * KHÔNG render. Đây là **vệ sinh thương hiệu, không phải ranh giới bảo mật** —
- * RBAC/billing phía server vẫn brand-agnostic (`src/brands/types.ts:116-118`).
+ * Brand có `flags.billing: false` thì KHÔNG render. Đây là **vệ sinh thương
+ * hiệu, không phải ranh giới bảo mật** — RBAC/billing phía server vẫn
+ * brand-agnostic (xem chú thích `flags` ở `src/brands/types.ts`).
+ * Sau D-378 không brand nào đang tắt cờ này; nhánh giữ lại cho brand kế tiếp.
  *
  * Student role cũng ẩn: pricing/subscription là concept teacher-only SaaS —
  * học sinh không mua gói, không nâng cấp.
@@ -43,4 +44,3 @@ export default function HeaderPricingLink() {
     </Button>
   );
 }
-

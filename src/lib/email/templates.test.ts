@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBrand } from "@/brands/registry";
+import type { BrandConfig } from "@/brands/types";
 import {
   accountExistsEmail,
   adminOrderAutoActivatedEmail,
@@ -17,7 +18,25 @@ import {
  */
 
 const DEFAULT_BRAND = getBrand(); // "Ngôi Nhà Nhỏ"
-const HOC_VUI = getBrand("hoc-vui");
+
+/**
+ * A per-request brand that is NOT the default, used to prove the templates read
+ * the brand they are handed instead of hardcoding the owner's.
+ *
+ * Built here rather than pulled from the registry on purpose: until D-378 this
+ * was `getBrand("hoc-vui")`, and the moment that brand was removed `getBrand`
+ * would have quietly returned the DEFAULT brand — every assertion below would
+ * then be comparing the default against itself and could never fail again.
+ * A fixture keeps the branch genuinely covered no matter what ships.
+ */
+const HOC_VUI: BrandConfig = {
+  ...DEFAULT_BRAND,
+  email: { name: "Thương Hiệu Khác" },
+  ramps: {
+    ...DEFAULT_BRAND.ramps,
+    primary: { ...DEFAULT_BRAND.ramps.primary, 600: "#123456" },
+  },
+};
 
 afterEach(() => {
   vi.unstubAllEnvs();

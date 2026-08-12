@@ -13,7 +13,7 @@ export type ThemeLevel = "primary" | "middle" | "high" | "neutral";
 /**
  * Suy từ chính chú thích "Targeted for …" ở đầu mỗi file skin:
  * `hop-mau.ts:2` (tiểu học), `muc-tim.ts:2` (THCS), `bang-xanh.ts:2` (THPT/ĐH).
- * `hoc-vui` là thương hiệu trẻ em; `nha-nho` là bộ mặc định trung tính.
+ * `hoc-vui` ("Trời xanh") cũng nhắm tiểu học; `nha-nho` là bộ mặc định trung tính.
  *
  * `Record<ThemeId, …>` chứ không phải `Partial` — thêm một `ThemeId` mới mà
  * quên khai ở đây là lỗi biên dịch, không phải một bộ lọc rỗng lúc chạy.

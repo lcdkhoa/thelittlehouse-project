@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { hocVui } from "@/brands/hoc-vui";
 import { nhaNho } from "@/brands/nha-nho";
 import { getThemeSkin, THEME_IDS } from "@/themes/registry";
 import { PAGE_PATTERN_KEYS } from "./page-pattern";
@@ -20,10 +19,11 @@ describe("semanticCssVars — page pattern layer (D-354 pha 4)", () => {
     expect(vars["--lh-surface-raised"]).not.toContain("gradient");
   });
 
-  it("gives Học Vui its own pattern, not Nhà Nhỏ's", () => {
-    // Hai brand cùng emit một tên biến; nếu chuỗi giống nhau thì hoặc là hardcode
-    // hoặc là quên khai — cả hai đều là lỗi.
-    expect(semanticCssVars(hocVui)["--lh-page-pattern"]).not.toBe(
+  it("gives another skin its own pattern, not Nhà Nhỏ's", () => {
+    // Hai bộ cùng emit một tên biến; nếu chuỗi giống nhau thì hoặc là hardcode
+    // hoặc là quên khai — cả hai đều là lỗi. (Trước D-378 vế so sánh là brand
+    // `hoc-vui`; brand đó đã bị xoá, phần thị giác ở lại làm skin.)
+    expect(semanticCssVars(getThemeSkin("hoc-vui"))["--lh-page-pattern"]).not.toBe(
       semanticCssVars(nhaNho)["--lh-page-pattern"],
     );
   });

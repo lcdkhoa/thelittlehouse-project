@@ -544,7 +544,7 @@ export const en: Messages = {
     default: "Platform default",
     names: {
       "nha-nho": "Nhà nhỏ",
-      "hoc-vui": "Học vui",
+      "hoc-vui": "Trời xanh",
       "hop-mau": "Hộp màu",
       "muc-tim": "Mực tím",
       "bang-xanh": "Bảng xanh",
@@ -1116,22 +1116,6 @@ export const en: Messages = {
     },
   },
   landing: {
-    hocVui: {
-      tagline: "The learning platform for primary-school students",
-      badges: "Safe · Friendly · Effective",
-      welcome: "Welcome back!",
-      slogan: "Learn every day, improve one small step at a time!",
-      signInTitle: "Sign in",
-      noAccount: "Don't have an account yet?",
-      feature1Title: "Lively lessons",
-      feature1Desc: "Easy to understand and remember",
-      feature2Title: "Learn through play",
-      feature2Desc: "Learning that feels like fun",
-      feature3Title: "Progress every day",
-      feature3Desc: "Earn badges you deserve",
-      feature4Title: "A safe environment",
-      feature4Desc: "Your information stays protected",
-    },
     features: {
       heading: "A school inside a little house",
       subheading: "Everything you need to learn deeply and teach well — in one warm place.",
