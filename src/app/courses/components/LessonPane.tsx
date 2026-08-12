@@ -13,7 +13,7 @@ import {
   MedalIcon,
   StickyNoteIcon,
 } from "@/components/icons";
-import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernAlert from "@/components/ModernAlert";
@@ -347,20 +347,25 @@ export default function LessonPane({
         >
           <Box sx={{ ...contentMeasureSx, mx: "auto", width: "100%" }}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              {/* Màu theo LOẠI BÀI, không phải màu thương hiệu (Đ-1, D-383). Trước
+                  đây cả icon và nhãn đều bị ép `primary.main`, nên đầu bài học nào
+                  cũng một màu — dù PlayerProgressBar ngay trên nó đã hiện tile có
+                  màu theo loại bài. Đó là thiếu nhất quán trong cùng bề mặt học sinh. */}
               <LessonTypeIcon
                 type={lesson.type as LessonType}
                 tile={false}
                 size={18}
-                sx={{ color: "primary.main" }}
+                data-testid="lesson-type-icon"
               />
               <Typography
                 component="span"
                 variant="caption"
+                data-testid="lesson-type-eyebrow"
                 sx={{
                   fontWeight: 800,
                   letterSpacing: "0.09em",
                   textTransform: "uppercase",
-                  color: "primary.main",
+                  color: LESSON_TYPE_META[lesson.type as LessonType].color,
                 }}
               >
                 {labelForType(lesson.type, t)}
@@ -772,6 +777,7 @@ export default function LessonPane({
           fullWidth
           value={noteBody}
           onChange={(e) => setNoteBody(e.target.value)}
+          aria-label={t("courses.notes.notePlaceholder")}
           placeholder={t("courses.notes.notePlaceholder")}
           slotProps={{ htmlInput: { maxLength: 4000 } }}
         />

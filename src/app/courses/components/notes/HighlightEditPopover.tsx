@@ -91,6 +91,7 @@ export default function HighlightEditPopover({
           fullWidth
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          aria-label={t("courses.notes.notePlaceholder")}
           placeholder={t("courses.notes.notePlaceholder")}
           slotProps={{ htmlInput: { maxLength: 4000 } }}
         />

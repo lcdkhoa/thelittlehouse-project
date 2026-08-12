@@ -97,7 +97,12 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
   };
 
   if (notes.length === 0) {
-    return <ModernEmptyState icon={<StickyNoteIcon />} description={t("myLearning.notesEmpty")} />;
+    return (
+      <ModernEmptyState
+        icon={<StickyNoteIcon size={32} />}
+        description={t("myLearning.notesEmpty")}
+      />
+    );
   }
 
   // Deleting a course's last note drops its group — fall back to the grid.

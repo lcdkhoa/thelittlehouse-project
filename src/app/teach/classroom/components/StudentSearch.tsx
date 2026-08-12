@@ -53,6 +53,7 @@ export default function StudentSearch({
         // vào một ô trống mới thấy lại trang bình thường.
         if (!value.trim() && initialQuery) submit();
       }}
+      aria-label={t("teach.hub.studentSearch.placeholder")}
       placeholder={t("teach.hub.studentSearch.placeholder")}
       size="small"
       sx={{ minWidth: 240 }}

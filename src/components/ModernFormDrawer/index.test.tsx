@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, userEvent } from "../../../test/render";
-import ModernFormDrawer, { DrawerSection, FieldLabel } from "./index";
+import ModernFormDrawer, { DrawerSection } from "./index";
 
 /**
  * ModernFormDrawer — the shared right-side authoring drawer. Renders into a MUI
@@ -58,8 +58,14 @@ describe("<ModernFormDrawer />", () => {
   });
 });
 
-describe("DrawerSection / FieldLabel", () => {
-  it("DrawerSection shows its title + children", () => {
+/**
+ * `FieldLabel` bị XOÁ ở Đ-7 (D-384) cùng 3 test của nó. Nó dựng một
+ * `Typography` trần nên nhìn như nhãn mà không nối với ô nào — đó là toàn bộ lý
+ * do của Đ-7. Nhãn trường giờ đi qua `ModernTextField labelPlacement="above"`
+ * (input) hoặc `ModernField` (nhóm), và cả hai đều có test liên kết thật.
+ */
+describe("DrawerSection", () => {
+  it("shows its title + children", () => {
     renderWithProviders(
       <DrawerSection title="Basics">
         <div>inner field</div>
@@ -67,20 +73,5 @@ describe("DrawerSection / FieldLabel", () => {
     );
     expect(screen.getByText("Basics")).toBeInTheDocument();
     expect(screen.getByText("inner field")).toBeInTheDocument();
-  });
-
-  it("FieldLabel marks a required field with an asterisk and a plain one without", () => {
-    const { rerender } = renderWithProviders(<FieldLabel label="Email" required />);
-    expect(screen.getByText("Email")).toBeInTheDocument();
-    expect(screen.getByText("*")).toBeInTheDocument();
-
-    rerender(<FieldLabel label="Nickname" />);
-    expect(screen.queryByText("*")).not.toBeInTheDocument();
-  });
-
-  it("FieldLabel renders an info tooltip button when a hint is given", () => {
-    renderWithProviders(<FieldLabel label="Slug" hint="URL-safe identifier" />);
-    // The hint surfaces as an accessible info affordance labelled by the field.
-    expect(screen.getByRole("button", { name: "Slug" })).toBeInTheDocument();
   });
 });

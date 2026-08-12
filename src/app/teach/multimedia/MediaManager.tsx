@@ -24,7 +24,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
@@ -787,6 +787,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             <ModernTextField
               size="small"
               kind="search"
+              // Nhãn ẩn: hàng công cụ này cố ý không có nhãn nhìn thấy, nhưng
+              // `placeholder` KHÔNG phải tên khả truy cập — nó biến mất khi gõ.
+              aria-label={t("teach.media.search")}
               placeholder={t("teach.media.search")}
               value={q}
               onChange={(e) => {
@@ -954,8 +957,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               </ModernAlert>
             ) : null}
             <Box>
-              <FieldLabel label={t("teach.media.fieldName")} />
+              {/* Đ-7: nhãn đi qua prop `label` + labelPlacement="above" nên nó
+                  thật sự nối với ô bằng htmlFor. CỐ Ý không truyền `id` riêng —
+                  `meta.fieldProps("name")` đã cấp id, và đè nó sẽ phá
+                  focus/scroll tới ô sai của tầng 1 báo lỗi (D-317/318). */}
               <ModernTextField
+                label={t("teach.media.fieldName")}
+                labelPlacement="above"
                 value={editName}
                 {...meta.fieldProps("name")}
                 onChange={(e) => {
@@ -971,8 +979,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               />
             </Box>
             <Box>
-              <FieldLabel label={t("teach.media.fieldDescription")} />
               <ModernTextField
+                label={t("teach.media.fieldDescription")}
+                labelPlacement="above"
                 value={editDescription}
                 {...meta.fieldProps("description")}
                 onChange={(e) => {
@@ -986,8 +995,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
               />
             </Box>
             <Box>
-              <FieldLabel label={t("teach.media.fieldUrl")} />
+              {/* Ô này KHÔNG đi qua fieldProps (nó readOnly, không tham gia luật
+                  lỗi form) nên phải tự mang `id` để nhãn nối được. */}
               <ModernTextField
+                id="media-field-url"
+                label={t("teach.media.fieldUrl")}
+                labelPlacement="above"
                 value={selected.url ?? ""}
                 fullWidth
                 placeholder={t("teach.media.fieldUrlEmpty")}
@@ -1007,8 +1020,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 every question/lesson reusing the clip picks it up. Audio only. */}
             {selected.kind === "AUDIO" ? (
               <Box>
-                <FieldLabel label={t("teach.media.transcript")} />
                 <ModernTextField
+                  label={t("teach.media.transcript")}
+                  labelPlacement="above"
                   value={editTranscript}
                   {...meta.fieldProps("transcript", t("teach.media.transcriptHint"))}
                   onChange={(e) => {

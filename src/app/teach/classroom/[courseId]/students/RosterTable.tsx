@@ -288,6 +288,7 @@ export default function RosterTable({
           >
             <ModernTextField
               kind="search"
+              aria-label={t("teach.hub.roster.search")}
               placeholder={t("teach.hub.roster.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -303,7 +304,7 @@ export default function RosterTable({
         {classKind === "OPEN" && rows.length === 0 ? (
           <Box sx={{ p: 2 }}>
             <ModernEmptyState
-              icon={<UsersIcon size={28} />}
+              icon={<UsersIcon size={32} />}
               description={t("teach.class.openLearnersEmpty")}
             />
           </Box>

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { nhaNho } from "@/brands/nha-nho";
-import { getThemeSkin, THEME_IDS } from "@/themes/registry";
+import { LESSON_TYPES } from "@/lib/validation";
+import { getThemeSkin, THEME_IDS, THEMES } from "@/themes/registry";
+import {
+  LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
+  LESSON_TYPE_WASH_VAR,
+  lessonTypeColors,
+} from "./lesson-type-colors";
 import { PAGE_PATTERN_KEYS } from "./page-pattern";
 import { semanticCssVars } from "./semantic";
 
@@ -48,5 +55,44 @@ describe("semanticCssVars — page pattern layer (D-354 pha 4)", () => {
   it("gives all skins a visually distinct pattern", () => {
     const seen = THEME_IDS.map((id) => semanticCssVars(getThemeSkin(id))["--lh-page-pattern"]);
     expect(new Set(seen).size, "two skins share the same pattern string").toBe(THEME_IDS.length);
+  });
+});
+
+describe("semanticCssVars — màu loại bài (D-383)", () => {
+  it("bơm đủ 18 biến loại bài: màu + wash là hex đặc, rgb là bộ ba kênh", () => {
+    const vars = semanticCssVars(THEMES["nha-nho"].skin);
+    for (const t of LESSON_TYPES) {
+      expect(vars[LESSON_TYPE_COLOR_VAR[t]]).toMatch(/^#[0-9A-F]{6}$/);
+      expect(vars[LESSON_TYPE_WASH_VAR[t]]).toMatch(/^#[0-9A-F]{6}$/);
+      expect(vars[LESSON_TYPE_RGB_VAR[t]]).toMatch(/^\d{1,3} \d{1,3} \d{1,3}$/);
+    }
+  });
+
+  it("khớp đúng giá trị lessonTypeColors trả về", () => {
+    const skin = THEMES["muc-tim"].skin;
+    const vars = semanticCssVars(skin);
+    const colors = lessonTypeColors(skin);
+    for (const t of LESSON_TYPES) {
+      expect(vars[LESSON_TYPE_COLOR_VAR[t]]).toBe(colors[t].color);
+      expect(vars[LESSON_TYPE_WASH_VAR[t]]).toBe(colors[t].wash);
+    }
+  });
+
+  it("hai skin khác nhau cho bộ màu loại bài khác nhau", () => {
+    const a = semanticCssVars(THEMES["nha-nho"].skin);
+    const b = semanticCssVars(THEMES["hop-mau"].skin);
+    expect(a[LESSON_TYPE_COLOR_VAR.READING]).not.toBe(b[LESSON_TYPE_COLOR_VAR.READING]);
+  });
+
+  it("mọi skin đều bơm đủ 12 biến, không skin nào thiếu", () => {
+    for (const id of THEME_IDS) {
+      const vars = semanticCssVars(getThemeSkin(id));
+      const keys = [
+        ...LESSON_TYPES.map((t) => LESSON_TYPE_COLOR_VAR[t]),
+        ...LESSON_TYPES.map((t) => LESSON_TYPE_WASH_VAR[t]),
+        ...LESSON_TYPES.map((t) => LESSON_TYPE_RGB_VAR[t]),
+      ];
+      for (const k of keys) expect(vars[k], `${id} thiếu ${k}`).toBeTruthy();
+    }
   });
 });

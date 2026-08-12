@@ -9,7 +9,14 @@ const flags = vi.hoisted(() => ({ canRubric: true }));
 const openUpgrade = vi.fn();
 vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade }),
-  useFeature: () => ({ allowed: flags.canRubric, requiredPlan: "premium" }),
+}));
+// D-219: cổng rubric giải trên tier CHỦ KHOÁ (server dùng
+// requireFeatureForTier(ctx.ownerTier, …)), nên component đọc useOwnerFeature —
+// mock đúng tầng đó. Ca hai tier LỆCH nhau nằm ở
+// AssignmentConfigPanel.owner-gate.test.tsx với provider THẬT: một mock như dưới
+// đây làm hai tầng thành một nên không thể bắt được bug ấy.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: () => flags.canRubric,
 }));
 
 function renderPanel(props: Partial<Parameters<typeof AssignmentConfigPanel>[0]> = {}) {
@@ -171,7 +178,7 @@ describe("AssignmentConfigPanel", () => {
     fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
     fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
     expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole("button", { name: "remove" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove criterion / })[1]);
     expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(1);
   });
 

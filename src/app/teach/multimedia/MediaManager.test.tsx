@@ -866,3 +866,42 @@ describe("MediaManager — thùng rác", () => {
     expect(screen.queryByText("1 selected")).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 — 4 `FieldLabel` + 1 hộp tìm kiếm trong file này trở thành nhãn thật /
+ * `aria-label`. Ba ô meta nhận `id` từ `useFormErrors.fieldProps(...)`; CỐ Ý
+ * không truyền `id` riêng cho chúng, vì đè id sẽ phá focus/scroll của tầng 1
+ * báo lỗi (D-317/318).
+ */
+describe("MediaManager — tên khả truy cập của các ô (Đ-7)", () => {
+  it("hộp tìm kiếm có tên dù không có nhãn nhìn thấy", async () => {
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    expect(screen.getByLabelText("Search by name")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("ba ô meta trong drawer tìm được bằng nhãn", async () => {
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByDisplayValue("hls:g")).toBeInTheDocument());
+
+    expect(screen.getByLabelText("Name")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Description")).toBeInTheDocument();
+    expect(screen.getByLabelText("URL")).toBeInTheDocument();
+  });
+
+  it("ô name giữ nguyên id do fieldProps cấp — đè id sẽ phá focus của tầng 1 lỗi", async () => {
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByDisplayValue("hls:g")).toBeInTheDocument());
+
+    // useFormErrors đặt id theo khuôn `<idPrefix>-<field>`; nhãn phải trỏ đúng nó.
+    const input = screen.getByLabelText("Name");
+    const id = input.getAttribute("id");
+    expect(id).toBeTruthy();
+    expect(id).toContain("name");
+    expect(document.querySelector(`label[for="${id}"]`)?.textContent).toContain("Name");
+  });
+});

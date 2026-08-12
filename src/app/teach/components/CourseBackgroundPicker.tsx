@@ -77,6 +77,7 @@ export default function CourseBackgroundPicker({
           icon={<PaletteIcon size={20} sx={{ color: "text.secondary" }} />}
         />
         <ToggleButtonGroup
+          aria-label={t("teach.fields.background.typeLabel")}
           exclusive
           size="small"
           value={value.bgType}

@@ -80,6 +80,7 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
         }}
         onKeyDown={handleKeyDown}
         placeholder={t("help.search.placeholder")}
+        aria-label={t("help.search.placeholder")}
         slotProps={{
           input: {
             startAdornment: (

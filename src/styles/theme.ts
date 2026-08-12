@@ -33,6 +33,7 @@ interface TypographyConfig {
   body2: TypographyVariant;
   body3: TypographyVariant;
   subtitle1: TypographyVariant;
+  subtitle2: TypographyVariant;
   button: TypographyVariant;
   caption: TypographyVariant;
   caption1: TypographyVariant;
@@ -136,6 +137,19 @@ function buildTypography(skin: ThemeSkin): TypographyConfig {
       fontSize: "1.0625rem", // 17px
       fontWeight: 600,
       lineHeight: 1.6,
+    },
+
+    // Bậc NHÃN TRƯỜNG (Đ-7 / D-384). Trước đây variant này không được khai nên
+    // giá trị của nó là default MUI — tức nằm NGOÀI quyền điều khiển của skin.
+    // Đo được bằng probe, chỉ hai thuộc tính thật sự lệch: fontWeight 500 (dù
+    // 26/39 call site cưỡng chế 600 bằng `sx` ⇒ 600 là ý định thật của
+    // codebase) và lineHeight 1.57. fontSize đã đúng 0.875rem và fontFamily đã
+    // đúng font skin, nên khai lại đúng chúng để giá trị không nhảy.
+    subtitle2: {
+      fontFamily: body,
+      fontSize: "0.875rem", // 14px
+      fontWeight: 600,
+      lineHeight: 1.5,
     },
 
     button: {

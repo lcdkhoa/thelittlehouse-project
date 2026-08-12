@@ -28,7 +28,7 @@ export default function CourseGrid({ courses }: { courses: CourseCardRow[] }) {
     <ModernPanel title={t("teach.hub.courses.title")} count={courses.length || undefined}>
       {courses.length === 0 ? (
         <ModernEmptyState
-          icon={<BookIcon size={28} />}
+          icon={<BookIcon size={32} />}
           description={t("teach.hub.courses.empty")}
         />
       ) : (

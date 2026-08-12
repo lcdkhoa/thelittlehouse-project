@@ -644,3 +644,75 @@ describe("LessonEditor numeric validation (D-199)", () => {
     expect(screen.getByText("70%")).toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 — 12 `FieldLabel` trong file này, tất cả đứng trên một ô nhập (không có
+ * nhóm nào). Bốn ô là `select` (loại bài / sub-module / số lần làm / cách hoàn
+ * thành) và chỉ nối được bằng `slotProps.select.labelId`. Nhãn ngưỡng hoàn thành
+ * là nhãn ĐỘNG (percent vs seconds tuỳ `rule`).
+ *
+ * Nhánh phải phủ: `type === "QUIZ"` mở khối exam + passing score + max attempts;
+ * nhánh không-QUIZ mở khối completion rule + threshold. Hai nhánh dựng HAI tập
+ * ô khác nhau, nên test một nhánh không chứng minh nhánh kia.
+ */
+describe("LessonEditor — tên khả truy cập của các ô trong drawer (Đ-7)", () => {
+  const openDrawer = async (lesson: LessonProp = lessonFixture()) => {
+    const user = userEvent.setup();
+    renderEditor(lesson);
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    return user;
+  };
+
+  it("ô cơ bản: tiêu đề (chữ) và loại bài (select)", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText(/^Title/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByRole("combobox", { name: "Lesson type" })).toBeInTheDocument();
+  });
+
+  it("ô thời lượng có nhãn (không hiện với DISCUSSION)", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText("Duration (minutes)")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("DISCUSSION không dựng ô thời lượng, nên không có nhãn mồ côi", async () => {
+    await openDrawer(lessonFixture({ type: "DISCUSSION" }));
+    expect(screen.queryByLabelText("Duration (minutes)")).not.toBeInTheDocument();
+  });
+
+  it("nhánh QUIZ: giới hạn thời gian, số câu rút, điểm đạt và số lần làm đều có nhãn", async () => {
+    await openDrawer(lessonFixture({ type: "QUIZ" }));
+    expect(screen.getByLabelText("Time limit")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Questions drawn per attempt")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText(/^Passing score/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByRole("combobox", { name: "Max attempts" })).toBeInTheDocument();
+  });
+
+  it("nhánh KHÔNG-QUIZ: cách hoàn thành là select có tên, ngưỡng nhãn ĐỘNG = percent", async () => {
+    // `WATCH_END` là rule thật (validation.ts:299 COMPLETION_RULES);
+    // thresholdUnit("WATCH_END") === "percent" (lesson-completion.ts:57).
+    await openDrawer(lessonFixture({ type: "VIDEO", completionRule: "WATCH_END" }));
+    expect(screen.getByRole("combobox", { name: "How it's completed" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Percent to watch (%)")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.queryByLabelText("Minimum seconds")).not.toBeInTheDocument();
+  });
+
+  it("ngưỡng nhãn ĐỘNG = seconds với MIN_TIME — chốt là nhãn thật sự đổi theo rule", async () => {
+    await openDrawer(lessonFixture({ type: "READING", completionRule: "MIN_TIME" }));
+    expect(screen.getByLabelText("Minimum seconds")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.queryByLabelText("Percent to watch (%)")).not.toBeInTheDocument();
+  });
+
+  it("rule không có ngưỡng (MANUAL) thì không dựng ô ngưỡng nào", async () => {
+    await openDrawer(lessonFixture({ type: "READING", completionRule: "MANUAL" }));
+    expect(screen.queryByLabelText("Minimum seconds")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Percent to watch (%)")).not.toBeInTheDocument();
+  });
+
+  it("tooltip gợi ý KHÔNG chiếm tên của ô — đúng một element trả lời tên loại bài", async () => {
+    await openDrawer();
+    expect(
+      screen.getByRole("button", { name: "More information about Lesson type" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox", { name: "Lesson type" })).toHaveLength(1);
+  });
+});

@@ -37,7 +37,8 @@ import JsonImportPreviewDialog, {
 } from "@/components/quiz/JsonImportPreviewDialog";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
-import { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import { DrawerSection } from "@/components/ModernFormDrawer";
+import ModernField from "@/components/ModernField";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
@@ -478,6 +479,9 @@ export default function BankManager() {
             <ModernTextField
               size="small"
               kind="search"
+              // Nhãn ẩn: hàng công cụ cố ý không có nhãn nhìn thấy, và
+              // `placeholder` biến mất khi gõ nên không phải tên khả truy cập.
+              aria-label={t("teach.bank.search")}
               placeholder={t("teach.bank.search")}
               value={q}
               onChange={(e) => {
@@ -700,8 +704,11 @@ function QuestionDialog({
       ) : null}
       <Stack spacing={2}>
         <Box>
-          <FieldLabel label={t("teach.bank.prompt")} required />
           <ModernTextField
+            id="bank-prompt"
+            label={t("teach.bank.prompt")}
+            labelPlacement="above"
+            required
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             fullWidth
@@ -711,8 +718,13 @@ function QuestionDialog({
         </Box>
         <Stack direction="row" spacing={2}>
           <Box sx={{ flex: 1 }}>
-            <FieldLabel label={t("teach.bank.type")} />
+            {/* `select`: ModernTextField nối nhãn bằng slotProps.select.labelId,
+                vì MUI dựng combobox là một <div> mà <label htmlFor> không nối
+                được (đo được: getByLabelText ném lỗi "non-labellable"). */}
             <ModernTextField
+              id="bank-type"
+              label={t("teach.bank.type")}
+              labelPlacement="above"
               select
               value={type}
               onChange={(e) => {
@@ -741,8 +753,10 @@ function QuestionDialog({
             </ModernTextField>
           </Box>
           <Box sx={{ width: 120 }}>
-            <FieldLabel label={t("teach.bank.points")} />
             <ModernTextField
+              id="bank-points"
+              label={t("teach.bank.points")}
+              labelPlacement="above"
               type="number"
               value={points}
               onChange={(e) => setPoints(Math.max(1, Number(e.target.value)))}
@@ -752,8 +766,7 @@ function QuestionDialog({
         </Stack>
 
         {isChoice ? (
-          <Box>
-            <FieldLabel label={t("teach.bank.options")} />
+          <ModernField id="bank-options" label={t("teach.bank.options")}>
             <Stack spacing={1}>
               {options.map((o, i) => (
                 <Stack key={i} direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -761,6 +774,15 @@ function QuestionDialog({
                     sx={{ m: 0 }}
                     control={
                       <Checkbox
+                        // `label=""` ở FormControlLabel nghĩa là ô này VÔ DANH —
+                        // đo được, và nó là 1 trong 2 ca mà bộ quét của tôi từng
+                        // xếp nhầm thành "có nhãn vì bọc FormControlLabel".
+                        // Tên phải mang chỉ số, không thì mọi hàng cùng một tên.
+                        // `slotProps.input`, KHÔNG `inputProps`: đo được là
+                        // `inputProps` bị MUI 9 bỏ qua hoàn toàn (ra null).
+                        slotProps={{
+                          input: { "aria-label": t("teach.bank.optionCorrect", { n: i + 1 }) },
+                        }}
                         checked={o.isCorrect}
                         onChange={(e) =>
                           setOptions((os) =>
@@ -774,6 +796,7 @@ function QuestionDialog({
                     label=""
                   />
                   <ModernTextField
+                    aria-label={t("teach.bank.optionItem", { n: i + 1 })}
                     value={o.text}
                     placeholder={t("teach.bank.optionText")}
                     onChange={(e) =>
@@ -803,7 +826,7 @@ function QuestionDialog({
                 {t("teach.bank.addOption")}
               </ModernButton>
             </Stack>
-          </Box>
+          </ModernField>
         ) : isChart ? (
           <ChartQuestionFields chart={chart} onChange={setChart} t={t} />
         ) : (
@@ -811,8 +834,10 @@ function QuestionDialog({
         )}
 
         <Box>
-          <FieldLabel label={t("teach.bank.explanation")} />
           <ModernTextField
+            id="bank-explanation"
+            label={t("teach.bank.explanation")}
+            labelPlacement="above"
             value={explanation}
             onChange={(e) => setExplanation(e.target.value)}
             fullWidth
@@ -832,7 +857,12 @@ function QuestionDialog({
               />
             ))}
           </Stack>
+          {/* Ô duy nhất trong DrawerSection "Tags" ⇒ nhãn nhìn thấy sẽ trùng
+              tiêu đề section. Nhãn ẩn, tái dùng đúng khoá đó — không thêm khoá
+              i18n mới cho một chuỗi đã có. */}
           <ModernTextField
+            id="bank-tag-input"
+            aria-label={t("teach.bank.tags")}
             size="small"
             placeholder={t("teach.bank.tagsPlaceholder")}
             value={tagInput}

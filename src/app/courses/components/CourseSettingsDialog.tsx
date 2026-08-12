@@ -113,6 +113,7 @@ export default function CourseSettingsDialog({
             </Typography>
           </Stack>
           <Slider
+            aria-label={t("courses.settings.fontSize")}
             size="small"
             value={settings.fontScale}
             min={FONT_SCALE_MIN}

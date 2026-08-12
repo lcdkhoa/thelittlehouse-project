@@ -14,6 +14,11 @@ export default function AuthTextField({ sx, ...props }: ModernTextFieldProps) {
   return (
     <ModernTextField
       labelPlacement="above"
+      // Đ-7 made "field" (subtitle2 14px/600, text.primary) the default label
+      // shape so the authoring drawers keep their look. Auth asked for the
+      // smaller, quieter label (D-328), so it opts back into that explicitly —
+      // before `{...props}` so a call site can still override.
+      labelVariant="compact"
       fullWidth
       {...props}
       sx={[

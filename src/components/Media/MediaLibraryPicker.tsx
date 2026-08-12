@@ -163,7 +163,7 @@ export default function MediaLibraryPicker({
           : "editor.media.libraryEmptyImage";
     return (
       <ModernEmptyState
-        icon={kind === "AUDIO" ? <HeadphonesIcon /> : <FolderIcon />}
+        icon={kind === "AUDIO" ? <HeadphonesIcon size={32} /> : <FolderIcon size={32} />}
         title={t(emptyKey)}
         description={t("editor.media.libraryHint")}
       />
@@ -174,6 +174,7 @@ export default function MediaLibraryPicker({
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
         <ModernTextField
+          aria-label={t("editor.media.librarySearch")}
           placeholder={t("editor.media.librarySearch")}
           value={q}
           onChange={(e) => setQ(e.target.value)}

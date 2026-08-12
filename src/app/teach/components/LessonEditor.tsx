@@ -43,7 +43,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
-import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
@@ -976,11 +976,7 @@ export default function LessonEditor({
           <Stat
             icon={<MedalIcon size={20} />}
             palette="success"
-            value={
-              optional
-                ? t("teach.lesson.stats.passingScoreOptional")
-                : `${passingScore}%`
-            }
+            value={optional ? t("teach.lesson.stats.passingScoreOptional") : `${passingScore}%`}
             label={t("teach.lesson.stats.passingScore")}
           />
           {Number(minutes) > 0 ? (
@@ -1045,8 +1041,10 @@ export default function LessonEditor({
         {/* Basics */}
         <DrawerSection title={t("teach.lesson.sectionBasic")}>
           <Box>
-            <FieldLabel label={t("teach.fields.title")} required />
             <ModernTextField
+              id="lesson-title"
+              label={t("teach.fields.title")}
+              labelPlacement="above"
               value={title}
               onChange={(e) => {
                 setUserTouchedMeta(true);
@@ -1058,8 +1056,11 @@ export default function LessonEditor({
             />
           </Box>
           <Box>
-            <FieldLabel label={t("teach.fields.lessonType")} hint={t("teach.lesson.tips.type")} />
             <ModernTextField
+              id="lesson-type"
+              label={t("teach.fields.lessonType")}
+              labelPlacement="above"
+              hint={t("teach.lesson.tips.type")}
               select
               value={type}
               onChange={(e) => {
@@ -1079,11 +1080,11 @@ export default function LessonEditor({
           {/* Discussions are open-ended → no duration. */}
           {type !== "DISCUSSION" ? (
             <Box>
-              <FieldLabel
-                label={t("teach.lesson.estimatedMinutes")}
-                hint={t("teach.lesson.tips.minutes")}
-              />
               <ModernTextField
+                id="lesson-minutes"
+                label={t("teach.lesson.estimatedMinutes")}
+                labelPlacement="above"
+                hint={t("teach.lesson.tips.minutes")}
                 type="number"
                 value={minutes}
                 onChange={(e) => {
@@ -1133,8 +1134,11 @@ export default function LessonEditor({
           ) : null}
           {sections.length > 0 ? (
             <Box>
-              <FieldLabel label={t("teach.lesson.section")} hint={t("teach.lesson.tips.section")} />
               <ModernTextField
+                id="lesson-section"
+                label={t("teach.lesson.section")}
+                labelPlacement="above"
+                hint={t("teach.lesson.tips.section")}
                 select
                 value={sectionId}
                 onChange={(e) => {
@@ -1179,11 +1183,11 @@ export default function LessonEditor({
         {type === "QUIZ" ? (
           <DrawerSection title={t("teach.quiz.exam.title")}>
             <Box>
-              <FieldLabel
-                label={t("teach.quiz.exam.timeLimit")}
-                hint={t("teach.quiz.exam.timeLimitHint")}
-              />
               <ModernTextField
+                id="lesson-time-limit"
+                label={t("teach.quiz.exam.timeLimit")}
+                labelPlacement="above"
+                hint={t("teach.quiz.exam.timeLimitHint")}
                 type="number"
                 value={timeLimitMin}
                 onChange={(e) => {
@@ -1210,11 +1214,11 @@ export default function LessonEditor({
               />
             </Box>
             <Box>
-              <FieldLabel
-                label={t("teach.quiz.exam.poolSize")}
-                hint={t("teach.quiz.exam.poolSizeHint")}
-              />
               <ModernTextField
+                id="lesson-pool-size"
+                label={t("teach.quiz.exam.poolSize")}
+                labelPlacement="above"
+                hint={t("teach.quiz.exam.poolSizeHint")}
                 type="number"
                 value={poolSize}
                 onChange={(e) => {
@@ -1269,11 +1273,11 @@ export default function LessonEditor({
           ) : null}
           {type === "QUIZ" ? (
             <Box>
-              <FieldLabel
-                label={t("teach.quiz.passingScore")}
-                hint={t("teach.lesson.completion.quizScoreHint")}
-              />
               <ModernTextField
+                id="lesson-passing-score"
+                label={t("teach.quiz.passingScore")}
+                labelPlacement="above"
+                hint={t("teach.lesson.completion.quizScoreHint")}
                 type="number"
                 value={passingScore}
                 onChange={(e) =>
@@ -1293,11 +1297,11 @@ export default function LessonEditor({
               {/* Teacher-set attempt cap (D-226) — a management setting, not a
                   paid gate. null = unlimited (default). */}
               <Box sx={{ mt: 2.5 }}>
-                <FieldLabel
-                  label={t("teach.lesson.completion.maxAttempts")}
-                  hint={t("teach.lesson.completion.maxAttemptsHint")}
-                />
                 <ModernTextField
+                  id="lesson-max-attempts"
+                  label={t("teach.lesson.completion.maxAttempts")}
+                  labelPlacement="above"
+                  hint={t("teach.lesson.completion.maxAttemptsHint")}
                   select
                   value={
                     attemptsCustomMode
@@ -1324,8 +1328,10 @@ export default function LessonEditor({
                 </ModernTextField>
                 {attemptsCustomMode ? (
                   <Box sx={{ mt: 1 }}>
-                    <FieldLabel label={t("teach.lesson.completion.maxAttemptsCustomLabel")} />
                     <ModernTextField
+                      id="lesson-max-attempts-custom"
+                      label={t("teach.lesson.completion.maxAttemptsCustomLabel")}
+                      labelPlacement="above"
                       type="number"
                       value={maxAttempts ?? ""}
                       onChange={(e) => {
@@ -1344,11 +1350,11 @@ export default function LessonEditor({
           ) : (
             <>
               <Box>
-                <FieldLabel
-                  label={t("teach.lesson.completion.rule")}
-                  hint={t("teach.lesson.tips.completionRule")}
-                />
                 <ModernTextField
+                  id="lesson-completion-rule"
+                  label={t("teach.lesson.completion.rule")}
+                  labelPlacement="above"
+                  hint={t("teach.lesson.tips.completionRule")}
                   select
                   value={rule}
                   onChange={(e) => {
@@ -1368,14 +1374,16 @@ export default function LessonEditor({
               </Box>
               {ruleHasThreshold(rule) ? (
                 <Box>
-                  <FieldLabel
+                  {/* Nhãn ĐỘNG theo `rule`: percent vs seconds. Chuyển nguyên
+                      xi, không hằng hoá một trong hai. */}
+                  <ModernTextField
+                    id="lesson-completion-threshold"
                     label={
                       unit === "percent"
                         ? t("teach.lesson.completion.thresholdPercent")
                         : t("teach.lesson.completion.thresholdSeconds")
                     }
-                  />
-                  <ModernTextField
+                    labelPlacement="above"
                     type="number"
                     value={completionThreshold}
                     onChange={(e) => {
@@ -1459,9 +1467,13 @@ export default function LessonEditor({
             </Stack>
           ) : autosaveOn ? (
             <Box>
-              <FieldLabel label={t("teach.lesson.autosave.interval")} />
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              {/* Nhãn chuyển vào chính ô, nên hàng canh theo ĐÁY (flex-end) để
+                  chữ "giây" vẫn thẳng với ô chứ không thẳng với nhãn. */}
+              <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
                 <ModernTextField
+                  id="lesson-autosave-interval"
+                  label={t("teach.lesson.autosave.interval")}
+                  labelPlacement="above"
                   type="number"
                   value={autosave.intervalSec}
                   onChange={(e) =>

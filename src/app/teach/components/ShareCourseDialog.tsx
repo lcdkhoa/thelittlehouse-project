@@ -200,6 +200,7 @@ export default function ShareCourseDialog({
             size="small"
             id="share-invite-email"
             placeholder={t("teach.share.invitePlaceholder")}
+            aria-label={t("teach.share.invitePlaceholder")}
             value={email}
             error={emailError !== null}
             helperText={emailError ?? undefined}

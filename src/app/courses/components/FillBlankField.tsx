@@ -350,6 +350,7 @@ export function FillBlankStack({
                 value={value}
                 disabled={disabled}
                 onChange={(e) => onSet(bi, e.target.value)}
+                aria-label={t("courses.quiz.fillPlaceholder")}
                 placeholder={t("courses.quiz.fillPlaceholder")}
                 size="small"
                 fullWidth

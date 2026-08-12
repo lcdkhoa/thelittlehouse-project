@@ -6,6 +6,10 @@ import type { Messages } from "../index";
 export const en: Messages = {
   common: {
     appName: "Ngoi Nha Nho",
+    // Đ-7: names the hint tooltip that sits beside a field label. It must NOT
+    // equal the field's own name — two elements answering to "Slug" makes a
+    // screen reader ambiguous (and makes getByLabelText find both).
+    moreInfoAbout: "More information about {field}",
     share: "Share",
     linkCopied: "Link copied",
     sharePrivateNotice:
@@ -419,6 +423,8 @@ export const en: Messages = {
       subtitle: "Control which emails and course alerts you receive.",
       description: "Choose what we may send to your inbox.",
       courseTitle: "Course communications",
+      // Đ-7: một Select cho MỖI khoá học, nên tên phải kèm tên khoá.
+      coursePick: "Notifications for {course}",
       courseDescription:
         "Toggle and customize alerts for relevant announcements, reminders, or discussion forums activity for courses you're enrolled in.",
       selectedCount: "{count} of {count} selected",
@@ -1056,6 +1062,10 @@ export const en: Messages = {
       fUnit: "Unit",
       fEnumOptions: "Options (comma-separated)",
       inherit: "Default",
+      // Đ-7: names one cell of the plan × feature matrix. Without it every cell
+      // is announced as just "Default" (the placeholder), with no clue which
+      // feature or which plan it belongs to.
+      cellLabel: "{feature} — {plan}",
       pRank: "Rank",
       pPrice: "Price (VND)",
       pPricing: "Prices per term",
@@ -1571,6 +1581,9 @@ export const en: Messages = {
       deleteHighlight: "Remove highlight",
       highlightOnly: "Highlight (no note)",
       allLessons: "All lessons",
+      // Đ-7: bộ lọc này không có nhãn nhìn thấy nào (chỉ là một select trơ giữa
+      // danh sách ghi chú) nên nó cần một nhãn ẩn.
+      filterByLesson: "Filter notes by lesson",
       goToLesson: "Go to lesson",
       contentChanged: "Lesson content has changed",
       limitReached: "You've reached the notes limit.",
@@ -1921,6 +1934,10 @@ export const en: Messages = {
       accentLabel: "Course accent color",
       background: {
         label: "Content background",
+        // Đ-7/verify: tên cho ToggleButtonGroup chọn KIỂU nền, nằm bên trong
+        // ModernField đã mang tên "Content background". Phải KHÁC tên bọc ngoài,
+        // không thì hai group lồng nhau cùng tên (đúng lỗi đã sửa ở ProfileSection).
+        typeLabel: "Background type",
         none: "None",
         color: "Color",
         image: "Image",
@@ -1929,6 +1946,10 @@ export const en: Messages = {
         changeImage: "Change image",
       },
       outcomes: "Learning outcomes",
+      // Đ-7: mỗi HÀNG mục tiêu cần tên riêng có chỉ số. Nhãn của nhóm nằm trên
+      // ModernField; nếu mọi hàng cùng một tên thì screen reader không phân biệt
+      // được hàng 2 với hàng 5.
+      outcomeItem: "Learning outcome {n}",
       outcomesAdd: "Add outcome",
     },
     // Series — a shelf of related courses (D-147).
@@ -2454,6 +2475,10 @@ export const en: Messages = {
       criterionTitle: "Criterion title",
       criterionDesc: "Description (optional)",
       criterionPoints: "Points",
+      // Đ-7: hàng tiêu chí là hàng LẶP. Nhãn từng ô giữ gọn ("Points"), còn
+      // ngữ cảnh "hàng nào" đến từ tên của nhóm bọc hàng đó.
+      criterionRow: "Criterion {n}",
+      removeCriterion: "Remove criterion {n}",
       rubricSum: "Criteria total: {sum}/{max}",
       rubricSumError: "Criteria points must sum to the max points ({max}).",
       questionsTitle: "Questions",
@@ -2517,6 +2542,13 @@ export const en: Messages = {
       options: "Options",
       addOption: "Add option",
       optionText: "Option text",
+      // Đ-7: mỗi HÀNG đáp án cần tên riêng có chỉ số. Nếu mọi hàng cùng một tên
+      // thì người dùng screen reader không phân biệt được hàng 2 với hàng 5.
+      optionItem: "Option {n}",
+      optionCorrect: "Option {n} is correct",
+      // Đ-7: ô tích chọn một câu hỏi trong dialog lấy từ ngân hàng. Thẻ bọc là
+      // <Stack> trần nên ô tích không lấy được tên từ nội dung hàng.
+      selectQuestion: "Select this question",
       correct: "Correct",
       trueLabel: "True",
       falseLabel: "False",
@@ -2762,6 +2794,9 @@ export const en: Messages = {
     },
     class: {
       openClassLabel: "Self-paced learners",
+      // Đ-7: Select chọn lớp đang xem. FormControl bọc nó KHÔNG có InputLabel
+      // nên combobox vô danh — đo được.
+      pickClass: "Class being viewed",
       seatCount: "{count} seats in use",
       ended: "Ended",
       create: "Create class",
@@ -2816,6 +2851,10 @@ export const en: Messages = {
       admitSelected: "Admit to class ({count})",
       admitted: "Admitted {count} learners to the class",
       selectAll: "Select all",
+      // Đ-7: ô tích chọn từng học viên. Thẻ bọc là một <Box> trần (KHÔNG
+      // `component="label"`) nên ô tích không lấy được tên từ nội dung hàng —
+      // đo được, đây là ca thật, khác với ChoiceOptionCard.
+      selectLearner: "Select {name}",
       seatsLocked: "Out of seats ({current}/{limit} in use). Upgrade to admit more.",
       upgradeSeats: "Upgrade",
       admitByEmailTitle: "Invite / admit by email",
@@ -2915,6 +2954,15 @@ export const en: Messages = {
       optionsLabelSingle: "Options (select the one correct answer)",
       optionsLabelMulti: "Options (check all correct answers)",
       optionPlaceholder: "Option {number}",
+      // Đ-7: mọi ô dưới đây nằm trong hàng LẶP, nên tên phải mang chỉ số —
+      // không thì đáp án 1 và đáp án 5 đều đọc là "Đáp án".
+      optionCorrect: "Option {n} is correct",
+      trueFalseValue: "Statement {n} is true or false",
+      newVariant: "New accepted variant",
+      newBlankDistractor: "New distractor",
+      pairLeftItem: "Left item, pair {n}",
+      pairRightItem: "Right item, pair {n}",
+      extraRightItem: "Distractor answer {n}",
       addOption: "Add option",
       blanksLabel: "Blanks & accepted answers",
       blankLabel: "Blank {number}",
@@ -3052,6 +3100,9 @@ export const en: Messages = {
         categoriesLabel: "Categories (bins)",
         hint: "Learners drag each answer into the correct category. A category can hold many answers.",
         categoryPlaceholder: "Category name",
+        // Đ-7: hàng LẶP ⇒ tên mang chỉ số.
+        categoryItem: "Category {n} name",
+        answersItem: "Answers for category {n}",
         addCategory: "Add category",
         answersPlaceholder: "Answers in this category, separated by , or ;  (e.g. 150, 152; 155)",
         answerCount: "{count} answers",
@@ -3092,10 +3143,15 @@ export const en: Messages = {
         seriesHint:
           "Each row is one chart part with its label and correct value. Students rebuild this chart. For pie/area charts, values must total 100% (per column).",
         partLabelPlaceholder: "Part name (e.g. Agriculture)",
+        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số. GroupCard chỉ vẽ nhãn, nó KHÔNG
+        // dựng role="group" nên không cấp ngữ cảnh nhóm cho screen reader.
+        partItem: "Part {n} name",
         addSeries: "Add part",
         xLabelsLabel: "X-axis points (area chart)",
         xLabelPlaceholder: "e.g. 1990",
+        xLabelItem: "X-axis point {n}",
         addXLabel: "Add point",
+        newDistractor: "New distractor label",
         distractorsLabel: "Distractor labels",
         distractorsHint:
           "Wrong labels mixed into the chip tray to make labeling harder. Leave empty if not needed.",
@@ -3264,6 +3320,9 @@ export const en: Messages = {
       partCount: "Divide the circle into:",
       partCountOption: "{n} parts",
       partLabel: "Part {n}",
+      // Đ-7: hàng phần có HAI control — slider (giá trị) đã dùng `partLabel`, nên
+      // ô chọn tên phải có tên KHÁC, không thì hai control cùng một tên.
+      partNamePick: "Name of part {n}",
       chooseLabel: "Choose a label…",
       sumComplete: "100% reached! You can submit.",
       sumCurrent: "Current total: {sum}%",

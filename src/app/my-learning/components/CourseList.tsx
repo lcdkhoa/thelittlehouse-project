@@ -57,7 +57,7 @@ export default function CourseList({
   const [unenrollOpen, setUnenrollOpen] = useState(false);
 
   if (enrollments.length === 0) {
-    return <ModernEmptyState icon={<GraduationCapIcon />} description={emptyText} />;
+    return <ModernEmptyState icon={<GraduationCapIcon size={32} />} description={emptyText} />;
   }
 
   return (

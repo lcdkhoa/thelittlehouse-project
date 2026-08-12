@@ -265,6 +265,7 @@ export default function CoursesIndexClient({
                     <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
+                      aria-label={t("courses.index.searchPlaceholder")}
                       defaultValue={query}
                       placeholder={t("courses.index.searchPlaceholder")}
                       style={{
@@ -384,6 +385,7 @@ export default function CoursesIndexClient({
                     <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
+                      aria-label={t("courses.index.searchPlaceholder")}
                       defaultValue={query}
                       placeholder={t("courses.index.searchPlaceholder")}
                       style={{
@@ -447,7 +449,7 @@ export default function CoursesIndexClient({
       {/* ─── Courses: group rails (browse) or flat grid (filtered/single group) ─── */}
       {courses.length === 0 ? (
         <ModernEmptyState
-          icon={<GraduationCapIcon />}
+          icon={<GraduationCapIcon size={32} />}
           title={t("courses.index.noCoursesFound")}
           description={t("courses.index.noResultsHint")}
           action={

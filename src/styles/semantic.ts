@@ -11,6 +11,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { BrandConfig } from "@/brands/types";
+import {
+  LESSON_TYPE_COLOR_VAR,
+  LESSON_TYPE_RGB_VAR,
+  LESSON_TYPE_WASH_VAR,
+  lessonTypeColors,
+} from "./lesson-type-colors";
 import { buildPagePattern } from "./page-pattern";
 
 export type { SemanticScheme } from "@/brands/types";
@@ -27,6 +33,19 @@ export function semanticCssVars(
   const { ramps } = brand;
   const { neutral } = ramps;
   const pattern = buildPagePattern(s.background.pattern, ramps);
+  // Màu 6 loại bài suy từ ramp của chính skin này (D-383). Đặt ở đây chứ không ở
+  // theme.ts để `SkinThemeProvider` bọc lại được theo subtree — học sinh thấy màu
+  // theo skin của CHỦ khoá học, giống mọi biến --lh-* khác.
+  const lessonVars = Object.fromEntries(
+    Object.entries(lessonTypeColors(brand)).flatMap(([type, { color, wash, rgb }]) => {
+      const k = type as keyof typeof LESSON_TYPE_COLOR_VAR;
+      return [
+        [LESSON_TYPE_COLOR_VAR[k], color],
+        [LESSON_TYPE_WASH_VAR[k], wash],
+        [LESSON_TYPE_RGB_VAR[k], rgb],
+      ];
+    }),
+  );
   return {
     "--lh-surface-page": s.background.default,
     "--lh-surface-card": s.background.paper,
@@ -46,6 +65,7 @@ export function semanticCssVars(
     // Course-accent hook (D-125 §12): defaults to the brand action color; the
     // player overrides this var (whitelisted values only).
     "--lh-course-accent": s.primary.main,
+    ...lessonVars,
     // Chrome details consumed by theme.ts component overrides.
     "--lh-selection-bg": ramps.primary[100],
     "--lh-tooltip-bg": neutral[0],

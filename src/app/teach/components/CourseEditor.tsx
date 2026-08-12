@@ -82,7 +82,8 @@ import {
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
-import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import ModernField from "@/components/ModernField";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import ModernTabs from "@/components/ModernTabs";
 import CertificateSettings from "./CertificateSettings";
@@ -945,12 +946,11 @@ export default function CourseEditor({
         {/* Basics */}
         <DrawerSection title={t("teach.course.sectionBasic")}>
           <Box>
-            <FieldLabel
-              label={t("teach.fields.title")}
-              required
-              hint={t("teach.fields.tips.title")}
-            />
             <ModernTextField
+              id="course-title"
+              label={t("teach.fields.title")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.title")}
               value={meta.title}
               onChange={(e) => setMeta({ ...meta, title: e.target.value })}
               required
@@ -959,12 +959,11 @@ export default function CourseEditor({
             />
           </Box>
           <Box>
-            <FieldLabel
-              label={t("teach.fields.slugLabel")}
-              required
-              hint={t("teach.fields.tips.slug")}
-            />
             <ModernTextField
+              id="course-slug"
+              label={t("teach.fields.slugLabel")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.slug")}
               value={meta.slug}
               onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
               required
@@ -988,12 +987,11 @@ export default function CourseEditor({
             />
           </Box>
           <Box>
-            <FieldLabel
-              label={t("teach.fields.excerpt")}
-              required
-              hint={t("teach.fields.tips.excerpt")}
-            />
             <ModernTextField
+              id="course-excerpt"
+              label={t("teach.fields.excerpt")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.excerpt")}
               value={meta.excerpt}
               onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
               required
@@ -1008,11 +1006,11 @@ export default function CourseEditor({
         {/* Detailed description */}
         <DrawerSection title={t("teach.course.sectionDetail")}>
           <Box>
-            <FieldLabel
-              label={t("teach.fields.description")}
-              hint={t("teach.fields.tips.description")}
-            />
             <ModernTextField
+              id="course-description"
+              label={t("teach.fields.description")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.description")}
               value={meta.description}
               onChange={(e) => setMeta({ ...meta, description: e.target.value })}
               fullWidth
@@ -1025,49 +1023,59 @@ export default function CourseEditor({
 
         {/* "Bạn sẽ học được gì" bullets for the overview page (D-147) */}
         <DrawerSection title={t("teach.course.sectionOutcomes")}>
-          <FieldLabel label={t("teach.fields.outcomes")} hint={t("teach.fields.tips.outcomes")} />
-          <Box
-            sx={
-              JSON.stringify(meta.outcomes) !== JSON.stringify(course.outcomes ?? [])
-                ? dirtyContainerSx
-                : undefined
-            }
+          {/* ModernField bọc NGOÀI Box mang dirtyContainerSx — giữ nguyên hai
+              lớp, đừng gộp: ModernField có `sx` riêng, gộp vào sẽ mất chỉ báo
+              "đã đổi". */}
+          <ModernField
+            id="course-outcomes"
+            label={t("teach.fields.outcomes")}
+            hint={t("teach.fields.tips.outcomes")}
           >
-            <Stack spacing={1}>
-              {meta.outcomes.map((outcome, i) => (
-                <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <ModernTextField
-                    fullWidth
-                    value={outcome}
-                    onChange={(e) =>
-                      setMeta((m) => ({
-                        ...m,
-                        outcomes: m.outcomes.map((o, j) => (j === i ? e.target.value : o)),
-                      }))
-                    }
-                  />
-                  <IconButton
-                    size="small"
-                    aria-label={t("common.delete")}
-                    onClick={() =>
-                      setMeta((m) => ({ ...m, outcomes: m.outcomes.filter((_, j) => j !== i) }))
-                    }
-                  >
-                    <TrashIcon size={18} />
-                  </IconButton>
-                </Stack>
-              ))}
-              <Button
-                startIcon={<PlusIcon size={18} />}
-                size="small"
-                disabled={meta.outcomes.length >= 12}
-                onClick={() => setMeta((m) => ({ ...m, outcomes: [...m.outcomes, ""] }))}
-                sx={{ alignSelf: "flex-start" }}
-              >
-                {t("teach.fields.outcomesAdd")}
-              </Button>
-            </Stack>
-          </Box>
+            <Box
+              sx={
+                JSON.stringify(meta.outcomes) !== JSON.stringify(course.outcomes ?? [])
+                  ? dirtyContainerSx
+                  : undefined
+              }
+            >
+              <Stack spacing={1}>
+                {meta.outcomes.map((outcome, i) => (
+                  <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <ModernTextField
+                      id={`course-outcome-${i}`}
+                      aria-label={t("teach.fields.outcomeItem", { n: i + 1 })}
+                      fullWidth
+                      value={outcome}
+                      onChange={(e) =>
+                        setMeta((m) => ({
+                          ...m,
+                          outcomes: m.outcomes.map((o, j) => (j === i ? e.target.value : o)),
+                        }))
+                      }
+                    />
+                    <IconButton
+                      size="small"
+                      aria-label={t("common.delete")}
+                      onClick={() =>
+                        setMeta((m) => ({ ...m, outcomes: m.outcomes.filter((_, j) => j !== i) }))
+                      }
+                    >
+                      <TrashIcon size={18} />
+                    </IconButton>
+                  </Stack>
+                ))}
+                <Button
+                  startIcon={<PlusIcon size={18} />}
+                  size="small"
+                  disabled={meta.outcomes.length >= 12}
+                  onClick={() => setMeta((m) => ({ ...m, outcomes: [...m.outcomes, ""] }))}
+                  sx={{ alignSelf: "flex-start" }}
+                >
+                  {t("teach.fields.outcomesAdd")}
+                </Button>
+              </Stack>
+            </Box>
+          </ModernField>
         </DrawerSection>
 
         {/* Cover image — preview matches the course card (16:9), drag to reposition */}
@@ -1093,8 +1101,14 @@ export default function CourseEditor({
         {/* Classification — stacked full-width (tags can be many/long) */}
         <DrawerSection title={t("teach.course.sectionTaxonomy")}>
           <Box>
-            <FieldLabel label={t("teach.fields.category")} hint={t("teach.fields.tips.category")} />
+            {/* `select`: nhãn nối bằng slotProps.select.labelId (ModernTextField
+                tự lo). `displayEmpty` của caller được giữ — merge là
+                `{ labelId, ...caller.select }`. */}
             <ModernTextField
+              id="course-category"
+              label={t("teach.fields.category")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.category")}
               select
               fullWidth
               value={meta.categoryId}
@@ -1114,8 +1128,11 @@ export default function CourseEditor({
             </ModernTextField>
           </Box>
           <Box>
-            <FieldLabel label={t("teach.fields.level")} hint={t("teach.fields.tips.level")} />
             <ModernTextField
+              id="course-level"
+              label={t("teach.fields.level")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.level")}
               select
               fullWidth
               value={meta.level}
@@ -1130,8 +1147,11 @@ export default function CourseEditor({
             </ModernTextField>
           </Box>
           <Box>
-            <FieldLabel label={t("teach.fields.tags")} hint={t("teach.fields.tips.tags")} />
             <ModernTextField
+              id="course-tags"
+              label={t("teach.fields.tags")}
+              labelPlacement="above"
+              hint={t("teach.fields.tips.tags")}
               value={meta.tags}
               onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
               fullWidth
@@ -1144,8 +1164,11 @@ export default function CourseEditor({
         {isOwner ? (
           <DrawerSection title={t("teach.series.title")}>
             <Box>
-              <FieldLabel label={t("teach.series.pick")} hint={t("teach.series.tip")} />
               <ModernTextField
+                id="course-series"
+                label={t("teach.series.pick")}
+                labelPlacement="above"
+                hint={t("teach.series.tip")}
                 select
                 fullWidth
                 value={meta.seriesId}
@@ -1193,22 +1216,28 @@ export default function CourseEditor({
 
         {/* Course appearance — accent color (plan-gated, whitelist only) */}
         <DrawerSection title={t("teach.course.sectionAppearance")}>
-          <FieldLabel label={t("teach.fields.accentLabel")} hint={t("teach.fields.tips.accent")} />
-          <Box sx={meta.accentKey !== (course.accentKey ?? null) ? dirtyContainerSx : undefined}>
-            <CourseAccentPicker
-              value={meta.accentKey}
-              onChange={(v) => setMeta((m) => ({ ...m, accentKey: v }))}
-            />
-          </Box>
+          <ModernField
+            id="course-accent"
+            label={t("teach.fields.accentLabel")}
+            hint={t("teach.fields.tips.accent")}
+          >
+            <Box sx={meta.accentKey !== (course.accentKey ?? null) ? dirtyContainerSx : undefined}>
+              <CourseAccentPicker
+                value={meta.accentKey}
+                onChange={(v) => setMeta((m) => ({ ...m, accentKey: v }))}
+              />
+            </Box>
+          </ModernField>
 
           {/* Content background — the ground behind the lesson every learner
               sees. Owner-only server-side, so a co-teacher never sees it. */}
           {isOwner ? (
-            <Box sx={{ mt: 2.5 }}>
-              <FieldLabel
-                label={t("teach.fields.background.label")}
-                hint={t("teach.fields.tips.background")}
-              />
+            <ModernField
+              id="course-background"
+              label={t("teach.fields.background.label")}
+              hint={t("teach.fields.tips.background")}
+              sx={{ mt: 2.5 }}
+            >
               <Box
                 sx={
                   meta.bgType !== (course.bgType ?? "none") ||
@@ -1223,23 +1252,25 @@ export default function CourseEditor({
                   onChange={(v) => setMeta((m) => ({ ...m, ...v }))}
                 />
               </Box>
-            </Box>
+            </ModernField>
           ) : null}
         </DrawerSection>
 
         {/* Visibility — access control sits with ownership (D-264) */}
         <DrawerSection title={t("teach.course.sectionVisibility")}>
-          <FieldLabel
+          <ModernField
+            id="course-visibility"
             label={t("teach.visibility.choose")}
             hint={t("teach.fields.tips.visibility")}
-          />
-          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
-            <VisibilitySelector
-              value={meta.visibility}
-              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
-              disabled={!isOwner}
-            />
-          </Box>
+          >
+            <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
+              <VisibilitySelector
+                value={meta.visibility}
+                onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+                disabled={!isOwner}
+              />
+            </Box>
+          </ModernField>
           {meta.visibility === "PRIVATE" && isOwner ? (
             <Box sx={{ mt: 2 }}>
               <InvitesManager courseId={course.id} />
@@ -1282,7 +1313,9 @@ export default function CourseEditor({
                     lineHeight: 1.3,
                   }}
                 >
-                  {shareToken ? t("teach.share.statusPublicSub") : t("teach.share.statusRestrictedSub")}
+                  {shareToken
+                    ? t("teach.share.statusPublicSub")
+                    : t("teach.share.statusRestrictedSub")}
                 </Typography>
               </Box>
               <ShareCourseDialog
@@ -2165,7 +2198,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
   return (
     <ModernEmptyState
       sx={{ mt: 2 }}
-      icon={<BookOpenIcon size={38} />}
+      icon={<BookOpenIcon size={32} />}
       title={t("teach.onboarding.title")}
       description={t("teach.onboarding.body")}
       action={
@@ -2251,7 +2284,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
         key: l.id,
         depth: 2,
         label: l.title,
-        dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+        dot: LESSON_TYPE_META[l.type].color,
       });
     for (const sec of mod.sections) {
       rows.push({ key: `s-${sec.id}`, depth: 2, label: sec.title, dot: "text.disabled" });
@@ -2260,7 +2293,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
           key: l.id,
           depth: 3,
           label: l.title,
-          dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+          dot: LESSON_TYPE_META[l.type].color,
         });
     }
   }
@@ -2970,7 +3003,7 @@ function LessonDialog({
           >
             {LESSON_TYPES.map((lt) => {
               const active = type === lt;
-              const palette = LESSON_TYPE_META[lt].palette;
+              const meta = LESSON_TYPE_META[lt];
               return (
                 <Box
                   key={lt}
@@ -2984,31 +3017,27 @@ function LessonDialog({
                       setType(lt);
                     }
                   }}
-                  sx={(theme) => {
-                    /* v8 ignore next -- theme.vars is always populated by the cssVariables
-                       theme (D-157); the plain `theme` fallback only applies pre-hydration. */
-                    const p = (theme.vars || theme).palette;
-                    return {
-                      display: "flex",
-                      gap: 1.5,
-                      alignItems: "flex-start",
-                      p: 1.5,
-                      cursor: "pointer",
-                      borderRadius: `${tokens.radius.md}px`,
-                      border: "1.5px solid",
-                      borderColor: active ? `${palette}.main` : "divider",
-                      bgcolor: active ? `rgba(${p[palette].mainChannel} / 0.08)` : "transparent",
-                      boxShadow: active
-                        ? `0 0 0 3px rgba(${p[palette].mainChannel} / 0.16)`
-                        : "none",
-                      transition: "all .14s",
-                      "&:hover": { borderColor: `${palette}.main` },
-                      "&:focus-visible": {
-                        outline: "2px solid",
-                        outlineColor: `${palette}.main`,
-                        outlineOffset: 2,
-                      },
-                    };
+                  sx={{
+                    display: "flex",
+                    gap: 1.5,
+                    alignItems: "flex-start",
+                    p: 1.5,
+                    cursor: "pointer",
+                    borderRadius: `${tokens.radius.md}px`,
+                    border: "1.5px solid",
+                    // Màu theo LOẠI BÀI qua biến CSS (D-383). Alpha tự chọn từ bộ ba
+                    // kênh `--lh-lesson-*-rgb` — biến CSS không có `mainChannel` của
+                    // MUI, nên `theme.vars.palette[...]` không dùng được ở đây nữa.
+                    borderColor: active ? meta.color : "divider",
+                    bgcolor: active ? `rgba(${meta.rgb} / 0.08)` : "transparent",
+                    boxShadow: active ? `0 0 0 3px rgba(${meta.rgb} / 0.16)` : "none",
+                    transition: "all .14s",
+                    "&:hover": { borderColor: meta.color },
+                    "&:focus-visible": {
+                      outline: "2px solid",
+                      outlineColor: meta.color,
+                      outlineOffset: 2,
+                    },
                   }}
                 >
                   <LessonTypeIcon type={lt} size={40} />
@@ -3018,7 +3047,7 @@ function LessonDialog({
                         {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
                       </Typography>
                       {active ? (
-                        <CheckIcon size={18} sx={{ ml: "auto", color: `${palette}.main` }} />
+                        <CheckIcon size={18} sx={{ ml: "auto", color: meta.color }} />
                       ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
