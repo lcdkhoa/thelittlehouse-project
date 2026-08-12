@@ -272,3 +272,59 @@ describe("SubmissionsManager — more branches", () => {
     expect(await screen.findByText("grade rejected")).toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 — 4 `FieldLabel` trong file này. Hai trong đó là nhãn ĐỘNG dựng từ dữ liệu
+ * (số thứ tự câu hỏi / tên tiêu chí), nên chúng chuyển nguyên xi sang prop
+ * `label` và mỗi ô nhận `id` có chỉ số. `FieldLabel` cho danh sách tệp KHÔNG
+ * phải nhãn trường — nó gắn cho một danh sách chỉ-đọc, nên thành Typography
+ * chứ không bọc ModernField (một group không có control là sai).
+ */
+describe("SubmissionsManager — tên khả truy cập của các ô (Đ-7)", () => {
+  it("ô điểm tổng có nhãn (không rubric, không câu hỏi)", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Grade (100 max)")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("ô nhận xét có tên khả truy cập, không chỉ có placeholder", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Feedback")).toBeInstanceOf(HTMLTextAreaElement);
+  });
+
+  it("mỗi ô điểm tiêu chí rubric có nhãn RIÊNG kèm tên tiêu chí", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/submissions/")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { ...detail, rubricScores: [{ title: "Clarity", score: 5 }] },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    const u = userEvent.setup();
+    renderManager({ rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] } });
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Clarity/)).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("nhãn danh sách tệp KHÔNG dựng ra một group rỗng", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("group", { name: /attachment/i })).not.toBeInTheDocument();
+  });
+});
