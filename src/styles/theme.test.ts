@@ -72,3 +72,31 @@ describe("page pattern layer (D-354 pha 4)", () => {
     expect(baseline("bang-xanh")[":root"]["--lh-page-pattern-size"]).toBe("auto, 100% 100%");
   });
 });
+
+describe("bậc nhãn trường của thang chữ (Đ-7 / D-384)", () => {
+  it("khai subtitle2 trên thang skin (14px/600) — FieldLabel dùng variant này mà nó đang rơi về default MUI", () => {
+    const t = createThemeSkin("nha-nho");
+    expect(t.typography.subtitle2).toMatchObject({
+      fontSize: "0.875rem",
+      fontWeight: 600,
+      lineHeight: 1.5,
+    });
+  });
+
+  it("subtitle2 dùng họ chữ body của skin, không phải Roboto của MUI", () => {
+    const t = createThemeSkin("nha-nho");
+    expect(t.typography.subtitle2.fontFamily).toBe(t.typography.body2.fontFamily);
+  });
+
+  it("không mang letterSpacing của default MUI (0.00714em tính cho Roboto)", () => {
+    const t = createThemeSkin("nha-nho");
+    expect(t.typography.subtitle2.letterSpacing).toBeUndefined();
+  });
+
+  it("mọi skin đều có bậc này, không riêng skin chủ", () => {
+    for (const id of ["nha-nho", "hoc-vui", "bang-xanh"]) {
+      const t = createThemeSkin(id);
+      expect(t.typography.subtitle2.fontWeight, `skin ${id}`).toBe(600);
+    }
+  });
+});

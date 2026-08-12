@@ -62,9 +62,14 @@ form 3 tầng (D-317/D-318)** đòi `id` để `useFormErrors` focus/scroll tớ
 | `ModernTextField labelPlacement="above"` | `caption`                 | 13px               | **500** | `text.secondary` | 1 thật (`AuthTextField`) | **có**              |
 
 `subtitle2` **không được khai** trong `buildTypography` (`src/styles/theme.ts:57-176` khai
-`subtitle1` ở `:134`, không có `subtitle2`) ⇒ `FieldLabel` rơi về default MUI. `fontFamily`
-vẫn đúng skin nhờ `typography.fontFamily = body` ở gốc (`theme.ts:61`); hỏng là **cỡ +
-tracking**, không phải font.
+`subtitle1` ở `:134`, không có `subtitle2`) ⇒ giá trị của nó là default MUI, **ngoài quyền điều
+khiển của skin**.
+
+> **ĐÍNH CHÍNH (2026-08-12, lúc thi hành).** Bản đầu viết "hỏng là **cỡ + tracking**". **Sai** —
+> đo bằng probe: `fontSize` đã đúng **`0.875rem`**, `fontFamily` đã đúng font skin (MUI trộn
+> `typography.fontFamily` vào mọi variant), và **không có `letterSpacing`** nào. Thứ thật sự lệch
+> chỉ là **`fontWeight` 500** (trong khi 26/39 call site cưỡng chế 600) và **`lineHeight` 1.57**.
+> Xem bảng bán kính ảnh hưởng ở §2.4.
 
 ### 1.4 `ModernField` cũng không nối nhãn — đo được, không suy
 
@@ -170,11 +175,34 @@ của MUI (khác `body3`/`caption1..3`, là variant riêng của repo, đã augm
 **Bán kính ảnh hưởng — đo được, rộng hơn Đ-7 và owner đã duyệt ((α), 2026-08-12):**
 `variant="subtitle2"` được dùng ở **39 chỗ** khắp app, không chỉ trong `FieldLabel`.
 
-| Thuộc tính      | Đổi           | Số chỗ bị ảnh hưởng                                          |
-| --------------- | ------------- | ------------------------------------------------------------ |
-| `fontWeight`    | 500 → 600     | **13** (26 chỗ đã tự đè `fontWeight` trong `sx` ⇒ không đổi) |
-| `lineHeight`    | 1.57 → 1.5    | 38 (nhẹ)                                                     |
-| `letterSpacing` | 0.00714em → 0 | 37 (rất nhẹ)                                                 |
+| Thuộc tính      | Đổi                                 | Số chỗ bị ảnh hưởng                                          |
+| --------------- | ----------------------------------- | ------------------------------------------------------------ |
+| `fontWeight`    | 500 → 600                           | **13** (26 chỗ đã tự đè `fontWeight` trong `sx` ⇒ không đổi) |
+| `lineHeight`    | 1.57 → 1.5                          | 38 (nhẹ)                                                     |
+| `fontSize`      | **không đổi** — đã là `0.875rem`    | 0                                                            |
+| `letterSpacing` | **không đổi** — vốn đã không có     | 0                                                            |
+| `fontFamily`    | **không đổi** — vốn đã là font skin | 0                                                            |
+
+> **ĐÍNH CHÍNH bản đầu của mục này (2026-08-12, lúc thi hành Task 2).** Bản đầu viết
+> "`letterSpacing` 0.00714em → 0, 37 chỗ" và ngụ ý `fontFamily` đang sai. **Cả hai là suy từ trí
+> nhớ về default MUI, không phải đo — và đo ra thì sai.** Giá trị `subtitle2` thật, in ra bằng
+> probe test:
+>
+> ```
+> { fontFamily: "var(--font-bevn), 'Be Vietnam Pro', …",
+>   fontWeight: 500, fontSize: "0.875rem", lineHeight: 1.57 }
+> ```
+>
+> Tức MUI đã trộn `typography.fontFamily` của skin vào **mọi** variant, và bản `subtitle2` mặc
+> định trong MUI 9 ở theme này **không mang `letterSpacing`**. Nên "hỏng là cỡ + tracking" ở §1.3
+> cũng sai: `fontSize` đã đúng 14px và không có tracking lạ. **Thứ duy nhất `subtitle2` thiếu là
+> nó không nằm trong `TypographyConfig`, nên skin không điều khiển được nó** — và `fontWeight` 500
+> lệch với ý định thật của codebase (26/39 chỗ cưỡng chế 600). Đó vẫn là lý do đủ để khai, nhưng
+> lý do **hẹp hơn** bản đầu tuyên bố.
+>
+> Hệ quả cho test: trong 4 test viết cho Task 2, chỉ **2** đỏ được (`fontWeight`, và test lặp qua
+> 3 skin). Hai test kia (`fontFamily`, `letterSpacing`) **xanh sẵn** ⇒ chúng là chốt hồi quy, **không
+> phải** bằng chứng cho thay đổi này. Ghi rõ để phiên sau đừng đọc chúng như bằng chứng.
 
 Căn cứ chọn 600 chứ không 500: **26 / 39** chỗ đã cưỡng chế `fontWeight: 600` bằng `sx` ⇒ 600 là
 ý định thực tế của codebase, và khai nó ở thang làm 13 chỗ lạc nhịp hội tụ về. Hệ quả phụ: 26
