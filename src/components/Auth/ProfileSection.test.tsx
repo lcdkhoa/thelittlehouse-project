@@ -520,3 +520,16 @@ describe("ProfileSection — role switch entry (D-374)", () => {
     expect(screen.queryByRole("button", { name: "Change role" })).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 / D-384 — hệ quả ẩn của việc ModernField giờ đặt tên cho group bằng
+ * `aria-labelledby`: nếu control BÊN TRONG cũng mang `aria-label` trùng nhãn thì
+ * có hai group lồng nhau cùng một tên, và screen reader đọc "Giới tính, nhóm"
+ * hai lần. Wrapper là nơi sở hữu nhãn — con không được nhắc lại.
+ */
+describe("ProfileSection — nhãn nhóm không bị lặp (Đ-7)", () => {
+  it("đúng MỘT nhóm trả lời tên 'Gender'", () => {
+    renderProfile();
+    expect(screen.getAllByRole("group", { name: "Gender" })).toHaveLength(1);
+  });
+});
