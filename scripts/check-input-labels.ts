@@ -8,8 +8,8 @@
  *
  * ─── GIỚI HẠN ĐÃ ĐO, ĐỌC TRƯỚC KHI TIN KẾT QUẢ ──────────────────────────────
  * Đây là bộ quét VĂN BẢN cân dấu ngoặc, KHÔNG phải parser AST. Trong đợt Đ-7,
- * bản quét đầu tiên báo 25 chỗ "thiếu tên" mà **17 chỗ là dương tính giả**. Bốn
- * lớp dương tính giả đó được xử lý tường minh dưới đây; gặp lớp thứ năm thì THÊM
+ * bản quét đầu tiên báo 25 chỗ "thiếu tên" mà **17 chỗ là dương tính giả**. NĂM
+ * lớp dương tính giả đó được xử lý tường minh dưới đây; gặp lớp thứ sáu thì THÊM
  * xử lý có comment, đừng nới cổng và đừng nhét bừa vào allowlist:
  *
  *  1. **Comment.** `MatchingField.tsx` và `PieBuilder.tsx` nhắc `<Select>` /
@@ -24,6 +24,10 @@
  *     NỘI DUNG thẻ. Không dò được bằng cân dấu ngoặc → `ALLOWLIST`.
  *  4. **Thân component.** `ModernTextField/index.tsx` nhận `label` từ caller qua
  *     spread. → `ALLOWLIST`.
+ *  5. **`FormControlLabel` bọc ngoài.** `<FormControlLabel label="X"
+ *     control={<Radio/>} />` — tên đến từ thẻ bọc. Bẫy: khuôn của repo này viết
+ *     `control=` TRƯỚC `label=`, nên phải đọc CẢ thẻ, không chỉ phần trước.
+ *     → `namedByWrappingFormControlLabel()`. Vẫn BẮT khi `label` rỗng.
  *
  * Cổng CỐ Ý không soi:
  *  - `RadioGroup` thiếu tên NHÓM khi các radio bên trong đã có tên. Đó là phát
