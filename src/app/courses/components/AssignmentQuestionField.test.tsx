@@ -130,3 +130,19 @@ describe("AssignmentQuestionField", () => {
     expect(screen.queryByText(/min/i)).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 — bề mặt HỌC SINH: ô này là nơi học sinh viết bài làm. Đề bài hiện ở
+ * `Typography` bên trên (không nối được vào ô), nên ô cần nhãn ẩn.
+ */
+describe("AssignmentQuestionField — tên khả truy cập (Đ-7)", () => {
+  it("ô trả lời tìm được bằng nhãn, không chỉ bằng role", () => {
+    renderWithProviders(
+      <AssignmentQuestionField question={shortQ} index={0} value="" onChange={() => {}} />,
+      { locale: "en" },
+    );
+    // SHORT dựng <input>; LONG mới dựng <textarea>. Điểm cần chốt là ô TÌM
+    // ĐƯỢC bằng nhãn, không phải nó là thẻ gì.
+    expect(screen.getByLabelText("Write your submission here…")).toBeInstanceOf(HTMLInputElement);
+  });
+});

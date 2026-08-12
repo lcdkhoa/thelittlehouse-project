@@ -1060,6 +1060,10 @@ export const en: Messages = {
       fUnit: "Unit",
       fEnumOptions: "Options (comma-separated)",
       inherit: "Default",
+      // Đ-7: names one cell of the plan × feature matrix. Without it every cell
+      // is announced as just "Default" (the placeholder), with no clue which
+      // feature or which plan it belongs to.
+      cellLabel: "{feature} — {plan}",
       pRank: "Rank",
       pPrice: "Price (VND)",
       pPricing: "Prices per term",
@@ -1575,6 +1579,9 @@ export const en: Messages = {
       deleteHighlight: "Remove highlight",
       highlightOnly: "Highlight (no note)",
       allLessons: "All lessons",
+      // Đ-7: bộ lọc này không có nhãn nhìn thấy nào (chỉ là một select trơ giữa
+      // danh sách ghi chú) nên nó cần một nhãn ẩn.
+      filterByLesson: "Filter notes by lesson",
       goToLesson: "Go to lesson",
       contentChanged: "Lesson content has changed",
       limitReached: "You've reached the notes limit.",
@@ -3297,6 +3304,9 @@ export const en: Messages = {
       partCount: "Divide the circle into:",
       partCountOption: "{n} parts",
       partLabel: "Part {n}",
+      // Đ-7: hàng phần có HAI control — slider (giá trị) đã dùng `partLabel`, nên
+      // ô chọn tên phải có tên KHÁC, không thì hai control cùng một tên.
+      partNamePick: "Name of part {n}",
       chooseLabel: "Choose a label…",
       sumComplete: "100% reached! You can submit.",
       sumCurrent: "Current total: {sum}%",

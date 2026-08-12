@@ -70,3 +70,16 @@ describe("NoteCard", () => {
     expect(chip).toHaveAttribute("href", "/courses/x/learn?lesson=l1&t=65");
   });
 });
+
+/**
+ * Đ-7 — bề mặt HỌC SINH. Ô soạn ghi chú không có nhãn nhìn thấy (nó là một
+ * popover/thẻ gọn), nên nó cần nhãn ẩn; `placeholder` không phải tên.
+ */
+describe("NoteCard — tên khả truy cập (Đ-7)", () => {
+  it("ô soạn ghi chú tìm được bằng nhãn khi vào chế độ sửa", () => {
+    // File này dùng `fireEvent` (không import userEvent) — theo đúng khuôn sẵn có.
+    render();
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    expect(screen.getByLabelText("Write your note…")).toBeInstanceOf(HTMLTextAreaElement);
+  });
+});

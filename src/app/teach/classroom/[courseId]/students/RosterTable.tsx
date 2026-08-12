@@ -288,6 +288,7 @@ export default function RosterTable({
           >
             <ModernTextField
               kind="search"
+              aria-label={t("teach.hub.roster.search")}
               placeholder={t("teach.hub.roster.search")}
               value={q}
               onChange={(e) => setQ(e.target.value)}

@@ -162,6 +162,7 @@ export default function BankPickerDialog({
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
         <ModernTextField
           size="small"
+          aria-label={t("teach.bank.search")}
           placeholder={t("teach.bank.search")}
           value={q}
           onChange={(e) => {

@@ -777,6 +777,7 @@ export default function LessonPane({
           fullWidth
           value={noteBody}
           onChange={(e) => setNoteBody(e.target.value)}
+          aria-label={t("courses.notes.notePlaceholder")}
           placeholder={t("courses.notes.notePlaceholder")}
           slotProps={{ htmlInput: { maxLength: 4000 } }}
         />

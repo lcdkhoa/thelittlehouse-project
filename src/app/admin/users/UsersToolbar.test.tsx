@@ -154,3 +154,15 @@ describe("UsersToolbar — ModernFilter", () => {
     expect(push).toHaveBeenCalledWith("/admin/users");
   });
 });
+
+/**
+ * Đ-7 — hộp tìm kiếm ở toolbar cố ý KHÔNG có nhãn nhìn thấy, nhưng `placeholder`
+ * không phải tên khả truy cập (nó biến mất khi người dùng gõ). Nhãn ẩn tái dùng
+ * đúng chuỗi placeholder, không thêm khoá i18n mới.
+ */
+describe("UsersToolbar — tên khả truy cập (Đ-7)", () => {
+  it("hộp tìm kiếm tìm được bằng nhãn, và đó chính là cái <input>", () => {
+    renderToolbar();
+    expect(screen.getByLabelText("Search by name or email")).toBeInstanceOf(HTMLInputElement);
+  });
+});

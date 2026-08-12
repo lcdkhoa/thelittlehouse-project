@@ -188,6 +188,9 @@ export default function PieBuilder({
             <ModernTextField
               select
               size="small"
+              // Nhãn nhìn thấy là Typography ngay bên cạnh, không nối được vào
+              // combobox ⇒ tái dùng đúng chuỗi đó làm nhãn ẩn.
+              aria-label={t("quizChart.builder.partCount")}
               value={String(parts.length)}
               onChange={(e) => setCount(Number(e.target.value))}
               sx={{ width: 130 }}
@@ -262,6 +265,9 @@ export default function PieBuilder({
                 select
                 size="small"
                 fullWidth
+                // KHÔNG tái dùng `partLabel` ở đây: slider cùng hàng đã mang tên
+                // đó, hai control cùng một tên là nhập nhằng cho screen reader.
+                aria-label={t("quizChart.builder.partNamePick", { n: i + 1 })}
                 value={p.label ?? ""}
                 disabled={!interactive}
                 onChange={(e) => setLabel(i, e.target.value === "" ? null : e.target.value)}

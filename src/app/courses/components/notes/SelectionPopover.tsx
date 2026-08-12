@@ -98,6 +98,7 @@ export default function SelectionPopover({
               size="small"
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              aria-label={t("courses.notes.notePlaceholder")}
               placeholder={t("courses.notes.notePlaceholder")}
               slotProps={{ htmlInput: { maxLength: 4000 } }}
             />

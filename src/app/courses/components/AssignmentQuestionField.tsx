@@ -48,6 +48,7 @@ export default function AssignmentQuestionField({
           disabled={disabled}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
+          aria-label={t("courses.assignment.textPlaceholder")}
           placeholder={t("courses.assignment.textPlaceholder")}
         />
       ) : (

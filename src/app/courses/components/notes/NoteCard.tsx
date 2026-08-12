@@ -83,6 +83,7 @@ export default function NoteCard({
             fullWidth
             value={editBody}
             onChange={(e) => setEditBody(e.target.value)}
+            aria-label={t("courses.notes.notePlaceholder")}
             placeholder={t("courses.notes.notePlaceholder")}
             slotProps={{ htmlInput: { maxLength: 4000 } }}
           />

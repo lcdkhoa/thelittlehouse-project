@@ -515,6 +515,7 @@ export default function PricingTable({
           <ModernTextField
             kind="search"
             size="small"
+            aria-label={t("pricing.searchPlaceholder")}
             placeholder={t("pricing.searchPlaceholder")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}

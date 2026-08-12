@@ -71,6 +71,7 @@ export default function FilterChipGroup({
           kind="search"
           size="small"
           fullWidth
+          aria-label={t("filter.searchInGroup")}
           placeholder={t("filter.searchInGroup")}
           value={needle}
           onChange={(e) => setNeedle(e.target.value)}

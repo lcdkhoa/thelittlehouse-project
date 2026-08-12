@@ -1062,6 +1062,8 @@ export const vi = {
       fUnit: "Đơn vị",
       fEnumOptions: "Tùy chọn (cách nhau bằng dấu phẩy)",
       inherit: "Mặc định",
+      // Đ-7: đặt tên cho một ô của ma trận gói × tính năng — xem ghi chú ở en.ts.
+      cellLabel: "{feature} — {plan}",
       pRank: "Cấp độ",
       pPrice: "Giá (VNĐ)",
       pPricing: "Giá theo kỳ hạn",
@@ -1573,6 +1575,8 @@ export const vi = {
       deleteHighlight: "Xóa đánh dấu nổi bật",
       highlightOnly: "Chỉ đánh dấu (không kèm ghi chú)",
       allLessons: "Tất cả bài học",
+      // Đ-7: bộ lọc không có nhãn nhìn thấy — xem ghi chú ở en.ts.
+      filterByLesson: "Lọc ghi chú theo bài học",
       goToLesson: "Đi đến bài học",
       contentChanged: "Nội dung bài học đã được thay đổi",
       limitReached: "Bạn đã đạt giới hạn số lượng ghi chú.",
@@ -3296,6 +3300,8 @@ export const vi = {
       partCount: "Phân chia hình tròn thành:",
       partCountOption: "{n} phần",
       partLabel: "Phần số {n}",
+      // Đ-7: hàng phần có HAI control — xem ghi chú ở en.ts.
+      partNamePick: "Tên của phần số {n}",
       chooseLabel: "Lựa chọn nhãn…",
       sumComplete: "Tuyệt vời, đã đạt 100%! Bạn có thể nộp bài ngay.",
       sumCurrent: "Tổng điểm phần trăm hiện tại: {sum}%",

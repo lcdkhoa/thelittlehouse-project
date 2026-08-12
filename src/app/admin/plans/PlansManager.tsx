@@ -195,14 +195,22 @@ export default function PlansManager({
     }
   }
 
-  function renderCell(planId: string, f: FeatureRow) {
+  /**
+   * Đ-7: `cellLabel` đặt tên cho ô theo CẢ tính năng và gói. Không có nó thì mọi
+   * ô trong ma trận đều đọc là "Inherit" (placeholder) — screen reader không
+   * biết đang ở tính năng nào, gói nào. Vì vậy `renderCell` cần thêm tên hiển
+   * thị của tính năng và của gói, không chỉ id.
+   */
+  function renderCell(planId: string, f: FeatureRow, planName: string, featureLabel: string) {
     const cellKey = `${planId}:${f.id}`;
     const isSaving = saving.has(cellKey);
+    const cellLabel = t("admin.plans.cellLabel", { feature: featureLabel, plan: planName });
     let control: ReactNode;
     if (f.valueType === "boolean") {
       control = (
         <ModernToggle
           width={88}
+          aria-label={cellLabel}
           checked={cells.has(cellKey)}
           disabled={isSaving}
           onChange={(e) => toggle(planId, f.id, e.target.checked)}
@@ -213,6 +221,7 @@ export default function PlansManager({
         <ModernTextField
           type="number"
           size="small"
+          aria-label={cellLabel}
           sx={{ width: 88 }}
           value={values[cellKey] ?? ""}
           disabled={isSaving}
@@ -226,6 +235,7 @@ export default function PlansManager({
         <ModernTextField
           select
           size="small"
+          aria-label={cellLabel}
           sx={{ minWidth: 100 }}
           value={values[cellKey] ?? ""}
           disabled={isSaving}
@@ -346,7 +356,7 @@ export default function PlansManager({
       key: p.id,
       title: p.name,
       align: "center" as const,
-      renderFn: (r: MatrixRow) => renderCell(p.id, r.feature),
+      renderFn: (r: MatrixRow) => renderCell(p.id, r.feature, p.name, featureName(r.def.key)),
     })),
   ];
 

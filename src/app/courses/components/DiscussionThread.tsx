@@ -109,6 +109,9 @@ const Composer = memo(function Composer({
         <ModernTextField
           fullWidth
           size={size}
+          // `placeholder` là prop BẮT BUỘC kiểu string (dòng 50), nên dùng nó làm
+          // tên là an toàn — không có ca undefined.
+          aria-label={placeholder}
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}

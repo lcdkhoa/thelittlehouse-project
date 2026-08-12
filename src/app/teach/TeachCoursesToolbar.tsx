@@ -94,6 +94,7 @@ export default function TeachCoursesToolbar({
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
       <ModernTextField
         kind="search"
+        aria-label={t("teach.dashboard.searchPlaceholder")}
         placeholder={t("teach.dashboard.searchPlaceholder")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
