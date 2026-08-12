@@ -41,9 +41,23 @@ Không `component="label"`, không `htmlFor`. Nó **nhìn** như nhãn nhưng kh
 | Input MUI trần                                | **19**  | 5 `Select` · 4 `RadioGroup` · 4 `Slider` · 4 `Checkbox` · 2 `TextField`                   |
 | **TỔNG**                                      | **106** | ~38 file                                                                                  |
 
-Chỉ **5** ô trong toàn repo có `id=`. Hệ quả không phải chỉ là khả truy cập: luật **báo lỗi
-form 3 tầng (D-317/D-318)** đòi `id` để `useFormErrors` focus/scroll tới ô sai và để MUI nối
-`aria-describedby` (`TextField.js:137`). **Không có `id` ⇒ tầng 1 của luật đó không chạy được.**
+Luật **báo lỗi form 3 tầng (D-317/D-318)** đòi `id` để `useFormErrors` focus/scroll tới ô sai và
+để MUI nối `aria-describedby` (`TextField.js:137`). **Không có `id` ⇒ tầng 1 của luật đó không
+chạy được.**
+
+> **ĐÍNH CHÍNH (2026-08-12, lúc thi hành Task 5).** Bản đầu viết "**chỉ 5 ô trong toàn repo có
+> `id=`**". **Sai nặng, và sai vì công cụ đo.** Script quét đọc khối thuộc tính JSX bằng regex nên
+> **không thấy prop đến qua spread**. Sự thật: `useFormErrors.fieldProps(name)` trả
+> `{ id, error, helperText }` (`src/hooks/useFormErrors.ts:178-186`) và được spread ở **48** chỗ
+> trên **13** file — 15 chỗ vào `ModernTextField`, 6 vào `ModernField`, 3 vào `TextField` trần, 3
+> vào `FieldLabel`, 1 vào `GroupCard`. Bắt được là nhờ đo trong **browser thật**: `/account` có một
+> `ModernDateTimePicker` mà script báo "0 chỗ có id", nhưng DOM thật cho
+> `id="profile-dateOfBirth"` — nó đến từ `{...fieldProps("dateOfBirth")}`.
+>
+> **Con số 87 ô thiếu TÊN thì vẫn đúng**: đã kiểm lại, chỉ **3 / 87** ô dùng spread (đều ở
+> `MediaManager`, dòng 958/975/1011) và `fieldProps` **không** cấp `label` ⇒ chúng vẫn thiếu tên
+> thật, chỉ là chúng đã có `id`. Bài học: **một script regex không thấy được spread — đừng phát
+> biểu về prop nào có thể đến từ spread mà chưa đối chiếu DOM thật.**
 
 **Hai dương tính giả đã lọc, ghi ra để phiên sau đừng đếm lại:**
 

@@ -30,7 +30,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { enUS, vi as viLocale } from "date-fns/locale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -51,6 +51,13 @@ export interface ModernDateTimePickerProps {
   value?: DateTimePickerValue;
   onChange?: (value: DateTimePickerValue) => void;
   label?: React.ReactNode;
+  // Đ-7 CỐ Ý KHÔNG thêm prop `hint` ở đây, khác với ModernTextField/ModernField.
+  // Đo được: trong 49 chỗ `FieldLabel` bị thay, đúng MỘT chỗ đứng trên một
+  // ModernDateTimePicker (AssignmentConfigPanel:302) và chỗ đó KHÔNG dùng `hint`
+  // ⇒ 0 call site cần. Thêm nó sẽ buộc phải chọn một thay đổi layout (tooltip
+  // không được nằm TRONG trigger: mọi thứ trong `role="button"` đều thành phần
+  // của tên khả truy cập, và nút-trong-nút là HTML sai) cho một tính năng không
+  // ai gọi. Khi nào có call site thật thì thêm.
   /**
    * Stable id on the focusable trigger. Required for the 3-tier form-error model
    * (D-317/D-318): `useFormErrors` locates the errored field by id to focus and
@@ -336,7 +343,17 @@ export default function ModernDateTimePicker({
   const dfLocale = locale === "vi" ? viLocale : enUS;
   const dispFormat = format ?? defaultFormat(mode);
   // Same rule as MUI TextField: only wire aria-describedby when an id is given.
+  // CỐ Ý không đổi: đây là hợp đồng của tầng 1 báo lỗi (D-317/318).
   const helperId = helperText && id ? `${id}-helper-text` : undefined;
+
+  // Đ-7: span nhãn là CON của trigger `role="button"`, nên mặc định tên khả truy
+  // cập tính theo name-from-content — đo được là placeholder DÍNH LIỀN nhãn
+  // ("Pick date & timeHạn nộp") và nó ĐỔI theo giá trị ("12/08/2026Hạn nộp").
+  // aria-labelledby ghim tên về đúng nhãn. Dùng id RIÊNG (không tái dùng
+  // `helperId`'s `id`-gating) để 9 site hiện có — cả 9 đều không truyền `id` —
+  // vẫn có tên, mà `aria-describedby` không đổi hành vi.
+  const autoId = useId();
+  const labelId = label ? `${id ?? autoId}-label` : undefined;
 
   const [val, setVal] = useState<DateTimePickerValue>(
     value ?? (isRange(mode) ? [null, null] : null),
@@ -758,6 +775,7 @@ export default function ModernDateTimePicker({
         id={id}
         role="button"
         tabIndex={disabled ? -1 : 0}
+        aria-labelledby={labelId}
         aria-invalid={error || undefined}
         aria-describedby={helperId}
         onKeyDown={(e) => {
@@ -805,6 +823,7 @@ export default function ModernDateTimePicker({
         {label && (
           <Typography
             component="span"
+            id={labelId}
             sx={(th) => ({
               position: "absolute",
               top: 0,
