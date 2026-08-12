@@ -8,6 +8,7 @@ import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import { render, screen, userEvent, waitFor } from "../../../../test/render";
+import { LESSON_TYPE_COLOR_VAR } from "@/styles/lesson-type-colors";
 import LessonPane from "./LessonPane";
 
 // Mock every child so LessonPane's own render/gating logic is under test —
@@ -741,5 +742,78 @@ describe("LessonPane", () => {
       );
       expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
+    Element.prototype.scrollTo = vi.fn();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // jsdom KHÔNG giải `var(--x)` thành hex, nhưng nó CÓ áp rule của class Emotion
+  // và trả về đúng chuỗi `var(...)` — đã dò thực nghiệm trước khi viết test này.
+  // Nên assert theo chuỗi var() là thật, không phải xanh rỗng.
+  const eyebrowColor = () => getComputedStyle(screen.getByTestId("lesson-type-eyebrow")).color;
+
+  it("nhãn loại bài KHÔNG bị ép về primary.main nữa", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "VIDEO" })} module={makeModule()} />,
+    );
+    expect(eyebrowColor()).toBe(`var(${LESSON_TYPE_COLOR_VAR.VIDEO})`);
+  });
+
+  it("hai loại bài khác nhau cho hai màu khác nhau", () => {
+    const { unmount } = renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "VIDEO" })} module={makeModule()} />,
+    );
+    const a = eyebrowColor();
+    unmount();
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ type: "DISCUSSION" })}
+        module={makeModule()}
+      />,
+    );
+    expect(eyebrowColor()).not.toBe(a);
+  });
+
+  it("icon cạnh nhãn cũng theo loại bài, không còn primary.main", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
+    );
+    const icon = screen.getByTestId("lesson-type-icon");
+    expect(getComputedStyle(icon).color).toBe(`var(${LESSON_TYPE_COLOR_VAR.QUIZ})`);
+  });
+
+  // D-213: bề mặt này KHÔNG được rẽ theo vai — mọi vai phải ra CÙNG một màu.
+  //
+  // GIỚI HẠN THẬT, nói thẳng: LessonPane chỉ nhận isTeacher / canModerate /
+  // preview / isGuest. KHÔNG có tham số nào phân biệt co-teacher với admin, nên
+  // 4 vai gọi tên thực chất chỉ là 3 TỔ HỢP PROP khác nhau. Đây không phải
+  // "phủ 4 vai"; phủ thật phải test ở tầng resolve prop, ngoài phạm vi đợt này.
+  it.each([
+    ["student", { isTeacher: false, canModerate: false, preview: false }],
+    ["teacher-owner (preview)", { isTeacher: true, canModerate: true, preview: true }],
+    [
+      "co-teacher ACCEPTED / admin (cùng tổ hợp prop)",
+      { isTeacher: true, canModerate: true, preview: false },
+    ],
+    ["guest", { isTeacher: false, canModerate: false, preview: false, isGuest: true }],
+  ])("vai %s thấy cùng một màu loại bài", (_name, roleProps) => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        {...roleProps}
+        lesson={makeLesson({ type: "AUDIO" })}
+        module={makeModule()}
+      />,
+    );
+    expect(eyebrowColor()).toBe(`var(${LESSON_TYPE_COLOR_VAR.AUDIO})`);
   });
 });

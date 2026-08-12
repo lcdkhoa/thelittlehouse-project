@@ -393,10 +393,19 @@ export default function PlayerRail({
                                 direction="row"
                                 sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
                               >
+                                {/* MỜ LÀ CÓ CHỦ Ý — đừng "sửa" thành màu loại bài (D-383).
+                                    Hàng này đã tiêu màu cho icon TRẠNG THÁI 18px ở trên
+                                    (khoá / đã xong) và cho vạch active `borderLeft`. Icon
+                                    loại bài chỉ 13px — cỡ mà hue khó phân biệt nhất — nên
+                                    tô màu nó là đặt HAI nghĩa màu vào một hàng, đúng thứ
+                                    ràng buộc "không mã hoá hai hệ bằng hue trên cùng một
+                                    màn hình" cấm. Màu loại bài đã có ở đầu bài (LessonPane)
+                                    và ở PlayerProgressBar. Có test chốt trạng thái này. */}
                                 <LessonTypeIcon
                                   type={lesson.type as LessonType}
                                   tile={false}
                                   size={13}
+                                  data-testid="rail-lesson-type-icon"
                                   sx={{ color: "text.secondary" }}
                                 />
                                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
