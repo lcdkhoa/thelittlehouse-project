@@ -109,9 +109,9 @@ phải kiểm lại bằng tay mỗi lần thêm skin.
    Lấy `C₀` thô sẽ ra **màu bùn** với skin ít bão hoà; phải tiêu lại **tỉ lệ** ở hue mới.
 3. `L = clamp(L₀, 0.42, 0.56)`. Không kẹp thì Bảng Xanh (`L₀` 0.333) ra cả 6 màu gần **đen**.
 4. `C = appetite × maxChroma(L, hue)`.
-5. **Chỉ giảm `L`** (bước 0.005) tới khi AA ≥ 4.5 trên **cả ba** nền. Không bao giờ tăng.
+5. **Chỉ giảm `L`** (bước 0.005) tới khi AA ≥ 4.5 trên **cả bốn** nền. Không bao giờ tăng.
    Có chốt an toàn `L ≤ 0.2` để vòng lặp không chạy vô hạn; với 6 skin hiện tại nó **không
-   bao giờ chạm** (đậm thêm nhiều nhất là ΔL 0.01, ở Trời Xanh/DISCUSSION).
+   bao giờ chạm** (đậm thêm nhiều nhất là ΔL 0.025, ở Trời Xanh/DISCUSSION).
 
 **Bốn nền phải kiểm:**
 
@@ -122,24 +122,39 @@ phải kiểm lại bằng tay mỗi lần thêm skin.
 4. **wash 12% của chính nó** trộn lên thẻ — `LessonTypeIcon/index.tsx:80` đặt
    `bgcolor: rgba(main / 0.12)` rồi `color: main` lên trên.
 
-**Đính chính khung ban đầu của chính spec này:** bản nháp đầu chỉ kiểm nền 1, 2 và 4, và mô tả
-nền 4 (wash) là "nền khó nhất". **Sai, đo được.** `contrast(màu, wash)` bằng
-`contrast(màu, thẻ)` tới 2 chữ số thập phân ở **cả 36** trường hợp — wash 12% của một màu tối
-trộn lên trắng vẫn gần trắng, nên phép kiểm đó gần như **không bao giờ ràng buộc**. Nền wash chỉ
-khó ở ca _chip môn học_ (wash gần-trắng cố định, có chroma), không phải ở đây.
+**Lịch sử hai lần đính chính ở đúng chỗ này — ghi lại vì nó là bài học về công cụ đo:**
 
-Bỏ sót nền 3 làm **3 trong 36 màu tụt dưới AA**, tất cả ở Trời Xanh: READING **4.22**,
-DISCUSSION **4.31**, ASSIGNMENT **4.44**. Đây đúng là **lặp lại** loại lỗi "kiểm thiếu nền" đã
-ghi ở D-382. Thêm nền 3 vào thì vòng đậm-dần tự xử lý (ΔL 0.005–0.025) và 3 hex đổi thành
-`#8C6823` / `#347C22` / `#26787C`.
+1. Bản nháp đầu chỉ kiểm nền 1, 2, 4 và gọi nền 4 (wash) là "nền khó nhất".
+2. Vòng tự phản biện "đính chính" rằng wash **gần như không bao giờ ràng buộc**, vì đo thấy
+   `contrast(màu, wash) == contrast(màu, thẻ)` ở cả 36 ca. **Đính chính đó SAI**, và nó sai vì
+   tin vào một script có bug.
+3. Bước đối chiếu TS ↔ `.mjs` (Task 2 Step 5 của plan) lộ ra 6/36 hex lệch nhau. Nguyên nhân:
+   `wash12()` trong `design-review.local/*.mjs` gọi `Math.round()` trên giá trị **0..1**, nên
+   mọi kênh bị snap về 0/1 ⇒ wash **luôn ra `#FFFFFF`** ⇒ phép kiểm wash là **vô hiệu**. Đó mới
+   là lý do `onCard == onWash` ở cả 36 hàng — không phải tính chất toán học.
 
-Hàm phải **đọc token** `semantic.background.paper` / `.default`, **không hardcode** `#FFFFFF`.
-Đã đo: cả 6 skin hiện tại đều có `paper: neutral[0]` = `#FFFFFF`, nhưng skin sau có thể dùng
-thẻ hơi ngà — hardcode thì AA sai âm thầm.
+**Sự thật sau khi sửa script (TS và `.mjs` giờ khớp cả 36 hex):** wash là nền **RÀNG BUỘC
+CHẶT NHẤT ở 36/36 màu** (đếm được: `card 0, page 0, body 0, wash 36`). Sàn chính xác là
+**4.5005:1** tại AUDIO của Trời Xanh, **trên nền wash**. Nói cách khác khung ban đầu (mục 1)
+là đúng; chính vòng phản biện mới là chỗ sai.
 
-**Kết quả đã kiểm** (`design-review.local/validate-rooms-fixed.mjs`, đã tính cả nền 3): 6 skin ×
-6 loại = **36 màu, thấp nhất 4.51:1, 0 màu dưới AA**, tách hue nhỏ nhất 60°. Ràng buộc chặt nhất
-là AUDIO của Trời Xanh, **4.51:1 trên `background.body`**.
+Nền 3 (`background.body`) **vẫn giữ** dù hiện không phải nền ràng buộc: nó là mặt thật của
+`--lh-surface-raised`, phép kiểm rẻ, và một skin sau có `body` tối hơn thì nó sẽ ràng buộc.
+Với wash được tính đúng thì nền `body` không còn làm đổi hex nào.
+
+Hàm phải **đọc token** `semantic.background.paper` / `.default` / `.body`, **không hardcode**
+`#FFFFFF`. Đã đo: cả 6 skin hiện tại đều có `paper: neutral[0]` = `#FFFFFF`, nhưng skin sau có
+thể dùng thẻ hơi ngà — hardcode thì AA sai âm thầm.
+
+**Kết quả đã kiểm** (TS `lessonTypeColors` đối chiếu khớp từng hex với
+`design-review.local/validate-rooms-fixed.mjs` sau khi sửa bug `wash12`): 6 skin × 6 loại =
+**36 màu, thấp nhất 4.5005:1, 0 màu dưới AA**, tách hue nhỏ nhất 60°. Ràng buộc chặt nhất là
+AUDIO của Trời Xanh, **4.5005:1 trên nền wash**.
+
+**Cảnh báo cho phiên sau:** sàn 4.5005 chỉ hơn ngưỡng AA **0.0005**. Bước đậm-dần là 0.005 nên
+đó là độ phân giải thật của thuật toán, không phải may. Nhưng hệ quả là **bất kỳ** thay đổi nào ở
+`ramps.primary[600]` của Trời Xanh, ở `WASH_ALPHA`, hay ở ngưỡng `AA` đều có thể đẩy nó xuống
+dưới — và test sẽ đỏ (đúng như thiết kế). Đừng "nới test"; đổi tham số thì để vòng đậm-dần chạy lại.
 
 **Đường dẫn tới component** — dùng hook có sẵn, không thêm cơ chế:
 
