@@ -23,7 +23,11 @@ const flags = vi.hoisted(() => ({ canRubric: true }));
 const openUpgrade = vi.fn();
 vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade }),
-  useFeature: () => ({ allowed: flags.canRubric, requiredPlan: "premium" }),
+}));
+// D-219 — xem ghi chú cùng nội dung ở AssignmentConfigPanel.test.tsx: cổng rubric
+// giải trên tier CHỦ KHOÁ, nên mock useOwnerFeature chứ không phải useFeature.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: () => flags.canRubric,
 }));
 
 function renderPanel(props: Partial<Parameters<typeof AssignmentConfigPanel>[0]> = {}) {
@@ -153,7 +157,10 @@ describe("AssignmentConfigPanel — branch coverage", () => {
   });
 
   it("shows a load error when the initial fetch rejects while still mounted", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("network down"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("network down"))),
+    );
     renderPanel();
     expect(await screen.findByText("Could not save assignment settings")).toBeInTheDocument();
     // Falls back to DEFAULT_CONFIG so the form is still usable.
@@ -173,7 +180,9 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
     fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "60" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Rubric invalid")).toBeInTheDocument();
   });
@@ -189,7 +198,9 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
     fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "60" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Could not save assignment settings")).toBeInTheDocument();
   });
@@ -203,7 +214,9 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
     fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "60" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Save exploded")).toBeInTheDocument();
   });
@@ -217,7 +230,9 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
     fireEvent.change(screen.getByDisplayValue("100"), { target: { value: "60" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Could not save assignment settings")).toBeInTheDocument();
   });
@@ -243,7 +258,9 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     // The trigger now shows a concrete value instead of the placeholder.
     expect(screen.queryByText("Pick date & time")).not.toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     await u.click(screen.getByRole("button", { name: "Save settings" }));
 
     await waitFor(() => {
@@ -254,22 +271,18 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     });
   });
 
-  it(
-    "clears a previously-set due date via the picker's Clear action",
-    async () => {
-      const u = userEvent.setup();
-      renderPanel();
-      await screen.findByText("Assignment settings");
+  it("clears a previously-set due date via the picker's Clear action", async () => {
+    const u = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Assignment settings");
 
-      await u.click(screen.getByRole("button", { name: /pick date & time/i }));
-      await u.click(await screen.findByRole("button", { name: "Now" }));
-      // Still the same popover session — click Clear directly (no re-open needed).
-      await u.click(screen.getByRole("button", { name: "Clear" }));
-      await u.click(screen.getByRole("button", { name: "Done" }));
-      expect(await screen.findByText("Pick date & time")).toBeInTheDocument();
-    },
-    60_000,
-  );
+    await u.click(screen.getByRole("button", { name: /pick date & time/i }));
+    await u.click(await screen.findByRole("button", { name: "Now" }));
+    // Still the same popover session — click Clear directly (no re-open needed).
+    await u.click(screen.getByRole("button", { name: "Clear" }));
+    await u.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Pick date & time")).toBeInTheDocument();
+  }, 60_000);
 
   // ── rubric switch off ────────────────────────────────────────────────────
 

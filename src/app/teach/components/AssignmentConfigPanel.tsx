@@ -28,7 +28,8 @@ import { FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { FEATURES } from "@/configs/features";
-import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useEntitlements } from "@/contexts/EntitlementContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { tokens } from "@/styles/color";
@@ -81,7 +82,13 @@ export default function AssignmentConfigPanel({
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
-  const { allowed: canRubric } = useFeature(FEATURES.GRADING_RUBRIC);
+  // D-219: server giải cổng này trên tier CHỦ KHOÁ —
+  // `api/lessons/[id]/assignment/route.ts:62` gọi
+  // `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` — nên client
+  // phải dùng `useOwnerFeature`. Với `useFeature` (tier actor), một co-teacher
+  // lệch tier với chủ khoá thấy sai ổ khoá: mở rồi 403 khi lưu, hoặc khoá dù
+  // server sẽ nhận. `useOwnerFeature` trả boolean trần, không `{ allowed }`.
+  const canRubric = useOwnerFeature(FEATURES.GRADING_RUBRIC);
   const { openUpgrade } = useEntitlements();
 
   const [loading, setLoading] = useState(true);
