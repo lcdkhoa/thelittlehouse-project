@@ -35,7 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > which are authoritative:
 >
 > - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-377**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-380**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
@@ -240,6 +240,25 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
+- **Nhánh `deploy/*` là BẤT KHẢ XÂM PHẠM. Mọi việc đều đi từ `master`.**
+  - `deploy/*` là **nhánh môi trường**, không phải nhánh việc. Hiện có **`deploy/oracle`** (máy
+    Oracle Cloud); sau này sẽ thêm môi trường khác theo cùng tiền tố.
+  - **TUYỆT ĐỐI KHÔNG**: `git branch -d/-D deploy/*`, `git push --delete`, `push --force`, rebase,
+    reset, hay commit thẳng lên nó. Khi dọn nhánh cũ (`git branch --merged` rồi xoá hàng loạt),
+    `deploy/*` **luôn nằm ngoài danh sách** — kể cả khi nó hiện ra là "đã merged". Nhánh merged mà
+    xoá được **không** đồng nghĩa với nên xoá: nó là con trỏ tới thứ đang chạy trên máy thật.
+  - **Điểm xuất phát của mọi thay đổi là `master`.** Tạo nhánh việc luôn kèm điểm gốc tường minh:
+    `git checkout -b <tên> master`. Không bao giờ nhánh ra **từ** `deploy/*`, không cherry-pick
+    ngược từ nó.
+  - Code lên `deploy/*` **chỉ bằng một chiều**: merge `master` → `deploy/<env>`. Deploy thật do
+    **tag `*-v*`** (ví dụ `prod-v1.8.2-2026`) hoặc `workflow_dispatch` kích hoạt — **push nhánh
+    KHÔNG deploy** (xem mục Overview).
+  - Trước khi commit, **luôn `git branch --show-current`**: môi trường có thể tự đổi nhánh giữa
+    phiên (đã xảy ra 2026-08-12 — đầu phiên `deploy/oracle`, lúc commit lại là `master`). Đừng tin
+    trạng thái đầu phiên. Nếu thấy mình đang đứng trên `deploy/*` hoặc `master`, **dừng lại và tạo
+    nhánh việc trước**, đừng commit tại chỗ.
+  - Đây là quy ước, **không phải cơ chế cưỡng chế** — git local không có branch protection. Chặn
+    thật phải bật ở GitHub (Settings → Branches → protection rule cho `deploy/*`); chưa ai bật.
 - **Trả lời theo ĐÚNG ngôn ngữ user vừa dùng (sửa 2026-08-10, đảo quy tắc "luôn tiếng Anh" của
   2026-08-07).** Phần văn bản trả lời cho user (không phải code/comment/commit message) đi theo
   ngôn ngữ của **tin nhắn user gần nhất**: user gõ tiếng Việt ⇒ trả lời tiếng Việt; gõ tiếng Anh ⇒
