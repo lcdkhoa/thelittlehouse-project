@@ -47,7 +47,7 @@ export default function StudentResults({
     >
       {rows.length === 0 ? (
         <ModernEmptyState
-          icon={<UsersIcon size={28} />}
+          icon={<UsersIcon size={32} />}
           description={t("teach.hub.studentSearch.empty", { query })}
         />
       ) : (

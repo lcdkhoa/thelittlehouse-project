@@ -62,7 +62,7 @@ export default function GradingQueue({
     >
       {items.length === 0 ? (
         <ModernEmptyState
-          icon={<ClipboardCheckIcon size={28} />}
+          icon={<ClipboardCheckIcon size={32} />}
           description={t("teach.hub.queue.empty")}
         />
       ) : (

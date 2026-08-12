@@ -1282,7 +1282,9 @@ export default function CourseEditor({
                     lineHeight: 1.3,
                   }}
                 >
-                  {shareToken ? t("teach.share.statusPublicSub") : t("teach.share.statusRestrictedSub")}
+                  {shareToken
+                    ? t("teach.share.statusPublicSub")
+                    : t("teach.share.statusRestrictedSub")}
                 </Typography>
               </Box>
               <ShareCourseDialog
@@ -2165,7 +2167,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
   return (
     <ModernEmptyState
       sx={{ mt: 2 }}
-      icon={<BookOpenIcon size={38} />}
+      icon={<BookOpenIcon size={32} />}
       title={t("teach.onboarding.title")}
       description={t("teach.onboarding.body")}
       action={

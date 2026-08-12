@@ -86,7 +86,7 @@ export default function BrowseCollectionClient({
 
       {courses.length === 0 ? (
         <ModernEmptyState
-          icon={<GraduationCapIcon />}
+          icon={<GraduationCapIcon size={32} />}
           description={emptyDescription}
           action={
             <ModernButton component={Link} href="/courses" buttonVariant="secondary">

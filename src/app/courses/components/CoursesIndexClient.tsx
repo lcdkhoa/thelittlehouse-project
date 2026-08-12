@@ -447,7 +447,7 @@ export default function CoursesIndexClient({
       {/* ─── Courses: group rails (browse) or flat grid (filtered/single group) ─── */}
       {courses.length === 0 ? (
         <ModernEmptyState
-          icon={<GraduationCapIcon />}
+          icon={<GraduationCapIcon size={32} />}
           title={t("courses.index.noCoursesFound")}
           description={t("courses.index.noResultsHint")}
           action={

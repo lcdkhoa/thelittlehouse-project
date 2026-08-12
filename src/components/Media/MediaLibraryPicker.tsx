@@ -163,7 +163,7 @@ export default function MediaLibraryPicker({
           : "editor.media.libraryEmptyImage";
     return (
       <ModernEmptyState
-        icon={kind === "AUDIO" ? <HeadphonesIcon /> : <FolderIcon />}
+        icon={kind === "AUDIO" ? <HeadphonesIcon size={32} /> : <FolderIcon size={32} />}
         title={t(emptyKey)}
         description={t("editor.media.libraryHint")}
       />

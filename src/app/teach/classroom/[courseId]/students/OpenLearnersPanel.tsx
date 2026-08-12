@@ -94,7 +94,7 @@ export default function OpenLearnersPanel({
     return (
       <ModernPanel title={t("teach.class.openLearnersTitle", { count: 0 })} sx={{ mb: 3 }}>
         <ModernEmptyState
-          icon={<UsersIcon size={28} />}
+          icon={<UsersIcon size={32} />}
           description={t("teach.class.openLearnersEmpty")}
         />
       </ModernPanel>

@@ -68,7 +68,7 @@ export default function AttentionPanel({ items }: { items: AttentionRow[] }) {
     >
       {items.length === 0 ? (
         <ModernEmptyState
-          icon={<CheckCircleIcon size={28} />}
+          icon={<CheckCircleIcon size={32} />}
           description={t("teach.hub.attention.empty")}
         />
       ) : (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderWithProviders, screen } from "../../../test/render";
+import { GraduationCapIcon } from "@/components/icons";
 import ModernEmptyState from "./index";
 
 /**
@@ -32,5 +33,29 @@ describe("<ModernEmptyState />", () => {
     );
     expect(screen.getByText("Nothing here")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
+  });
+});
+
+describe("ModernEmptyState — cỡ icon (Đ-9a, D-383)", () => {
+  it("icon dựng ra đúng 32px dạng ATTRIBUTE của SVG", () => {
+    // Vì sao assert attribute chứ không phải style: IconBase ghi width/height làm
+    // attribute SVG (IconBase.tsx:45-46). CSS `font-size` KHÔNG đổi được attribute
+    // — đó chính là lý do `"& > svg": { fontSize: 38 }` là code chết.
+    const { container } = renderWithProviders(
+      <ModernEmptyState icon={<GraduationCapIcon size={32} />} description="trống" />,
+    );
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("width")).toBe("32");
+    expect(svg?.getAttribute("height")).toBe("32");
+  });
+
+  it("KHÔNG còn quy tắc fontSize trên ô chứa icon (code chết đã xoá)", () => {
+    // jsdom CÓ áp rule của class Emotion (đã dò thực nghiệm), nên đọc được
+    // fontSize đã tính trên chính ô đó. Trước khi xoá, đây là "38px".
+    const { container } = renderWithProviders(
+      <ModernEmptyState icon={<GraduationCapIcon size={32} />} description="trống" />,
+    );
+    const svg = container.querySelector("svg") as unknown as HTMLElement;
+    expect(getComputedStyle(svg).fontSize).not.toBe("38px");
   });
 });

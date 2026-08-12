@@ -51,7 +51,11 @@ export default function ModernEmptyState({
             borderRadius: `${radius.md}px`,
             bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
             color: "primary.main",
-            "& > svg": { fontSize: 38 },
+            // KHÔNG sizing icon ở đây (D-383). `IconBase` ghi width/height làm
+            // ATTRIBUTE của SVG, mà CSS `font-size` không đổi được attribute —
+            // quy tắc `"& > svg": { fontSize: 38 }` cũ là code chết (di sản bộ icon
+            // MUI dùng `width:1em`, sót lại sau D-337→341). Cỡ do call site truyền
+            // `size={32}` tường minh.
           })}
         >
           {icon}
