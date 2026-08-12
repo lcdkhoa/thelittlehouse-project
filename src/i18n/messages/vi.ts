@@ -1937,6 +1937,8 @@ export const vi = {
         changeImage: "Đổi ảnh",
       },
       outcomes: "Mục tiêu học tập",
+      // Đ-7: mỗi HÀNG mục tiêu cần tên riêng có chỉ số — xem ghi chú ở en.ts.
+      outcomeItem: "Mục tiêu học tập {n}",
       outcomesAdd: "Thêm mục tiêu",
     },
     series: {

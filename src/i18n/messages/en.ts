@@ -1933,6 +1933,10 @@ export const en: Messages = {
         changeImage: "Change image",
       },
       outcomes: "Learning outcomes",
+      // Đ-7: mỗi HÀNG mục tiêu cần tên riêng có chỉ số. Nhãn của nhóm nằm trên
+      // ModernField; nếu mọi hàng cùng một tên thì screen reader không phân biệt
+      // được hàng 2 với hàng 5.
+      outcomeItem: "Learning outcome {n}",
       outcomesAdd: "Add outcome",
     },
     // Series — a shelf of related courses (D-147).
