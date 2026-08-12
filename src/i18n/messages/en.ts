@@ -2462,6 +2462,10 @@ export const en: Messages = {
       criterionTitle: "Criterion title",
       criterionDesc: "Description (optional)",
       criterionPoints: "Points",
+      // Đ-7: hàng tiêu chí là hàng LẶP. Nhãn từng ô giữ gọn ("Points"), còn
+      // ngữ cảnh "hàng nào" đến từ tên của nhóm bọc hàng đó.
+      criterionRow: "Criterion {n}",
+      removeCriterion: "Remove criterion {n}",
       rubricSum: "Criteria total: {sum}/{max}",
       rubricSumError: "Criteria points must sum to the max points ({max}).",
       questionsTitle: "Questions",

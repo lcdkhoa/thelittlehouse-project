@@ -3,7 +3,6 @@
 import { XIcon } from "@/components/icons";
 import { Box, Drawer, IconButton, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
-import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 
 /**
  * ModernFormDrawer — the shared right-side form drawer used across course
@@ -11,8 +10,10 @@ import ModernHelpTooltip from "@/components/ModernHelpTooltip";
  * ModernDialog but as a drawer: a sticky header (title + close), a scrolling
  * body, and an optional footer pinned to the bottom with a divider.
  *
- * Compose the body from `DrawerSection` (a titled group) and `FieldLabel`
- * (a label + info tooltip) so every authoring drawer reads the same.
+ * Compose the body from `DrawerSection` (a titled group) plus, for each field,
+ * `ModernTextField label + labelPlacement="above"` (inputs) or `ModernField`
+ * (non-input groups), so every authoring drawer reads the same AND every field
+ * carries a real accessible name (Đ-7 / D-384).
  */
 export default function ModernFormDrawer({
   open,
@@ -112,27 +113,11 @@ export function DrawerSection({ title, children }: { title: string; children: Re
   );
 }
 
-/** Field label row with an optional info tooltip — pair above any drawer field. */
-export function FieldLabel({
-  label,
-  required,
-  hint,
-}: {
-  label: string;
-  required?: boolean;
-  hint?: string;
-}) {
-  return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.75 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-        {label}
-        {required ? (
-          <Box component="span" sx={{ color: "error.main", ml: 0.25 }}>
-            *
-          </Box>
-        ) : null}
-      </Typography>
-      {hint ? <ModernHelpTooltip title={hint} variant="info" bare ariaLabel={label} /> : null}
-    </Stack>
-  );
-}
+// `FieldLabel` used to live here. Đ-7 (D-384) DELETED it: it rendered a bare
+// `Typography`, so it looked like a label without ever being one — no
+// `component="label"`, no `htmlFor`, and therefore no accessible name on the 49
+// fields it sat above. Its replacements both associate for real:
+//   - a labelable input → `ModernTextField label + labelPlacement="above"`
+//     (`<label htmlFor>`, or `slotProps.select.labelId` when `select`)
+//   - a non-labelable group → `ModernField` (`aria-labelledby`)
+// Its `hint` prop moved onto both of those. Do not reintroduce it.

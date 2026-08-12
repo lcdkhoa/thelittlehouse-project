@@ -24,7 +24,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
-import { FieldLabel } from "@/components/ModernFormDrawer";
+import ModernField from "@/components/ModernField";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { FEATURES } from "@/configs/features";
@@ -297,8 +297,11 @@ export default function AssignmentConfigPanel({
       <Stack spacing={2.5}>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <Box sx={{ flex: 1 }}>
-            <FieldLabel label={t("teach.assignment.maxPoints")} required />
             <ModernTextField
+              id="assignment-max-points"
+              label={t("teach.assignment.maxPoints")}
+              labelPlacement="above"
+              required
               type="number"
               fullWidth
               value={cfg.maxPoints}
@@ -306,8 +309,12 @@ export default function AssignmentConfigPanel({
             />
           </Box>
           <Box sx={{ flex: 1 }}>
-            <FieldLabel label={t("teach.assignment.dueAt")} />
+            {/* Nhãn đi qua prop `label` của chính picker — Task 5 đã làm nó nối
+                bằng aria-labelledby (span nhãn nằm TRONG trigger role="button"
+                nên name-from-content sẽ trộn giá trị vào tên). */}
             <ModernDateTimePicker
+              id="assignment-due-at"
+              label={t("teach.assignment.dueAt")}
               mode="datetime"
               fullWidth
               value={cfg.dueAt ? new Date(cfg.dueAt) : null}
@@ -322,8 +329,11 @@ export default function AssignmentConfigPanel({
           label={t("teach.assignment.allowLate")}
         />
 
-        <Box>
-          <FieldLabel label={t("teach.assignment.submissionTypes")} required />
+        <ModernField
+          id="assignment-submission-types"
+          label={t("teach.assignment.submissionTypes")}
+          required
+        >
           <ToggleButtonGroup
             value={cfg.submissionTypes}
             onChange={(_, v: SubmissionType[]) => patch({ submissionTypes: v })}
@@ -333,13 +343,15 @@ export default function AssignmentConfigPanel({
             <ToggleButton value="TEXT">{t("teach.assignment.typeText")}</ToggleButton>
             <ToggleButton value="FILE">{t("teach.assignment.typeFile")}</ToggleButton>
           </ToggleButtonGroup>
-        </Box>
+        </ModernField>
 
         {hasFile ? (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <Box sx={{ flex: 1 }}>
-              <FieldLabel label={t("teach.assignment.maxFileSizeMB")} />
               <ModernTextField
+                id="assignment-max-file-size"
+                label={t("teach.assignment.maxFileSizeMB")}
+                labelPlacement="above"
                 type="number"
                 fullWidth
                 value={cfg.maxFileSizeMB}
@@ -347,8 +359,10 @@ export default function AssignmentConfigPanel({
               />
             </Box>
             <Box sx={{ flex: 1 }}>
-              <FieldLabel label={t("teach.assignment.maxFiles")} />
               <ModernTextField
+                id="assignment-max-files"
+                label={t("teach.assignment.maxFiles")}
+                labelPlacement="above"
                 type="number"
                 fullWidth
                 value={cfg.maxFiles}
@@ -397,6 +411,12 @@ export default function AssignmentConfigPanel({
                 <Paper
                   key={q.id}
                   variant="outlined"
+                  // Đ-7: mỗi câu hỏi là một NHÓM có tên, lấy tên từ tiêu đề
+                  // "Câu N" đã có sẵn. Không thêm chữ nhìn thấy nào. Nhờ vậy
+                  // nhãn từng ô giữ được gọn ("Điểm") mà screen reader vẫn biết
+                  // đang ở câu nào — nếu không, câu 1 và câu 3 đều đọc "Điểm".
+                  role="group"
+                  aria-labelledby={`assignment-q${i}-heading`}
                   sx={{ p: 2, borderRadius: `${tokens.radius.md}px` }}
                 >
                   <Stack
@@ -421,7 +441,11 @@ export default function AssignmentConfigPanel({
                       }}
                       sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
                     >
-                      <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
+                      <Typography
+                        id={`assignment-q${i}-heading`}
+                        variant="caption"
+                        sx={{ fontWeight: 700, display: "block" }}
+                      >
                         {t("teach.assignment.questionIndex", { index: i + 1 })}
                       </Typography>
                       {!expanded ? (
@@ -480,8 +504,15 @@ export default function AssignmentConfigPanel({
                   </Stack>
 
                   <Collapse in={expanded} mountOnEnter unmountOnExit>
-                    <FieldLabel label={t("teach.assignment.questionPrompt")} required />
+                    {/* `id` PHẢI mang chỉ số: đây là hàng lặp, và id trùng là
+                        HTML sai — <label htmlFor> sẽ nối mọi nhãn vào ô ĐẦU
+                        TIÊN. Nhãn nhìn thấy giữ gọn; ngữ cảnh "Câu N" đến từ
+                        role="group" trên Paper. */}
                     <ModernTextField
+                      id={`assignment-q${i}-prompt`}
+                      label={t("teach.assignment.questionPrompt")}
+                      labelPlacement="above"
+                      required
                       fullWidth
                       multiline
                       minRows={2}
@@ -490,8 +521,10 @@ export default function AssignmentConfigPanel({
                     />
 
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 1.5 }}>
-                      <Box>
-                        <FieldLabel label={t("teach.assignment.questionInputKind")} />
+                      <ModernField
+                        id={`assignment-q${i}-input-kind`}
+                        label={t("teach.assignment.questionInputKind")}
+                      >
                         <ToggleButtonGroup
                           exclusive
                           size="small"
@@ -508,10 +541,12 @@ export default function AssignmentConfigPanel({
                             {t("teach.assignment.inputKindLong")}
                           </ToggleButton>
                         </ToggleButtonGroup>
-                      </Box>
+                      </ModernField>
                       <Box sx={{ width: 110 }}>
-                        <FieldLabel label={t("teach.assignment.minWords")} />
                         <ModernTextField
+                          id={`assignment-q${i}-min-words`}
+                          label={t("teach.assignment.minWords")}
+                          labelPlacement="above"
                           type="number"
                           fullWidth
                           value={q.minWords ?? ""}
@@ -521,8 +556,10 @@ export default function AssignmentConfigPanel({
                         />
                       </Box>
                       <Box sx={{ width: 110 }}>
-                        <FieldLabel label={t("teach.assignment.maxWords")} />
                         <ModernTextField
+                          id={`assignment-q${i}-max-words`}
+                          label={t("teach.assignment.maxWords")}
+                          labelPlacement="above"
                           type="number"
                           fullWidth
                           value={q.maxWords ?? ""}
@@ -532,8 +569,11 @@ export default function AssignmentConfigPanel({
                         />
                       </Box>
                       <Box sx={{ width: 110 }}>
-                        <FieldLabel label={t("teach.assignment.questionPoints")} required />
                         <ModernTextField
+                          id={`assignment-q${i}-points`}
+                          label={t("teach.assignment.questionPoints")}
+                          labelPlacement="above"
+                          required
                           type="number"
                           fullWidth
                           value={q.maxPoints}
@@ -547,8 +587,10 @@ export default function AssignmentConfigPanel({
                     </Stack>
 
                     <Box sx={{ mt: 1.5 }}>
-                      <FieldLabel label={t("teach.assignment.questionSample")} />
                       <ModernTextField
+                        id={`assignment-q${i}-sample`}
+                        label={t("teach.assignment.questionSample")}
+                        labelPlacement="above"
                         fullWidth
                         multiline
                         minRows={2}
@@ -558,8 +600,10 @@ export default function AssignmentConfigPanel({
                       />
                     </Box>
                     <Box sx={{ mt: 1.5 }}>
-                      <FieldLabel label={t("teach.assignment.questionExplanation")} />
                       <ModernTextField
+                        id={`assignment-q${i}-explanation`}
+                        label={t("teach.assignment.questionExplanation")}
+                        labelPlacement="above"
                         fullWidth
                         multiline
                         minRows={2}
@@ -649,20 +693,36 @@ export default function AssignmentConfigPanel({
             {canRubric && cfg.rubric ? (
               <Stack spacing={1.5}>
                 {cfg.rubric.criteria.map((cr, i) => (
-                  <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                  // Hàng LẶP: mỗi hàng là một nhóm có tên ("Tiêu chí N") để
+                  // screen reader biết đang ở hàng nào, còn nhãn từng ô giữ gọn.
+                  // `id` mang chỉ số vì id trùng là HTML sai.
+                  <Stack
+                    key={i}
+                    role="group"
+                    aria-label={t("teach.assignment.criterionRow", { n: i + 1 })}
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "flex-start" }}
+                  >
                     <ModernTextField
+                      id={`assignment-criterion-${i}-title`}
+                      aria-label={t("teach.assignment.criterionTitle")}
                       placeholder={t("teach.assignment.criterionTitle")}
                       value={cr.title}
                       onChange={(e) => updateCriterion(i, { title: e.target.value })}
                       sx={{ flex: 2 }}
                     />
                     <ModernTextField
+                      id={`assignment-criterion-${i}-desc`}
+                      aria-label={t("teach.assignment.criterionDesc")}
                       placeholder={t("teach.assignment.criterionDesc")}
                       value={cr.description ?? ""}
                       onChange={(e) => updateCriterion(i, { description: e.target.value })}
                       sx={{ flex: 3 }}
                     />
                     <ModernTextField
+                      id={`assignment-criterion-${i}-points`}
+                      aria-label={t("teach.assignment.criterionPoints")}
                       type="number"
                       placeholder={t("teach.assignment.criterionPoints")}
                       value={cr.maxPoints}
@@ -670,7 +730,9 @@ export default function AssignmentConfigPanel({
                       sx={{ width: 96 }}
                     />
                     <IconButton
-                      aria-label="remove"
+                      // Trước đây là chuỗi "remove" hardcode tiếng Anh — vi phạm
+                      // luật i18n, và không nói rõ xoá hàng nào.
+                      aria-label={t("teach.assignment.removeCriterion", { n: i + 1 })}
                       onClick={() =>
                         setCfg((c) => {
                           /* v8 ignore next -- defensive: this button only renders inside the

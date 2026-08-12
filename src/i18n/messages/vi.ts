@@ -2462,6 +2462,9 @@ export const vi = {
       criterionTitle: "Tên tiêu chí",
       criterionDesc: "Mô tả chi tiết (tùy chọn)",
       criterionPoints: "Điểm số",
+      // Đ-7: hàng tiêu chí là hàng LẶP — xem ghi chú ở en.ts.
+      criterionRow: "Tiêu chí {n}",
+      removeCriterion: "Xoá tiêu chí {n}",
       rubricSum: "Tổng điểm: {sum}/{max}",
       rubricSumError: "Tổng điểm của các tiêu chí phải đúng bằng điểm tối đa ({max}).",
       questionsTitle: "Các câu hỏi",

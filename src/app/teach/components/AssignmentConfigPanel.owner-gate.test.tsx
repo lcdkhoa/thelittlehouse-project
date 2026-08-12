@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { EntitlementProvider } from "@/contexts/EntitlementContext";
@@ -82,5 +83,47 @@ describe("AssignmentConfigPanel — cổng rubric giải trên tier CHỦ KHOÁ 
     renderPanel({ actorHas: true, ownerHas: true });
     await screen.findByText("Assignment settings");
     expect(screen.getByRole("switch", { name: /rubric/i })).toBeInTheDocument();
+  });
+});
+
+/**
+ * Đ-7 — 12 `FieldLabel` + 1 `ModernDateTimePicker` trong file này. Bảy ô nằm
+ * trong `.map((q, i) => …)` nên chúng là HÀNG LẶP: `id` phải mang chỉ số (id
+ * trùng là HTML sai, và `<label htmlFor>` sẽ nối mọi nhãn vào ô ĐẦU TIÊN), còn
+ * ngữ cảnh "câu nào" đến từ `role="group"` trên Paper, lấy tên từ tiêu đề
+ * "Question N" đã có sẵn — không thêm chữ nhìn thấy nào.
+ */
+describe("AssignmentConfigPanel — tên khả truy cập của các ô (Đ-7)", () => {
+  it("ô điểm tối đa và hạn nộp có tên", async () => {
+    renderPanel({ actorHas: false, ownerHas: false });
+    await screen.findByText("Assignment settings");
+    expect(screen.getByLabelText(/^Max points/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByRole("button", { name: "Due date" })).toBeInTheDocument();
+  });
+
+  it("nhóm kiểu bài nộp là group CÓ TÊN", async () => {
+    renderPanel({ actorHas: false, ownerHas: false });
+    await screen.findByText("Assignment settings");
+    expect(screen.getByRole("group", { name: /^Submission types/ })).toBeInTheDocument();
+  });
+
+  it("ba ô rubric có tên, và mỗi hàng là một group có chỉ số", async () => {
+    renderPanel({ actorHas: false, ownerHas: true });
+    await screen.findByText("Assignment settings");
+    await userEvent.click(screen.getByRole("switch", { name: /rubric/i }));
+
+    const row = screen.getByRole("group", { name: "Criterion 1" });
+    expect(within(row).getByLabelText("Criterion title")).toBeInstanceOf(HTMLInputElement);
+    expect(within(row).getByLabelText("Description (optional)")).toBeInTheDocument();
+    expect(within(row).getByLabelText("Points")).toBeInTheDocument();
+  });
+
+  it('nút xoá tiêu chí có nhãn đã i18n kèm chỉ số, không còn chuỗi "remove" cứng', async () => {
+    renderPanel({ actorHas: false, ownerHas: true });
+    await screen.findByText("Assignment settings");
+    await userEvent.click(screen.getByRole("switch", { name: /rubric/i }));
+
+    expect(screen.queryByRole("button", { name: "remove" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove criterion 1" })).toBeInTheDocument();
   });
 });

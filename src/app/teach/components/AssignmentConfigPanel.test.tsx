@@ -178,7 +178,7 @@ describe("AssignmentConfigPanel", () => {
     fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
     fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
     expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole("button", { name: "remove" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove criterion / })[1]);
     expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(1);
   });
 
