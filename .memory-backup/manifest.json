@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-08-12T17:49:46.805Z",
-  "fileCount": 135,
-  "totalBytes": 609455,
-  "zipBytes": 336956,
-  "zipSha256": "fcea150118e417e12186d4ce3990c881a491f4740ef9a2942eb124c377330007",
+  "packedAt": "2026-08-12T17:53:10.695Z",
+  "fileCount": 136,
+  "totalBytes": 613296,
+  "zipBytes": 339170,
+  "zipSha256": "7cb68aa4f2c7ba97ff37aa7c6a2b53be51e6da9494f9ba00f94120f96c78103a",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 17321
+      "bytes": 17884
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -272,6 +272,10 @@
     {
       "name": "media-upload-reuse-epic.md",
       "bytes": 5127
+    },
+    {
+      "name": "memory-snapshot-scripts-d385.md",
+      "bytes": 3278
     },
     {
       "name": "modern-filter-epic.md",
