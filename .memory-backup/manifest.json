@@ -1,0 +1,549 @@
+{
+  "packedAt": "2026-08-12T17:49:46.805Z",
+  "fileCount": 135,
+  "totalBytes": 609455,
+  "zipBytes": 336956,
+  "zipSha256": "fcea150118e417e12186d4ce3990c881a491f4740ef9a2942eb124c377330007",
+  "files": [
+    {
+      "name": "MEMORY.md",
+      "bytes": 17321
+    },
+    {
+      "name": "account-layout-redesign-d314.md",
+      "bytes": 1131
+    },
+    {
+      "name": "account-profile-tier-band-d316.md",
+      "bytes": 789
+    },
+    {
+      "name": "account-theme-page-epic.md",
+      "bytes": 3397
+    },
+    {
+      "name": "admin-bypasses-all-security.md",
+      "bytes": 979
+    },
+    {
+      "name": "admin-demo-marketing-accounts-d343.md",
+      "bytes": 2711
+    },
+    {
+      "name": "admin-plan-prices-all-terms.md",
+      "bytes": 3989
+    },
+    {
+      "name": "agents-md-must-mirror-claude-md.md",
+      "bytes": 2804
+    },
+    {
+      "name": "all-branches-merged-2026-07-19.md",
+      "bytes": 1606
+    },
+    {
+      "name": "aptis-multiple-matching-decision.md",
+      "bytes": 5812
+    },
+    {
+      "name": "asr-auto-transcript-epic.md",
+      "bytes": 12087
+    },
+    {
+      "name": "assertions-that-can-never-fail.md",
+      "bytes": 3245
+    },
+    {
+      "name": "assignment-writing-questions-epic.md",
+      "bytes": 2855
+    },
+    {
+      "name": "audio-media-epic.md",
+      "bytes": 14916
+    },
+    {
+      "name": "audio-transcript-epic.md",
+      "bytes": 4368
+    },
+    {
+      "name": "audit-remediation-2026-07.md",
+      "bytes": 3079
+    },
+    {
+      "name": "auth-duplicate-signup-enumeration.md",
+      "bytes": 1878
+    },
+    {
+      "name": "auth-split-panel-redesign.md",
+      "bytes": 4606
+    },
+    {
+      "name": "breadcrumb-navigation-epic.md",
+      "bytes": 1376
+    },
+    {
+      "name": "catalog-browse-surface-epic.md",
+      "bytes": 4546
+    },
+    {
+      "name": "centralized-feature-management.md",
+      "bytes": 2563
+    },
+    {
+      "name": "class-cohort-epic.md",
+      "bytes": 4208
+    },
+    {
+      "name": "claude-md-optimized-2026-08-01.md",
+      "bytes": 2471
+    },
+    {
+      "name": "conditional-wrapper-remounts-control-gotcha.md",
+      "bytes": 2044
+    },
+    {
+      "name": "course-background-teacher-owned.md",
+      "bytes": 2708
+    },
+    {
+      "name": "course-card-badge-3-corners.md",
+      "bytes": 4127
+    },
+    {
+      "name": "course-overview-series-epic.md",
+      "bytes": 3007
+    },
+    {
+      "name": "coverage-push-70-percent.md",
+      "bytes": 4263
+    },
+    {
+      "name": "coverage-push-80-2026-07.md",
+      "bytes": 15369
+    },
+    {
+      "name": "coverage-push-90-2026-07.md",
+      "bytes": 10961
+    },
+    {
+      "name": "customize-appearance-owner-gate.md",
+      "bytes": 1246
+    },
+    {
+      "name": "d356-contrast-numbers-fabricated.md",
+      "bytes": 2523
+    },
+    {
+      "name": "decision-log-moved-to-html.md",
+      "bytes": 1852
+    },
+    {
+      "name": "design-system-v2-epic.md",
+      "bytes": 5018
+    },
+    {
+      "name": "discount-codes-epic.md",
+      "bytes": 2335
+    },
+    {
+      "name": "eager-close-confirm-before-await-gotcha.md",
+      "bytes": 2311
+    },
+    {
+      "name": "external-embed-epic.md",
+      "bytes": 6665
+    },
+    {
+      "name": "field-labels-a11y-epic-d384.md",
+      "bytes": 15788
+    },
+    {
+      "name": "file-hub-and-action-bar-plans.md",
+      "bytes": 7783
+    },
+    {
+      "name": "fill-blank-dropdown-epic.md",
+      "bytes": 5449
+    },
+    {
+      "name": "flex-min-width-two-levels-gotcha.md",
+      "bytes": 2071
+    },
+    {
+      "name": "form-error-3-tier-epic.md",
+      "bytes": 19201
+    },
+    {
+      "name": "future-faq-guide-page.md",
+      "bytes": 1007
+    },
+    {
+      "name": "graphify-removed-token-negative.md",
+      "bytes": 3210
+    },
+    {
+      "name": "guest-mode-epic.md",
+      "bytes": 7481
+    },
+    {
+      "name": "help-guide-mdx-redesign.md",
+      "bytes": 3393
+    },
+    {
+      "name": "help-guide-rsc-boundary-gotcha.md",
+      "bytes": 4830
+    },
+    {
+      "name": "hoc-vui-brand-removed.md",
+      "bytes": 3514
+    },
+    {
+      "name": "i18n-all-text.md",
+      "bytes": 1086
+    },
+    {
+      "name": "icon-lucide-port-redo-undo-rotate-restore.md",
+      "bytes": 2523
+    },
+    {
+      "name": "icon-must-be-rendered-not-reasoned.md",
+      "bytes": 2327
+    },
+    {
+      "name": "icon-set-redesign-ban-soat-02.md",
+      "bytes": 2796
+    },
+    {
+      "name": "index-archive-2026-07-25.md",
+      "bytes": 11214
+    },
+    {
+      "name": "inline-execution-and-qa-discipline.md",
+      "bytes": 2199
+    },
+    {
+      "name": "interactive-chart-question-epic.md",
+      "bytes": 1509
+    },
+    {
+      "name": "json-quiz-import-epic.md",
+      "bytes": 2208
+    },
+    {
+      "name": "known-preexisting-test-env-issues.md",
+      "bytes": 12619
+    },
+    {
+      "name": "landing-header-pricing-theme-epic.md",
+      "bytes": 5450
+    },
+    {
+      "name": "lead-with-best-practice-before-asking.md",
+      "bytes": 1796
+    },
+    {
+      "name": "lesson-attachments-epic-d329.md",
+      "bytes": 5318
+    },
+    {
+      "name": "lesson-instructions-body-video-audio.md",
+      "bytes": 3527
+    },
+    {
+      "name": "lesson-type-colors-epic-d383.md",
+      "bytes": 6198
+    },
+    {
+      "name": "loading-feedback-audit-epic-d344.md",
+      "bytes": 4840
+    },
+    {
+      "name": "loading-feedback-qa-findings-d347.md",
+      "bytes": 4110
+    },
+    {
+      "name": "master-red-10-tests-teach-components.md",
+      "bytes": 2705
+    },
+    {
+      "name": "media-trash-epic-phase-a.md",
+      "bytes": 10926
+    },
+    {
+      "name": "media-upload-reuse-epic.md",
+      "bytes": 5127
+    },
+    {
+      "name": "modern-filter-epic.md",
+      "bytes": 3233
+    },
+    {
+      "name": "modern-import-button.md",
+      "bytes": 691
+    },
+    {
+      "name": "modern-toggle-single-switch.md",
+      "bytes": 1839
+    },
+    {
+      "name": "mui-button-native-loading-prop.md",
+      "bytes": 2184
+    },
+    {
+      "name": "mui-icon-eviction-epic.md",
+      "bytes": 18466
+    },
+    {
+      "name": "multi-brand-white-label.md",
+      "bytes": 1835
+    },
+    {
+      "name": "multi-tenancy-epic.md",
+      "bytes": 7248
+    },
+    {
+      "name": "multiline-commit-message-use-F.md",
+      "bytes": 1688
+    },
+    {
+      "name": "notes-highlights-epic.md",
+      "bytes": 1231
+    },
+    {
+      "name": "npm-format-reformats-whole-repo.md",
+      "bytes": 1286
+    },
+    {
+      "name": "oracle-cloud-vs-vercel-benchmark.md",
+      "bytes": 8270
+    },
+    {
+      "name": "oracle-migration-epic.md",
+      "bytes": 5515
+    },
+    {
+      "name": "ordering-question-epic.md",
+      "bytes": 13456
+    },
+    {
+      "name": "owner-transfer-epic.md",
+      "bytes": 1153
+    },
+    {
+      "name": "owner-wants-app-wide-not-scoped.md",
+      "bytes": 1339
+    },
+    {
+      "name": "payment-integration.md",
+      "bytes": 1536
+    },
+    {
+      "name": "pending-work-scan-2026-07-31.md",
+      "bytes": 6128
+    },
+    {
+      "name": "player-experience-polish-2026-07-21.md",
+      "bytes": 16163
+    },
+    {
+      "name": "player-floating-cards.md",
+      "bytes": 5940
+    },
+    {
+      "name": "pricing-analysis-2026-07-27.md",
+      "bytes": 10002
+    },
+    {
+      "name": "prisma-migrate-dev-shadow-db-broken.md",
+      "bytes": 1965
+    },
+    {
+      "name": "proctoring-armed-by-attempt-not-page.md",
+      "bytes": 2581
+    },
+    {
+      "name": "product-model-three-layers.md",
+      "bytes": 3692
+    },
+    {
+      "name": "profilesection-date-test-fails-first-9-days.md",
+      "bytes": 1638
+    },
+    {
+      "name": "qa-audit-2026-08-05.md",
+      "bytes": 7704
+    },
+    {
+      "name": "qa-findings-2026-07-17.md",
+      "bytes": 3389
+    },
+    {
+      "name": "qa-hunt-authoring-2026-07-21.md",
+      "bytes": 2432
+    },
+    {
+      "name": "qa-sweep-2026-07-17-phase2.md",
+      "bytes": 6796
+    },
+    {
+      "name": "question-bank-client-side.md",
+      "bytes": 1660
+    },
+    {
+      "name": "question-type-registry.md",
+      "bytes": 4672
+    },
+    {
+      "name": "quiz-editor-collapsible-questions.md",
+      "bytes": 2991
+    },
+    {
+      "name": "radius-audit-closed-no-changes.md",
+      "bytes": 3561
+    },
+    {
+      "name": "rich-content-editor-epic.md",
+      "bytes": 1285
+    },
+    {
+      "name": "role-behavior-testing-standard.md",
+      "bytes": 1660
+    },
+    {
+      "name": "role-switching-epic.md",
+      "bytes": 4596
+    },
+    {
+      "name": "run-full-build-before-push.md",
+      "bytes": 1666
+    },
+    {
+      "name": "searchparams-get-vs-fromentries.md",
+      "bytes": 1581
+    },
+    {
+      "name": "server-only-and-dotenv-in-tsx-scripts.md",
+      "bytes": 1988
+    },
+    {
+      "name": "share-favorite-backlog.md",
+      "bytes": 1215
+    },
+    {
+      "name": "share-public-private-rbac.md",
+      "bytes": 1478
+    },
+    {
+      "name": "shared-busy-flag-spins-both-buttons-gotcha.md",
+      "bytes": 1731
+    },
+    {
+      "name": "signout-must-navigate.md",
+      "bytes": 4014
+    },
+    {
+      "name": "sticky-needs-no-scrollport-ancestor.md",
+      "bytes": 3740
+    },
+    {
+      "name": "stop-hook-test-new-files-dead.md",
+      "bytes": 3502
+    },
+    {
+      "name": "strict-learner-simulation-epic.md",
+      "bytes": 5513
+    },
+    {
+      "name": "subagent-concurrency-cap.md",
+      "bytes": 992
+    },
+    {
+      "name": "subscription-feature-gating.md",
+      "bytes": 2836
+    },
+    {
+      "name": "teacher-hub-epic-planned.md",
+      "bytes": 3798
+    },
+    {
+      "name": "teacher-no-learn-unenroll.md",
+      "bytes": 1669
+    },
+    {
+      "name": "test-debt-repayment-2026-07-27.md",
+      "bytes": 1054
+    },
+    {
+      "name": "test-debt-scan-2026-08-01.md",
+      "bytes": 2172
+    },
+    {
+      "name": "test-file-matches-no-vitest-project.md",
+      "bytes": 2136
+    },
+    {
+      "name": "test-green-traps-i18n-key-and-sx-style.md",
+      "bytes": 4868
+    },
+    {
+      "name": "test-mocking-gotchas-nextnav-and-stubs.md",
+      "bytes": 2433
+    },
+    {
+      "name": "test-writing-paused-debt.md",
+      "bytes": 2824
+    },
+    {
+      "name": "testing-guardrails-80-percent.md",
+      "bytes": 2691
+    },
+    {
+      "name": "testing-strategy-epic.md",
+      "bytes": 2203
+    },
+    {
+      "name": "theme-skins-epic.md",
+      "bytes": 1876
+    },
+    {
+      "name": "todo-google-oauth-onboarding.md",
+      "bytes": 18716
+    },
+    {
+      "name": "ui-rebuild-playful-editorial.md",
+      "bytes": 18601
+    },
+    {
+      "name": "ui-ux-audit-2026-08-12.md",
+      "bytes": 6598
+    },
+    {
+      "name": "unified-page-shell-epic.md",
+      "bytes": 3782
+    },
+    {
+      "name": "upgrade-roadmap-2026-07.md",
+      "bytes": 2135
+    },
+    {
+      "name": "username-removed-and-google-login-prep.md",
+      "bytes": 3926
+    },
+    {
+      "name": "vercel-preview-and-www-host.md",
+      "bytes": 3064
+    },
+    {
+      "name": "video-anti-seek-checkpoint.md",
+      "bytes": 2286
+    },
+    {
+      "name": "working-style-docs-first.md",
+      "bytes": 956
+    },
+    {
+      "name": "zod-partial-keeps-defaults.md",
+      "bytes": 2215
+    }
+  ]
+}
