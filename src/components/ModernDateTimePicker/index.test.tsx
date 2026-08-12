@@ -497,3 +497,53 @@ describe("<ModernDateTimePicker />", () => {
     expect(trigger).not.toHaveAttribute("aria-describedby");
   });
 });
+
+/**
+ * Đ-7 / D-384 — tên khả truy cập của trigger.
+ *
+ * Trigger là `<Box role="button">` và span nhãn là CON của nó, nên mặc định tên
+ * tính theo name-from-content: đo được là `"Pick date & timeDue at"` — placeholder
+ * dính liền nhãn — và nó ĐỔI mỗi lần đổi giá trị (`"12/08/2026Due at"`). Screen
+ * reader đọc giá trị trước nhãn. aria-labelledby ghim tên về đúng nhãn.
+ */
+describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
+  it("tên của trigger là NHÃN, khớp chính xác", () => {
+    renderWithProviders(<ModernDateTimePicker mode="datetime" label="Hạn nộp" id="due-at" />);
+    expect(screen.getByRole("button", { name: "Hạn nộp" })).toBeInTheDocument();
+  });
+
+  it("tên KHÔNG đổi khi đã có giá trị", () => {
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="datetime"
+        label="Hạn nộp"
+        id="due-at"
+        value={new Date(2026, 7, 12, 9, 0)}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Hạn nộp" })).toBeInTheDocument();
+  });
+
+  it("có nhãn nhưng caller KHÔNG truyền id thì vẫn phải có tên (9/9 site hiện tại đều vậy)", () => {
+    renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" />);
+    expect(screen.getByRole("button", { name: "Ngày mở" })).toBeInTheDocument();
+  });
+
+  it("không có nhãn ⇒ giữ name-from-content (placeholder), không phát aria-labelledby", () => {
+    renderWithProviders(<ModernDateTimePicker mode="datetime" />);
+    const trigger = screen.getByRole("button", { name: /pick date & time/i });
+    expect(trigger).not.toHaveAttribute("aria-labelledby");
+  });
+
+  it("aria-describedby KHÔNG đổi hành vi: vẫn chỉ nối khi caller truyền id (D-317/318)", () => {
+    renderWithProviders(
+      <ModernDateTimePicker mode="date" label="Ngày mở" helperText="Trước hạn" />,
+    );
+    expect(screen.getByRole("button", { name: "Ngày mở" })).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("nhãn nằm TRONG trigger nhưng không còn nhân đôi vào tên — chỉ một element trả lời tên đó", () => {
+    renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" id="opens-at" />);
+    expect(screen.getAllByRole("button", { name: "Ngày mở" })).toHaveLength(1);
+  });
+});

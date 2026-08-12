@@ -411,6 +411,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
             </Typography>
             <input
               type="color"
+              aria-label={t("certs.accentColor")}
               value={cfg.accentColor || ramps.primary[600]}
               onChange={(e) => patch({ accentColor: e.target.value })}
               style={{

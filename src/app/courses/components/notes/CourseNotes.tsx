@@ -171,6 +171,7 @@ export default function CourseNotes({
               <ModernTextField
                 select
                 size="small"
+                aria-label={t("courses.notes.filterByLesson")}
                 value={lessonFilter}
                 onChange={(e) => setLessonFilter(e.target.value)}
                 sx={{ mb: 3, minWidth: 240 }}

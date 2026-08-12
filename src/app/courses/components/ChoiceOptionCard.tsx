@@ -80,6 +80,11 @@ export default function ChoiceOptionCard({
         };
       }}
     >
+      {/* Đ-7 KIỂM RỒI, KHÔNG PHẢI BUG: ô tích này đã có tên khả truy cập, vì
+          thẻ bọc ngoài là `component="label"` nên CẢ thẻ — gồm chữ đáp án —
+          nằm trong `<label>`. `getByRole("radio", { name: <nội dung> })` khớp.
+          Đừng thêm `aria-label`/`aria-labelledby` ở đây: nó sẽ ĐÈ tên lấy từ
+          nội dung và làm đáp án có công thức đọc thành LaTeX thô. */}
       {multiple ? (
         <Checkbox checked={checked} disabled={disabled} onChange={onToggle} sx={{ p: 0 }} />
       ) : (

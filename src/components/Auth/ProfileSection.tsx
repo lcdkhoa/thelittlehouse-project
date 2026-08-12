@@ -404,7 +404,11 @@ export default function ProfileSection() {
             {user?.name || user?.email}
           </Typography>
           {user?.role && (
-            <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1.25 }}>
+            <Stack
+              direction="row"
+              useFlexGap
+              sx={{ flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1.25 }}
+            >
               <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />
               {user.role !== "admin" && (
                 <ModernButton
@@ -591,7 +595,10 @@ export default function ProfileSection() {
                 exclusive
                 size="small"
                 value={form.gender || null}
-                aria-label={t("account.profile.gender")}
+                // KHÔNG đặt aria-label ở đây nữa: từ Đ-7, ModernField đặt tên
+                // cho group bọc ngoài bằng aria-labelledby. Giữ cả hai thì đo
+                // ra HAI group lồng nhau cùng tên "Gender" và screen reader đọc
+                // lặp. Wrapper sở hữu nhãn; con không nhắc lại.
                 onChange={(_, v: string | null) => {
                   if (v != null) handleFieldChange("gender", v);
                 }}

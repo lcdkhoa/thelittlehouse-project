@@ -317,6 +317,9 @@ export default function ChartQuestionFields({
               <Stack key={j} direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
                 <ModernTextField
                   size="small"
+                  // Hàng LẶP ⇒ tên mang chỉ số. GroupCard chỉ vẽ nhãn, KHÔNG
+                  // dựng role="group", nên chỉ số phải nằm trong tên của ô.
+                  aria-label={t("teach.quiz.chart.xLabelItem", { n: j + 1 })}
                   value={x}
                   onChange={(e) => setXLabel(j, e.target.value)}
                   placeholder={t("teach.quiz.chart.xLabelPlaceholder")}
@@ -361,6 +364,7 @@ export default function ChartQuestionFields({
             <Stack key={i} direction="row" sx={{ alignItems: "center", gap: 1 }}>
               <ModernTextField
                 size="small"
+                aria-label={t("teach.quiz.chart.partItem", { n: i + 1 })}
                 value={s.label}
                 onChange={(e) => setSeriesLabel(i, e.target.value)}
                 placeholder={t("teach.quiz.chart.partLabelPlaceholder")}
@@ -417,6 +421,7 @@ export default function ChartQuestionFields({
           ))}
           <ModernTextField
             size="small"
+            aria-label={t("teach.quiz.chart.newDistractor")}
             value={newDistractor}
             onChange={(e) => setNewDistractor(e.target.value)}
             placeholder={t("teach.quiz.chart.distractorPlaceholder")}

@@ -6,6 +6,10 @@ import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/feature
 export const vi = {
   common: {
     appName: "Ngôi Nhà Nhỏ",
+    // Đ-7: tên của tooltip gợi ý đứng cạnh nhãn trường. KHÔNG được trùng tên
+    // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
+    // nhập nhằng (và làm getByLabelText khớp cả hai).
+    moreInfoAbout: "Thông tin thêm về {field}",
     share: "Chia sẻ",
     linkCopied: "Đã chép liên kết",
     sharePrivateNotice:
@@ -423,6 +427,8 @@ export const vi = {
       subtitle: "Kiểm soát các email và cập nhật khóa học bạn muốn nhận.",
       description: "Chọn loại nội dung bạn muốn nhận qua email.",
       courseTitle: "Thông báo khóa học",
+      // Đ-7: một Select cho MỖI khoá học — xem ghi chú ở en.ts.
+      coursePick: "Thông báo cho {course}",
       courseDescription:
         "Bật tắt và tùy chỉnh thông báo, lời nhắc hoặc hoạt động thảo luận từ các khóa học bạn đã tham gia.",
       selectedCount: "Đã chọn {count}/{count}",
@@ -1058,6 +1064,8 @@ export const vi = {
       fUnit: "Đơn vị",
       fEnumOptions: "Tùy chọn (cách nhau bằng dấu phẩy)",
       inherit: "Mặc định",
+      // Đ-7: đặt tên cho một ô của ma trận gói × tính năng — xem ghi chú ở en.ts.
+      cellLabel: "{feature} — {plan}",
       pRank: "Cấp độ",
       pPrice: "Giá (VNĐ)",
       pPricing: "Giá theo kỳ hạn",
@@ -1569,6 +1577,8 @@ export const vi = {
       deleteHighlight: "Xóa đánh dấu nổi bật",
       highlightOnly: "Chỉ đánh dấu (không kèm ghi chú)",
       allLessons: "Tất cả bài học",
+      // Đ-7: bộ lọc không có nhãn nhìn thấy — xem ghi chú ở en.ts.
+      filterByLesson: "Lọc ghi chú theo bài học",
       goToLesson: "Đi đến bài học",
       contentChanged: "Nội dung bài học đã được thay đổi",
       limitReached: "Bạn đã đạt giới hạn số lượng ghi chú.",
@@ -1925,6 +1935,8 @@ export const vi = {
       accentLabel: "Màu sắc chủ đạo",
       background: {
         label: "Màu nền nội dung",
+        // Đ-7/verify: tên cho nhóm chọn KIỂU nền — xem ghi chú ở en.ts.
+        typeLabel: "Kiểu nền",
         none: "Không có",
         color: "Dùng màu",
         image: "Hình ảnh",
@@ -1933,6 +1945,8 @@ export const vi = {
         changeImage: "Đổi ảnh",
       },
       outcomes: "Mục tiêu học tập",
+      // Đ-7: mỗi HÀNG mục tiêu cần tên riêng có chỉ số — xem ghi chú ở en.ts.
+      outcomeItem: "Mục tiêu học tập {n}",
       outcomesAdd: "Thêm mục tiêu",
     },
     series: {
@@ -2456,6 +2470,9 @@ export const vi = {
       criterionTitle: "Tên tiêu chí",
       criterionDesc: "Mô tả chi tiết (tùy chọn)",
       criterionPoints: "Điểm số",
+      // Đ-7: hàng tiêu chí là hàng LẶP — xem ghi chú ở en.ts.
+      criterionRow: "Tiêu chí {n}",
+      removeCriterion: "Xoá tiêu chí {n}",
       rubricSum: "Tổng điểm: {sum}/{max}",
       rubricSumError: "Tổng điểm của các tiêu chí phải đúng bằng điểm tối đa ({max}).",
       questionsTitle: "Các câu hỏi",
@@ -2519,6 +2536,11 @@ export const vi = {
       options: "Đáp án",
       addOption: "Thêm đáp án",
       optionText: "Nội dung đáp án",
+      // Đ-7: mỗi HÀNG đáp án cần tên riêng có chỉ số — xem ghi chú ở en.ts.
+      optionItem: "Đáp án {n}",
+      optionCorrect: "Đáp án {n} là đáp án đúng",
+      // Đ-7: ô tích chọn một câu hỏi trong dialog ngân hàng — xem ghi chú ở en.ts.
+      selectQuestion: "Chọn câu hỏi này",
       correct: "Đúng",
       trueLabel: "Đúng",
       falseLabel: "Sai",
@@ -2763,6 +2785,8 @@ export const vi = {
     },
     class: {
       openClassLabel: "Học tự do",
+      // Đ-7: Select chọn lớp đang xem — xem ghi chú ở en.ts.
+      pickClass: "Lớp đang xem",
       seatCount: "{count} ghế đang dùng",
       ended: "Đã kết thúc",
       create: "Tạo lớp",
@@ -2817,6 +2841,8 @@ export const vi = {
       admitSelected: "Nhận vào lớp ({count})",
       admitted: "Đã nhận {count} học viên vào lớp",
       selectAll: "Chọn tất cả",
+      // Đ-7: ô tích chọn từng học viên — xem ghi chú ở en.ts.
+      selectLearner: "Chọn {name}",
       seatsLocked: "Hết ghế (đang dùng {current}/{limit}). Nâng gói để nhận thêm.",
       upgradeSeats: "Nâng gói",
       admitByEmailTitle: "Mời / nhận bằng email",
@@ -2914,6 +2940,14 @@ export const vi = {
       optionsLabelSingle: "Các phương án (Chọn 1 đáp án duy nhất đúng)",
       optionsLabelMulti: "Các phương án (Tích chọn tất cả đáp án đúng)",
       optionPlaceholder: "Phương án số {number}",
+      // Đ-7: mọi ô dưới đây nằm trong hàng LẶP — xem ghi chú ở en.ts.
+      optionCorrect: "Phương án {n} là đáp án đúng",
+      trueFalseValue: "Mệnh đề {n} đúng hay sai",
+      newVariant: "Biến thể mới được chấp nhận",
+      newBlankDistractor: "Đáp án gây nhiễu mới",
+      pairLeftItem: "Vế trái, cặp {n}",
+      pairRightItem: "Vế phải, cặp {n}",
+      extraRightItem: "Đáp án gây nhiễu {n}",
       addOption: "Thêm phương án",
       blanksLabel: "Từ khóa đáp án & Chỗ trống",
       blankLabel: "Chỗ trống {number}",
@@ -3051,6 +3085,9 @@ export const vi = {
         categoriesLabel: "Nhóm phân loại",
         hint: "Học sinh phân loại đáp án bằng cách kéo thả vào đúng nhóm. Một nhóm chứa thể được nhiều đáp án.",
         categoryPlaceholder: "Tên của nhóm",
+        // Đ-7: hàng LẶP ⇒ tên mang chỉ số.
+        categoryItem: "Tên của nhóm {n}",
+        answersItem: "Các đáp án thuộc nhóm {n}",
         addCategory: "Thêm nhóm mới",
         answersPlaceholder: "Nhập các đáp án, ngăn cách bằng dấu , hoặc ;  (VD: 150, 152; 155)",
         answerCount: "{count} đáp án",
@@ -3093,10 +3130,14 @@ export const vi = {
         seriesHint:
           "Khai báo các thành phần của biểu đồ để làm đáp án chuẩn. Lưu ý: Tổng phần trăm cột phải đạt 100% đối với biểu đồ Tròn/Miền.",
         partLabelPlaceholder: "Tên thành phần (VD: Công nghiệp)",
+        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số — xem ghi chú ở en.ts.
+        partItem: "Tên thành phần {n}",
         addSeries: "Thêm thành phần",
         xLabelsLabel: "Cột mốc trục X (dành cho biểu đồ miền)",
         xLabelPlaceholder: "VD: Năm 1990",
+        xLabelItem: "Cột mốc trục X {n}",
         addXLabel: "Thêm mốc mới",
+        newDistractor: "Nhãn gây nhiễu mới",
         distractorsLabel: "Đáp án gây nhiễu",
         distractorsHint:
           "Nhãn nhiễu sai được thêm vào danh sách lựa chọn để tăng độ thử thách. Bỏ trống nếu không cần thiết.",
@@ -3269,6 +3310,8 @@ export const vi = {
       partCount: "Phân chia hình tròn thành:",
       partCountOption: "{n} phần",
       partLabel: "Phần số {n}",
+      // Đ-7: hàng phần có HAI control — xem ghi chú ở en.ts.
+      partNamePick: "Tên của phần số {n}",
       chooseLabel: "Lựa chọn nhãn…",
       sumComplete: "Tuyệt vời, đã đạt 100%! Bạn có thể nộp bài ngay.",
       sumCurrent: "Tổng điểm phần trăm hiện tại: {sum}%",

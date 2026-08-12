@@ -79,6 +79,10 @@ export default function HeaderSearchBar() {
         <SearchIcon size={18} />
       </Box>
       <InputBase
+        // Hộp tìm kiếm này ở TRÊN MỌI TRANG và cố ý không có nhãn nhìn thấy.
+        // `placeholder` không phải tên khả truy cập — nó biến mất khi gõ.
+        // (Đ-7 bỏ sót chỗ này; /verify chạy app thật mới bắt được.)
+        inputProps={{ "aria-label": t("courses.index.searchPlaceholder") }}
         placeholder={t("courses.index.searchPlaceholder")}
         value={value}
         onChange={(e) => setValue(e.target.value)}

@@ -621,6 +621,7 @@ const QuestionEditorBody = memo(
                   <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
                     <ModernTextField
                       select
+                      aria-label={t("teach.quiz.trueFalseValue", { n: oi + 1 })}
                       value={o.isCorrect ? "true" : "false"}
                       onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
                       sx={{ minWidth: 100 }}
@@ -634,6 +635,7 @@ const QuestionEditorBody = memo(
                         inputRef={(el) => {
                           optionRefs.current[oi] = el;
                         }}
+                        aria-label={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
                         value={o.text}
                         onChange={(e) => setOption(qi, oi, { text: e.target.value })}
                         placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
@@ -1182,6 +1184,7 @@ function BlankCard({
           <ModernTextField
             inputRef={variantRef}
             size="small"
+            aria-label={t("teach.quiz.newVariant")}
             value={newVariant}
             onChange={(e) => typeVariant(e.target.value)}
             placeholder={t("teach.quiz.blankVariantPlaceholder")}
@@ -1239,6 +1242,7 @@ function BlankCard({
             />
           ))}
           <ModernTextField
+            aria-label={t("teach.quiz.newBlankDistractor")}
             inputRef={distractorRef}
             size="small"
             value={newDistractor}
@@ -1414,6 +1418,7 @@ function MatchingFields({
                   inputRef={(el) => {
                     pairLeftRefs.current[pi] = el;
                   }}
+                  aria-label={t("teach.quiz.pairLeftItem", { n: pi + 1 })}
                   value={p.left}
                   onChange={(e) =>
                     updateQuestion(qi, {
@@ -1456,6 +1461,7 @@ function MatchingFields({
                   inputRef={(el) => {
                     pairRightRefs.current[pi] = el;
                   }}
+                  aria-label={t("teach.quiz.pairRightItem", { n: pi + 1 })}
                   value={p.right}
                   onChange={(e) =>
                     updateQuestion(qi, {
@@ -1517,6 +1523,7 @@ function MatchingFields({
             {q.extraRights.map((r, ri) => (
               <Stack key={ri} direction="row" sx={{ alignItems: "center", gap: 1 }}>
                 <ModernTextField
+                  aria-label={t("teach.quiz.extraRightItem", { n: ri + 1 })}
                   value={r}
                   onChange={(e) =>
                     updateQuestion(qi, {
@@ -1687,6 +1694,7 @@ function ClassificationFields({
                   inputRef={(el) => {
                     labelRefs.current[cat.id] = el;
                   }}
+                  aria-label={t("teach.quiz.classification.categoryItem", { n: i + 1 })}
                   value={cat.label}
                   onChange={(e) =>
                     setC({
@@ -1736,6 +1744,7 @@ function ClassificationFields({
               inputRef={(el) => {
                 answerRefs.current[cat.id] = el;
               }}
+              aria-label={t("teach.quiz.classification.answersItem", { n: i + 1 })}
               value={textFor(cat.id)}
               onChange={(e) => setAnswers(cat.id, e.target.value)}
               placeholder={t("teach.quiz.classification.answersPlaceholder")}
@@ -1879,6 +1888,7 @@ function OrderingFields({
         inputRef={(el) => {
           itemsRef.current = el;
         }}
+        aria-label={t("teach.quiz.ordering.itemsLabel")}
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={t("teach.quiz.ordering.itemsPlaceholder")}
@@ -2009,13 +2019,26 @@ function ChoiceOptionsFields({
         <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <FormControlLabel
             control={
+              // `label=""` bên dưới nghĩa là ô tích này VÔ DANH — đo được, và
+              // đây là 2 trong 3 ca `label=""` mà bộ quét của tôi từng xếp nhầm
+              // thành "có nhãn vì bọc FormControlLabel". `slotProps.input`, KHÔNG
+              // `inputProps`: MUI 9 bỏ qua `inputProps` hoàn toàn (đo: ra null).
               multiple ? (
                 <Checkbox
+                  slotProps={{
+                    input: { "aria-label": t("teach.quiz.optionCorrect", { n: oi + 1 }) },
+                  }}
                   checked={o.isCorrect}
                   onChange={(e) => setOption(oi, { isCorrect: e.target.checked })}
                 />
               ) : (
-                <Radio checked={o.isCorrect} onChange={() => setOption(oi, { isCorrect: true })} />
+                <Radio
+                  slotProps={{
+                    input: { "aria-label": t("teach.quiz.optionCorrect", { n: oi + 1 }) },
+                  }}
+                  checked={o.isCorrect}
+                  onChange={() => setOption(oi, { isCorrect: true })}
+                />
               )
             }
             label=""
@@ -2026,6 +2049,7 @@ function ChoiceOptionsFields({
               inputRef={(el) => {
                 optionRefs.current[oi] = el;
               }}
+              aria-label={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
               value={o.text}
               onChange={(e) => setOption(oi, { text: e.target.value })}
               placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}

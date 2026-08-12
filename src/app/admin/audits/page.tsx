@@ -144,6 +144,7 @@ function AdminAuditsInner() {
           >
             <ModernTextField
               kind="search"
+              aria-label={t("admin.audits.actorPlaceholder")}
               placeholder={t("admin.audits.actorPlaceholder")}
               value={actor}
               onChange={(e) => setActor(e.target.value)}

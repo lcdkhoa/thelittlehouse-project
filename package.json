@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test:features": "tsx scripts/check-feature-sync.ts",
     "test:i18n": "tsx scripts/check-i18n.ts",
+    "test:input-labels": "tsx scripts/check-input-labels.ts",
     "test:new-files": "tsx scripts/check-new-files-have-tests.ts",
     "test:cert-gen": "tsx --conditions=react-server scripts/check-cert-generator.ts",
     "test:apply": "tsx --env-file=.env.test scripts/test-apply-subscription.ts",

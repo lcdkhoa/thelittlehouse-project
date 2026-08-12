@@ -271,6 +271,7 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                   </span>
                 </Tooltip>
                 <Slider
+                  aria-label={t("editor.imageMenu.resize")}
                   value={width}
                   min={WIDTH_MIN}
                   max={WIDTH_MAX}

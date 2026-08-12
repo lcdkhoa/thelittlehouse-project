@@ -361,6 +361,7 @@ export default function UpgradeForm({
                   <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
                     <ModernTextField
                       value={codeInput}
+                      aria-label={t("upgrade.discount.placeholder")}
                       placeholder={t("upgrade.discount.placeholder")}
                       error={discountError !== null}
                       helperText={discountError}

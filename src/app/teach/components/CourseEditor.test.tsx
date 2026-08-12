@@ -441,3 +441,74 @@ describe("course management menu (D-330)", () => {
     expect(screen.getByText("Guests visiting via the shared link can learn.")).toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7 — 12 `FieldLabel` trong file này, chỉ 9 trong đó đứng trên một ô nhập; 3
+ * cái còn lại đứng trên NHÓM (accent picker / background picker / visibility
+ * selector) nên đi qua `ModernField`. Ba ô là `select`, và `select` chỉ nối được
+ * bằng `slotProps.select.labelId` (MUI dựng combobox là một div).
+ *
+ * File này CÓ rẽ theo vai: series + background chỉ render khi `isOwner`, và
+ * VisibilitySelector nhận `disabled={!isOwner}`. Nhãn phải có ở CẢ HAI nhánh —
+ * `ownerId: null` là chủ khoá, `ownerId: "someone-else"` là co-teacher.
+ */
+describe("CourseEditor — tên khả truy cập của các ô trong drawer (Đ-7)", () => {
+  const openDrawer = async (course = courseFixture({ ownerId: null })) => {
+    renderEditor(course);
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("heading", { name: "Course settings" });
+  };
+
+  it("bốn ô chữ cơ bản tìm được bằng nhãn", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText(/^Title/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText(/^URL slug/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText(/^Short description/)).toBeInstanceOf(HTMLTextAreaElement);
+    expect(screen.getByLabelText("Detailed description")).toBeInstanceOf(HTMLTextAreaElement);
+  });
+
+  it("ba select (môn / cấp / chuyên đề) có tên — chúng là div role=combobox", async () => {
+    await openDrawer();
+    expect(screen.getByRole("combobox", { name: "Subject" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Level" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Belongs to series" })).toBeInTheDocument();
+  });
+
+  it("ô từ khoá tìm được bằng nhãn", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText("Tags (comma-separated)")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("ba nhóm chọn là group CÓ TÊN", async () => {
+    await openDrawer();
+    expect(screen.getByRole("group", { name: "Course accent color" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Content background" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Who can access this course?" })).toBeInTheDocument();
+  });
+
+  it("nhóm mục tiêu có tên, và MỖI HÀNG có tên riêng theo chỉ số", async () => {
+    await openDrawer(courseFixture({ ownerId: null, outcomes: ["Alpha", "Beta"] }));
+    expect(screen.getByRole("group", { name: "Learning outcomes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Learning outcome 1")).toHaveValue("Alpha");
+    expect(screen.getByLabelText("Learning outcome 2")).toHaveValue("Beta");
+  });
+
+  it("tooltip gợi ý KHÔNG chiếm tên của ô — đúng một element trả lời tên trường", async () => {
+    await openDrawer();
+    expect(screen.getAllByLabelText(/^Title/)).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "More information about Title" }),
+    ).toBeInTheDocument();
+  });
+
+  it("VAI co-teacher: series + background không render, nhưng các nhãn CÒN LẠI vẫn đủ", async () => {
+    await openDrawer(courseFixture({ ownerId: "someone-else" }));
+    expect(screen.queryByRole("combobox", { name: "Belongs to series" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Content background" })).not.toBeInTheDocument();
+    // Những thứ co-teacher vẫn thấy phải có tên đầy đủ.
+    expect(screen.getByLabelText(/^Title/)).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByRole("combobox", { name: "Subject" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Course accent color" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Who can access this course?" })).toBeInTheDocument();
+  });
+});

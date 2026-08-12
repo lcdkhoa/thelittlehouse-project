@@ -174,6 +174,7 @@ export default function MediaLibraryPicker({
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
         <ModernTextField
+          aria-label={t("editor.media.librarySearch")}
           placeholder={t("editor.media.librarySearch")}
           value={q}
           onChange={(e) => setQ(e.target.value)}

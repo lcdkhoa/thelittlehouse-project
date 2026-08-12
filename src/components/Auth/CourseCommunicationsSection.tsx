@@ -168,7 +168,11 @@ export default function CourseCommunicationsSection() {
                   </Box>
                 </Stack>
 
+                {/* Một Select cho MỖI khoá học, và tên khoá chỉ hiện ở Typography
+                    bên cạnh (không nối được) ⇒ tên phải kèm tên khoá, không thì
+                    mọi hàng đều đọc cùng một tên. */}
                 <Select
+                  aria-label={t("account.communication.coursePick", { course: course.title })}
                   value={val}
                   onChange={(e) => handleSelectChange(course.id, e)}
                   size="small"

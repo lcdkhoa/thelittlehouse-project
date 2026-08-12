@@ -296,7 +296,12 @@ export default function ClassBar({
           sx={{ alignItems: { sm: "center" } }}
         >
           <FormControl size="small" sx={{ minWidth: 220, flex: 1 }}>
+            {/* FormControl bọc ngoài KHÔNG có InputLabel nên combobox vô danh.
+                `aria-label` đi thẳng vào Select là được — đo được là với Select
+                thì cả aria-label / inputProps / slotProps.input đều tới combobox
+                (khác SwitchBase, nơi inputProps bị bỏ qua). */}
             <Select
+              aria-label={t("teach.class.pickClass")}
               value={active?.id ?? ""}
               displayEmpty
               onChange={(e) => selectClass(String(e.target.value))}

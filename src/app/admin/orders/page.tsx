@@ -333,6 +333,7 @@ function AdminOrdersInner() {
           >
             <ModernTextField
               kind="search"
+              aria-label={t("admin.orders.searchPlaceholder")}
               placeholder={t("admin.orders.searchPlaceholder")}
               value={q}
               onChange={(e) => setQ(e.target.value)}

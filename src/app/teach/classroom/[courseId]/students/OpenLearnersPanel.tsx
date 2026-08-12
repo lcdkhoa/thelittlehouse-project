@@ -154,7 +154,21 @@ export default function OpenLearnersPanel({
                 borderColor: "divider",
               }}
             >
-              <Checkbox checked={selected.has(l.id)} onChange={() => toggle(l.id)} />
+              {/* Thẻ bọc là <Box> trần (không `component="label"`) nên ô tích
+                  KHÔNG lấy được tên từ nội dung hàng — khác ChoiceOptionCard.
+                  `slotProps.input`, không `inputProps`: MUI 9 bỏ qua inputProps
+                  trên SwitchBase (đo được: ra null). */}
+              <Checkbox
+                slotProps={{
+                  input: {
+                    "aria-label": t("teach.class.selectLearner", {
+                      name: l.name?.trim() || l.email,
+                    }),
+                  },
+                }}
+                checked={selected.has(l.id)}
+                onChange={() => toggle(l.id)}
+              />
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
                   {l.name?.trim() || l.email}

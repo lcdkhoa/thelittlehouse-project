@@ -25,7 +25,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
-import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernTable from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
@@ -523,7 +523,12 @@ export default function SubmissionsManager({
               )}
               {active.attachments.length ? (
                 <Box sx={{ mt: 1.5 }}>
-                  <FieldLabel label={t("teach.submissions.attachments")} />
+                  {/* Đ-7: đây KHÔNG phải nhãn trường — nó gắn cho một danh sách
+                      tệp chỉ-đọc, không có control nào. Bọc nó trong ModernField
+                      sẽ dựng ra một `role="group"` rỗng nghĩa. */}
+                  <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+                    {t("teach.submissions.attachments")}
+                  </Typography>
                   <Stack spacing={0.5}>
                     {active.attachments.map((a) => (
                       <Stack
@@ -572,8 +577,12 @@ export default function SubmissionsManager({
                 <Stack spacing={1.5}>
                   {questions.map((q, i) => (
                     <Box key={q.id}>
-                      <FieldLabel label={`${i + 1}. ${q.prompt.slice(0, 80)} (${q.maxPoints})`} />
+                      {/* Nhãn ĐỘNG dựng từ dữ liệu — chuyển nguyên xi, không
+                          i18n hoá. `id` mang chỉ số để mỗi hàng có tên riêng. */}
                       <ModernTextField
+                        id={`submission-question-${i}`}
+                        label={`${i + 1}. ${q.prompt.slice(0, 80)} (${q.maxPoints})`}
+                        labelPlacement="above"
                         type="number"
                         value={scores[i] ?? 0}
                         onChange={(e) =>
@@ -600,8 +609,10 @@ export default function SubmissionsManager({
                 <Stack spacing={1.5}>
                   {rubric.criteria.map((c, i) => (
                     <Box key={i}>
-                      <FieldLabel label={`${c.title} (${c.maxPoints})`} />
                       <ModernTextField
+                        id={`submission-criterion-${i}`}
+                        label={`${c.title} (${c.maxPoints})`}
+                        labelPlacement="above"
                         type="number"
                         value={scores[i] ?? 0}
                         onChange={(e) =>
@@ -621,8 +632,10 @@ export default function SubmissionsManager({
                 </Stack>
               ) : (
                 <Box>
-                  <FieldLabel label={t("teach.submissions.gradeField", { max: maxPoints })} />
                   <ModernTextField
+                    id="submission-grade"
+                    label={t("teach.submissions.gradeField", { max: maxPoints })}
+                    labelPlacement="above"
                     type="number"
                     value={grade}
                     onChange={(e) =>
@@ -635,7 +648,12 @@ export default function SubmissionsManager({
             </DrawerSection>
 
             <DrawerSection title={t("teach.submissions.feedback")}>
+              {/* Ô duy nhất trong DrawerSection "Feedback", nên nhãn nhìn thấy
+                  sẽ trùng tiêu đề section. Dùng nhãn ẨN, tái dùng đúng khoá của
+                  tiêu đề — không thêm khoá i18n mới cho một chuỗi đã có. */}
               <ModernTextField
+                id="submission-feedback"
+                aria-label={t("teach.submissions.feedback")}
                 multiline
                 minRows={3}
                 fullWidth

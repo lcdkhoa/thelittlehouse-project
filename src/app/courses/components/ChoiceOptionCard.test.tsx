@@ -128,3 +128,41 @@ describe("ChoiceOptionCard — graded affordances", () => {
     expect(container.querySelector(`path[d="${X_PATH}"]`)).toBeNull();
   });
 });
+
+/**
+ * Đ-7 / D-384 — CHỐT HỒI QUY, không phải bản vá.
+ *
+ * Tôi đã báo sai đây là bug: probe đầu tiên cho `aria-label = null` và
+ * `closest("label")` có tồn tại, tôi kết luận label đó là label nội bộ của MUI
+ * `SwitchBase` và không chứa chữ. **Sai** — `closest("label")` trả về chính THẺ
+ * CARD, vì thẻ bọc ngoài là `component="label"`, nên cả chữ đáp án cũng nằm
+ * trong `<label>` và ô tích LUÔN có tên. Bản vá `aria-labelledby` tôi thêm vào
+ * đã được hoàn nguyên: đo được là test vẫn xanh khi xoá nó, tức nó không sửa gì.
+ *
+ * Ba test dưới đây được giữ vì chúng ĐỎ được thật: đổi `component="label"` thành
+ * `"div"` làm cả ba fail. Chúng chốt rằng cái tên đó đến từ NỘI DUNG thẻ — và
+ * đó là lý do không được thêm `aria-label` ở đây, vì nó sẽ đè lên nội dung và
+ * làm đáp án có công thức đọc thành LaTeX thô.
+ */
+describe("ChoiceOptionCard — tên khả truy cập của ô tích (Đ-7)", () => {
+  it("radio (câu một đáp án) mang tên là nội dung đáp án", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ multiple: false })} />);
+    expect(screen.getByRole("radio", { name: "Option A" })).toBeInTheDocument();
+  });
+
+  it("checkbox (câu nhiều đáp án) cũng vậy", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ multiple: true })} />);
+    expect(screen.getByRole("checkbox", { name: "Option A" })).toBeInTheDocument();
+  });
+
+  it("hai thẻ khác nội dung ⇒ hai tên KHÁC nhau (id không được cứng)", () => {
+    renderWithProviders(
+      <>
+        <ChoiceOptionCard {...baseProps({ text: "Hà Nội" })} />
+        <ChoiceOptionCard {...baseProps({ text: "Huế" })} />
+      </>,
+    );
+    expect(screen.getByRole("radio", { name: "Hà Nội" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Huế" })).toBeInTheDocument();
+  });
+});

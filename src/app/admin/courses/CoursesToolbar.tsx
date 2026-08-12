@@ -110,6 +110,7 @@ export default function CoursesToolbar({
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
       <ModernTextField
         kind="search"
+        aria-label={t("admin.courses.searchPlaceholder")}
         placeholder={t("admin.courses.searchPlaceholder")}
         value={q}
         onChange={(e) => setQ(e.target.value)}

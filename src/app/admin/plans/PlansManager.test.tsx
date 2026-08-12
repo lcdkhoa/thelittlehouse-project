@@ -518,3 +518,18 @@ describe("PlansManager", () => {
     });
   });
 });
+
+/**
+ * Đ-7 — ma trận gói × tính năng. Mỗi ô chỉ có placeholder "Default", nên nếu
+ * không có nhãn thì MỌI ô đều đọc là "Default" — screen reader không biết đang ở
+ * tính năng nào, gói nào. Tên ô phải nêu cả hai.
+ */
+describe("PlansManager — tên khả truy cập của ô ma trận (Đ-7)", () => {
+  it("mỗi ô nêu CẢ tính năng và gói, nên không có hai ô cùng tên", async () => {
+    renderPanel();
+    const named = await screen.findAllByLabelText(/ — /);
+    expect(named.length).toBeGreaterThan(0);
+    const names = named.map((el) => el.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
