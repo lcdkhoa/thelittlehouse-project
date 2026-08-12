@@ -6,6 +6,10 @@ import type { Messages } from "../index";
 export const en: Messages = {
   common: {
     appName: "Ngoi Nha Nho",
+    // Đ-7: names the hint tooltip that sits beside a field label. It must NOT
+    // equal the field's own name — two elements answering to "Slug" makes a
+    // screen reader ambiguous (and makes getByLabelText find both).
+    moreInfoAbout: "More information about {field}",
     share: "Share",
     linkCopied: "Link copied",
     sharePrivateNotice:

@@ -66,3 +66,63 @@ describe("ModernTextField — labelPlacement", () => {
     expect(screen.getByPlaceholderText("Search")).toBeInTheDocument();
   });
 });
+
+/**
+ * Đ-7: nhãn tĩnh nhận thêm tooltip (`hint`, thay prop cùng tên của FieldLabel đã
+ * xoá) và hai biến thể hình. Các test liên kết nhãn / id / helperText / required
+ * đã có ở describe trên — CỐ Ý không viết lại.
+ */
+describe("ModernTextField — hint & labelVariant (Đ-7)", () => {
+  it("hint dựng một tooltip cạnh nhãn mà KHÔNG phá liên kết nhãn↔ô", () => {
+    renderWithProviders(
+      <ModernTextField label="Slug" labelPlacement="above" hint="Chỉ chữ thường và gạch nối" />,
+    );
+    expect(screen.getByRole("button", { name: "More information about Slug" })).toBeInTheDocument();
+    // Ô vẫn tìm được bằng nhãn — thêm tooltip không cắt htmlFor.
+    expect(inputFor("Slug")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("tooltip KHÔNG mang trùng tên của trường — hai element cùng tên làm AT nhập nhằng", () => {
+    renderWithProviders(<ModernTextField label="Slug" labelPlacement="above" hint="x" />);
+    // Đúng MỘT element trả lời tên "Slug", và nó phải là cái ô.
+    const named = screen.getAllByLabelText("Slug");
+    expect(named).toHaveLength(1);
+    expect(named[0]).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("không có hint thì không dựng nút tooltip nào", () => {
+    renderWithProviders(<ModernTextField label="Slug" labelPlacement="above" />);
+    expect(screen.queryByRole("button", { name: /more information/i })).not.toBeInTheDocument();
+  });
+
+  it("hint bị bỏ qua ở chế độ floating — không có nhãn tĩnh để đứng cạnh", () => {
+    renderWithProviders(<ModernTextField label="Slug" hint="đừng hiện" />);
+    expect(screen.queryByRole("button", { name: /more information/i })).not.toBeInTheDocument();
+  });
+
+  it('labelVariant mặc định là "field": subtitle2 14px/600, text.primary', () => {
+    renderWithProviders(<ModernTextField label="Tiêu đề" labelPlacement="above" />);
+    const cs = getComputedStyle(screen.getByText("Tiêu đề"));
+    expect(cs.fontSize).toBe("0.875rem");
+    expect(cs.fontWeight).toBe("600");
+  });
+
+  it('labelVariant="compact" giữ đúng look 13px/500 của bề mặt auth (D-328)', () => {
+    renderWithProviders(
+      <ModernTextField label="Email" labelPlacement="above" labelVariant="compact" />,
+    );
+    const cs = getComputedStyle(screen.getByText("Email"));
+    expect(cs.fontSize).toBe("0.8125rem");
+    expect(cs.fontWeight).toBe("500");
+  });
+
+  it("hint và labelVariant KHÔNG rơi xuống thẻ input (React sẽ cảnh báo unknown prop)", () => {
+    renderWithProviders(
+      <ModernTextField label="Slug" labelPlacement="above" hint="x" labelVariant="field" />,
+    );
+    const input = inputFor("Slug");
+    expect(input).not.toHaveAttribute("hint");
+    expect(input).not.toHaveAttribute("labelVariant");
+    expect(input).not.toHaveAttribute("labelvariant");
+  });
+});

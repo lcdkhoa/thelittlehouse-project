@@ -6,6 +6,10 @@ import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/feature
 export const vi = {
   common: {
     appName: "Ngôi Nhà Nhỏ",
+    // Đ-7: tên của tooltip gợi ý đứng cạnh nhãn trường. KHÔNG được trùng tên
+    // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
+    // nhập nhằng (và làm getByLabelText khớp cả hai).
+    moreInfoAbout: "Thông tin thêm về {field}",
     share: "Chia sẻ",
     linkCopied: "Đã chép liên kết",
     sharePrivateNotice:
