@@ -103,17 +103,30 @@ export default function ModernTextField({
   // an explicit override still works.
   const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, ...restProps } = baseProps;
   const fieldProps = restProps;
-  const mergedSlotProps =
+
+  // `select` renders the combobox as a `<div role="combobox">`, so a `<label
+  // htmlFor>` pointing at it is inert — and worse, it makes `getByLabelText`
+  // throw "non-labellable" (measured). The one thing that works, of the two
+  // probed, is `slotProps.select.labelId`, which MUI turns into
+  // `aria-labelledby`; `slotProps.select["aria-labelledby"]` is ignored.
+  const isSelect = Boolean(props.select);
+  const labelId = above && isSelect ? `${fieldId}-label` : undefined;
+
+  const ariaSlot =
     ariaLabel != null || ariaLabelledBy != null
       ? {
-          ...slotProps,
           htmlInput: {
             ...(ariaLabel != null ? { "aria-label": ariaLabel } : null),
             ...(ariaLabelledBy != null ? { "aria-labelledby": ariaLabelledBy } : null),
             ...((slotProps?.htmlInput as object) ?? null),
           },
         }
-      : slotProps;
+      : null;
+  const selectSlot = labelId
+    ? { select: { labelId, ...((slotProps?.select as object) ?? null) } }
+    : null;
+  const mergedSlotProps =
+    ariaSlot || selectSlot ? { ...slotProps, ...ariaSlot, ...selectSlot } : slotProps;
 
   const compact = labelVariant === "compact";
   const withLabelAbove = (field: React.ReactElement) =>
@@ -123,8 +136,11 @@ export default function ModernTextField({
             the label the two would otherwise sit on different baselines. */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.75 }}>
           <Typography
-            component="label"
-            htmlFor={fieldId}
+            // Cho `select`: `<span id>` + `slotProps.select.labelId`. Giữ
+            // `component="label" htmlFor` sẽ trỏ vào một div ⇒ vô hiệu, và làm
+            // getByLabelText ném lỗi thay vì tìm được ô.
+            component={isSelect ? "span" : "label"}
+            {...(isSelect ? { id: labelId } : { htmlFor: fieldId })}
             variant={compact ? "caption" : "subtitle2"}
             sx={{
               display: "block",

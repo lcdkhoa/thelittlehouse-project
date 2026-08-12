@@ -2523,6 +2523,9 @@ export const vi = {
       options: "Đáp án",
       addOption: "Thêm đáp án",
       optionText: "Nội dung đáp án",
+      // Đ-7: mỗi HÀNG đáp án cần tên riêng có chỉ số — xem ghi chú ở en.ts.
+      optionItem: "Đáp án {n}",
+      optionCorrect: "Đáp án {n} là đáp án đúng",
       correct: "Đúng",
       trueLabel: "Đúng",
       falseLabel: "Sai",

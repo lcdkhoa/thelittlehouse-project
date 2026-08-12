@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
+import { MenuItem } from "@mui/material";
 import { renderWithProviders } from "../../../test/render";
 import ModernTextField from "./index";
 
@@ -165,5 +166,57 @@ describe("ModernTextField — aria-label phải tới <input>, không phải div
       <ModernTextField aria-label="thua" slotProps={{ htmlInput: { "aria-label": "thắng" } }} />,
     );
     expect(screen.getByLabelText("thắng")).toBeInstanceOf(HTMLInputElement);
+  });
+});
+
+/**
+ * Đ-7 — BUG thứ hai của `labelPlacement="above"`: với `select`, MUI dựng combobox
+ * là `<div role="combobox" id=...>`, nên `<label htmlFor>` lại trỏ vào một div —
+ * đúng cùng lớp bug với ModernField. Đo được: getByLabelText NÉM lỗi
+ * "non-labellable". Cách nối duy nhất chạy được (đã dò cả hai): `slotProps.select
+ * .labelId` → nó đặt aria-labelledby. `slotProps.select["aria-labelledby"]` KHÔNG
+ * có tác dụng (ra null).
+ */
+describe('ModernTextField — select + labelPlacement="above" (Đ-7)', () => {
+  const withSelect = (extra: Record<string, unknown> = {}) => (
+    <ModernTextField select label="Loại câu hỏi" labelPlacement="above" value="A" {...extra}>
+      <MenuItem value="A">A</MenuItem>
+      <MenuItem value="B">B</MenuItem>
+    </ModernTextField>
+  );
+
+  it("combobox có tên khả truy cập lấy từ nhãn", () => {
+    renderWithProviders(withSelect());
+    expect(screen.getByRole("combobox", { name: "Loại câu hỏi" })).toBeInTheDocument();
+  });
+
+  it("KHÔNG dựng <label htmlFor> trỏ vào div — chính nó làm getByLabelText ném lỗi", () => {
+    renderWithProviders(withSelect());
+    const lab = document.querySelector("label");
+    expect(lab?.getAttribute("for") ?? null).toBeNull();
+  });
+
+  it("select có id của caller thì nhãn vẫn nối đúng", () => {
+    renderWithProviders(withSelect({ id: "bank-type" }));
+    expect(screen.getByRole("combobox", { name: "Loại câu hỏi" })).toHaveAttribute(
+      "id",
+      "bank-type",
+    );
+  });
+
+  it("input thường (không select) vẫn dùng <label htmlFor> như trước", () => {
+    renderWithProviders(<ModernTextField label="Tiêu đề" labelPlacement="above" />);
+    const input = screen.getByLabelText("Tiêu đề");
+    expect(input).toBeInstanceOf(HTMLInputElement);
+    expect(document.querySelector("label")).toHaveAttribute("for", input.getAttribute("id"));
+  });
+
+  it("slotProps.select của caller vẫn tới DOM, và labelId không bị nó xoá", () => {
+    renderWithProviders(withSelect({ slotProps: { select: { "data-x": "1" } } }));
+    // Đo được: prop của `slotProps.select` rơi lên ROOT div của Select (không có
+    // role), còn `aria-labelledby` nằm trên node role="combobox". Hai node khác
+    // nhau — nhắm sai node là test xanh giả.
+    expect(document.querySelector('[data-x="1"]')).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Loại câu hỏi" })).toBeInTheDocument();
   });
 });

@@ -2521,6 +2521,10 @@ export const en: Messages = {
       options: "Options",
       addOption: "Add option",
       optionText: "Option text",
+      // Đ-7: mỗi HÀNG đáp án cần tên riêng có chỉ số. Nếu mọi hàng cùng một tên
+      // thì người dùng screen reader không phân biệt được hàng 2 với hàng 5.
+      optionItem: "Option {n}",
+      optionCorrect: "Option {n} is correct",
       correct: "Correct",
       trueLabel: "True",
       falseLabel: "False",

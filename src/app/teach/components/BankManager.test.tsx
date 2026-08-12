@@ -498,3 +498,56 @@ describe("BankManager import + editing (extra)", () => {
     await waitFor(() => expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0));
   });
 });
+
+/**
+ * Đ-7 — 5 `FieldLabel` + 7 ô trong file này. Ô loại câu hỏi là một `select`, và
+ * `select` KHÔNG nối được bằng `<label htmlFor>` (MUI dựng combobox là một div)
+ * ⇒ ModernTextField nối nó bằng `slotProps.select.labelId`. Nhóm đáp án là hàng
+ * lặp, nên mỗi hàng có tên riêng kèm chỉ số — kể cả ô tích "đáp án đúng", vốn
+ * là một `Checkbox` bọc trong `FormControlLabel label=""`, tức VÔ DANH.
+ */
+describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
+  const openDrawer = async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+    return user;
+  };
+
+  it("hộp tìm kiếm ngân hàng có tên khả truy cập", async () => {
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Search question text…")).toBeInstanceOf(HTMLInputElement),
+    );
+  });
+
+  it("đề bài, điểm và giải thích tìm được bằng nhãn", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText(/Question text/)).toBeInstanceOf(HTMLTextAreaElement);
+    expect(screen.getByLabelText("Points")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText(/Explanation/)).toBeInTheDocument();
+  });
+
+  it("select loại câu hỏi có tên — nó là div role=combobox, không nối được bằng htmlFor", async () => {
+    await openDrawer();
+    expect(screen.getByRole("combobox", { name: "Type" })).toBeInTheDocument();
+  });
+
+  it("mỗi hàng đáp án có tên riêng theo chỉ số, cả ô chữ và ô tích đúng/sai", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText("Option 1")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Option 2")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Option 1 is correct")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("nhóm đáp án là một group có tên", async () => {
+    await openDrawer();
+    expect(screen.getByRole("group", { name: "Options" })).toBeInTheDocument();
+  });
+
+  it("ô nhập từ khoá có tên, tái dùng tiêu đề section chứ không thêm khoá i18n mới", async () => {
+    await openDrawer();
+    expect(screen.getByLabelText("Tags")).toBeInstanceOf(HTMLInputElement);
+  });
+});
