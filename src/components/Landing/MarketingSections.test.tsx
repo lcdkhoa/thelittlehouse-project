@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import MarketingSections, {
   type LandingFeaturedCourse,
@@ -186,21 +186,30 @@ describe("MarketingSections — money, student lane", () => {
 });
 
 describe("MarketingSections — the closing invitation", () => {
+  /** Lời mời cuối, KHÔNG lấy nhầm link cùng tên ở chân trang. */
+  function closing(heading: string) {
+    const section = screen.getByText(heading).closest("section");
+    if (!section) throw new Error(`no closing section for "${heading}"`);
+    return within(section);
+  }
+
   it("invites the teacher to open a class", () => {
     render("teacher");
-    expect(screen.getByRole("link", { name: /open a class for free/i })).toHaveAttribute(
-      "href",
-      "/signup",
-    );
+    expect(
+      closing("Open your first class tonight.").getByRole("link", {
+        name: /open a class for free/i,
+      }),
+    ).toHaveAttribute("href", "/signup");
   });
 
   it("invites the student into the catalog instead", () => {
     render("student");
-    expect(screen.getByRole("link", { name: /browse the course library/i })).toHaveAttribute(
+    const scope = closing("Start with the first lesson.");
+    expect(scope.getByRole("link", { name: /browse the course library/i })).toHaveAttribute(
       "href",
       "/courses",
     );
-    expect(screen.queryByRole("link", { name: /open a class for free/i })).not.toBeInTheDocument();
+    expect(scope.queryByRole("link", { name: /open a class for free/i })).not.toBeInTheDocument();
   });
 
   it("keeps the mascot on the page, next to the closing invitation", () => {
@@ -210,6 +219,24 @@ describe("MarketingSections — the closing invitation", () => {
 
   it("always renders the footer", () => {
     render("teacher");
-    expect(screen.getByText(/Ngôi Nhà Nhỏ/)).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+  });
+});
+
+describe("MarketingSections — who is this for", () => {
+  it("asks the teacher which class this fits", () => {
+    render("teacher");
+    expect(screen.getByText("Which class does this fit?")).toBeInTheDocument();
+    expect(screen.getByText("Teachers at a school")).toBeInTheDocument();
+  });
+
+  it("never asks the student — students follow a link, they do not pick a platform", () => {
+    render("student");
+    expect(screen.queryByText("Which class does this fit?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Teachers at a school")).not.toBeInTheDocument();
   });
 });

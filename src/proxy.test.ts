@@ -171,6 +171,33 @@ describe("proxy middleware", () => {
       expect(mockedRedirect).toHaveBeenCalledTimes(1);
     });
 
+    it("lets ANYONE check a certificate — that is what the QR on it is for", () => {
+      // Chứng chỉ được quảng cáo là "quét mã QR tra cứu công khai". Trước D-388
+      // đường này bị cổng phiên chặn, nên người quét mà chưa đăng nhập bị đá về
+      // /login — tính năng hỏng đúng ở chỗ nó tồn tại để phục vụ.
+      proxy(makeReq({ path: "/verify/LH-7K3D-9QX2" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+    });
+
+    it("lets anyone open the code-entry page for a paper certificate", () => {
+      proxy(makeReq({ path: "/verify" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+    });
+
+    it.each(["/terms", "/privacy"])("lets anyone read %s before signing up", (path) => {
+      // Điều khoản mà phải đăng nhập mới đọc được thì không ràng buộc được ai:
+      // người ta chấp nhận nó TRƯỚC khi có tài khoản.
+      proxy(makeReq({ path }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+    });
+
+    it("still gates the account's own email-verification page", () => {
+      // `/verify-email` là trang của người ĐÃ đăng ký, khác hẳn `/verify/[code]`.
+      // Nó vốn công khai; đây là chốt để việc mở `/verify/*` không vô tình đổi nó.
+      const res = proxy(makeReq({ path: "/verify-email" }));
+      expect((res as { kind: string }).kind).toBe("next");
+    });
+
     it("allows /instructor/[id] and /help/[slug]", () => {
       proxy(makeReq({ path: "/instructor/u123" }));
       proxy(makeReq({ path: "/help/getting-started" }));

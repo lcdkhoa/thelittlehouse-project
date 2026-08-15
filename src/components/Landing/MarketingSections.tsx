@@ -8,7 +8,7 @@
 // KHÔNG có bảng giá, vì học sinh không trả tiền cho nền tảng ở bất kỳ lớp nào.
 // Một bảng giá hiện ra cho người học là nói sai về sản phẩm.
 import { ArrowIcon, GraduationCapIcon } from "@/components/icons";
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
 import Link from "next/link";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -16,7 +16,9 @@ import { AUTH } from "@/configs/constants";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { formatVnd } from "@/utils/format";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
+import AudienceFits from "./AudienceFits";
 import type { HeroRailData } from "./HeroChapterRail";
+import SiteFooter from "@/components/Footer";
 import LinkSpine from "./LinkSpine";
 import MascotFigure from "./MascotFigure";
 import { DEFAULT_CLIP, LANDING_COPY, LANE_COLOR, type LandingLane } from "./content";
@@ -165,6 +167,29 @@ export default function MarketingSections({
           ))}
         </Box>
       </Box>
+
+      {/* ── Hợp với lớp nào? — chỉ làn giáo viên (D-388) ──
+          Câu hỏi "cái này có hợp với tôi không" chỉ người cân nhắc MỞ LỚP mới
+          hỏi; học sinh không chọn nền tảng, họ đi theo link thầy cô gửi. */}
+      {laneCopy.fits ? (
+        <Box
+          component="section"
+          sx={{
+            bgcolor: "background.paper",
+            borderBlock: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          <Box sx={{ maxWidth: 1180, mx: "auto", px: { xs: 3, md: 6 }, py: { xs: 6, md: 10 } }}>
+            <SectionHeading
+              accent={accent}
+              title={laneCopy.fits.heading}
+              subtitle={laneCopy.fits.subheading}
+            />
+            <AudienceFits lane={lane} fits={laneCopy.fits.items} note={laneCopy.fits.note} />
+          </Box>
+        </Box>
+      ) : null}
 
       {/* ── Khoá học đang mở ── */}
       {featured.length > 0 ? (
@@ -493,22 +518,7 @@ export default function MarketingSections({
         </Box>
       </Box>
 
-      {/* ── Mini footer ── */}
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 1,
-          py: 3,
-          borderTop: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="caption" color="text.secondary">
-          © {new Date().getFullYear()} Ngôi Nhà Nhỏ
-        </Typography>
-      </Stack>
+      <SiteFooter accent={accent} />
     </Box>
   );
 }

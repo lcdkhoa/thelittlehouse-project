@@ -45,6 +45,20 @@ export interface LandingFact {
   label: string;
 }
 
+/**
+ * Một kiểu lớp trong dải "Hợp với lớp nào?" (D-388). Mỗi ô phải bám vào năng lực
+ * CÓ THẬT trong sản phẩm. Cố ý KHÔNG có ô "trường học" hay "doanh nghiệp": sản
+ * phẩm không có khái niệm tổ chức, không có trang quản trị cấp trường — hứa thứ
+ * đó là bán cái chưa dựng.
+ */
+export interface LandingFit {
+  /** Khoá icon; component ánh xạ sang glyph. */
+  icon: "teacher" | "school" | "group" | "certificate";
+  title: string;
+  /** Hai dòng: mỗi dòng một việc người đó làm được. */
+  points: string[];
+}
+
 export interface LandingRoom {
   /** Nhãn nhỏ in hoa — nói việc đó thuộc nhóm nào. */
   tag: string;
@@ -69,6 +83,19 @@ interface LaneStrings {
   roomsSubheading: string;
   rooms: LandingRoom[];
   featuredSubheading: string;
+  /**
+   * Dải "Hợp với lớp nào?". CÓ CHỦ Ý là tuỳ chọn: chỉ làn giáo viên khai nó
+   * (D-388). Câu hỏi "cái này có hợp với tôi không" chỉ người cân nhắc MỞ LỚP
+   * mới hỏi — học sinh đi theo link thầy cô gửi, họ không chọn nền tảng. Kiểu
+   * tuỳ chọn ở đây chính là chỗ ghi lại quyết định đó, không phải sự lười.
+   */
+  fits?: {
+    heading: string;
+    subheading: string;
+    items: LandingFit[];
+    /** Câu nhắc một số công cụ ở trên thuộc gói trả phí. */
+    note: string;
+  };
   moneyHeading: string;
   moneySubheading: string;
   closingHeading: string;
@@ -202,6 +229,45 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
         },
       ],
       featuredSubheading: "See how other teachers build a course before you build your first one.",
+      fits: {
+        heading: "Which class does this fit?",
+        subheading: "The same kit, used differently by each kind of class.",
+        items: [
+          {
+            icon: "teacher",
+            title: "Teachers with their own students",
+            points: [
+              "Open your own class and send the link — nothing to install.",
+              "Mark work and follow each student in one gradebook.",
+            ],
+          },
+          {
+            icon: "school",
+            title: "Teachers at a school",
+            points: [
+              "Several classes on one course; open chapters on a schedule.",
+              "Export the gradebook to CSV when the school asks for it.",
+            ],
+          },
+          {
+            icon: "group",
+            title: "Small centres and teaching teams",
+            points: [
+              "Add a co-teacher to a course and share one question bank.",
+              "Open a live session inside the course.",
+            ],
+          },
+          {
+            icon: "certificate",
+            title: "Training working adults",
+            points: [
+              "Self-paced courses — learners start whenever they want.",
+              "Finish and get a certificate with a QR code anyone can check.",
+            ],
+          },
+        ],
+        note: "Some of the tools above unlock on Premium and above — see the plans below.",
+      },
       moneyHeading: "You pay for seats, not for viewers.",
       moneySubheading:
         "A course can be open to any number of viewers. A seat is used only when you admit a student to a class with a gradebook.",
@@ -344,6 +410,45 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
         },
       ],
       featuredSubheading: "Xem thầy cô khác dựng khoá thế nào trước khi bạn dựng khoá đầu tiên.",
+      fits: {
+        heading: "Hợp với lớp nào?",
+        subheading: "Cùng một bộ công cụ, nhưng mỗi kiểu lớp dùng nó theo một cách khác nhau.",
+        items: [
+          {
+            icon: "teacher",
+            title: "Thầy cô dạy thêm",
+            points: [
+              "Mở lớp riêng và gửi link cho học sinh — không cần cài gì.",
+              "Chấm bài và theo dõi tiến độ từng em trong một sổ điểm.",
+            ],
+          },
+          {
+            icon: "school",
+            title: "Thầy cô ở trường",
+            points: [
+              "Nhiều lớp trên cùng một khoá, mở chương theo lịch.",
+              "Xuất sổ điểm ra CSV khi trường cần báo cáo.",
+            ],
+          },
+          {
+            icon: "group",
+            title: "Nhóm thầy cô, trung tâm nhỏ",
+            points: [
+              "Thêm giáo viên phụ vào khoá, dùng chung ngân hàng câu hỏi.",
+              "Mở buổi học trực tiếp ngay trong khoá.",
+            ],
+          },
+          {
+            icon: "certificate",
+            title: "Dạy kỹ năng cho người đi làm",
+            points: [
+              "Khoá tự học — học viên vào bất cứ lúc nào, tiến độ tự lưu.",
+              "Học xong có chứng chỉ mã QR, ai cũng quét kiểm chứng được.",
+            ],
+          },
+        ],
+        note: "Một số công cụ ở trên mở từ gói Nâng Cao trở lên — xem bảng giá bên dưới.",
+      },
       moneyHeading: "Trả tiền theo số ghế, không theo số người xem.",
       moneySubheading:
         "Khoá học mở cho bao nhiêu người xem cũng được. Ghế chỉ bị dùng khi bạn nhận một học sinh vào lớp có sổ điểm.",

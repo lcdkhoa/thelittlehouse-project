@@ -204,6 +204,13 @@ export const en: Messages = {
       teacherHint: "Create and run courses",
       creating: "Creating account…",
       signUpFailed: "Sign-up failed.",
+      consentPrefix: "I have read and agree to the ",
+      consentTerms: "Terms of service",
+      consentAnd: " and the ",
+      consentPrivacy: "Privacy policy",
+      consentSuffix: ".",
+      consentRequired:
+        "You must accept the Terms of service and the Privacy policy to create an account.",
     },
     forgot: {
       title: "Forgot password",
@@ -264,6 +271,7 @@ export const en: Messages = {
     social: {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
+      continueConsent: "By continuing you agree to the Terms of service and the Privacy policy.",
       accountNotLinked:
         "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
       or: "or",
@@ -522,6 +530,13 @@ export const en: Messages = {
     issuedOn: "Issued on",
     issuedBy: "Issued by",
     credential: "Credential ID",
+    lookupTitle: "Check a certificate",
+    lookupDesc: "Enter the code printed on the certificate to check whether it is real.",
+    lookupLabel: "Credential ID",
+    lookupPlaceholder: "LH-XXXX-XXXX",
+    lookupHint: "Dashes are optional.",
+    lookupSubmit: "Check",
+    lookupInvalid: "That is not a valid credential ID. Check the characters on the certificate.",
   },
   header: {
     manageTeaching: "Manage teaching",

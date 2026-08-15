@@ -101,7 +101,15 @@ export default function Landing({
         </Box>
 
         <LaneSwitch lane={lane} onChange={setLane} copy={copy} />
-        <UtilityControls notifications={false} account={false} frosted sx={{ gap: 1.25 }} />
+        {/* KHÔNG `frosted` (D-388): pill mờ đó sinh ra để cụm nút đọc được khi
+            trôi trên nền trời của hero cũ. Hero mới không còn nền đó, mà ở đây
+            cụm chỉ còn hai món — viền của pill lồng vào viền của chính nút
+            ngôn ngữ thành hai khung. `GuestGate` vẫn giữ `frosted` vì trang đó
+            vẫn có nền trời.
+            `account` bật lại: thầy cô đã có tài khoản quay lại trang chủ trước
+            đó KHÔNG có chỗ nào để đăng nhập — nút chính của hero đi thẳng tới
+            đăng ký. */}
+        <UtilityControls notifications={false} sx={{ gap: 1.25 }} />
       </Box>
 
       {/* ── Hero: lời mời bên trái, bằng chứng bên phải ── */}

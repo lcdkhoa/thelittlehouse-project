@@ -209,6 +209,13 @@ export const vi = {
       teacherHint: "Tạo và quản lý khóa học",
       creating: "Đang tạo tài khoản…",
       signUpFailed: "Đăng ký thất bại.",
+      consentPrefix: "Tôi đã đọc và đồng ý với ",
+      consentTerms: "Điều khoản dịch vụ",
+      consentAnd: " và ",
+      consentPrivacy: "Chính sách bảo mật",
+      consentSuffix: ".",
+      consentRequired:
+        "Bạn cần đồng ý với Điều khoản dịch vụ và Chính sách bảo mật để tạo tài khoản.",
     },
     forgot: {
       title: "Quên mật khẩu",
@@ -267,6 +274,7 @@ export const vi = {
     social: {
       redirecting: "Đang chuyển hướng…",
       continueGoogle: "Tiếp tục với Google",
+      continueConsent: "Tiếp tục nghĩa là bạn đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.",
       // Cố ý KHÔNG nói rõ email nào: trang lỗi không biết email (nó nằm trong
       // vòng OAuth), và nói ra sẽ biến trang đăng nhập thành công cụ dò xem
       // email nào đã đăng ký.
@@ -524,6 +532,13 @@ export const vi = {
     issuedOn: "Cấp ngày",
     issuedBy: "Cấp bởi",
     credential: "Mã chứng chỉ",
+    lookupTitle: "Tra cứu chứng chỉ",
+    lookupDesc: "Nhập mã in trên chứng chỉ để kiểm tra chứng chỉ đó có thật hay không.",
+    lookupLabel: "Mã chứng chỉ",
+    lookupPlaceholder: "LH-XXXX-XXXX",
+    lookupHint: "Gõ cả gạch nối hay không đều được.",
+    lookupSubmit: "Tra cứu",
+    lookupInvalid: "Mã chứng chỉ không đúng dạng. Kiểm tra lại các ký tự trên chứng chỉ.",
   },
   header: {
     manageTeaching: "Quản lý giảng dạy",
