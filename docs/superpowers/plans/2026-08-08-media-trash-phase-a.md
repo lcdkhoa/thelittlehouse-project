@@ -1385,19 +1385,17 @@ it("giới hạn lô 50 vì Vercel cắt function ở 300s", async () => {
 });
 
 it("purge row còn ref ⇒ thông báo BÁO LỖ kèm danh sách bài học", async () => {
-  prismaMock.mediaAsset.findMany
-    .mockResolvedValueOnce([] as never)
-    .mockResolvedValueOnce([
-      {
-        id: "m9",
-        ownerId: "u1",
-        name: "v.mp4",
-        kind: "VIDEO",
-        bunnyVideoId: "bv",
-        url: null,
-        providerKey: null,
-      },
-    ] as never);
+  prismaMock.mediaAsset.findMany.mockResolvedValueOnce([] as never).mockResolvedValueOnce([
+    {
+      id: "m9",
+      ownerId: "u1",
+      name: "v.mp4",
+      kind: "VIDEO",
+      bunnyVideoId: "bv",
+      url: null,
+      providerKey: null,
+    },
+  ] as never);
   vi.mocked(purgeAsset).mockResolvedValue({ refs: [{ kind: "lesson", label: "Bài 3" }] } as never);
   const res = await GET(makeReq("s"));
   const json = await res.json();

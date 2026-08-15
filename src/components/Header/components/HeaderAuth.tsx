@@ -108,7 +108,12 @@ export default function HeaderAuth() {
         ? paletteVars.warning
         : null;
   const ring = tier ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` } : undefined;
-  const planText = isTeacherOrAdmin && planKey === "premium" ? "PREM" : isTeacherOrAdmin && planKey === "ultra" ? "ULTRA" : null;
+  const planText =
+    isTeacherOrAdmin && planKey === "premium"
+      ? "PREM"
+      : isTeacherOrAdmin && planKey === "ultra"
+        ? "ULTRA"
+        : null;
   const badgeColor = tier?.main ?? paletteVars.warning.main;
 
   // Ô màu nào được viền: skin ĐANG CÓ HIỆU LỰC, không phải `themePreset` thô —
@@ -286,7 +291,11 @@ export default function HeaderAuth() {
             }}
           >
             <ListItemIcon>
-              {user.role === "teacher" ? <BookOpenIcon size={20} /> : <GraduationCapIcon size={20} />}
+              {user.role === "teacher" ? (
+                <BookOpenIcon size={20} />
+              ) : (
+                <GraduationCapIcon size={20} />
+              )}
             </ListItemIcon>
             {user.role === "teacher"
               ? t("account.roleSwitch.switchToStudent")
@@ -359,10 +368,7 @@ export default function HeaderAuth() {
             >
               HELLO_WORLD!
             </Typography>
-            <ModernCopyButton
-              value="HELLO_WORLD!"
-              successMessage={t("header.easterEggCopied")}
-            />
+            <ModernCopyButton value="HELLO_WORLD!" successMessage={t("header.easterEggCopied")} />
           </Box>
         </Box>
       </ModernDialog>

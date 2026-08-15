@@ -8,6 +8,4 @@ export interface ImageSpot {
   h: number;
 }
 
-export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {
-
-};
+export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {};

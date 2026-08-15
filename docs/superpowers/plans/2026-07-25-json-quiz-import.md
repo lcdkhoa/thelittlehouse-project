@@ -25,26 +25,28 @@
 
 ## File Structure
 
-| File | Responsibility |
-| --- | --- |
-| `src/lib/json-quiz-import.ts` (new) | Pure parser + upload reader. No DB, no network, no React. Owns every rule in spec §3–§4. |
-| `src/lib/json-quiz-import.test.ts` (new) | Vitest coverage of the parser. |
-| `src/app/api/bank/questions/import-json/route.ts` (new) | Two-phase bank import: gates, dry-run report, transactional commit. |
-| `src/app/api/lessons/[id]/quiz/import-json/route.ts` (new) | Lesson draft import: gates, report + wire-shaped questions, no writes. |
-| `src/components/quiz/JsonImportPreviewDialog.tsx` (new) | Shared preview dialog. Pure presentation over a report object. |
-| `src/app/teach/components/BankManager.tsx` (modify) | "Import JSON" button + two-phase call + dialog wiring. |
-| `src/app/teach/components/QuizEditor.tsx` (modify) | "Import JSON" button + dialog + append via existing `mapWireQuestion`. |
-| `src/i18n/messages/vi.ts`, `en.ts` (modify) | All new copy, including one key per error/warning code. |
+| File                                                       | Responsibility                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/lib/json-quiz-import.ts` (new)                        | Pure parser + upload reader. No DB, no network, no React. Owns every rule in spec §3–§4. |
+| `src/lib/json-quiz-import.test.ts` (new)                   | Vitest coverage of the parser.                                                           |
+| `src/app/api/bank/questions/import-json/route.ts` (new)    | Two-phase bank import: gates, dry-run report, transactional commit.                      |
+| `src/app/api/lessons/[id]/quiz/import-json/route.ts` (new) | Lesson draft import: gates, report + wire-shaped questions, no writes.                   |
+| `src/components/quiz/JsonImportPreviewDialog.tsx` (new)    | Shared preview dialog. Pure presentation over a report object.                           |
+| `src/app/teach/components/BankManager.tsx` (modify)        | "Import JSON" button + two-phase call + dialog wiring.                                   |
+| `src/app/teach/components/QuizEditor.tsx` (modify)         | "Import JSON" button + dialog + append via existing `mapWireQuestion`.                   |
+| `src/i18n/messages/vi.ts`, `en.ts` (modify)                | All new copy, including one key per error/warning code.                                  |
 
 ---
 
 ### Task 1: Pure parser + upload reader
 
 **Files:**
+
 - Create: `src/lib/json-quiz-import.ts`
 - Test: `src/lib/json-quiz-import.test.ts`
 
 **Interfaces:**
+
 - Consumes: `DomainError` from `@/lib/api-helpers` (already exists: `new DomainError(code, status)`, mapped to `jsonError(status, code)` by `handleApiError`).
 - Produces, for Tasks 2–5:
   - `JSON_IMPORT_MAX_BYTES: number`, `JSON_IMPORT_MAX_ITEMS: number`
@@ -93,9 +95,7 @@ describe("parseJsonQuiz — file level", () => {
 
   it("throws TOO_MANY_ITEMS past the cap", () => {
     const many = Array.from({ length: JSON_IMPORT_MAX_ITEMS + 1 }, () => base);
-    expect(() => parse(many)).toThrowError(
-      expect.objectContaining({ message: "TOO_MANY_ITEMS" }),
-    );
+    expect(() => parse(many)).toThrowError(expect.objectContaining({ message: "TOO_MANY_ITEMS" }));
   });
 
   it("throws a DomainError carrying the HTTP status", () => {
@@ -202,9 +202,7 @@ describe("parseJsonQuiz — item errors", () => {
   });
 
   it("rejects fewer than two answers", () => {
-    expect(codesFor({ ...base, answers: ["only one"], correct: "1" })).toContain(
-      "INVALID_ANSWERS",
-    );
+    expect(codesFor({ ...base, answers: ["only one"], correct: "1" })).toContain("INVALID_ANSWERS");
   });
 
   it("rejects more than twenty answers", () => {
@@ -273,9 +271,7 @@ describe("parseJsonQuiz — warnings", () => {
   it("warns on a duplicate item but imports both copies", () => {
     const r = parse([base, base]);
     expect(r.questions).toHaveLength(2);
-    expect(r.warnings).toEqual([
-      { index: 2, code: "DUPLICATE_ITEM", params: { otherIndex: 1 } },
-    ]);
+    expect(r.warnings).toEqual([{ index: 2, code: "DUPLICATE_ITEM", params: { otherIndex: 1 } }]);
   });
 
   it("does not report warnings for an item that was skipped", () => {
@@ -610,7 +606,8 @@ export function parseJsonQuiz(text: string): JsonImportReport {
     const sig = signature(q);
     const first = seen.get(sig);
     // Duplicates import as-is (D-248) — the warning only helps clean the source.
-    if (first !== undefined) warnings.push({ index, code: "DUPLICATE_ITEM", params: { otherIndex: first } });
+    if (first !== undefined)
+      warnings.push({ index, code: "DUPLICATE_ITEM", params: { otherIndex: first } });
     else seen.set(sig, index);
     questions.push(q);
   });
@@ -626,8 +623,7 @@ export async function readJsonUpload(form: FormData): Promise<string> {
   if (file.size > JSON_IMPORT_MAX_BYTES) throw new DomainError("FILE_TOO_LARGE", 413);
   const nameOk = file.name.toLowerCase().endsWith(".json");
   // Browsers send "application/json"; some send nothing. Never trust it alone.
-  const typeOk =
-    file.type === "application/json" || file.type === "text/json" || file.type === "";
+  const typeOk = file.type === "application/json" || file.type === "text/json" || file.type === "";
   if (!nameOk || !typeOk) throw new DomainError("BAD_FILE_TYPE", 415);
   return file.text();
 }
@@ -655,10 +651,12 @@ git commit -m "feat(quiz): JSON import parser — format rules, per-item error c
 ### Task 2: i18n copy + shared preview dialog
 
 **Files:**
+
 - Create: `src/components/quiz/JsonImportPreviewDialog.tsx`
 - Modify: `src/i18n/messages/vi.ts` (inside `teach.bank` and `teach.quiz`), `src/i18n/messages/en.ts` (same two places)
 
 **Interfaces:**
+
 - Consumes: nothing from Task 1 at runtime (the dialog takes a plain report object, so it stays free of server imports).
 - Produces, for Tasks 3–4:
   - `type JsonImportIssueView = { index: number; code: string; params?: Record<string, string | number> }`
@@ -972,10 +970,12 @@ git commit -m "feat(quiz): shared JSON import preview dialog + vi/en copy"
 End state: on `/teach/questions`, "Import JSON" reads a file, shows the preview, and on confirm writes the valid questions into the bank.
 
 **Files:**
+
 - Create: `src/app/api/bank/questions/import-json/route.ts`
 - Modify: `src/app/teach/components/BankManager.tsx`
 
 **Interfaces:**
+
 - Consumes: `parseJsonQuiz`, `readJsonUpload` (Task 1); `JsonImportPreviewDialog`, `JsonImportReportView`, `JSON_IMPORT_FILE_ERROR_CODES` (Task 2).
 - Produces: `POST /api/bank/questions/import-json` — multipart form with `file` and optional `commit=true`. Dry run returns `{ total, validCount, usesMedia, errors, warnings, bankUsed, bankLimit }`; commit returns `{ count }`.
 
@@ -1097,64 +1097,64 @@ import JsonImportPreviewDialog, {
 (b) After the existing `const [importing, setImporting] = useState(false);` (line 78), add the JSON import state:
 
 ```ts
-  const jsonInputRef = useRef<HTMLInputElement | null>(null);
-  const [jsonFile, setJsonFile] = useState<File | null>(null);
-  const [jsonReport, setJsonReport] = useState<JsonImportReportView | null>(null);
+const jsonInputRef = useRef<HTMLInputElement | null>(null);
+const [jsonFile, setJsonFile] = useState<File | null>(null);
+const [jsonReport, setJsonReport] = useState<JsonImportReportView | null>(null);
 ```
 
 (c) After the existing `importDocx` function (which ends on line 153), add:
 
 ```ts
-  /** Translate a failed-response `error` string: a known code, else generic. */
-  const jsonErrorText = (code: unknown) =>
-    typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
-      ? t(`teach.quiz.importJson.err.${code}`)
-      : t("teach.quiz.importJson.error");
+/** Translate a failed-response `error` string: a known code, else generic. */
+const jsonErrorText = (code: unknown) =>
+  typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
+    ? t(`teach.quiz.importJson.err.${code}`)
+    : t("teach.quiz.importJson.error");
 
-  /** Phase 1: parse + gate on the server, show the preview. Writes nothing. */
-  const previewJson = async (file: File | null) => {
-    if (!file) return;
-    setImporting(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
-      setJsonFile(file);
-      setJsonReport(json.data as JsonImportReportView);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
-    } finally {
-      setImporting(false);
-      if (jsonInputRef.current) jsonInputRef.current.value = "";
-    }
-  };
+/** Phase 1: parse + gate on the server, show the preview. Writes nothing. */
+const previewJson = async (file: File | null) => {
+  if (!file) return;
+  setImporting(true);
+  setError(null);
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+    setJsonFile(file);
+    setJsonReport(json.data as JsonImportReportView);
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+  } finally {
+    setImporting(false);
+    if (jsonInputRef.current) jsonInputRef.current.value = "";
+  }
+};
 
-  /** Phase 2: re-send the same file; the server re-parses and persists. */
-  const commitJson = async () => {
-    if (!jsonFile) return;
-    setImporting(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("file", jsonFile);
-      body.append("commit", "true");
-      const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
-      snackbar.success(t("teach.quiz.importJson.success", { count: json.data.count }));
-      setJsonReport(null);
-      setJsonFile(null);
-      setPage(1);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
-    } finally {
-      setImporting(false);
-    }
-  };
+/** Phase 2: re-send the same file; the server re-parses and persists. */
+const commitJson = async () => {
+  if (!jsonFile) return;
+  setImporting(true);
+  setError(null);
+  try {
+    const body = new FormData();
+    body.append("file", jsonFile);
+    body.append("commit", "true");
+    const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+    snackbar.success(t("teach.quiz.importJson.success", { count: json.data.count }));
+    setJsonReport(null);
+    setJsonFile(null);
+    setPage(1);
+    await load();
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+  } finally {
+    setImporting(false);
+  }
+};
 ```
 
 (d) In the `PageHeader` action stack, immediately after the hidden `.docx` `<input>` (which closes on line 340), add the JSON button and its input:
@@ -1187,33 +1187,33 @@ import JsonImportPreviewDialog, {
 (e) Render the dialog next to the existing delete-confirm `ModernDialog` near the end of the component's JSX (inside the `PageContainer`, before its closing tag):
 
 ```tsx
-      <JsonImportPreviewDialog
-        open={jsonReport !== null}
-        fileName={jsonFile?.name ?? ""}
-        report={jsonReport}
-        note={
-          jsonReport
-            ? t("teach.quiz.importJson.bankUsage", {
-                used: jsonReport.bankUsed + jsonReport.validCount,
-                limit: jsonReport.bankLimit,
-              })
-            : undefined
-        }
-        busy={importing}
-        onCancel={() => {
-          setJsonReport(null);
-          setJsonFile(null);
-        }}
-        onConfirm={() => void commitJson()}
-      />
+<JsonImportPreviewDialog
+  open={jsonReport !== null}
+  fileName={jsonFile?.name ?? ""}
+  report={jsonReport}
+  note={
+    jsonReport
+      ? t("teach.quiz.importJson.bankUsage", {
+          used: jsonReport.bankUsed + jsonReport.validCount,
+          limit: jsonReport.bankLimit,
+        })
+      : undefined
+  }
+  busy={importing}
+  onCancel={() => {
+    setJsonReport(null);
+    setJsonFile(null);
+  }}
+  onConfirm={() => void commitJson()}
+/>
 ```
 
 (f) The dry-run response carries two extra fields the shared view type does not declare. Widen the local state type declared in (b) to:
 
 ```ts
-  const [jsonReport, setJsonReport] = useState<
-    (JsonImportReportView & { bankUsed: number; bankLimit: number }) | null
-  >(null);
+const [jsonReport, setJsonReport] = useState<
+  (JsonImportReportView & { bankUsed: number; bankLimit: number }) | null
+>(null);
 ```
 
 - [ ] **Step 4: Typecheck, lint, format**
@@ -1240,10 +1240,12 @@ git commit -m "feat(bank): import questions from JSON with a two-phase preview"
 End state: in a lesson's quiz editor, "Import JSON" shows the preview and appends the valid questions to the builder as an unsaved draft, media included.
 
 **Files:**
+
 - Create: `src/app/api/lessons/[id]/quiz/import-json/route.ts`
 - Modify: `src/app/teach/components/QuizEditor.tsx`
 
 **Interfaces:**
+
 - Consumes: `parseJsonQuiz`, `readJsonUpload` (Task 1); `JsonImportPreviewDialog`, `JSON_IMPORT_FILE_ERROR_CODES`, `JsonImportReportView` (Task 2); the file's own existing `mapWireQuestion(q: WireQuestion): Question` (line 264), `WireQuestion` (line 234), `canMedia = useOwnerFeature(FEATURES.QUIZ_MEDIA)` (line 2223).
 - Produces: `POST /api/lessons/[id]/quiz/import-json` → `{ total, validCount, usesMedia, errors, warnings, questions }` where each entry of `questions` is wire-shaped (`prompt`, `type`, `points`, `explanation`, `mediaUrl`, `mediaKind`, `options[{text,isCorrect}]`) so `mapWireQuestion` consumes it unchanged.
 
@@ -1324,58 +1326,58 @@ import JsonImportPreviewDialog, {
 (b) After `const [pendingFile, setPendingFile] = useState<File | null>(null);` (line 2358), add:
 
 ```ts
-  const jsonInputRef = useRef<HTMLInputElement | null>(null);
-  const [jsonReport, setJsonReport] = useState<JsonImportReportView | null>(null);
-  const [jsonDraft, setJsonDraft] = useState<WireQuestion[]>([]);
-  const [jsonFileName, setJsonFileName] = useState("");
+const jsonInputRef = useRef<HTMLInputElement | null>(null);
+const [jsonReport, setJsonReport] = useState<JsonImportReportView | null>(null);
+const [jsonDraft, setJsonDraft] = useState<WireQuestion[]>([]);
+const [jsonFileName, setJsonFileName] = useState("");
 ```
 
 (c) After the existing `onFilePicked` (which ends on line 2708), add the JSON handlers. `appendJsonDraft` reuses the exact starter-replacement rule `addFromBank` uses (line 2719), so an untouched blank quiz does not keep its empty first question:
 
 ```ts
-  /** Translate a failed-response `error` string: a known code, else generic. */
-  const jsonErrorText = (code: unknown) =>
-    typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
-      ? t(`teach.quiz.importJson.err.${code}`)
-      : t("teach.quiz.importJson.error");
+/** Translate a failed-response `error` string: a known code, else generic. */
+const jsonErrorText = (code: unknown) =>
+  typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
+    ? t(`teach.quiz.importJson.err.${code}`)
+    : t("teach.quiz.importJson.error");
 
-  const previewJson = async (file: File | null) => {
-    if (!file) return;
-    setImporting(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const res = await apiFetch(`/api/lessons/${lessonId}/quiz/import-json`, {
-        method: "POST",
-        body,
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
-      setJsonFileName(file.name);
-      setJsonDraft(json.data.questions as WireQuestion[]);
-      setJsonReport(json.data as JsonImportReportView);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  /** Append the reviewed draft — never replace, unlike the .docx import. */
-  const appendJsonDraft = () => {
-    const mapped: Question[] = jsonDraft.map(mapWireQuestion);
-    setQuestions((qs) => {
-      const isStarter =
-        qs.length === 1 &&
-        qs[0].prompt.trim() === "" &&
-        qs[0].options.every((o) => o.text.trim() === "");
-      return isStarter ? mapped : [...qs, ...mapped];
+const previewJson = async (file: File | null) => {
+  if (!file) return;
+  setImporting(true);
+  setError(null);
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await apiFetch(`/api/lessons/${lessonId}/quiz/import-json`, {
+      method: "POST",
+      body,
     });
-    setJsonReport(null);
-    setJsonDraft([]);
-    snackbar.success(t("teach.quiz.importJson.success", { count: mapped.length }));
-  };
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+    setJsonFileName(file.name);
+    setJsonDraft(json.data.questions as WireQuestion[]);
+    setJsonReport(json.data as JsonImportReportView);
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+  } finally {
+    setImporting(false);
+  }
+};
+
+/** Append the reviewed draft — never replace, unlike the .docx import. */
+const appendJsonDraft = () => {
+  const mapped: Question[] = jsonDraft.map(mapWireQuestion);
+  setQuestions((qs) => {
+    const isStarter =
+      qs.length === 1 &&
+      qs[0].prompt.trim() === "" &&
+      qs[0].options.every((o) => o.text.trim() === "");
+    return isStarter ? mapped : [...qs, ...mapped];
+  });
+  setJsonReport(null);
+  setJsonDraft([]);
+  snackbar.success(t("teach.quiz.importJson.success", { count: mapped.length }));
+};
 ```
 
 (d) In the import toolbar `Stack` (line 3030), after the hidden `.docx` `<input>` that closes on line 3064, add:
@@ -1408,26 +1410,26 @@ import JsonImportPreviewDialog, {
 (e) Immediately after the `<BankPickerDialog … />` element (line 3065), add the preview dialog. `canMedia` is the owner-scoped `quiz_media` value already read on line 2223, so a co-teacher sees the same padlock the server will enforce at save time (D-219):
 
 ```tsx
-            <JsonImportPreviewDialog
-              open={jsonReport !== null}
-              fileName={jsonFileName}
-              report={jsonReport}
-              note={
-                jsonReport
-                  ? t("teach.quiz.importJson.appendNote", {
-                      count: jsonReport.validCount,
-                      existing: questions.length,
-                    })
-                  : undefined
-              }
-              mediaWarning={Boolean(jsonReport?.usesMedia) && !canMedia}
-              busy={importing}
-              onCancel={() => {
-                setJsonReport(null);
-                setJsonDraft([]);
-              }}
-              onConfirm={appendJsonDraft}
-            />
+<JsonImportPreviewDialog
+  open={jsonReport !== null}
+  fileName={jsonFileName}
+  report={jsonReport}
+  note={
+    jsonReport
+      ? t("teach.quiz.importJson.appendNote", {
+          count: jsonReport.validCount,
+          existing: questions.length,
+        })
+      : undefined
+  }
+  mediaWarning={Boolean(jsonReport?.usesMedia) && !canMedia}
+  busy={importing}
+  onCancel={() => {
+    setJsonReport(null);
+    setJsonDraft([]);
+  }}
+  onConfirm={appendJsonDraft}
+/>
 ```
 
 - [ ] **Step 4: Typecheck, lint, format**
@@ -1452,6 +1454,7 @@ git commit -m "feat(quiz): import questions from JSON into the lesson quiz edito
 ### Task 5: Full verification, Decision Log, memory
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append one `DECISIONS[]` object)
 - Modify: `docs/superpowers/specs/2026-07-25-json-quiz-import-design.md` (record the one addition made during planning)
 - Modify: `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\MEMORY.md` + a memory file
@@ -1469,6 +1472,7 @@ Expected: both green. Local `tsc` skips semantic checks against stale `.next/dev
 - [ ] **Step 3: Smoke-test both paths against the dev server**
 
 Run: `npm run dev`, then as a teacher account:
+
 1. `/teach/questions` → "Import JSON" → pick `C:\Users\lcdkhoa\Desktop\sample_json.json`. Expected: dialog reports 151 read, 151 valid, 0 skipped, 1 duplicate warning, bank usage line. Confirm → 151 rows appear, each SINGLE_CHOICE, correct answer matching the 1-based `correct`, audio attached.
 2. Edit one imported question → confirm the audio player shows the CDN URL.
 3. Open a quiz lesson with existing questions → "Import JSON" → same file → confirm the note reads "will add 151 to the N already here", accept, and check the existing questions are **still there, first**, with the imported ones after. Do not save unless you want the data.

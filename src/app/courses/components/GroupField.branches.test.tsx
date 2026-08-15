@@ -111,7 +111,7 @@ describe("GroupField — classification child", () => {
     } as unknown as PublicGroupChild;
     const { container } = renderGroup(brokenChild);
     expect(container.textContent).toContain("Sort");
-    expect(container.querySelector('[data-dot]')).toBeNull();
+    expect(container.querySelector("[data-dot]")).toBeNull();
   });
 });
 

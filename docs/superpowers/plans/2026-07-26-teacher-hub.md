@@ -28,41 +28,41 @@
 
 **Tạo mới:**
 
-| File | Trách nhiệm |
-| --- | --- |
-| `src/lib/course-progress.ts` | Tiến độ theo khóa/module/học sinh — nguồn duy nhất |
-| `src/lib/teacher-hub.ts` | Scope khóa của giáo viên, hàng đợi chấm, mục cần chú ý, thống kê bài học, chi tiết học sinh |
-| `src/app/teach/classroom/page.tsx` | Tầng 1 |
-| `src/app/teach/classroom/components/GradingQueue.tsx` | Panel "Cần chấm" |
-| `src/app/teach/classroom/components/AttentionPanel.tsx` | Panel "Cần chú ý" |
-| `src/app/teach/classroom/components/CourseGrid.tsx` | Panel "Các lớp đang dạy" |
-| `src/app/teach/classroom/components/CourseFilter.tsx` | Nút lọc theo khóa (client) |
-| `src/app/teach/classroom/[courseId]/layout.tsx` | Breadcrumb + page header + 4 tab |
-| `src/app/teach/classroom/[courseId]/components/ClassroomTabs.tsx` | 4 tab (client, cần `usePathname`) |
-| `src/app/teach/classroom/[courseId]/page.tsx` | Tab Tổng quan |
-| `src/app/teach/classroom/[courseId]/components/ModuleProgressPanel.tsx` | "Lớp đang tắc ở đâu" |
-| `src/app/teach/classroom/[courseId]/lessons/page.tsx` | Tab Bài học |
-| `src/app/teach/classroom/[courseId]/lessons/LessonStatsTable.tsx` | Bảng bài học (client, cần row click) |
-| `src/app/teach/classroom/[courseId]/lessons/[lessonId]/page.tsx` | Bài nộp của một bài |
-| `src/app/teach/classroom/[courseId]/students/page.tsx` | Tab Học sinh |
-| `src/app/teach/classroom/[courseId]/students/RosterTable.tsx` | Bảng roster (client) |
-| `src/app/teach/classroom/[courseId]/students/[userId]/page.tsx` | Chi tiết học sinh |
-| `src/app/teach/classroom/[courseId]/students/[userId]/StudentJourney.tsx` | Timeline "Đường đi trong khóa" |
-| `src/app/teach/classroom/[courseId]/gradebook/page.tsx` | Tab Sổ điểm |
+| File                                                                      | Trách nhiệm                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/lib/course-progress.ts`                                              | Tiến độ theo khóa/module/học sinh — nguồn duy nhất                                          |
+| `src/lib/teacher-hub.ts`                                                  | Scope khóa của giáo viên, hàng đợi chấm, mục cần chú ý, thống kê bài học, chi tiết học sinh |
+| `src/app/teach/classroom/page.tsx`                                        | Tầng 1                                                                                      |
+| `src/app/teach/classroom/components/GradingQueue.tsx`                     | Panel "Cần chấm"                                                                            |
+| `src/app/teach/classroom/components/AttentionPanel.tsx`                   | Panel "Cần chú ý"                                                                           |
+| `src/app/teach/classroom/components/CourseGrid.tsx`                       | Panel "Các lớp đang dạy"                                                                    |
+| `src/app/teach/classroom/components/CourseFilter.tsx`                     | Nút lọc theo khóa (client)                                                                  |
+| `src/app/teach/classroom/[courseId]/layout.tsx`                           | Breadcrumb + page header + 4 tab                                                            |
+| `src/app/teach/classroom/[courseId]/components/ClassroomTabs.tsx`         | 4 tab (client, cần `usePathname`)                                                           |
+| `src/app/teach/classroom/[courseId]/page.tsx`                             | Tab Tổng quan                                                                               |
+| `src/app/teach/classroom/[courseId]/components/ModuleProgressPanel.tsx`   | "Lớp đang tắc ở đâu"                                                                        |
+| `src/app/teach/classroom/[courseId]/lessons/page.tsx`                     | Tab Bài học                                                                                 |
+| `src/app/teach/classroom/[courseId]/lessons/LessonStatsTable.tsx`         | Bảng bài học (client, cần row click)                                                        |
+| `src/app/teach/classroom/[courseId]/lessons/[lessonId]/page.tsx`          | Bài nộp của một bài                                                                         |
+| `src/app/teach/classroom/[courseId]/students/page.tsx`                    | Tab Học sinh                                                                                |
+| `src/app/teach/classroom/[courseId]/students/RosterTable.tsx`             | Bảng roster (client)                                                                        |
+| `src/app/teach/classroom/[courseId]/students/[userId]/page.tsx`           | Chi tiết học sinh                                                                           |
+| `src/app/teach/classroom/[courseId]/students/[userId]/StudentJourney.tsx` | Timeline "Đường đi trong khóa"                                                              |
+| `src/app/teach/classroom/[courseId]/gradebook/page.tsx`                   | Tab Sổ điểm                                                                                 |
 
 **Sửa:**
 
-| File | Sửa gì |
-| --- | --- |
-| `src/app/teach/components/TeachNav.tsx:18-35` | Thay tab "Học viên" bằng "Lớp học" → `/teach/classroom` |
-| `src/app/teach/students/page.tsx:40` | Scope owner ∪ co-teacher ACCEPTED; dùng `getCourseProgress` |
-| `src/app/teach/components/SubmissionsManager.tsx` | Thêm prop `backHref`/`breadcrumb` + nút ↑↓ bài trước/sau |
-| `src/app/teach/components/GradebookView.tsx` | Ô điểm thành `<button>`; prop `onOpenCell` |
-| `src/app/teach/components/CourseEditor.tsx:718-726` | Nút Sổ điểm → `/teach/classroom/[id]/gradebook` |
-| `src/app/teach/components/AssignmentConfigPanel.tsx:263-271` | Nút bài nộp → hub |
-| `src/app/api/lessons/[id]/submissions/route.ts` | Bắn notification khi nộp |
-| `src/app/api/lessons/[id]/quiz/submit/route.ts:271` | `ctaUrl` → hub gradebook |
-| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | Nhóm khóa `teach.classroom.*` |
+| File                                                         | Sửa gì                                                      |
+| ------------------------------------------------------------ | ----------------------------------------------------------- |
+| `src/app/teach/components/TeachNav.tsx:18-35`                | Thay tab "Học viên" bằng "Lớp học" → `/teach/classroom`     |
+| `src/app/teach/students/page.tsx:40`                         | Scope owner ∪ co-teacher ACCEPTED; dùng `getCourseProgress` |
+| `src/app/teach/components/SubmissionsManager.tsx`            | Thêm prop `backHref`/`breadcrumb` + nút ↑↓ bài trước/sau    |
+| `src/app/teach/components/GradebookView.tsx`                 | Ô điểm thành `<button>`; prop `onOpenCell`                  |
+| `src/app/teach/components/CourseEditor.tsx:718-726`          | Nút Sổ điểm → `/teach/classroom/[id]/gradebook`             |
+| `src/app/teach/components/AssignmentConfigPanel.tsx:263-271` | Nút bài nộp → hub                                           |
+| `src/app/api/lessons/[id]/submissions/route.ts`              | Bắn notification khi nộp                                    |
+| `src/app/api/lessons/[id]/quiz/submit/route.ts:271`          | `ctaUrl` → hub gradebook                                    |
+| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`         | Nhóm khóa `teach.classroom.*`                               |
 
 ---
 
@@ -71,10 +71,12 @@
 Tách logic tiến độ đang nằm rải trong `students/page.tsx:95-127` thành lib, và sửa luôn lỗi bỏ sót co-teacher ở `students/page.tsx:40`.
 
 **Files:**
+
 - Create: `src/lib/course-progress.ts`
 - Modify: `src/app/teach/students/page.tsx:40`, `:92-127`
 
 **Interfaces:**
+
 - Consumes: `prisma` từ `@/lib/prisma`
 - Produces: `getCourseProgress(courseId, userIds?)`, `getCoursesProgressSummary(courseIds)`, kiểu `CourseProgress` / `ModuleProgress` / `UserProgress` — Task 4, 5, 6, 8 đều dùng
 
@@ -265,11 +267,7 @@ Thay khối tính `completedRows`/`completedByUser` (`:92-127`) bằng lib. Quer
 // Tiến độ đọc qua lib dùng chung (một nguồn duy nhất cho cả hub).
 const pageCourseIds = [...new Set(enrollments.map((e) => e.course.id))];
 const progressByCourse = new Map(
-  await Promise.all(
-    pageCourseIds.map(
-      async (cid) => [cid, await getCourseProgress(cid)] as const,
-    ),
-  ),
+  await Promise.all(pageCourseIds.map(async (cid) => [cid, await getCourseProgress(cid)] as const)),
 );
 
 const lessonTitles = await prisma.lesson.findMany({
@@ -303,6 +301,7 @@ Thêm import: `import { getCourseProgress } from "@/lib/course-progress";`
 npm run lint
 npm run build
 ```
+
 Cả hai phải xanh. Nếu `build` báo lỗi type ở route đã xóa, xóa `.next` rồi build lại.
 
 - [ ] **Step 4: Rà tay**
@@ -321,9 +320,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 ### Task 2: Lib teacher-hub — scope, hàng đợi, mục cần chú ý
 
 **Files:**
+
 - Create: `src/lib/teacher-hub.ts`
 
 **Interfaces:**
+
 - Consumes: `prisma`, `Prisma` từ `@prisma/client`, `parseQuestions` từ `@/lib/assignment-questions`, `ProctorReport` từ `@/lib/quiz-proctor`
 - Produces: `teacherCourseScope(user)`, `getGradingQueue(user, opts)`, `getGradingQueueCounts(user, courseId?)`, `getAttentionItems(user, opts)`; kiểu `QueueItem`, `AttentionItem`, `HubUser` — Task 4 và 5 dùng
 
@@ -609,9 +610,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 ### Task 3: i18n + điều hướng khu vực
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (nhánh `teach`, bắt đầu `:1306`), `src/i18n/messages/en.ts` (nhánh `teach` tương ứng), `src/app/teach/components/TeachNav.tsx:18-35`
 
 **Interfaces:**
+
 - Produces: nhóm khóa `teach.classroom.*` — mọi task UI sau dùng
 
 - [ ] **Step 1: Thêm khóa i18n**
@@ -798,9 +801,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** màn "Tầng 1 · Bố cục A". Thứ tự khối bắt buộc: page header → 4 ô thống kê → panel Cần chấm → panel Cần chú ý → panel Các lớp đang dạy.
 
 **Files:**
+
 - Create: `src/app/teach/classroom/page.tsx`, `src/app/teach/classroom/components/GradingQueue.tsx`, `.../AttentionPanel.tsx`, `.../CourseGrid.tsx`, `.../CourseFilter.tsx`
 
 **Interfaces:**
+
 - Consumes: `getGradingQueue`, `getGradingQueueCounts`, `getAttentionItems`, `teacherCourseScope` (Task 2); `getCoursesProgressSummary` (Task 1); khóa `teach.classroom.*` (Task 3)
 - Produces: route `/teach/classroom`
 
@@ -1004,9 +1009,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** màn "Tầng 2 · Tổng quan".
 
 **Files:**
+
 - Create: `src/app/teach/classroom/[courseId]/layout.tsx`, `.../components/ClassroomTabs.tsx`, `.../page.tsx`, `.../components/ModuleProgressPanel.tsx`
 
 **Interfaces:**
+
 - Consumes: `getCourseProgress` (Task 1), `getGradingQueue`/`getGradingQueueCounts` (Task 2), `buildGradebook` từ `@/lib/gradebook`
 - Produces: layout dùng chung cho 4 tab; `requireClassroomAccess(courseId)` — Task 6, 7, 8, 9 dùng
 
@@ -1102,6 +1109,7 @@ Href: `/teach/classroom/{id}` · `/lessons` · `/students` · `/gradebook`. Acti
 - [ ] **Step 3: Tab Tổng quan (`page.tsx`)**
 
 Bố cục: `StatStrip` 4 ô → lưới 2 cột `1.65fr 1fr`:
+
 - trái: `ModuleProgressPanel`
 - phải: panel "Việc của lớp này" (3 dòng đầu của `getGradingQueue(user, { courseId, take: 3 })`, footer link sang tab Bài học) + panel "Em đang tụt lại" (3 em có `%` thấp nhất từ `getCourseProgress`).
 
@@ -1140,10 +1148,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** màn "Tầng 2 · Bài học".
 
 **Files:**
+
 - Create: `src/app/teach/classroom/[courseId]/lessons/page.tsx`, `.../lessons/LessonStatsTable.tsx`
 - Modify: `src/lib/teacher-hub.ts` (thêm `getCourseLessonStats`)
 
 **Interfaces:**
+
 - Consumes: `buildGradebook`, `getGradebookItems` từ `@/lib/gradebook`; `requireClassroomAccess` (Task 5)
 - Produces: `getCourseLessonStats(courseId)` trả `LessonStat[]` — Task 8 dùng lại cho cột "Chưa nộp" của roster
 
@@ -1238,6 +1248,7 @@ export async function getCourseLessonStats(courseId: string): Promise<LessonStat
 Cột theo đúng mockup: **Bài · Loại · Đã nộp · Chưa chấm · Chưa nộp · Điểm TB · Hạn nộp · (nút)**.
 
 Quy tắc hiển thị **bắt buộc** (đây là chỗ dễ làm sai):
+
 - Cột **Bài**: tên đậm, dòng dưới nhỏ xám `{moduleTitle}` + ` · {N} câu hỏi` nếu `questionCount > 0`.
 - Cột **Đã nộp**: `{submitted}` + `/{totalStudents}` xám.
 - Cột **Chưa chấm**: ASSIGNMENT → `ModernChip` warning số, hoặc chip success `0`. QUIZ → chip neutral `t("teach.classroom.lessons.autoGraded")`, **không phải số 0**.
@@ -1270,10 +1281,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** màn "Màn chấm bài".
 
 **Files:**
+
 - Create: `src/app/teach/classroom/[courseId]/lessons/[lessonId]/page.tsx`
 - Modify: `src/app/teach/components/SubmissionsManager.tsx`
 
 **Interfaces:**
+
 - Consumes: `SubmissionsManager` sẵn có; `parseQuestions` từ `@/lib/assignment-questions`
 - Produces: route màn chấm; prop mới `breadcrumbItems`, `initialSubmissionId` trên `SubmissionsManager`
 
@@ -1344,10 +1357,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** hai màn "Tầng 2 · Học sinh" và "Chi tiết học sinh".
 
 **Files:**
+
 - Create: `src/app/teach/classroom/[courseId]/students/page.tsx`, `.../students/RosterTable.tsx`, `.../students/[userId]/page.tsx`, `.../students/[userId]/StudentJourney.tsx`
 - Modify: `src/lib/teacher-hub.ts` (thêm `getStudentDetail`)
 
 **Interfaces:**
+
 - Consumes: `getCourseProgress` (Task 1), `buildGradebook`, `getCourseLessonStats` (Task 6), `requireClassroomAccess` (Task 5), `RemoveStudentButton` từ `src/app/teach/students/components/`
 - Produces: `getStudentDetail(courseId, userId)`
 
@@ -1535,10 +1550,12 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 **Đối chiếu mockup:** màn "Tầng 2 · Sổ điểm".
 
 **Files:**
+
 - Create: `src/app/teach/classroom/[courseId]/gradebook/page.tsx`
 - Modify: `src/app/teach/components/GradebookView.tsx`
 
 **Interfaces:**
+
 - Consumes: `buildGradebook`; `GradebookView` sẵn có
 - Produces: prop mới `cellHrefFn` + `hideChrome` trên `GradebookView`
 
@@ -1633,9 +1650,11 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 ### Task 10: Thông báo khi nộp bài + chuyển hết lối vào sang hub
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/submissions/route.ts`, `src/app/api/lessons/[id]/quiz/submit/route.ts:271`, `src/app/teach/components/CourseEditor.tsx:718-726`, `src/app/teach/components/AssignmentConfigPanel.tsx:263-271`
 
 **Interfaces:**
+
 - Consumes: `createTransactionalNotification` từ `@/lib/notifications` (`notifications.ts:202`)
 
 - [ ] **Step 1: Bắn thông báo khi học sinh nộp bài**
@@ -1714,6 +1733,7 @@ git -c user.name=lcdkhoa -c user.email=lcdkhoa@hotmail.com commit -m "feat(teach
 ### Task 11: Rà soát toàn cục + đóng phiên
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (đuôi mảng `DECISIONS[]`), `CLAUDE.md` (nếu cần), `MEMORY.md` + file memory tương ứng
 
 - [ ] **Step 1: Soát lối vào còn sót**
@@ -1730,14 +1750,14 @@ Mọi hit còn lại phải là: chính các trang cũ (được phép sống �
 
 - [ ] **Step 3: Rà tay đủ vai (bắt buộc)**
 
-| Vai | Kỳ vọng |
-| --- | --- |
-| owner | Vào hub, thấy đủ 4 tab, chấm được |
-| co-teacher ACCEPTED | Y hệt owner; card lớp có chip "Đồng giảng"; `/teach/students` cũ **không còn rỗng** |
-| co-teacher PENDING | `/teach/classroom/<id>` ⇒ 404 |
-| admin | Thấy mọi lớp ở tầng 1 |
-| student đã ghi danh | `/teach/classroom` và `/teach/classroom/<id>` ⇒ 404/redirect |
-| guest (chưa đăng nhập) | Bị chặn ở tầng `/teach` |
+| Vai                    | Kỳ vọng                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| owner                  | Vào hub, thấy đủ 4 tab, chấm được                                                   |
+| co-teacher ACCEPTED    | Y hệt owner; card lớp có chip "Đồng giảng"; `/teach/students` cũ **không còn rỗng** |
+| co-teacher PENDING     | `/teach/classroom/<id>` ⇒ 404                                                       |
+| admin                  | Thấy mọi lớp ở tầng 1                                                               |
+| student đã ghi danh    | `/teach/classroom` và `/teach/classroom/<id>` ⇒ 404/redirect                        |
+| guest (chưa đăng nhập) | Bị chặn ở tầng `/teach`                                                             |
 
 - [ ] **Step 4: Cổng chất lượng cuối**
 

@@ -37,7 +37,10 @@ verification write a throwaway spec + config under `design-review.local/`
 ```ts
 // design-review.local/verify.config.ts
 export default defineConfig({
-  testDir: ".", testMatch: /verify\.spec\.ts/, workers: 1, reporter: "list",
+  testDir: ".",
+  testMatch: /verify\.spec\.ts/,
+  workers: 1,
+  reporter: "list",
   use: { baseURL: "http://localhost:3000", viewport: { width: 1440, height: 900 } },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
@@ -58,12 +61,12 @@ npx playwright test --config design-review.local/verify.config.ts verify.spec.ts
 
 ## Reaching the surfaces
 
-| Surface | How |
-|---|---|
-| `/account` | direct — has a `ModernField` group + `ModernDateTimePicker` |
-| `/teach/multimedia` | direct — media library, search box; the edit drawer needs an existing media file |
+| Surface                        | How                                                                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `/account`                     | direct — has a `ModernField` group + `ModernDateTimePicker`                                                            |
+| `/teach/multimedia`            | direct — media library, search box; the edit drawer needs an existing media file                                       |
 | Course drawer (`CourseEditor`) | needs a course. `/teach` → "Tạo khóa học" → 3 fields (Tiêu đề / Đường dẫn / Mô tả ngắn) → "Tạo" → then "Cài đặt chung" |
-| Player / student fields | needs an **enrolled** student. Not enrolled → the "continue" CTA lands on `/my-learning`, not the player |
+| Player / student fields        | needs an **enrolled** student. Not enrolled → the "continue" CTA lands on `/my-learning`, not the player               |
 
 **`DATABASE_URL` points at the real Supabase project** — creating a course is
 a real write. Ask before doing it, and clean up:
@@ -71,14 +74,17 @@ a real write. Ask before doing it, and clean up:
 
 ## Measure, don't eyeball
 
-A screenshot shows layout; it does not show whether a label is *associated*.
+A screenshot shows layout; it does not show whether a label is _associated_.
 Compute the accessible name in the page:
 
 ```ts
-await page.evaluate(() => { /* aria-label → aria-labelledby → label[for=id] → closest("label") */ });
+await page.evaluate(() => {
+  /* aria-label → aria-labelledby → label[for=id] → closest("label") */
+});
 ```
 
 Gotchas that produced wrong conclusions before:
+
 - MUI wraps every `SwitchBase` input in its own `<label>`, so
   `closest("label")` being truthy proves **nothing** — check whether that
   label carries text (a card with `component="label"` does; MUI's inner one

@@ -48,9 +48,7 @@ describe("<ModernPagination />", () => {
   });
 
   it("hides page numbers when there is only one page, but still shows the caption", () => {
-    renderWithProviders(
-      <ModernPagination page={1} pageSize={10} total={5} basePath="/x" />,
-    );
+    renderWithProviders(<ModernPagination page={1} pageSize={10} total={5} basePath="/x" />);
     expect(screen.getByText("1–5 / 5")).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
@@ -77,13 +75,7 @@ describe("<ModernPagination />", () => {
 
   it("omits the size dropdown when only one option is given", () => {
     renderWithProviders(
-      <ModernPagination
-        page={1}
-        pageSize={10}
-        total={30}
-        basePath="/x"
-        pageSizeOptions={[10]}
-      />,
+      <ModernPagination page={1} pageSize={10} total={30} basePath="/x" pageSizeOptions={[10]} />,
     );
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });

@@ -359,7 +359,9 @@ describe("QuizEditor — controlled/callback props", () => {
     fireEvent.change(opts[1], { target: { value: "B" } });
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     // Out-of-range (200) never trips the `required && !controlled` validation
@@ -747,7 +749,9 @@ describe("QuizEditor — docx import edge shapes", () => {
     const { container } = renderQuiz();
     await ensureStarterQuestion();
     fireEvent.change(fileInput(container), { target: { files: [docxFile()] } });
-    await waitFor(() => expect(screen.getByText("Imported 0 question(s). Review and save.")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Imported 0 question(s). Review and save.")).toBeInTheDocument(),
+    );
     expect(screen.getAllByPlaceholderText(/option \d/i)).toHaveLength(2);
   });
 
@@ -858,7 +862,9 @@ describe("QuizEditor — video-mode disable removes the quiz", () => {
     fireEvent.click(screen.getByRole("switch", { name: /use in-video questions/i }));
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const del = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "DELETE");
+      const del = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "DELETE",
+      );
       expect(del).toBeDefined();
     });
     expect(await screen.findByText("In-video questions removed.")).toBeInTheDocument();
@@ -954,7 +960,9 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     });
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     const [, putInit] = fetchMock.mock.calls.find(
@@ -986,7 +994,9 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     fireEvent.change(rights[1], { target: { value: "R2" } });
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     const [, putInit] = fetchMock.mock.calls.find(
@@ -1022,7 +1032,9 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     fireEvent.change(answers[1], { target: { value: "1, 3" } });
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     const [, putInit] = fetchMock.mock.calls.find(
@@ -1030,10 +1042,9 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     )!;
     const body = JSON.parse((putInit as RequestInit).body as string);
     expect(body.questions[0].options).toEqual([]);
-    expect(body.questions[0].data.classification.categories.map((c: { label: string }) => c.label)).toEqual([
-      "Even",
-      "Odd",
-    ]);
+    expect(
+      body.questions[0].data.classification.categories.map((c: { label: string }) => c.label),
+    ).toEqual(["Even", "Odd"]);
   });
 });
 

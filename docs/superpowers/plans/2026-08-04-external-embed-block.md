@@ -34,21 +34,21 @@ trước khi bắt đầu.
 
 ## File Structure
 
-| File | Trách nhiệm | Task |
-| --- | --- | --- |
-| `src/configs/embed-allowlist.ts` | Dữ liệu thuần: danh sách nguồn được phép + cờ `verified` | 1 |
-| `src/lib/embed-source.ts` | Resolver thuần hàm: URL → nguồn + URL nhúng, hoặc `null` | 1 |
-| `src/configs/features.ts` | Thêm key `external_embed` | 2 |
-| `prisma/seed-content/plans.ts` | Bật key cho `premium` + `ultra` | 2 |
-| `src/i18n/messages/{vi,en}.ts` | Nhãn feature + chuỗi UI | 2, 5 |
-| `src/components/content/ExternalEmbed.tsx` | Component chung (editor + player) | 3 |
-| `src/components/BlockEditor/extensions/EmbedNode.tsx` | Node Tiptap atom | 4 |
-| `src/components/BlockEditor/extensions/index.ts` | Khai node vào schema | 4 |
-| `src/components/BlockEditor/render/renderDoc.tsx` | `case "externalEmbed"` cho học sinh | 4 |
-| `src/components/Media/EmbedUrlDialog.tsx` | Dialog dán URL | 5 |
-| `src/components/BlockEditor/Toolbar.tsx` | Nút chèn + ổ khoá theo tier chủ khoá | 5 |
-| `src/app/api/lessons/[id]/content/route.ts` | Chặn URL ngoài allowlist khi lưu | 6 |
-| `next.config.ts` | CSP `frame-src` + `frame-ancestors` | 7 |
+| File                                                  | Trách nhiệm                                              | Task |
+| ----------------------------------------------------- | -------------------------------------------------------- | ---- |
+| `src/configs/embed-allowlist.ts`                      | Dữ liệu thuần: danh sách nguồn được phép + cờ `verified` | 1    |
+| `src/lib/embed-source.ts`                             | Resolver thuần hàm: URL → nguồn + URL nhúng, hoặc `null` | 1    |
+| `src/configs/features.ts`                             | Thêm key `external_embed`                                | 2    |
+| `prisma/seed-content/plans.ts`                        | Bật key cho `premium` + `ultra`                          | 2    |
+| `src/i18n/messages/{vi,en}.ts`                        | Nhãn feature + chuỗi UI                                  | 2, 5 |
+| `src/components/content/ExternalEmbed.tsx`            | Component chung (editor + player)                        | 3    |
+| `src/components/BlockEditor/extensions/EmbedNode.tsx` | Node Tiptap atom                                         | 4    |
+| `src/components/BlockEditor/extensions/index.ts`      | Khai node vào schema                                     | 4    |
+| `src/components/BlockEditor/render/renderDoc.tsx`     | `case "externalEmbed"` cho học sinh                      | 4    |
+| `src/components/Media/EmbedUrlDialog.tsx`             | Dialog dán URL                                           | 5    |
+| `src/components/BlockEditor/Toolbar.tsx`              | Nút chèn + ổ khoá theo tier chủ khoá                     | 5    |
+| `src/app/api/lessons/[id]/content/route.ts`           | Chặn URL ngoài allowlist khi lưu                         | 6    |
+| `next.config.ts`                                      | CSP `frame-src` + `frame-ancestors`                      | 7    |
 
 ---
 
@@ -79,7 +79,8 @@ import { embedHosts, resolveEmbedSource } from "./embed-source";
 
 describe("resolveEmbedSource", () => {
   it("nhận URL PhET thật và giữ nguyên URL", () => {
-    const url = "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+    const url =
+      "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
     const r = resolveEmbedSource(url);
     expect(r?.source.id).toBe("phet");
     expect(r?.embedUrl).toBe(url);
@@ -310,9 +311,7 @@ function hostMatches(hostname: string, allowed: string): boolean {
  * `verified`. Dùng CHUNG cho editor, renderer học sinh và validate server —
  * đừng viết bản sao thứ hai (spec §6).
  */
-export function resolveEmbedSource(
-  raw: string,
-): { source: EmbedSource; embedUrl: string } | null {
+export function resolveEmbedSource(raw: string): { source: EmbedSource; embedUrl: string } | null {
   let u: URL;
   try {
     u = new URL(raw);
@@ -475,7 +474,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import ExternalEmbed from "./ExternalEmbed";
 
-const PHET = "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+const PHET =
+  "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
 
 describe("ExternalEmbed", () => {
   it("chưa bấm thì KHÔNG gắn iframe (click-to-load)", () => {
@@ -655,7 +655,14 @@ export default function ExternalEmbed({
           />
         ) : (
           <Stack
-            sx={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", gap: 1.5, p: 2 }}
+            sx={{
+              position: "absolute",
+              inset: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1.5,
+              p: 2,
+            }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600, textAlign: "center" }}>
               {title || source.label}
@@ -719,13 +726,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import renderDoc from "../render/renderDoc";
 
-const PHET = "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+const PHET =
+  "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
 
 const doc = {
   type: "doc",
-  content: [
-    { type: "externalEmbed", attrs: { url: PHET, title: "Sóng", caption: "Mô phỏng" } },
-  ],
+  content: [{ type: "externalEmbed", attrs: { url: PHET, title: "Sóng", caption: "Mô phỏng" } }],
 };
 
 describe("renderDoc — externalEmbed", () => {
@@ -741,7 +747,14 @@ describe("renderDoc — externalEmbed", () => {
   });
 
   it("URL ngoài allowlist ra thẻ link, không iframe", () => {
-    render(<>{renderDoc({ type: "doc", content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }] })}</>);
+    render(
+      <>
+        {renderDoc({
+          type: "doc",
+          content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }],
+        })}
+      </>,
+    );
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.getByRole("link")).toBeInTheDocument();
   });
@@ -880,7 +893,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import EmbedUrlDialog from "./EmbedUrlDialog";
 
-const PHET = "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+const PHET =
+  "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
 
 describe("EmbedUrlDialog", () => {
   it("nhận URL hợp lệ và trả URL đã chuẩn hoá", async () => {
@@ -897,7 +911,9 @@ describe("EmbedUrlDialog", () => {
     await userEvent.type(screen.getByLabelText(/URL/i), "https://evil.example.com/x");
     await userEvent.click(screen.getByRole("button", { name: /chèn|insert/i }));
     expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(/URL/i)).toHaveAccessibleDescription(/chưa được hỗ trợ|not supported/i);
+    expect(screen.getByLabelText(/URL/i)).toHaveAccessibleDescription(
+      /chưa được hỗ trợ|not supported/i,
+    );
   });
 
   it("nút chèn KHÔNG bị disable (chuẩn báo lỗi 3 tầng)", () => {
@@ -908,7 +924,10 @@ describe("EmbedUrlDialog", () => {
   it("URL Scratch được chuẩn hoá sang /embed", async () => {
     const onSelect = vi.fn();
     render(<EmbedUrlDialog open onClose={() => {}} onSelect={onSelect} />);
-    await userEvent.type(screen.getByLabelText(/URL/i), "https://scratch.mit.edu/projects/10128407");
+    await userEvent.type(
+      screen.getByLabelText(/URL/i),
+      "https://scratch.mit.edu/projects/10128407",
+    );
     await userEvent.click(screen.getByRole("button", { name: /chèn|insert/i }));
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ url: "https://scratch.mit.edu/projects/10128407/embed" }),
@@ -1155,17 +1174,17 @@ import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 Đổi state (dòng 39):
 
 ```ts
-  const [media, setMedia] = useState<null | "image" | "video" | "embed">(null);
+const [media, setMedia] = useState<null | "image" | "video" | "embed">(null);
 ```
 
 Thêm ngay sau `const { t } = useTranslation();` (dòng 37):
 
 ```ts
-  // Gate THƯƠNG MẠI, resolve trên tier CHỦ KHOÁ (D-219) — không phải actor.
-  // Server KHÔNG kiểm key này (quyết định owner, spec §6.2/§9.6); server chỉ
-  // kiểm allowlist. Fail-closed false khi không có provider.
-  const canEmbed = useOwnerFeature(FEATURES.EXTERNAL_EMBED);
-  const router = useRouter();
+// Gate THƯƠNG MẠI, resolve trên tier CHỦ KHOÁ (D-219) — không phải actor.
+// Server KHÔNG kiểm key này (quyết định owner, spec §6.2/§9.6); server chỉ
+// kiểm allowlist. Fail-closed false khi không có provider.
+const canEmbed = useOwnerFeature(FEATURES.EXTERNAL_EMBED);
+const router = useRouter();
 ```
 
 (thêm `import { useRouter } from "next/navigation";`)
@@ -1173,36 +1192,36 @@ Thêm ngay sau `const { t } = useTranslation();` (dòng 37):
 Thêm nút sau nút `horizontalRule` (sau dòng 276):
 
 ```tsx
-      <Btn
-        title={canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
-        onClick={() => (canEmbed ? setMedia("embed") : router.push("/upgrade"))}
-      >
-        {canEmbed ? (
-          <IntegrationInstructionsOutlinedIcon fontSize="small" />
-        ) : (
-          <LockOutlinedIcon fontSize="small" />
-        )}
-      </Btn>
+<Btn
+  title={canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
+  onClick={() => (canEmbed ? setMedia("embed") : router.push("/upgrade"))}
+>
+  {canEmbed ? (
+    <IntegrationInstructionsOutlinedIcon fontSize="small" />
+  ) : (
+    <LockOutlinedIcon fontSize="small" />
+  )}
+</Btn>
 ```
 
 Thêm dialog sau `VideoUrlDialog` (sau dòng 305):
 
 ```tsx
-      <EmbedUrlDialog
-        open={media === "embed"}
-        onClose={() => setMedia(null)}
-        onSelect={(v) => {
-          editor
-            .chain()
-            .focus()
-            .insertContent({
-              type: "externalEmbed",
-              attrs: { url: v.url, title: v.title, caption: v.caption },
-            })
-            .run();
-          setMedia(null);
-        }}
-      />
+<EmbedUrlDialog
+  open={media === "embed"}
+  onClose={() => setMedia(null)}
+  onSelect={(v) => {
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "externalEmbed",
+        attrs: { url: v.url, title: v.title, caption: v.caption },
+      })
+      .run();
+    setMedia(null);
+  }}
+/>
 ```
 
 - [ ] **Step 9: Chạy test — XANH**
@@ -1243,7 +1262,8 @@ git commit -m "feat(embed): dialog chèn + nút toolbar gate theo tier chủ kho
 import { describe, expect, it } from "vitest";
 import { collectBlockedEmbedUrls } from "./embed-guard";
 
-const PHET = "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
+const PHET =
+  "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_en.html";
 
 describe("collectBlockedEmbedUrls", () => {
   it("cho qua URL trong allowlist", () => {
@@ -1252,7 +1272,10 @@ describe("collectBlockedEmbedUrls", () => {
   });
 
   it("bắt URL ngoài allowlist", () => {
-    const doc = { type: "doc", content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }] };
+    const doc = {
+      type: "doc",
+      content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }],
+    };
     expect(collectBlockedEmbedUrls(doc)).toEqual(["https://evil.example.com/x"]);
   });
 
@@ -1260,7 +1283,10 @@ describe("collectBlockedEmbedUrls", () => {
     const doc = {
       type: "doc",
       content: [
-        { type: "blockquote", content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/y" } }] },
+        {
+          type: "blockquote",
+          content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/y" } }],
+        },
       ],
     };
     expect(collectBlockedEmbedUrls(doc)).toEqual(["https://evil.example.com/y"]);
@@ -1339,13 +1365,13 @@ import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
 và chèn giữa dòng 46 (`lessonContentSchema.parse`) và dòng 48 (`writeLessonContent`):
 
 ```ts
-    // Gate AN TOÀN: URL nhúng ngoài allowlist bị từ chối, kể cả owner ultra và
-    // admin. Gate THƯƠNG MẠI (external_embed) cố ý KHÔNG kiểm ở đây — chỉ ẩn
-    // nút ở client (spec 2026-08-04 §6.2/§9.6).
-    const blocked = collectBlockedEmbedUrls(content);
-    if (blocked.length > 0) {
-      return jsonError(400, "errors.embedSourceNotAllowed", { field: "content", blocked });
-    }
+// Gate AN TOÀN: URL nhúng ngoài allowlist bị từ chối, kể cả owner ultra và
+// admin. Gate THƯƠNG MẠI (external_embed) cố ý KHÔNG kiểm ở đây — chỉ ẩn
+// nút ở client (spec 2026-08-04 §6.2/§9.6).
+const blocked = collectBlockedEmbedUrls(content);
+if (blocked.length > 0) {
+  return jsonError(400, "errors.embedSourceNotAllowed", { field: "content", blocked });
+}
 ```
 
 > Kiểm chữ ký thật của `jsonError` trước khi viết:
@@ -1372,12 +1398,21 @@ cách mock của các test route khác — `grep -rl "api/lessons" src/app/api -
 ```ts
 it("chủ khoá FREE lưu được node embed hợp lệ ⇒ 200 (server KHÔNG gate tier — spec §9.6)", async () => {
   // ... dựng session teacher chủ khoá tier free theo đúng helper mock của file này
-  const res = await PUT(reqWithDoc({ type: "doc", content: [{ type: "externalEmbed", attrs: { url: PHET } }] }), params);
+  const res = await PUT(
+    reqWithDoc({ type: "doc", content: [{ type: "externalEmbed", attrs: { url: PHET } }] }),
+    params,
+  );
   expect(res.status).toBe(200);
 });
 
 it("URL ngoài allowlist ⇒ 400 kể cả với admin", async () => {
-  const res = await PUT(reqWithDoc({ type: "doc", content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }] }), params);
+  const res = await PUT(
+    reqWithDoc({
+      type: "doc",
+      content: [{ type: "externalEmbed", attrs: { url: "https://evil.example.com/x" } }],
+    }),
+    params,
+  );
   expect(res.status).toBe(400);
 });
 ```
@@ -1598,18 +1633,18 @@ git commit -m "docs(embed): D-<n> khối nhúng nội dung ngoài + đóng spec"
 
 **Spec coverage:**
 
-| Mục spec | Task |
-| --- | --- |
-| §5 allowlist + cờ `verified` + quy tắc xác minh | 1 |
-| §6.1 node + renderDoc + toolbar | 4, 5 |
-| §6.2 gate client-only, server chỉ allowlist | 5, 6 |
-| §6.3 fail-closed lúc đọc (phủ cả backup/restore) | 3 (`ExternalEmbed` resolve lúc render) |
-| §6.4 CSP `frame-src` + `frame-ancestors` | 7 |
-| §7 click-to-load, nhãn nguồn, mở tab mới, lỗi tầng field, ổ khoá không disable | 3, 5 |
-| §8 test đủ 4 vai | 5, 6, 8 |
-| §9.1 nội dung cũ không vỡ | 6 (test 200 cho chủ khoá free) |
-| §9.4 không kiểm `X-Frame-Options` | — (cố ý không có task) |
-| §9.7 Azota hoãn | 1 (`verified: false`) |
+| Mục spec                                                                       | Task                                   |
+| ------------------------------------------------------------------------------ | -------------------------------------- |
+| §5 allowlist + cờ `verified` + quy tắc xác minh                                | 1                                      |
+| §6.1 node + renderDoc + toolbar                                                | 4, 5                                   |
+| §6.2 gate client-only, server chỉ allowlist                                    | 5, 6                                   |
+| §6.3 fail-closed lúc đọc (phủ cả backup/restore)                               | 3 (`ExternalEmbed` resolve lúc render) |
+| §6.4 CSP `frame-src` + `frame-ancestors`                                       | 7                                      |
+| §7 click-to-load, nhãn nguồn, mở tab mới, lỗi tầng field, ổ khoá không disable | 3, 5                                   |
+| §8 test đủ 4 vai                                                               | 5, 6, 8                                |
+| §9.1 nội dung cũ không vỡ                                                      | 6 (test 200 cho chủ khoá free)         |
+| §9.4 không kiểm `X-Frame-Options`                                              | — (cố ý không có task)                 |
+| §9.7 Azota hoãn                                                                | 1 (`verified: false`)                  |
 
 **Gap đã biết, cố ý để lại:** §7 "nút toàn màn hình" và "lớp phủ chạm để tương tác" trên mobile
 **chưa có task riêng** — `allowFullScreen` đã bật ở Task 3 nên trình duyệt di động vẫn có nút

@@ -3,7 +3,14 @@ import { getThemeSkin, isThemeId, resolveSkinId, THEME_IDS, THEMES } from "./reg
 
 describe("theme registry", () => {
   it("exposes all 6 theme skins with skin data", () => {
-    expect(THEME_IDS).toEqual(["nha-nho", "hoc-vui", "hop-mau", "muc-tim", "bang-xanh", "tia-sang"]);
+    expect(THEME_IDS).toEqual([
+      "nha-nho",
+      "hoc-vui",
+      "hop-mau",
+      "muc-tim",
+      "bang-xanh",
+      "tia-sang",
+    ]);
     expect(THEMES["hoc-vui"].skin.semantic.primary.main).toBe("#2563EB");
     expect(THEMES["nha-nho"].skin.semantic.primary.main).toBe("#1F5C43");
     expect(THEMES["hop-mau"].skin.semantic.primary.main).toBe("#0C7A6F");

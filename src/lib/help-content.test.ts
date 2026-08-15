@@ -8,11 +8,7 @@ import {
   HELP_GROUP_ORDER,
   TEACHER_HELP_GROUP_ORDER,
 } from "./help-content";
-import {
-  extractSections,
-  getHelpNav,
-  HELP_NAV_CATEGORIES,
-} from "./help-content";
+import { extractSections, getHelpNav, HELP_NAV_CATEGORIES } from "./help-content";
 import { getHelpSearchIndex } from "./help-content";
 
 let dir: string;
@@ -23,11 +19,7 @@ let dir: string;
  * `meta` keys accepted: title-vi, title-en, description-vi, description-en, status.
  * `body` is the raw HTML after the comment block.
  */
-function writeFixture(
-  slug: string,
-  meta: Record<string, string>,
-  body = "<p>hello</p>",
-) {
+function writeFixture(slug: string, meta: Record<string, string>, body = "<p>hello</p>") {
   const metaLines = Object.entries(meta)
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
@@ -73,9 +65,7 @@ describe("getAllGroups", () => {
     const groups = getAllGroups(dir);
 
     expect(groups.map((g) => g.slug)).toEqual(["getStarted", "quiz"]);
-    expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(
-      HELP_GROUP_ORDER.indexOf("quiz"),
-    );
+    expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(HELP_GROUP_ORDER.indexOf("quiz"));
   });
 
   it("sorts a slug outside HELP_GROUP_ORDER to the end", () => {
@@ -102,16 +92,13 @@ describe("getAllGroups", () => {
   });
 
   it("reads an explicit comingSoon status", () => {
-    writeFixture(
-      "backup",
-      {
-        "title-vi": "Sao lưu",
-        "title-en": "Backup",
-        "description-vi": "d",
-        "description-en": "d",
-        status: "comingSoon",
-      },
-    );
+    writeFixture("backup", {
+      "title-vi": "Sao lưu",
+      "title-en": "Backup",
+      "description-vi": "d",
+      "description-en": "d",
+      status: "comingSoon",
+    });
 
     expect(getAllGroups(dir)[0].status).toBe("comingSoon");
   });
@@ -128,11 +115,7 @@ describe("getAllGroups", () => {
   });
 
   it("throws when the meta comment block is absent", () => {
-    fs.writeFileSync(
-      path.join(dir, "broken.html"),
-      "<p>No meta comment at all</p>",
-      "utf8",
-    );
+    fs.writeFileSync(path.join(dir, "broken.html"), "<p>No meta comment at all</p>", "utf8");
 
     expect(() => getAllGroups(dir)).toThrow(/missing required.*meta/);
   });
@@ -232,11 +215,9 @@ describe("getHelpNav", () => {
         "description-vi": "d",
         "description-en": "d",
       },
-      [
-        '<section data-locale="en">',
-        '  <h2 id="first-steps">First steps</h2>',
-        "</section>",
-      ].join("\n"),
+      ['<section data-locale="en">', '  <h2 id="first-steps">First steps</h2>', "</section>"].join(
+        "\n",
+      ),
     );
     writeFixture(
       "quiz",
@@ -246,11 +227,7 @@ describe("getHelpNav", () => {
         "description-vi": "d",
         "description-en": "d",
       },
-      [
-        '<section data-locale="vi">',
-        '  <h2 id="ra-de">Ra de</h2>',
-        "</section>",
-      ].join("\n"),
+      ['<section data-locale="vi">', '  <h2 id="ra-de">Ra de</h2>', "</section>"].join("\n"),
     );
 
     const nav = getHelpNav(dir);
@@ -363,11 +340,9 @@ describe("getHelpSearchIndex — HTML path", () => {
     writeFixture(
       "quiz",
       defaultMeta(),
-      [
-        '<section data-locale="en">',
-        "  <p>Intro text with no heading.</p>",
-        "</section>",
-      ].join("\n"),
+      ['<section data-locale="en">', "  <p>Intro text with no heading.</p>", "</section>"].join(
+        "\n",
+      ),
     );
 
     // Expect no entries since there's no h2

@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
-import { Baloo_2, Be_Vietnam_Pro, Comfortaa, IBM_Plex_Mono, Literata, Nunito, Roboto_Slab } from "next/font/google";
+import {
+  Baloo_2,
+  Be_Vietnam_Pro,
+  Comfortaa,
+  IBM_Plex_Mono,
+  Literata,
+  Nunito,
+  Roboto_Slab,
+} from "next/font/google";
 import { Suspense } from "react";
 import NextTopLoader from "nextjs-toploader";
 import Analytic from "@/components/Analytic";

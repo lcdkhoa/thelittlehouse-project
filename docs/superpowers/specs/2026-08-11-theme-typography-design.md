@@ -6,13 +6,13 @@ Upgrade Theme Skins typography (`hoc-vui`, `bang-xanh`, `muc-tim`, `hop-mau`) in
 
 ## User Intent & Vibe Mapping
 
-| Theme Skin | Display Font | Body Font | Mono Font | Tone / Personality |
-| :--- | :--- | :--- | :--- | :--- |
-| **Nhà Nhỏ** (`nha-nho`) | `Baloo 2` | `Be Vietnam Pro` | `IBM Plex Mono` | Warm, friendly, general EdTech. |
-| **Học Vui** (`hoc-vui`) | `Comfortaa` | `Nunito` | `IBM Plex Mono` | Playful, rounded, kids/mầm non. Verified 100% Vietnamese. |
-| **Hộp Màu** (`hop-mau`) | `Baloo 2` | `Nunito` | `IBM Plex Mono` | Creative, crayon art, elementary. |
-| **Bảng Xanh** (`bang-xanh`) | `Roboto Slab` | `Be Vietnam Pro` | `IBM Plex Mono` | Academic blackboard & chalk, high school / university. |
-| **Mực Tím** (`muc-tim`) | `Literata` | `Be Vietnam Pro` | `IBM Plex Mono` | Literary nostalgia, kem paper & ruled lines, middle school. |
+| Theme Skin                  | Display Font  | Body Font        | Mono Font       | Tone / Personality                                          |
+| :-------------------------- | :------------ | :--------------- | :-------------- | :---------------------------------------------------------- |
+| **Nhà Nhỏ** (`nha-nho`)     | `Baloo 2`     | `Be Vietnam Pro` | `IBM Plex Mono` | Warm, friendly, general EdTech.                             |
+| **Học Vui** (`hoc-vui`)     | `Comfortaa`   | `Nunito`         | `IBM Plex Mono` | Playful, rounded, kids/mầm non. Verified 100% Vietnamese.   |
+| **Hộp Màu** (`hop-mau`)     | `Baloo 2`     | `Nunito`         | `IBM Plex Mono` | Creative, crayon art, elementary.                           |
+| **Bảng Xanh** (`bang-xanh`) | `Roboto Slab` | `Be Vietnam Pro` | `IBM Plex Mono` | Academic blackboard & chalk, high school / university.      |
+| **Mực Tím** (`muc-tim`)     | `Literata`    | `Be Vietnam Pro` | `IBM Plex Mono` | Literary nostalgia, kem paper & ruled lines, middle school. |
 
 ## Technical Architecture
 

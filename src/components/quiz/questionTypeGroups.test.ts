@@ -23,7 +23,14 @@ describe("QUESTION_TYPE_GROUP_DEFS", () => {
 
   it("preserves canonical group order", () => {
     const ids = QUESTION_TYPE_GROUP_DEFS.map((g) => g.id);
-    expect(ids).toEqual(["choose", "type", "pair", "drag", "visual", "structure"] satisfies QuestionTypeGroupId[]);
+    expect(ids).toEqual([
+      "choose",
+      "type",
+      "pair",
+      "drag",
+      "visual",
+      "structure",
+    ] satisfies QuestionTypeGroupId[]);
   });
 });
 

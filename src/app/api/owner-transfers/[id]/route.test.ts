@@ -127,11 +127,7 @@ describe("GET /api/owner-transfers/[id]", () => {
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(200);
-    expect(mockedEvaluate).toHaveBeenCalledWith(
-      "c1",
-      expect.objectContaining({ id: "t2" }),
-      true,
-    );
+    expect(mockedEvaluate).toHaveBeenCalledWith("c1", expect.objectContaining({ id: "t2" }), true);
   });
 
   it("surfaces EXPIRED when the pending invite is past expiresAt", async () => {

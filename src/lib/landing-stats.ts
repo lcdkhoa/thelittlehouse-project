@@ -34,6 +34,19 @@ function positiveInt(value: string | null | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * Số ghế của MỘT gói, đọc từ ô `PlanFeature` tương ứng (D-387). `null` khi gói
+ * không có tính năng đó (`enabled: false`) HOẶC chưa đặt giá trị — hai chuyện
+ * khác nhau nhưng cùng một kết quả hiển thị: dải giá im lặng về ghế, chứ không
+ * in ra "null ghế".
+ */
+export function planSeatCap(
+  cell: { value: string | null; enabled: boolean } | undefined,
+): number | null {
+  if (!cell?.enabled) return null;
+  return positiveInt(cell.value);
+}
+
 export async function getLandingStats(): Promise<LandingStats> {
   try {
     const [subjectRows, capRow] = await Promise.all([

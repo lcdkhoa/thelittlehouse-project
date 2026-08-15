@@ -221,10 +221,9 @@ describe("CourseGrid", () => {
 
 describe("HubLinkButton", () => {
   it("renders a client-side Link button (server→client serialisation boundary)", () => {
-    renderWithProviders(
-      <HubLinkButton href="/teach/classroom/c1">Open class</HubLinkButton>,
-      { locale: "en" },
-    );
+    renderWithProviders(<HubLinkButton href="/teach/classroom/c1">Open class</HubLinkButton>, {
+      locale: "en",
+    });
     const link = screen.getByRole("link", { name: "Open class" });
     expect(link).toHaveAttribute("href", "/teach/classroom/c1");
   });

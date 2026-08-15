@@ -87,23 +87,23 @@ kèm do client khai nên vượt được quota trả phí.
 
 ## File Structure
 
-| File                                                    | Trách nhiệm sau khi sửa                                                     |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `src/app/teach/components/AttachmentManager.tsx`        | (H1) thêm prop tuỳ chọn `onChanged?: () => void`, gọi sau upload/rename/xoá |
-| `src/app/teach/components/AttachmentManager.test.tsx`   | (H1) test `onChanged` + test upload ở phạm vi khoá (`lessonId={null}`)      |
-| `src/app/teach/components/CourseFileHub.tsx`            | (H1) khối tệp cấp khoá = `<AttachmentManager lessonId={null} onChanged>`    |
-| `src/app/teach/components/CourseFileHub.test.tsx`       | (H1) stub `./AttachmentManager` + test wiring                                |
-| `src/lib/quiz-exam.ts`                                  | (H2) `EXAM_SUBMIT_GRACE_SECONDS`, `isAttemptOverdue()`                       |
-| `src/lib/quiz-exam.test.ts`                             | (H2) test biên của `isAttemptOverdue`                                        |
-| `src/app/api/lessons/[id]/quiz/submit/route.ts`         | (H2) chốt quá hạn: abandon attempt + 409                                     |
-| `src/app/api/lessons/[id]/quiz/submit/route.test.ts`    | (H2) test đỏ + sửa 1 fixture `startedAt` cũ                                  |
-| `src/utils/cloudflare-bucket.ts`                        | (H3) `objectSize(key): Promise<number \| null>`                              |
-| `src/utils/cloudflare-bucket.test.ts`                   | (H3) test `objectSize`                                                       |
-| `src/utils/attachment-content.ts`                       | (H3) `attachmentObjectSize(key)`                                             |
-| `src/app/api/courses/[id]/attachments/route.ts`         | (H3) dùng size thật của R2, kiểm lại cap+quota, xoá object mồ côi            |
-| `src/app/api/courses/[id]/attachments/route.test.ts`    | (H3) test đỏ cho size gian lận                                               |
-| `src/i18n/messages/vi.ts` / `en.ts`                     | (H2) `errors.domain.QUIZ_TIME_EXPIRED`; (H3) `errors.field.attachmentSizeMismatch` |
-| `docs/changelogs.html`                                  | Cuối phiên: append `D-333`                                                   |
+| File                                                  | Trách nhiệm sau khi sửa                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `src/app/teach/components/AttachmentManager.tsx`      | (H1) thêm prop tuỳ chọn `onChanged?: () => void`, gọi sau upload/rename/xoá        |
+| `src/app/teach/components/AttachmentManager.test.tsx` | (H1) test `onChanged` + test upload ở phạm vi khoá (`lessonId={null}`)             |
+| `src/app/teach/components/CourseFileHub.tsx`          | (H1) khối tệp cấp khoá = `<AttachmentManager lessonId={null} onChanged>`           |
+| `src/app/teach/components/CourseFileHub.test.tsx`     | (H1) stub `./AttachmentManager` + test wiring                                      |
+| `src/lib/quiz-exam.ts`                                | (H2) `EXAM_SUBMIT_GRACE_SECONDS`, `isAttemptOverdue()`                             |
+| `src/lib/quiz-exam.test.ts`                           | (H2) test biên của `isAttemptOverdue`                                              |
+| `src/app/api/lessons/[id]/quiz/submit/route.ts`       | (H2) chốt quá hạn: abandon attempt + 409                                           |
+| `src/app/api/lessons/[id]/quiz/submit/route.test.ts`  | (H2) test đỏ + sửa 1 fixture `startedAt` cũ                                        |
+| `src/utils/cloudflare-bucket.ts`                      | (H3) `objectSize(key): Promise<number \| null>`                                    |
+| `src/utils/cloudflare-bucket.test.ts`                 | (H3) test `objectSize`                                                             |
+| `src/utils/attachment-content.ts`                     | (H3) `attachmentObjectSize(key)`                                                   |
+| `src/app/api/courses/[id]/attachments/route.ts`       | (H3) dùng size thật của R2, kiểm lại cap+quota, xoá object mồ côi                  |
+| `src/app/api/courses/[id]/attachments/route.test.ts`  | (H3) test đỏ cho size gian lận                                                     |
+| `src/i18n/messages/vi.ts` / `en.ts`                   | (H2) `errors.domain.QUIZ_TIME_EXPIRED`; (H3) `errors.field.attachmentSizeMismatch` |
+| `docs/changelogs.html`                                | Cuối phiên: append `D-333`                                                         |
 
 ---
 
@@ -304,22 +304,22 @@ export default function AttachmentManager({
 2. Trong `saveRename`, ngay sau `setRenaming(null);`:
 
 ```tsx
-      onChanged?.();
+onChanged?.();
 ```
 
 3. Trong `handleFiles`, ngay sau `setFiles((prev) => [...prev, reg.data.attachment]);`:
 
 ```tsx
-        onChanged?.();
+onChanged?.();
 ```
 
 4. Trong `remove`, đổi nhánh thành công:
 
 ```tsx
-      if (res.ok) {
-        setFiles((prev) => prev.filter((f) => f.id !== id));
-        onChanged?.();
-      } else snackbar.error(t("teach.attachments.uploadFailed"));
+if (res.ok) {
+  setFiles((prev) => prev.filter((f) => f.id !== id));
+  onChanged?.();
+} else snackbar.error(t("teach.attachments.uploadFailed"));
 ```
 
 - [ ] **Step 4: Chạy lại toàn bộ file test này (không chỉ `-t`)**
@@ -441,22 +441,24 @@ import AttachmentManager from "./AttachmentManager";
 2. Thay **phần thân** của khối tệp cấp khoá. Hiện tại (dòng ~296-300) là:
 
 ```tsx
-            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
-              {courseFiles.map((f) => (
-                <FileChip key={f.id} file={f} t={t} />
-              ))}
-            </Stack>
+<Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+  {courseFiles.map((f) => (
+    <FileChip key={f.id} file={f} t={t} />
+  ))}
+</Stack>
 ```
 
 Đổi thành:
 
 ```tsx
-            {/* Dùng lại AttachmentManager thay vì vẽ chip tĩnh: D-331 thay ngăn kéo
+{
+  /* Dùng lại AttachmentManager thay vì vẽ chip tĩnh: D-331 thay ngăn kéo
                 AttachmentManager → CourseFileHub và làm MẤT luôn đường upload/đổi
                 tên tệp cấp khoá (audit 2026-08-05, H1). Đây là chỗ đúng để trả nó
                 về — khối này CHÍNH LÀ phạm vi khoá. `onChanged` để lưới + thanh
-                dung lượng của hub không bị cũ sau lần upload đầu. */}
-            <AttachmentManager courseId={courseId} lessonId={null} onChanged={load} />
+                dung lượng của hub không bị cũ sau lần upload đầu. */
+}
+<AttachmentManager courseId={courseId} lessonId={null} onChanged={load} />;
 ```
 
 3. Xoá `courseFiles` nếu không còn chỗ dùng (dòng 112) và xoá `FileChip` nếu không còn chỗ dùng.
@@ -745,27 +747,27 @@ import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helper
    `if (exam && !preview0)`), thêm:
 
 ```ts
-      // ── Hạn giờ: chốt Ở SERVER (H2, audit 2026-08-05) ──
-      // Đồng hồ đếm ngược chỉ sống ở client (QuizTimerContext), nên trước đây một
-      // lượt nộp muộn hàng giờ vẫn được chấm như thường. `startedAt` là mốc SERVER
-      // ghi lúc /start, không giả được từ client.
-      //
-      // Semantics = Moodle `autoabandon`: đóng attempt lại thành 0 điểm để nó
-      // không nộp lại được (và hiện ra trong sổ điểm với durationSeconds tố giác),
-      // rồi trả 409. KHÔNG ghi LessonProgress, KHÔNG phát chứng chỉ.
-      if (isAttemptOverdue(pendingAttempt.startedAt, quiz.timeLimitSeconds, new Date())) {
-        await prisma.quizAttempt.updateMany({
-          where: { id: pendingAttempt.id, score: null },
-          data: {
-            score: 0,
-            passed: false,
-            durationSeconds: pendingAttempt.startedAt
-              ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
-              : null,
-          },
-        });
-        throw new DomainError("QUIZ_TIME_EXPIRED", 409);
-      }
+// ── Hạn giờ: chốt Ở SERVER (H2, audit 2026-08-05) ──
+// Đồng hồ đếm ngược chỉ sống ở client (QuizTimerContext), nên trước đây một
+// lượt nộp muộn hàng giờ vẫn được chấm như thường. `startedAt` là mốc SERVER
+// ghi lúc /start, không giả được từ client.
+//
+// Semantics = Moodle `autoabandon`: đóng attempt lại thành 0 điểm để nó
+// không nộp lại được (và hiện ra trong sổ điểm với durationSeconds tố giác),
+// rồi trả 409. KHÔNG ghi LessonProgress, KHÔNG phát chứng chỉ.
+if (isAttemptOverdue(pendingAttempt.startedAt, quiz.timeLimitSeconds, new Date())) {
+  await prisma.quizAttempt.updateMany({
+    where: { id: pendingAttempt.id, score: null },
+    data: {
+      score: 0,
+      passed: false,
+      durationSeconds: pendingAttempt.startedAt
+        ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
+        : null,
+    },
+  });
+  throw new DomainError("QUIZ_TIME_EXPIRED", 409);
+}
 ```
 
 4. i18n — thêm vào `errors.domain` của **cả hai** file (cạnh các mã `CLASS_*`):
@@ -1010,7 +1012,10 @@ describe("POST — kích cỡ lấy từ R2, không tin client (H3)", () => {
 
   it("ghi kích cỡ THẬT của R2 vào DB, bỏ qua con số client khai", async () => {
     asMock(attachmentObjectSize).mockResolvedValue(5 * 1024 * 1024); // …thật ra 5 MB
-    asMock(prisma.lessonAttachment.create).mockResolvedValue({ ...ROW, sizeBytes: 5 * 1024 * 1024 });
+    asMock(prisma.lessonAttachment.create).mockResolvedValue({
+      ...ROW,
+      sizeBytes: 5 * 1024 * 1024,
+    });
 
     const res = await POST(makeReq(body), params);
 
@@ -1089,41 +1094,41 @@ import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment
    trước nó, thành:
 
 ```ts
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+const course = await prisma.course.findUnique({
+  where: { id: courseId },
+  select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+});
+if (!course) return jsonError(404, "Course not found");
+
+// ── Kích cỡ: chân lý là R2, KHÔNG phải body (H3, audit 2026-08-05) ──
+// presign chỉ ký Key + ContentType nên presigned PUT không ràng buộc
+// content-length; `sizeBytes` client gửi trước đây được ghi thẳng vào DB, tức
+// một request khai 1 KB cho tệp 500 MB vừa vượt hạn mức gói, vừa làm lệch
+// `usedBytesForOwner` (cột này chính là cột quota).
+const realSize = await attachmentObjectSize(body.key);
+if (realSize == null) {
+  throw new DomainError("errors.field.attachmentUploadIncomplete", 400, "file");
+}
+
+// Kiểm lại CẢ HAI hạn mức trên số thật. Admin bỏ qua, giống route upload-url.
+if (user!.role !== "admin") {
+  const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+  const capMb = await getLimitForTier(ownerTier, "lesson_attachment_max_mb");
+  if (realSize > capMb * 1024 * 1024) {
+    await discardOrphanObject(body.key);
+    throw new DomainError("errors.field.attachmentTooLarge", 413, "file");
+  }
+  try {
+    await assertStorageWithin({
+      ownerId: course.ownerId!,
+      ownerTier,
+      addBytes: realSize,
     });
-    if (!course) return jsonError(404, "Course not found");
-
-    // ── Kích cỡ: chân lý là R2, KHÔNG phải body (H3, audit 2026-08-05) ──
-    // presign chỉ ký Key + ContentType nên presigned PUT không ràng buộc
-    // content-length; `sizeBytes` client gửi trước đây được ghi thẳng vào DB, tức
-    // một request khai 1 KB cho tệp 500 MB vừa vượt hạn mức gói, vừa làm lệch
-    // `usedBytesForOwner` (cột này chính là cột quota).
-    const realSize = await attachmentObjectSize(body.key);
-    if (realSize == null) {
-      throw new DomainError("errors.field.attachmentUploadIncomplete", 400, "file");
-    }
-
-    // Kiểm lại CẢ HAI hạn mức trên số thật. Admin bỏ qua, giống route upload-url.
-    if (user!.role !== "admin") {
-      const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
-      const capMb = await getLimitForTier(ownerTier, "lesson_attachment_max_mb");
-      if (realSize > capMb * 1024 * 1024) {
-        await discardOrphanObject(body.key);
-        throw new DomainError("errors.field.attachmentTooLarge", 413, "file");
-      }
-      try {
-        await assertStorageWithin({
-          ownerId: course.ownerId!,
-          ownerTier,
-          addBytes: realSize,
-        });
-      } catch (err) {
-        await discardOrphanObject(body.key);
-        throw err;
-      }
-    }
+  } catch (err) {
+    await discardOrphanObject(body.key);
+    throw err;
+  }
+}
 ```
 
 3. Đổi `create` để dùng `realSize`:

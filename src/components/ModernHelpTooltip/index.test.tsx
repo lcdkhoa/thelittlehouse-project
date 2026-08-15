@@ -27,9 +27,7 @@ describe("<ModernHelpTooltip />", () => {
 
   it("renders a trusted HTML body when html is set", async () => {
     const user = userEvent.setup();
-    renderWithProviders(
-      <ModernHelpTooltip html title="<b>bold</b> hint" ariaLabel="rich" />,
-    );
+    renderWithProviders(<ModernHelpTooltip html title="<b>bold</b> hint" ariaLabel="rich" />);
     await user.hover(screen.getByRole("button", { name: "rich" }));
     await waitFor(() => {
       // The <b> is parsed as real markup, not shown as literal text.

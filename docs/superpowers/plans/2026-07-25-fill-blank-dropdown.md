@@ -34,20 +34,20 @@ Two deliberate deviations from the steps below, both narrowing duplication rathe
 
 ## File Structure
 
-| File | Responsibility |
-| --- | --- |
-| `src/lib/fill-blank-question.ts` **(new)** | Pure module: `FillBlank` type, `blankIsDropdown`, `assembleBlankOptions`, `serveBlankOptions`, `duplicateBlankOptions`. No `server-only`, no React, no Prisma — imported by both server routes and client components. |
-| `src/lib/validation.ts` | zod: `distractors` on `blanksField`, `blankPartial` on the two `data` object schemas, duplicate-distractor refine on all three FILL_BLANK branches. |
-| `src/lib/quiz-grade-core.ts` | `gradeFillBlank` (partial vs all-or-nothing), beside `gradeMatchingPairs`. |
-| `src/lib/quiz-grade.ts` | Top-level FILL_BLANK branch routes through `gradeFillBlank`. |
-| `src/lib/group-question.ts` | GROUP child: `LeafBlank.distractors` + `LeafData.blankPartial`, `stripLeaf` serves options, `gradeLeaf` routes through `gradeFillBlank`. |
-| `src/app/api/lessons/[id]/quiz/route.ts` | Non-exam serve stripper: `blankOptions`, `mathBlanks` suppression. |
-| `src/app/api/lessons/[id]/quiz/start/route.ts` | Exam/preview serve stripper: same. |
-| `src/app/courses/components/FillBlankField.tsx` | The one renderer: `InlineBlank` third branch (`Select`), `FillBlankStack` same branch, `blankOptions` on `FillBlankProps`. |
-| `src/app/courses/components/QuizQuestionItem.tsx` | `QuestionData.blankOptions` + `normalizeData` owner-preview fallback (D-213 dual-path). |
-| `src/app/teach/components/QuizEditor.tsx` | Authoring: `Blank.distractors`, `Question.blankPartial`, distractor chips + state chip + tooltip, partial switch, serialization. |
-| `src/i18n/messages/{vi,en}.ts` | New copy, both locales. |
-| `docs/changelogs.html` | Decision Log D-253. |
+| File                                              | Responsibility                                                                                                                                                                                                        |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/fill-blank-question.ts` **(new)**        | Pure module: `FillBlank` type, `blankIsDropdown`, `assembleBlankOptions`, `serveBlankOptions`, `duplicateBlankOptions`. No `server-only`, no React, no Prisma — imported by both server routes and client components. |
+| `src/lib/validation.ts`                           | zod: `distractors` on `blanksField`, `blankPartial` on the two `data` object schemas, duplicate-distractor refine on all three FILL_BLANK branches.                                                                   |
+| `src/lib/quiz-grade-core.ts`                      | `gradeFillBlank` (partial vs all-or-nothing), beside `gradeMatchingPairs`.                                                                                                                                            |
+| `src/lib/quiz-grade.ts`                           | Top-level FILL_BLANK branch routes through `gradeFillBlank`.                                                                                                                                                          |
+| `src/lib/group-question.ts`                       | GROUP child: `LeafBlank.distractors` + `LeafData.blankPartial`, `stripLeaf` serves options, `gradeLeaf` routes through `gradeFillBlank`.                                                                              |
+| `src/app/api/lessons/[id]/quiz/route.ts`          | Non-exam serve stripper: `blankOptions`, `mathBlanks` suppression.                                                                                                                                                    |
+| `src/app/api/lessons/[id]/quiz/start/route.ts`    | Exam/preview serve stripper: same.                                                                                                                                                                                    |
+| `src/app/courses/components/FillBlankField.tsx`   | The one renderer: `InlineBlank` third branch (`Select`), `FillBlankStack` same branch, `blankOptions` on `FillBlankProps`.                                                                                            |
+| `src/app/courses/components/QuizQuestionItem.tsx` | `QuestionData.blankOptions` + `normalizeData` owner-preview fallback (D-213 dual-path).                                                                                                                               |
+| `src/app/teach/components/QuizEditor.tsx`         | Authoring: `Blank.distractors`, `Question.blankPartial`, distractor chips + state chip + tooltip, partial switch, serialization.                                                                                      |
+| `src/i18n/messages/{vi,en}.ts`                    | New copy, both locales.                                                                                                                                                                                               |
+| `docs/changelogs.html`                            | Decision Log D-253.                                                                                                                                                                                                   |
 
 ---
 
@@ -403,27 +403,27 @@ In the `data` cast (`:75-82`), add under `blanks?: { accept: string[] }[];`:
 Then replace the FILL_BLANK branch body (`:87-98`) with:
 
 ```ts
-  if (q.type === "FILL_BLANK") {
-    const blanks = data.blanks ?? [];
-    const { correct, earned } = gradeFillBlank(blanks, given, data.blankPartial, q.points);
-    return {
-      questionId: q.id,
-      correct,
-      earned,
-      points: q.points,
-      correctOptionIds: [],
-      correctBlanks: blanks.map((b) => b.accept),
-      explanation: q.explanation,
-    };
-  }
+if (q.type === "FILL_BLANK") {
+  const blanks = data.blanks ?? [];
+  const { correct, earned } = gradeFillBlank(blanks, given, data.blankPartial, q.points);
+  return {
+    questionId: q.id,
+    correct,
+    earned,
+    points: q.points,
+    correctOptionIds: [],
+    correctBlanks: blanks.map((b) => b.accept),
+    explanation: q.explanation,
+  };
+}
 ```
 
 Also update the comment directly above it (`:84-86`) — the line "All-or-nothing for the question's points." is now conditional:
 
 ```ts
-  // Fill-in-the-blank: every blank must match one of its accepted answers
-  // (plain text: case-insensitive + trimmed; math: LaTeX-normalized, D-183).
-  // All-or-nothing unless the teacher turned on per-gap credit (D-253).
+// Fill-in-the-blank: every blank must match one of its accepted answers
+// (plain text: case-insensitive + trimmed; math: LaTeX-normalized, D-183).
+// All-or-nothing unless the teacher turned on per-gap credit (D-253).
 ```
 
 - [ ] **Step 3: Same for a GROUP child**
@@ -452,17 +452,17 @@ Add to `LeafData` (:71-79), under `blanks?: LeafBlank[];`:
 Replace the `gradeLeaf` FILL_BLANK branch (:227-237) with:
 
 ```ts
-  if (child.type === "FILL_BLANK") {
-    const blanks = d.blanks ?? [];
-    // Same grader as a top-level FILL_BLANK (shared, math-aware — D-186/187/253).
-    const { correct, earned } = gradeFillBlank(blanks, given, d.blankPartial, child.points);
-    return {
-      ...base,
-      correct,
-      earned,
-      correctBlanks: blanks.map((b) => b.accept),
-    };
-  }
+if (child.type === "FILL_BLANK") {
+  const blanks = d.blanks ?? [];
+  // Same grader as a top-level FILL_BLANK (shared, math-aware — D-186/187/253).
+  const { correct, earned } = gradeFillBlank(blanks, given, d.blankPartial, child.points);
+  return {
+    ...base,
+    correct,
+    earned,
+    correctBlanks: blanks.map((b) => b.accept),
+  };
+}
 ```
 
 - [ ] **Step 4: Verify types and lint**
@@ -512,22 +512,22 @@ In the `d` cast (`:199-207`), change the `blanks` line to:
 Replace the FILL_BLANK branch (`:208-219`) with:
 
 ```ts
-        if (q.type === "FILL_BLANK") {
-          const blanks = d.blanks ?? [];
-          return {
-            ...base,
-            data: {
-              blankCount: blanks.length,
-              // Which blanks expect a formula → the learner gets a math input
-              // there (D-183). Reveals the answer's *shape*, never its content.
-              // A dropdown blank needs no keyboard at all, so dropdown wins (D-253).
-              mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
-              // The option list per blank, shuffled server-side so the correct
-              // answer is not identifiable by position (D-253). null = typed blank.
-              blankOptions: serveBlankOptions(blanks),
-            },
-          };
-        }
+if (q.type === "FILL_BLANK") {
+  const blanks = d.blanks ?? [];
+  return {
+    ...base,
+    data: {
+      blankCount: blanks.length,
+      // Which blanks expect a formula → the learner gets a math input
+      // there (D-183). Reveals the answer's *shape*, never its content.
+      // A dropdown blank needs no keyboard at all, so dropdown wins (D-253).
+      mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+      // The option list per blank, shuffled server-side so the correct
+      // answer is not identifiable by position (D-253). null = typed blank.
+      blankOptions: serveBlankOptions(blanks),
+    },
+  };
+}
 ```
 
 - [ ] **Step 2: The exam / preview stripper**
@@ -535,23 +535,23 @@ Replace the FILL_BLANK branch (`:208-219`) with:
 In `src/app/api/lessons/[id]/quiz/start/route.ts`, add the same import, then replace the FILL_BLANK branch (`:171-185`) with:
 
 ```ts
-      if (q.type === "FILL_BLANK") {
-        const d = (q.data ?? {}) as { blanks?: { accept: string[]; distractors?: string[] }[] };
-        const blanks = d.blanks ?? [];
-        return {
-          ...base,
-          options: [],
-          // Mirror the non-exam GET stripper: a blank whose answer key carries
-          // math must be flagged so the learner gets a math input, not a plain
-          // text field (D-183/186) — unless it is a dropdown blank, which needs
-          // no keyboard (D-253). Reveals the answer's *shape*, never content.
-          data: {
-            blankCount: blanks.length,
-            mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
-            blankOptions: serveBlankOptions(blanks),
-          },
-        };
-      }
+if (q.type === "FILL_BLANK") {
+  const d = (q.data ?? {}) as { blanks?: { accept: string[]; distractors?: string[] }[] };
+  const blanks = d.blanks ?? [];
+  return {
+    ...base,
+    options: [],
+    // Mirror the non-exam GET stripper: a blank whose answer key carries
+    // math must be flagged so the learner gets a math input, not a plain
+    // text field (D-183/186) — unless it is a dropdown blank, which needs
+    // no keyboard (D-253). Reveals the answer's *shape*, never content.
+    data: {
+      blankCount: blanks.length,
+      mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+      blankOptions: serveBlankOptions(blanks),
+    },
+  };
+}
 ```
 
 - [ ] **Step 3: The GROUP child stripper**
@@ -567,15 +567,15 @@ In `src/lib/group-question.ts`, add `blankOptions` to `PublicLeafPayload`, under
 Replace the `stripLeaf` FILL_BLANK branch (:144-150) with:
 
 ```ts
-  if (child.type === "FILL_BLANK") {
-    const blanks = d.blanks ?? [];
-    return {
-      blankCount: blanks.length,
-      // A dropdown blank needs no math keyboard, so dropdown wins (D-253).
-      mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
-      blankOptions: serveBlankOptions(blanks),
-    };
-  }
+if (child.type === "FILL_BLANK") {
+  const blanks = d.blanks ?? [];
+  return {
+    blankCount: blanks.length,
+    // A dropdown blank needs no math keyboard, so dropdown wins (D-253).
+    mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+    blankOptions: serveBlankOptions(blanks),
+  };
+}
 ```
 
 Add to the module's imports:
@@ -762,21 +762,20 @@ and extend the `blanks` field on the same interface (:77) so the owner-preview s
 In `normalizeData`, after the `mathBlanks` line, add:
 
 ```ts
-  // Learner shape carries the list; owner preview receives the raw authoring
-  // `blanks` and must derive it here — otherwise a teacher previewing their own
-  // question sees typed inputs where a student sees dropdowns (the two-code-paths
-  // trap of D-213). A dropdown blank needs no math keyboard, so dropdown wins.
-  const blankOptions =
-    data?.blankOptions ?? data?.blanks?.map((b) => assembleBlankOptions(b)) ?? [];
+// Learner shape carries the list; owner preview receives the raw authoring
+// `blanks` and must derive it here — otherwise a teacher previewing their own
+// question sees typed inputs where a student sees dropdowns (the two-code-paths
+// trap of D-213). A dropdown blank needs no math keyboard, so dropdown wins.
+const blankOptions = data?.blankOptions ?? data?.blanks?.map((b) => assembleBlankOptions(b)) ?? [];
 ```
 
 Change the `mathBlanks` line directly above it to suppress math on preview dropdowns too:
 
 ```ts
-  const mathBlanks =
-    data?.mathBlanks ??
-    data?.blanks?.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)) ??
-    [];
+const mathBlanks =
+  data?.mathBlanks ??
+  data?.blanks?.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)) ??
+  [];
 ```
 
 Add `blankOptions` to the returned object (`:178`), add the import:
@@ -869,9 +868,9 @@ type Blank = { accept: string; distractors: string[] };
 Add to the `Question` interface, under `blanks: Blank[];` (:164):
 
 ```ts
-  // Per-gap credit for FILL_BLANK (D-253). Default off, so a stored question keeps
-  // the score it had and there is no old-vs-new split in the editor.
-  blankPartial: boolean;
+// Per-gap credit for FILL_BLANK (D-253). Default off, so a stored question keeps
+// the score it had and there is no old-vs-new split in the editor.
+blankPartial: boolean;
 ```
 
 `baseQuestionFields` (:223) becomes:
@@ -975,15 +974,15 @@ and make the identical change at the top-level serializer (`:3236`), using `q` i
 In the card header (`:1367-1377`), between the `blankLabel` Typography and the delete `IconButton`, add the always-visible state chip. The teacher must see the consequence of the inference without hovering anything:
 
 ```tsx
-        <ModernChip
-          size="small"
-          tone={distractors.length ? "info" : "neutral"}
-          label={
-            distractors.length
-              ? t("teach.quiz.blankModeDropdown", { count: distractors.length + 1 })
-              : t("teach.quiz.blankModeTyped")
-          }
-        />
+<ModernChip
+  size="small"
+  tone={distractors.length ? "info" : "neutral"}
+  label={
+    distractors.length
+      ? t("teach.quiz.blankModeDropdown", { count: distractors.length + 1 })
+      : t("teach.quiz.blankModeTyped")
+  }
+/>
 ```
 
 (`count` is `distractors.length + 1` because the correct answer joins the list server-side. `"info"` and `"neutral"` are both valid `ChipTone` values — `src/components/ModernChip/index.tsx:8-16`.)
@@ -991,88 +990,91 @@ In the card header (`:1367-1377`), between the `blankLabel` Typography and the d
 After the existing variants `<Box>` (ends `:1473`), add the distractor block — same chip-list shape as the variants block above it, and the tooltip beside the label:
 
 ```tsx
-      <Box>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.5 }}>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("teach.quiz.blankDistractorsLabel")}
-          </Typography>
-          <ModernHelpTooltip
-            title={t("teach.quiz.blankDistractorsHint")}
-            variant="info"
-            bare
-            ariaLabel={t("teach.quiz.blankDistractorsLabel")}
-          />
-        </Stack>
-        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
-          {distractors.map((d, di) => (
-            <ModernChip
-              key={di}
-              size="small"
-              label={hasMath(d) ? <MathText text={d} /> : d}
-              onDelete={() => onDistractorsChange(distractors.filter((_, j) => j !== di))}
-            />
-          ))}
-          <ModernTextField
-            inputRef={distractorRef}
-            size="small"
-            value={newDistractor}
-            onChange={(e) => setNewDistractor(e.target.value)}
-            placeholder={t("teach.quiz.blankDistractorPlaceholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addDistractor();
+<Box>
+  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.5 }}>
+    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+      {t("teach.quiz.blankDistractorsLabel")}
+    </Typography>
+    <ModernHelpTooltip
+      title={t("teach.quiz.blankDistractorsHint")}
+      variant="info"
+      bare
+      ariaLabel={t("teach.quiz.blankDistractorsLabel")}
+    />
+  </Stack>
+  <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
+    {distractors.map((d, di) => (
+      <ModernChip
+        key={di}
+        size="small"
+        label={hasMath(d) ? <MathText text={d} /> : d}
+        onDelete={() => onDistractorsChange(distractors.filter((_, j) => j !== di))}
+      />
+    ))}
+    <ModernTextField
+      inputRef={distractorRef}
+      size="small"
+      value={newDistractor}
+      onChange={(e) => setNewDistractor(e.target.value)}
+      placeholder={t("teach.quiz.blankDistractorPlaceholder")}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addDistractor();
+        }
+      }}
+      sx={{ width: 200 }}
+      slotProps={{
+        input: {
+          endAdornment: (
+            <FormulaAdornment
+              t={t}
+              onFormula={() =>
+                onOpenMathEditor(newDistractor, setNewDistractor, distractorRef.current)
               }
-            }}
-            sx={{ width: 200 }}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <FormulaAdornment
-                    t={t}
-                    onFormula={() =>
-                      onOpenMathEditor(newDistractor, setNewDistractor, distractorRef.current)
-                    }
-                  />
-                ),
-              },
-            }}
-          />
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<PlusIcon size={16} />}
-            onClick={addDistractor}
-          >
-            {t("teach.quiz.addBlankDistractor")}
-          </ModernButton>
-        </Stack>
-        {distractorError ? (
-          <Typography variant="caption" sx={{ display: "block", mt: 0.5, color: "error.main" }}>
-            {distractorError}
-          </Typography>
-        ) : null}
-      </Box>
+            />
+          ),
+        },
+      }}
+    />
+    <ModernButton
+      buttonVariant="ghost"
+      size="small"
+      startIcon={<PlusIcon size={16} />}
+      onClick={addDistractor}
+    >
+      {t("teach.quiz.addBlankDistractor")}
+    </ModernButton>
+  </Stack>
+  {distractorError ? (
+    <Typography variant="caption" sx={{ display: "block", mt: 0.5, color: "error.main" }}>
+      {distractorError}
+    </Typography>
+  ) : null}
+</Box>
 ```
 
 with, beside the existing `variantRef`:
 
 ```tsx
-  const distractorRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
-  const addDistractor = () => {
-    const d = newDistractor.trim();
-    if (!d) return;
-    onDistractorsChange([...distractors, d]);
-    setNewDistractor("");
-  };
-  // Live feedback for the rule validation enforces server-side: an option matched
-  // by TEXT that equals the answer would silently become a second correct answer.
-  const distractorError = duplicateBlankOptions({
-    accept: accept.split("|").map((s) => s.trim()).filter(Boolean),
-    distractors,
-  }).length
-    ? t("teach.quiz.blankDistractorDuplicate")
-    : "";
+const distractorRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+const addDistractor = () => {
+  const d = newDistractor.trim();
+  if (!d) return;
+  onDistractorsChange([...distractors, d]);
+  setNewDistractor("");
+};
+// Live feedback for the rule validation enforces server-side: an option matched
+// by TEXT that equals the answer would silently become a second correct answer.
+const distractorError = duplicateBlankOptions({
+  accept: accept
+    .split("|")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  distractors,
+}).length
+  ? t("teach.quiz.blankDistractorDuplicate")
+  : "";
 ```
 
 Import `duplicateBlankOptions` from `@/lib/fill-blank-question` at the top of `QuizEditor.tsx`.
@@ -1082,14 +1084,14 @@ Import `duplicateBlankOptions` from `@/lib/fill-blank-question` at the top of `Q
 In `FillBlankFields`, the `setAccept` helper currently drops sibling fields — it must preserve them:
 
 ```ts
-  const setAccept = (bi: number, accept: string) =>
-    updateQuestion(qi, {
-      blanks: q.blanks.map((x, j) => (j === bi ? { ...x, accept } : x)),
-    });
-  const setDistractors = (bi: number, distractors: string[]) =>
-    updateQuestion(qi, {
-      blanks: q.blanks.map((x, j) => (j === bi ? { ...x, distractors } : x)),
-    });
+const setAccept = (bi: number, accept: string) =>
+  updateQuestion(qi, {
+    blanks: q.blanks.map((x, j) => (j === bi ? { ...x, accept } : x)),
+  });
+const setDistractors = (bi: number, distractors: string[]) =>
+  updateQuestion(qi, {
+    blanks: q.blanks.map((x, j) => (j === bi ? { ...x, distractors } : x)),
+  });
 ```
 
 Pass them to each `BlankCard`:
@@ -1108,41 +1110,41 @@ The "add blank" button (`:1306`) becomes:
 Add the partial-credit switch as the last child of `FillBlankFields`' outer `<Box>`, after the blanks `<Stack>` — the same shape the `matchPartial` switch uses (`QuizEditor.tsx:1762-1794`):
 
 ```tsx
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 0.5,
-          px: 1.5,
-          py: 0.5,
-          mt: 1.5,
-          borderRadius: `${tokens.radius.sm}px`,
-          bgcolor: "primary.50",
-          width: "fit-content",
-        }}
-      >
-        <FormControlLabel
-          sx={{ mr: 0.5 }}
-          control={
-            <Switch
-              size="small"
-              checked={q.blankPartial}
-              onChange={(e) => updateQuestion(qi, { blankPartial: e.target.checked })}
-            />
-          }
-          label={
-            <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
-              {t("teach.quiz.blankPartial")}
-            </Typography>
-          }
-        />
-        <ModernHelpTooltip
-          title={t("teach.quiz.blankPartialHint")}
-          variant="info"
-          bare
-          ariaLabel={t("teach.quiz.blankPartial")}
-        />
-      </Box>
+<Box
+  sx={{
+    display: "flex",
+    alignItems: "center",
+    gap: 0.5,
+    px: 1.5,
+    py: 0.5,
+    mt: 1.5,
+    borderRadius: `${tokens.radius.sm}px`,
+    bgcolor: "primary.50",
+    width: "fit-content",
+  }}
+>
+  <FormControlLabel
+    sx={{ mr: 0.5 }}
+    control={
+      <Switch
+        size="small"
+        checked={q.blankPartial}
+        onChange={(e) => updateQuestion(qi, { blankPartial: e.target.checked })}
+      />
+    }
+    label={
+      <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
+        {t("teach.quiz.blankPartial")}
+      </Typography>
+    }
+  />
+  <ModernHelpTooltip
+    title={t("teach.quiz.blankPartialHint")}
+    variant="info"
+    bare
+    ariaLabel={t("teach.quiz.blankPartial")}
+  />
+</Box>
 ```
 
 `FormControlLabel`, `Switch`, `tokens` and `ModernHelpTooltip` are already imported in this file (the MATCHING editor uses all four).
@@ -1152,14 +1154,17 @@ Add the partial-credit switch as the last child of `FillBlankFields`' outer `<Bo
 In the FILL_BLANK save-validation block (`~:3119-3123`), the existing loop flags an empty answer per blank. Add the duplicate check right after it, inside the same `forEach`:
 
 ```ts
-            if (
-              duplicateBlankOptions({
-                accept: b.accept.split("|").map((s) => s.trim()).filter(Boolean),
-                distractors: b.distractors,
-              }).length
-            ) {
-              valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.blankDistractorDuplicate");
-            }
+if (
+  duplicateBlankOptions({
+    accept: b.accept
+      .split("|")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    distractors: b.distractors,
+  }).length
+) {
+  valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.blankDistractorDuplicate");
+}
 ```
 
 - [ ] **Step 8: Verify types and lint**

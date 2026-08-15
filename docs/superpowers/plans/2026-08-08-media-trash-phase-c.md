@@ -98,40 +98,40 @@ Two known, deliberate non-goals, to be stated in the Decision Log:
 
 **Created**
 
-| File                                            | Responsibility                                                                       |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `src/lib/media-usage-key.ts`                    | `mediaUsageKey(urlOrKey)` — the ONE place a URL becomes an index key. Pure, no DB.    |
-| `src/lib/media-usage-key.test.ts`               | Its tests.                                                                            |
-| `src/lib/media-ref-keys.ts`                     | Pure extractors: keys from a block-JSON doc, keys from a question payload. No DB.     |
-| `src/lib/media-ref-keys.test.ts`                | Its tests.                                                                            |
-| `src/lib/media-body-refs.ts`                    | `syncBodyMediaRefs(anchor, urls)` — the only writer of `media_body_refs`. server-only. |
-| `src/lib/media-body-refs.test.ts`               | Its tests (no-op guard, transaction, late binding).                                   |
-| `scripts/backfill-media-body-refs.ts`           | One-off resumable backfill (R2 bodies + quiz/bank JSONB + `MediaAsset.usageKey`).     |
-| `scripts/backfill-media-body-refs.test.ts`      | Tests for its pure planners.                                                          |
-| `prisma/migrations/20260809120000_media_body_refs/migration.sql` | Hand-authored DDL.                                                |
+| File                                                             | Responsibility                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `src/lib/media-usage-key.ts`                                     | `mediaUsageKey(urlOrKey)` — the ONE place a URL becomes an index key. Pure, no DB.     |
+| `src/lib/media-usage-key.test.ts`                                | Its tests.                                                                             |
+| `src/lib/media-ref-keys.ts`                                      | Pure extractors: keys from a block-JSON doc, keys from a question payload. No DB.      |
+| `src/lib/media-ref-keys.test.ts`                                 | Its tests.                                                                             |
+| `src/lib/media-body-refs.ts`                                     | `syncBodyMediaRefs(anchor, urls)` — the only writer of `media_body_refs`. server-only. |
+| `src/lib/media-body-refs.test.ts`                                | Its tests (no-op guard, transaction, late binding).                                    |
+| `scripts/backfill-media-body-refs.ts`                            | One-off resumable backfill (R2 bodies + quiz/bank JSONB + `MediaAsset.usageKey`).      |
+| `scripts/backfill-media-body-refs.test.ts`                       | Tests for its pure planners.                                                           |
+| `prisma/migrations/20260809120000_media_body_refs/migration.sql` | Hand-authored DDL.                                                                     |
 
 **Modified**
 
-| File                                                    | Change                                                              |
-| ------------------------------------------------------- | ------------------------------------------------------------------- |
-| `prisma/schema.prisma`                                  | `MediaBodyRef` model; `MediaAsset.usageKey`; `Lesson.bodyIndexedAt`; `BankQuestion.indexedAt`; back-relations. |
-| `src/lib/media-assets.ts`                               | Stamp `usageKey` on create; late-bind existing refs.                |
-| `src/lib/media-usage.ts`                                | Count refs; real `usageComplete` fuse; `usedMediaKeys` gains images. |
-| `src/app/api/lessons/[id]/content/route.ts`             | Sync BODY refs + stamp `bodyIndexedAt` on PUT.                       |
-| `src/app/api/modules/[id]/lessons/route.ts`             | Stamp `bodyIndexedAt` at lesson creation (an empty body provably has 0 refs). |
-| `src/app/api/lessons/[id]/quiz/route.ts`                | Sync QUIZ refs on PUT; **clear** them on DELETE.                     |
-| `src/app/api/bank/questions/route.ts`                   | Sync BANK refs + stamp `indexedAt` on create.                        |
-| `src/app/api/bank/questions/[id]/route.ts`              | Sync BANK refs on update.                                            |
-| `src/app/api/bank/questions/import-json/route.ts`       | Sync BANK refs + stamp for each imported row.                        |
-| `src/app/api/bank/questions/import-docx/route.ts`       | Sync BANK refs + stamp for each imported row.                        |
-| `src/lib/course-backup-restore.ts`                      | Sync BODY + QUIZ refs and stamp, after the transaction commits.      |
-| `src/app/api/media/assets/route.ts`                     | Open `unusedOnly` for IMAGE behind the fuse; return `indexIncomplete`. |
-| `src/app/teach/multimedia/MediaManager.tsx`             | Notice when the fuse is open and "unused only" is on.                |
-| `src/components/Media/MediaLibraryPicker.tsx`           | Restore the "unused only" group for images.                          |
-| `src/i18n/messages/{vi,en}.ts`                          | New notice string.                                                   |
-| `package.json`                                          | `db:backfill:media-refs` script.                                     |
-| `docs/superpowers/specs/2026-08-08-media-trash-and-image-usage-design.md` | Status + the three deviations.      |
-| `docs/changelogs.html`                                  | `D-353`.                                                             |
+| File                                                                      | Change                                                                                                         |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                                                    | `MediaBodyRef` model; `MediaAsset.usageKey`; `Lesson.bodyIndexedAt`; `BankQuestion.indexedAt`; back-relations. |
+| `src/lib/media-assets.ts`                                                 | Stamp `usageKey` on create; late-bind existing refs.                                                           |
+| `src/lib/media-usage.ts`                                                  | Count refs; real `usageComplete` fuse; `usedMediaKeys` gains images.                                           |
+| `src/app/api/lessons/[id]/content/route.ts`                               | Sync BODY refs + stamp `bodyIndexedAt` on PUT.                                                                 |
+| `src/app/api/modules/[id]/lessons/route.ts`                               | Stamp `bodyIndexedAt` at lesson creation (an empty body provably has 0 refs).                                  |
+| `src/app/api/lessons/[id]/quiz/route.ts`                                  | Sync QUIZ refs on PUT; **clear** them on DELETE.                                                               |
+| `src/app/api/bank/questions/route.ts`                                     | Sync BANK refs + stamp `indexedAt` on create.                                                                  |
+| `src/app/api/bank/questions/[id]/route.ts`                                | Sync BANK refs on update.                                                                                      |
+| `src/app/api/bank/questions/import-json/route.ts`                         | Sync BANK refs + stamp for each imported row.                                                                  |
+| `src/app/api/bank/questions/import-docx/route.ts`                         | Sync BANK refs + stamp for each imported row.                                                                  |
+| `src/lib/course-backup-restore.ts`                                        | Sync BODY + QUIZ refs and stamp, after the transaction commits.                                                |
+| `src/app/api/media/assets/route.ts`                                       | Open `unusedOnly` for IMAGE behind the fuse; return `indexIncomplete`.                                         |
+| `src/app/teach/multimedia/MediaManager.tsx`                               | Notice when the fuse is open and "unused only" is on.                                                          |
+| `src/components/Media/MediaLibraryPicker.tsx`                             | Restore the "unused only" group for images.                                                                    |
+| `src/i18n/messages/{vi,en}.ts`                                            | New notice string.                                                                                             |
+| `package.json`                                                            | `db:backfill:media-refs` script.                                                                               |
+| `docs/superpowers/specs/2026-08-08-media-trash-and-image-usage-design.md` | Status + the three deviations.                                                                                 |
+| `docs/changelogs.html`                                                    | `D-353`.                                                                                                       |
 
 ---
 
@@ -225,8 +225,7 @@ Expected: FAIL — `Failed to resolve import "./media-usage-key"`.
 // Khoá transformation của Cloudinary — danh sách ĐÓNG, cố ý. Nhận diện bằng
 // mẫu `<chữ>_<giá trị>` chung sẽ nuốt nhầm một thư mục tên `my_folder`, và cắt
 // nhầm là lệch khoá theo hướng NGUY HIỂM (báo chưa dùng cho ảnh đang dùng).
-const TRANSFORM_KEYS =
-  "a|ar|b|bo|c|co|d|dl|dn|dpr|e|f|fl|fn|g|h|if|l|o|p|pg|q|r|so|t|u|vc|w|x|y|z";
+const TRANSFORM_KEYS = "a|ar|b|bo|c|co|d|dl|dn|dpr|e|f|fl|fn|g|h|if|l|o|p|pg|q|r|so|t|u|vc|w|x|y|z";
 const TRANSFORM_PART = new RegExp(`^(?:${TRANSFORM_KEYS})_[^/]+$`);
 const CLOUDINARY = /^https?:\/\/res\.cloudinary\.com\/[^/]+\/(?:image|video|raw)\/upload\/(.+)$/;
 
@@ -530,7 +529,11 @@ describe("collectQuestionMediaUrls", () => {
   it("KHÔNG gom mediaUrl cấp trên của câu hỏi/option — pha B đã đếm từ cột SQL", () => {
     // Gom cả hai nơi = đếm đôi: `countUsage` cộng cả groupBy trên cột SQL lẫn ref.
     const questions = [
-      { type: "SINGLE_CHOICE", mediaUrl: "https://cdn/q.png", options: [{ mediaUrl: "https://cdn/o.png" }] },
+      {
+        type: "SINGLE_CHOICE",
+        mediaUrl: "https://cdn/q.png",
+        options: [{ mediaUrl: "https://cdn/o.png" }],
+      },
     ];
     expect(collectQuestionMediaUrls(questions)).toEqual([]);
   });
@@ -617,7 +620,8 @@ function pairMediaUrls(data: unknown, out: Set<string>): void {
     }
   }
   const classification = data.classification;
-  const cards = isObj(classification) && Array.isArray(classification.cards) ? classification.cards : [];
+  const cards =
+    isObj(classification) && Array.isArray(classification.cards) ? classification.cards : [];
   for (const c of cards) {
     const url = isObj(c) ? str(c.mediaUrl) : null;
     if (url) out.add(url);
@@ -721,10 +725,9 @@ beforeEach(resetPrismaMock);
 describe("syncBodyMediaRefs", () => {
   it("KHÔNG ghi gì khi tập khoá không đổi — autosave tối thiểu 3 giây", async () => {
     prismaMock.mediaBodyRef.findMany.mockResolvedValue([{ usageKey: "courses/a" }]);
-    const wrote = await syncBodyMediaRefs(
-      { source: "BODY", lessonId: "l1" },
-      ["https://res.cloudinary.com/d/image/upload/v1/courses/a.png"],
-    );
+    const wrote = await syncBodyMediaRefs({ source: "BODY", lessonId: "l1" }, [
+      "https://res.cloudinary.com/d/image/upload/v1/courses/a.png",
+    ]);
     expect(wrote).toBe(false);
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
     expect(prismaMock.mediaBodyRef.deleteMany).not.toHaveBeenCalled();
@@ -1083,10 +1086,9 @@ describe("PUT — index thân bài (pha C)", () => {
     };
     prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
     prismaMock.mediaAsset.findMany.mockResolvedValue([]);
-    await PUT(
-      makeReq("http://x/api/lessons/l1/content", { method: "PUT", body: { content } }),
-      { params: Promise.resolve({ id: "l1" }) },
-    );
+    await PUT(makeReq("http://x/api/lessons/l1/content", { method: "PUT", body: { content } }), {
+      params: Promise.resolve({ id: "l1" }),
+    });
     expect(writeLessonContent).toHaveBeenCalledWith("c1", "l1", content);
   });
 });
@@ -1124,19 +1126,19 @@ import { prisma } from "@/lib/prisma";
 and replace `await writeLessonContent(ctx.courseId, id, content);` with:
 
 ```ts
-    await writeLessonContent(ctx.courseId, id, content);
+await writeLessonContent(ctx.courseId, id, content);
 
-    // Index tham chiếu media (spec §7, pha C). Doc KHÔNG bị đụng — chỉ được ĐỌC
-    // để rút khoá; bảng index nằm riêng (bất biến #2).
-    //
-    // Thứ tự BẮT BUỘC: đồng bộ ref TRƯỚC, đóng dấu cầu chì SAU. Hỏng ở bước dấu
-    // ⇒ cầu chì vẫn mở ⇒ nhãn nói "Không xác định" (an toàn). Đảo lại thì bài học
-    // khai "đã soi hết" mà chưa có ref nào ⇒ "Chưa dùng" sai ⇒ mất ảnh.
-    await syncBodyMediaRefs({ source: "BODY", lessonId: id }, collectBodyMediaUrls(content));
-    // Đóng dấu mỗi lượt lưu (một UPDATE có index), KHÔNG núp sau no-op guard của
-    // `syncBodyMediaRefs`: một bài học chưa từng đóng dấu mà tập khoá tình cờ
-    // khớp (cả hai đều rỗng) sẽ không bao giờ hạ được cầu chì.
-    await prisma.lesson.update({ where: { id }, data: { bodyIndexedAt: new Date() } });
+// Index tham chiếu media (spec §7, pha C). Doc KHÔNG bị đụng — chỉ được ĐỌC
+// để rút khoá; bảng index nằm riêng (bất biến #2).
+//
+// Thứ tự BẮT BUỘC: đồng bộ ref TRƯỚC, đóng dấu cầu chì SAU. Hỏng ở bước dấu
+// ⇒ cầu chì vẫn mở ⇒ nhãn nói "Không xác định" (an toàn). Đảo lại thì bài học
+// khai "đã soi hết" mà chưa có ref nào ⇒ "Chưa dùng" sai ⇒ mất ảnh.
+await syncBodyMediaRefs({ source: "BODY", lessonId: id }, collectBodyMediaUrls(content));
+// Đóng dấu mỗi lượt lưu (một UPDATE có index), KHÔNG núp sau no-op guard của
+// `syncBodyMediaRefs`: một bài học chưa từng đóng dấu mà tập khoá tình cờ
+// khớp (cả hai đều rỗng) sẽ không bao giờ hạ được cầu chì.
+await prisma.lesson.update({ where: { id }, data: { bodyIndexedAt: new Date() } });
 ```
 
 - [ ] **Step 4: Implement the lesson create stamp**
@@ -1144,12 +1146,12 @@ and replace `await writeLessonContent(ctx.courseId, id, content);` with:
 In `src/app/api/modules/[id]/lessons/route.ts:40`:
 
 ```ts
-    // Bài học mới chưa có thân ⇒ CHẮC CHẮN 0 tham chiếu, nên đóng dấu cầu chì
-    // ngay (spec §7). Thiếu dòng này, mỗi lần một giáo viên tạo bài học mới là
-    // cầu chì của họ mở lại và cả thư viện quay về nhãn "Không xác định".
-    const created = await prisma.lesson.create({
-      data: { ...data, moduleId, bodyIndexedAt: new Date() },
-    });
+// Bài học mới chưa có thân ⇒ CHẮC CHẮN 0 tham chiếu, nên đóng dấu cầu chì
+// ngay (spec §7). Thiếu dòng này, mỗi lần một giáo viên tạo bài học mới là
+// cầu chì của họ mở lại và cả thư viện quay về nhãn "Không xác định".
+const created = await prisma.lesson.create({
+  data: { ...data, moduleId, bodyIndexedAt: new Date() },
+});
 ```
 
 - [ ] **Step 5: Run tests — green**
@@ -1209,7 +1211,14 @@ describe("quiz — index media JSONB (pha C)", () => {
                     { id: "c1", label: "A" },
                     { id: "c2", label: "B" },
                   ],
-                  cards: [{ id: "k1", categoryId: "c1", mediaUrl: "https://cdn/card.png", mediaKind: "IMAGE" }],
+                  cards: [
+                    {
+                      id: "k1",
+                      categoryId: "c1",
+                      mediaUrl: "https://cdn/card.png",
+                      mediaKind: "IMAGE",
+                    },
+                  ],
                 },
               },
             },
@@ -1279,26 +1288,23 @@ import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 In `PUT`, right after the `await prisma.$transaction(...)` block and before `return jsonOk(...)`:
 
 ```ts
-    // Index media nằm trong JSONB (spec §7): thẻ CLASSIFICATION, media của cặp
-    // MATCHING, và option INLINE của con GROUP (option con GROUP không có row
-    // `QuestionOption` — validation.ts:629-630). CỐ Ý bỏ `mediaUrl` cấp câu
-    // hỏi/option: pha B đã đếm chúng từ cột SQL, gom lại là đếm đôi.
-    //
-    // Chạy NGOÀI transaction lưu quiz: nó là bảng index phái sinh, và một lỗi ở
-    // đây không được phép cuộn ngược bản lưu của giáo viên.
-    await syncBodyMediaRefs(
-      { source: "QUIZ", lessonId: id },
-      collectQuestionMediaUrls(data.questions),
-    );
+// Index media nằm trong JSONB (spec §7): thẻ CLASSIFICATION, media của cặp
+// MATCHING, và option INLINE của con GROUP (option con GROUP không có row
+// `QuestionOption` — validation.ts:629-630). CỐ Ý bỏ `mediaUrl` cấp câu
+// hỏi/option: pha B đã đếm chúng từ cột SQL, gom lại là đếm đôi.
+//
+// Chạy NGOÀI transaction lưu quiz: nó là bảng index phái sinh, và một lỗi ở
+// đây không được phép cuộn ngược bản lưu của giáo viên.
+await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, collectQuestionMediaUrls(data.questions));
 ```
 
 In `DELETE`, after `await prisma.quiz.deleteMany({ where: { lessonId: id } });`:
 
 ```ts
-    // Ref của quiz neo theo `lessonId`, KHÔNG theo `quizId` (một bài học có hai
-    // nguồn ref cùng neo vào nó). Xoá quiz vì thế KHÔNG cascade ref — bỏ dòng này
-    // thì ảnh cũ vĩnh viễn bị 409 chặn dù quiz đã biến mất.
-    await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
+// Ref của quiz neo theo `lessonId`, KHÔNG theo `quizId` (một bài học có hai
+// nguồn ref cùng neo vào nó). Xoá quiz vì thế KHÔNG cascade ref — bỏ dòng này
+// thì ảnh cũ vĩnh viễn bị 409 chặn dù quiz đã biến mất.
+await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
 ```
 
 - [ ] **Step 4: Run tests — green**
@@ -1332,7 +1338,7 @@ git commit -m "feat(media): index media JSONB của quiz, dọn ref khi xoá qui
 - Produces: `MediaBodyRef` rows with `source = "BANK"`; `BankQuestion.indexedAt` stamped on every
   write path.
 
-Note the import routes do **not** persist for the *lesson quiz*
+Note the import routes do **not** persist for the _lesson quiz_
 (`lessons/[id]/quiz/import-json|docx` return a reviewable draft and save through
 `PUT …/quiz` — verified at `import-json/route.ts:16-19`), so they need no hook. The **bank** import
 routes DO persist (`tx.bankQuestion.create`) and do need one.
@@ -1393,27 +1399,27 @@ import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 `route.ts` (POST) — after `const created = await prisma.bankQuestion.create({...})`:
 
 ```ts
-    // Index media JSONB của câu hỏi ngân hàng (spec §7). Cùng luật với quiz: chỉ
-    // những ổ JSONB, KHÔNG gồm `mediaUrl` cấp câu hỏi/option (pha B đã đếm bằng SQL).
-    await syncBodyMediaRefs(
-      { source: "BANK", bankQuestionId: created.id },
-      collectQuestionMediaUrls([data]),
-    );
-    // Cầu chì riêng cho ngân hàng câu hỏi — cùng vai trò với `Lesson.bodyIndexedAt`.
-    await prisma.bankQuestion.update({
-      where: { id: created.id },
-      data: { indexedAt: new Date() },
-    });
+// Index media JSONB của câu hỏi ngân hàng (spec §7). Cùng luật với quiz: chỉ
+// những ổ JSONB, KHÔNG gồm `mediaUrl` cấp câu hỏi/option (pha B đã đếm bằng SQL).
+await syncBodyMediaRefs(
+  { source: "BANK", bankQuestionId: created.id },
+  collectQuestionMediaUrls([data]),
+);
+// Cầu chì riêng cho ngân hàng câu hỏi — cùng vai trò với `Lesson.bodyIndexedAt`.
+await prisma.bankQuestion.update({
+  where: { id: created.id },
+  data: { indexedAt: new Date() },
+});
 ```
 
 `[id]/route.ts` (PATCH) — after the `prisma.$transaction(...)` that returns `updated`:
 
 ```ts
-    await syncBodyMediaRefs(
-      { source: "BANK", bankQuestionId: id },
-      collectQuestionMediaUrls([updated]),
-    );
-    await prisma.bankQuestion.update({ where: { id }, data: { indexedAt: new Date() } });
+await syncBodyMediaRefs(
+  { source: "BANK", bankQuestionId: id },
+  collectQuestionMediaUrls([updated]),
+);
+await prisma.bankQuestion.update({ where: { id }, data: { indexedAt: new Date() } });
 ```
 
 > `updated` is the row read back from the DB (with `data` as stored), so a PATCH that omits `data`
@@ -1422,16 +1428,16 @@ import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 `import-json/route.ts` and `import-docx/route.ts` — after their transaction, loop the created rows:
 
 ```ts
-    for (const row of createdRows) {
-      await syncBodyMediaRefs(
-        { source: "BANK", bankQuestionId: row.id },
-        collectQuestionMediaUrls([row]),
-      );
-    }
-    await prisma.bankQuestion.updateMany({
-      where: { id: { in: createdRows.map((r) => r.id) } },
-      data: { indexedAt: new Date() },
-    });
+for (const row of createdRows) {
+  await syncBodyMediaRefs(
+    { source: "BANK", bankQuestionId: row.id },
+    collectQuestionMediaUrls([row]),
+  );
+}
+await prisma.bankQuestion.updateMany({
+  where: { id: { in: createdRows.map((r) => r.id) } },
+  data: { indexedAt: new Date() },
+});
 ```
 
 (If the transaction currently discards the created rows, change its `create` calls to `select`
@@ -1463,7 +1469,7 @@ git commit -m "feat(media): index media JSONB của ngân hàng câu hỏi ở c
 
 - Consumes: `syncBodyMediaRefs`, `collectBodyMediaUrls`, `collectQuestionMediaUrls`.
 
-**Why after the transaction:** `MediaBodyRef.lessonId` is a FK. Lessons that the restore *creates*
+**Why after the transaction:** `MediaBodyRef.lessonId` is a FK. Lessons that the restore _creates_
 do not exist until the transaction commits, so syncing inside would violate the FK. Removed lessons
 are handled by cascade, so nothing needs cleaning up.
 
@@ -1503,31 +1509,31 @@ After the `await prisma.$transaction(...)` call in `restoreCourseBackup` (before
 reconciliation / the `return diff`):
 
 ```ts
-  // Index tham chiếu media SAU khi transaction commit (spec §7). Bắt buộc phải
-  // sau: `MediaBodyRef.lessonId` là FK, và bài học restore vừa TẠO chưa tồn tại
-  // trước khi commit. Bài học bị xoá thì cascade tự dọn — không phải làm gì.
-  //
-  // Restore là chỗ ref chéo chủ sở hữu sinh ra (nó copy `mediaUrl` nguyên văn),
-  // nên index đúng ở đây là điều kiện để `findUsage` liệt kê được — dưới cùng cái
-  // cổng quyền của `gateCandidates`, không có đường vòng nào.
-  for (const mod of backup.modules) {
-    for (const lesson of mod.lessons) {
-      await syncBodyMediaRefs(
-        { source: "BODY", lessonId: lesson.id },
-        hasReadableBody(lesson) && lesson.content !== undefined
-          ? collectBodyMediaUrls(lesson.content)
-          : [],
-      );
-      await syncBodyMediaRefs(
-        { source: "QUIZ", lessonId: lesson.id },
-        lesson.quiz ? collectQuestionMediaUrls(lesson.quiz.questions) : [],
-      );
-      await prisma.lesson.update({
-        where: { id: lesson.id },
-        data: { bodyIndexedAt: new Date() },
-      });
-    }
+// Index tham chiếu media SAU khi transaction commit (spec §7). Bắt buộc phải
+// sau: `MediaBodyRef.lessonId` là FK, và bài học restore vừa TẠO chưa tồn tại
+// trước khi commit. Bài học bị xoá thì cascade tự dọn — không phải làm gì.
+//
+// Restore là chỗ ref chéo chủ sở hữu sinh ra (nó copy `mediaUrl` nguyên văn),
+// nên index đúng ở đây là điều kiện để `findUsage` liệt kê được — dưới cùng cái
+// cổng quyền của `gateCandidates`, không có đường vòng nào.
+for (const mod of backup.modules) {
+  for (const lesson of mod.lessons) {
+    await syncBodyMediaRefs(
+      { source: "BODY", lessonId: lesson.id },
+      hasReadableBody(lesson) && lesson.content !== undefined
+        ? collectBodyMediaUrls(lesson.content)
+        : [],
+    );
+    await syncBodyMediaRefs(
+      { source: "QUIZ", lessonId: lesson.id },
+      lesson.quiz ? collectQuestionMediaUrls(lesson.quiz.questions) : [],
+    );
+    await prisma.lesson.update({
+      where: { id: lesson.id },
+      data: { bodyIndexedAt: new Date() },
+    });
   }
+}
 ```
 
 - [ ] **Step 4: Run tests — green**
@@ -1556,7 +1562,7 @@ git commit -m "feat(media): khôi phục khoá học đánh lại index tham chi
 
 - Produces (exported for tests, pure — no DB/R2):
   - `planLessonRefs(input: { body: string | null; bodyMissing: boolean; questions: unknown[] }):
-    { bodyKeys: string[]; quizKeys: string[]; stamp: boolean }`
+{ bodyKeys: string[]; quizKeys: string[]; stamp: boolean }`
 - CLI: `npm run db:backfill:media-refs -- --dry-run` / `-- --limit=500`.
 
 **The one rule that must not slip:** an unreadable or non-JSON body counts as "no refs" but **must
@@ -1594,7 +1600,9 @@ describe("planLessonRefs", () => {
   });
 
   it("thân KHÔNG parse được ⇒ 0 ref và KHÔNG đóng dấu — chưa chứng minh được thì đừng nói 0", () => {
-    expect(planLessonRefs({ body: "{ khong-phai-json", bodyMissing: false, questions: [] })).toEqual({
+    expect(
+      planLessonRefs({ body: "{ khong-phai-json", bodyMissing: false, questions: [] }),
+    ).toEqual({
       bodyKeys: [],
       quizKeys: [],
       stamp: false,
@@ -1606,9 +1614,7 @@ describe("planLessonRefs", () => {
       planLessonRefs({
         body: null,
         bodyMissing: true,
-        questions: [
-          { data: { classification: { cards: [{ mediaUrl: "https://cdn/c.png" }] } } },
-        ],
+        questions: [{ data: { classification: { cards: [{ mediaUrl: "https://cdn/c.png" }] } } }],
       }),
     ).toEqual({ bodyKeys: [], quizKeys: ["https://cdn/c.png"], stamp: true });
   });
@@ -1901,7 +1907,9 @@ describe("countUsage — index thân bài (pha C)", () => {
   it("cầu chì mở + có ref SQL ⇒ vẫn giữ con số (nhãn 'Ít nhất n nơi', không rơi về Không xác định)", async () => {
     mockNoImageRefs();
     prismaMock.mediaBodyRef.groupBy.mockResolvedValue([]);
-    prismaMock.question.groupBy.mockResolvedValue([{ mediaUrl: "https://cdn/a.png", _count: { _all: 2 } }]);
+    prismaMock.question.groupBy.mockResolvedValue([
+      { mediaUrl: "https://cdn/a.png", _count: { _all: 2 } },
+    ]);
     prismaMock.lesson.count.mockResolvedValue(1);
     const map = await countUsage([
       { id: "m1", kind: "IMAGE", bunnyVideoId: null, url: "https://cdn/a.png" },
@@ -1933,10 +1941,9 @@ describe("countUsage — index thân bài (pha C)", () => {
   it("scope theo owner: chỉ soi bài học của khoá học người đó sở hữu", async () => {
     mockNoImageRefs();
     prismaMock.mediaBodyRef.groupBy.mockResolvedValue([]);
-    await countUsage(
-      [{ id: "m1", kind: "IMAGE", bunnyVideoId: null, url: "https://cdn/a.png" }],
-      { ownerId: "u1" },
-    );
+    await countUsage([{ id: "m1", kind: "IMAGE", bunnyVideoId: null, url: "https://cdn/a.png" }], {
+      ownerId: "u1",
+    });
     expect(prismaMock.lesson.count).toHaveBeenCalledWith({
       where: { bodyIndexedAt: null, module: { course: { ownerId: "u1" } } },
     });
@@ -1999,27 +2006,27 @@ export async function countUsage(
 Add a key map + the ref query beside the existing jobs:
 
 ```ts
-  // Khoá index của từng asset (spec §7). VIDEO không có `url` nên không có khoá —
-  // một video Bunny không bao giờ nằm trong thân bài dưới dạng URL của chính nó.
-  const keyByAsset = new Map<string, string>();
-  for (const a of assets) {
-    const k = mediaUsageKey(a.url);
-    if (k) keyByAsset.set(a.id, k);
-  }
-  const refKeys = [...new Set(keyByAsset.values())];
-  const byKey = new Map<string, number>();
+// Khoá index của từng asset (spec §7). VIDEO không có `url` nên không có khoá —
+// một video Bunny không bao giờ nằm trong thân bài dưới dạng URL của chính nó.
+const keyByAsset = new Map<string, string>();
+for (const a of assets) {
+  const k = mediaUsageKey(a.url);
+  if (k) keyByAsset.set(a.id, k);
+}
+const refKeys = [...new Set(keyByAsset.values())];
+const byKey = new Map<string, number>();
 
-  if (refKeys.length) {
-    jobs.push(
-      prisma.mediaBodyRef
-        .groupBy({
-          by: ["usageKey"],
-          where: { usageKey: { in: refKeys } },
-          _count: { _all: true },
-        })
-        .then((rows) => tallyRows(byKey, rows as never, "usageKey")),
-    );
-  }
+if (refKeys.length) {
+  jobs.push(
+    prisma.mediaBodyRef
+      .groupBy({
+        by: ["usageKey"],
+        where: { usageKey: { in: refKeys } },
+        _count: { _all: true },
+      })
+      .then((rows) => tallyRows(byKey, rows as never, "usageKey")),
+  );
+}
 ```
 
 and replace the final loop:
@@ -2064,20 +2071,20 @@ change — update their expectations, do **not** weaken the fuse.
 `src/app/api/media/assets/route.ts:160`:
 
 ```ts
-    const usage = await countUsage(
-      rows.map((r) => ({ id: r.id, kind: r.kind, bunnyVideoId: r.bunnyVideoId, url: r.url })),
-      // Admin nhìn toàn hệ thống nên cầu chì cũng phải toàn hệ thống.
-      { ownerId: user.role === "admin" ? null : user.id },
-    );
+const usage = await countUsage(
+  rows.map((r) => ({ id: r.id, kind: r.kind, bunnyVideoId: r.bunnyVideoId, url: r.url })),
+  // Admin nhìn toàn hệ thống nên cầu chì cũng phải toàn hệ thống.
+  { ownerId: user.role === "admin" ? null : user.id },
+);
 ```
 
 `src/app/api/media/assets/[id]/route.ts:197`:
 
 ```ts
-    const usage = await countUsage(
-      [{ id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url }],
-      { ownerId: asset.ownerId },
-    );
+const usage = await countUsage(
+  [{ id: asset.id, kind: asset.kind, bunnyVideoId: asset.bunnyVideoId, url: asset.url }],
+  { ownerId: asset.ownerId },
+);
 ```
 
 Also delete the now-wrong fallback at `assets/route.ts:167`
@@ -2188,58 +2195,58 @@ In `findUsage`, after `const url = asset.url; if (!url) return …;` compute the
 to the existing `Promise.all` destructuring:
 
 ```ts
-  const url = asset.url;
-  if (!url) return { refs: [], hiddenCount: 0 };
-  // Khoá index — CÙNG hàm chuẩn hoá mà `syncBodyMediaRefs` dùng để ghi; hai bên
-  // lệch khoá thì `findUsage` im lặng bỏ sót đúng những nơi chỉ index mới biết.
-  const key = mediaUsageKey(url);
+const url = asset.url;
+if (!url) return { refs: [], hiddenCount: 0 };
+// Khoá index — CÙNG hàm chuẩn hoá mà `syncBodyMediaRefs` dùng để ghi; hai bên
+// lệch khoá thì `findUsage` im lặng bỏ sót đúng những nơi chỉ index mới biết.
+const key = mediaUsageKey(url);
 
-  const [
-    lessons,
-    questions,
-    questionOptions,
-    bankQuestions,
-    bankOptions,
-    courses,
-    avatars,
-    discussions,
-    bodyRefs,
-  ] = await Promise.all([
-    /* …tám query sẵn có, giữ nguyên… */
-    key
-      ? prisma.mediaBodyRef.findMany({
-          where: { usageKey: key },
-          select: {
-            lessonId: true,
-            bankQuestionId: true,
-            lesson: { select: LESSON_SELECT },
-            bankQuestion: { select: { id: true, prompt: true, ownerId: true } },
-          },
-        })
-      : Promise.resolve([]),
-  ]);
+const [
+  lessons,
+  questions,
+  questionOptions,
+  bankQuestions,
+  bankOptions,
+  courses,
+  avatars,
+  discussions,
+  bodyRefs,
+] = await Promise.all([
+  /* …tám query sẵn có, giữ nguyên… */
+  key
+    ? prisma.mediaBodyRef.findMany({
+        where: { usageKey: key },
+        select: {
+          lessonId: true,
+          bankQuestionId: true,
+          lesson: { select: LESSON_SELECT },
+          bankQuestion: { select: { id: true, prompt: true, ownerId: true } },
+        },
+      })
+    : Promise.resolve([]),
+]);
 ```
 
 Then, before `const gated = await gateCandidates(candidates, viewer);`:
 
 ```ts
-  // Ref ở những chỗ SQL không đọc được (spec §7): thân bài học và media trong
-  // JSONB. Đi qua ĐÚNG `gateCandidates` như mọi ứng viên khác — dedup theo `key`
-  // nên một bài học vừa có ref SQL vừa có ref index chỉ hiện MỘT lần, và nơi
-  // người hỏi không được xem rơi vào `hiddenCount` chứ không lộ tên.
-  for (const r of bodyRefs as Array<{
-    lesson?: LessonShape | null;
-    bankQuestion?: { id: string; prompt: string; ownerId: string } | null;
-  }>) {
-    if (r.lesson) candidates.push(lessonCandidate(r.lesson));
-    else if (r.bankQuestion) {
-      candidates.push({
-        key: `bank:${r.bankQuestion.id}`,
-        userId: r.bankQuestion.ownerId,
-        ref: { kind: "bank", label: r.bankQuestion.prompt.slice(0, 80) },
-      });
-    }
+// Ref ở những chỗ SQL không đọc được (spec §7): thân bài học và media trong
+// JSONB. Đi qua ĐÚNG `gateCandidates` như mọi ứng viên khác — dedup theo `key`
+// nên một bài học vừa có ref SQL vừa có ref index chỉ hiện MỘT lần, và nơi
+// người hỏi không được xem rơi vào `hiddenCount` chứ không lộ tên.
+for (const r of bodyRefs as Array<{
+  lesson?: LessonShape | null;
+  bankQuestion?: { id: string; prompt: string; ownerId: string } | null;
+}>) {
+  if (r.lesson) candidates.push(lessonCandidate(r.lesson));
+  else if (r.bankQuestion) {
+    candidates.push({
+      key: `bank:${r.bankQuestion.id}`,
+      userId: r.bankQuestion.ownerId,
+      ref: { kind: "bank", label: r.bankQuestion.prompt.slice(0, 80) },
+    });
   }
+}
 ```
 
 - [ ] **Step 4: Run tests — green**
@@ -2353,72 +2360,72 @@ to the return, and collect distinct values from the **same eight columns** `coun
 - [ ] **Step 4: Rewrite the `unusedOnly` block in `assets/route.ts`**
 
 ```ts
-    // "Chưa dùng" lọc NGAY TRONG TRUY VẤN (lý do: xem khối cũ — lọc sau phân
-    // trang làm trang 1 hụt dòng và `total` đếm cả dòng đã bị loại).
-    //
-    // PHA C: cầu chì trước, lọc sau. Còn bài học `bodyIndexedAt = null` (hoặc câu
-    // hỏi ngân hàng `indexedAt = null`) trong phạm vi này ⇒ chưa ai chứng minh
-    // được "chưa dùng", nên trả 0 dòng KÈM `indexIncomplete` để UI nói ra lý do,
-    // thay vì một danh sách sai hoặc một câu "không có tệp nào khớp" im lặng.
-    // Áp cho CẢ BA loại: audio/video dán vào khối `videoEmbed` cũng nằm trong
-    // thân bài, nên nói "đã soi hết" cho chúng mà chưa index cũng là nói dối.
-    let indexIncomplete = false;
-    if (unusedOnly) {
-      const scopeOwnerId = user.role === "admin" ? null : user.id;
-      indexIncomplete = !(await bodyIndexComplete(scopeOwnerId));
-      if (indexIncomplete) {
-        where.AND = [{ kind: { in: [] } }];
-      } else {
-        const wantVideo = !kinds.length || kinds.includes("VIDEO");
-        const wantAudio = !kinds.length || kinds.includes("AUDIO");
-        const wantImage = !kinds.length || kinds.includes("IMAGE");
-        const used = await usedMediaKeys({
-          video: wantVideo,
-          audio: wantAudio,
-          image: wantImage,
-        });
-        const branches: Record<string, unknown>[] = [];
-        // `notIn: []` là câu SQL vô nghĩa; và một cột NULL thì `NOT IN` trả NULL
-        // ⇒ phải nêu nhánh `null` ra, nếu không file chưa có url sẽ biến mất dù
-        // nó đúng là chưa dùng.
-        if (wantVideo) {
-          branches.push(
-            used.videoIds.length
-              ? {
-                  kind: "VIDEO",
-                  bodyRefs: { none: {} },
-                  OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: used.videoIds } }],
-                }
-              : { kind: "VIDEO", bodyRefs: { none: {} } },
-          );
-        }
-        if (wantAudio) {
-          branches.push(
-            used.audioUrls.length
-              ? {
-                  kind: "AUDIO",
-                  bodyRefs: { none: {} },
-                  OR: [{ url: null }, { url: { notIn: used.audioUrls } }],
-                }
-              : { kind: "AUDIO", bodyRefs: { none: {} } },
-          );
-        }
-        if (wantImage) {
-          // `bodyRefs: { none: {} }` là 0 tham số và đi qua index `assetId` —
-          // đây là lý do pha C chọn bảng ref thay vì một cột mảng khoá trên Lesson.
-          branches.push(
-            used.imageUrls.length
-              ? {
-                  kind: "IMAGE",
-                  bodyRefs: { none: {} },
-                  OR: [{ url: null }, { url: { notIn: used.imageUrls } }],
-                }
-              : { kind: "IMAGE", bodyRefs: { none: {} } },
-          );
-        }
-        where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
-      }
+// "Chưa dùng" lọc NGAY TRONG TRUY VẤN (lý do: xem khối cũ — lọc sau phân
+// trang làm trang 1 hụt dòng và `total` đếm cả dòng đã bị loại).
+//
+// PHA C: cầu chì trước, lọc sau. Còn bài học `bodyIndexedAt = null` (hoặc câu
+// hỏi ngân hàng `indexedAt = null`) trong phạm vi này ⇒ chưa ai chứng minh
+// được "chưa dùng", nên trả 0 dòng KÈM `indexIncomplete` để UI nói ra lý do,
+// thay vì một danh sách sai hoặc một câu "không có tệp nào khớp" im lặng.
+// Áp cho CẢ BA loại: audio/video dán vào khối `videoEmbed` cũng nằm trong
+// thân bài, nên nói "đã soi hết" cho chúng mà chưa index cũng là nói dối.
+let indexIncomplete = false;
+if (unusedOnly) {
+  const scopeOwnerId = user.role === "admin" ? null : user.id;
+  indexIncomplete = !(await bodyIndexComplete(scopeOwnerId));
+  if (indexIncomplete) {
+    where.AND = [{ kind: { in: [] } }];
+  } else {
+    const wantVideo = !kinds.length || kinds.includes("VIDEO");
+    const wantAudio = !kinds.length || kinds.includes("AUDIO");
+    const wantImage = !kinds.length || kinds.includes("IMAGE");
+    const used = await usedMediaKeys({
+      video: wantVideo,
+      audio: wantAudio,
+      image: wantImage,
+    });
+    const branches: Record<string, unknown>[] = [];
+    // `notIn: []` là câu SQL vô nghĩa; và một cột NULL thì `NOT IN` trả NULL
+    // ⇒ phải nêu nhánh `null` ra, nếu không file chưa có url sẽ biến mất dù
+    // nó đúng là chưa dùng.
+    if (wantVideo) {
+      branches.push(
+        used.videoIds.length
+          ? {
+              kind: "VIDEO",
+              bodyRefs: { none: {} },
+              OR: [{ bunnyVideoId: null }, { bunnyVideoId: { notIn: used.videoIds } }],
+            }
+          : { kind: "VIDEO", bodyRefs: { none: {} } },
+      );
     }
+    if (wantAudio) {
+      branches.push(
+        used.audioUrls.length
+          ? {
+              kind: "AUDIO",
+              bodyRefs: { none: {} },
+              OR: [{ url: null }, { url: { notIn: used.audioUrls } }],
+            }
+          : { kind: "AUDIO", bodyRefs: { none: {} } },
+      );
+    }
+    if (wantImage) {
+      // `bodyRefs: { none: {} }` là 0 tham số và đi qua index `assetId` —
+      // đây là lý do pha C chọn bảng ref thay vì một cột mảng khoá trên Lesson.
+      branches.push(
+        used.imageUrls.length
+          ? {
+              kind: "IMAGE",
+              bodyRefs: { none: {} },
+              OR: [{ url: null }, { url: { notIn: used.imageUrls } }],
+            }
+          : { kind: "IMAGE", bodyRefs: { none: {} } },
+      );
+    }
+    where.AND = [branches.length ? { OR: branches } : { kind: { in: [] } }];
+  }
+}
 ```
 
 and add `indexIncomplete` to the `jsonOk({...})` payload.
@@ -2447,11 +2454,13 @@ Add `const [indexIncomplete, setIndexIncomplete] = useState(false);` beside the 
 (`MediaManager.tsx:717`):
 
 ```tsx
-      {indexIncomplete && filters.unusedOnly ? (
-        <ModernAlert severity="info" sx={{ mb: 2 }}>
-          {t("teach.media.indexIncomplete")}
-        </ModernAlert>
-      ) : null}
+{
+  indexIncomplete && filters.unusedOnly ? (
+    <ModernAlert severity="info" sx={{ mb: 2 }}>
+      {t("teach.media.indexIncomplete")}
+    </ModernAlert>
+  ) : null;
+}
 ```
 
 - [ ] **Step 7: Restore the image filter in `MediaLibraryPicker`**
@@ -2572,9 +2581,12 @@ it("sidecar trashedMedia của pha A vẫn hoạt động y như cũ — pha C k
 ```ts
 it("nạp doc có ảnh trong thùng rác ⇒ PUT lại y nguyên ⇒ R2 vẫn còn URL gốc (bất biến #2)", async () => {
   const loaded = (await (await GET(/* … */)).json()).data.content;
-  await PUT(makeReq("http://x/api/lessons/l1/content", { method: "PUT", body: { content: loaded } }), {
-    params: Promise.resolve({ id: "l1" }),
-  });
+  await PUT(
+    makeReq("http://x/api/lessons/l1/content", { method: "PUT", body: { content: loaded } }),
+    {
+      params: Promise.resolve({ id: "l1" }),
+    },
+  );
   expect(writeLessonContent).toHaveBeenCalledWith("c1", "l1", originalDoc);
   expect(JSON.stringify(writeLessonContent.mock.calls[0][2])).toContain("https://cdn/a.png");
 });

@@ -56,9 +56,7 @@ describe("stripChart", () => {
   });
 
   it("passes through xLabels and axis when the chart carries them", () => {
-    const pub = stripChart(
-      pieChart({ xLabels: ["2020", "2021"], axis: { max: 200, unit: "kg" } }),
-    );
+    const pub = stripChart(pieChart({ xLabels: ["2020", "2021"], axis: { max: 200, unit: "kg" } }));
     expect(pub.xLabels).toEqual(["2020", "2021"]);
     expect(pub.axis).toEqual({ max: 200, unit: "kg" });
   });

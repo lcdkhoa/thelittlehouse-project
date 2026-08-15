@@ -4,10 +4,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
-import {
-  ensureStarterQuestion,
-  switchComboAt,
-} from "./quizEditorTestUtils";
+import { ensureStarterQuestion, switchComboAt } from "./quizEditorTestUtils";
 
 // Two bugs fixed here:
 //
@@ -201,9 +198,7 @@ describe("QuizEditor — GROUP save-error self-clears on edit", () => {
     // BUG-FIXED: updateQuestion's stale-error sweep now clears `q_${qi}_group`
     // on ANY group patch (previously there was no branch at all for
     // `patch.group`), matching every other question type.
-    expect(
-      screen.queryByText("One or more sub-exercises are incomplete."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("One or more sub-exercises are incomplete.")).not.toBeInTheDocument();
   });
 });
 

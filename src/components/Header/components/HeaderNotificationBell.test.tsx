@@ -180,10 +180,12 @@ describe("HeaderNotificationBell — Supabase Realtime subscription", () => {
     renderWithProviders(<HeaderNotificationBell />);
     expect(await screen.findByRole("button")).toBeInTheDocument();
     // No crash, no attempt to reach the realtime-token endpoint.
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/notifications?limit=20", expect.anything()));
-    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("realtime-token"))).toBe(
-      false,
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith("/api/notifications?limit=20", expect.anything()),
     );
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("realtime-token")),
+    ).toBe(false);
   });
 
   it("authenticates then subscribes, and a postgres_changes event triggers a reload", async () => {
@@ -191,7 +193,10 @@ describe("HeaderNotificationBell — Supabase Realtime subscription", () => {
     mockGetSupabaseBrowser.mockReturnValue(supabase);
     vi.mocked(fetch).mockImplementation(async (url) => {
       if (String(url).includes("realtime-token")) {
-        return { ok: true, json: async () => ({ success: true, data: { token: "tok" } }) } as Response;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { token: "tok" } }),
+        } as Response;
       }
       return listResponse([], 0) as unknown as Response;
     });
@@ -213,7 +218,8 @@ describe("HeaderNotificationBell — Supabase Realtime subscription", () => {
     const supabase = fakeSupabase();
     mockGetSupabaseBrowser.mockReturnValue(supabase);
     vi.mocked(fetch).mockImplementation(async (url) => {
-      if (String(url).includes("realtime-token")) return tokenResponse(false) as unknown as Response;
+      if (String(url).includes("realtime-token"))
+        return tokenResponse(false) as unknown as Response;
       return listResponse([], 0) as unknown as Response;
     });
 
@@ -257,7 +263,10 @@ describe("HeaderNotificationBell — Supabase Realtime subscription", () => {
     mockGetSupabaseBrowser.mockReturnValue(supabase);
     vi.mocked(fetch).mockImplementation(async (url) => {
       if (String(url).includes("realtime-token")) {
-        return { ok: true, json: async () => ({ success: true, data: { token: "tok" } }) } as Response;
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { token: "tok" } }),
+        } as Response;
       }
       return listResponse([], 0) as unknown as Response;
     });
@@ -272,7 +281,8 @@ describe("HeaderNotificationBell — Supabase Realtime subscription", () => {
     const supabase = fakeSupabase();
     mockGetSupabaseBrowser.mockReturnValue(supabase);
     vi.mocked(fetch).mockImplementation(async (url) => {
-      if (String(url).includes("realtime-token")) return tokenResponse(false) as unknown as Response;
+      if (String(url).includes("realtime-token"))
+        return tokenResponse(false) as unknown as Response;
       return listResponse([], 0) as unknown as Response;
     });
 

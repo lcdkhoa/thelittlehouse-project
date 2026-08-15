@@ -206,7 +206,9 @@ describe("ClassificationField — 4+ categories stack full-width", () => {
 
 describe("ClassificationField — media-only card (no text)", () => {
   it("renders the media and skips the text node when a card has no text", () => {
-    const mediaCards = [{ id: "card1", mediaUrl: "https://cdn/dog.png", mediaKind: "IMAGE" as const }];
+    const mediaCards = [
+      { id: "card1", mediaUrl: "https://cdn/dog.png", mediaKind: "IMAGE" as const },
+    ];
     const { container } = renderWithProviders(
       <ClassificationField {...baseProps({ cards: mediaCards })} />,
     );

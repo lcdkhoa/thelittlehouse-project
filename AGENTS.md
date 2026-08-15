@@ -274,6 +274,27 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
   trả lời tiếng Anh; ngôn ngữ khác ⇒ theo ngôn ngữ đó. Đổi ngôn ngữ giữa phiên thì đổi theo ngay ở
   câu trả lời kế tiếp. Code, tên biến, và các đoạn trích dẫn kỹ thuật (`file:line`, tên hàm) giữ
   nguyên như trong repo.
+- **Giải thích vấn đề: soạn bằng ASD-STE100 trước, rồi mới dịch ngược ra ngôn ngữ trả lời (chốt
+  2026-08-13).** Khi phải **giải thích** — nguyên nhân một bug, cách một cơ chế hoạt động, rủi ro,
+  đánh đổi giữa các phương án, vì sao chọn cách này — trước hết diễn đạt nó **trong đầu (thinking)**
+  bằng **Simplified Technical English (ASD-STE100)**: một câu một ý; câu mô tả ≤ 20 từ, câu chỉ dẫn
+  ≤ 25 từ; **thể chủ động, chủ ngữ hiện rõ** ("the route rejects the request", KHÔNG "the request is
+  rejected"); mỗi động từ dùng **đúng một nghĩa** và giữ nguyên từ đó xuyên suốt (không xoay vòng
+  `check`/`verify`/`validate` cho cùng một việc); thời hiện tại đơn; không ẩn dụ, không thành ngữ,
+  không từ hoa mĩ; không lược mạo từ / từ nối; một đoạn một chủ đề, điều kiện tách thành câu riêng.
+  Sau đó **dịch chính bản STE đó** sang ngôn ngữ của tin nhắn user gần nhất (theo quy tắc ngay
+  trên) và **chỉ in bản dịch** — bản STE là bước soạn nội bộ: **không in ra, không in song song hai
+  bản**. Nếu ngôn ngữ trả lời vốn là tiếng Anh thì bản in ra **chính là** bản STE, không có bước
+  dịch.
+  - **Mục đích, để đừng làm hình thức:** ép ý thành câu ngắn chủ động thì chỗ mơ hồ tự lộ. Một ý
+    **không viết nổi** bằng STE gần như luôn là ý mình **chưa hiểu** — lúc đó đi đọc / grep thêm,
+    chứ không viết câu dài lồng nhiều mệnh đề để che.
+  - **KHÔNG áp cho:** câu xác nhận ngắn ("Xong rồi."), câu hỏi lại, báo tiến độ, tiêu đề và bullet
+    liệt kê thuần, commit message, code/comment. Bản dịch **giữ nguyên** mọi tên định danh kỹ thuật
+    như trong repo (`file:line`, tên hàm, tên cột, tên biến, tên khoá `FEATURES`) — dịch tên định
+    danh là lỗi.
+  - **Dịch xong không được thêm ý mới.** Bản dịch phải nói đúng và đủ những gì bản STE nói; thêm
+    mệnh đề lúc dịch là đi vòng qua chính quy tắc này.
 
 ## Session close-out (bắt buộc mỗi phiên — MỌI agent, không riêng Claude Code)
 
@@ -313,6 +334,11 @@ C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\
 Quy tắc suy ra đường dẫn nếu máy khác: `<HOME>/.claude/projects/<đường-dẫn-repo-thay-mọi-ký-tự-
 không-phải-chữ-số-bằng-dấu-gạch-ngang>/memory/` — ở đây `D:\personal_repo\littlehouse-project` →
 `D--personal-repo-littlehouse-project`.
+
+**Máy mới, thư mục đó rỗng?** Nó có bản sao trong repo: `npm run memory:restore` giải nén
+`.memory-backup/memory.zip` về đúng chỗ (memory đang có được dời sang `memory.bak-<stamp>`, không bị
+ghi đè). Trước khi rời một máy: `npm run memory:pack` gói + commit lại. Đường thoát khi `npm install`
+chết trên máy trần: `.memory-backup/README.md` (D-385).
 
 Mỗi sự việc = **một file `.md` riêng** trong thư mục đó, **cộng một dòng chỉ mục** trong
 `MEMORY.md` cùng thư mục (`- [Tiêu đề](ten-file.md) — móc câu ngắn`). `MEMORY.md` **chỉ là mục

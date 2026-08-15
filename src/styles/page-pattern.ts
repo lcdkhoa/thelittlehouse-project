@@ -17,7 +17,15 @@
 import type { BrandRamps } from "@/brands/types";
 
 /** Hoa văn một bộ giao diện có thể khai. `none` = cố ý không có hoa văn. */
-export const PAGE_PATTERN_KEYS = ["linen", "clouds", "crayon", "ruled", "chalk", "grid", "none"] as const;
+export const PAGE_PATTERN_KEYS = [
+  "linen",
+  "clouds",
+  "crayon",
+  "ruled",
+  "chalk",
+  "grid",
+  "none",
+] as const;
 
 export type PagePatternKey = (typeof PAGE_PATTERN_KEYS)[number];
 

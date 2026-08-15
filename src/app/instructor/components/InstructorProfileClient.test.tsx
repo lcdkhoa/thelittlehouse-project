@@ -51,7 +51,10 @@ describe("InstructorProfileClient", () => {
 
   it("links each course to its overview page", () => {
     render();
-    expect(screen.getByRole("link", { name: /algebra/i })).toHaveAttribute("href", "/courses/algebra");
+    expect(screen.getByRole("link", { name: /algebra/i })).toHaveAttribute(
+      "href",
+      "/courses/algebra",
+    );
     expect(screen.getByRole("link", { name: /geometry/i })).toHaveAttribute(
       "href",
       "/courses/geometry",

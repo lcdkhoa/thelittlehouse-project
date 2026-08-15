@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ADMIN_AUDIT_ACTIONS,
-  ADMIN_AUDIT_RESOURCES,
-  actionLabelKey,
-} from "./admin-audit-actions";
+import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES, actionLabelKey } from "./admin-audit-actions";
 
 describe("actionLabelKey", () => {
   it("lowercases and replaces dots/hyphens with underscores", () => {

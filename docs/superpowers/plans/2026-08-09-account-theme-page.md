@@ -30,13 +30,14 @@ Viết test đỏ trước.
 
 ```ts
 export type ThemeLevel = "primary" | "middle" | "high" | "neutral";
-export const THEME_LEVEL: Record<ThemeId, ThemeLevel>
-export const LEVEL_FILTERS: readonly ["all", "primary", "middle", "high", "neutral"]
-export type LevelFilter = (typeof LEVEL_FILTERS)[number]
-export function matchesLevel(id: ThemeId | null, filter: LevelFilter): boolean
+export const THEME_LEVEL: Record<ThemeId, ThemeLevel>;
+export const LEVEL_FILTERS: readonly ["all", "primary", "middle", "high", "neutral"];
+export type LevelFilter = (typeof LEVEL_FILTERS)[number];
+export function matchesLevel(id: ThemeId | null, filter: LevelFilter): boolean;
 ```
 
 Ràng buộc test:
+
 - `matchesLevel(null, <mọi bộ lọc>) === true` — thẻ "Mặc định hệ thống" không bao giờ bị lọc mất.
 - mỗi `ThemeId` khớp đúng một bộ lọc cấp học + `"all"`.
 - `THEME_LEVEL` phủ **hết** `THEME_IDS` (test lặp qua `THEME_IDS`, không chép cứng danh sách —
@@ -52,6 +53,7 @@ Props: `{ id: ThemeId | null; selected: boolean; onSelect: () => void }`.
 - `component="button"`, `aria-pressed={selected}`.
 
 Test (đỏ trước):
+
 - thẻ `hop-mau` vẽ `#0C7A6F` **kể cả khi** theme MUI bọc ngoài là `nha-nho` (bẫy §6.1).
 - `id=null` + `themePreset=null` ⇒ `aria-pressed="true"`; `id="nha-nho"` cùng lúc đó ⇒ `"false"` (bẫy §6.4).
 - bấm gọi `onSelect` đúng một lần.
@@ -76,11 +78,13 @@ theo quy ước repo. Nếu thêm nhánh thì phải có test.
 State: `filter`. Đọc `useThemePreference()`, `useBrand()`, `useSnackbar()`, `useTranslation()`.
 
 Hai hàm lưu **chép đúng ngữ nghĩa** `HeaderAuth.tsx:96-131`:
+
 - `chooseTheme(id)` → PATCH `{ themePreset: id }` **và chỉ nó**.
 - `choosePattern(v)` → PATCH `{ patternIntensity: v }` **và chỉ nó**.
 - Lỗi (`!res.ok` hoặc throw) ⇒ lăn ngược giá trị **trước đó** + `snackbar.error(t("common.errors.generic"))`.
 
 Test hành vi:
+
 1. 6 thẻ khi bộ lọc "Tất cả".
 2. Lọc "THCS" ⇒ còn "Mặc định hệ thống" + "Mực tím".
 3. Bấm thẻ ⇒ `setThemePreset` gọi trước fetch; body PATCH **đúng bằng** `{themePreset:"…"}`.

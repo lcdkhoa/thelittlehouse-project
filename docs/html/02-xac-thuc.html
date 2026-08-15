@@ -87,8 +87,7 @@ sequenceDiagram
     U->>E: Bấm link xác thực trong email
     BA->>DB: Đánh dấu email đã xác thực
     BA-->>U: Tự động đăng nhập sau khi xác thực xong
-</pre
-      >
+</pre>
       <p>
         Điểm mấu chốt: hệ thống
         <strong>từ chối cấp phiên đăng nhập cho tới khi email được xác thực</strong>. Đây là lý do
@@ -112,8 +111,7 @@ flowchart TD
     D -- "Không hợp lệ / hết hạn" --> C
     D -- "Sai vai trò (vd: student vào trang /teach)" --> E["Chuyển hướng về /courses"]
     D -- "Hợp lệ & đúng vai trò" --> F["Hiển thị trang"]
-</pre
-      >
+</pre>
       <p>
         Lớp 1 (<span class="file-ref">src/proxy.ts:62</span>) chạy ở "edge" (gần người dùng, rất
         nhanh) nên chỉ được phép làm việc rẻ tiền: nhìn xem có cookie phiên hay không, không được
@@ -139,8 +137,7 @@ flowchart LR
     F -- Đúng --> G["Cấp vé đăng nhập MỘT LẦN DUY NHẤT\n(dùng xong huỷ ngay)"]
     F -- Sai/Chưa --> A
     G --> H["Thiết bị mới đăng nhập thành công"]
-</pre
-      >
+</pre>
       <div class="callout callout-best-practice">
         <div class="callout-title">✅ Best practice</div>
         <p>

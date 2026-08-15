@@ -29,7 +29,9 @@ const studentGroups: HelpGroupMeta[] = [
 
 describe("<HelpOverviewGrid />", () => {
   it("renders teacher cards by default and switches to student cards when toggled", () => {
-    renderWithProviders(<HelpOverviewGrid teacherGroups={teacherGroups} studentGroups={studentGroups} />);
+    renderWithProviders(
+      <HelpOverviewGrid teacherGroups={teacherGroups} studentGroups={studentGroups} />,
+    );
     expect(screen.getByText("Getting started")).toBeInTheDocument();
     expect(screen.getByText("Backup")).toBeInTheDocument();
   });

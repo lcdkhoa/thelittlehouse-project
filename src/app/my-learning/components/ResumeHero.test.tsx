@@ -7,8 +7,7 @@ import type { SerializedEnrollment } from "../data";
 
 vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({
-    t: (k: string, vars?: Record<string, unknown>) =>
-      vars ? `${k}:${JSON.stringify(vars)}` : k,
+    t: (k: string, vars?: Record<string, unknown>) => (vars ? `${k}:${JSON.stringify(vars)}` : k),
     locale: "en",
   }),
 }));

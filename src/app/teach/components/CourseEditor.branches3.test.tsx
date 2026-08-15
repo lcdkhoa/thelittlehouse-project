@@ -98,7 +98,10 @@ function renderEditor(course: SafeCourseDetail, readiness: LessonReadiness | nul
 }
 
 function okFetch() {
-  const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) }));
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ success: true, data: {} }),
+  }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

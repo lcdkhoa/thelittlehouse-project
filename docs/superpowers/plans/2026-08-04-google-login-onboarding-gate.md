@@ -37,21 +37,21 @@ Prisma 7 / PostgreSQL (schema `littlehouse`) · MUI 9 · Vitest + RTL.
 
 ## Bằng chứng đã đọc tận mắt (đừng đọc lại, cũng đừng nghi ngờ rồi làm khác)
 
-| Khẳng định | Nguồn |
-|---|---|
-| `signIn.social` nhận `newUserCallbackURL`; người dùng MỚI được đá tới đó | `sign-in.mjs` body schema; `api/routes/callback.mjs:172` — `result.isRegister ? newUserURL \|\| callbackURL : callbackURL` |
-| Lỗi OAuth đi tới `errorCallbackURL` kèm `?error=<code>`, khoảng trắng thành `_` | `oauth2/errors.mjs` `redirectOnError`; `callback.mjs:163` `result.error.split(" ").join("_")` |
-| Người có account chưa verify email bị chặn nối → `"account not linked"` → `?error=account_not_linked` | `oauth2/link-account.mjs:22-28` |
-| **`requireLocalEmailVerified` là vế ĐỘC LẬP** — đặt `trustedProviders` KHÔNG gỡ được chặn | `link-account.mjs:23`, hai vế nối bằng `\|\|` |
-| **Redis cache cả object `user` trong mỗi session** | `db/internal-adapter.mjs:24-41` `refreshUserSessions` |
-| Chỉ `internalAdapter.updateUser` mới gọi `refreshUserSessions` | `db/internal-adapter.mjs:516-525` |
-| `auth.api.updateUser` **loại bỏ** field khai `input:false` | `api/routes/update-user.mjs:54` — `parseUserInput(..., "update")` |
-| `cookieCache.enabled: false`, `secondaryStorage: redis` | `src/lib/auth-server.ts:149-151`, `:312` |
-| `AuthGuard` là chốt chặn server duy nhất, đã đọc `x-pathname` | `src/components/AuthGuard/index.tsx` |
-| `x-pathname` do middleware đặt | `src/proxy.ts` (cuối hàm `proxy`) |
-| `POST /api/account/role` **chưa có ai gọi** | `grep -rn "account/role" src` → chỉ 1 comment ở `auth-server.ts:337` |
-| Cột user không có `@map` ⇒ tên cột DB = camelCase; bảng `littlehouse.users` | `prisma/schema.prisma:32-113` |
-| Microsoft chỉ nằm ở 6 file | `grep -rln "microsoft\|Microsoft\|MICROSOFT" src .env.sample` |
+| Khẳng định                                                                                            | Nguồn                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `signIn.social` nhận `newUserCallbackURL`; người dùng MỚI được đá tới đó                              | `sign-in.mjs` body schema; `api/routes/callback.mjs:172` — `result.isRegister ? newUserURL \|\| callbackURL : callbackURL` |
+| Lỗi OAuth đi tới `errorCallbackURL` kèm `?error=<code>`, khoảng trắng thành `_`                       | `oauth2/errors.mjs` `redirectOnError`; `callback.mjs:163` `result.error.split(" ").join("_")`                              |
+| Người có account chưa verify email bị chặn nối → `"account not linked"` → `?error=account_not_linked` | `oauth2/link-account.mjs:22-28`                                                                                            |
+| **`requireLocalEmailVerified` là vế ĐỘC LẬP** — đặt `trustedProviders` KHÔNG gỡ được chặn             | `link-account.mjs:23`, hai vế nối bằng `\|\|`                                                                              |
+| **Redis cache cả object `user` trong mỗi session**                                                    | `db/internal-adapter.mjs:24-41` `refreshUserSessions`                                                                      |
+| Chỉ `internalAdapter.updateUser` mới gọi `refreshUserSessions`                                        | `db/internal-adapter.mjs:516-525`                                                                                          |
+| `auth.api.updateUser` **loại bỏ** field khai `input:false`                                            | `api/routes/update-user.mjs:54` — `parseUserInput(..., "update")`                                                          |
+| `cookieCache.enabled: false`, `secondaryStorage: redis`                                               | `src/lib/auth-server.ts:149-151`, `:312`                                                                                   |
+| `AuthGuard` là chốt chặn server duy nhất, đã đọc `x-pathname`                                         | `src/components/AuthGuard/index.tsx`                                                                                       |
+| `x-pathname` do middleware đặt                                                                        | `src/proxy.ts` (cuối hàm `proxy`)                                                                                          |
+| `POST /api/account/role` **chưa có ai gọi**                                                           | `grep -rn "account/role" src` → chỉ 1 comment ở `auth-server.ts:337`                                                       |
+| Cột user không có `@map` ⇒ tên cột DB = camelCase; bảng `littlehouse.users`                           | `prisma/schema.prisma:32-113`                                                                                              |
+| Microsoft chỉ nằm ở 6 file                                                                            | `grep -rln "microsoft\|Microsoft\|MICROSOFT" src .env.sample`                                                              |
 
 ## 🚨 Bẫy chí mạng — đọc trước Task 2
 
@@ -74,44 +74,45 @@ không thoát nổi (kể cả owner).
 
 **Tạo mới**
 
-| File | Trách nhiệm |
-|---|---|
-| `prisma/migrations/20260804120000_add_user_role_chosen_at/migration.sql` | Thêm cột + **backfill** người dùng cũ. Thuần cộng thêm, không phá hỏng code đang chạy. |
-| `src/app/onboarding/role/page.tsx` | Trang cổng (client): hai thẻ Học viên / Giáo viên + nút Đăng xuất. |
-| `src/app/onboarding/role/page.test.tsx` | Test trang cổng. |
-| `src/app/onboarding/layout.tsx` | Bọc `OnboardingGuard` — cần đăng nhập, **không** chịu cổng vai trò (nếu không thì tự đá chính mình). |
-| `src/components/AuthGuard/needsRoleChoice.ts` | Vị từ thuần `needsRoleChoice(user)` — tách riêng để test không cần dựng cả server component. |
-| `src/components/AuthGuard/needsRoleChoice.test.ts` | Test vị từ. |
+| File                                                                     | Trách nhiệm                                                                                          |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `prisma/migrations/20260804120000_add_user_role_chosen_at/migration.sql` | Thêm cột + **backfill** người dùng cũ. Thuần cộng thêm, không phá hỏng code đang chạy.               |
+| `src/app/onboarding/role/page.tsx`                                       | Trang cổng (client): hai thẻ Học viên / Giáo viên + nút Đăng xuất.                                   |
+| `src/app/onboarding/role/page.test.tsx`                                  | Test trang cổng.                                                                                     |
+| `src/app/onboarding/layout.tsx`                                          | Bọc `OnboardingGuard` — cần đăng nhập, **không** chịu cổng vai trò (nếu không thì tự đá chính mình). |
+| `src/components/AuthGuard/needsRoleChoice.ts`                            | Vị từ thuần `needsRoleChoice(user)` — tách riêng để test không cần dựng cả server component.         |
+| `src/components/AuthGuard/needsRoleChoice.test.ts`                       | Test vị từ.                                                                                          |
 
 **Sửa**
 
-| File | Sửa gì |
-|---|---|
-| `prisma/schema.prisma:46` | Thêm `roleChosenAt DateTime?` ngay dưới `role`. |
-| `src/lib/auth-server.ts:159-175` | Khai `roleChosenAt` trong `additionalFields` với `input: false`. |
-| `src/lib/auth-server.ts:100-112` | Xoá khối `socialProviders.microsoft`. |
-| `src/lib/auth-server.ts:188-196` | Hook `create.before` đóng dấu `roleChosenAt` khi có `intendedRole`. |
-| `src/lib/auth.ts:243-255` | `getCurrentUser` trả thêm `roleChosenAt`. |
-| `src/lib/auth.ts` (type `AuthUser`) | Thêm trường `roleChosenAt: Date \| null`. |
-| `src/components/AuthGuard/index.tsx` | Chèn cổng sau khi kiểm role. |
-| `src/app/api/account/role/route.ts` | Đóng dấu `roleChosenAt` theo đúng thứ tự ở trên. |
-| `src/components/Auth/SocialButtons.tsx` | Xoá nút Microsoft; thêm `newUserCallbackURL` + `errorCallbackURL`. |
-| `src/components/Auth/SocialButtons.test.tsx` | Bỏ ca Microsoft; thêm ca 2 URL mới. |
-| `src/lib/auth-server.test.ts` | Bỏ ca Microsoft. |
-| `src/app/signup/page.tsx:74` | Bọc `SocialButtons` trong `flags.socialLogin` (**bug đang có sẵn**). |
-| `src/components/Auth/LoginForm.tsx` | Đọc `?error=` và hiện banner tầng-2. |
-| `src/app/account/page.tsx` | Truyền `hasPassword` xuống `ChangePasswordSection`. |
-| `src/components/Auth/ChangePasswordSection.tsx` | Nhận `hasPassword`; ẩn form khi user không có account `credential`. |
-| `src/i18n/messages/vi.ts` + `en.ts` | Thêm `auth.onboarding.*`, `auth.social.accountNotLinked`, `auth.password.oauthOnly`; **xoá** `auth.social.continueMicrosoft`. |
-| `.env.sample:118-130` | Xoá 3 biến Microsoft + cờ public của nó. |
-| `docs/changelogs.html` | Thêm **D-326**. |
-| `docs/auth.md` | Ghi cổng vai trò + cột mốc. |
+| File                                            | Sửa gì                                                                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma:46`                       | Thêm `roleChosenAt DateTime?` ngay dưới `role`.                                                                               |
+| `src/lib/auth-server.ts:159-175`                | Khai `roleChosenAt` trong `additionalFields` với `input: false`.                                                              |
+| `src/lib/auth-server.ts:100-112`                | Xoá khối `socialProviders.microsoft`.                                                                                         |
+| `src/lib/auth-server.ts:188-196`                | Hook `create.before` đóng dấu `roleChosenAt` khi có `intendedRole`.                                                           |
+| `src/lib/auth.ts:243-255`                       | `getCurrentUser` trả thêm `roleChosenAt`.                                                                                     |
+| `src/lib/auth.ts` (type `AuthUser`)             | Thêm trường `roleChosenAt: Date \| null`.                                                                                     |
+| `src/components/AuthGuard/index.tsx`            | Chèn cổng sau khi kiểm role.                                                                                                  |
+| `src/app/api/account/role/route.ts`             | Đóng dấu `roleChosenAt` theo đúng thứ tự ở trên.                                                                              |
+| `src/components/Auth/SocialButtons.tsx`         | Xoá nút Microsoft; thêm `newUserCallbackURL` + `errorCallbackURL`.                                                            |
+| `src/components/Auth/SocialButtons.test.tsx`    | Bỏ ca Microsoft; thêm ca 2 URL mới.                                                                                           |
+| `src/lib/auth-server.test.ts`                   | Bỏ ca Microsoft.                                                                                                              |
+| `src/app/signup/page.tsx:74`                    | Bọc `SocialButtons` trong `flags.socialLogin` (**bug đang có sẵn**).                                                          |
+| `src/components/Auth/LoginForm.tsx`             | Đọc `?error=` và hiện banner tầng-2.                                                                                          |
+| `src/app/account/page.tsx`                      | Truyền `hasPassword` xuống `ChangePasswordSection`.                                                                           |
+| `src/components/Auth/ChangePasswordSection.tsx` | Nhận `hasPassword`; ẩn form khi user không có account `credential`.                                                           |
+| `src/i18n/messages/vi.ts` + `en.ts`             | Thêm `auth.onboarding.*`, `auth.social.accountNotLinked`, `auth.password.oauthOnly`; **xoá** `auth.social.continueMicrosoft`. |
+| `.env.sample:118-130`                           | Xoá 3 biến Microsoft + cờ public của nó.                                                                                      |
+| `docs/changelogs.html`                          | Thêm **D-326**.                                                                                                               |
+| `docs/auth.md`                                  | Ghi cổng vai trò + cột mốc.                                                                                                   |
 
 ---
 
 ### Task 1: Cột mốc `roleChosenAt` + backfill + lộ ra session
 
 **Files:**
+
 - Modify: `prisma/schema.prisma:46`
 - Create: `prisma/migrations/20260804120000_add_user_role_chosen_at/migration.sql`
 - Modify: `src/lib/auth-server.ts` (`additionalFields`, hook `create.before`)
@@ -119,6 +120,7 @@ không thoát nổi (kể cả owner).
 - Test: `src/lib/auth-server.test.ts`
 
 **Interfaces:**
+
 - Produces: `AuthUser.roleChosenAt: Date | null` — Task 3 đọc trường này.
 - Produces: cột DB `littlehouse.users."roleChosenAt"` — Task 2 ghi vào.
 
@@ -231,8 +233,8 @@ Sửa `databaseHooks.user.create.before` — giữ nguyên phần `brandId`, ch�
 Trong `src/lib/auth.ts`, thêm vào type `AuthUser`:
 
 ```ts
-  /** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth). */
-  roleChosenAt: Date | null;
+/** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth). */
+roleChosenAt: Date | null;
 ```
 
 và trong `getCurrentUser`, cạnh `themePreset`:
@@ -296,10 +298,12 @@ git commit -m "feat(auth): cot moc roleChosenAt + backfill nguoi dung cu (D-326)
 ### Task 2: `POST /api/account/role` đóng dấu mốc — đúng thứ tự chống vòng lặp
 
 **Files:**
+
 - Modify: `src/app/api/account/role/route.ts`
 - Test: `src/app/api/account/role/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: cột `roleChosenAt` (Task 1).
 - Produces: `POST /api/account/role` với body `{ role: "student" | "teacher" }` trả
   `{ success: true, data: { id, role } }` **và** đã đóng dấu `roleChosenAt`. Task 3 gọi nó.
@@ -418,6 +422,7 @@ git commit -m "feat(auth): /api/account/role dong dau roleChosenAt, lam moi cach
 ### Task 3: Cổng trong `AuthGuard` + trang `/onboarding/role`
 
 **Files:**
+
 - Create: `src/components/AuthGuard/needsRoleChoice.ts`
 - Create: `src/components/AuthGuard/needsRoleChoice.test.ts`
 - Modify: `src/components/AuthGuard/index.tsx`
@@ -427,6 +432,7 @@ git commit -m "feat(auth): /api/account/role dong dau roleChosenAt, lam moi cach
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `AuthUser.roleChosenAt` (Task 1), `POST /api/account/role` (Task 2).
 - Produces: hằng `ONBOARDING_ROLE_PATH = "/onboarding/role"` export từ
   `src/components/AuthGuard/needsRoleChoice.ts`; Task 4 import để làm `newUserCallbackURL`.
@@ -505,13 +511,13 @@ import { needsRoleChoice, ONBOARDING_ROLE_PATH } from "./needsRoleChoice";
 ```
 
 ```tsx
-  // Cổng chọn vai trò (D-326). Đặt TRƯỚC khối `roles` có chủ đích: một tài khoản
-  // OAuth luôn mang role="student" mặc định, nên nếu để sau, giáo viên đăng ký
-  // bằng Google vào /teach sẽ bị đá về /courses bởi khối roles và KHÔNG BAO GIỜ
-  // tới được màn hỏi vai trò — đúng cái bế tắc cổng này sinh ra để gỡ.
-  if (needsRoleChoice(user)) {
-    redirect(ONBOARDING_ROLE_PATH);
-  }
+// Cổng chọn vai trò (D-326). Đặt TRƯỚC khối `roles` có chủ đích: một tài khoản
+// OAuth luôn mang role="student" mặc định, nên nếu để sau, giáo viên đăng ký
+// bằng Google vào /teach sẽ bị đá về /courses bởi khối roles và KHÔNG BAO GIỜ
+// tới được màn hỏi vai trò — đúng cái bế tắc cổng này sinh ra để gỡ.
+if (needsRoleChoice(user)) {
+  redirect(ONBOARDING_ROLE_PATH);
+}
 ```
 
 - [ ] **Step 6: Layout `/onboarding` — chỉ kiểm đăng nhập, KHÔNG dùng `AuthGuard`**
@@ -754,6 +760,7 @@ git commit -m "feat(auth): cong chon vai tro cho tai khoan OAuth (D-326)"
 ### Task 4: Xoá Microsoft · nối `newUserCallbackURL`/`errorCallbackURL` · vá gate brand ở signup
 
 **Files:**
+
 - Modify: `src/components/Auth/SocialButtons.tsx`
 - Modify: `src/components/Auth/SocialButtons.test.tsx`
 - Modify: `src/lib/auth-server.ts` (xoá khối microsoft)
@@ -764,6 +771,7 @@ git commit -m "feat(auth): cong chon vai tro cho tai khoan OAuth (D-326)"
 - Modify: `.env.sample`
 
 **Interfaces:**
+
 - Consumes: `ONBOARDING_ROLE_PATH` (Task 3).
 
 - [ ] **Step 1: Viết test ĐỎ**
@@ -936,11 +944,15 @@ Trong `src/app/signup/page.tsx`, thêm `import { useBrand } from "@/brands/Brand
 lấy `const { flags } = useBrand();` trong component, rồi đổi dòng 74:
 
 ```tsx
-      {/* Cùng điều kiện với LoginForm.tsx. Trước D-326 trang này render vô điều
+{
+  /* Cùng điều kiện với LoginForm.tsx. Trước D-326 trang này render vô điều
           kiện, nên brand nào tắt socialLogin (Học Vui Online — redirect URI
           chưa đăng ký cho domain của họ) vẫn hiện nút Google ở trang ĐĂNG KÝ mà
-          trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch. */}
-      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
+          trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch. */
+}
+{
+  flags.socialLogin ? <SocialButtons disabled={pending} /> : null;
+}
 ```
 
 - [ ] **Step 6: Chạy test — XANH**
@@ -963,6 +975,7 @@ git commit -m "feat(auth): go Microsoft, noi Google vao cong vai tro, va gate br
 ### Task 5: Lối thoát cho email chưa xác minh · ẩn form mật khẩu với user Google thuần
 
 **Files:**
+
 - Modify: `src/components/Auth/LoginForm.tsx`
 - Modify: `src/components/Auth/LoginForm.test.tsx`
 - Modify: `src/app/account/page.tsx`
@@ -1060,15 +1073,15 @@ mock sẵn có của `LoginForm.test.tsx`. Theo tiền lệ, nhưng đọc trong
 Thêm vào `LoginForm.tsx`:
 
 ```tsx
-  // Better Auth chuyển hướng thất bại về `errorCallbackURL` kèm ?error=<code>
-  // (oauth2/errors.mjs). `account_not_linked` là ca duy nhất người dùng tự gỡ
-  // được, nên chỉ dịch mã đó; mã khác im lặng để không doạ người dùng bằng chuỗi
-  // máy móc. Danh sách trắng, không phải catch-all.
-  const [oauthError, setOauthError] = useState<string | null>(null);
-  useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("error");
-    if (code === "account_not_linked") setOauthError(t("auth.social.accountNotLinked"));
-  }, [t]);
+// Better Auth chuyển hướng thất bại về `errorCallbackURL` kèm ?error=<code>
+// (oauth2/errors.mjs). `account_not_linked` là ca duy nhất người dùng tự gỡ
+// được, nên chỉ dịch mã đó; mã khác im lặng để không doạ người dùng bằng chuỗi
+// máy móc. Danh sách trắng, không phải catch-all.
+const [oauthError, setOauthError] = useState<string | null>(null);
+useEffect(() => {
+  const code = new URLSearchParams(window.location.search).get("error");
+  if (code === "account_not_linked") setOauthError(t("auth.social.accountNotLinked"));
+}, [t]);
 ```
 
 Test tương ứng đặt query bằng `window.history.replaceState` trước khi render, vì không có
@@ -1081,11 +1094,13 @@ window.history.replaceState({}, "", "/login?error=account_not_linked");
 và render ngay trên form, cạnh chỗ `error` sẵn có:
 
 ```tsx
-      {oauthError ? (
-        <ModernAlert severity="warning" sx={{ mb: 2 }}>
-          {oauthError}
-        </ModernAlert>
-      ) : null}
+{
+  oauthError ? (
+    <ModernAlert severity="warning" sx={{ mb: 2 }}>
+      {oauthError}
+    </ModernAlert>
+  ) : null;
+}
 ```
 
 - [ ] **Step 5: Truyền `hasPassword` từ `/account`**
@@ -1093,17 +1108,17 @@ và render ngay trên form, cạnh chỗ `error` sẵn có:
 Trong `src/app/account/page.tsx` (đã là Server Component), trước phần render:
 
 ```tsx
-  // Tài khoản Google thuần không có hàng `credential` nào, nên không có mật khẩu
-  // để đổi. Server đã trả lỗi đúng (CREDENTIAL_ACCOUNT_NOT_FOUND, D-317) nhưng
-  // hiện một cái form chỉ để nó báo lỗi là UX tồi — ẩn hẳn.
-  const hasPassword =
-    (await prisma.account.count({
-      where: { userId: user.id, providerId: "credential" },
-    })) > 0;
+// Tài khoản Google thuần không có hàng `credential` nào, nên không có mật khẩu
+// để đổi. Server đã trả lỗi đúng (CREDENTIAL_ACCOUNT_NOT_FOUND, D-317) nhưng
+// hiện một cái form chỉ để nó báo lỗi là UX tồi — ẩn hẳn.
+const hasPassword =
+  (await prisma.account.count({
+    where: { userId: user.id, providerId: "credential" },
+  })) > 0;
 ```
 
 ```tsx
-        <ChangePasswordSection hasPassword={hasPassword} />
+<ChangePasswordSection hasPassword={hasPassword} />
 ```
 
 Trong `ChangePasswordSection.tsx`, thêm prop và nhánh sớm:
@@ -1142,6 +1157,7 @@ git commit -m "feat(auth): loi thoat cho email chua xac minh + an form mat khau 
 ### Task 6: Kiểm toàn cục · docs · Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append `D-326`)
 - Modify: `docs/auth.md`
 

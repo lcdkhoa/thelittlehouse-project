@@ -40,7 +40,7 @@ SVG primitive.
     one (both are px). There is no `fontSize="inherit"` equivalent — pick the nearest fixed px
     from the call site and hardcode it.
   - MUI `color="action"|"primary"|"error"|...` → drop the prop, move color to `sx={{ color:
-    "text.secondary" }}` (or whatever the palette token resolves to) on the custom icon — it
+"text.secondary" }}` (or whatever the palette token resolves to) on the custom icon — it
     forwards `sx` to the root `<svg>` via `IconBase`.
   - A `Record<string, ComponentType>` typed against MUI's `SvgIcon` (e.g.
     `src/components/HelpGuide/groupIcons.ts`) must have its type changed to
@@ -50,7 +50,7 @@ SVG primitive.
     swap — Task 1 adds `data-testid` pass-through to `IconBase`; the swap task passes an explicit
     `data-testid="kebab-name-icon"` at that call site and updates the assertion string to match.
 - **Testing:** per `CLAUDE.md`, a pure icon swap inside an already-presentational component needs
-  no *new* test — but any *existing* test that named the old MUI icon (testid, snapshot, a prop
+  no _new_ test — but any _existing_ test that named the old MUI icon (testid, snapshot, a prop
   only MUI icons have) must be updated in the same task, and the file's existing test suite must
   stay green.
 - After every task that touches `src/components/icons/`: `npx vitest run src/components/icons/`.
@@ -66,38 +66,38 @@ SVG primitive.
 
 New generic glyph → the MUI icon(s) it replaces. (Brand marks are separate, see Phase 2.)
 
-| New icon (kebab) | Replaces | Notes |
-|---|---|---|
-| `copy` | `ContentCopy`, `ContentCopyOutlined` | |
-| `undo` | `Undo` | |
-| `redo` | `Redo` | |
-| `align-left` / `align-center` / `align-right` | `FormatAlignLeft/Center/Right` | 3 distinct glyphs, one task |
-| `divider` | `HorizontalRule` | |
-| `strikethrough` | `StrikethroughS` | |
-| `subscript` / `superscript` | `Subscript` / `Superscript` | mirrored pair |
-| `table` | `TableChartOutlined` | |
-| `code` | `Code` | |
-| `braces` | `DataObject` | |
-| `color-reset` | `FormatColorReset` | `FormatColorText`/`BorderColor` reuse `palette`, no new glyph |
-| `aspect-ratio` | `AspectRatio` | |
-| `flip` | `Flip` | |
-| `rotate-left` / `rotate-right` | `RotateLeft` / `RotateRight` | mirrored pair |
-| `swap-horizontal` | `SwapHoriz` | |
-| `minus` | `Remove` | mirrors existing `plus`; also covers the pricing "not included" marker |
-| `bell` | `NotificationsOutlined`, `NotificationsNoneOutlined` | **one** glyph for both read/unread — the unread `Badge` already carries that signal, drop the conditional |
-| `mark-all-read` | `DoneAll` | |
-| `log-in` | `Login` | mirrors existing `log-out` |
-| `user-circle` | `AccountCircleOutlined` | single-person avatar, distinct from plural `users` |
-| `chalkboard` | `CoPresentOutlined` | **teacher** role icon — see Task 13, must stay visually distinct from `graduation-cap` |
-| `alert-circle` | `ErrorOutlined`, `ErrorOutlineOutlined`, `ErrorRounded` | circle+! distinct from the existing triangle `alert` (= `WarningRounded`) |
-| `cancel-circle` | `Cancel` | wrong-answer marker (chart quiz), distinct from bare `x` |
-| `verified-badge` | `VerifiedOutlined`, `VerifiedUserOutlined` | |
-| `eye-off` | `VisibilityOffOutlined` | mirrors existing `eye` |
-| `chevron-double` | `KeyboardDoubleArrowLeft/Right` | mirrors existing `chevron`'s rotate-via-`sx` convention |
-| `trending-up` | `TrendingUpOutlined` | distinct from `chart-bar` |
-| `trophy` | `EmojiEventsOutlined` | distinct from `medal`/`crown` |
-| `list-check` | `QuizOutlined` | HelpGuide "quiz" topic group — must differ from `clipboard-check` (already "grading" in the same map) |
-| `gamepad` | `SportsEsportsOutlined` | |
+| New icon (kebab)                              | Replaces                                                | Notes                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `copy`                                        | `ContentCopy`, `ContentCopyOutlined`                    |                                                                                                           |
+| `undo`                                        | `Undo`                                                  |                                                                                                           |
+| `redo`                                        | `Redo`                                                  |                                                                                                           |
+| `align-left` / `align-center` / `align-right` | `FormatAlignLeft/Center/Right`                          | 3 distinct glyphs, one task                                                                               |
+| `divider`                                     | `HorizontalRule`                                        |                                                                                                           |
+| `strikethrough`                               | `StrikethroughS`                                        |                                                                                                           |
+| `subscript` / `superscript`                   | `Subscript` / `Superscript`                             | mirrored pair                                                                                             |
+| `table`                                       | `TableChartOutlined`                                    |                                                                                                           |
+| `code`                                        | `Code`                                                  |                                                                                                           |
+| `braces`                                      | `DataObject`                                            |                                                                                                           |
+| `color-reset`                                 | `FormatColorReset`                                      | `FormatColorText`/`BorderColor` reuse `palette`, no new glyph                                             |
+| `aspect-ratio`                                | `AspectRatio`                                           |                                                                                                           |
+| `flip`                                        | `Flip`                                                  |                                                                                                           |
+| `rotate-left` / `rotate-right`                | `RotateLeft` / `RotateRight`                            | mirrored pair                                                                                             |
+| `swap-horizontal`                             | `SwapHoriz`                                             |                                                                                                           |
+| `minus`                                       | `Remove`                                                | mirrors existing `plus`; also covers the pricing "not included" marker                                    |
+| `bell`                                        | `NotificationsOutlined`, `NotificationsNoneOutlined`    | **one** glyph for both read/unread — the unread `Badge` already carries that signal, drop the conditional |
+| `mark-all-read`                               | `DoneAll`                                               |                                                                                                           |
+| `log-in`                                      | `Login`                                                 | mirrors existing `log-out`                                                                                |
+| `user-circle`                                 | `AccountCircleOutlined`                                 | single-person avatar, distinct from plural `users`                                                        |
+| `chalkboard`                                  | `CoPresentOutlined`                                     | **teacher** role icon — see Task 13, must stay visually distinct from `graduation-cap`                    |
+| `alert-circle`                                | `ErrorOutlined`, `ErrorOutlineOutlined`, `ErrorRounded` | circle+! distinct from the existing triangle `alert` (= `WarningRounded`)                                 |
+| `cancel-circle`                               | `Cancel`                                                | wrong-answer marker (chart quiz), distinct from bare `x`                                                  |
+| `verified-badge`                              | `VerifiedOutlined`, `VerifiedUserOutlined`              |                                                                                                           |
+| `eye-off`                                     | `VisibilityOffOutlined`                                 | mirrors existing `eye`                                                                                    |
+| `chevron-double`                              | `KeyboardDoubleArrowLeft/Right`                         | mirrors existing `chevron`'s rotate-via-`sx` convention                                                   |
+| `trending-up`                                 | `TrendingUpOutlined`                                    | distinct from `chart-bar`                                                                                 |
+| `trophy`                                      | `EmojiEventsOutlined`                                   | distinct from `medal`/`crown`                                                                             |
+| `list-check`                                  | `QuizOutlined`                                          | HelpGuide "quiz" topic group — must differ from `clipboard-check` (already "grading" in the same map)     |
+| `gamepad`                                     | `SportsEsportsOutlined`                                 |                                                                                                           |
 
 Icons that already exist and just need wiring (no new glyph): `lock`, `check`, `check-circle`,
 `x`, `graduation-cap`, `book-open`, `crown` (for every `WorkspacePremiumOutlined`/`DiamondOutlined`
@@ -121,10 +121,12 @@ screen, not a second drawn glyph).
 ### Task 1: `IconBase` forwards `data-testid`
 
 **Files:**
+
 - Modify: `src/components/icons/types.ts`, `src/components/icons/IconBase.tsx`
 - Test: `src/components/icons/IconBase.test.tsx`
 
 **Interfaces:**
+
 - Produces: `IconProps` gains an optional `"data-testid"?: string`; every existing and future
   icon component accepts and forwards it (they all spread `IconProps` into `IconBase`).
 
@@ -194,9 +196,11 @@ git commit -m "feat(icons): forward data-testid through IconBase"
 ### Task 2: Complete the `IconName` union
 
 **Files:**
+
 - Modify: `src/components/icons/types.ts`
 
 **Interfaces:**
+
 - Produces: `IconName` includes `"pause" | "headphones" | "filter" | "home"`, matching the 4
   barrel exports (`PauseIcon`, `HeadphonesIcon`, `FilterIcon`, `HomeIcon`) that were missing from
   the union.
@@ -217,6 +221,7 @@ export type IconName =
   | "home"
   | "tag";
 ```
+
 (Insert `"pause"` / `"headphones"` right after `"play"` and before `"help"`, matching barrel
 export order; insert `"filter"` right after `"search"`; insert `"home"` right after `"ban"` and
 before `"tag"` — matching `index.ts`'s declared order so the manifest stays easy to diff against
@@ -246,7 +251,7 @@ assertion**, run the suite. Do this for every glyph in the task before moving to
 When a glyph's standard visual convention isn't obvious from the metaphor name alone (e.g. what
 exactly "align-center" or "aspect-ratio" looks like as a pictogram), check how a mainstream open
 icon set draws it — Lucide (the set shadcn/ui pairs with) or Simple Icons for brand marks — for
-the *silhouette/convention* only, then hand-draw it fresh inside this set's 24×24 grid with this
+the _silhouette/convention_ only, then hand-draw it fresh inside this set's 24×24 grid with this
 set's stroke/keyline/tick rules; never import or trace a foreign icon's raw path data into this
 repo.
 **Before considering any glyph in a task done**, build `scratch/icon-preview.html` (outside the
@@ -257,6 +262,7 @@ it, and look — this is the step every rationalization in the skill's table ski
 ### Task 3: Editor text-formatting icons (14 glyphs)
 
 **Files:**
+
 - Create: `src/components/icons/CopyIcon.tsx`, `UndoIcon.tsx`, `RedoIcon.tsx`,
   `AlignLeftIcon.tsx`, `AlignCenterIcon.tsx`, `AlignRightIcon.tsx`, `DividerIcon.tsx`,
   `StrikethroughIcon.tsx`, `SubscriptIcon.tsx`, `SuperscriptIcon.tsx`, `TableIcon.tsx`,
@@ -265,6 +271,7 @@ it, and look — this is the step every rationalization in the skill's table ski
   `src/components/icons/icons.test.tsx`
 
 **Interfaces:**
+
 - Produces: 14 new named exports from `@/components/icons`, all 24×24 `IconBase` consumers, all
   in the `IconName` union.
 
@@ -273,6 +280,7 @@ it, and look — this is the step every rationalization in the skill's table ski
 ```bash
 grep -rn "FormatBold\|FormatAlign\|Undo\|Redo\|StrikethroughS\|Subscript\|TableChartOutlined\|<Code\|DataObject\|FormatColorReset" src/components/BlockEditor/
 ```
+
 These all render inside `BlockEditor/Toolbar.tsx`'s toggle buttons at a small fixed size (confirm
 the exact `fontSize`/`sx` on the existing `FormatBold` etc. in that file — draw for that size, not
 24px default).
@@ -293,6 +301,7 @@ export default function CopyIcon(props: IconProps) {
   );
 }
 ```
+
 Repeat for the other 13 — `undo`/`redo` as a mirrored curved-arrow pair, `align-left/center/right`
 as three left/centered/right stroke groups of equal weight, `divider` as a single horizontal
 `data-draw` tick, `strikethrough` as an "S" shape with a center-crossing stroke (filled, per the
@@ -362,6 +371,7 @@ git commit -m "feat(icons): add editor text-formatting glyphs (copy/undo/redo/al
 ### Task 4: Editor image-node icons (6 glyphs)
 
 **Files:**
+
 - Create: `src/components/icons/AspectRatioIcon.tsx`, `FlipIcon.tsx`, `RotateLeftIcon.tsx`,
   `RotateRightIcon.tsx`, `SwapHorizontalIcon.tsx`, `MinusIcon.tsx`
 - Modify: `index.ts`, `types.ts`, `icons.test.tsx`
@@ -370,10 +380,10 @@ Same 6-step recipe as Task 3.
 
 - [ ] **Step 1:** `grep -rn "AspectRatio\|Flip\|RotateLeft\|RotateRight\|SwapHoriz\|<Remove" src/components/BlockEditor/extensions/ImageNode.tsx` to confirm current sizes (image toolbar buttons, likely `fontSize="small"`).
 - [ ] **Step 2:** Draw `aspect-ratio` (corner brackets, like a crop marker), `flip` (mirrored
-  vertical arrow pair over a line), `rotate-left`/`rotate-right` as a mirrored pair (curved arrow
-  around a corner, opposite direction), `swap-horizontal` (two horizontal arrows, opposite
-  direction, offset rows), `minus` as the literal mirror of the existing `PlusIcon` (open
-  `PlusIcon.tsx` first and reuse its horizontal stroke, dropping the vertical one).
+      vertical arrow pair over a line), `rotate-left`/`rotate-right` as a mirrored pair (curved arrow
+      around a corner, opposite direction), `swap-horizontal` (two horizontal arrows, opposite
+      direction, offset rows), `minus` as the literal mirror of the existing `PlusIcon` (open
+      `PlusIcon.tsx` first and reuse its horizontal stroke, dropping the vertical one).
 - [ ] **Step 3:** export + register all 6, union entries `"aspect-ratio" | "flip" | "rotate-left" | "rotate-right" | "swap-horizontal" | "minus"`.
 - [ ] **Step 4:** batch table + count bump in `icons.test.tsx`.
 - [ ] **Step 5:** render-and-look at the `ImageNode.tsx` toolbar size; run `npx vitest run src/components/icons/`.
@@ -382,44 +392,46 @@ Same 6-step recipe as Task 3.
 ### Task 5: Notifications & account icons (5 glyphs)
 
 **Files:**
+
 - Create: `src/components/icons/BellIcon.tsx`, `MarkAllReadIcon.tsx`, `LogInIcon.tsx`,
   `UserCircleIcon.tsx`, `ChalkboardIcon.tsx`
 - Modify: `index.ts`, `types.ts`, `icons.test.tsx`
 
 - [ ] **Step 1:** confirm sizes at the real call sites: `grep -rn "NotificationsOutlined\|NotificationsNoneOutlined\|DoneAll\|Login\|AccountCircleOutlined\|CoPresentOutlined" src/components/Header src/components/Notifications src/components/Auth`.
 - [ ] **Step 2:** draw `bell` (single glyph, no filled/outline dual state — the unread `Badge`
-  dot carries that signal, not the icon shape), `mark-all-read` (double check with a short
-  underline, distinct from the existing single-stroke `check`), `log-in` as the literal mirror of
-  the existing `LogOutIcon` (open it first — door + arrow, reverse the arrow direction),
-  `user-circle` (a head-and-shoulders silhouette inside a circle, distinct from the plural
-  `UsersIcon`), `chalkboard` (an easel/board with a short pointer stroke — **must** read
-  differently from `graduation-cap` side-by-side; this is the icon that fixes the RoleChoiceCard
-  bug in Task 13, so check it against `graduation-cap` specifically in the preview page, not just
-  in isolation).
+      dot carries that signal, not the icon shape), `mark-all-read` (double check with a short
+      underline, distinct from the existing single-stroke `check`), `log-in` as the literal mirror of
+      the existing `LogOutIcon` (open it first — door + arrow, reverse the arrow direction),
+      `user-circle` (a head-and-shoulders silhouette inside a circle, distinct from the plural
+      `UsersIcon`), `chalkboard` (an easel/board with a short pointer stroke — **must** read
+      differently from `graduation-cap` side-by-side; this is the icon that fixes the RoleChoiceCard
+      bug in Task 13, so check it against `graduation-cap` specifically in the preview page, not just
+      in isolation).
 - [ ] **Step 3:** export + register; union: `"bell" | "mark-all-read" | "log-in" | "user-circle" | "chalkboard"`.
 - [ ] **Step 4:** batch table + count bump.
 - [ ] **Step 5:** render-and-look — specifically confirm `chalkboard` vs `graduation-cap` are
-  unambiguous at 18-22px (the size both render at in `RoleChoiceCard`/`HeaderAuth`). Run
-  `npx vitest run src/components/icons/`.
+      unambiguous at 18-22px (the size both render at in `RoleChoiceCard`/`HeaderAuth`). Run
+      `npx vitest run src/components/icons/`.
 - [ ] **Step 6:** commit: `feat(icons): add notification/account glyphs (bell/mark-all-read/log-in/user-circle/chalkboard)`.
 
 ### Task 6: Feedback/status icons (5 glyphs)
 
 **Files:**
+
 - Create: `src/components/icons/AlertCircleIcon.tsx`, `CancelCircleIcon.tsx`,
   `VerifiedBadgeIcon.tsx`, `EyeOffIcon.tsx`, `ChevronDoubleIcon.tsx`
 - Modify: `index.ts`, `types.ts`, `icons.test.tsx`
 
 - [ ] **Step 1:** confirm sizes: `grep -rn "ErrorOutlined\|ErrorOutlineOutlined\|ErrorRounded\|<Cancel\|VerifiedOutlined\|VerifiedUserOutlined\|VisibilityOffOutlined\|KeyboardDoubleArrow" src/components/Media src/components/quiz src/components/ModernTextField src/components/ModernHelpTooltip src/app/verify src/components/Landing src/components/ModernDateTimePicker`.
 - [ ] **Step 2:** draw `alert-circle` (circle + exclamation — open the existing `AlertIcon.tsx`
-  first; it's a *triangle* + exclamation, so `alert-circle` must differ only in the outer shape,
-  keep the same exclamation mark for visual family), `cancel-circle` (circle + the existing `x`
-  glyph's stroke, mirroring how `check-circle` wraps `check`), `verified-badge` (a scalloped
-  badge/shield outline + a small tick — must not collide with `check-square`'s "framed card +
-  tick" per the skill's taken-metaphor table: use a badge/shield outline, not a card), `eye-off`
-  as the literal mirror of the existing `EyeIcon.tsx` (open it first, add the diagonal strike
-  line), `chevron-double` following the existing `ChevronIcon.tsx`'s single-glyph-rotated-via-sx
-  convention (two chevrons offset, not two separate LTR/RTL variants).
+      first; it's a _triangle_ + exclamation, so `alert-circle` must differ only in the outer shape,
+      keep the same exclamation mark for visual family), `cancel-circle` (circle + the existing `x`
+      glyph's stroke, mirroring how `check-circle` wraps `check`), `verified-badge` (a scalloped
+      badge/shield outline + a small tick — must not collide with `check-square`'s "framed card +
+      tick" per the skill's taken-metaphor table: use a badge/shield outline, not a card), `eye-off`
+      as the literal mirror of the existing `EyeIcon.tsx` (open it first, add the diagonal strike
+      line), `chevron-double` following the existing `ChevronIcon.tsx`'s single-glyph-rotated-via-sx
+      convention (two chevrons offset, not two separate LTR/RTL variants).
 - [ ] **Step 3:** export + register; union: `"alert-circle" | "cancel-circle" | "verified-badge" | "eye-off" | "chevron-double"`.
 - [ ] **Step 4:** batch table + count bump.
 - [ ] **Step 5:** render-and-look, specifically `alert-circle` vs `alert` (triangle) side by side, and `cancel-circle` vs `x` alone (must not look identical at the 18px chart-quiz size). Run `npx vitest run src/components/icons/`.
@@ -428,21 +440,22 @@ Same 6-step recipe as Task 3.
 ### Task 7: Marketing/misc icons (4 glyphs)
 
 **Files:**
+
 - Create: `src/components/icons/TrendingUpIcon.tsx`, `TrophyIcon.tsx`, `ListCheckIcon.tsx`,
   `GamepadIcon.tsx`
 - Modify: `index.ts`, `types.ts`, `icons.test.tsx`
 
 - [ ] **Step 1:** confirm sizes: `grep -rn "TrendingUpOutlined\|EmojiEventsOutlined\|QuizOutlined\|SportsEsportsOutlined" src/components/Landing src/components/HelpGuide`.
 - [ ] **Step 2:** draw `trending-up` (rising zigzag line + arrowhead, distinct from the existing
-  bar-shaped `chart-bar`), `trophy` (a cup-with-handles silhouette, distinct from `medal`'s
-  ribboned disc and `crown`'s points), `list-check` (three short list rows with a check on one —
-  must read distinctly from `clipboard-check`, which is used for a *different* HelpGuide topic
-  group in the same map: no clipboard/clip element on this one, just bare rows), `gamepad`
-  (rounded rectangle body + d-pad cross + two round buttons).
+      bar-shaped `chart-bar`), `trophy` (a cup-with-handles silhouette, distinct from `medal`'s
+      ribboned disc and `crown`'s points), `list-check` (three short list rows with a check on one —
+      must read distinctly from `clipboard-check`, which is used for a _different_ HelpGuide topic
+      group in the same map: no clipboard/clip element on this one, just bare rows), `gamepad`
+      (rounded rectangle body + d-pad cross + two round buttons).
 - [ ] **Step 3:** export + register; union: `"trending-up" | "trophy" | "list-check" | "gamepad"`.
 - [ ] **Step 4:** batch table + count bump.
 - [ ] **Step 5:** render-and-look — `list-check` next to `clipboard-check` specifically (they sit
-  in the same `groupIcons.ts` map, Task 17). Run `npx vitest run src/components/icons/`.
+      in the same `groupIcons.ts` map, Task 17). Run `npx vitest run src/components/icons/`.
 - [ ] **Step 6:** commit: `feat(icons): add marketing/misc glyphs (trending-up/trophy/list-check/gamepad)`.
 
 ---
@@ -450,6 +463,7 @@ Same 6-step recipe as Task 3.
 ## Phase 2 — Brand icons
 
 **Files (all three tasks):**
+
 - Create: `src/components/icons/brands/GoogleIcon.tsx`, `src/components/icons/brands/FacebookIcon.tsx`, `src/components/icons/brands/MessengerIcon.tsx`, `src/components/icons/brands/index.ts`
 
 These do **not** use `IconBase` — they're fixed-color, non-stroke brand marks (multi-color for
@@ -465,11 +479,13 @@ the rest of the set for consistent sizing at call sites.
 ### Task 8: Google brand icon — formalize and wire
 
 **Files:**
+
 - Create: `src/components/icons/brands/GoogleIcon.tsx`, `src/components/icons/brands/index.ts`
 - Modify: `src/components/Auth/SocialButtons.tsx`
 - Test: `src/components/Auth/SocialButtons.test.tsx` **[audited, not re-verified — grep first]**
 
 **Interfaces:**
+
 - Produces: `GoogleIcon` — a `{ size?: number }`-only component (no `IconBase`, fixed colors),
   default export, plus a named re-export from `brands/index.ts`.
 
@@ -512,7 +528,7 @@ export { default as GoogleIcon } from "./GoogleIcon";
 ```
 
 - [ ] **Step 3: Wire into `SocialButtons.tsx`** — delete the local `GoogleMark` function and its
-  comment block, import the new one instead:
+      comment block, import the new one instead:
 
 ```tsx
 import { GoogleIcon } from "@/components/icons/brands";
@@ -545,11 +561,12 @@ git commit -m "refactor(icons): move GoogleMark into src/components/icons/brands
 ### Task 9: Facebook brand icon (create only, not wired)
 
 **Files:**
+
 - Create: `src/components/icons/brands/FacebookIcon.tsx`
 - Modify: `src/components/icons/brands/index.ts`
 
 - [ ] **Step 1: Draw the official Facebook "f" mark** — flat brand blue circle/square + white "f",
-  24×24 viewBox, same `{ size?: number }` shape as `GoogleIcon`.
+      24×24 viewBox, same `{ size?: number }` shape as `GoogleIcon`.
 
 ```tsx
 // src/components/icons/brands/FacebookIcon.tsx
@@ -576,8 +593,8 @@ export { default as FacebookIcon } from "./FacebookIcon";
 ```
 
 - [ ] **Step 3: Render-and-look** at 18/24/32px in the same scratch preview page as Phase 1, next
-  to the Google mark, confirm proportions read as a clean "f" glyph (not a lowercase letter blur
-  at small size).
+      to the Google mark, confirm proportions read as a clean "f" glyph (not a lowercase letter blur
+      at small size).
 
 - [ ] **Step 4: Commit**
 
@@ -589,12 +606,13 @@ git commit -m "feat(icons): add Facebook brand icon (unwired, for future use)"
 ### Task 10: Messenger brand icon (create only, not wired)
 
 **Files:**
+
 - Create: `src/components/icons/brands/MessengerIcon.tsx`
 - Modify: `src/components/icons/brands/index.ts`
 
 - [ ] **Step 1: Draw the Messenger gradient chat-bubble mark** — the rounded bubble-with-tail
-  shape and lightning-bolt glyph, `linearGradient` fill (purple→pink→orange, matching current
-  Messenger brand colors), same `{ size?: number }` shape.
+      shape and lightning-bolt glyph, `linearGradient` fill (purple→pink→orange, matching current
+      Messenger brand colors), same `{ size?: number }` shape.
 
 ```tsx
 // src/components/icons/brands/MessengerIcon.tsx
@@ -633,7 +651,7 @@ export { default as MessengerIcon } from "./MessengerIcon";
 ```
 
 - [ ] **Step 3: Render-and-look** at 18/24/32px, confirm the gradient renders (not a solid
-  fallback color) and the lightning-bolt glyph reads at small size.
+      fallback color) and the lightning-bolt glyph reads at small size.
 
 - [ ] **Step 4: Commit**
 
@@ -655,6 +673,7 @@ directory that names the old icon, (5) run that file's test(s), (6) commit.
 ### Task 11: BlockEditor authoring toolbar
 
 **Files:**
+
 - Modify: `src/components/BlockEditor/Toolbar.tsx`, `src/components/BlockEditor/extensions/ImageNode.tsx`, `src/components/BlockEditor/richText/MathButton.tsx`, `src/components/BlockEditor/richText/SymbolPicker.tsx`, `src/components/BlockEditor/richText/ColorMenu.tsx`
 - Test: whatever `.test.tsx` exists alongside each of the above (confirmed present: `Toolbar` and
   editor tests are called out in `CLAUDE.md` as flaky save-flow tests — do not attribute new
@@ -663,28 +682,28 @@ directory that names the old icon, (5) run that file's test(s), (6) commit.
 
 **Mapping for `Toolbar.tsx`** (verified import block, 21 icons):
 
-| MUI import (as written in the file) | → |
-|---|---|
-| `Code` | `CodeIcon` |
-| `DataObject` | `BracesIcon` |
-| `IntegrationInstructionsOutlined` | `ExternalLinkIcon` |
-| `LockOutlined` | `LockIcon` |
-| `FormatAlignCenter` / `FormatAlignLeft` / `FormatAlignRight` | `AlignCenterIcon` / `AlignLeftIcon` / `AlignRightIcon` |
-| `FormatBold` | `BoldIcon` |
-| `FormatItalic` | `ItalicIcon` |
-| `FormatListBulleted` | `BulletListIcon` |
-| `FormatListNumbered` | `NumberedListIcon` |
-| `FormatQuote` | `QuoteIcon` |
-| `HorizontalRule as HorizontalRuleIcon` | `DividerIcon` (drop the alias, import as `DividerIcon` directly) |
-| `ImageOutlined` | `ImageIcon` |
-| `LightbulbOutlined` | `LightbulbIcon` |
-| `Redo` | `RedoIcon` |
-| `StrikethroughS` | `StrikethroughIcon` |
-| `Subscript as SubscriptIcon` | `SubscriptIcon` (drop the alias) |
-| `Superscript as SuperscriptIcon` | `SuperscriptIcon` (drop the alias) |
-| `TableChartOutlined` | `TableIcon` |
-| `Undo` | `UndoIcon` |
-| `VideocamOutlined` | `VideoIcon` |
+| MUI import (as written in the file)                          | →                                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `Code`                                                       | `CodeIcon`                                                       |
+| `DataObject`                                                 | `BracesIcon`                                                     |
+| `IntegrationInstructionsOutlined`                            | `ExternalLinkIcon`                                               |
+| `LockOutlined`                                               | `LockIcon`                                                       |
+| `FormatAlignCenter` / `FormatAlignLeft` / `FormatAlignRight` | `AlignCenterIcon` / `AlignLeftIcon` / `AlignRightIcon`           |
+| `FormatBold`                                                 | `BoldIcon`                                                       |
+| `FormatItalic`                                               | `ItalicIcon`                                                     |
+| `FormatListBulleted`                                         | `BulletListIcon`                                                 |
+| `FormatListNumbered`                                         | `NumberedListIcon`                                               |
+| `FormatQuote`                                                | `QuoteIcon`                                                      |
+| `HorizontalRule as HorizontalRuleIcon`                       | `DividerIcon` (drop the alias, import as `DividerIcon` directly) |
+| `ImageOutlined`                                              | `ImageIcon`                                                      |
+| `LightbulbOutlined`                                          | `LightbulbIcon`                                                  |
+| `Redo`                                                       | `RedoIcon`                                                       |
+| `StrikethroughS`                                             | `StrikethroughIcon`                                              |
+| `Subscript as SubscriptIcon`                                 | `SubscriptIcon` (drop the alias)                                 |
+| `Superscript as SuperscriptIcon`                             | `SuperscriptIcon` (drop the alias)                               |
+| `TableChartOutlined`                                         | `TableIcon`                                                      |
+| `Undo`                                                       | `UndoIcon`                                                       |
+| `VideocamOutlined`                                           | `VideoIcon`                                                      |
 
 **Mapping for `ImageNode.tsx`** (verified import block, 11 icons — `FormatAlignCenter/Left/Right`
 reuse the same `AlignCenterIcon`/`AlignLeftIcon`/`AlignRightIcon` from Task 3, not redrawn):
@@ -711,6 +730,7 @@ rather than silently drawing a second formula glyph, since `calculator` is the s
 ### Task 12: Header & Notifications
 
 **Files:**
+
 - Modify: `src/components/Header/components/HeaderAuth.tsx`, `src/components/Header/components/HeaderSearchBar.tsx`, `src/components/Header/components/HeaderNotificationBell.tsx`, `src/components/Notifications/NotificationListItem.tsx`, `src/components/Notifications/NotificationInbox.tsx`
 
 **Mapping for `HeaderAuth.tsx`** (verified import block):
@@ -722,14 +742,17 @@ rather than silently drawing a second formula glyph, since `calculator` is the s
 
 ```tsx
 // before
-{unread > 0 ? (
-  <NotificationsOutlined sx={{ fontSize: 18 }} />
-) : (
-  <NotificationsNoneOutlined sx={{ fontSize: 18 }} />
-)}
+{
+  unread > 0 ? (
+    <NotificationsOutlined sx={{ fontSize: 18 }} />
+  ) : (
+    <NotificationsNoneOutlined sx={{ fontSize: 18 }} />
+  );
+}
 // after
-<BellIcon size={18} />
+<BellIcon size={18} />;
 ```
+
 And `<DoneAll sx={{ fontSize: 16 }} />` (the "mark all read" button's `startIcon`) → `<MarkAllReadIcon size={16} />`.
 
 **Mapping for `NotificationListItem.tsx`** **[audited, not re-verified]**: `CloseRounded`→`XIcon`.
@@ -745,6 +768,7 @@ And `<DoneAll sx={{ fontSize: 16 }} />` (the "mark all read" button's `startIcon
 ### Task 13: Auth RoleChoiceCard — fix the two-role collision
 
 **Files:**
+
 - Modify: `src/components/Auth/RoleChoiceCard.tsx`
 
 **Why this one is its own task:** the audit's first pass suggested mapping both `SchoolOutlined`
@@ -767,6 +791,7 @@ const Icon = role === "student" ? SchoolOutlined : CoPresentOutlined;
 // ...
 <ChevronRight className="lh-role-arrow" aria-hidden sx={{ ... }} />
 ```
+
 ```tsx
 // after
 import { ChalkboardIcon, ChevronIcon, GraduationCapIcon } from "@/components/icons";
@@ -781,6 +806,7 @@ const Icon = role === "student" ? GraduationCapIcon : ChalkboardIcon;
   sx={{ ml: "auto", flexShrink: 0, color: "text.disabled", transition: "color .15s ease, transform .15s ease" }}
 />
 ```
+
 (Check `ChevronIcon`'s default pointing direction before dropping the `aria-hidden` prop — custom
 icons are `aria-hidden` by default when no `title` is set, per `IconBase`, so the explicit prop is
 redundant and can be dropped; confirm this by reading `IconBase.tsx`'s `aria-hidden={title ?
@@ -794,6 +820,7 @@ undefined : true}` line, already verified in this session.)
 ### Task 14: Shared form/dialog primitives
 
 **Files:**
+
 - Modify: `src/components/ModernPremiumFeature/index.tsx`, `src/components/ModernFormDrawer/index.tsx`, `src/components/ModernTextField/index.tsx`, `src/components/ModernShareButton/index.tsx`, `src/components/ModernFavoriteButton/index.tsx`, `src/components/ModernDateTimePicker/index.tsx`, `src/components/SaveStatus/index.tsx`, `src/components/Buttons/ModernCopyButton.tsx`, `src/app/teach/components/LessonEditor.tsx`
 
 **Mapping** (verified for `ModernTextField`, `ModernDateTimePicker`, `ModernShareButton`;
@@ -802,7 +829,7 @@ undefined : true}` line, already verified in this session.)
 - `ModernPremiumFeature/index.tsx`: `LockOutlined`→`LockIcon`.
 - `ModernFormDrawer/index.tsx`: `Close`→`XIcon`.
 - `ModernTextField/index.tsx` (verified: `Close as CloseIcon, Search as SearchIcon,
-  VisibilityOffOutlined, VisibilityOutlined`): `CloseIcon`→`XIcon`, `SearchIcon`→`SearchIcon`
+VisibilityOffOutlined, VisibilityOutlined`): `CloseIcon`→`XIcon`, `SearchIcon`→`SearchIcon`
   (same local name, just repoint the import source), `VisibilityOffOutlined`→`EyeOffIcon`,
   `VisibilityOutlined`→`EyeIcon`.
 - `ModernShareButton/index.tsx` (verified): `IosShareOutlined`→`SendIcon` — also drop the
@@ -810,13 +837,13 @@ undefined : true}` line, already verified in this session.)
   render-and-look at 18/22px (this component's two call sizes) before finalizing.
 - `ModernFavoriteButton/index.tsx`: `Favorite`/`FavoriteBorder`→`HeartIcon` (both MUI variants
   collapse to the one glyph — favorite state is carried by fill color via `sx`, not a different
-  icon; confirm current code doesn't rely on the *shape* difference between filled/outline
+  icon; confirm current code doesn't rely on the _shape_ difference between filled/outline
   Favorite before collapsing, i.e. check whether it toggles component or just color).
 - `ModernDateTimePicker/index.tsx` (verified: `CalendarTodayOutlined, KeyboardArrowDown,
-  KeyboardArrowLeft, KeyboardArrowRight, KeyboardArrowUp, KeyboardDoubleArrowLeft,
-  KeyboardDoubleArrowRight, ScheduleOutlined`): `CalendarTodayOutlined`→`CalendarIcon`,
+KeyboardArrowLeft, KeyboardArrowRight, KeyboardArrowUp, KeyboardDoubleArrowLeft,
+KeyboardDoubleArrowRight, ScheduleOutlined`): `CalendarTodayOutlined`→`CalendarIcon`,
   `KeyboardArrow{Down,Left,Right,Up}`→`ChevronIcon` rotated per direction via `sx={{ transform:
-  "rotate(...)" }}` (check `ChevronIcon`'s default direction first, rotate relative to it — same
+"rotate(...)" }}` (check `ChevronIcon`'s default direction first, rotate relative to it — same
   convention the existing chevron usages elsewhere in the app already follow),
   `KeyboardDoubleArrow{Left,Right}`→`ChevronDoubleIcon` rotated the same way,
   `ScheduleOutlined`→`ClockIcon`.
@@ -839,10 +866,12 @@ undefined : true}` line, already verified in this session.)
 ### Task 15: Media dialogs
 
 **Files [audited, not re-verified — grep every one before editing]:**
+
 - Modify: `src/components/Media/ImagePickerDialog.tsx`, `src/components/Media/MediaUploadDialog.tsx`, `src/components/Media/MediaSourceDialog.tsx`, `src/components/Media/VideoUrlDialog.tsx`, `src/components/Media/MediaLibraryPicker.tsx`, `src/components/Media/AudioSourceDialog.tsx`
 - Modify (verified): `src/components/Media/EmbedUrlDialog.tsx`
 
 **Mapping:**
+
 - `ImagePickerDialog.tsx`: `Close`→`XIcon`, `CloudUploadOutlined`→`UploadIcon`, `LinkOutlined`→`ExternalLinkIcon`.
 - `MediaUploadDialog.tsx`: `CloudUploadOutlined`→`UploadIcon`, `CheckCircle`(any variant)→`CheckCircleIcon`, `ErrorOutlined`/`ErrorOutlineOutlined`/`ErrorRounded`→`AlertCircleIcon`.
 - `MediaSourceDialog.tsx`: `VideocamOutlined`/`VideoFileOutlined`/`VideoLibraryOutlined`→`VideoIcon`, `LinkOutlined`→`ExternalLinkIcon`.
@@ -861,6 +890,7 @@ undefined : true}` line, already verified in this session.)
 ### Task 16: Quiz ChartInteractive
 
 **Files:**
+
 - Modify: `src/components/quiz/ChartInteractive/index.tsx`, `src/components/quiz/ChartInteractive/PieBuilder.tsx`
 
 **Mapping (verified — the exact JSX read this session):**
@@ -873,8 +903,9 @@ st === "correct" ? (
   <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
 ) : (
   <Cancel sx={{ fontSize: 18, color: "error.main" }} />
-)
+);
 ```
+
 ```tsx
 // after
 import { CancelCircleIcon, CheckCircleIcon } from "@/components/icons";
@@ -883,7 +914,7 @@ st === "correct" ? (
   <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
 ) : (
   <CancelCircleIcon size={18} sx={{ color: "error.main" }} />
-)
+);
 ```
 
 - [ ] **Step 1:** `grep -n "CheckCircle, Cancel" src/components/quiz/ChartInteractive/index.tsx src/components/quiz/ChartInteractive/PieBuilder.tsx` — confirm both.
@@ -896,6 +927,7 @@ st === "correct" ? (
 ### Task 17: HelpGuide
 
 **Files:**
+
 - Modify (verified): `src/components/HelpGuide/groupIcons.ts`, `src/components/HelpGuide/HelpGroupCard.tsx`, `src/components/HelpGuide/HelpNavList.tsx`
 - Modify **[audited, not re-verified]**: `src/components/HelpGuide/HelpMobileNav.tsx`, `src/components/HelpGuide/HelpTierBadge.tsx`, `src/components/HelpGuide/HelpSearch.tsx`, `src/components/HelpGuide/HelpPager.tsx`, `src/components/HelpGuide/HelpScrollTop.tsx`, `src/components/HelpGuide/HelpTocDrawer.tsx`
 
@@ -928,6 +960,7 @@ export const GROUP_ICONS: Record<string, IconComponent> = {
   backup: BackupOutlined,
 };
 ```
+
 ```ts
 // after
 import {
@@ -957,6 +990,7 @@ export const GROUP_ICONS: Record<string, IconComponent> = {
   backup: RestoreIcon,
 };
 ```
+
 (Add `import type { ComponentType } from "react"` or use `React.ComponentType` per this file's
 existing React import style — check whether it already imports `React` as a namespace or uses
 the automatic JSX runtime, and match that convention rather than introducing a new import style.)
@@ -975,6 +1009,7 @@ the automatic JSX runtime, and match that convention rather than introducing a n
 ### Task 18: Landing & marketing
 
 **Files (verified):**
+
 - Modify: `src/components/Landing/MarketingSections.tsx`, `src/components/Landing/HocVuiLanding.tsx`
 
 **Mapping for `MarketingSections.tsx`** (verified import block):
@@ -993,9 +1028,11 @@ the automatic JSX runtime, and match that convention rather than introducing a n
 ### Task 19: Verify/pricing/plan/campaign/misc
 
 **Files [audited, not re-verified — grep every one before editing]:**
+
 - Modify: `src/app/verify/[code]/page.tsx`, `src/app/pricing/PricingTable.tsx`, `src/components/Auth/PlanBenefits.tsx`, `src/components/CampaignBadge/index.tsx`, `src/components/Buttons/UpgradeForm.tsx`, the payment result page (`src/app/payment/result/**` — locate exact filename via grep), `src/app/order/page.tsx`, `src/components/PlanIcon/index.tsx`, `src/app/courses/components/QualityMenu.tsx`, `src/components/ModernHelpTooltip/index.tsx`, `src/components/content/ExternalEmbed.tsx`
 
 **Mapping:**
+
 - `app/verify/[code]/page.tsx`: `BlockOutlined`→`BanIcon`, `VerifiedOutlined`→`VerifiedBadgeIcon`.
 - `app/pricing/PricingTable.tsx`: `Check`→`CheckIcon`, `Remove`→`MinusIcon`.
 - `Auth/PlanBenefits.tsx`: `Check`→`CheckIcon`.
@@ -1022,6 +1059,7 @@ the automatic JSX runtime, and match that convention rather than introducing a n
 ### Task 20: Repo-wide verification + Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append `D-337`)
 
 - [ ] **Step 1: Assert zero remaining MUI icon imports**

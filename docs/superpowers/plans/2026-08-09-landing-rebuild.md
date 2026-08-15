@@ -44,13 +44,13 @@ và dùng lại primitive `LessonTypeIcon` — **không** dựng lại `PlayerRa
 
 ## File Structure
 
-| File | Trách nhiệm |
-| --- | --- |
-| `src/lib/landing-stats.ts` (+ test) | server-only; đếm ba con số, best-effort. |
-| `src/components/Landing/HeroChapterRail.tsx` (+ test) | thẻ rãnh chương thuần trình bày. |
-| `src/components/Landing/content.ts` (+ test) | copy hero mới vi/en; bỏ copy đồng hồ/lời chào đã chết. |
-| `src/components/Landing/index.tsx` (+ test) | hero mới + dải mascot. |
-| `src/app/page.tsx` | thêm truy vấn vào `Promise.all` sẵn có. |
+| File                                                  | Trách nhiệm                                            |
+| ----------------------------------------------------- | ------------------------------------------------------ |
+| `src/lib/landing-stats.ts` (+ test)                   | server-only; đếm ba con số, best-effort.               |
+| `src/components/Landing/HeroChapterRail.tsx` (+ test) | thẻ rãnh chương thuần trình bày.                       |
+| `src/components/Landing/content.ts` (+ test)          | copy hero mới vi/en; bỏ copy đồng hồ/lời chào đã chết. |
+| `src/components/Landing/index.tsx` (+ test)           | hero mới + dải mascot.                                 |
+| `src/app/page.tsx`                                    | thêm truy vấn vào `Promise.all` sẵn có.                |
 
 ---
 
@@ -82,9 +82,25 @@ và dùng lại primitive `LessonTypeIcon` — **không** dựng lại `PlayerRa
 **Interfaces produced:**
 
 ```ts
-export type HeroRailLesson = { id: string; title: LocalizedString | string; type: string; durationMinutes: number | null };
-export type HeroRailData = { courseSlug: string; courseTitle: LocalizedString | string; moduleTitle: LocalizedString | string; moduleIndex: number; lessonCount: number; lessons: HeroRailLesson[] };
-export default function HeroChapterRail({ data }: { data: HeroRailData | null }): JSX.Element | null;
+export type HeroRailLesson = {
+  id: string;
+  title: LocalizedString | string;
+  type: string;
+  durationMinutes: number | null;
+};
+export type HeroRailData = {
+  courseSlug: string;
+  courseTitle: LocalizedString | string;
+  moduleTitle: LocalizedString | string;
+  moduleIndex: number;
+  lessonCount: number;
+  lessons: HeroRailLesson[];
+};
+export default function HeroChapterRail({
+  data,
+}: {
+  data: HeroRailData | null;
+}): JSX.Element | null;
 ```
 
 - [ ] **Step 1: Write the failing test** — chốt: `null` ⇒ không render (hero vẫn dựng được khi DB

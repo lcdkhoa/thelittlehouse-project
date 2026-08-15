@@ -39,12 +39,14 @@ lần đăng nhập đầu, 1 cron mới tự khoá sau 14 ngày, và UI (dialog
 ## Task 1: Schema — thêm `isDemo` / `demoFirstLoginAt` + đăng ký Better Auth field
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (model `User`, gần `banned`)
 - Create: `prisma/migrations/<timestamp>_add_demo_account_fields/migration.sql` (sinh bằng lệnh
   dưới, không hand-author — đây là migration cộng thêm cột nullable/có default, không drop gì)
 - Modify: `src/lib/auth-server.ts:154-172` (khối `additionalFields`)
 
 **Interfaces:**
+
 - Produces: cột `User.isDemo: boolean` (default `false`), `User.demoFirstLoginAt: Date | null` —
   mọi task sau đọc/viết 2 field này qua Prisma (`prisma.user.*`) hoặc qua `data.isDemo`/
   `data.demoFirstLoginAt` khi gọi `auth.api.createUser`.
@@ -133,10 +135,12 @@ git commit -m "feat(db): add User.isDemo + demoFirstLoginAt for admin-provisione
 ## Task 2: `src/lib/demo-accounts.ts` — helper sinh email/tên/mật khẩu theo lô
 
 **Files:**
+
 - Create: `src/lib/demo-accounts.ts`
 - Test: `src/lib/demo-accounts.test.ts`
 
 **Interfaces:**
+
 - Produces: `DEMO_ACCOUNT_DOMAIN: string`, `DEMO_ACCOUNT_MAX_PER_ROLE: number`,
   `demoEmailPrefix(role: "teacher" | "student"): string`,
   `parseDemoNumber(email: string, role: "teacher" | "student"): number | null`,
@@ -313,10 +317,12 @@ git commit -m "feat(lib): add demo-accounts helper (numbering, email/name, passw
 ## Task 3: Validation schema + audit action registry
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (gần `adminSetRoleSchema`, dòng ~1514)
 - Modify: `src/configs/admin-audit-actions.ts`
 
 **Interfaces:**
+
 - Produces: `adminCreateDemoAccountsSchema` (zod) dùng ở Task 4; `AdminAuditAction` gồm thêm
   `"user.create_demo_batch"` và `"user.set_password"`, dùng ở Task 4/5.
 
@@ -368,16 +374,18 @@ git commit -m "feat(admin): add demo-account validation schema + audit actions"
 ## Task 4: `POST /api/admin/demo-accounts` — route tạo theo lô
 
 **Files:**
+
 - Create: `src/app/api/admin/demo-accounts/route.ts`
 - Test: `src/app/api/admin/demo-accounts/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requireAdmin` (`@/lib/auth`), `auth.api.createUser` (`@/lib/auth-server`),
   `logAdminAction` (`@/lib/admin-audit`), `adminCreateDemoAccountsSchema` (`@/lib/validation`),
   `DEMO_ACCOUNT_DOMAIN`/`DEMO_ACCOUNT_MAX_PER_ROLE`/`demoEmail`/`demoEmailPrefix`/`demoName`/
   `generateDemoPassword`/`nextDemoNumbers` (`@/lib/demo-accounts`).
 - Produces: `POST /api/admin/demo-accounts` → `{ success: true, data: { accounts: [{ email,
-  password, name }] } }`.
+password, name }] } }`.
 
 - [ ] **Step 1: Viết test trước (đỏ)**
 
@@ -552,7 +560,11 @@ export async function POST(req: NextRequest) {
       },
       select: { email: true },
     });
-    const numbers = nextDemoNumbers(existing.map((u) => u.email), role, count);
+    const numbers = nextDemoNumbers(
+      existing.map((u) => u.email),
+      role,
+      count,
+    );
     if (numbers[numbers.length - 1] > DEMO_ACCOUNT_MAX_PER_ROLE) {
       return jsonError(
         400,
@@ -616,10 +628,12 @@ git commit -m "feat(admin): add POST /api/admin/demo-accounts batch-create route
 ## Task 5: `POST /api/admin/users/[id]/set-password` — đặt lại mật khẩu 1 lần
 
 **Files:**
+
 - Create: `src/app/api/admin/users/[id]/set-password/route.ts`
 - Test: `src/app/api/admin/users/[id]/set-password/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `generateDemoPassword` (`@/lib/demo-accounts`), `auth.api.setUserPassword`.
 - Produces: `POST /api/admin/users/[id]/set-password` → `{ success: true, data: { id, password } }`.
 
@@ -774,10 +788,12 @@ git commit -m "feat(admin): add POST /api/admin/users/[id]/set-password"
 ## Task 6: Đóng dấu lần đăng nhập thật đầu tiên (session hook)
 
 **Files:**
+
 - Modify: `src/lib/auth-server.ts:240-279` (khối `databaseHooks.session.create.after`)
 - Modify: `src/lib/auth-server.test.ts` (nhóm test `"databaseHooks.session.create.after"`)
 
 **Interfaces:**
+
 - Consumes: `prisma.user.findUnique`/`prisma.user.update` (đã mock qua `prismaMock` trong test có
   sẵn).
 - Produces: sau khi 1 user có `isDemo: true` đăng nhập thật lần đầu (session không có
@@ -789,96 +805,96 @@ Mở `src/lib/auth-server.test.ts`, thêm ngay sau khối `it("resolves effectiv
 ~392-409, trước dấu đóng `});` của `describe`):
 
 ```ts
-  it("stamps demoFirstLoginAt on a demo user's first real login", async () => {
-    const options = await loadAuthOptions();
-    const after = (
-      options.databaseHooks as {
-        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
-      }
-    ).session.create.after;
+it("stamps demoFirstLoginAt on a demo user's first real login", async () => {
+  const options = await loadAuthOptions();
+  const after = (
+    options.databaseHooks as {
+      session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+    }
+  ).session.create.after;
 
-    prismaMock.user.findUnique.mockResolvedValue({
-      tier: "ultra",
-      tierExpiresAt: null,
-      isDemo: true,
-      demoFirstLoginAt: null,
-    });
-    mockGetLimitForTier.mockResolvedValue(10);
-    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
-
-    await after({ userId: "u1" }, ctx);
-
-    expect(prismaMock.user.update).toHaveBeenCalledWith({
-      where: { id: "u1" },
-      data: { demoFirstLoginAt: expect.any(Date) },
-    });
+  prismaMock.user.findUnique.mockResolvedValue({
+    tier: "ultra",
+    tierExpiresAt: null,
+    isDemo: true,
+    demoFirstLoginAt: null,
   });
+  mockGetLimitForTier.mockResolvedValue(10);
+  const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
 
-  it("does not re-stamp demoFirstLoginAt on a second login", async () => {
-    const options = await loadAuthOptions();
-    const after = (
-      options.databaseHooks as {
-        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
-      }
-    ).session.create.after;
+  await after({ userId: "u1" }, ctx);
 
-    prismaMock.user.findUnique.mockResolvedValue({
-      tier: "ultra",
-      tierExpiresAt: null,
-      isDemo: true,
-      demoFirstLoginAt: new Date("2026-01-01"),
-    });
-    mockGetLimitForTier.mockResolvedValue(10);
-    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
-
-    await after({ userId: "u1" }, ctx);
-
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  expect(prismaMock.user.update).toHaveBeenCalledWith({
+    where: { id: "u1" },
+    data: { demoFirstLoginAt: expect.any(Date) },
   });
+});
 
-  it("does not stamp demoFirstLoginAt for an admin-impersonated session", async () => {
-    const options = await loadAuthOptions();
-    const after = (
-      options.databaseHooks as {
-        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
-      }
-    ).session.create.after;
+it("does not re-stamp demoFirstLoginAt on a second login", async () => {
+  const options = await loadAuthOptions();
+  const after = (
+    options.databaseHooks as {
+      session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+    }
+  ).session.create.after;
 
-    prismaMock.user.findUnique.mockResolvedValue({
-      tier: "ultra",
-      tierExpiresAt: null,
-      isDemo: true,
-      demoFirstLoginAt: null,
-    });
-    mockGetLimitForTier.mockResolvedValue(10);
-    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
-
-    await after({ userId: "u1", impersonatedBy: "admin1" }, ctx);
-
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  prismaMock.user.findUnique.mockResolvedValue({
+    tier: "ultra",
+    tierExpiresAt: null,
+    isDemo: true,
+    demoFirstLoginAt: new Date("2026-01-01"),
   });
+  mockGetLimitForTier.mockResolvedValue(10);
+  const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
 
-  it("does not stamp demoFirstLoginAt for a non-demo user", async () => {
-    const options = await loadAuthOptions();
-    const after = (
-      options.databaseHooks as {
-        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
-      }
-    ).session.create.after;
+  await after({ userId: "u1" }, ctx);
 
-    prismaMock.user.findUnique.mockResolvedValue({
-      tier: "free",
-      tierExpiresAt: null,
-      isDemo: false,
-      demoFirstLoginAt: null,
-    });
-    mockGetLimitForTier.mockResolvedValue(2);
-    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+  expect(prismaMock.user.update).not.toHaveBeenCalled();
+});
 
-    await after({ userId: "u1" }, ctx);
+it("does not stamp demoFirstLoginAt for an admin-impersonated session", async () => {
+  const options = await loadAuthOptions();
+  const after = (
+    options.databaseHooks as {
+      session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+    }
+  ).session.create.after;
 
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  prismaMock.user.findUnique.mockResolvedValue({
+    tier: "ultra",
+    tierExpiresAt: null,
+    isDemo: true,
+    demoFirstLoginAt: null,
   });
+  mockGetLimitForTier.mockResolvedValue(10);
+  const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+  await after({ userId: "u1", impersonatedBy: "admin1" }, ctx);
+
+  expect(prismaMock.user.update).not.toHaveBeenCalled();
+});
+
+it("does not stamp demoFirstLoginAt for a non-demo user", async () => {
+  const options = await loadAuthOptions();
+  const after = (
+    options.databaseHooks as {
+      session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+    }
+  ).session.create.after;
+
+  prismaMock.user.findUnique.mockResolvedValue({
+    tier: "free",
+    tierExpiresAt: null,
+    isDemo: false,
+    demoFirstLoginAt: null,
+  });
+  mockGetLimitForTier.mockResolvedValue(2);
+  const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+  await after({ userId: "u1" }, ctx);
+
+  expect(prismaMock.user.update).not.toHaveBeenCalled();
+});
 ```
 
 - [ ] **Step 2: Chạy test, xác nhận đỏ**
@@ -1005,11 +1021,13 @@ git commit -m "feat(auth): stamp demoFirstLoginAt on a demo account's first real
 ## Task 7: Cron tự khoá sau 14 ngày
 
 **Files:**
+
 - Create: `src/app/api/cron/demo-accounts/route.ts`
 - Test: `src/app/api/cron/demo-accounts/route.test.ts`
 - Modify: `vercel.json`
 
 **Interfaces:**
+
 - Consumes: `prisma.user.findMany`/`prisma.user.update`.
 - Produces: `GET /api/cron/demo-accounts` → `{ success: true, expiredCount: number }`.
 
@@ -1160,10 +1178,10 @@ Mở `vercel.json`, thêm entry mới vào mảng `crons` (chạy hằng ngày, 
 tránh dồn tải):
 
 ```json
-    {
-      "path": "/api/cron/demo-accounts",
-      "schedule": "0 4 * * *"
-    }
+{
+  "path": "/api/cron/demo-accounts",
+  "schedule": "0 4 * * *"
+}
 ```
 
 - [ ] **Step 6: Commit**
@@ -1178,6 +1196,7 @@ git commit -m "feat(cron): auto-ban demo accounts 14 days after first login"
 ## Task 8: Filter "chỉ tài khoản demo" trong `/admin/users`
 
 **Files:**
+
 - Modify: `src/app/admin/users/build-where.ts`
 - Modify: `src/app/admin/users/page.tsx`
 - Modify: `src/app/admin/users/UsersToolbar.tsx`
@@ -1187,6 +1206,7 @@ git commit -m "feat(cron): auto-ban demo accounts 14 days after first login"
   create/modify)
 
 **Interfaces:**
+
 - Produces: `isDemoOnlyFilter(filter: string): boolean`; `buildUsersWhere` nhận thêm tham số
   `demoOnly: boolean` (bắt buộc, không optional — mọi call site phải quyết định rõ).
 
@@ -1293,27 +1313,27 @@ export function buildUsersWhere({
 và thay đoạn `return { ... }` ở cuối hàm:
 
 ```ts
-  return {
-    ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
-    // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
-    ...(roles?.length ? { role: { in: roles } } : {}),
-    ...(conditions.length ? { AND: conditions } : {}),
-  };
+return {
+  ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
+  // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
+  ...(roles?.length ? { role: { in: roles } } : {}),
+  ...(conditions.length ? { AND: conditions } : {}),
+};
 ```
 
 bằng:
 
 ```ts
-  return {
-    // Tài khoản demo/marketing ẩn khỏi danh sách chính theo mặc định (D-343) —
-    // KHÁC các lọc khác ở trên: đây là loại trừ mặc định, không phải "bỏ lọc =
-    // không ràng buộc gì". Luôn set, không điều kiện.
-    isDemo: demoOnly,
-    ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
-    // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
-    ...(roles?.length ? { role: { in: roles } } : {}),
-    ...(conditions.length ? { AND: conditions } : {}),
-  };
+return {
+  // Tài khoản demo/marketing ẩn khỏi danh sách chính theo mặc định (D-343) —
+  // KHÁC các lọc khác ở trên: đây là loại trừ mặc định, không phải "bỏ lọc =
+  // không ràng buộc gì". Luôn set, không điều kiện.
+  isDemo: demoOnly,
+  ...(overSeatIds ? { id: { in: overSeatIds } } : {}),
+  // `.length &&` bắt buộc — `{ in: [] }` khớp 0 dòng chứ không phải "bỏ lọc".
+  ...(roles?.length ? { role: { in: roles } } : {}),
+  ...(conditions.length ? { AND: conditions } : {}),
+};
 ```
 
 Thêm hàm mới ngay sau `isOverSeatsFilter`:
@@ -1336,18 +1356,18 @@ npx vitest run src/app/admin/users/build-where.test.ts
 Mở `src/app/admin/users/page.tsx`. Thay:
 
 ```ts
-  const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
+const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
 
-  const where = buildUsersWhere({ q, role, status, tier, overSeatIds });
+const where = buildUsersWhere({ q, role, status, tier, overSeatIds });
 ```
 
 bằng:
 
 ```ts
-  const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
-  const demoOnly = isDemoOnlyFilter(filter);
+const overSeatIds = isOverSeatsFilter(filter) ? await listOverSeatOwnerIds() : null;
+const demoOnly = isDemoOnlyFilter(filter);
 
-  const where = buildUsersWhere({ q, role, status, tier, overSeatIds, demoOnly });
+const where = buildUsersWhere({ q, role, status, tier, overSeatIds, demoOnly });
 ```
 
 và cập nhật import:
@@ -1422,12 +1442,14 @@ git commit -m "feat(admin): hide demo accounts by default, add demoOnly filter"
 ## Task 9: Dialog "Tạo tài khoản demo"
 
 **Files:**
+
 - Create: `src/app/admin/users/CreateDemoAccountsDialog.tsx`
 - Test: `src/app/admin/users/CreateDemoAccountsDialog.test.tsx`
 - Modify: `src/app/admin/users/UsersToolbar.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `POST /api/admin/demo-accounts` (Task 4).
 - Produces: `<CreateDemoAccountsDialog open onClose>` — mounted từ `UsersToolbar`.
 
@@ -1504,7 +1526,13 @@ describe("CreateDemoAccountsDialog", () => {
   it("submits role + count, then shows the one-time credential table", async () => {
     mockFetch.mockResolvedValue(
       okResponse({
-        accounts: [{ email: "giaovien01@ngoinhanho.com.vn", password: "abcdEFGH1234", name: "Giáo viên demo 01" }],
+        accounts: [
+          {
+            email: "giaovien01@ngoinhanho.com.vn",
+            password: "abcdEFGH1234",
+            name: "Giáo viên demo 01",
+          },
+        ],
       }),
     );
     const onClose = vi.fn();
@@ -1512,7 +1540,9 @@ describe("CreateDemoAccountsDialog", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /create/i }));
 
-    await waitFor(() => expect(screen.getByText("giaovien01@ngoinhanho.com.vn")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("giaovien01@ngoinhanho.com.vn")).toBeInTheDocument(),
+    );
     expect(screen.getByText("abcdEFGH1234")).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledWith(
       "/api/admin/demo-accounts",
@@ -1534,13 +1564,17 @@ describe("CreateDemoAccountsDialog", () => {
 
   it("closing after results does not call the API again", async () => {
     mockFetch.mockResolvedValue(
-      okResponse({ accounts: [{ email: "hocsinh01@ngoinhanho.com.vn", password: "xyz", name: "n" }] }),
+      okResponse({
+        accounts: [{ email: "hocsinh01@ngoinhanho.com.vn", password: "xyz", name: "n" }],
+      }),
     );
     const onClose = vi.fn();
     renderWithProviders(<CreateDemoAccountsDialog open onClose={onClose} />);
 
     await userEvent.click(screen.getByRole("button", { name: /create/i }));
-    await waitFor(() => expect(screen.getByText("hocsinh01@ngoinhanho.com.vn")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("hocsinh01@ngoinhanho.com.vn")).toBeInTheDocument(),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /close/i }));
     expect(onClose).toHaveBeenCalledOnce();
@@ -1704,7 +1738,10 @@ export default function CreateDemoAccountsDialog({
             <ModernAlert severity="warning">{t("admin.demoAccounts.oneTimeWarning")}</ModernAlert>
             <Stack spacing={1}>
               {results.map((a) => (
-                <Box key={a.email} sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+                <Box
+                  key={a.email}
+                  sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}
+                >
                   <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)" }}>
                     {a.email}
                   </Typography>
@@ -1774,7 +1811,7 @@ import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
 Thêm state ngay sau `const [q, setQ] = useState(initialQuery);`:
 
 ```ts
-  const [demoDialogOpen, setDemoDialogOpen] = useState(false);
+const [demoDialogOpen, setDemoDialogOpen] = useState(false);
 ```
 
 Thêm nút + dialog vào cuối `return (...)`, ngay sau `<ModernFilter .../>` và trước tag đóng
@@ -1812,12 +1849,14 @@ git commit -m "feat(admin): add create-demo-accounts dialog with one-time creden
 ## Task 10: Badge "Demo" trong bảng `/admin/users`
 
 **Files:**
+
 - Modify: `src/app/admin/users/UsersTable.tsx`
 - Modify: `src/app/admin/users/page.tsx`
 - Modify: `src/app/admin/users/UsersTable.test.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `Row.isDemo: boolean` (mới) truyền từ `page.tsx`.
 
 - [ ] **Step 1: Viết test trước (đỏ)**
@@ -1985,11 +2024,13 @@ git commit -m "feat(admin): show a Demo badge next to the role chip in /admin/us
 ## Task 11: Badge + hạn tự khoá trong trang chi tiết user
 
 **Files:**
+
 - Modify: `src/app/admin/users/[id]/page.tsx`
 - Modify: `src/app/admin/users/[id]/UserActionsPanel.tsx`
 - Modify: `src/app/admin/users/[id]/UserActionsPanel.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `PanelUser.isDemo: boolean`, `PanelUser.demoFirstLoginAt: string | null` (mới).
 
 - [ ] **Step 1: Viết test trước (đỏ)**
@@ -2029,36 +2070,42 @@ Thêm 2 field vào interface `PanelUser` (sau `banReason: string | null;` — đ
 trong file trước khi chèn, dùng đúng tên field đang có):
 
 ```ts
-  isDemo: boolean;
-  demoFirstLoginAt: string | null;
+isDemo: boolean;
+demoFirstLoginAt: string | null;
 ```
 
 Trong JSX, ngay sau dòng hiện có:
 
 ```tsx
-        {isSelf ? <ModernChip tone="neutral" label={t("admin.detail.self")} /> : null}
+{
+  isSelf ? <ModernChip tone="neutral" label={t("admin.detail.self")} /> : null;
+}
 ```
 
 thêm:
 
 ```tsx
-        {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
+{
+  user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null;
+}
 ```
 
 Và ngay dưới dòng hiển thị email (`{user.email}`), thêm dòng hạn tự khoá khi đã có
 `demoFirstLoginAt`:
 
 ```tsx
-      {user.isDemo && user.demoFirstLoginAt ? (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          {t("admin.demoAccounts.autoLockOn", {
-            date: formatDate(
-              new Date(new Date(user.demoFirstLoginAt).getTime() + 14 * 24 * 60 * 60 * 1000),
-              locale,
-            ),
-          })}
-        </Typography>
-      ) : null}
+{
+  user.isDemo && user.demoFirstLoginAt ? (
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+      {t("admin.demoAccounts.autoLockOn", {
+        date: formatDate(
+          new Date(new Date(user.demoFirstLoginAt).getTime() + 14 * 24 * 60 * 60 * 1000),
+          locale,
+        ),
+      })}
+    </Typography>
+  ) : null;
+}
 ```
 
 (Component đã có `formatDate`/`locale` trong scope — dùng lại, không import thêm.)
@@ -2102,6 +2149,7 @@ git commit -m "feat(admin): show Demo badge + auto-lock date on the user detail 
 ## Task 12: Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (mảng `DECISIONS[]`, đuôi `];`)
 
 - [ ] **Step 1: Đọc 20 dòng cuối để lấy đúng ID kế tiếp**

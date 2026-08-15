@@ -1125,44 +1125,13 @@ export const vi = {
       dateFilter: "Khoảng thời gian",
     },
   },
+  // Marketing landing (D-387): toàn bộ copy nằm ở
+  // `src/components/Landing/content.ts` — hai làn giáo viên/học sinh đứng cạnh
+  // nhau ở đó nên không bao giờ ship một nửa bản dịch. Chỉ dòng có nội suy {n}
+  // ở lại đây, vì `translate()` là chỗ duy nhất thay tham số.
   landing: {
-    features: {
-      heading: "Một ngôi trường trong căn nhà nhỏ",
-      subheading: "Mọi thứ bạn cần để học tập sâu và dạy tốt — gói gọn trong một không gian ấm áp.",
-      interactive: {
-        title: "Bài học tương tác",
-        desc: "Video, bài đọc, trắc nghiệm và thảo luận — tích hợp công thức toán & hóa ngay trên trang.",
-      },
-      progress: {
-        title: "Theo sát lộ trình",
-        desc: "Lưu lại tiến độ học tập; sẵn sàng học tiếp ngay khi quay lại.",
-      },
-      certificate: {
-        title: "Chứng chỉ xác thực",
-        desc: "Hoàn thành khóa học để nhận chứng chỉ kèm mã QR tra cứu công khai.",
-      },
-      bilingual: {
-        title: "Song ngữ Việt – Anh",
-        desc: "Chuyển đổi toàn bộ ngôn ngữ giao diện giữa Tiếng Việt và Tiếng Anh chỉ với một chạm.",
-      },
-    },
     featured: {
-      heading: "Khóa học nổi bật",
-      subheading: "Những khóa học được học sinh tin tưởng nhất.",
       students: "{n} học sinh",
-      viewAll: "Khám phá tất cả khóa học",
-    },
-    pricing: {
-      heading: "Chọn gói dịch vụ phù hợp với bạn",
-      subheading: "Miễn phí sử dụng — chỉ nâng cấp khi bạn cần nhiều tiện ích hơn.",
-      free: "Miễn phí",
-      perMonth: "/ tháng",
-      compare: "So sánh chi tiết các gói",
-    },
-    cta: {
-      heading: "Sẵn sàng viết tiếp trang mới?",
-      body: "Tạo tài khoản miễn phí và bắt đầu bài học đầu tiên ngay hôm nay.",
-      button: "Bắt đầu miễn phí",
     },
   },
   instructor: {

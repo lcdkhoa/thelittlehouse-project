@@ -83,8 +83,7 @@ sequenceDiagram
   AD-->>CO: trả về đường link
   CO-->>U: trả { orderCode, redirectUrl }
   U->>GW: trình duyệt chuyển hẳn sang trang MoMo/VNPay
-  </pre
-      >
+  </pre>
       <p>
         Diễn giải: server không bao giờ tin số tiền hay tên gói do trình duyệt gửi lên — nó tự tra
         lại giá thật trong bảng giá (<code>PlanPrice</code>) rồi mới tạo đơn hàng. Sau đó "nhờ" đúng
@@ -106,8 +105,7 @@ flowchart TD
     G -->|"Rồi"| H["Trả lời 'đã nhận', KHÔNG cấp quyền lại\n(chống cấp 2 lần)"]
     G -->|"Chưa"| I["Trong 1 giao dịch DB duy nhất:\ndoi trạng thái PENDING → PAID\nCHỈ khi đổi thành công mới cấp gói"]
     I --> J["Trả lời xác nhận cho MoMo/VNPay"]
-  </pre
-      >
+  </pre>
       <p>
         Đây là phần quan trọng nhất của toàn bộ hệ thống thanh toán:
         <strong

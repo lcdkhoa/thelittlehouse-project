@@ -4,9 +4,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
-import {
-  ensureStarterQuestion,
-} from "./quizEditorTestUtils";
+import { ensureStarterQuestion } from "./quizEditorTestUtils";
 
 /**
  * Branch coverage for QuizEditor's always-visible per-quiz controls: explanation
@@ -46,7 +44,9 @@ vi.mock("@/components/BlockEditor/render/MathText", () => ({
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
 function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
-  return renderWithProviders(withSnackbar(<QuizEditor lessonId="l1" {...props} />), { locale: "en" });
+  return renderWithProviders(withSnackbar(<QuizEditor lessonId="l1" {...props} />), {
+    locale: "en",
+  });
 }
 
 beforeEach(() => {

@@ -24,22 +24,24 @@
 
 ## File map
 
-| File | Responsibility |
-|---|---|
-| `src/i18n/messages/vi.ts` / `en.ts` | Column header `admin.users.colTier` |
-| `src/app/admin/users/page.tsx` | Select + pass `tier` |
-| `src/app/admin/users/UsersTable.tsx` | `Row.tier` + Plan column |
-| `src/app/admin/users/UsersTable.test.tsx` | Behaviour tests for tier labels |
+| File                                      | Responsibility                      |
+| ----------------------------------------- | ----------------------------------- |
+| `src/i18n/messages/vi.ts` / `en.ts`       | Column header `admin.users.colTier` |
+| `src/app/admin/users/page.tsx`            | Select + pass `tier`                |
+| `src/app/admin/users/UsersTable.tsx`      | `Row.tier` + Plan column            |
+| `src/app/admin/users/UsersTable.test.tsx` | Behaviour tests for tier labels     |
 
 ---
 
 ### Task 1: Failing tests for plan labels
 
 **Files:**
+
 - Modify: `src/app/admin/users/UsersTable.test.tsx`
 - Modify (minimal, only if TypeScript blocks compile before Task 2): `src/app/admin/users/UsersTable.tsx` — prefer fixing types in Task 2; for the red test, add `tier` to the fixture and assert labels that do not yet render.
 
 **Interfaces:**
+
 - Consumes: `UsersTable` props `users: Row[]` (Task 2 will add `tier: string` to `Row`)
 - Produces: Red tests that require Plan column + `tier` on each row
 
@@ -110,12 +112,14 @@ git commit -m "test(admin): red tests for users table plan column"
 ### Task 2: i18n header + table column + page select
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (around `admin.users.colCreatedAt`, ~line 593)
 - Modify: `src/i18n/messages/en.ts` (around `admin.users.colCreatedAt`, ~line 600)
 - Modify: `src/app/admin/users/UsersTable.tsx`
 - Modify: `src/app/admin/users/page.tsx`
 
 **Interfaces:**
+
 - Consumes: `admin.tiers.free|premium|ultra` (already present); `ModernChip` + `ChipTone`
 - Produces: `admin.users.colTier`; `Row.tier: string`; Plan column after `createdAt`
 
@@ -242,6 +246,7 @@ Expected: no new errors.
 - [ ] **Step 2: Manual check (dev server if already running)**
 
 Open `/admin/users`:
+
 1. Header **Gói đăng kí** sits after **Ngày đăng ký**.
 2. Free users show **Gói Cơ bản**; premium/ultra match `admin.tiers.*`.
 3. Switch locale to EN → header **Plan**, labels Basic / Premium / Ultra.
@@ -250,14 +255,14 @@ Open `/admin/users`:
 
 ## Spec coverage (self-review)
 
-| Spec requirement | Task |
-|---|---|
-| Column after registration date | Task 2 Step 3 |
-| All roles show DB tier | Task 2 Steps 2–4 |
-| `null` → free | Task 2 `normalizeTier` + page `?? "free"` |
-| Reuse `admin.tiers.*` + new `colTier` | Task 2 Step 1–3 |
-| ModernChip tones | Task 2 `tierTone` |
-| Unit tests free/premium/ultra | Task 1 |
-| No toolbar filter / no Decision Log | Out of scope — no task |
+| Spec requirement                      | Task                                      |
+| ------------------------------------- | ----------------------------------------- |
+| Column after registration date        | Task 2 Step 3                             |
+| All roles show DB tier                | Task 2 Steps 2–4                          |
+| `null` → free                         | Task 2 `normalizeTier` + page `?? "free"` |
+| Reuse `admin.tiers.*` + new `colTier` | Task 2 Step 1–3                           |
+| ModernChip tones                      | Task 2 `tierTone`                         |
+| Unit tests free/premium/ultra         | Task 1                                    |
+| No toolbar filter / no Decision Log   | Out of scope — no task                    |
 
 No TBD/placeholder steps. Types: `Row.tier: string`; normalized key union used only inside render.

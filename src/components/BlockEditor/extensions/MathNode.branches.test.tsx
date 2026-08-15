@@ -202,9 +202,7 @@ describe("MathNode — branch coverage top-up", () => {
     // select the paragraph itself).
     editor.commands.setNodeSelection(1);
     await waitFor(() =>
-      expect(
-        container.querySelector("span[data-node-view-wrapper]")?.style.outline,
-      ).toContain(
+      expect(container.querySelector("span[data-node-view-wrapper]")?.style.outline).toContain(
         "var(--mui-palette-primary-600)",
       ),
     );

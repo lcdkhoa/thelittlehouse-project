@@ -44,7 +44,9 @@ describe("PledgeOverlay", () => {
     await user.click(screen.getByRole("button", { name: "Resume quiz" }));
 
     expect(onSubmit).toHaveBeenCalledWith("I will totally cheat");
-    expect(await screen.findByText("Doesn't match. Retype the sentence above.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Doesn't match. Retype the sentence above."),
+    ).toBeInTheDocument();
     // Wrong text is left in the field (not cleared) so the learner can fix it.
     expect(screen.getByRole("textbox")).toHaveValue("I will totally cheat");
   });
@@ -56,12 +58,12 @@ describe("PledgeOverlay", () => {
 
     await user.type(screen.getByRole("textbox"), "wrong");
     await user.click(screen.getByRole("button", { name: "Resume quiz" }));
-    expect(await screen.findByText("Doesn't match. Retype the sentence above.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Doesn't match. Retype the sentence above."),
+    ).toBeInTheDocument();
 
     await user.type(screen.getByRole("textbox"), "x");
-    expect(
-      screen.queryByText("Doesn't match. Retype the sentence above."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Doesn't match. Retype the sentence above.")).not.toBeInTheDocument();
   });
 
   it("accepts the exact pledge and clears the field (proceed unblocked)", async () => {
@@ -74,9 +76,7 @@ describe("PledgeOverlay", () => {
 
     expect(onSubmit).toHaveBeenLastCalledWith(PLEDGE);
     // Success: no mismatch shown and the input is reset.
-    expect(
-      screen.queryByText("Doesn't match. Retype the sentence above."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Doesn't match. Retype the sentence above.")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
   });
 

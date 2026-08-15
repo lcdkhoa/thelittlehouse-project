@@ -29,6 +29,7 @@
 Độc lập hoàn toàn với phần câu hỏi; làm trước để lesson "Writing" của owner dùng được ngay.
 
 **Files:**
+
 - Modify: `src/app/api/modules/[id]/lessons/route.ts` (tạo lesson)
 - Modify: `src/app/api/lessons/[id]/route.ts` (đổi type lesson)
 - Modify: `src/app/courses/components/AssignmentSubmit.tsx:138-147`
@@ -37,6 +38,7 @@
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: không có (task đầu)
 - Produces: bảo đảm **mọi** lesson `ASSIGNMENT` đều có row `Assignment` — các task sau được phép giả định điều này, nhưng vẫn không được `return null` khi thiếu.
 
@@ -171,9 +173,11 @@ git commit -m "fix(assignment): configured-less assignment silently hid the subm
 Toàn bộ logic dễ sai âm thầm gom về một chỗ, không phụ thuộc Prisma / React / R2.
 
 **Files:**
+
 - Create: `src/lib/assignment-questions.ts`
 
 **Interfaces:**
+
 - Consumes: không
 - Produces (các task sau import đúng những tên này):
   - `ASSIGNMENT_INPUT_KINDS`, `MAX_ASSIGNMENT_QUESTIONS`
@@ -408,12 +412,14 @@ git commit -m "feat(assignment): pure helpers for multi-question writing tasks (
 ### Task 3: Schema, migration, zod, và route cấu hình
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (model `Assignment`)
 - Create: `prisma/migrations/<timestamp>_assignment_questions/migration.sql`
 - Modify: `src/lib/validation.ts:915-923` (`assignmentSchema`)
 - Modify: `src/app/api/lessons/[id]/assignment/route.ts`
 
 **Interfaces:**
+
 - Consumes: `parseQuestions`, `stripQuestionHints`, `questionPointsSum` (Task 2)
 - Produces: `Assignment.questions` (Prisma Json), `assignmentQuestionSchema` trong `validation.ts`; `GET /api/lessons/[id]/assignment` trả row **đã bóc đáp án** cho người không phải giáo viên.
 
@@ -490,23 +496,23 @@ Trong `assignmentSchema` (`validation.ts:915-923`), thêm dòng cuối:
 Trong `src/app/api/lessons/[id]/assignment/route.ts`, sau khối `if (data.rubric) {...}` (kết thúc ở dòng 57), thêm:
 
 ```ts
-    const questions = data.questions?.length ? data.questions : null;
-    if (questions) {
-      // Câu hỏi đóng luôn vai trò tiêu chí chấm — hai cách chia điểm cùng tồn tại
-      // sẽ khiến tổng điểm mâu thuẫn, nên loại trừ nhau (D-256).
-      if (data.rubric) {
-        return jsonError(400, "An assignment cannot have both questions and a rubric");
-      }
-      const sum = questionPointsSum(questions);
-      if (sum !== data.maxPoints) {
-        return jsonError(400, "Question points must sum to the assignment's max points");
-      }
-      const ids = questions.map((q) => q.id);
-      if (new Set(ids).size !== ids.length) {
-        // Trùng id sẽ khiến hai câu ghi đè bài làm và điểm của nhau.
-        return jsonError(400, "Question ids must be unique");
-      }
-    }
+const questions = data.questions?.length ? data.questions : null;
+if (questions) {
+  // Câu hỏi đóng luôn vai trò tiêu chí chấm — hai cách chia điểm cùng tồn tại
+  // sẽ khiến tổng điểm mâu thuẫn, nên loại trừ nhau (D-256).
+  if (data.rubric) {
+    return jsonError(400, "An assignment cannot have both questions and a rubric");
+  }
+  const sum = questionPointsSum(questions);
+  if (sum !== data.maxPoints) {
+    return jsonError(400, "Question points must sum to the assignment's max points");
+  }
+  const ids = questions.map((q) => q.id);
+  if (new Set(ids).size !== ids.length) {
+    // Trùng id sẽ khiến hai câu ghi đè bài làm và điểm của nhau.
+    return jsonError(400, "Question ids must be unique");
+  }
+}
 ```
 
 Thêm vào object `values` (dòng 60-68):
@@ -526,16 +532,16 @@ import { questionPointsSum, stripQuestionHints, parseQuestions } from "@/lib/ass
 Đây là lỗ hổng thật: comment ở `route.ts:17-18` nói rõ config được trả cho **cả học sinh**, nên nếu để nguyên thì `sample` lộ hết. Thay khối GET (dòng 28-29) bằng:
 
 ```ts
-    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
-    if (!assignment) return jsonOk(null);
-    // Config (kể cả rubric) vẫn cố ý cho học sinh xem, NHƯNG đáp án gợi ý thì
-    // không: route này trả cả row nên phải bóc trước khi gửi (D-256). Đáp án đi
-    // qua đường riêng: GET /api/lessons/[id]/assignment/hints.
-    if (gate.isOwnerOrAdmin) return jsonOk(assignment);
-    return jsonOk({
-      ...assignment,
-      questions: stripQuestionHints(parseQuestions(assignment.questions)),
-    });
+const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+if (!assignment) return jsonOk(null);
+// Config (kể cả rubric) vẫn cố ý cho học sinh xem, NHƯNG đáp án gợi ý thì
+// không: route này trả cả row nên phải bóc trước khi gửi (D-256). Đáp án đi
+// qua đường riêng: GET /api/lessons/[id]/assignment/hints.
+if (gate.isOwnerOrAdmin) return jsonOk(assignment);
+return jsonOk({
+  ...assignment,
+  questions: stripQuestionHints(parseQuestions(assignment.questions)),
+});
 ```
 
 - [ ] **Step 8: Sao lưu khóa học phải mang theo `questions`**
@@ -572,10 +578,12 @@ git commit -m "feat(assignment): questions column, validation, and hint-stripped
 ### Task 4: Soạn câu hỏi trong `AssignmentConfigPanel`
 
 **Files:**
+
 - Modify: `src/app/teach/components/AssignmentConfigPanel.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `AssignmentQuestion`, `ASSIGNMENT_INPUT_KINDS`, `MAX_ASSIGNMENT_QUESTIONS`, `questionPointsSum` (Task 2); `PUT /api/lessons/[id]/assignment` nhận `questions` (Task 3)
 - Produces: giáo viên soạn được danh sách câu; `cfg.questions` là `AssignmentQuestion[]`
 
@@ -603,11 +611,10 @@ interface AssignmentConfig {
 Cạnh `rubricSum`/`rubricValid` sẵn có, thêm:
 
 ```ts
-  const hasQuestions = cfg.questions.length > 0;
-  const questionSum = questionPointsSum(cfg.questions);
-  const questionsValid = !hasQuestions || questionSum === cfg.maxPoints;
-  const questionIdsUnique =
-    new Set(cfg.questions.map((q) => q.id)).size === cfg.questions.length;
+const hasQuestions = cfg.questions.length > 0;
+const questionSum = questionPointsSum(cfg.questions);
+const questionsValid = !hasQuestions || questionSum === cfg.maxPoints;
+const questionIdsUnique = new Set(cfg.questions.map((q) => q.id)).size === cfg.questions.length;
 ```
 
 Nút Lưu phải `disabled` khi `!questionsValid || !questionIdsUnique` (thêm vào điều kiện disabled đang có cùng `rubricValid`).
@@ -679,6 +686,7 @@ git commit -m "feat(teach): author writing questions on an assignment (D-256)"
 ### Task 5: Học sinh trả lời từng câu + đếm từ
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/submissions/route.ts`
 - Create: `src/app/courses/components/AssignmentQuestionField.tsx`
 - Modify: `src/app/courses/components/AssignmentSubmit.tsx`
@@ -686,6 +694,7 @@ git commit -m "feat(teach): author writing questions on an assignment (D-256)"
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `readAnswers`, `buildAnswersPayload`, `answerHasContent`, `answerWordCount`, `stripQuestionHints`, `parseQuestions`, `orphanAnswerIds` (Task 2)
 - Produces: `AssignmentQuestionField` (props: `question: PublicAssignmentQuestion; index: number; value: unknown; onChange: (v: unknown) => void; disabled?: boolean`); `GET /api/lessons/[id]/submissions` trả `assignment.questions` đã bóc đáp án + `submission.answers` + `submission.orphanAnswers`
 
@@ -709,30 +718,29 @@ export const submissionCreateSchema = z.object({
 Trong `src/app/api/lessons/[id]/submissions/route.ts` nhánh student (dòng 45-59):
 
 ```ts
-    const questions = parseQuestions(assignment.questions);
-    const publicAssignment = { ...assignment, questions: stripQuestionHints(questions) };
+const questions = parseQuestions(assignment.questions);
+const publicAssignment = { ...assignment, questions: stripQuestionHints(questions) };
 
-    const submission = await prisma.submission.findUnique({
-      where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
-    });
-    if (!submission)
-      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
+const submission = await prisma.submission.findUnique({
+  where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+});
+if (!submission) return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
 
-    const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
-    const { legacyDoc, answers } = readAnswers(content);
-    const attachments = await withAttachmentUrls(submission.attachments);
-    return jsonOk({
-      role: "student",
-      assignment: publicAssignment,
-      submission: {
-        ...submission,
-        // `content` giữ nguyên nghĩa cũ: thân bài tự do. Bài nhiều câu dùng `answers`.
-        content: legacyDoc,
-        answers,
-        orphanAnswers: orphanAnswerIds(questions, answers),
-        attachments,
-      },
-    });
+const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
+const { legacyDoc, answers } = readAnswers(content);
+const attachments = await withAttachmentUrls(submission.attachments);
+return jsonOk({
+  role: "student",
+  assignment: publicAssignment,
+  submission: {
+    ...submission,
+    // `content` giữ nguyên nghĩa cũ: thân bài tự do. Bài nhiều câu dùng `answers`.
+    content: legacyDoc,
+    answers,
+    orphanAnswers: orphanAnswerIds(questions, answers),
+    attachments,
+  },
+});
 ```
 
 Nhánh teacher (dòng 37-43) giữ nguyên `assignment` đầy đủ (giáo viên được xem đáp án gợi ý).
@@ -742,34 +750,34 @@ Nhánh teacher (dòng 37-43) giữ nguyên `assignment` đầy đủ (giáo viê
 Thay khối kiểm tra "có text" (dòng 88-99) bằng:
 
 ```ts
-    const allowsText = assignment.submissionTypes.includes("TEXT");
-    const allowsFile = assignment.submissionTypes.includes("FILE");
-    const attachments = allowsFile ? data.attachments : [];
-    if (attachments.length > assignment.maxFiles) {
-      return jsonError(400, `At most ${assignment.maxFiles} file(s) allowed`);
-    }
+const allowsText = assignment.submissionTypes.includes("TEXT");
+const allowsFile = assignment.submissionTypes.includes("FILE");
+const attachments = allowsFile ? data.attachments : [];
+if (attachments.length > assignment.maxFiles) {
+  return jsonError(400, `At most ${assignment.maxFiles} file(s) allowed`);
+}
 
-    const questions = parseQuestions(assignment.questions);
-    // Bài nhiều câu: "có text" = ít nhất MỘT câu có nội dung (D-256). Chỉ nhận
-    // câu trả lời của các id đang tồn tại, để client không bơm khóa rác vào R2.
-    let body: unknown = null;
-    let hasText = false;
-    if (questions) {
-      const incoming = data.answers ?? {};
-      const kept: Record<string, unknown> = {};
-      for (const q of questions) {
-        const v = incoming[q.id];
-        if (v !== undefined) kept[q.id] = v;
-      }
-      hasText = allowsText && questions.some((q) => answerHasContent(kept[q.id]));
-      body = buildAnswersPayload(kept);
-    } else {
-      hasText = allowsText && !isEmptyContent(data.content);
-      body = hasText ? data.content : null;
-    }
-    if (!hasText && attachments.length === 0) {
-      return jsonError(400, "Provide written text or at least one file");
-    }
+const questions = parseQuestions(assignment.questions);
+// Bài nhiều câu: "có text" = ít nhất MỘT câu có nội dung (D-256). Chỉ nhận
+// câu trả lời của các id đang tồn tại, để client không bơm khóa rác vào R2.
+let body: unknown = null;
+let hasText = false;
+if (questions) {
+  const incoming = data.answers ?? {};
+  const kept: Record<string, unknown> = {};
+  for (const q of questions) {
+    const v = incoming[q.id];
+    if (v !== undefined) kept[q.id] = v;
+  }
+  hasText = allowsText && questions.some((q) => answerHasContent(kept[q.id]));
+  body = buildAnswersPayload(kept);
+} else {
+  hasText = allowsText && !isEmptyContent(data.content);
+  body = hasText ? data.content : null;
+}
+if (!hasText && attachments.length === 0) {
+  return jsonError(400, "Provide written text or at least one file");
+}
 ```
 
 Rồi sửa lời gọi ghi R2 (dòng 110-115) thành `await writeSubmissionContent(gate.courseId, assignment.id, user.id, body);`
@@ -829,11 +837,7 @@ export default function AssignmentQuestionField({
           placeholder={t("courses.assignment.textPlaceholder")}
         />
       ) : (
-        <SubmissionEditor
-          initialContent={value ?? null}
-          onChange={onChange}
-          disabled={disabled}
-        />
+        <SubmissionEditor initialContent={value ?? null} onChange={onChange} disabled={disabled} />
       )}
 
       {question.maxWords != null || question.minWords != null ? (
@@ -864,19 +868,21 @@ Mở rộng interface local: `AssignmentConfig` thêm `questions: PublicAssignme
 Trong khối form (dòng 258-294), thay `{allowsText ? <SubmissionEditor … /> : null}` bằng:
 
 ```tsx
-          {allowsText && assignment.questions?.length ? (
-            assignment.questions.map((q, i) => (
-              <AssignmentQuestionField
-                key={q.id}
-                question={q}
-                index={i}
-                value={answers[q.id]}
-                onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
-              />
-            ))
-          ) : allowsText ? (
-            <SubmissionEditor initialContent={content} onChange={setContent} />
-          ) : null}
+{
+  allowsText && assignment.questions?.length ? (
+    assignment.questions.map((q, i) => (
+      <AssignmentQuestionField
+        key={q.id}
+        question={q}
+        index={i}
+        value={answers[q.id]}
+        onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+      />
+    ))
+  ) : allowsText ? (
+    <SubmissionEditor initialContent={content} onChange={setContent} />
+  ) : null;
+}
 ```
 
 Trong `submit()`, body gửi lên:
@@ -911,12 +917,14 @@ git commit -m "feat(courses): answer a multi-question writing assignment (D-256)
 ### Task 6: Tab "Gợi ý" ở sidebar player
 
 **Files:**
+
 - Create: `src/app/api/lessons/[id]/assignment/hints/route.ts`
 - Modify: `src/app/courses/components/LessonSideRail.tsx`
 - Modify: `src/app/courses/components/LessonPane.tsx:701-710`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `parseQuestions`, `hintsUnlocked` (Task 2)
 - Produces: `GET /api/lessons/[id]/assignment/hints` → `{ available: boolean; locked: boolean; hints: { questionId: string; prompt: string; sample: string | null; explanation: string | null }[] }`; `LessonSideRail` nhận prop mới `hintsLessonId?: string | null`
 
@@ -994,31 +1002,36 @@ export async function GET(req: NextRequest, { params }: Params) {
 Thêm `"hints"` vào `type TabKey`, thêm prop `hintsLessonId?: string | null`, và một `useEffect` fetch endpoint trên khi prop khác null:
 
 ```tsx
-  const [hints, setHints] = useState<{
-    available: boolean;
-    locked: boolean;
-    hints: { questionId: string; prompt: string; sample: string | null; explanation: string | null }[];
-  } | null>(null);
+const [hints, setHints] = useState<{
+  available: boolean;
+  locked: boolean;
+  hints: {
+    questionId: string;
+    prompt: string;
+    sample: string | null;
+    explanation: string | null;
+  }[];
+} | null>(null);
 
-  useEffect(() => {
-    if (!hintsLessonId) {
-      setHints(null);
-      return;
+useEffect(() => {
+  if (!hintsLessonId) {
+    setHints(null);
+    return;
+  }
+  let cancelled = false;
+  (async () => {
+    try {
+      const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
+      const json = await res.json();
+      if (!cancelled && res.ok && json.success) setHints(json.data);
+    } catch {
+      // Không có gợi ý thì tab đứng im — không có gì phải báo lỗi cho học sinh.
     }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
-        const json = await res.json();
-        if (!cancelled && res.ok && json.success) setHints(json.data);
-      } catch {
-        // Không có gợi ý thì tab đứng im — không có gì phải báo lỗi cho học sinh.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [hintsLessonId]);
+  })();
+  return () => {
+    cancelled = true;
+  };
+}, [hintsLessonId]);
 ```
 
 Thêm vào mảng `TABS` (đặt **trên** `transcript` để nó là tab đầu ở bài tập):
@@ -1071,12 +1084,14 @@ git commit -m "feat(courses): sidebar Hints tab unlocked after submitting (D-256
 ### Task 7: Chấm điểm từng câu
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (`submissionGradeSchema`)
 - Modify: `src/app/api/submissions/[id]/route.ts:90-105`
 - Modify: `src/app/teach/components/SubmissionsManager.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `parseQuestions`, `readAnswers`, `orphanAnswerIds`, `questionPointsSum` (Task 2)
 - Produces: `Submission.rubricScores` mang thêm `questionId`; tổng điểm = Σ điểm câu
 
@@ -1103,27 +1118,27 @@ Trong `src/lib/validation.ts` (dòng 949-956), sửa `rubricScores`:
 Đây là bug ngầm sẽ xảy ra nếu bỏ qua: `route.ts:91-93` chỉ lưu `rubricScores` khi `hasRubric`, mà bài có câu hỏi thì `rubric` là null ⇒ điểm từng câu **bị nuốt mất im lặng**. Thêm `questions` vào `select` (cạnh `rubric: true`, dòng 26) rồi sửa khối:
 
 ```ts
-    const hasRubric = sub.assignment.rubric != null;
-    const questions = parseQuestions(sub.assignment.questions);
-    const hasQuestions = !!questions?.length;
-    let rubricScores: Prisma.InputJsonValue | typeof Prisma.JsonNull = Prisma.JsonNull;
-    if ((hasRubric || hasQuestions) && data.rubricScores) {
-      const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
-      if (sum !== data.grade) {
-        return jsonError(400, "Per-item scores must sum to the grade");
-      }
-      if (hasQuestions) {
-        // Không nhận điểm cho câu không tồn tại, và không cho vượt điểm tối đa
-        // của câu — nếu không, tổng điểm bài sẽ vượt maxPoints.
-        const byId = new Map(questions.map((q) => [q.id, q]));
-        for (const r of data.rubricScores) {
-          const q = r.questionId ? byId.get(r.questionId) : undefined;
-          if (!q) return jsonError(400, "Unknown questionId in scores");
-          if (r.score > q.maxPoints) return jsonError(400, "Score exceeds the question's max points");
-        }
-      }
-      rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
+const hasRubric = sub.assignment.rubric != null;
+const questions = parseQuestions(sub.assignment.questions);
+const hasQuestions = !!questions?.length;
+let rubricScores: Prisma.InputJsonValue | typeof Prisma.JsonNull = Prisma.JsonNull;
+if ((hasRubric || hasQuestions) && data.rubricScores) {
+  const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
+  if (sum !== data.grade) {
+    return jsonError(400, "Per-item scores must sum to the grade");
+  }
+  if (hasQuestions) {
+    // Không nhận điểm cho câu không tồn tại, và không cho vượt điểm tối đa
+    // của câu — nếu không, tổng điểm bài sẽ vượt maxPoints.
+    const byId = new Map(questions.map((q) => [q.id, q]));
+    for (const r of data.rubricScores) {
+      const q = r.questionId ? byId.get(r.questionId) : undefined;
+      if (!q) return jsonError(400, "Unknown questionId in scores");
+      if (r.score > q.maxPoints) return jsonError(400, "Score exceeds the question's max points");
     }
+  }
+  rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
+}
 ```
 
 Giữ nguyên luật `grade ≤ maxPoints` sẵn có phía trên.
@@ -1135,71 +1150,69 @@ Thêm prop `questions: AssignmentQuestion[] | null` vào `SubmissionsManager` v�
 Trong `DrawerSection title={t("teach.submissions.work")}`, thay khối hiển thị nội dung (dòng 272-280) bằng:
 
 ```tsx
-              {questions?.length ? (
-                (() => {
-                  const { answers } = readAnswers(active.content);
-                  const orphans = orphanAnswerIds(questions, answers);
-                  return (
-                    <>
-                      {questions.map((q, i) => {
-                        const v = answers[q.id];
-                        return (
-                          <Box key={q.id} sx={{ mb: 2.5 }}>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                              {i + 1}. {q.prompt} ({q.maxPoints})
-                            </Typography>
-                            {typeof v === "string" ? (
-                              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                                {v.trim() || t("teach.submissions.noText")}
-                              </Typography>
-                            ) : v != null ? (
-                              <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>
-                                {renderDoc(v)}
-                              </Box>
-                            ) : (
-                              <Typography variant="body2" color="text.secondary">
-                                {t("teach.submissions.noText")}
-                              </Typography>
-                            )}
-                            {q.sample || q.explanation ? (
-                              <GroupCard label={t("teach.submissions.sampleForGrading")} sx={{ mt: 1 }}>
-                                <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                                  {[q.sample, q.explanation].filter(Boolean).join("\n\n")}
-                                </Typography>
-                              </GroupCard>
-                            ) : null}
-                          </Box>
-                        );
-                      })}
-                      {/* Câu đã bị xóa nhưng học sinh từng trả lời — KHÔNG được bỏ đi. */}
-                      {orphans.map((id) => (
-                        <Box key={id} sx={{ mb: 2 }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700, color: "warning.main" }}>
-                            {t("teach.submissions.orphanAnswer")}
-                          </Typography>
-                          {typeof answers[id] === "string" ? (
-                            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                              {answers[id] as string}
-                            </Typography>
-                          ) : (
-                            <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>
-                              {renderDoc(answers[id])}
-                            </Box>
-                          )}
-                        </Box>
-                      ))}
-                    </>
-                  );
-                })()
-              ) : isEmptyDoc(active.content) ? (
-                <Typography variant="body2" color="text.secondary">
-                  {t("teach.submissions.noText")}
+{
+  questions?.length ? (
+    (() => {
+      const { answers } = readAnswers(active.content);
+      const orphans = orphanAnswerIds(questions, answers);
+      return (
+        <>
+          {questions.map((q, i) => {
+            const v = answers[q.id];
+            return (
+              <Box key={q.id} sx={{ mb: 2.5 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                  {i + 1}. {q.prompt} ({q.maxPoints})
+                </Typography>
+                {typeof v === "string" ? (
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                    {v.trim() || t("teach.submissions.noText")}
+                  </Typography>
+                ) : v != null ? (
+                  <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>{renderDoc(v)}</Box>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {t("teach.submissions.noText")}
+                  </Typography>
+                )}
+                {q.sample || q.explanation ? (
+                  <GroupCard label={t("teach.submissions.sampleForGrading")} sx={{ mt: 1 }}>
+                    <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                      {[q.sample, q.explanation].filter(Boolean).join("\n\n")}
+                    </Typography>
+                  </GroupCard>
+                ) : null}
+              </Box>
+            );
+          })}
+          {/* Câu đã bị xóa nhưng học sinh từng trả lời — KHÔNG được bỏ đi. */}
+          {orphans.map((id) => (
+            <Box key={id} sx={{ mb: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: "warning.main" }}>
+                {t("teach.submissions.orphanAnswer")}
+              </Typography>
+              {typeof answers[id] === "string" ? (
+                <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                  {answers[id] as string}
                 </Typography>
               ) : (
                 <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>
-                  {renderDoc(active.content)}
+                  {renderDoc(answers[id])}
                 </Box>
               )}
+            </Box>
+          ))}
+        </>
+      );
+    })()
+  ) : isEmptyDoc(active.content) ? (
+    <Typography variant="body2" color="text.secondary">
+      {t("teach.submissions.noText")}
+    </Typography>
+  ) : (
+    <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>{renderDoc(active.content)}</Box>
+  );
+}
 ```
 
 Import thêm: `GroupCard` từ `@/components/GroupCard`, và `readAnswers`, `orphanAnswerIds`, `parseQuestions`, `type AssignmentQuestion` từ `@/lib/assignment-questions`.
@@ -1209,20 +1222,20 @@ Import thêm: `GroupCard` từ `@/components/GroupCard`, và `readAnswers`, `orp
 Trong `DrawerSection title={t("teach.submissions.grade")}` (dòng 327-364), thêm nhánh **trước** nhánh `rubric`: khi có câu hỏi thì render một `ModernTextField type="number"` cho mỗi câu, kẹp `Math.max(0, Math.min(q.maxPoints, …))`, và tổng hiện qua `effectiveGrade`. Sửa `effectiveGrade` (dòng 96) thành:
 
 ```ts
-  // Có câu hỏi hoặc có rubric thì điểm bài = tổng điểm từng mục (D-256).
-  const effectiveGrade = rubric || questions?.length ? rubricSum : grade;
+// Có câu hỏi hoặc có rubric thì điểm bài = tổng điểm từng mục (D-256).
+const effectiveGrade = rubric || questions?.length ? rubricSum : grade;
 ```
 
 Trong hàm `grade_` (dòng 119-142), khi có câu hỏi thì gửi:
 
 ```ts
-      if (questions?.length) {
-        body.rubricScores = questions.map((q, i) => ({
-          questionId: q.id,
-          title: q.prompt.slice(0, 200),
-          score: scores[i] ?? 0,
-        }));
-      }
+if (questions?.length) {
+  body.rubricScores = questions.map((q, i) => ({
+    questionId: q.id,
+    title: q.prompt.slice(0, 200),
+    score: scores[i] ?? 0,
+  }));
+}
 ```
 
 Khi nạp điểm cũ vào state (dòng 108-111), với bài có câu hỏi thì khớp theo `questionId` (fallback về `title` cho dữ liệu cũ).
@@ -1252,6 +1265,7 @@ git commit -m "feat(teach): grade a writing assignment question by question (D-2
 ### Task 8: Rà soát cuối + hồ sơ
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (append `D-255`, `D-256`)
 - Modify: `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\MEMORY.md` + một file memory mới
 - Modify: `CLAUDE.md` (một dòng ở mục kiến trúc bài tập)

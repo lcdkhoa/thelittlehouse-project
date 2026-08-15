@@ -73,7 +73,12 @@ function mountEditor(attrs: Record<string, unknown> = {}) {
       content: [
         {
           type: "contentImage",
-          attrs: { src: "https://example.com/a.png", alt: "alt text", caption: "orig cap", ...attrs },
+          attrs: {
+            src: "https://example.com/a.png",
+            alt: "alt text",
+            caption: "orig cap",
+            ...attrs,
+          },
         },
         { type: "paragraph" },
       ],
@@ -179,9 +184,7 @@ describe("ImageNode — branch coverage top-up", () => {
     await waitFor(() => expect(container.querySelector("img")).toBeInTheDocument());
     editor.commands.setNodeSelection(0);
     // i18n: this button's accessible name is just "Center" (imageMenu.alignCenter).
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Center" })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Center" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Center" }));
     await waitFor(() => expect(currentAttrs(editor)?.align).toBe("center"));
     editor.destroy();

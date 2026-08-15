@@ -36,7 +36,10 @@ vi.mock("hls.js", () => {
 type FetchStub = (url: string, init?: RequestInit) => unknown;
 
 function stub(fn: FetchStub) {
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => fn(String(url), init)));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => fn(String(url), init)),
+  );
 }
 
 /** Quiz fetch returning `questions`, with optional userProgress + check result. */

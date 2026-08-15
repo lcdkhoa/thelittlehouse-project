@@ -121,12 +121,10 @@ describe("GET /api/courses/[id]/transfer", () => {
       blocked: true,
       availableAt: "2026-08-01T00:00:00.000Z",
     });
-    expect(mockedRequirePermission).toHaveBeenCalledWith(
-      expect.anything(),
-      "update",
-      "course",
-      { courseId: "c1", requireOwner: true },
-    );
+    expect(mockedRequirePermission).toHaveBeenCalledWith(expect.anything(), "update", "course", {
+      courseId: "c1",
+      requireOwner: true,
+    });
   });
 
   it("maps an RBAC denial to 403", async () => {
@@ -242,10 +240,7 @@ describe("POST /api/courses/[id]/transfer", () => {
       ok: true,
       user: { ...teacherRecipient.user, id: "prev-owner" },
     });
-    const allowed = await POST(
-      makeReq({ email: "prev@x.com", keepAsCoTeacher: true }),
-      params,
-    );
+    const allowed = await POST(makeReq({ email: "prev@x.com", keepAsCoTeacher: true }), params);
     expect(allowed.status).toBe(201);
   });
 

@@ -24,6 +24,7 @@
 ### Task 1: Fix A-B loop đóng băng audio khi B ≤ A
 
 **Files:**
+
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx:1052-1053`
 - Test: `src/app/courses/components/VideoLessonPlayer.test.tsx`
 
@@ -95,6 +96,7 @@ git commit -m "fix: ignore an A-B loop B that is not after A, which froze audio 
 ### Task 2: Bỏ formatter fork trong AudioControls
 
 **Files:**
+
 - Create: `src/utils/format-timestamp.ts`
 - Test: `src/utils/format-timestamp.test.ts`
 - Modify: `src/app/courses/components/notes/VideoNoteComposer.tsx:13-20` (xoá bản gốc, import lại)
@@ -160,16 +162,21 @@ Expected: PASS — 7 tests xanh.
 - [ ] **Step 5: Point every consumer at the shared util**
 
 `VideoNoteComposer.tsx` — xoá dòng 13-20 (bản `export function formatTimestamp`), thêm import:
+
 ```ts
 import { formatTimestamp } from "@/utils/format-timestamp";
 ```
+
 Giữ lại một re-export để không phá import hiện có? **Không** — sửa thẳng consumer:
 
 `NoteCard.tsx:14`, đổi:
+
 ```ts
 import { formatTimestamp } from "./VideoNoteComposer";
 ```
+
 thành:
+
 ```ts
 import { formatTimestamp } from "@/utils/format-timestamp";
 ```
@@ -177,9 +184,11 @@ import { formatTimestamp } from "@/utils/format-timestamp";
 `VideoNoteComposer.test.tsx:4` — bỏ `formatTimestamp` khỏi import, và **xoá** `describe("formatTimestamp", ...)` (dòng 56-73): nó đã chuyển sang `src/utils/format-timestamp.test.ts`.
 
 `AudioControls.tsx` — xoá `fmt` (dòng 38-42), thêm import:
+
 ```ts
 import { formatTimestamp } from "@/utils/format-timestamp";
 ```
+
 và ở dòng 79-80 đổi `fmt(loop.a)` → `formatTimestamp(loop.a)`, `fmt(loop.b)` → `formatTimestamp(loop.b)`.
 
 - [ ] **Step 6: Verify no fork remains**
@@ -187,6 +196,7 @@ và ở dòng 79-80 đổi `fmt(loop.a)` → `formatTimestamp(loop.a)`, `fmt(loo
 ```bash
 grep -rn "const fmt = \|from \"./VideoNoteComposer\"" src/app/courses/
 ```
+
 Expected: không còn hit nào cho `const fmt =`; import `formatTimestamp` từ `./VideoNoteComposer` đã hết.
 
 - [ ] **Step 7: Run the affected tests**
@@ -207,13 +217,14 @@ git commit -m "refactor: share one timestamp formatter instead of AudioControls'
 ### Task 3: Thống nhất "hoàn thành khoá học" về required-only
 
 **Files:**
+
 - Modify: `src/utils/course-progress.ts`
 - Modify: `src/utils/course-progress.test.ts`
 - Modify: các call site (xem Step 5)
 
 **Root cause:** Luật chuẩn là **required-only** (`cert-service.ts:28-37` cấp certificate; `my-learning/data.ts` `canUnenroll`, D-151). Nhưng UI My Learning vẫn dùng **percent-of-ALL-lessons** qua `computeCourseProgress` (`course-progress.ts:18` flatMap mọi lesson): `CourseList.tsx:66` (`done = percent === 100`), `my-learning/page.tsx:27,30` (split In-Progress + `coursesCompletedCount`), `completed/page.tsx:24`. Learner học hết bài **bắt buộc** nhưng bỏ 1 bài optional: được cấp certificate và bị chặn unenroll (hệ thống bảo là xong), nhưng khoá không bao giờ rời "In Progress", không hiện "Completed", không nhận badge.
 
-**Bằng chứng là bug chứ không phải chủ ý:** D-151 gọi đích danh "percent-of-ALL-lessons (optional included)" là bug và thay bằng luật required-only — nhưng chỉ cho `canUnenroll`. Và comment `momentum.ts:31` khẳng định "*the D-151 required-lesson rule is applied upstream*" cho `coursesCompletedCount`, trong khi `page.tsx` **không** áp. D-151 sửa một consumer rồi bỏ quên phần còn lại.
+**Bằng chứng là bug chứ không phải chủ ý:** D-151 gọi đích danh "percent-of-ALL-lessons (optional included)" là bug và thay bằng luật required-only — nhưng chỉ cho `canUnenroll`. Và comment `momentum.ts:31` khẳng định "_the D-151 required-lesson rule is applied upstream_" cho `coursesCompletedCount`, trong khi `page.tsx` **không** áp. D-151 sửa một consumer rồi bỏ quên phần còn lại.
 
 **Chiến lược an toàn kiểu D-200 (compiler-enforced):** thêm `optional: boolean` vào **bắt buộc** trong kiểu tham số của `computeCourseProgress`. Mọi call site thiếu field sẽ **fail build**, lộ ra đúng chỗ query chưa `select` field đó — thay vì im lặng chạy sai.
 
@@ -224,7 +235,13 @@ Thêm vào `src/utils/course-progress.test.ts`:
 ```ts
 it("counts only required lessons, so an optional lesson cannot block completion", () => {
   const modules = [
-    { lessons: [{ id: "a", optional: false }, { id: "b", optional: false }, { id: "c", optional: true }] },
+    {
+      lessons: [
+        { id: "a", optional: false },
+        { id: "b", optional: false },
+        { id: "c", optional: true },
+      ],
+    },
   ];
   // Learner finished both required lessons and skipped the optional one — this is
   // "complete" per cert-service.ts / D-151, so My Learning must agree.
@@ -235,7 +252,14 @@ it("counts only required lessons, so an optional lesson cannot block completion"
 });
 
 it("is not complete while a required lesson is outstanding", () => {
-  const modules = [{ lessons: [{ id: "a", optional: false }, { id: "b", optional: true }] }];
+  const modules = [
+    {
+      lessons: [
+        { id: "a", optional: false },
+        { id: "b", optional: true },
+      ],
+    },
+  ];
   const p = computeCourseProgress(modules, new Set(["b"]));
   expect(p.percent).toBe(0);
 });
@@ -299,6 +323,7 @@ npx tsc --noEmit -p tsconfig.json 2>&1 | grep -i "course-progress\|optional" | h
 ```
 
 Call site cần kiểm (từ grep), mỗi cái phải `select`/`include` `optional` trong query Prisma của nó:
+
 - `src/app/courses/components/CoursesIndexClient.tsx:144`
 - `src/app/courses/page.tsx:191,196`
 - `src/app/my-learning/completed/page.tsx:24`
@@ -330,6 +355,7 @@ git commit -m "fix: count only required lessons as course progress, matching cer
 ### Task 4: Audit mảng Billing & entitlements
 
 **Files:**
+
 - Đọc: `src/lib/entitlements.ts`, `entitlements-core.ts`, `with-feature.ts`, `discount-core.ts`, `src/lib/payments/**`, `src/app/api/payments/**`, `src/app/api/admin/orders/**`
 - Test (nếu tìm ra bug): file `*.test.ts` cạnh module lỗi
 
@@ -369,6 +395,7 @@ Xếp theo Critical/High/Medium/Low, mỗi bug: triệu chứng + repro, root ca
 ### Task 5: Audit mảng Quiz & chấm điểm
 
 **Files:**
+
 - Đọc: `src/app/courses/components/QuizQuestionItem.tsx`, `QuizRunner`, `src/lib/quiz-grade-core.ts`, `quiz-grade.ts`, `group-question.ts`, `math-answer.ts`, `src/components/BlockEditor/render/MathText.tsx`, `src/app/teach/components/QuizEditor.tsx`
 
 - [ ] **Step 1: Work the checklist**
@@ -391,6 +418,7 @@ Giống Task 4 Step 3–5. Lưu ý: tránh thêm test vào `QuizEditor.test.tsx`
 ### Task 6: Audit mảng Enrollment & player/progress
 
 **Files:**
+
 - Đọc: `src/lib/module-gating.ts`, `course-access.ts`, `cert-service.ts`, `src/app/api/courses/[id]/enroll/route.ts`, `src/app/my-learning/**`, `src/app/courses/components/VideoLessonPlayer.tsx`
 
 - [ ] **Step 1: Work the checklist**
@@ -409,6 +437,7 @@ Giống Task 4 Step 3–5. Lưu ý: tránh thêm test vào `QuizEditor.test.tsx`
 ### Task 7: Audit mảng Authoring (/teach) & backup
 
 **Files:**
+
 - Đọc: `src/app/teach/components/CourseEditor.tsx`, `LessonEditor.tsx`, `src/lib/course-backup-*.ts`, `src/utils/lesson-content.ts`
 
 - [ ] **Step 1: Work the checklist**
@@ -427,6 +456,7 @@ Giống Task 4 Step 3–5. Lưu ý: tránh thêm test vào `QuizEditor.test.tsx`
 ### Task 8: Báo cáo tổng hợp + Decision Log D-201
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (bảng Decision Log, sau D-200)
 
 - [ ] **Step 1: Consolidate the report**
@@ -437,7 +467,7 @@ Gộp báo cáo 4 mảng thành một danh sách xếp theo mức độ. Tách r
 
 Thêm dòng vào bảng Decision Log theo format D-200:
 
-**D-201** — *QA sweep 4 mảng; "course complete" thống nhất về required-only.* Nêu: 3 finding 2026-07-17 đã fix (A-B loop `b > a` guard; formatter về `src/utils/format-timestamp.ts`; `computeCourseProgress` chỉ đếm lesson required, `optional` thành field **bắt buộc** trong kiểu để call site thiếu select sẽ fail build — đúng bài học D-200); D-151 trước đó chỉ sửa `canUnenroll` và bỏ quên các consumer UI, comment `momentum.ts:31` khẳng định sai rằng luật được áp upstream; cộng các bug tìm được ở Task 4–7. Owner (2026-07-17): chọn required-only, và yêu cầu mọi bug phải có test đỏ chứng minh trước khi fix.
+**D-201** — _QA sweep 4 mảng; "course complete" thống nhất về required-only._ Nêu: 3 finding 2026-07-17 đã fix (A-B loop `b > a` guard; formatter về `src/utils/format-timestamp.ts`; `computeCourseProgress` chỉ đếm lesson required, `optional` thành field **bắt buộc** trong kiểu để call site thiếu select sẽ fail build — đúng bài học D-200); D-151 trước đó chỉ sửa `canUnenroll` và bỏ quên các consumer UI, comment `momentum.ts:31` khẳng định sai rằng luật được áp upstream; cộng các bug tìm được ở Task 4–7. Owner (2026-07-17): chọn required-only, và yêu cầu mọi bug phải có test đỏ chứng minh trước khi fix.
 
 - [ ] **Step 3: Full verification**
 
@@ -446,6 +476,7 @@ npm run test
 npm run lint
 npm run test:coverage:ratchet
 ```
+
 Expected: test xanh (trừ flake `QuizEditor`/`CourseEditor` đã biết); lint xanh; ratchet ≥ baseline (test mới từ plan này phải **đẩy** coverage lên — cân nhắc `-- --update` để bank).
 
 - [ ] **Step 4: Commit**

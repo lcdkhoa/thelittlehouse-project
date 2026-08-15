@@ -8,11 +8,11 @@
 
 Khách hàng dạy luyện thi APTIS Writing. Đề thi có 4 phần, mỗi phần một dạng:
 
-| Phần | Dạng | Ánh xạ sang hệ thống |
-| --- | --- | --- |
-| Part 1 | Nhiều câu hỏi ngắn, mỗi câu một ô, 1–5 từ | 1 bài tập, nhiều câu `SHORT` |
-| Part 2 | Một bài viết, giới hạn 20–30 từ, có định dạng | 1 bài tập, một câu `LONG` |
-| Part 3 | Như Part 2 nhưng nhiều câu trong một bài | 1 bài tập, nhiều câu `LONG` |
+| Phần   | Dạng                                                            | Ánh xạ sang hệ thống                               |
+| ------ | --------------------------------------------------------------- | -------------------------------------------------- |
+| Part 1 | Nhiều câu hỏi ngắn, mỗi câu một ô, 1–5 từ                       | 1 bài tập, nhiều câu `SHORT`                       |
+| Part 2 | Một bài viết, giới hạn 20–30 từ, có định dạng                   | 1 bài tập, một câu `LONG`                          |
+| Part 3 | Như Part 2 nhưng nhiều câu trong một bài                        | 1 bài tập, nhiều câu `LONG`                        |
 | Part 4 | Đề chung (khối stimulus) + nhiều câu con, giới hạn từ khác nhau | Đề chung ở **thân bài**, các câu con là câu `LONG` |
 
 Owner mô hình hóa **mỗi Part = một module + một lesson `ASSIGNMENT`** (đã xác nhận trên dữ liệu thật: module "Part 1" chứa lesson "Writing" trong khóa `on-tap-thi-aptis-writing-tuan-1`).
@@ -31,14 +31,14 @@ Owner mô hình hóa **mỗi Part = một module + một lesson `ASSIGNMENT`** (
 
 Owner đã cân nhắc và loại hướng "thêm question type `WRITING` vào QUIZ". Lý do:
 
-| Việc cần có | QUIZ | ASSIGNMENT |
-| --- | --- | --- |
-| Nhiều câu + đề chung | ✅ `GROUP` có `stimulus` + `children` | ❌ |
-| Editor soạn nhiều câu, media, LaTeX | ✅ `QuizEditor` | ❌ |
-| Giải thích từng câu | ✅ `Question.explanation` | ❌ |
-| **Giáo viên chấm điểm + nhận xét** | ❌ quiz chấm máy tức thì | ✅ `SubmissionsManager` |
-| Trả bài để sửa, nộp lại | ❌ | ✅ `SUBMITTED/GRADED/RETURNED` |
-| Rubric | ❌ | ✅ `Assignment.rubric` |
+| Việc cần có                         | QUIZ                                  | ASSIGNMENT                     |
+| ----------------------------------- | ------------------------------------- | ------------------------------ |
+| Nhiều câu + đề chung                | ✅ `GROUP` có `stimulus` + `children` | ❌                             |
+| Editor soạn nhiều câu, media, LaTeX | ✅ `QuizEditor`                       | ❌                             |
+| Giải thích từng câu                 | ✅ `Question.explanation`             | ❌                             |
+| **Giáo viên chấm điểm + nhận xét**  | ❌ quiz chấm máy tức thì              | ✅ `SubmissionsManager`        |
+| Trả bài để sửa, nộp lại             | ❌                                    | ✅ `SUBMITTED/GRADED/RETURNED` |
+| Rubric                              | ❌                                    | ✅ `Assignment.rubric`         |
 
 Yêu cầu **giáo viên chấm** là nửa đắt nhất, và chỉ ASSIGNMENT có sẵn. Chọn QUIZ sẽ phải xây mới toàn bộ màn hình chấm **và** sửa ngữ nghĩa `score/passed/completion` đang giả định "máy chấm xong ngay" (`quiz/submit/route.ts:114-117`) — rủi ro hồi quy cao. Ngoài ra bài viết vốn hợp mô hình assignment (nộp một lần, có deadline, giáo viên phê, cho sửa lại) hơn mô hình quiz (làm lại nhiều lượt, có đồng hồ, đạt 70% thì qua).
 
@@ -130,20 +130,20 @@ Ghi chú: lesson đổi từ `ASSIGNMENT` sang type khác thì **giữ** row `As
 
 ## 10. Edge case & behavior ẩn (bắt buộc xử lý)
 
-| # | Tình huống | Xử lý |
-| --- | --- | --- |
-| 1 | Giáo viên sửa/xóa câu **sau khi** học sinh đã nộp | Bài làm mồ côi theo `questionId` phải hiện kèm nhãn "câu đã bị xóa". **Tuyệt đối không nuốt mất bài của học sinh.** |
-| 2 | Sửa `maxPoints` của câu **sau khi** đã chấm | Hiện cảnh báo lệch tổng; **không** tự ghi đè điểm đã chấm |
-| 3 | Quá hạn, `allowLate = false`, học sinh chưa nộp | Vẫn mở gợi ý (hết hạn thì không còn gì phải bảo vệ) |
-| 4 | Bài bị `RETURNED` để sửa, gợi ý đã mở | Giữ mở — đã nộp là đã mở. Hành vi có ý thức, không phải sơ suất |
-| 5 | Guest / link chia sẻ | Bài tập đã bị khóa (`LessonPane.tsx:823`); tab Gợi ý **không được lộ** qua đường này |
-| 6 | Giáo viên xem thử (preview) / co-teacher / admin | Xem gợi ý được ngay; nếu theo luật "nộp mới xem" thì giáo viên tự khóa chính mình |
-| 7 | Đếm số từ: dán HTML, xuống dòng, dấu câu, tiếng Việt có dấu | Một hàm đếm **duy nhất**, có test riêng. Chỉ dùng để hiển thị ⇒ không ảnh hưởng điểm |
-| 8 | Câu ngắn lưu chuỗi, câu dài lưu doc | Zod union nhận cả hai; nếu không sẽ 400 mà không rõ lý do |
-| 9 | Bài cũ (một ô tự do), `questions` rỗng | Đi **nguyên** đường cũ: một `SubmissionEditor`, rubric bình thường |
-| 10 | Sao lưu / phục hồi khóa học | **Đã kiểm chứng và giả định ban đầu là SAI:** chỉ `backupAssignmentSchema` tự thừa hưởng (`course-backup-schema.ts:77`), còn `course-backup-export.ts:87-96` **và** `course-backup-restore.ts:250-258` đều liệt kê từng cột ⇒ phải thêm `questions` vào **cả hai**, nếu không phục hồi khóa học sẽ xóa sạch cấu hình câu hỏi mà không báo gì |
-| 11 | Ô sổ điểm | `max` vẫn là `Assignment.maxPoints` (`gradebook.ts:22`) — không đổi |
-| 12 | Hoàn thành bài học | Nộp bài = hoàn thành, không đổi (`SUBMIT_ASSIGNMENT`, D-135) |
+| #   | Tình huống                                                  | Xử lý                                                                                                                                                                                                                                                                                                                                        |
+| --- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Giáo viên sửa/xóa câu **sau khi** học sinh đã nộp           | Bài làm mồ côi theo `questionId` phải hiện kèm nhãn "câu đã bị xóa". **Tuyệt đối không nuốt mất bài của học sinh.**                                                                                                                                                                                                                          |
+| 2   | Sửa `maxPoints` của câu **sau khi** đã chấm                 | Hiện cảnh báo lệch tổng; **không** tự ghi đè điểm đã chấm                                                                                                                                                                                                                                                                                    |
+| 3   | Quá hạn, `allowLate = false`, học sinh chưa nộp             | Vẫn mở gợi ý (hết hạn thì không còn gì phải bảo vệ)                                                                                                                                                                                                                                                                                          |
+| 4   | Bài bị `RETURNED` để sửa, gợi ý đã mở                       | Giữ mở — đã nộp là đã mở. Hành vi có ý thức, không phải sơ suất                                                                                                                                                                                                                                                                              |
+| 5   | Guest / link chia sẻ                                        | Bài tập đã bị khóa (`LessonPane.tsx:823`); tab Gợi ý **không được lộ** qua đường này                                                                                                                                                                                                                                                         |
+| 6   | Giáo viên xem thử (preview) / co-teacher / admin            | Xem gợi ý được ngay; nếu theo luật "nộp mới xem" thì giáo viên tự khóa chính mình                                                                                                                                                                                                                                                            |
+| 7   | Đếm số từ: dán HTML, xuống dòng, dấu câu, tiếng Việt có dấu | Một hàm đếm **duy nhất**, có test riêng. Chỉ dùng để hiển thị ⇒ không ảnh hưởng điểm                                                                                                                                                                                                                                                         |
+| 8   | Câu ngắn lưu chuỗi, câu dài lưu doc                         | Zod union nhận cả hai; nếu không sẽ 400 mà không rõ lý do                                                                                                                                                                                                                                                                                    |
+| 9   | Bài cũ (một ô tự do), `questions` rỗng                      | Đi **nguyên** đường cũ: một `SubmissionEditor`, rubric bình thường                                                                                                                                                                                                                                                                           |
+| 10  | Sao lưu / phục hồi khóa học                                 | **Đã kiểm chứng và giả định ban đầu là SAI:** chỉ `backupAssignmentSchema` tự thừa hưởng (`course-backup-schema.ts:77`), còn `course-backup-export.ts:87-96` **và** `course-backup-restore.ts:250-258` đều liệt kê từng cột ⇒ phải thêm `questions` vào **cả hai**, nếu không phục hồi khóa học sẽ xóa sạch cấu hình câu hỏi mà không báo gì |
+| 11  | Ô sổ điểm                                                   | `max` vẫn là `Assignment.maxPoints` (`gradebook.ts:22`) — không đổi                                                                                                                                                                                                                                                                          |
+| 12  | Hoàn thành bài học                                          | Nộp bài = hoàn thành, không đổi (`SUBMIT_ASSIGNMENT`, D-135)                                                                                                                                                                                                                                                                                 |
 
 ## 11. i18n
 

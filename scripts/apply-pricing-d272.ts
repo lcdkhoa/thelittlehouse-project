@@ -21,7 +21,12 @@
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
-import { SEED_FEATURES, SEED_MATRIX, SEED_PLAN_PRICES, SEED_PLANS } from "../prisma/seed-content/plans";
+import {
+  SEED_FEATURES,
+  SEED_MATRIX,
+  SEED_PLAN_PRICES,
+  SEED_PLANS,
+} from "../prisma/seed-content/plans";
 
 config({ path: ".env.local" });
 config();
@@ -59,7 +64,9 @@ async function syncFeatures() {
     // only hold one of the declared options), so it is the one worth reporting.
     const optsChanged = JSON.stringify(existing.enumOptions) !== JSON.stringify(data.enumOptions);
     if (optsChanged) {
-      note(`UPDATE feature ${f.key} options ${JSON.stringify(existing.enumOptions)} → ${JSON.stringify(data.enumOptions)}`);
+      note(
+        `UPDATE feature ${f.key} options ${JSON.stringify(existing.enumOptions)} → ${JSON.stringify(data.enumOptions)}`,
+      );
     }
     if (WRITE) await prisma.feature.update({ where: { key: f.key }, data });
   }
@@ -116,7 +123,9 @@ async function syncPrices() {
       where: { planId_interval: { planId: pid, interval: row.interval } },
       select: { amount: true, isActive: true },
     });
-    const before = existing ? `${existing.amount}${existing.isActive ? "" : " (inactive)"}` : "(none)";
+    const before = existing
+      ? `${existing.amount}${existing.isActive ? "" : " (inactive)"}`
+      : "(none)";
     if (!existing || existing.amount !== row.amount || !existing.isActive) {
       note(`${row.planKey.padEnd(8)} ${row.interval.padEnd(8)} ${before} → ${row.amount}`);
     }

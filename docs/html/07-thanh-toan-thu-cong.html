@@ -97,8 +97,7 @@ sequenceDiagram
     PA->>DB: Cập nhật đơn = "Đã thanh toán" + Nâng gói cho user (trong 1 giao dịch)
     PA-->>Admin: Xác nhận thành công
     OP->>OP: Phát hiện trạng thái đổi -> Hiện màn hình "Thanh toán thành công!"
-</pre
-      >
+</pre>
       <p>Giải thích từng bước bằng lời:</p>
       <ol>
         <li>
@@ -224,8 +223,7 @@ sequenceDiagram
     WH->>WH: Đọc số tiền TỪ PHẦN NGÂN HÀNG SINH RA, tìm mã LH...
     WH->>DB: Khớp đơn PENDING + đúng số tiền? Kích hoạt (giao dịch nguyên tử)
     WH->>Admin: Email "đơn đã tự kích hoạt, hãy đối chiếu sao kê"
-</pre
-      >
+</pre>
       <p>Hai rủi ro bảo mật nghiêm trọng đã định hình toàn bộ thiết kế của webhook này:</p>
       <div class="callout callout-danger">
         <div class="callout-title">🚨 Rủi ro 1: ai biết địa chỉ webhook đều gửi tin giả được</div>

@@ -7,10 +7,7 @@ import { EntitlementProvider } from "@/contexts/EntitlementContext";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 import QuizEditor from "./QuizEditor";
-import {
-  ensureStarterQuestion,
-  switchType,
-} from "./quizEditorTestUtils";
+import { ensureStarterQuestion, switchType } from "./quizEditorTestUtils";
 
 /**
  * BUG #5 (D-203 follow-up): QuizEditor's media/chart/classification/group/

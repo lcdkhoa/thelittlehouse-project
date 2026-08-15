@@ -136,7 +136,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("falls back to a generic message when a failed save response omits `error`, and clears it on retry", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
       { ok: false, body: { success: false } }, // PUT fails, no `error` field
     ]);
     renderEditor(<BlockEditor lessonId="lesson-save-fallback" />);
@@ -152,7 +157,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("shows the generic save-error message when the save PUT rejects with a non-Error", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
     ]);
     renderEditor(<BlockEditor lessonId="lesson-save-nonerror" />);
     await waitFor(() => expect(screen.getByRole("button", { name: /save/i })).toBeDisabled());
@@ -170,7 +180,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("autosaves silently (no snackbar, no blocking overlay) after the debounce interval elapses", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
       { body: { success: true } }, // autosave PUT response
     ]);
     renderEditor(
@@ -198,7 +213,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("does not autosave while autosaveEnabled=false — the manual save button stays the only way to save", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
     ]);
     renderEditor(
       <BlockEditor lessonId="lesson-no-autosave" autosaveEnabled={false} autosaveIntervalSec={3} />,
@@ -219,7 +239,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("saves on Ctrl+S when dirty and idle", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
       { body: { success: true } },
     ]);
     renderEditor(<BlockEditor lessonId="lesson-ctrl-s" />);
@@ -242,7 +267,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("saves on Cmd+S (metaKey) too", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
       { body: { success: true } },
     ]);
     renderEditor(<BlockEditor lessonId="lesson-cmd-s" />);
@@ -265,7 +295,12 @@ describe("BlockEditor — branch coverage top-up", () => {
   it("ignores Ctrl+<other key> and plain keystrokes without Ctrl/Cmd (no save call)", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
     ]);
     renderEditor(<BlockEditor lessonId="lesson-ctrl-other" />);
     await waitFor(() => expect(screen.getByRole("button", { name: /save/i })).toBeDisabled());
@@ -288,7 +323,12 @@ describe("BlockEditor — branch coverage top-up", () => {
 
   it("ignores Ctrl+S when the doc is not dirty", async () => {
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
     ]);
     renderEditor(<BlockEditor lessonId="lesson-ctrl-s-clean" />);
     await waitFor(() => expect(screen.getByRole("button", { name: /save/i })).toBeDisabled());

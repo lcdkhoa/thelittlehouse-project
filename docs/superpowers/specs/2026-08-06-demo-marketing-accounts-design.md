@@ -32,6 +32,7 @@ trong `/admin/users`, cờ đánh dấu "đây là tài khoản demo" để lọ
 khoá sau 14 ngày kể từ lần đăng nhập đầu, 1 route đặt lại mật khẩu nếu admin lỡ mất bản copy.
 
 **Ngoài phạm vi (để sau nếu cần):**
+
 - Tạo user "chung" (không giới hạn 2 prefix cố định) — không phải nhu cầu hiện tại (YAGNI).
 - Số ngày hết hạn cấu hình được theo từng tài khoản — hiện hard-code 14 ngày.
 - Giới hạn 99 tài khoản demo/role (2 chữ số). Cần hơn → mở rộng đệm số, không xử lý ở lần này.
@@ -82,27 +83,27 @@ Xử lý:
    (0 nếu chưa có ai) → sinh tiếp `count` số kế tiếp, pad 2 chữ số.
 3. Với mỗi số thứ tự `NN`: sinh mật khẩu random (đủ mạnh, ví dụ 12 ký tự), gọi
    `auth.api.createUser({ headers: req.headers, body: {
-     email: "<prefix><NN>@ngoinhanho.com.vn",
-     password,
-     name: role === "teacher" ? \`Giáo viên demo ${NN}\` : \`Học sinh demo ${NN}\`,
-     role,
-     data: {
-       isDemo: true,
-       emailVerified: true,
-       tier: role === "teacher" ? "ultra" : undefined,
-       // Hạn phụ, độc lập với đồng hồ 14-ngày-từ-lần-đăng-nhập-đầu ở dưới — chỉ
-       // là lưới an toàn cho trường hợp KHÔNG AI đăng nhập nên đồng hồ chính
-       // không bao giờ chạy: cron hết hạn gói đã có sẵn
-       // (`/api/cron/subscriptions`, không đổi gì) tự rơi tier về free sau đó.
-       tierExpiresAt: role === "teacher" ? <ngày tạo + 14 ngày> : undefined,
-     },
+  email: "<prefix><NN>@ngoinhanho.com.vn",
+  password,
+  name: role === "teacher" ? \`Giáo viên demo ${NN}\` : \`Học sinh demo ${NN}\`,
+   role,
+   data: {
+   isDemo: true,
+   emailVerified: true,
+   tier: role === "teacher" ? "ultra" : undefined,
+   // Hạn phụ, độc lập với đồng hồ 14-ngày-từ-lần-đăng-nhập-đầu ở dưới — chỉ
+   // là lưới an toàn cho trường hợp KHÔNG AI đăng nhập nên đồng hồ chính
+   // không bao giờ chạy: cron hết hạn gói đã có sẵn
+   // (`/api/cron/subscriptions`, không đổi gì) tự rơi tier về free sau đó.
+   tierExpiresAt: role === "teacher" ? <ngày tạo + 14 ngày> : undefined,
+   },
    } })`.
 4. Không set `brandId` — domain `ngoinhanho.com.vn` (gốc, không phải subdomain `hocvui.*`) đã tự
    resolve về brand mặc định (`nha-nho`) qua `resolveBrandIdFromHost` sẵn có
    (`src/brands/registry.ts` — đã xác nhận `hoc-vui` chỉ chiếm `hocvui.ngoinhanho.com.vn`, còn
    `nha-nho` là catch-all không khai `hostnames`), khớp đúng ý muốn.
 5. Audit **một bản ghi cho cả lô** (không phải N bản): `logAdminAction({ action:
-   "user.create_demo_batch", resource: "user", detail: { role, count, emails: [...] } })` —
+"user.create_demo_batch", resource: "user", detail: { role, count, emails: [...] } })` —
    **KHÔNG** ghi mật khẩu vào audit log dưới bất kỳ hình thức nào.
 6. Response: `{ accounts: [{ email, password, name }, …] }`.
 
@@ -148,7 +149,7 @@ trước khi gửi đi sẽ vô tình bấm giờ 14 ngày chạy trước khi k
 ## Tự khoá sau 14 ngày — cron mới
 
 `GET /api/cron/demo-accounts` — route mới, **tách riêng** khỏi `/api/cron/subscriptions` (khác mối
-quan tâm: cron kia lo hạn *gói trả phí*, cron này lo hạn *tài khoản demo*; gộp chung sẽ làm cron
+quan tâm: cron kia lo hạn _gói trả phí_, cron này lo hạn _tài khoản demo_; gộp chung sẽ làm cron
 subscriptions phải biết về khái niệm demo mà nó không cần biết). Cùng khuôn xác thực
 `Authorization: Bearer ${CRON_SECRET}` như `subscriptions/route.ts:13-15`.
 
@@ -192,7 +193,7 @@ Cần đăng ký thêm entry trong Vercel Cron (`vercel.json`) — cùng cách `
   trong cùng transaction — nhưng đó là API nội bộ của Better Auth, chỉ dùng được **trong** một
   endpoint/hook của chính nó, không export ra để gọi rời từ route thường. Ứng dụng này còn dùng
   **Upstash Redis làm secondary storage cho session** khi có cấu hình (`src/lib/auth-server.ts:90-
-  138,326-338` — "session được phục vụ từ snapshot Redis, không phải Postgres" khi bật), nên xoá
+138,326-338` — "session được phục vụ từ snapshot Redis, không phải Postgres" khi bật), nên xoá
   `prisma.session` thẳng (nếu bảng đó vẫn còn dùng) chưa chắc dọn được bản cache Redis. **Cần xác
   minh lúc viết code**: `auth` (kết quả `betterAuth(...)`) có lộ được `internalAdapter`/`$context`
   ra ngoài để cron gọi thẳng `deleteUserSessions` không (nhiều bản Better Auth có `auth.$context`

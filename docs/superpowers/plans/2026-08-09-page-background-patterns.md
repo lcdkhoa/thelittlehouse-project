@@ -63,22 +63,22 @@ Better Auth · Vitest + Testing Library.
 
 ## File Structure
 
-| File | Trách nhiệm |
-| --- | --- |
-| `src/styles/page-pattern.ts` (mới) | `PagePatternKey`, `PATTERN_INTENSITY`, `buildPagePattern(key, ramps)` → `{ image, size }`. Nơi DUY NHẤT biết chuỗi CSS của hoa văn. |
-| `src/styles/page-pattern.test.ts` (mới) | Chốt: suy từ ramp (đổi ramp ⇒ đổi chuỗi), `none` ⇒ rỗng, đủ 5 khoá. |
-| `src/brands/types.ts` | Thêm `pattern: PagePatternKey` vào `SemanticScheme.background` (**bắt buộc**, không optional — TS ép cả hai brand khai). |
-| `src/brands/nha-nho.ts` · `hoc-vui.ts` | Khai `pattern: "linen"` / `"clouds"`. |
-| `src/themes/skins/{hop-mau,muc-tim,bang-xanh}.ts` | Khai `pattern: "crayon"` / `"ruled"` / `"chalk"`. |
-| `src/styles/semantic.ts` | Phát `--lh-page-pattern` + `--lh-page-pattern-size`. |
-| `src/styles/theme.ts` | `body::before` trong `MuiCssBaseline` + nhánh `prefers-contrast: more`. |
-| `prisma/schema.prisma` + `prisma/migrations/…` | Cột `User.patternIntensity String?`. |
-| `src/lib/auth-server.ts` · `src/lib/auth.ts` | Trường Better Auth + kiểu `AuthUser`. |
-| `src/themes/server.ts` · `ThemePreferenceContext.tsx` | Đem giá trị từ server xuống client. |
-| `src/lib/validation.ts` · `src/app/api/account/theme/route.ts` | Nhận & lưu. |
-| `src/app/layout.tsx` · `src/app/Providers.tsx` · `src/themes/PagePatternVars.tsx` (mới) | In sẵn biến trên `<html>` (không chớp) + cập nhật tại chỗ khi đổi. |
-| `src/components/Header/components/HeaderAuth.tsx` | Mục "Hoa văn nền" trong menu tài khoản. |
-| `src/i18n/messages/{vi,en}.ts` | `themes.pattern.*`. |
+| File                                                                                    | Trách nhiệm                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/styles/page-pattern.ts` (mới)                                                      | `PagePatternKey`, `PATTERN_INTENSITY`, `buildPagePattern(key, ramps)` → `{ image, size }`. Nơi DUY NHẤT biết chuỗi CSS của hoa văn. |
+| `src/styles/page-pattern.test.ts` (mới)                                                 | Chốt: suy từ ramp (đổi ramp ⇒ đổi chuỗi), `none` ⇒ rỗng, đủ 5 khoá.                                                                 |
+| `src/brands/types.ts`                                                                   | Thêm `pattern: PagePatternKey` vào `SemanticScheme.background` (**bắt buộc**, không optional — TS ép cả hai brand khai).            |
+| `src/brands/nha-nho.ts` · `hoc-vui.ts`                                                  | Khai `pattern: "linen"` / `"clouds"`.                                                                                               |
+| `src/themes/skins/{hop-mau,muc-tim,bang-xanh}.ts`                                       | Khai `pattern: "crayon"` / `"ruled"` / `"chalk"`.                                                                                   |
+| `src/styles/semantic.ts`                                                                | Phát `--lh-page-pattern` + `--lh-page-pattern-size`.                                                                                |
+| `src/styles/theme.ts`                                                                   | `body::before` trong `MuiCssBaseline` + nhánh `prefers-contrast: more`.                                                             |
+| `prisma/schema.prisma` + `prisma/migrations/…`                                          | Cột `User.patternIntensity String?`.                                                                                                |
+| `src/lib/auth-server.ts` · `src/lib/auth.ts`                                            | Trường Better Auth + kiểu `AuthUser`.                                                                                               |
+| `src/themes/server.ts` · `ThemePreferenceContext.tsx`                                   | Đem giá trị từ server xuống client.                                                                                                 |
+| `src/lib/validation.ts` · `src/app/api/account/theme/route.ts`                          | Nhận & lưu.                                                                                                                         |
+| `src/app/layout.tsx` · `src/app/Providers.tsx` · `src/themes/PagePatternVars.tsx` (mới) | In sẵn biến trên `<html>` (không chớp) + cập nhật tại chỗ khi đổi.                                                                  |
+| `src/components/Header/components/HeaderAuth.tsx`                                       | Mục "Hoa văn nền" trong menu tài khoản.                                                                                             |
+| `src/i18n/messages/{vi,en}.ts`                                                          | `themes.pattern.*`.                                                                                                                 |
 
 ---
 
@@ -103,13 +103,13 @@ Better Auth · Vitest + Testing Library.
 **Chuỗi CSS nguyên văn** (spec §13.2) — hex trong spec là **giá trị mẫu**, ở đây phải suy từ ramp
 theo bảng dưới (`rgba()` dựng từ hex bằng helper nội bộ `rgba(hex, alpha)`):
 
-| key | dùng shade nào | `size` |
-| --- | --- | --- |
-| `linen` | `primary[600]` ở .05 và .04 | `auto` |
-| `clouds` | `primary[600]` ở .16 + trắng `neutral[0]` .95/.9 | `100% 100%` |
-| `crayon` | `primary[600]` .20/.14 · `accent[600]` .18 · `premium[500]` .22 | `68px 68px` |
-| `ruled` | `primary[600]` .12 · `accent[600]` .30 | `100% 28px, 100% 100%` |
-| `chalk` | `primary[600]` .055 + trắng `neutral[0]` .8 | `auto, 100% 100%` |
+| key      | dùng shade nào                                                  | `size`                 |
+| -------- | --------------------------------------------------------------- | ---------------------- |
+| `linen`  | `primary[600]` ở .05 và .04                                     | `auto`                 |
+| `clouds` | `primary[600]` ở .16 + trắng `neutral[0]` .95/.9                | `100% 100%`            |
+| `crayon` | `primary[600]` .20/.14 · `accent[600]` .18 · `premium[500]` .22 | `68px 68px`            |
+| `ruled`  | `primary[600]` .12 · `accent[600]` .30                          | `100% 28px, 100% 100%` |
+| `chalk`  | `primary[600]` .055 + trắng `neutral[0]` .8                     | `auto, 100% 100%`      |
 
 - [ ] **Step 1: Write the failing test**
 
@@ -149,7 +149,9 @@ describe("buildPagePattern", () => {
   });
 
   it("gives linen a repeating weave and ruled a 28px line rhythm", () => {
-    expect(buildPagePattern("linen", nhaNho.ramps).image).toContain("repeating-linear-gradient(45deg");
+    expect(buildPagePattern("linen", nhaNho.ramps).image).toContain(
+      "repeating-linear-gradient(45deg",
+    );
     expect(buildPagePattern("ruled", nhaNho.ramps).size).toBe("100% 28px, 100% 100%");
     expect(buildPagePattern("crayon", nhaNho.ramps).size).toBe("68px 68px");
   });
@@ -401,7 +403,7 @@ it("accepts a pattern-only PATCH", async () => {
 
 - [ ] **Step 2: Run tests, expect FAIL.**
 - [ ] **Step 3: Implement.** `auth-server.ts`: `patternIntensity: { type: "string", required: false,
-      defaultValue: null, input: true }` (đúng khuôn `themePreset:181` — `input: true` là thứ khiến
+    defaultValue: null, input: true }` (đúng khuôn `themePreset:181` — `input: true` là thứ khiến
       `updateUser` không ném `FIELD_NOT_ALLOWED`). Route chỉ đưa vào `body` những khoá **thực sự có
       mặt** trong payload.
 - [ ] **Step 4: Run tests, expect PASS.**
@@ -481,7 +483,9 @@ it("rolls back and warns when the save fails", async () => {
   await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
   expect(setPatternIntensity).toHaveBeenLastCalledWith("soft");
 });
-it("keeps the divider before sign-out", async () => { /* D-357 finding 6 */ });
+it("keeps the divider before sign-out", async () => {
+  /* D-357 finding 6 */
+});
 ```
 
 - [ ] **Step 2: Run tests, expect FAIL.**

@@ -22,10 +22,12 @@
 ### Task 1: Script phát hiện file source mới thiếu test
 
 **Files:**
+
 - Create: `scripts/check-new-files-have-tests.ts`
 - Test: `scripts/check-new-files-have-tests.test.ts`
 
 **Interfaces:**
+
 - Produces: `export function needsTest(path: string): boolean` — file source này có bắt buộc phải có test không.
 - Produces: `export function testPathFor(path: string): string` — đường dẫn test tương ứng (`src/a/b.ts` → `src/a/b.test.ts`).
 - Produces: `export function findUntested(added: string[], existing: Set<string>): string[]` — trong danh sách file **mới thêm**, cái nào cần test mà test không tồn tại.
@@ -185,13 +187,16 @@ Trong `package.json` `scripts`, thêm ngay sau `"test:features"`:
 echo "export const x = 1;" > src/lib/__scratch-no-test.ts
 npm run test:new-files
 ```
+
 Expected: in `⚠ 1 new source file(s) with no test` và liệt kê `src/lib/__scratch-no-test.ts → expected src/lib/__scratch-no-test.test.ts`.
 
 Rồi dọn:
+
 ```bash
 rm src/lib/__scratch-no-test.ts
 npm run test:new-files
 ```
+
 Expected: `✓ every new source file ships a test.`
 
 - [ ] **Step 7: Commit**
@@ -207,9 +212,11 @@ git commit -m "test: add check for new source files shipping without tests"
 ### Task 2: Wire the Stop hook
 
 **Files:**
+
 - Modify: `.claude/settings.json` (hiện tại là `{}`)
 
 **Interfaces:**
+
 - Consumes: `npm run test:new-files` từ Task 1.
 
 - [ ] **Step 1: Write the hook config**
@@ -243,6 +250,7 @@ echo "export const x = 1;" > src/lib/__scratch-no-test.ts
 npm run --silent test:new-files
 rm src/lib/__scratch-no-test.ts
 ```
+
 Expected: lần chạy giữa in cảnh báo `⚠ 1 new source file(s) with no test`; exit code 0 (cảnh báo, không chặn) — kiểm bằng `echo $?` phải là `0`.
 
 - [ ] **Step 3: Commit**
@@ -257,10 +265,12 @@ git commit -m "chore: warn on new source files without tests via Stop hook"
 ### Task 3: Coverage ratchet script
 
 **Files:**
+
 - Create: `scripts/coverage-ratchet.ts`
 - Test: `scripts/coverage-ratchet.test.ts`
 
 **Interfaces:**
+
 - Produces: `export type Metric = "lines" | "statements" | "functions" | "branches"`
 - Produces: `export interface Totals { lines: number; statements: number; functions: number; branches: number }`
 - Produces: `export const LADDER: number[]` = `[70, 72, 75, 78, 80]`
@@ -454,11 +464,13 @@ git commit -m "test: add coverage ratchet comparing against a committed baseline
 ### Task 4: Sinh baseline + npm script + thang nấc trong vitest.config
 
 **Files:**
+
 - Create: `coverage-baseline.json`
 - Modify: `package.json` (scripts)
 - Modify: `vitest.config.ts:19-20` (comment), `vitest.config.ts:63-68` (thresholds comment)
 
 **Interfaces:**
+
 - Consumes: `scripts/coverage-ratchet.ts` từ Task 3.
 
 - [ ] **Step 1: Add the npm scripts**
@@ -477,6 +489,7 @@ npm run test:coverage:summary
 npx tsx scripts/coverage-ratchet.ts --update
 cat coverage-baseline.json
 ```
+
 Expected: file chứa 4 số, branches ≈ 70.18 (± vài phần trăm — dùng số THẬT từ run, đừng sửa tay).
 
 Nếu run có failure ngoài flake `QuizEditor`/`CourseEditor` đã biết → DỪNG, báo owner; baseline phải sinh từ suite xanh.
@@ -524,6 +537,7 @@ git commit -m "test: bank coverage baseline and record the 80% ratchet ladder"
 ### Task 5: Luật "Testing (bắt buộc)" trong CLAUDE.md + testing-strategy.md
 
 **Files:**
+
 - Modify: `CLAUDE.md` (mục `## Conventions`)
 - Modify: `docs/testing-strategy.md`
 
@@ -563,7 +577,8 @@ Với mỗi hit, đổi sang mô tả: mục tiêu cuối **80%**, floor hiện 
 ```bash
 grep -rn "70%" docs/testing-strategy.md CLAUDE.md vitest.config.ts
 ```
-Expected: chỉ còn các dòng mô tả nấc hiện tại/lịch sử, không còn dòng nào gọi 70% là *mục tiêu*.
+
+Expected: chỉ còn các dòng mô tả nấc hiện tại/lịch sử, không còn dòng nào gọi 70% là _mục tiêu_.
 
 - [ ] **Step 4: Commit**
 
@@ -578,14 +593,15 @@ git commit -m "docs: require tests for new code and set the 80% coverage goal"
 ### Task 6: Decision Log D-202 + D-203
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md:386` (thêm dòng sau D-200)
 
 - [ ] **Step 1: Append the rows**
 
 Thêm hai dòng vào bảng Decision Log, theo đúng format D-200 (`| D-xxx | ngày | **Tiêu đề.** mô tả | Owner (ngày): lý do |`):
 
-- **D-202** — *Coverage goal raised to 80%, delivered by ratchet not by flip.* Nêu: branches ở 70.18% chỉ vượt floor 0.18%, lên 80% cần ~1,250 nhánh; flip thẳng sẽ đỏ CI và chặn mọi PR không liên quan; nên floor chỉ phản ánh mức đã đạt, `scripts/coverage-ratchet.ts` + `coverage-baseline.json` fail khi tụt (tolerance 0.1% hấp thụ nhiễu v8), thang 70→72→75→78→80 đọc theo branches. Owner (2026-07-17): chọn ratchet để CI luôn xanh.
-- **D-203** — *Tests are mandatory for new code; enforced by CLAUDE.md rule + a warning Stop hook.* Nêu: mục "Testing (bắt buộc)" trong CLAUDE.md; `scripts/check-new-files-have-tests.ts` chạy qua `Stop` hook, exemption mirror `vitest.config.ts coverage.exclude`; **cảnh báo chứ không chặn** vì hook chặn sẽ bị tắt và mất luôn tín hiệu; owner từ chối CI gate. Owner (2026-07-17): chọn rule + hook, không chọn CI gate.
+- **D-202** — _Coverage goal raised to 80%, delivered by ratchet not by flip._ Nêu: branches ở 70.18% chỉ vượt floor 0.18%, lên 80% cần ~1,250 nhánh; flip thẳng sẽ đỏ CI và chặn mọi PR không liên quan; nên floor chỉ phản ánh mức đã đạt, `scripts/coverage-ratchet.ts` + `coverage-baseline.json` fail khi tụt (tolerance 0.1% hấp thụ nhiễu v8), thang 70→72→75→78→80 đọc theo branches. Owner (2026-07-17): chọn ratchet để CI luôn xanh.
+- **D-203** — _Tests are mandatory for new code; enforced by CLAUDE.md rule + a warning Stop hook._ Nêu: mục "Testing (bắt buộc)" trong CLAUDE.md; `scripts/check-new-files-have-tests.ts` chạy qua `Stop` hook, exemption mirror `vitest.config.ts coverage.exclude`; **cảnh báo chứ không chặn** vì hook chặn sẽ bị tắt và mất luôn tín hiệu; owner từ chối CI gate. Owner (2026-07-17): chọn rule + hook, không chọn CI gate.
 
 - [ ] **Step 2: Commit**
 

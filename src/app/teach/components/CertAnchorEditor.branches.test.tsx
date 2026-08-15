@@ -18,7 +18,7 @@ const pdf = vi.hoisted(() => ({
   }),
 }));
 vi.mock("pdfjs-dist", () => ({
-  getDocument: vi.fn((...args: unknown[]) => pdf.getDocumentImpl(...(args as [])) ),
+  getDocument: vi.fn((...args: unknown[]) => pdf.getDocumentImpl(...(args as []))),
   GlobalWorkerOptions: {},
   version: "test",
 }));
@@ -172,7 +172,8 @@ describe("CertAnchorEditor — dragging an anchor", () => {
   it("updates x/y via onPointerMove while dragging, and stops on pointer up", async () => {
     const { container, onChange } = renderEditor({ anchors: [nameAnchor] });
     const label = screen.getByText("Student name", { selector: "div" });
-    const box = container.querySelector('[style*="touch-action"], .MuiBox-root') ?? label.parentElement!;
+    const box =
+      container.querySelector('[style*="touch-action"], .MuiBox-root') ?? label.parentElement!;
 
     Object.defineProperty(box, "getBoundingClientRect", {
       value: () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }),

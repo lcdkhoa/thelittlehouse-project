@@ -23,38 +23,40 @@
 
 **Tạo mới**
 
-| File | Trách nhiệm |
-| --- | --- |
+| File                                                               | Trách nhiệm                                                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `prisma/migrations/20260728120000_course_background/migration.sql` | add 3 cột vào `courses`, backfill từ `course_settings` của chủ khóa, drop 3 cột khỏi `course_settings` |
-| `src/app/teach/components/CourseBackgroundPicker.tsx` | ô chọn nền (none/color/image) cho drawer `/teach`, gate `customize_appearance` |
+| `src/app/teach/components/CourseBackgroundPicker.tsx`              | ô chọn nền (none/color/image) cho drawer `/teach`, gate `customize_appearance`                         |
 
 **Sửa**
 
-| File | Thay đổi |
-| --- | --- |
-| `prisma/schema.prisma` | `Course` +3 cột; `CourseSetting` −3 cột |
-| `src/lib/course-settings.ts` | `CourseSettings` bỏ 3 field; thêm type `CourseBackground` + helper `courseBackgroundSx` |
-| `src/lib/owner-transfer.ts` | bỏ bg khỏi object `appearance` copy sang chủ mới |
-| `src/lib/validation.ts` | `courseCreateShape` +3 field; `courseSettingSchema` −3 field |
-| `src/app/api/courses/[id]/route.ts` | owner-only + gate cho bg |
-| `src/app/api/courses/[id]/settings/route.ts` | bỏ khối gate `customize_appearance` và truy vấn owner |
-| `src/utils/get-course-player.ts` | `CoursePlayerData.course` +3 field |
-| `src/app/courses/[slug]/learn/page.tsx` | truyền `courseBg`, bỏ `canCustomizeBg` |
-| `src/app/courses/components/player-chrome.ts` | bỏ `canCustomizeBg` khỏi `PlayerChrome` |
-| `src/app/courses/components/PlayerShell.tsx` | nhận `courseBg`, bỏ `canCustomizeBg` |
-| `src/app/courses/components/CourseSettingsDialog.tsx` | xóa khối nền |
-| `src/app/teach/components/CourseEditor.tsx` | 4 chỗ khai field + render picker |
-| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` | chuyển key nền sang `teach.background.*`, thêm tip |
+| File                                                  | Thay đổi                                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                                | `Course` +3 cột; `CourseSetting` −3 cột                                                 |
+| `src/lib/course-settings.ts`                          | `CourseSettings` bỏ 3 field; thêm type `CourseBackground` + helper `courseBackgroundSx` |
+| `src/lib/owner-transfer.ts`                           | bỏ bg khỏi object `appearance` copy sang chủ mới                                        |
+| `src/lib/validation.ts`                               | `courseCreateShape` +3 field; `courseSettingSchema` −3 field                            |
+| `src/app/api/courses/[id]/route.ts`                   | owner-only + gate cho bg                                                                |
+| `src/app/api/courses/[id]/settings/route.ts`          | bỏ khối gate `customize_appearance` và truy vấn owner                                   |
+| `src/utils/get-course-player.ts`                      | `CoursePlayerData.course` +3 field                                                      |
+| `src/app/courses/[slug]/learn/page.tsx`               | truyền `courseBg`, bỏ `canCustomizeBg`                                                  |
+| `src/app/courses/components/player-chrome.ts`         | bỏ `canCustomizeBg` khỏi `PlayerChrome`                                                 |
+| `src/app/courses/components/PlayerShell.tsx`          | nhận `courseBg`, bỏ `canCustomizeBg`                                                    |
+| `src/app/courses/components/CourseSettingsDialog.tsx` | xóa khối nền                                                                            |
+| `src/app/teach/components/CourseEditor.tsx`           | 4 chỗ khai field + render picker                                                        |
+| `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`  | chuyển key nền sang `teach.background.*`, thêm tip                                      |
 
 ---
 
 ### Task 1: Schema + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (model `Course`, model `CourseSetting`)
 - Create: `prisma/migrations/20260728120000_course_background/migration.sql`
 
 **Interfaces:**
+
 - Produces: cột `Course.bgType: String @default("none")`, `Course.bgColor: String?`, `Course.bgImage: String?`; `CourseSetting` không còn 3 cột đó.
 
 - [ ] **Step 1: Thêm cột vào model `Course`**, ngay dưới `accentKey`:
@@ -128,11 +130,13 @@ git commit -m "feat(course): them cot nen noi dung vao Course, bo khoi CourseSet
 ### Task 2: Lớp lib dùng chung
 
 **Files:**
+
 - Modify: `src/lib/course-settings.ts`
 - Modify: `src/lib/owner-transfer.ts:375-400`
 - Modify: `src/lib/validation.ts` (`courseCreateShape`, `courseSettingSchema`)
 
 **Interfaces:**
+
 - Consumes: cột `Course.bg*` (Task 1).
 - Produces:
   - `interface CourseBackground { bgType: "none" | "color" | "image"; bgColor: string | null; bgImage: string | null }`
@@ -181,7 +185,8 @@ export const DEFAULT_COURSE_BACKGROUND: CourseBackground = {
 
 /** Coerce a DB row (string columns aren't narrowed) into a typed background. */
 export function normalizeCourseBackground(
-  row: { bgType?: string | null; bgColor?: string | null; bgImage?: string | null } | null | undefined,
+  row:
+    { bgType?: string | null; bgColor?: string | null; bgImage?: string | null } | null | undefined,
 ): CourseBackground {
   if (!row) return { ...DEFAULT_COURSE_BACKGROUND };
   return {
@@ -227,10 +232,10 @@ Trong `normalizeCourseSettings`: xóa 3 dòng `bgType`/`bgColor`/`bgImage` khỏ
 - [ ] **Step 4: `src/lib/owner-transfer.ts` — bỏ bg khỏi `appearance`**
 
 ```ts
-      const appearance = {
-        fontScale: look.fontScale,
-        contentWidth: look.contentWidth,
-      };
+const appearance = {
+  fontScale: look.fontScale,
+  contentWidth: look.contentWidth,
+};
 ```
 
 - [ ] **Step 5: `src/lib/validation.ts` — thêm bg vào `courseCreateShape`** (ngay dưới `accentKey`):
@@ -272,10 +277,12 @@ git commit -m "refactor(course): tach nen noi dung khoi CourseSettings"
 ### Task 3: API
 
 **Files:**
+
 - Modify: `src/app/api/courses/[id]/route.ts:44-115`
 - Modify: `src/app/api/courses/[id]/settings/route.ts:34-84`
 
 **Interfaces:**
+
 - Consumes: `courseUpdateSchema` với 3 field bg (Task 2).
 - Produces: `PATCH /api/courses/[id]` chấp nhận + gác bg; `PUT /api/courses/[id]/settings` không còn field bị gate.
 
@@ -300,20 +307,20 @@ git commit -m "refactor(course): tach nen noi dung khoi CourseSettings"
 Ngay sau dòng `const changingAccent = …`:
 
 ```ts
-    // The content background is course branding just like the accent — the owner
-    // sets the look every learner sees, so a co-teacher must not change it.
-    const changingBg =
-      (data.bgType !== undefined && data.bgType !== existing.bgType) ||
-      (data.bgColor !== undefined && (data.bgColor ?? null) !== existing.bgColor) ||
-      (data.bgImage !== undefined && (data.bgImage ?? null) !== existing.bgImage);
+// The content background is course branding just like the accent — the owner
+// sets the look every learner sees, so a co-teacher must not change it.
+const changingBg =
+  (data.bgType !== undefined && data.bgType !== existing.bgType) ||
+  (data.bgColor !== undefined && (data.bgColor ?? null) !== existing.bgColor) ||
+  (data.bgImage !== undefined && (data.bgImage ?? null) !== existing.bgImage);
 ```
 
 và đưa vào điều kiện owner-only:
 
 ```ts
-    if (changingVisibility || changingAccent || changingBg || changingSeries) {
-      await requirePermission(req, "update", "course", { courseId: id, requireOwner: true });
-    }
+if (changingVisibility || changingAccent || changingBg || changingSeries) {
+  await requirePermission(req, "update", "course", { courseId: id, requireOwner: true });
+}
 ```
 
 - [ ] **Step 3: Gate `customize_appearance` khi BẬT nền**
@@ -321,14 +328,13 @@ và đưa vào điều kiện owner-only:
 Ngay dưới khối gate accent hiện có:
 
 ```ts
-    // Gate TURNING ON a content background (customize_appearance, same umbrella
-    // as the accent — D-152). Going back to "none" is never gated, so an owner
-    // whose plan lapsed can always switch it off.
-    const turningOnBg =
-      changingBg && (data.bgType ?? existing.bgType) !== "none";
-    if (turningOnBg) {
-      await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
-    }
+// Gate TURNING ON a content background (customize_appearance, same umbrella
+// as the accent — D-152). Going back to "none" is never gated, so an owner
+// whose plan lapsed can always switch it off.
+const turningOnBg = changingBg && (data.bgType ?? existing.bgType) !== "none";
+if (turningOnBg) {
+  await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
+}
 ```
 
 - [ ] **Step 4: `settings/route.ts` — bỏ gate + truy vấn owner khỏi PUT**
@@ -336,11 +342,11 @@ Ngay dưới khối gate accent hiện có:
 Xóa nguyên khối `if ((data.bgType && …)) { … requireFeatureForTier … }` và thu gọn truy vấn `course` còn:
 
 ```ts
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { id: true, ownerId: true },
-    });
-    if (!course) return jsonError(404, "Course not found");
+const course = await prisma.course.findUnique({
+  where: { id: courseId },
+  select: { id: true, ownerId: true },
+});
+if (!course) return jsonError(404, "Course not found");
 ```
 
 Xóa các import không còn dùng: `FEATURES`, `requireFeatureForTier`, `effectiveTier`. Cập nhật comment đầu file cho khớp (không còn field nào bị gate ở đây).
@@ -362,6 +368,7 @@ git commit -m "feat(api): nen noi dung do chu khoa dat qua PATCH /api/courses/[i
 ### Task 4: Player
 
 **Files:**
+
 - Modify: `src/utils/get-course-player.ts:65-95, 265-285`
 - Modify: `src/app/courses/components/player-chrome.ts`
 - Modify: `src/app/courses/components/PlayerShell.tsx:30-125, 210-225`
@@ -369,6 +376,7 @@ git commit -m "feat(api): nen noi dung do chu khoa dat qua PATCH /api/courses/[i
 - Modify: `src/app/courses/[slug]/learn/page.tsx:104-122`
 
 **Interfaces:**
+
 - Consumes: `CourseBackground`, `courseBackgroundSx`, `normalizeCourseBackground` (Task 2).
 - Produces: `PlayerShell` prop `courseBg: CourseBackground`; `PlayerChrome` không còn `canCustomizeBg`; `CourseSettingsDialog` không còn prop nào ngoài `open`/`onClose`.
 
@@ -377,10 +385,10 @@ git commit -m "feat(api): nen noi dung do chu khoa dat qua PATCH /api/courses/[i
 Trong `CoursePlayerData["course"]`, dưới `accentKey`:
 
 ```ts
-    /** Teacher-chosen content background (course-level since 2026-07-28). */
-    bgType: string;
-    bgColor: string | null;
-    bgImage: string | null;
+/** Teacher-chosen content background (course-level since 2026-07-28). */
+bgType: string;
+bgColor: string | null;
+bgImage: string | null;
 ```
 
 Trong object trả về, dưới `accentKey: course.accentKey,`:
@@ -404,6 +412,7 @@ Prop ngoài:
 ```ts
   courseBg = DEFAULT_COURSE_BACKGROUND,
 ```
+
 ```ts
   /** Course-level content background set by the owner (plan-gated, D-152). */
   courseBg?: CourseBackground;
@@ -414,10 +423,10 @@ Truyền xuống `<Chrome … courseBg={courseBg} />` thay cho `canCustomizeBg`;
 Thay khối `groundSx`:
 
 ```ts
-  // The owner's custom content background (D-152) grounds the WHOLE player body
-  // — behind the rail, the lesson card AND the notes rail (D-243). The three
-  // cards stay paper and float on top.
-  const groundSx = courseBackgroundSx(courseBg);
+// The owner's custom content background (D-152) grounds the WHOLE player body
+// — behind the rail, the lesson card AND the notes rail (D-243). The three
+// cards stay paper and float on top.
+const groundSx = courseBackgroundSx(courseBg);
 ```
 
 Xóa `canCustomizeBg={canCustomizeBg}` ở chỗ render `CourseSettingsDialog` (dòng ~494).
@@ -431,11 +440,11 @@ Xóa: prop `canCustomizeBg` (cả signature lẫn doc-comment), `buildSwatches` 
 - [ ] **Step 5: `learn/page.tsx` — nối dây**
 
 ```ts
-  const { skinId, initialSettings, resetDefaults } = await resolvePlayerChrome(
-    data.course.id,
-    data.course.ownerId,
-    user,
-  );
+const { skinId, initialSettings, resetDefaults } = await resolvePlayerChrome(
+  data.course.id,
+  data.course.ownerId,
+  user,
+);
 ```
 
 và trong `<PlayerShell>` thay `canCustomizeBg={canCustomizeBg}` bằng:
@@ -467,11 +476,13 @@ git commit -m "feat(player): doc nen noi dung tu khoa hoc, bo o nen khoi cai dat
 ### Task 5: UI giáo viên
 
 **Files:**
+
 - Create: `src/app/teach/components/CourseBackgroundPicker.tsx`
 - Modify: `src/app/teach/components/CourseEditor.tsx:229-245, 271-290, 292-314, 341-364, 1102-1111`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `CourseBackground` (Task 2), `useFeature`, `ModernPremiumFeature`, `ImagePickerDialog`.
 - Produces: `CourseBackgroundPicker({ value: CourseBackground, onChange: (v: CourseBackground) => void })`.
 
@@ -512,7 +523,15 @@ Xóa 7 key đã chuyển đi khỏi `courses.settings` ở cả hai file: `backg
 ```tsx
 "use client";
 
-import { Box, Button, IconButton, Stack, ToggleButton, ToggleButtonGroup, Tooltip } from "@mui/material";
+import {
+  Box,
+  Button,
+  IconButton,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+} from "@mui/material";
 import { useRef, useState } from "react";
 import { PaletteIcon } from "@/components/icons";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
@@ -587,7 +606,8 @@ export default function CourseBackgroundPicker({
               return;
             }
             guard(() => {
-              if (v === "color") onChange({ ...value, bgType: "color", bgColor: value.bgColor ?? SWATCHES[0] });
+              if (v === "color")
+                onChange({ ...value, bgType: "color", bgColor: value.bgColor ?? SWATCHES[0] });
               else if (value.bgImage) onChange({ ...value, bgType: "image" });
               else setPicker(true);
             });
@@ -706,13 +726,13 @@ export default function CourseBackgroundPicker({
 `getChangedFields()` (thiếu chỗ này thì nút "Lưu chi tiết" KHÔNG BAO GIỜ sáng):
 
 ```ts
-    if (
-      meta.bgType !== (course.bgType ?? "none") ||
-      meta.bgColor !== (course.bgColor ?? null) ||
-      meta.bgImage !== (course.bgImage ?? null)
-    ) {
-      changes.push("background");
-    }
+if (
+  meta.bgType !== (course.bgType ?? "none") ||
+  meta.bgColor !== (course.bgColor ?? null) ||
+  meta.bgImage !== (course.bgImage ?? null)
+) {
+  changes.push("background");
+}
 ```
 
 `saveMeta()` payload, dưới `accentKey: meta.accentKey,`:
@@ -730,28 +750,27 @@ Import: `import type { CourseBackground } from "@/lib/course-settings";` và `im
 Ngay dưới `</Box>` của accent picker, trước `</DrawerSection>`:
 
 ```tsx
-          {isOwner ? (
-            <Box sx={{ mt: 2.5 }}>
-              <FieldLabel
-                label={t("teach.background.label")}
-                hint={t("teach.fields.tips.background")}
-              />
-              <Box
-                sx={
-                  meta.bgType !== (course.bgType ?? "none") ||
-                  meta.bgColor !== (course.bgColor ?? null) ||
-                  meta.bgImage !== (course.bgImage ?? null)
-                    ? dirtyContainerSx
-                    : undefined
-                }
-              >
-                <CourseBackgroundPicker
-                  value={{ bgType: meta.bgType, bgColor: meta.bgColor, bgImage: meta.bgImage }}
-                  onChange={(v) => setMeta((m) => ({ ...m, ...v }))}
-                />
-              </Box>
-            </Box>
-          ) : null}
+{
+  isOwner ? (
+    <Box sx={{ mt: 2.5 }}>
+      <FieldLabel label={t("teach.background.label")} hint={t("teach.fields.tips.background")} />
+      <Box
+        sx={
+          meta.bgType !== (course.bgType ?? "none") ||
+          meta.bgColor !== (course.bgColor ?? null) ||
+          meta.bgImage !== (course.bgImage ?? null)
+            ? dirtyContainerSx
+            : undefined
+        }
+      >
+        <CourseBackgroundPicker
+          value={{ bgType: meta.bgType, bgColor: meta.bgColor, bgImage: meta.bgImage }}
+          onChange={(v) => setMeta((m) => ({ ...m, ...v }))}
+        />
+      </Box>
+    </Box>
+  ) : null;
+}
 ```
 
 - [ ] **Step 5: Kiểm chứng biên dịch + lint**
@@ -771,6 +790,7 @@ git commit -m "feat(teach): o chon nen noi dung trong cai dat khoa hoc"
 ### Task 6: Sửa test hiện có cho khớp
 
 **Files:**
+
 - Modify: `src/lib/course-settings.test.ts`, `src/lib/validation.test.ts`, `src/lib/owner-transfer.test.ts`
 - Modify: `src/app/api/courses/[id]/settings/route.test.ts`, `src/app/api/courses/[id]/route.test.ts`
 - Modify: `src/app/courses/components/CourseSettingsDialog.test.tsx`, `src/app/courses/components/PlayerShell*.test.tsx`, `src/app/courses/components/LessonPane.branches.test.tsx`
@@ -812,6 +832,7 @@ git commit -m "test: cap nhat test cho nen noi dung cap khoa hoc"
 ### Task 7: Cổng chất lượng + tài liệu
 
 **Files:**
+
 - Modify: `docs/changelogs.html` (đuôi mảng `DECISIONS[]`)
 - Modify: `CLAUDE.md` (đoạn mô tả `customize_appearance`)
 - Modify: `…/memory/MEMORY.md` + một file memory

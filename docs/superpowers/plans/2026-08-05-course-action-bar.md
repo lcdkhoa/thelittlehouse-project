@@ -37,16 +37,16 @@ gọi một lần khi mở trình soạn khoá. Một component mới `CourseAct
 `src/app/teach/components/CourseEditor.tsx:664-785` là một `<Paper variant="outlined">` chứa 8
 `ModernButton buttonVariant="ghost" size="small"` ngăn nhau bằng `<Divider orientation="vertical">`:
 
-| # | Nhãn | State mở | Chỉ chủ khoá? |
-|---|---|---|---|
-| 1 | `t("teach.course.settings")` | `setInfoOpen(true)` | không |
-| 2 | `t("teach.classroom.title")` | `setClassroomOpen(true)` | không |
-| 3 | `t("certs.sectionTitle")` | `setCertOpen(true)` | **có** |
-| 4 | `t("proctor.title")` | `setProctorOpen(true)` | **có** |
-| 5 | `t("teach.backup.sectionTitle")` | `setBackupOpen(true)` | **có** |
-| 6 | `t("teach.attachments.courseTitle")` | `setFilesOpen(true)` | không (cố ý — route cho co-teacher ghi) |
-| 7 | `t("teach.gradebook.link")` | `<Link href={/teach/classroom/${course.id}/gradebook}>` | không |
-| 8 | `t("teach.common.preview")` | `<Link href={/courses/${course.slug}/learn?preview=1} target="_blank">` | không |
+| #   | Nhãn                                 | State mở                                                                | Chỉ chủ khoá?                           |
+| --- | ------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------- |
+| 1   | `t("teach.course.settings")`         | `setInfoOpen(true)`                                                     | không                                   |
+| 2   | `t("teach.classroom.title")`         | `setClassroomOpen(true)`                                                | không                                   |
+| 3   | `t("certs.sectionTitle")`            | `setCertOpen(true)`                                                     | **có**                                  |
+| 4   | `t("proctor.title")`                 | `setProctorOpen(true)`                                                  | **có**                                  |
+| 5   | `t("teach.backup.sectionTitle")`     | `setBackupOpen(true)`                                                   | **có**                                  |
+| 6   | `t("teach.attachments.courseTitle")` | `setFilesOpen(true)`                                                    | không (cố ý — route cho co-teacher ghi) |
+| 7   | `t("teach.gradebook.link")`          | `<Link href={/teach/classroom/${course.id}/gradebook}>`                 | không                                   |
+| 8   | `t("teach.common.preview")`          | `<Link href={/courses/${course.slug}/learn?preview=1} target="_blank">` | không                                   |
 
 Nút 1 mang một badge đếm thay đổi chưa lưu: `hasAttemptedLeave && changedCount > 0` →
 `<Box component="span" sx={{ bgcolor:"warning.main", ... }}>{changedCount}</Box>`. **Phải giữ
@@ -76,30 +76,34 @@ liệu nào cho con số đó. Ô này dùng câu mô tả tĩnh. Muốn có m�
 ## File Structure
 
 **Tạo mới**
-| File | Trách nhiệm |
-|---|---|
-| `src/app/api/courses/[id]/ops-summary/route.ts` | GET các con số trạng thái của khoá |
-| `src/app/api/courses/[id]/ops-summary/route.test.ts` | Test cho trên |
-| `src/app/teach/components/CourseActionMenu.tsx` | Nút + Popover chứa các ô có dòng trạng thái |
-| `src/app/teach/components/CourseActionMenu.test.tsx` | Test cho trên |
+
+| File                                                 | Trách nhiệm                                 |
+| ---------------------------------------------------- | ------------------------------------------- |
+| `src/app/api/courses/[id]/ops-summary/route.ts`      | GET các con số trạng thái của khoá          |
+| `src/app/api/courses/[id]/ops-summary/route.test.ts` | Test cho trên                               |
+| `src/app/teach/components/CourseActionMenu.tsx`      | Nút + Popover chứa các ô có dòng trạng thái |
+| `src/app/teach/components/CourseActionMenu.test.tsx` | Test cho trên                               |
 
 **Sửa**
-| File | Sửa gì |
-|---|---|
+
+| File                                        | Sửa gì                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `src/app/teach/components/CourseEditor.tsx` | Thay JSX thanh (dòng 664-785); thêm fetch ops-summary; **không** đụng state/drawer |
-| `src/i18n/messages/vi.ts` | Khối `teach.courseMenu.*` |
-| `src/i18n/messages/en.ts` | Khối `teach.courseMenu.*` |
-| `docs/changelogs.html` | Entry D-330 |
+| `src/i18n/messages/vi.ts`                   | Khối `teach.courseMenu.*`                                                          |
+| `src/i18n/messages/en.ts`                   | Khối `teach.courseMenu.*`                                                          |
+| `docs/changelogs.html`                      | Entry D-330                                                                        |
 
 ---
 
 ### Task 1: Route `GET /api/courses/[id]/ops-summary`
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/ops-summary/route.ts`
 - Test: `src/app/api/courses/[id]/ops-summary/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requirePermission` (`@/lib/auth`), `listCourseAnnouncements` (`@/lib/notifications`,
   chữ ký thật: `(courseId: string, opts: { limit?: number; classId?: string } = {})`), `prisma`.
 - Produces: `jsonOk({ coTeachers, announcements, certEnabled, certIssued, proctorEnabled, attachments })`
@@ -328,10 +332,12 @@ git commit -m "feat(course-menu): route ops-summary cho bang Quan li khoa (D-330
 ### Task 2: Chuỗi i18n cho bảng "Quản lí khoá"
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: nhánh `teach.courseMenu.*` dùng được qua `t("teach.courseMenu.<key>")`.
 
 **Làm task này TRƯỚC component** để Task 3 viết test là có chuỗi thật mà assert, không phải sửa hai
@@ -397,10 +403,12 @@ git commit -m "feat(course-menu): chuoi i18n vi+en cho bang Quan li khoa (D-330)
 ### Task 3: Component `CourseActionMenu`
 
 **Files:**
+
 - Create: `src/app/teach/components/CourseActionMenu.tsx`
 - Test: `src/app/teach/components/CourseActionMenu.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `teach.courseMenu.*` (Task 2); payload của Task 1.
 - Produces:
 
@@ -457,10 +465,9 @@ const handlers = () => ({
 
 const render = (props: Partial<Parameters<typeof CourseActionMenu>[0]> = {}) => {
   const h = handlers();
-  renderWithProviders(
-    <CourseActionMenu isOwner summary={SUMMARY} {...h} {...props} />,
-    { locale: "vi" },
-  );
+  renderWithProviders(<CourseActionMenu isOwner summary={SUMMARY} {...h} {...props} />, {
+    locale: "vi",
+  });
   return h;
 };
 
@@ -507,9 +514,7 @@ describe("CourseActionMenu", () => {
   it("CO-TEACHER: nói rõ vì sao thiếu mục, không im lặng", async () => {
     render({ isOwner: false });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    expect(
-      await screen.findByText(/chỉ chủ khoá mở được/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/chỉ chủ khoá mở được/)).toBeInTheDocument();
   });
 
   it("summary chưa về thì ô vẫn bấm được, chỉ không có dòng trạng thái", async () => {
@@ -536,9 +541,7 @@ describe("CourseActionMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
     await screen.findByText("Chứng chỉ hoàn thành");
     await userEvent.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText("Chứng chỉ hoàn thành")).not.toBeInTheDocument());
   });
 
   it("nút khai báo trạng thái mở/đóng cho trình đọc màn hình", async () => {
@@ -857,10 +860,12 @@ git commit -m "feat(course-menu): component CourseActionMenu voi dong trang thai
 ### Task 4: Ráp vào `CourseEditor`
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx` (import; state + fetch; JSX dòng 664-785)
 - Test: `src/app/teach/components/CourseEditor.test.tsx` (bổ sung, file đã tồn tại)
 
 **Interfaces:**
+
 - Consumes: `CourseActionMenu`, `CourseOpsSummary` (Task 3); route Task 1.
 
 **Cảnh báo:** `CourseEditor.test.tsx` **đã có sẵn test save-flow flaky** (ghi trong `CLAUDE.md`
@@ -933,25 +938,25 @@ Chạy `npm run lint` ở Step 7 sẽ chỉ ra icon nào thừa — gỡ đúng 
 Ngay sau `const [filesOpen, setFilesOpen] = useState(false);` (dòng 397):
 
 ```ts
-  // Số liệu cho bảng "Quản lí khoá" (D-330). Tải một lần, KHÔNG chặn render:
-  // thanh vẽ ngay, dòng trạng thái điền sau. Hỏng thì để null — bảng vẫn bấm
-  // được, chỉ thiếu mấy con số tham khảo.
-  const [ops, setOps] = useState<CourseOpsSummary | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/courses/${course.id}/ops-summary`);
-        const json = await res.json();
-        if (alive && res.ok && json.success) setOps(json.data as CourseOpsSummary);
-      } catch {
-        // Im lặng có chủ đích: đây là số liệu trang trí cho một cái menu.
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [course.id]);
+// Số liệu cho bảng "Quản lí khoá" (D-330). Tải một lần, KHÔNG chặn render:
+// thanh vẽ ngay, dòng trạng thái điền sau. Hỏng thì để null — bảng vẫn bấm
+// được, chỉ thiếu mấy con số tham khảo.
+const [ops, setOps] = useState<CourseOpsSummary | null>(null);
+useEffect(() => {
+  let alive = true;
+  void (async () => {
+    try {
+      const res = await fetch(`/api/courses/${course.id}/ops-summary`);
+      const json = await res.json();
+      if (alive && res.ok && json.success) setOps(json.data as CourseOpsSummary);
+    } catch {
+      // Im lặng có chủ đích: đây là số liệu trang trí cho một cái menu.
+    }
+  })();
+  return () => {
+    alive = false;
+  };
+}, [course.id]);
 ```
 
 - [ ] **Step 5: Thay JSX thanh**
@@ -959,115 +964,117 @@ Ngay sau `const [filesOpen, setFilesOpen] = useState(false);` (dòng 397):
 Thay **toàn bộ** `<Paper variant="outlined">…</Paper>` ở dòng 664-785 bằng:
 
 ```tsx
-        {/* ── Thanh quản lí khoá (D-330) ──
+{
+  /* ── Thanh quản lí khoá (D-330) ──
             Trước đây là 8 nút ngang hàng ngăn nhau bằng Divider, tự xuống dòng ở
             ~1230px. Nay còn 5: hai việc chạm khi SOẠN bài ở trái, hai lối rời
             khỏi trình soạn ở phải, bốn việc chỉ làm lúc DỰNG khoá gom vào bảng
             CourseActionMenu (ở đó mỗi ô nói luôn trạng thái).
             Tệp KHÔNG bọc `isOwner ?` — route ghi tệp cấp khoá đã cho co-teacher
-            ACCEPTED ghi, nên UI phải khớp quyền server. */}
-        <Paper
-          variant="outlined"
-          sx={{
-            borderRadius: `${tokens.radius.md}px`,
-            p: 0.75,
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 0.5,
-          }}
-        >
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<GearIcon size={18} />}
-            onClick={() => setInfoOpen(true)}
-          >
-            {t("teach.course.settings")}
-            {hasAttemptedLeave && changedCount > 0 ? (
-              <Box
-                component="span"
-                sx={{
-                  ml: 0.75,
-                  px: 0.5,
-                  minWidth: 16,
-                  display: "inline-block",
-                  textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
-                  bgcolor: "warning.main",
-                  color: "warning.contrastText",
-                  fontSize: 10,
-                  lineHeight: "16px",
-                }}
-              >
-                {changedCount}
-              </Box>
-            ) : null}
-          </ModernButton>
+            ACCEPTED ghi, nên UI phải khớp quyền server. */
+}
+<Paper
+  variant="outlined"
+  sx={{
+    borderRadius: `${tokens.radius.md}px`,
+    p: 0.75,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 0.5,
+  }}
+>
+  <ModernButton
+    buttonVariant="ghost"
+    size="small"
+    startIcon={<GearIcon size={18} />}
+    onClick={() => setInfoOpen(true)}
+  >
+    {t("teach.course.settings")}
+    {hasAttemptedLeave && changedCount > 0 ? (
+      <Box
+        component="span"
+        sx={{
+          ml: 0.75,
+          px: 0.5,
+          minWidth: 16,
+          display: "inline-block",
+          textAlign: "center",
+          borderRadius: `${tokens.radius.pill}px`,
+          bgcolor: "warning.main",
+          color: "warning.contrastText",
+          fontSize: 10,
+          lineHeight: "16px",
+        }}
+      >
+        {changedCount}
+      </Box>
+    ) : null}
+  </ModernButton>
 
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<PaperclipIcon size={18} />}
-            onClick={() => setFilesOpen(true)}
-          >
-            {t("teach.courseMenu.filesCount")}
-            {ops && ops.attachments > 0 ? (
-              <Box
-                component="span"
-                sx={{
-                  ml: 0.75,
-                  px: 0.5,
-                  minWidth: 16,
-                  display: "inline-block",
-                  textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
-                  bgcolor: "action.selected",
-                  color: "text.secondary",
-                  fontSize: 10,
-                  lineHeight: "16px",
-                }}
-              >
-                {ops.attachments}
-              </Box>
-            ) : null}
-          </ModernButton>
+  <ModernButton
+    buttonVariant="ghost"
+    size="small"
+    startIcon={<PaperclipIcon size={18} />}
+    onClick={() => setFilesOpen(true)}
+  >
+    {t("teach.courseMenu.filesCount")}
+    {ops && ops.attachments > 0 ? (
+      <Box
+        component="span"
+        sx={{
+          ml: 0.75,
+          px: 0.5,
+          minWidth: 16,
+          display: "inline-block",
+          textAlign: "center",
+          borderRadius: `${tokens.radius.pill}px`,
+          bgcolor: "action.selected",
+          color: "text.secondary",
+          fontSize: 10,
+          lineHeight: "16px",
+        }}
+      >
+        {ops.attachments}
+      </Box>
+    ) : null}
+  </ModernButton>
 
-          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+  <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
 
-          <CourseActionMenu
-            isOwner={isOwner}
-            summary={ops}
-            onOpenClassroom={() => setClassroomOpen(true)}
-            onOpenCert={() => setCertOpen(true)}
-            onOpenProctor={() => setProctorOpen(true)}
-            onOpenBackup={() => setBackupOpen(true)}
-          />
+  <CourseActionMenu
+    isOwner={isOwner}
+    summary={ops}
+    onOpenClassroom={() => setClassroomOpen(true)}
+    onOpenCert={() => setCertOpen(true)}
+    onOpenProctor={() => setProctorOpen(true)}
+    onOpenBackup={() => setBackupOpen(true)}
+  />
 
-          {/* Đẩy hai lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
+  {/* Đẩy hai lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
               wrap thì phần tử này co về 0 và hai nút xuống dòng bình thường. */}
-          <Box sx={{ flex: 1, minWidth: 8 }} />
+  <Box sx={{ flex: 1, minWidth: 8 }} />
 
-          <ModernButton
-            component={Link}
-            href={`/teach/classroom/${course.id}/gradebook`}
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<ChartBarIcon size={18} />}
-          >
-            {t("teach.gradebook.link")}
-          </ModernButton>
-          <ModernButton
-            component={Link}
-            href={`/courses/${course.slug}/learn?preview=1`}
-            target="_blank"
-            buttonVariant="ghost"
-            size="small"
-            endIcon={<ExternalLinkIcon size={18} />}
-          >
-            {t("teach.common.preview")}
-          </ModernButton>
-        </Paper>
+  <ModernButton
+    component={Link}
+    href={`/teach/classroom/${course.id}/gradebook`}
+    buttonVariant="ghost"
+    size="small"
+    startIcon={<ChartBarIcon size={18} />}
+  >
+    {t("teach.gradebook.link")}
+  </ModernButton>
+  <ModernButton
+    component={Link}
+    href={`/courses/${course.slug}/learn?preview=1`}
+    target="_blank"
+    buttonVariant="ghost"
+    size="small"
+    endIcon={<ExternalLinkIcon size={18} />}
+  >
+    {t("teach.common.preview")}
+  </ModernButton>
+</Paper>;
 ```
 
 **KHÔNG đụng vào** bất kỳ `ModernFormDrawer` / `ModernDialog` nào phía dưới (dòng ~1200-1400): các
@@ -1086,6 +1093,7 @@ Expected: PASS phần "thanh quản lí khoá". Test save-flow flaky có sẵn n
 npm run lint
 npm run build
 ```
+
 Expected: cả hai xanh. Lint sẽ báo icon import thừa (`MedalIcon`/`EyeIcon`/`RestoreIcon`) — gỡ
 chúng khỏi khối import ở dòng 54-82. Nếu build kêu type lỗi ở route cũ, xoá `.next` rồi build lại.
 
@@ -1102,6 +1110,7 @@ git commit -m "feat(course-menu): thanh quan li khoa con 5 dieu khien mot dong (
 ### Task 5: Decision Log
 
 **Files:**
+
 - Modify: `docs/changelogs.html`
 
 - [ ] **Step 1: Append entry**
@@ -1125,10 +1134,10 @@ git commit -m "docs: D-330 thanh quan li khoa gon lai"
 
 ## Nợ kỹ thuật (cố ý để lại)
 
-| Món | Vì sao hoãn |
-|---|---|
+| Món                                                                 | Vì sao hoãn                                                                                                                                                                                                            |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Course.lastBackupAt` để ô Sao lưu nói được "gần nhất N ngày trước" | Cần cột mới + ghi trong route backup. Ghi vào DB trong một handler `GET` là mùi code (prefetch cũng kích hoạt) — muốn làm đúng thì tách một `POST /backup/mark` hoặc đổi backup sang POST. Không đáng gộp vào lần này. |
-| Bàn phím điều hướng giữa các ô bằng phím mũi tên | MUI `Popover` không tự làm roving tabindex như `Menu`. Tab vẫn đi qua đủ 4 ô nên vẫn dùng được bằng bàn phím; nâng lên `MenuList` nếu owner thấy cần. |
+| Bàn phím điều hướng giữa các ô bằng phím mũi tên                    | MUI `Popover` không tự làm roving tabindex như `Menu`. Tab vẫn đi qua đủ 4 ô nên vẫn dùng được bằng bàn phím; nâng lên `MenuList` nếu owner thấy cần.                                                                  |
 
 ## Self-review
 

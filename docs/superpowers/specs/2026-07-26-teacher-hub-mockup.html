@@ -2,81 +2,150 @@
 
 <style>
   :root {
-    --pine-50:#EEF5F0; --pine-100:#D9EAE0; --pine-200:#B5D6C4; --pine-400:#5C9C7C;
-    --pine-600:#1F5C43; --pine-700:#174935; --pine-800:#113828;
-    --son-600:#B93E22; --son-100:#F7D9CE;
-    --straw-100:#F6E7C6; --straw-300:#E1B966; --straw-500:#C99339; --straw-700:#82591D;
-    --leaf-500:#23814B; --leaf-100:#CDEBD9;
-    --crimson-500:#BE2E44; --crimson-100:#F4CFD6;
-    --lake-500:#2E6D95; --lake-100:#CFE2EF;
+    --pine-50: #eef5f0;
+    --pine-100: #d9eae0;
+    --pine-200: #b5d6c4;
+    --pine-400: #5c9c7c;
+    --pine-600: #1f5c43;
+    --pine-700: #174935;
+    --pine-800: #113828;
+    --son-600: #b93e22;
+    --son-100: #f7d9ce;
+    --straw-100: #f6e7c6;
+    --straw-300: #e1b966;
+    --straw-500: #c99339;
+    --straw-700: #82591d;
+    --leaf-500: #23814b;
+    --leaf-100: #cdebd9;
+    --crimson-500: #be2e44;
+    --crimson-100: #f4cfd6;
+    --lake-500: #2e6d95;
+    --lake-100: #cfe2ef;
 
-    --n0:#FFFFFF; --n50:#FAF7F2; --n100:#F2EEE6; --n200:#E7E1D6; --n300:#D3CCBD;
-    --n400:#B0A997; --n500:#8A8371; --n600:#6B6557; --n700:#4E4A3F; --n800:#33302A; --n900:#211F1B;
+    --n0: #ffffff;
+    --n50: #faf7f2;
+    --n100: #f2eee6;
+    --n200: #e7e1d6;
+    --n300: #d3ccbd;
+    --n400: #b0a997;
+    --n500: #8a8371;
+    --n600: #6b6557;
+    --n700: #4e4a3f;
+    --n800: #33302a;
+    --n900: #211f1b;
 
-    --ground:var(--n100);
-    --page:var(--n50);
-    --paper:var(--n0);
-    --ink:#24211B;
-    --ink-2:var(--n600);
-    --ink-3:var(--n500);
-    --line:var(--n200);
-    --line-strong:var(--n300);
-    --accent:var(--pine-600);
-    --accent-soft:var(--pine-50);
-    --shadow:0 1px 2px rgba(28,36,28,.06), 0 8px 24px -12px rgba(28,36,28,.18);
-    --shadow-lift:0 2px 4px rgba(28,36,28,.07), 0 18px 40px -18px rgba(28,36,28,.28);
+    --ground: var(--n100);
+    --page: var(--n50);
+    --paper: var(--n0);
+    --ink: #24211b;
+    --ink-2: var(--n600);
+    --ink-3: var(--n500);
+    --line: var(--n200);
+    --line-strong: var(--n300);
+    --accent: var(--pine-600);
+    --accent-soft: var(--pine-50);
+    --shadow: 0 1px 2px rgba(28, 36, 28, 0.06), 0 8px 24px -12px rgba(28, 36, 28, 0.18);
+    --shadow-lift: 0 2px 4px rgba(28, 36, 28, 0.07), 0 18px 40px -18px rgba(28, 36, 28, 0.28);
 
-    --r-xs:8px; --r-sm:12px; --r-md:18px; --r-lg:24px; --r-pill:9999px;
+    --r-xs: 8px;
+    --r-sm: 12px;
+    --r-md: 18px;
+    --r-lg: 24px;
+    --r-pill: 9999px;
 
-    --display:"Baloo 2","Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
-    --body:"Be Vietnam Pro","Inter",-apple-system,"Segoe UI",system-ui,sans-serif;
-    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --display: "Baloo 2", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --body: "Be Vietnam Pro", "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --ground:#101410; --page:#151A15; --paper:#1B211B;
-      --ink:#EDE9E0; --ink-2:#B0A997; --ink-3:#8A8371;
-      --line:#2A322A; --line-strong:#3A443A;
-      --accent:#8ABBA1; --accent-soft:#1C271F;
-      --pine-50:#1C271F; --pine-100:#22301F; --pine-200:#2E4034; --pine-800:#D9EAE0;
-      --straw-100:#33290F; --straw-700:#E1B966;
-      --leaf-100:#12301F; --leaf-500:#6FBE8F;
-      --crimson-100:#3A1620; --crimson-500:#DE7387;
-      --lake-100:#132835; --lake-500:#78A9C8;
-      --son-100:#3A1B12; --son-600:#E68D6F;
-      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
-      --shadow-lift:0 2px 4px rgba(0,0,0,.45), 0 18px 40px -18px rgba(0,0,0,.7);
+      --ground: #101410;
+      --page: #151a15;
+      --paper: #1b211b;
+      --ink: #ede9e0;
+      --ink-2: #b0a997;
+      --ink-3: #8a8371;
+      --line: #2a322a;
+      --line-strong: #3a443a;
+      --accent: #8abba1;
+      --accent-soft: #1c271f;
+      --pine-50: #1c271f;
+      --pine-100: #22301f;
+      --pine-200: #2e4034;
+      --pine-800: #d9eae0;
+      --straw-100: #33290f;
+      --straw-700: #e1b966;
+      --leaf-100: #12301f;
+      --leaf-500: #6fbe8f;
+      --crimson-100: #3a1620;
+      --crimson-500: #de7387;
+      --lake-100: #132835;
+      --lake-500: #78a9c8;
+      --son-100: #3a1b12;
+      --son-600: #e68d6f;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+      --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
     }
   }
   :root[data-theme="dark"] {
-    --ground:#101410; --page:#151A15; --paper:#1B211B;
-    --ink:#EDE9E0; --ink-2:#B0A997; --ink-3:#8A8371;
-    --line:#2A322A; --line-strong:#3A443A;
-    --accent:#8ABBA1; --accent-soft:#1C271F;
-    --pine-50:#1C271F; --pine-100:#22301F; --pine-200:#2E4034; --pine-800:#D9EAE0;
-    --straw-100:#33290F; --straw-700:#E1B966;
-    --leaf-100:#12301F; --leaf-500:#6FBE8F;
-    --crimson-100:#3A1620; --crimson-500:#DE7387;
-    --lake-100:#132835; --lake-500:#78A9C8;
-    --son-100:#3A1B12; --son-600:#E68D6F;
-    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
-    --shadow-lift:0 2px 4px rgba(0,0,0,.45), 0 18px 40px -18px rgba(0,0,0,.7);
+    --ground: #101410;
+    --page: #151a15;
+    --paper: #1b211b;
+    --ink: #ede9e0;
+    --ink-2: #b0a997;
+    --ink-3: #8a8371;
+    --line: #2a322a;
+    --line-strong: #3a443a;
+    --accent: #8abba1;
+    --accent-soft: #1c271f;
+    --pine-50: #1c271f;
+    --pine-100: #22301f;
+    --pine-200: #2e4034;
+    --pine-800: #d9eae0;
+    --straw-100: #33290f;
+    --straw-700: #e1b966;
+    --leaf-100: #12301f;
+    --leaf-500: #6fbe8f;
+    --crimson-100: #3a1620;
+    --crimson-500: #de7387;
+    --lake-100: #132835;
+    --lake-500: #78a9c8;
+    --son-100: #3a1b12;
+    --son-600: #e68d6f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+    --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
   }
   :root[data-theme="light"] {
-    --ground:#F2EEE6; --page:#FAF7F2; --paper:#FFFFFF;
-    --ink:#24211B; --ink-2:#6B6557; --ink-3:#8A8371;
-    --line:#E7E1D6; --line-strong:#D3CCBD;
-    --accent:#1F5C43; --accent-soft:#EEF5F0;
-    --pine-50:#EEF5F0; --pine-100:#D9EAE0; --pine-200:#B5D6C4; --pine-800:#113828;
-    --straw-100:#F6E7C6; --straw-700:#82591D;
-    --leaf-100:#CDEBD9; --leaf-500:#23814B;
-    --crimson-100:#F4CFD6; --crimson-500:#BE2E44;
-    --lake-100:#CFE2EF; --lake-500:#2E6D95;
-    --son-100:#F7D9CE; --son-600:#B93E22;
+    --ground: #f2eee6;
+    --page: #faf7f2;
+    --paper: #ffffff;
+    --ink: #24211b;
+    --ink-2: #6b6557;
+    --ink-3: #8a8371;
+    --line: #e7e1d6;
+    --line-strong: #d3ccbd;
+    --accent: #1f5c43;
+    --accent-soft: #eef5f0;
+    --pine-50: #eef5f0;
+    --pine-100: #d9eae0;
+    --pine-200: #b5d6c4;
+    --pine-800: #113828;
+    --straw-100: #f6e7c6;
+    --straw-700: #82591d;
+    --leaf-100: #cdebd9;
+    --leaf-500: #23814b;
+    --crimson-100: #f4cfd6;
+    --crimson-500: #be2e44;
+    --lake-100: #cfe2ef;
+    --lake-500: #2e6d95;
+    --son-100: #f7d9ce;
+    --son-600: #b93e22;
   }
 
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
 
   body {
     margin: 0;
@@ -88,383 +157,1034 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 20px 96px; }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 20px 96px;
+  }
 
   /* ── Page masthead ─────────────────────────────────────────── */
-  .masthead { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
   .eyebrow {
-    font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
     color: var(--accent);
   }
   h1 {
-    font-family: var(--display); font-size: clamp(28px, 4vw, 40px); line-height: 1.15;
-    margin: 0; font-weight: 700; text-wrap: balance; letter-spacing: -.01em;
+    font-family: var(--display);
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.15;
+    margin: 0;
+    font-weight: 700;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
   }
-  .lede { margin: 0; max-width: 68ch; color: var(--ink-2); font-size: 15.5px; }
-  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .lede {
+    margin: 0;
+    max-width: 68ch;
+    color: var(--ink-2);
+    font-size: 15.5px;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
   .tag {
-    font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: var(--r-pill);
-    background: var(--paper); border: 1px solid var(--line); color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
   }
-  .tag.on { background: var(--accent-soft); border-color: var(--pine-200); color: var(--accent); }
+  .tag.on {
+    background: var(--accent-soft);
+    border-color: var(--pine-200);
+    color: var(--accent);
+  }
 
   /* ── Screen switcher ───────────────────────────────────────── */
   .switcher {
-    position: sticky; top: 0; z-index: 20;
-    display: flex; gap: 4px; overflow-x: auto; padding: 10px 0;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 10px 0;
     background: color-mix(in srgb, var(--ground) 88%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
     margin-bottom: 26px;
   }
   .switcher button {
-    flex: none; font-family: var(--body); font-size: 13px; font-weight: 600;
-    padding: 8px 14px; border-radius: var(--r-pill); cursor: pointer;
-    border: 1px solid transparent; background: transparent; color: var(--ink-2);
-    transition: background 160ms cubic-bezier(.2,.8,.2,1), color 160ms;
+    flex: none;
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: var(--r-pill);
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    transition:
+      background 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      color 160ms;
   }
-  .switcher button:hover { background: var(--paper); color: var(--ink); }
+  .switcher button:hover {
+    background: var(--paper);
+    color: var(--ink);
+  }
   .switcher button[aria-selected="true"] {
-    background: var(--accent); color: #fff; border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
   }
-  :root[data-theme="dark"] .switcher button[aria-selected="true"] { color: #0C2A1E; }
-  .switcher button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .switcher .sep { width: 1px; background: var(--line); margin: 6px 8px; flex: none; }
+  :root[data-theme="dark"] .switcher button[aria-selected="true"] {
+    color: #0c2a1e;
+  }
+  .switcher button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .switcher .sep {
+    width: 1px;
+    background: var(--line);
+    margin: 6px 8px;
+    flex: none;
+  }
 
   /* ── Screen block ──────────────────────────────────────────── */
-  .screen { display: none; }
-  .screen.active { display: block; animation: fade 220ms cubic-bezier(.2,.8,.2,1); }
-  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .screen.active { animation: none; } }
-
-  .screen-head { margin-bottom: 14px; }
-  .screen-head h2 {
-    font-family: var(--display); font-size: 22px; margin: 0 0 4px; font-weight: 700;
+  .screen {
+    display: none;
   }
-  .screen-head p { margin: 0; color: var(--ink-2); font-size: 14.5px; max-width: 74ch; }
+  .screen.active {
+    display: block;
+    animation: fade 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .screen.active {
+      animation: none;
+    }
+  }
+
+  .screen-head {
+    margin-bottom: 14px;
+  }
+  .screen-head h2 {
+    font-family: var(--display);
+    font-size: 22px;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+  .screen-head p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14.5px;
+    max-width: 74ch;
+  }
 
   /* ── Fake app chrome ───────────────────────────────────────── */
   .app {
-    border: 1px solid var(--line-strong); border-radius: var(--r-lg); overflow: hidden;
-    background: var(--page); box-shadow: var(--shadow-lift);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    background: var(--page);
+    box-shadow: var(--shadow-lift);
   }
   .urlbar {
-    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-    background: var(--paper); border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
   }
-  .dots { display: flex; gap: 5px; }
-  .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); display: block; }
+  .dots {
+    display: flex;
+    gap: 5px;
+  }
+  .dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line-strong);
+    display: block;
+  }
   .url {
-    font-family: var(--mono); font-size: 11.5px; color: var(--ink-2);
-    background: var(--ground); border-radius: var(--r-pill); padding: 4px 12px; flex: 1;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-2);
+    background: var(--ground);
+    border-radius: var(--r-pill);
+    padding: 4px 12px;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .url b { color: var(--ink); font-weight: 600; }
+  .url b {
+    color: var(--ink);
+    font-weight: 600;
+  }
 
   .appheader {
-    display: flex; align-items: center; gap: 14px; padding: 10px 18px;
-    border-bottom: 1px solid var(--line); background: var(--paper);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
   }
   .logo {
-    font-family: var(--display); font-weight: 700; font-size: 15px; color: var(--accent);
-    display: flex; align-items: center; gap: 7px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 7px;
   }
   .logo span.mark {
-    width: 22px; height: 22px; border-radius: 7px; background: var(--accent);
-    display: grid; place-items: center; color: #fff; font-size: 12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: var(--accent);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 12px;
   }
-  .appheader .spacer { flex: 1; }
+  .appheader .spacer {
+    flex: 1;
+  }
   .avatar {
-    width: 26px; height: 26px; border-radius: 50%; background: var(--straw-300);
-    color: #2E2410; display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--straw-300);
+    color: #2e2410;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 700;
   }
-  .bell { position: relative; color: var(--ink-2); font-size: 14px; }
+  .bell {
+    position: relative;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
   .bell b {
-    position: absolute; top: -5px; right: -7px; background: var(--crimson-500); color: #fff;
-    font-size: 9px; font-weight: 700; border-radius: var(--r-pill); padding: 1px 4px; line-height: 1.3;
+    position: absolute;
+    top: -5px;
+    right: -7px;
+    background: var(--crimson-500);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    border-radius: var(--r-pill);
+    padding: 1px 4px;
+    line-height: 1.3;
   }
 
   .sectionnav {
-    display: flex; gap: 2px; padding: 0 18px; background: var(--paper);
-    border-bottom: 1px solid var(--line); overflow-x: auto;
+    display: flex;
+    gap: 2px;
+    padding: 0 18px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
   }
   .sectionnav a {
-    font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none;
-    padding: 10px 12px; border-bottom: 2px solid transparent; white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-2);
+    text-decoration: none;
+    padding: 10px 12px;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
   }
-  .sectionnav a.cur { color: var(--accent); border-bottom-color: var(--accent); }
+  .sectionnav a.cur {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
   .sectionnav a.new::after {
-    content: "mới"; font-size: 9px; font-weight: 700; margin-left: 6px;
-    background: var(--son-100); color: var(--son-600); padding: 1px 5px; border-radius: var(--r-pill);
+    content: "mới";
+    font-size: 9px;
+    font-weight: 700;
+    margin-left: 6px;
+    background: var(--son-100);
+    color: var(--son-600);
+    padding: 1px 5px;
+    border-radius: var(--r-pill);
     vertical-align: 1px;
   }
 
-  .canvas { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .canvas {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
 
   /* ── Page header inside app ────────────────────────────────── */
-  .ph { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ph {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
   .ph .kicker {
-    font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--son-600);
   }
-  .ph h3 { font-family: var(--display); font-size: 24px; margin: 2px 0 2px; font-weight: 700; }
-  .ph p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+  .ph h3 {
+    font-family: var(--display);
+    font-size: 24px;
+    margin: 2px 0 2px;
+    font-weight: 700;
+  }
+  .ph p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
 
-  .crumb { font-size: 12px; color: var(--ink-3); display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-  .crumb a { color: var(--ink-2); text-decoration: none; }
-  .crumb a:hover { color: var(--accent); text-decoration: underline; }
+  .crumb {
+    font-size: 12px;
+    color: var(--ink-3);
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .crumb a {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .crumb a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 
   /* ── Buttons ───────────────────────────────────────────────── */
   .btn {
-    font-family: var(--body); font-size: 13px; font-weight: 600; border-radius: var(--r-sm);
-    padding: 8px 14px; border: 1px solid var(--line-strong); background: var(--paper);
-    color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: var(--r-sm);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
   }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  :root[data-theme="dark"] .btn.primary { color: #0C2A1E; }
-  .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
-  .btn.sm { font-size: 12px; padding: 5px 10px; }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  :root[data-theme="dark"] .btn.primary {
+    color: #0c2a1e;
+  }
+  .btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink-2);
+  }
+  .btn.sm {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
 
   /* ── Panels & cards ────────────────────────────────────────── */
   .panel {
-    background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md);
-    box-shadow: var(--shadow); overflow: hidden;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow);
+    overflow: hidden;
   }
   .panel > header {
-    display: flex; align-items: center; gap: 10px; padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 16px;
     border-bottom: 1px solid var(--line);
   }
   .panel > header h4 {
-    font-family: var(--display); font-size: 15.5px; margin: 0; font-weight: 700;
+    font-family: var(--display);
+    font-size: 15.5px;
+    margin: 0;
+    font-weight: 700;
   }
   .panel > header .count {
-    font-size: 11px; font-weight: 700; background: var(--accent-soft); color: var(--accent);
-    border-radius: var(--r-pill); padding: 2px 8px; font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: var(--r-pill);
+    padding: 2px 8px;
+    font-variant-numeric: tabular-nums;
   }
-  .panel > header .count.warn { background: var(--straw-100); color: var(--straw-700); }
-  .panel > header .spacer { flex: 1; }
-  .panel .body { padding: 16px; }
-  .panel .body.flush { padding: 0; }
+  .panel > header .count.warn {
+    background: var(--straw-100);
+    color: var(--straw-700);
+  }
+  .panel > header .spacer {
+    flex: 1;
+  }
+  .panel .body {
+    padding: 16px;
+  }
+  .panel .body.flush {
+    padding: 0;
+  }
 
   /* ── Queue rows ────────────────────────────────────────────── */
-  .queue { display: flex; flex-direction: column; }
+  .queue {
+    display: flex;
+    flex-direction: column;
+  }
   .qrow {
-    display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center;
-    padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer;
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
     border-left: 3px solid transparent;
     transition: background 140ms;
   }
-  .qrow:last-child { border-bottom: 0; }
-  .qrow:hover { background: var(--accent-soft); }
-  .qrow.sev-todo { border-left-color: var(--lake-500); }
-  .qrow.sev-warn { border-left-color: var(--straw-500); }
-  .qrow.sev-risk { border-left-color: var(--crimson-500); }
-  .qav {
-    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 12px; font-weight: 700; background: var(--pine-100); color: var(--pine-800);
+  .qrow:last-child {
+    border-bottom: 0;
   }
-  .qmain { min-width: 0; }
-  .qtitle { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+  .qrow:hover {
+    background: var(--accent-soft);
+  }
+  .qrow.sev-todo {
+    border-left-color: var(--lake-500);
+  }
+  .qrow.sev-warn {
+    border-left-color: var(--straw-500);
+  }
+  .qrow.sev-risk {
+    border-left-color: var(--crimson-500);
+  }
+  .qav {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--pine-100);
+    color: var(--pine-800);
+  }
+  .qmain {
+    min-width: 0;
+  }
+  .qtitle {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
   .qsub {
-    font-size: 12px; color: var(--ink-2); display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+    font-size: 12px;
+    color: var(--ink-2);
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    align-items: center;
     margin-top: 1px;
   }
-  .qsub .dot { color: var(--line-strong); }
-  .qside { display: flex; align-items: center; gap: 10px; }
-  .age { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .age.late { color: var(--crimson-500); font-weight: 600; }
+  .qsub .dot {
+    color: var(--line-strong);
+  }
+  .qside {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .age {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .age.late {
+    color: var(--crimson-500);
+    font-weight: 600;
+  }
 
   /* ── Chips ─────────────────────────────────────────────────── */
   .chip {
-    font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: var(--r-pill);
-    background: var(--n100); color: var(--ink-2); white-space: nowrap;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--n100);
+    color: var(--ink-2);
+    white-space: nowrap;
     border: 1px solid transparent;
   }
-  :root[data-theme="dark"] .chip { background: #232B23; }
-  .chip.info { background: var(--lake-100); color: var(--lake-500); }
-  .chip.warn { background: var(--straw-100); color: var(--straw-700); }
-  .chip.risk { background: var(--crimson-100); color: var(--crimson-500); }
-  .chip.ok { background: var(--leaf-100); color: var(--leaf-500); }
-  .chip.pine { background: var(--pine-100); color: var(--pine-800); }
-  .chip.ghost { background: transparent; border-color: var(--line-strong); color: var(--ink-2); }
+  :root[data-theme="dark"] .chip {
+    background: #232b23;
+  }
+  .chip.info {
+    background: var(--lake-100);
+    color: var(--lake-500);
+  }
+  .chip.warn {
+    background: var(--straw-100);
+    color: var(--straw-700);
+  }
+  .chip.risk {
+    background: var(--crimson-100);
+    color: var(--crimson-500);
+  }
+  .chip.ok {
+    background: var(--leaf-100);
+    color: var(--leaf-500);
+  }
+  .chip.pine {
+    background: var(--pine-100);
+    color: var(--pine-800);
+  }
+  .chip.ghost {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--ink-2);
+  }
 
   /* ── Stat strip ────────────────────────────────────────────── */
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
   .stat {
-    background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md);
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--shadow);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: var(--shadow);
   }
   .stat .v {
-    font-family: var(--display); font-size: 26px; font-weight: 700; line-height: 1.1;
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
-  .stat .l { font-size: 12px; color: var(--ink-2); }
-  .stat.hot .v { color: var(--crimson-500); }
-  .stat.warm .v { color: var(--straw-700); }
-  .stat.cool .v { color: var(--accent); }
+  .stat .l {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .stat.hot .v {
+    color: var(--crimson-500);
+  }
+  .stat.warm .v {
+    color: var(--straw-700);
+  }
+  .stat.cool .v {
+    color: var(--accent);
+  }
 
   /* ── Course cards ──────────────────────────────────────────── */
-  .courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); gap: 12px; }
-  .ccard {
-    background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md);
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
-    box-shadow: var(--shadow); transition: transform 160ms cubic-bezier(.2,.8,.2,1), box-shadow 160ms;
+  .courses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(268px, 1fr));
+    gap: 12px;
   }
-  .ccard:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
-  .ccard h5 { font-family: var(--display); font-size: 15px; margin: 0; font-weight: 700; }
-  .ccard .row { display: flex; gap: 6px; flex-wrap: wrap; }
-  .bar { height: 6px; border-radius: var(--r-pill); background: var(--n200); overflow: hidden; }
-  :root[data-theme="dark"] .bar { background: #2A322A; }
-  .bar i { display: block; height: 100%; background: var(--leaf-500); border-radius: var(--r-pill); }
-  .cmeta { font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; }
+  .ccard {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition:
+      transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 160ms;
+  }
+  .ccard:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+  .ccard h5 {
+    font-family: var(--display);
+    font-size: 15px;
+    margin: 0;
+    font-weight: 700;
+  }
+  .ccard .row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .bar {
+    height: 6px;
+    border-radius: var(--r-pill);
+    background: var(--n200);
+    overflow: hidden;
+  }
+  :root[data-theme="dark"] .bar {
+    background: #2a322a;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--leaf-500);
+    border-radius: var(--r-pill);
+  }
+  .cmeta {
+    font-size: 12px;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+  }
 
   /* ── Tables ────────────────────────────────────────────────── */
-  .tablewrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  thead th {
-    text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .05em;
-    text-transform: uppercase; color: var(--pine-800); background: var(--pine-50);
-    padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  .tablewrap {
+    overflow-x: auto;
   }
-  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr.clickable { cursor: pointer; }
-  tbody tr.clickable:hover { background: var(--accent-soft); }
-  td.num, th.num { text-align: center; font-variant-numeric: tabular-nums; }
-  .who { display: flex; align-items: center; gap: 10px; }
-  .who .qav { width: 28px; height: 28px; font-size: 11px; }
-  .who .nm { font-weight: 600; font-size: 13px; }
-  .who .em { font-size: 11.5px; color: var(--ink-2); }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+  thead th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--pine-800);
+    background: var(--pine-50);
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  tbody tr.clickable {
+    cursor: pointer;
+  }
+  tbody tr.clickable:hover {
+    background: var(--accent-soft);
+  }
+  td.num,
+  th.num {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .who .qav {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .who .nm {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .who .em {
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
 
   /* score cell */
-  .score { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .score small { font-weight: 500; color: var(--ink-3); }
-  .score.good { color: var(--leaf-500); }
-  .score.mid  { color: var(--straw-700); }
-  .score.bad  { color: var(--crimson-500); }
-  .cellstack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .cellbtn {
-    background: none; border: 0; padding: 4px 6px; border-radius: var(--r-xs); cursor: pointer;
-    font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  .score {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
-  .cellbtn:hover { background: var(--accent-soft); outline: 1px solid var(--pine-200); }
-  .cellbtn:focus-visible { outline: 2px solid var(--accent); }
-  .muted { color: var(--ink-3); }
+  .score small {
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .score.good {
+    color: var(--leaf-500);
+  }
+  .score.mid {
+    color: var(--straw-700);
+  }
+  .score.bad {
+    color: var(--crimson-500);
+  }
+  .cellstack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .cellbtn {
+    background: none;
+    border: 0;
+    padding: 4px 6px;
+    border-radius: var(--r-xs);
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .cellbtn:hover {
+    background: var(--accent-soft);
+    outline: 1px solid var(--pine-200);
+  }
+  .cellbtn:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .muted {
+    color: var(--ink-3);
+  }
 
   /* ── Two column layout ─────────────────────────────────────── */
-  .cols { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .cols {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .cols {
+      grid-template-columns: 1fr;
+    }
+  }
 
   /* ── Segmented control (tier-2 tabs) ───────────────────────── */
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
-  .tabs span {
-    font-size: 13.5px; font-weight: 600; color: var(--ink-2); padding: 9px 14px;
-    border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 7px;
+  .tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
   }
-  .tabs span.cur { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabs span {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    padding: 9px 14px;
+    border-bottom: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tabs span.cur {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
   .tabs span .pip {
-    font-size: 10px; font-weight: 700; background: var(--crimson-500); color: #fff;
-    border-radius: var(--r-pill); padding: 0 5px; line-height: 15px; min-width: 15px; text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--crimson-500);
+    color: #fff;
+    border-radius: var(--r-pill);
+    padding: 0 5px;
+    line-height: 15px;
+    min-width: 15px;
+    text-align: center;
   }
 
   /* ── Drawer mock ───────────────────────────────────────────── */
-  .stage { position: relative; }
-  .scrim { position: absolute; inset: 0; background: rgba(20,24,19,.34); border-radius: var(--r-sm); }
+  .stage {
+    position: relative;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(20, 24, 19, 0.34);
+    border-radius: var(--r-sm);
+  }
   .drawer {
-    position: absolute; top: 0; right: 0; bottom: 0; width: min(430px, 78%);
-    background: var(--paper); border-left: 1px solid var(--line-strong);
-    display: flex; flex-direction: column; box-shadow: -20px 0 48px -24px rgba(20,24,19,.5);
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(430px, 78%);
+    background: var(--paper);
+    border-left: 1px solid var(--line-strong);
+    display: flex;
+    flex-direction: column;
+    box-shadow: -20px 0 48px -24px rgba(20, 24, 19, 0.5);
     border-radius: 0 var(--r-sm) var(--r-sm) 0;
   }
   .drawer > .dh {
-    padding: 13px 16px; border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; gap: 10px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .drawer > .dh h4 { font-family: var(--display); margin: 0; font-size: 15.5px; }
-  .drawer > .db { padding: 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+  .drawer > .dh h4 {
+    font-family: var(--display);
+    margin: 0;
+    font-size: 15.5px;
+  }
+  .drawer > .db {
+    padding: 14px 16px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   .drawer > .df {
-    padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
     background: var(--page);
   }
-  .dsec { display: flex; flex-direction: column; gap: 7px; }
+  .dsec {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
   .dsec > .lbl {
-    font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-3);
   }
-  .qbox { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }
-  .qprompt { font-size: 12.5px; font-weight: 700; }
-  .ans { font-size: 12.5px; line-height: 1.6; color: var(--ink); }
+  .qbox {
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .qprompt {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .ans {
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
   .sample {
-    font-size: 12px; color: var(--ink-2); background: var(--straw-100); border-radius: var(--r-xs);
-    padding: 8px 10px; border-left: 3px solid var(--straw-500);
+    font-size: 12px;
+    color: var(--ink-2);
+    background: var(--straw-100);
+    border-radius: var(--r-xs);
+    padding: 8px 10px;
+    border-left: 3px solid var(--straw-500);
   }
-  :root[data-theme="dark"] .sample { color: var(--straw-700); }
+  :root[data-theme="dark"] .sample {
+    color: var(--straw-700);
+  }
   .scoreinput {
-    display: flex; align-items: center; gap: 8px; font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
   }
   .scoreinput input {
-    width: 62px; font: inherit; font-family: var(--mono); padding: 5px 8px; text-align: center;
-    border: 1px solid var(--line-strong); border-radius: var(--r-xs); background: var(--page); color: var(--ink);
+    width: 62px;
+    font: inherit;
+    font-family: var(--mono);
+    padding: 5px 8px;
+    text-align: center;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-xs);
+    background: var(--page);
+    color: var(--ink);
   }
   .textarea {
-    border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--page);
-    padding: 9px 11px; font-size: 12.5px; color: var(--ink-3); min-height: 56px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--page);
+    padding: 9px 11px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    min-height: 56px;
   }
 
   /* ── Timeline (student detail) ─────────────────────────────── */
-  .tl { display: flex; flex-direction: column; }
-  .tlrow {
-    display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; align-items: center;
-    padding: 10px 4px; border-bottom: 1px solid var(--line);
+  .tl {
+    display: flex;
+    flex-direction: column;
   }
-  .tlrow:last-child { border-bottom: 0; }
-  .node { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--paper); }
-  .node.done { background: var(--leaf-500); border-color: var(--leaf-500); }
-  .node.now { background: var(--straw-500); border-color: var(--straw-500); box-shadow: 0 0 0 3px var(--straw-100); }
-  .tlname { font-size: 13px; }
-  .tlname small { display: block; color: var(--ink-2); font-size: 11.5px; }
+  .tlrow {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tlrow:last-child {
+    border-bottom: 0;
+  }
+  .node {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    background: var(--paper);
+  }
+  .node.done {
+    background: var(--leaf-500);
+    border-color: var(--leaf-500);
+  }
+  .node.now {
+    background: var(--straw-500);
+    border-color: var(--straw-500);
+    box-shadow: 0 0 0 3px var(--straw-100);
+  }
+  .tlname {
+    font-size: 13px;
+  }
+  .tlname small {
+    display: block;
+    color: var(--ink-2);
+    font-size: 11.5px;
+  }
 
   /* ── Notes ─────────────────────────────────────────────────── */
   .notes {
-    margin-top: 16px; background: var(--paper); border: 1px solid var(--line);
-    border-left: 3px solid var(--accent); border-radius: var(--r-sm);
+    margin-top: 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--r-sm);
     padding: 14px 18px;
   }
   .notes h5 {
-    font-family: var(--display); font-size: 13px; margin: 0 0 8px; font-weight: 700;
-    letter-spacing: .02em; text-transform: uppercase; color: var(--accent);
+    font-family: var(--display);
+    font-size: 13px;
+    margin: 0 0 8px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--accent);
   }
-  .notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
-  .notes li { font-size: 13.5px; color: var(--ink-2); }
-  .notes li b { color: var(--ink); font-weight: 600; }
+  .notes ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .notes li {
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+  .notes li b {
+    color: var(--ink);
+    font-weight: 600;
+  }
   .notes code {
-    font-family: var(--mono); font-size: 11.5px; background: var(--ground); padding: 1px 5px;
-    border-radius: 5px; color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--ground);
+    padding: 1px 5px;
+    border-radius: 5px;
+    color: var(--ink);
   }
 
-  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
-  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } }
-  .cmp > div {
-    background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 13px 16px;
+  .cmp {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 16px;
   }
-  .cmp h6 { font-family: var(--display); font-size: 13px; margin: 0 0 6px; }
-  .cmp p { margin: 0; font-size: 13px; color: var(--ink-2); }
-  .cmp .pro { color: var(--leaf-500); font-weight: 600; }
-  .cmp .con { color: var(--crimson-500); font-weight: 600; }
+  @media (max-width: 760px) {
+    .cmp {
+      grid-template-columns: 1fr;
+    }
+  }
+  .cmp > div {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 13px 16px;
+  }
+  .cmp h6 {
+    font-family: var(--display);
+    font-size: 13px;
+    margin: 0 0 6px;
+  }
+  .cmp p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .cmp .pro {
+    color: var(--leaf-500);
+    font-weight: 600;
+  }
+  .cmp .con {
+    color: var(--crimson-500);
+    font-weight: 600;
+  }
 
   footer.pagefoot {
-    margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
-    font-size: 12.5px; color: var(--ink-3);
+    margin-top: 40px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-3);
   }
 </style>
 
 <div class="wrap">
-
   <div class="masthead">
     <div class="eyebrow">Mockup duyệt thiết kế · chưa viết dòng code nào</div>
     <h1>Khu quản lý tập trung cho giáo viên</h1>
     <p class="lede">
-      Gom sổ điểm, tiến độ và bài nộp về một nơi, xem theo ba trục: bài học · học sinh · khóa.
-      Hai tầng: một bảng điều phối chung cho mọi lớp, và một khu chi tiết bên trong từng khóa.
+      Gom sổ điểm, tiến độ và bài nộp về một nơi, xem theo ba trục: bài học · học sinh · khóa. Hai
+      tầng: một bảng điều phối chung cho mọi lớp, và một khu chi tiết bên trong từng khóa.
     </p>
     <div class="meta-row">
       <span class="tag on">Hướng C · gộp một chỗ</span>
@@ -491,7 +1211,10 @@
   <section class="screen active" id="s-a1">
     <div class="screen-head">
       <h2>Tầng 1 — Bố cục A: hàng đợi chiếm toàn bộ bề ngang</h2>
-      <p>Việc phải làm đứng trước, không cạnh tranh với gì cả. Cuộn xuống mới tới "cần chú ý" và danh sách lớp.</p>
+      <p>
+        Việc phải làm đứng trước, không cạnh tranh với gì cả. Cuộn xuống mới tới "cần chú ý" và danh
+        sách lớp.
+      </p>
     </div>
 
     <div class="app">
@@ -525,8 +1248,12 @@
         <div class="stats">
           <div class="stat hot"><span class="v">12</span><span class="l">Bài chờ chấm</span></div>
           <div class="stat warm"><span class="v">3</span><span class="l">Chờ nộp lại</span></div>
-          <div class="stat warm"><span class="v">2</span><span class="l">Cảnh báo liêm chính</span></div>
-          <div class="stat cool"><span class="v">8</span><span class="l">Quá hạn chưa nộp</span></div>
+          <div class="stat warm">
+            <span class="v">2</span><span class="l">Cảnh báo liêm chính</span>
+          </div>
+          <div class="stat cool">
+            <span class="v">8</span><span class="l">Quá hạn chưa nộp</span>
+          </div>
         </div>
 
         <div class="panel">
@@ -541,7 +1268,9 @@
               <div class="qrow sev-todo">
                 <span class="qav">NA</span>
                 <div class="qmain">
-                  <div class="qtitle">Nguyễn Thị Vân Anh — Writing Part 2: Email cho ban quản lý</div>
+                  <div class="qtitle">
+                    Nguyễn Thị Vân Anh — Writing Part 2: Email cho ban quản lý
+                  </div>
                   <div class="qsub">
                     <span>APTIS B1 — Luyện viết</span><span class="dot">·</span>
                     <span>4 câu hỏi</span><span class="dot">·</span>
@@ -618,7 +1347,7 @@
               </div>
             </div>
           </div>
-          <header style="border-bottom:0; border-top:1px solid var(--line);">
+          <header style="border-bottom: 0; border-top: 1px solid var(--line)">
             <span class="spacer"></span>
             <button class="btn ghost sm">Xem cả 15 mục →</button>
           </header>
@@ -634,7 +1363,9 @@
           <div class="body flush">
             <div class="queue">
               <div class="qrow sev-risk">
-                <span class="qav" style="background:var(--crimson-100); color:var(--crimson-500);">!</span>
+                <span class="qav" style="background: var(--crimson-100); color: var(--crimson-500)"
+                  >!</span
+                >
                 <div class="qmain">
                   <div class="qtitle">2 bài thi có dấu hiệu bất thường</div>
                   <div class="qsub">
@@ -642,10 +1373,14 @@
                     <span>Rời tab 6 lần · dán 2 lần</span>
                   </div>
                 </div>
-                <div class="qside"><span class="chip risk">Rủi ro cao</span><button class="btn sm">Xem</button></div>
+                <div class="qside">
+                  <span class="chip risk">Rủi ro cao</span><button class="btn sm">Xem</button>
+                </div>
               </div>
               <div class="qrow sev-warn">
-                <span class="qav" style="background:var(--straw-100); color:var(--straw-700);">⏱</span>
+                <span class="qav" style="background: var(--straw-100); color: var(--straw-700)"
+                  >⏱</span
+                >
                 <div class="qmain">
                   <div class="qtitle">Writing Part 3 — 5/18 em chưa nộp</div>
                   <div class="qsub">
@@ -656,7 +1391,9 @@
                 <div class="qside"><button class="btn sm">Xem ai chưa nộp</button></div>
               </div>
               <div class="qrow sev-warn">
-                <span class="qav" style="background:var(--straw-100); color:var(--straw-700);">⏱</span>
+                <span class="qav" style="background: var(--straw-100); color: var(--straw-700)"
+                  >⏱</span
+                >
                 <div class="qmain">
                   <div class="qtitle">Bài luận cuối khóa — 3/24 em chưa nộp</div>
                   <div class="qsub">
@@ -671,13 +1408,16 @@
         </div>
 
         <div class="panel">
-          <header><h4>Các lớp đang dạy</h4><span class="count">4</span></header>
+          <header>
+            <h4>Các lớp đang dạy</h4>
+            <span class="count">4</span>
+          </header>
           <div class="body">
             <div class="courses">
               <div class="ccard">
                 <h5>APTIS B1 — Luyện viết</h5>
                 <div class="cmeta"><span>18 học viên</span><span>Tiến độ lớp 64%</span></div>
-                <div class="bar"><i style="width:64%"></i></div>
+                <div class="bar"><i style="width: 64%"></i></div>
                 <div class="row">
                   <span class="chip warn">9 chờ chấm</span>
                   <span class="chip risk">2 cảnh báo</span>
@@ -686,7 +1426,7 @@
               <div class="ccard">
                 <h5>Tiếng Anh giao tiếp cơ bản</h5>
                 <div class="cmeta"><span>24 học viên</span><span>Tiến độ lớp 41%</span></div>
-                <div class="bar"><i style="width:41%"></i></div>
+                <div class="bar"><i style="width: 41%"></i></div>
                 <div class="row">
                   <span class="chip warn">6 chờ chấm</span>
                   <span class="chip ghost">Đồng giảng</span>
@@ -695,13 +1435,13 @@
               <div class="ccard">
                 <h5>Ngữ pháp nền tảng</h5>
                 <div class="cmeta"><span>31 học viên</span><span>Tiến độ lớp 78%</span></div>
-                <div class="bar"><i style="width:78%"></i></div>
+                <div class="bar"><i style="width: 78%"></i></div>
                 <div class="row"><span class="chip ok">Không tồn đọng</span></div>
               </div>
               <div class="ccard">
                 <h5>Phát âm cho người mới</h5>
                 <div class="cmeta"><span>23 học viên</span><span>Tiến độ lớp 12%</span></div>
-                <div class="bar"><i style="width:12%"></i></div>
+                <div class="bar"><i style="width: 12%"></i></div>
                 <div class="row"><span class="chip ghost">Vừa mở lớp</span></div>
               </div>
             </div>
@@ -713,11 +1453,30 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li><b>Hàng đợi "Cần chấm"</b> = một truy vấn <code>Submission</code> với <code>status IN (SUBMITTED, RETURNED)</code>, lọc theo các khóa mà tôi là owner hoặc co-teacher ACCEPTED. Rẻ, có index sẵn.</li>
-        <li><b>"Cần chú ý" tách riêng có chủ đích.</b> Mục quá hạn chưa nộp không bao giờ tự biến mất (không có cơ chế "đã bỏ qua" trong <code>Submission</code>), nên nếu trộn chung thì hàng đợi không bao giờ về 0 và bạn sẽ ngừng tin nó.</li>
-        <li><b>Con số "5/18 chưa nộp"</b> = <code>count(enrollment)</code> − <code>count(submission)</code>. Hai phép đếm, không dựng tích enrollment × assignment ở tầng này.</li>
-        <li><b>Chip "Đồng giảng"</b> phân biệt khóa tôi sở hữu với khóa tôi được mời dạy — hiện <code>/teach/students</code> đang bỏ sót co-teacher (<code>students/page.tsx:40</code>), sẽ sửa luôn.</li>
-        <li>Chuông thông báo có số 7: cần <b>thêm notification khi học sinh nộp bài</b> — hiện <code>api/lessons/[id]/submissions/route.ts</code> không bắn gì cả.</li>
+        <li>
+          <b>Hàng đợi "Cần chấm"</b> = một truy vấn <code>Submission</code> với
+          <code>status IN (SUBMITTED, RETURNED)</code>, lọc theo các khóa mà tôi là owner hoặc
+          co-teacher ACCEPTED. Rẻ, có index sẵn.
+        </li>
+        <li>
+          <b>"Cần chú ý" tách riêng có chủ đích.</b> Mục quá hạn chưa nộp không bao giờ tự biến mất
+          (không có cơ chế "đã bỏ qua" trong <code>Submission</code>), nên nếu trộn chung thì hàng
+          đợi không bao giờ về 0 và bạn sẽ ngừng tin nó.
+        </li>
+        <li>
+          <b>Con số "5/18 chưa nộp"</b> = <code>count(enrollment)</code> −
+          <code>count(submission)</code>. Hai phép đếm, không dựng tích enrollment × assignment ở
+          tầng này.
+        </li>
+        <li>
+          <b>Chip "Đồng giảng"</b> phân biệt khóa tôi sở hữu với khóa tôi được mời dạy — hiện
+          <code>/teach/students</code> đang bỏ sót co-teacher (<code>students/page.tsx:40</code>),
+          sẽ sửa luôn.
+        </li>
+        <li>
+          Chuông thông báo có số 7: cần <b>thêm notification khi học sinh nộp bài</b> — hiện
+          <code>api/lessons/[id]/submissions/route.ts</code> không bắn gì cả.
+        </li>
       </ul>
     </div>
   </section>
@@ -758,10 +1517,11 @@
         </div>
 
         <div class="cols">
-          <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display: flex; flex-direction: column; gap: 16px">
             <div class="panel">
               <header>
-                <h4>Cần chấm</h4><span class="count warn">15</span>
+                <h4>Cần chấm</h4>
+                <span class="count warn">15</span>
                 <span class="spacer"></span>
                 <span class="chip ghost">Cũ nhất trước ▾</span>
               </header>
@@ -773,7 +1533,9 @@
                       <div class="qtitle">Nguyễn Thị Vân Anh</div>
                       <div class="qsub"><span>Writing Part 2 · APTIS B1</span></div>
                     </div>
-                    <div class="qside"><span class="age">3 ngày</span><button class="btn sm primary">Chấm</button></div>
+                    <div class="qside">
+                      <span class="age">3 ngày</span><button class="btn sm primary">Chấm</button>
+                    </div>
                   </div>
                   <div class="qrow sev-todo">
                     <span class="qav">TĐ</span>
@@ -781,15 +1543,22 @@
                       <div class="qtitle">Trần Minh Đức</div>
                       <div class="qsub"><span>Writing Part 4 · APTIS B1</span></div>
                     </div>
-                    <div class="qside"><span class="age">2 ngày</span><button class="btn sm primary">Chấm</button></div>
+                    <div class="qside">
+                      <span class="age">2 ngày</span><button class="btn sm primary">Chấm</button>
+                    </div>
                   </div>
                   <div class="qrow sev-warn">
                     <span class="qav">LH</span>
                     <div class="qmain">
                       <div class="qtitle">Lê Gia Hân</div>
-                      <div class="qsub"><span>Writing Part 2 · APTIS B1</span><span class="dot">·</span><span class="chip warn">Đã trả lại</span></div>
+                      <div class="qsub">
+                        <span>Writing Part 2 · APTIS B1</span><span class="dot">·</span
+                        ><span class="chip warn">Đã trả lại</span>
+                      </div>
                     </div>
-                    <div class="qside"><span class="age">1 ngày</span><button class="btn sm">Xem</button></div>
+                    <div class="qside">
+                      <span class="age">1 ngày</span><button class="btn sm">Xem</button>
+                    </div>
                   </div>
                   <div class="qrow sev-todo">
                     <span class="qav">PT</span>
@@ -797,7 +1566,9 @@
                       <div class="qtitle">Phạm Thu Trang</div>
                       <div class="qsub"><span>Bài luận cuối khóa · Giao tiếp cơ bản</span></div>
                     </div>
-                    <div class="qside"><span class="age">6 giờ</span><button class="btn sm primary">Chấm</button></div>
+                    <div class="qside">
+                      <span class="age">6 giờ</span><button class="btn sm primary">Chấm</button>
+                    </div>
                   </div>
                   <div class="qrow sev-todo">
                     <span class="qav">VK</span>
@@ -805,7 +1576,9 @@
                       <div class="qtitle">Vũ Đăng Khoa</div>
                       <div class="qsub"><span>Writing Part 1 · APTIS B1</span></div>
                     </div>
-                    <div class="qside"><span class="age">2 giờ</span><button class="btn sm primary">Chấm</button></div>
+                    <div class="qside">
+                      <span class="age">2 giờ</span><button class="btn sm primary">Chấm</button>
+                    </div>
                   </div>
                   <div class="qrow sev-todo">
                     <span class="qav">HM</span>
@@ -813,68 +1586,98 @@
                       <div class="qtitle">Đỗ Hoàng Mai</div>
                       <div class="qsub"><span>Writing Part 1 · APTIS B1</span></div>
                     </div>
-                    <div class="qside"><span class="age">1 giờ</span><button class="btn sm primary">Chấm</button></div>
+                    <div class="qside">
+                      <span class="age">1 giờ</span><button class="btn sm primary">Chấm</button>
+                    </div>
                   </div>
                 </div>
               </div>
-              <header style="border-bottom:0; border-top:1px solid var(--line);">
+              <header style="border-bottom: 0; border-top: 1px solid var(--line)">
                 <span class="spacer"></span><button class="btn ghost sm">Xem cả 15 mục →</button>
               </header>
             </div>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display: flex; flex-direction: column; gap: 16px">
             <div class="panel">
-              <header><h4>Cần chú ý</h4><span class="count">10</span></header>
-              <div class="body" style="display:flex; flex-direction:column; gap:10px;">
-                <div style="display:flex; gap:10px; align-items:flex-start;">
+              <header>
+                <h4>Cần chú ý</h4>
+                <span class="count">10</span>
+              </header>
+              <div class="body" style="display: flex; flex-direction: column; gap: 10px">
+                <div style="display: flex; gap: 10px; align-items: flex-start">
                   <span class="chip risk">2</span>
-                  <div style="font-size:13px;">Bài thi có dấu hiệu bất thường<br><span style="color:var(--ink-2); font-size:12px;">Kiểm tra giữa kỳ — APTIS B1</span></div>
+                  <div style="font-size: 13px">
+                    Bài thi có dấu hiệu bất thường<br /><span
+                      style="color: var(--ink-2); font-size: 12px"
+                      >Kiểm tra giữa kỳ — APTIS B1</span
+                    >
+                  </div>
                 </div>
-                <div style="display:flex; gap:10px; align-items:flex-start;">
+                <div style="display: flex; gap: 10px; align-items: flex-start">
                   <span class="chip warn">5</span>
-                  <div style="font-size:13px;">Chưa nộp Writing Part 3<br><span class="age late" style="font-size:12px;">Quá hạn 4 ngày</span></div>
+                  <div style="font-size: 13px">
+                    Chưa nộp Writing Part 3<br /><span class="age late" style="font-size: 12px"
+                      >Quá hạn 4 ngày</span
+                    >
+                  </div>
                 </div>
-                <div style="display:flex; gap:10px; align-items:flex-start;">
+                <div style="display: flex; gap: 10px; align-items: flex-start">
                   <span class="chip warn">3</span>
-                  <div style="font-size:13px;">Chưa nộp Bài luận cuối khóa<br><span class="age late" style="font-size:12px;">Quá hạn 1 ngày</span></div>
+                  <div style="font-size: 13px">
+                    Chưa nộp Bài luận cuối khóa<br /><span class="age late" style="font-size: 12px"
+                      >Quá hạn 1 ngày</span
+                    >
+                  </div>
                 </div>
               </div>
             </div>
 
             <div class="panel">
-              <header><h4>Các lớp</h4><span class="count">4</span></header>
+              <header>
+                <h4>Các lớp</h4>
+                <span class="count">4</span>
+              </header>
               <div class="body flush">
                 <div class="queue">
-                  <div class="qrow" style="grid-template-columns:1fr auto;">
+                  <div class="qrow" style="grid-template-columns: 1fr auto">
                     <div class="qmain">
                       <div class="qtitle">APTIS B1 — Luyện viết</div>
-                      <div class="bar" style="margin-top:6px;"><i style="width:64%"></i></div>
-                      <div class="qsub" style="margin-top:5px;"><span>18 học viên</span><span class="dot">·</span><span>64%</span></div>
+                      <div class="bar" style="margin-top: 6px"><i style="width: 64%"></i></div>
+                      <div class="qsub" style="margin-top: 5px">
+                        <span>18 học viên</span><span class="dot">·</span><span>64%</span>
+                      </div>
                     </div>
                     <span class="chip warn">9</span>
                   </div>
-                  <div class="qrow" style="grid-template-columns:1fr auto;">
+                  <div class="qrow" style="grid-template-columns: 1fr auto">
                     <div class="qmain">
                       <div class="qtitle">Tiếng Anh giao tiếp cơ bản</div>
-                      <div class="bar" style="margin-top:6px;"><i style="width:41%"></i></div>
-                      <div class="qsub" style="margin-top:5px;"><span>24 học viên</span><span class="dot">·</span><span>41%</span><span class="dot">·</span><span class="chip ghost">Đồng giảng</span></div>
+                      <div class="bar" style="margin-top: 6px"><i style="width: 41%"></i></div>
+                      <div class="qsub" style="margin-top: 5px">
+                        <span>24 học viên</span><span class="dot">·</span><span>41%</span
+                        ><span class="dot">·</span><span class="chip ghost">Đồng giảng</span>
+                      </div>
                     </div>
                     <span class="chip warn">6</span>
                   </div>
-                  <div class="qrow" style="grid-template-columns:1fr auto;">
+                  <div class="qrow" style="grid-template-columns: 1fr auto">
                     <div class="qmain">
                       <div class="qtitle">Ngữ pháp nền tảng</div>
-                      <div class="bar" style="margin-top:6px;"><i style="width:78%"></i></div>
-                      <div class="qsub" style="margin-top:5px;"><span>31 học viên</span><span class="dot">·</span><span>78%</span></div>
+                      <div class="bar" style="margin-top: 6px"><i style="width: 78%"></i></div>
+                      <div class="qsub" style="margin-top: 5px">
+                        <span>31 học viên</span><span class="dot">·</span><span>78%</span>
+                      </div>
                     </div>
                     <span class="chip ok">0</span>
                   </div>
-                  <div class="qrow" style="grid-template-columns:1fr auto;">
+                  <div class="qrow" style="grid-template-columns: 1fr auto">
                     <div class="qmain">
                       <div class="qtitle">Phát âm cho người mới</div>
-                      <div class="bar" style="margin-top:6px;"><i style="width:12%"></i></div>
-                      <div class="qsub" style="margin-top:5px;"><span>23 học viên</span><span class="dot">·</span><span>12%</span></div>
+                      <div class="bar" style="margin-top: 6px"><i style="width: 12%"></i></div>
+                      <div class="qsub" style="margin-top: 5px">
+                        <span>23 học viên</span><span class="dot">·</span><span>12%</span>
+                      </div>
                     </div>
                     <span class="chip ok">0</span>
                   </div>
@@ -889,22 +1692,45 @@
     <div class="cmp">
       <div>
         <h6>Bố cục A — hàng đợi toàn chiều ngang</h6>
-        <p><span class="pro">Được:</span> mỗi dòng đủ chỗ ghi rõ "ai · bài nào · lớp nào · mấy câu", đọc một lượt là hiểu, không cần đoán. Dải 4 ô thống kê ở trên cho cảm giác "hôm nay nặng hay nhẹ".</p>
-        <p style="margin-top:6px;"><span class="con">Mất:</span> phải cuộn mới thấy danh sách lớp; muốn nhảy sang lớp khác thì hơi xa.</p>
+        <p>
+          <span class="pro">Được:</span> mỗi dòng đủ chỗ ghi rõ "ai · bài nào · lớp nào · mấy câu",
+          đọc một lượt là hiểu, không cần đoán. Dải 4 ô thống kê ở trên cho cảm giác "hôm nay nặng
+          hay nhẹ".
+        </p>
+        <p style="margin-top: 6px">
+          <span class="con">Mất:</span> phải cuộn mới thấy danh sách lớp; muốn nhảy sang lớp khác
+          thì hơi xa.
+        </p>
       </div>
       <div>
         <h6>Bố cục B — hai cột</h6>
-        <p><span class="pro">Được:</span> hàng đợi, cảnh báo và danh sách lớp cùng nằm trong một màn; nhảy giữa các lớp nhanh.</p>
-        <p style="margin-top:6px;"><span class="con">Mất:</span> cột trái hẹp nên mỗi dòng phải cắt bớt chữ — tên bài và tên lớp bị rút gọn, dễ nhầm khi hai lớp có bài trùng tên. Trên màn hình nhỏ hai cột sẽ xếp chồng, thành ra giống A nhưng lộn xộn hơn.</p>
+        <p>
+          <span class="pro">Được:</span> hàng đợi, cảnh báo và danh sách lớp cùng nằm trong một màn;
+          nhảy giữa các lớp nhanh.
+        </p>
+        <p style="margin-top: 6px">
+          <span class="con">Mất:</span> cột trái hẹp nên mỗi dòng phải cắt bớt chữ — tên bài và tên
+          lớp bị rút gọn, dễ nhầm khi hai lớp có bài trùng tên. Trên màn hình nhỏ hai cột sẽ xếp
+          chồng, thành ra giống A nhưng lộn xộn hơn.
+        </p>
       </div>
     </div>
 
     <div class="notes">
       <h5>Tôi nghiêng về bố cục A</h5>
       <ul>
-        <li>Việc chính ở đây là <b>chấm bài</b>, không phải nhảy giữa lớp. Mà chấm bài cần biết chính xác "bài nào của ai" trước khi bấm — cột hẹp của B làm mất đúng thông tin đó.</li>
-        <li>Danh sách lớp ở A tuy phải cuộn, nhưng bạn chỉ dùng nó khi <i>chủ động</i> muốn đi sâu vào một lớp, không phải mỗi lần vào hub.</li>
-        <li>B đáng chọn nếu bạn dạy nhiều lớp và thao tác chính là nhảy qua lại giữa chúng. Bạn tự biết thói quen của mình rõ hơn tôi.</li>
+        <li>
+          Việc chính ở đây là <b>chấm bài</b>, không phải nhảy giữa lớp. Mà chấm bài cần biết chính
+          xác "bài nào của ai" trước khi bấm — cột hẹp của B làm mất đúng thông tin đó.
+        </li>
+        <li>
+          Danh sách lớp ở A tuy phải cuộn, nhưng bạn chỉ dùng nó khi <i>chủ động</i> muốn đi sâu vào
+          một lớp, không phải mỗi lần vào hub.
+        </li>
+        <li>
+          B đáng chọn nếu bạn dạy nhiều lớp và thao tác chính là nhảy qua lại giữa chúng. Bạn tự
+          biết thói quen của mình rõ hơn tôi.
+        </li>
       </ul>
     </div>
   </section>
@@ -923,11 +1749,12 @@
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
@@ -939,7 +1766,7 @@
             <h3>APTIS B1 — Luyện viết</h3>
             <p>18 học viên · 6 module · 24 bài · bạn là chủ khóa</p>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div style="display: flex; gap: 8px">
             <button class="btn">Soạn nội dung</button>
             <button class="btn ghost">Xem trước ↗</button>
           </div>
@@ -953,96 +1780,182 @@
         </div>
 
         <div class="stats">
-          <div class="stat cool"><span class="v">64%</span><span class="l">Tiến độ trung bình lớp</span></div>
+          <div class="stat cool">
+            <span class="v">64%</span><span class="l">Tiến độ trung bình lớp</span>
+          </div>
           <div class="stat hot"><span class="v">9</span><span class="l">Bài chờ chấm</span></div>
-          <div class="stat"><span class="v">7,4</span><span class="l">Điểm trung bình / 10</span></div>
-          <div class="stat warm"><span class="v">4</span><span class="l">Em đang tụt lại</span></div>
+          <div class="stat">
+            <span class="v">7,4</span><span class="l">Điểm trung bình / 10</span>
+          </div>
+          <div class="stat warm">
+            <span class="v">4</span><span class="l">Em đang tụt lại</span>
+          </div>
         </div>
 
         <div class="cols">
           <div class="panel">
-            <header><h4>Lớp đang tắc ở đâu</h4><span class="spacer"></span><span class="chip ghost">Theo tỉ lệ hoàn thành</span></header>
-            <div class="body" style="display:flex; flex-direction:column; gap:13px;">
+            <header>
+              <h4>Lớp đang tắc ở đâu</h4>
+              <span class="spacer"></span><span class="chip ghost">Theo tỉ lệ hoàn thành</span>
+            </header>
+            <div class="body" style="display: flex; flex-direction: column; gap: 13px">
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 1 · Nhập môn Writing</b></span><span class="muted">18/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span><b>Module 1 · Nhập môn Writing</b></span
+                  ><span class="muted">18/18</span>
                 </div>
-                <div class="bar"><i style="width:100%"></i></div>
+                <div class="bar"><i style="width: 100%"></i></div>
               </div>
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 2 · Part 1 — Trả lời ngắn</b></span><span class="muted">17/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span><b>Module 2 · Part 1 — Trả lời ngắn</b></span
+                  ><span class="muted">17/18</span>
                 </div>
-                <div class="bar"><i style="width:94%"></i></div>
+                <div class="bar"><i style="width: 94%"></i></div>
               </div>
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 3 · Part 2 — Email thân mật</b></span><span class="muted">12/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span><b>Module 3 · Part 2 — Email thân mật</b></span
+                  ><span class="muted">12/18</span>
                 </div>
-                <div class="bar"><i style="width:67%"></i></div>
+                <div class="bar"><i style="width: 67%"></i></div>
               </div>
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 4 · Part 3 — Diễn đàn</b> <span class="chip warn">Điểm nghẽn</span></span><span class="muted">6/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span
+                    ><b>Module 4 · Part 3 — Diễn đàn</b>
+                    <span class="chip warn">Điểm nghẽn</span></span
+                  ><span class="muted">6/18</span>
                 </div>
-                <div class="bar"><i style="width:33%; background:var(--straw-500)"></i></div>
+                <div class="bar"><i style="width: 33%; background: var(--straw-500)"></i></div>
               </div>
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 5 · Part 4 — Thư trang trọng</b></span><span class="muted">3/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span><b>Module 5 · Part 4 — Thư trang trọng</b></span
+                  ><span class="muted">3/18</span>
                 </div>
-                <div class="bar"><i style="width:17%"></i></div>
+                <div class="bar"><i style="width: 17%"></i></div>
               </div>
               <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
-                  <span><b>Module 6 · Thi thử</b></span><span class="muted">0/18</span>
+                <div
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 13px;
+                    margin-bottom: 5px;
+                  "
+                >
+                  <span><b>Module 6 · Thi thử</b></span
+                  ><span class="muted">0/18</span>
                 </div>
-                <div class="bar"><i style="width:0%"></i></div>
+                <div class="bar"><i style="width: 0%"></i></div>
               </div>
             </div>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display: flex; flex-direction: column; gap: 16px">
             <div class="panel">
-              <header><h4>Việc của lớp này</h4><span class="count warn">9</span></header>
+              <header>
+                <h4>Việc của lớp này</h4>
+                <span class="count warn">9</span>
+              </header>
               <div class="body flush">
                 <div class="queue">
-                  <div class="qrow sev-todo"><span class="qav">NA</span>
-                    <div class="qmain"><div class="qtitle">Vân Anh · Part 2</div><div class="qsub"><span>3 ngày trước</span></div></div>
+                  <div class="qrow sev-todo">
+                    <span class="qav">NA</span>
+                    <div class="qmain">
+                      <div class="qtitle">Vân Anh · Part 2</div>
+                      <div class="qsub"><span>3 ngày trước</span></div>
+                    </div>
                     <div class="qside"><button class="btn sm primary">Chấm</button></div>
                   </div>
-                  <div class="qrow sev-todo"><span class="qav">TĐ</span>
-                    <div class="qmain"><div class="qtitle">Minh Đức · Part 4</div><div class="qsub"><span>2 ngày trước</span></div></div>
+                  <div class="qrow sev-todo">
+                    <span class="qav">TĐ</span>
+                    <div class="qmain">
+                      <div class="qtitle">Minh Đức · Part 4</div>
+                      <div class="qsub"><span>2 ngày trước</span></div>
+                    </div>
                     <div class="qside"><button class="btn sm primary">Chấm</button></div>
                   </div>
-                  <div class="qrow sev-warn"><span class="qav">LH</span>
-                    <div class="qmain"><div class="qtitle">Gia Hân · Part 2</div><div class="qsub"><span class="chip warn">Đã trả lại</span></div></div>
+                  <div class="qrow sev-warn">
+                    <span class="qav">LH</span>
+                    <div class="qmain">
+                      <div class="qtitle">Gia Hân · Part 2</div>
+                      <div class="qsub"><span class="chip warn">Đã trả lại</span></div>
+                    </div>
                     <div class="qside"><button class="btn sm">Xem</button></div>
                   </div>
                 </div>
               </div>
-              <header style="border-bottom:0; border-top:1px solid var(--line);">
+              <header style="border-bottom: 0; border-top: 1px solid var(--line)">
                 <span class="spacer"></span><button class="btn ghost sm">Sang tab Bài học →</button>
               </header>
             </div>
 
             <div class="panel">
-              <header><h4>Em đang tụt lại</h4><span class="count">4</span></header>
+              <header>
+                <h4>Em đang tụt lại</h4>
+                <span class="count">4</span>
+              </header>
               <div class="body flush">
                 <div class="queue">
-                  <div class="qrow" style="grid-template-columns:28px 1fr auto;">
-                    <span class="qav" style="width:28px;height:28px;font-size:11px;">BN</span>
-                    <div class="qmain"><div class="qtitle">Bùi Bảo Ngọc</div><div class="qsub"><span>3/24 bài · dừng ở Module 2</span></div></div>
+                  <div class="qrow" style="grid-template-columns: 28px 1fr auto">
+                    <span class="qav" style="width: 28px; height: 28px; font-size: 11px">BN</span>
+                    <div class="qmain">
+                      <div class="qtitle">Bùi Bảo Ngọc</div>
+                      <div class="qsub"><span>3/24 bài · dừng ở Module 2</span></div>
+                    </div>
                     <span class="chip warn">13%</span>
                   </div>
-                  <div class="qrow" style="grid-template-columns:28px 1fr auto;">
-                    <span class="qav" style="width:28px;height:28px;font-size:11px;">HL</span>
-                    <div class="qmain"><div class="qtitle">Hoàng Khánh Ly</div><div class="qsub"><span>5/24 bài · dừng ở Module 2</span></div></div>
+                  <div class="qrow" style="grid-template-columns: 28px 1fr auto">
+                    <span class="qav" style="width: 28px; height: 28px; font-size: 11px">HL</span>
+                    <div class="qmain">
+                      <div class="qtitle">Hoàng Khánh Ly</div>
+                      <div class="qsub"><span>5/24 bài · dừng ở Module 2</span></div>
+                    </div>
                     <span class="chip warn">21%</span>
                   </div>
-                  <div class="qrow" style="grid-template-columns:28px 1fr auto;">
-                    <span class="qav" style="width:28px;height:28px;font-size:11px;">ĐT</span>
-                    <div class="qmain"><div class="qtitle">Đặng Anh Tuấn</div><div class="qsub"><span>7/24 bài · dừng ở Module 3</span></div></div>
+                  <div class="qrow" style="grid-template-columns: 28px 1fr auto">
+                    <span class="qav" style="width: 28px; height: 28px; font-size: 11px">ĐT</span>
+                    <div class="qmain">
+                      <div class="qtitle">Đặng Anh Tuấn</div>
+                      <div class="qsub"><span>7/24 bài · dừng ở Module 3</span></div>
+                    </div>
                     <span class="chip warn">29%</span>
                   </div>
                 </div>
@@ -1056,10 +1969,24 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li><b>"Lớp đang tắc ở đâu"</b> = đếm <code>LessonProgress.COMPLETED</code> theo module. Logic tương tự đoạn đang nằm rải trong <code>students/page.tsx:95-127</code> — sẽ tách thành một lib dùng chung (<code>src/lib/course-progress.ts</code>) cho cả hub lẫn trang cũ.</li>
-        <li><b>"Em đang tụt lại"</b> ở đây là <i>xếp hạng theo % hoàn thành trong lớp</i>, không phải "ngừng học theo thời gian" — tôi cố ý tránh mục (f) đã bỏ, vì không có căn cứ nào trong repo để đặt ngưỡng ngày.</li>
-        <li>Ô "Điểm trung bình 7,4" tính từ chính <code>buildGradebook</code>, không thêm nguồn số liệu mới.</li>
-        <li>Nút <b>Soạn nội dung</b> đưa về <code>/teach/courses/[id]</code> — hub là nơi <i>quản lý</i>, trang cũ vẫn là nơi <i>soạn</i>. Hai việc khác nhau, không gộp.</li>
+        <li>
+          <b>"Lớp đang tắc ở đâu"</b> = đếm <code>LessonProgress.COMPLETED</code> theo module. Logic
+          tương tự đoạn đang nằm rải trong <code>students/page.tsx:95-127</code> — sẽ tách thành một
+          lib dùng chung (<code>src/lib/course-progress.ts</code>) cho cả hub lẫn trang cũ.
+        </li>
+        <li>
+          <b>"Em đang tụt lại"</b> ở đây là <i>xếp hạng theo % hoàn thành trong lớp</i>, không phải
+          "ngừng học theo thời gian" — tôi cố ý tránh mục (f) đã bỏ, vì không có căn cứ nào trong
+          repo để đặt ngưỡng ngày.
+        </li>
+        <li>
+          Ô "Điểm trung bình 7,4" tính từ chính <code>buildGradebook</code>, không thêm nguồn số
+          liệu mới.
+        </li>
+        <li>
+          Nút <b>Soạn nội dung</b> đưa về <code>/teach/courses/[id]</code> — hub là nơi
+          <i>quản lý</i>, trang cũ vẫn là nơi <i>soạn</i>. Hai việc khác nhau, không gộp.
+        </li>
       </ul>
     </div>
   </section>
@@ -1078,18 +2005,25 @@
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
-        <div class="crumb"><a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a> <span>›</span> <span>Bài học</span></div>
+        <div class="crumb">
+          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a>
+          <span>›</span> <span>Bài học</span>
+        </div>
         <div class="ph">
-          <div><h3>APTIS B1 — Luyện viết</h3><p>18 học viên · 9 bài đang chờ chấm</p></div>
-          <div style="display:flex; gap:8px;"><button class="btn">Soạn nội dung</button></div>
+          <div>
+            <h3>APTIS B1 — Luyện viết</h3>
+            <p>18 học viên · 9 bài đang chờ chấm</p>
+          </div>
+          <div style="display: flex; gap: 8px"><button class="btn">Soạn nội dung</button></div>
         </div>
 
         <div class="tabs">
@@ -1099,7 +2033,8 @@
 
         <div class="panel">
           <header>
-            <h4>Bài chấm điểm được</h4><span class="count">7</span>
+            <h4>Bài chấm điểm được</h4>
+            <span class="count">7</span>
             <span class="spacer"></span>
             <span class="chip ghost">Tất cả loại ▾</span>
             <span class="chip warn">Chỉ bài còn tồn đọng</span>
@@ -1109,13 +2044,25 @@
               <table>
                 <thead>
                   <tr>
-                    <th>Bài</th><th>Loại</th><th class="num">Đã nộp</th><th class="num">Chưa chấm</th>
-                    <th class="num">Chưa nộp</th><th class="num">Điểm TB</th><th>Hạn nộp</th><th></th>
+                    <th>Bài</th>
+                    <th>Loại</th>
+                    <th class="num">Đã nộp</th>
+                    <th class="num">Chưa chấm</th>
+                    <th class="num">Chưa nộp</th>
+                    <th class="num">Điểm TB</th>
+                    <th>Hạn nộp</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr class="clickable">
-                    <td><b>Part 1 — Trả lời ngắn</b><br><span class="muted" style="font-size:11.5px;">Module 2</span></td>
+                    <td>
+                      <b>Part 1 — Trả lời ngắn</b><br /><span
+                        class="muted"
+                        style="font-size: 11.5px"
+                        >Module 2</span
+                      >
+                    </td>
                     <td><span class="chip pine">Tự luận</span></td>
                     <td class="num">17<span class="muted">/18</span></td>
                     <td class="num"><span class="chip warn">2</span></td>
@@ -1125,7 +2072,13 @@
                     <td><button class="btn sm primary">Chấm 2 bài</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Part 2 — Email cho ban quản lý</b><br><span class="muted" style="font-size:11.5px;">Module 3 · 4 câu hỏi</span></td>
+                    <td>
+                      <b>Part 2 — Email cho ban quản lý</b><br /><span
+                        class="muted"
+                        style="font-size: 11.5px"
+                        >Module 3 · 4 câu hỏi</span
+                      >
+                    </td>
                     <td><span class="chip pine">Tự luận</span></td>
                     <td class="num">12<span class="muted">/18</span></td>
                     <td class="num"><span class="chip warn">5</span></td>
@@ -1135,7 +2088,11 @@
                     <td><button class="btn sm primary">Chấm 5 bài</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Part 3 — Diễn đàn</b><br><span class="muted" style="font-size:11.5px;">Module 4</span></td>
+                    <td>
+                      <b>Part 3 — Diễn đàn</b><br /><span class="muted" style="font-size: 11.5px"
+                        >Module 4</span
+                      >
+                    </td>
                     <td><span class="chip pine">Tự luận</span></td>
                     <td class="num">13<span class="muted">/18</span></td>
                     <td class="num"><span class="chip ok">0</span></td>
@@ -1145,7 +2102,13 @@
                     <td><button class="btn sm">Xem</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Part 4 — Thư trang trọng</b><br><span class="muted" style="font-size:11.5px;">Module 5 · 2 câu hỏi</span></td>
+                    <td>
+                      <b>Part 4 — Thư trang trọng</b><br /><span
+                        class="muted"
+                        style="font-size: 11.5px"
+                        >Module 5 · 2 câu hỏi</span
+                      >
+                    </td>
                     <td><span class="chip pine">Tự luận</span></td>
                     <td class="num">3<span class="muted">/18</span></td>
                     <td class="num"><span class="chip warn">2</span></td>
@@ -1155,7 +2118,11 @@
                     <td><button class="btn sm primary">Chấm 2 bài</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Kiểm tra giữa kỳ</b><br><span class="muted" style="font-size:11.5px;">Module 4 · 20 câu</span></td>
+                    <td>
+                      <b>Kiểm tra giữa kỳ</b><br /><span class="muted" style="font-size: 11.5px"
+                        >Module 4 · 20 câu</span
+                      >
+                    </td>
                     <td><span class="chip info">Trắc nghiệm</span></td>
                     <td class="num">16<span class="muted">/18</span></td>
                     <td class="num"><span class="chip ghost">tự chấm</span></td>
@@ -1165,7 +2132,13 @@
                     <td><span class="chip risk">2 cảnh báo</span></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Từ vựng chủ đề công việc</b><br><span class="muted" style="font-size:11.5px;">Module 3 · 15 câu</span></td>
+                    <td>
+                      <b>Từ vựng chủ đề công việc</b><br /><span
+                        class="muted"
+                        style="font-size: 11.5px"
+                        >Module 3 · 15 câu</span
+                      >
+                    </td>
                     <td><span class="chip info">Trắc nghiệm</span></td>
                     <td class="num">18<span class="muted">/18</span></td>
                     <td class="num"><span class="chip ghost">tự chấm</span></td>
@@ -1175,7 +2148,11 @@
                     <td></td>
                   </tr>
                   <tr class="clickable">
-                    <td><b>Thi thử toàn phần</b><br><span class="muted" style="font-size:11.5px;">Module 6</span></td>
+                    <td>
+                      <b>Thi thử toàn phần</b><br /><span class="muted" style="font-size: 11.5px"
+                        >Module 6</span
+                      >
+                    </td>
                     <td><span class="chip info">Trắc nghiệm</span></td>
                     <td class="num">0<span class="muted">/18</span></td>
                     <td class="num"><span class="chip ghost">tự chấm</span></td>
@@ -1195,10 +2172,24 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li>Bảng này là <code>getGradebookItems()</code> (<code>gradebook.ts:61</code>) <b>cộng thêm ba cột tổng hợp mới</b>: đã nộp / chưa chấm / chưa nộp. Ba con số này hiện <b>chưa có API nào trả về</b> — phải viết mới.</li>
-        <li>Quiz để "tự chấm" ở cột Chưa chấm chứ không để 0 — nói rõ là máy chấm, không phải việc của bạn. Nhưng quiz vẫn có cột cảnh báo liêm chính vì đó mới là thứ cần mắt người.</li>
-        <li>Cột "Chưa nộp" chỉ có nghĩa với bài có <code>dueAt</code> (<code>schema.prisma:1032</code>); bài không đặt hạn sẽ để trống chứ không hiện 0 — 0 sẽ nói dối là "ai cũng nộp rồi".</li>
-        <li>Bấm vào dòng → danh sách bài nộp của bài đó (màn kế tiếp), thay cho <code>/teach/lessons/[id]/submissions</code> hiện chỉ vào được từ trang sửa bài.</li>
+        <li>
+          Bảng này là <code>getGradebookItems()</code> (<code>gradebook.ts:61</code>)
+          <b>cộng thêm ba cột tổng hợp mới</b>: đã nộp / chưa chấm / chưa nộp. Ba con số này hiện
+          <b>chưa có API nào trả về</b> — phải viết mới.
+        </li>
+        <li>
+          Quiz để "tự chấm" ở cột Chưa chấm chứ không để 0 — nói rõ là máy chấm, không phải việc của
+          bạn. Nhưng quiz vẫn có cột cảnh báo liêm chính vì đó mới là thứ cần mắt người.
+        </li>
+        <li>
+          Cột "Chưa nộp" chỉ có nghĩa với bài có
+          <code>dueAt</code> (<code>schema.prisma:1032</code>); bài không đặt hạn sẽ để trống chứ
+          không hiện 0 — 0 sẽ nói dối là "ai cũng nộp rồi".
+        </li>
+        <li>
+          Bấm vào dòng → danh sách bài nộp của bài đó (màn kế tiếp), thay cho
+          <code>/teach/lessons/[id]/submissions</code> hiện chỉ vào được từ trang sửa bài.
+        </li>
       </ul>
     </div>
   </section>
@@ -1207,31 +2198,38 @@
   <section class="screen" id="s-t3">
     <div class="screen-head">
       <h2>Màn chấm bài — điểm hội tụ của cả hai đường</h2>
-      <p>Vào từ "Bài học → một bài" hay từ "Học sinh → một em", cuối cùng đều tới đây. Ngăn kéo chấm giữ nguyên như hiện tại, chỉ thêm điều hướng.</p>
+      <p>
+        Vào từ "Bài học → một bài" hay từ "Học sinh → một em", cuối cùng đều tới đây. Ngăn kéo chấm
+        giữ nguyên như hiện tại, chỉ thêm điều hướng.
+      </p>
     </div>
 
     <div class="app">
       <div class="urlbar">
         <span class="dots"><i></i><i></i><i></i></span>
-        <span class="url">nhanho.edu.vn<b>/teach/classroom/aptis-b1-writing/lessons/part-2</b></span>
+        <span class="url"
+          >nhanho.edu.vn<b>/teach/classroom/aptis-b1-writing/lessons/part-2</b></span
+        >
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
         <div class="crumb">
-          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a> <span>›</span>
-          <a href="#">Bài học</a> <span>›</span> <span>Part 2 — Email cho ban quản lý</span>
+          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a>
+          <span>›</span> <a href="#">Bài học</a> <span>›</span>
+          <span>Part 2 — Email cho ban quản lý</span>
         </div>
 
         <div class="stage">
-          <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display: flex; flex-direction: column; gap: 16px">
             <div class="ph">
               <div>
                 <h3>Part 2 — Email cho ban quản lý</h3>
@@ -1240,7 +2238,8 @@
             </div>
             <div class="panel">
               <header>
-                <h4>Bài nộp</h4><span class="count">12</span>
+                <h4>Bài nộp</h4>
+                <span class="count">12</span>
                 <span class="spacer"></span>
                 <span class="chip warn">5 chưa chấm</span>
                 <span class="chip ghost">6 chưa nộp</span>
@@ -1248,18 +2247,91 @@
               <div class="body flush">
                 <div class="tablewrap">
                   <table>
-                    <thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Nộp lúc</th><th class="num">Điểm</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>Học sinh</th>
+                        <th>Trạng thái</th>
+                        <th>Nộp lúc</th>
+                        <th class="num">Điểm</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      <tr class="clickable"><td><div class="who"><span class="qav">NA</span><div><div class="nm">Nguyễn Thị Vân Anh</div><div class="em">vananh@example.com</div></div></div></td>
-                        <td><span class="chip info">Chờ chấm</span></td><td class="muted">09:12 · 23/07</td><td class="num muted">—</td></tr>
-                      <tr class="clickable"><td><div class="who"><span class="qav">HM</span><div><div class="nm">Đỗ Hoàng Mai</div><div class="em">hoangmai@example.com</div></div></div></td>
-                        <td><span class="chip info">Chờ chấm</span></td><td class="muted">21:40 · 23/07</td><td class="num muted">—</td></tr>
-                      <tr class="clickable"><td><div class="who"><span class="qav">LH</span><div><div class="nm">Lê Gia Hân</div><div class="em">giahan@example.com</div></div></div></td>
-                        <td><span class="chip warn">Đã trả lại</span></td><td class="muted">08:05 · 22/07</td><td class="num"><span class="score mid">11<small>/20</small></span></td></tr>
-                      <tr class="clickable"><td><div class="who"><span class="qav">VK</span><div><div class="nm">Vũ Đăng Khoa</div><div class="em">dangkhoa@example.com</div></div></div></td>
-                        <td><span class="chip ok">Đã chấm</span></td><td class="muted">14:22 · 21/07</td><td class="num"><span class="score good">16<small>/20</small></span></td></tr>
-                      <tr class="clickable"><td><div class="who"><span class="qav">BN</span><div><div class="nm">Bùi Bảo Ngọc</div><div class="em">baongoc@example.com</div></div></div></td>
-                        <td><span class="chip ok">Đã chấm</span></td><td class="muted">19:58 · 20/07</td><td class="num"><span class="score bad">9<small>/20</small></span></td></tr>
+                      <tr class="clickable">
+                        <td>
+                          <div class="who">
+                            <span class="qav">NA</span>
+                            <div>
+                              <div class="nm">Nguyễn Thị Vân Anh</div>
+                              <div class="em">vananh@example.com</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="chip info">Chờ chấm</span></td>
+                        <td class="muted">09:12 · 23/07</td>
+                        <td class="num muted">—</td>
+                      </tr>
+                      <tr class="clickable">
+                        <td>
+                          <div class="who">
+                            <span class="qav">HM</span>
+                            <div>
+                              <div class="nm">Đỗ Hoàng Mai</div>
+                              <div class="em">hoangmai@example.com</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="chip info">Chờ chấm</span></td>
+                        <td class="muted">21:40 · 23/07</td>
+                        <td class="num muted">—</td>
+                      </tr>
+                      <tr class="clickable">
+                        <td>
+                          <div class="who">
+                            <span class="qav">LH</span>
+                            <div>
+                              <div class="nm">Lê Gia Hân</div>
+                              <div class="em">giahan@example.com</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="chip warn">Đã trả lại</span></td>
+                        <td class="muted">08:05 · 22/07</td>
+                        <td class="num">
+                          <span class="score mid">11<small>/20</small></span>
+                        </td>
+                      </tr>
+                      <tr class="clickable">
+                        <td>
+                          <div class="who">
+                            <span class="qav">VK</span>
+                            <div>
+                              <div class="nm">Vũ Đăng Khoa</div>
+                              <div class="em">dangkhoa@example.com</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="chip ok">Đã chấm</span></td>
+                        <td class="muted">14:22 · 21/07</td>
+                        <td class="num">
+                          <span class="score good">16<small>/20</small></span>
+                        </td>
+                      </tr>
+                      <tr class="clickable">
+                        <td>
+                          <div class="who">
+                            <span class="qav">BN</span>
+                            <div>
+                              <div class="nm">Bùi Bảo Ngọc</div>
+                              <div class="em">baongoc@example.com</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="chip ok">Đã chấm</span></td>
+                        <td class="muted">19:58 · 20/07</td>
+                        <td class="num">
+                          <span class="score bad">9<small>/20</small></span>
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -1271,7 +2343,7 @@
           <aside class="drawer">
             <div class="dh">
               <h4>Chấm bài</h4>
-              <span class="spacer" style="flex:1"></span>
+              <span class="spacer" style="flex: 1"></span>
               <button class="btn sm ghost" title="Bài trước">↑</button>
               <button class="btn sm ghost" title="Bài sau">↓</button>
               <button class="btn sm ghost">✕</button>
@@ -1279,34 +2351,60 @@
             <div class="db">
               <div class="dsec">
                 <div class="lbl">Bài làm</div>
-                <div class="who"><span class="qav">NA</span><div><div class="nm">Nguyễn Thị Vân Anh</div><div class="em">Nộp 09:12 · 23/07 · lần 1</div></div></div>
+                <div class="who">
+                  <span class="qav">NA</span>
+                  <div>
+                    <div class="nm">Nguyễn Thị Vân Anh</div>
+                    <div class="em">Nộp 09:12 · 23/07 · lần 1</div>
+                  </div>
+                </div>
               </div>
 
               <div class="qbox">
-                <div class="qprompt">1. Viết email cho ban quản lý tòa nhà phàn nàn về tiếng ồn (5 điểm)</div>
-                <div class="ans">Dear Building Management,<br>I am writing to complain about the noise from the construction work that starts at 6am every morning. It has been going on for two weeks now and my family cannot sleep properly…</div>
-                <div class="sample"><b>Đáp án mẫu:</b> Cần có lời chào trang trọng, nêu rõ vấn đề, mốc thời gian cụ thể, và một đề nghị xử lý.</div>
-                <div class="scoreinput"><span>Điểm:</span><input value="4" readonly> <span class="muted">/ 5</span></div>
+                <div class="qprompt">
+                  1. Viết email cho ban quản lý tòa nhà phàn nàn về tiếng ồn (5 điểm)
+                </div>
+                <div class="ans">
+                  Dear Building Management,<br />I am writing to complain about the noise from the
+                  construction work that starts at 6am every morning. It has been going on for two
+                  weeks now and my family cannot sleep properly…
+                </div>
+                <div class="sample">
+                  <b>Đáp án mẫu:</b> Cần có lời chào trang trọng, nêu rõ vấn đề, mốc thời gian cụ
+                  thể, và một đề nghị xử lý.
+                </div>
+                <div class="scoreinput">
+                  <span>Điểm:</span><input value="4" readonly /> <span class="muted">/ 5</span>
+                </div>
               </div>
 
               <div class="qbox">
                 <div class="qprompt">2. Đề xuất một giải pháp cụ thể (5 điểm)</div>
-                <div class="ans">I suggest that the work should start at 8am instead of 6am, and that the management send a notice to all residents one week before…</div>
-                <div class="scoreinput"><span>Điểm:</span><input value="5" readonly> <span class="muted">/ 5</span></div>
+                <div class="ans">
+                  I suggest that the work should start at 8am instead of 6am, and that the
+                  management send a notice to all residents one week before…
+                </div>
+                <div class="scoreinput">
+                  <span>Điểm:</span><input value="5" readonly /> <span class="muted">/ 5</span>
+                </div>
               </div>
 
-              <div class="qbox" style="opacity:.55">
+              <div class="qbox" style="opacity: 0.55">
                 <div class="qprompt">3. Câu hỏi 3 (5 điểm) — cuộn xuống để chấm</div>
               </div>
 
               <div class="dsec">
                 <div class="lbl">Tổng điểm</div>
-                <div style="font-family:var(--display); font-size:24px; font-weight:700;">14 <span class="muted" style="font-size:15px;">/ 20</span></div>
+                <div style="font-family: var(--display); font-size: 24px; font-weight: 700">
+                  14 <span class="muted" style="font-size: 15px">/ 20</span>
+                </div>
               </div>
 
               <div class="dsec">
                 <div class="lbl">Nhận xét</div>
-                <div class="textarea">Bố cục email tốt, giọng văn trang trọng. Chú ý thì hiện tại hoàn thành ở câu 1…</div>
+                <div class="textarea">
+                  Bố cục email tốt, giọng văn trang trọng. Chú ý thì hiện tại hoàn thành ở câu 1…
+                </div>
               </div>
             </div>
             <div class="df">
@@ -1321,10 +2419,27 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li><b>Ngăn kéo này là <code>SubmissionsManager.tsx</code> hiện có, di cư nguyên trạng</b> — chấm theo từng câu khớp <code>questionId</code>, đáp án mẫu bên cạnh, cảnh báo lệch tổng điểm. Tôi không viết lại phần đã chạy tốt (D-256).</li>
-        <li><b>Thứ thêm mới là hai nút ↑ ↓</b> "bài trước / bài sau". Chấm 5 bài liên tiếp mà phải đóng ngăn kéo rồi mở lại từng em là chỗ tốn thời gian nhất — đây là cải thiện lớn nhất cho công việc hằng ngày của bạn.</li>
-        <li>Breadcrumb giờ đủ 4 cấp, quay được về lớp. Hiện tại nó cụt (<code>SubmissionsManager.tsx:321-328</code> chỉ có <code>/teach</code> → lesson).</li>
-        <li>Khi vào từ trục Học sinh, breadcrumb đổi thành <i>Lớp học › Lớp › Học sinh › Vân Anh</i> nhưng ngăn kéo <b>giống hệt</b> — một component, hai ngữ cảnh vào.</li>
+        <li>
+          <b>Ngăn kéo này là <code>SubmissionsManager.tsx</code> hiện có, di cư nguyên trạng</b> —
+          chấm theo từng câu khớp <code>questionId</code>, đáp án mẫu bên cạnh, cảnh báo lệch tổng
+          điểm. Tôi không viết lại phần đã chạy tốt (D-256).
+        </li>
+        <li>
+          <b>Thứ thêm mới là hai nút ↑ ↓</b> "bài trước / bài sau". Chấm 5 bài liên tiếp mà phải
+          đóng ngăn kéo rồi mở lại từng em là chỗ tốn thời gian nhất — đây là cải thiện lớn nhất cho
+          công việc hằng ngày của bạn.
+        </li>
+        <li>
+          Breadcrumb giờ đủ 4 cấp, quay được về lớp. Hiện tại nó cụt (<code
+            >SubmissionsManager.tsx:321-328</code
+          >
+          chỉ có <code>/teach</code> → lesson).
+        </li>
+        <li>
+          Khi vào từ trục Học sinh, breadcrumb đổi thành
+          <i>Lớp học › Lớp › Học sinh › Vân Anh</i> nhưng ngăn kéo <b>giống hệt</b> — một component,
+          hai ngữ cảnh vào.
+        </li>
       </ul>
     </div>
   </section>
@@ -1343,18 +2458,25 @@
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
-        <div class="crumb"><a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a> <span>›</span> <span>Học sinh</span></div>
+        <div class="crumb">
+          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a>
+          <span>›</span> <span>Học sinh</span>
+        </div>
         <div class="ph">
-          <div><h3>APTIS B1 — Luyện viết</h3><p>18 học viên đang theo học</p></div>
-          <div style="display:flex; gap:8px;">
+          <div>
+            <h3>APTIS B1 — Luyện viết</h3>
+            <p>18 học viên đang theo học</p>
+          </div>
+          <div style="display: flex; gap: 8px">
             <button class="btn ghost">Mời học viên</button>
             <button class="btn">Xuất CSV</button>
           </div>
@@ -1367,7 +2489,8 @@
 
         <div class="panel">
           <header>
-            <h4>Danh sách học viên</h4><span class="count">18</span>
+            <h4>Danh sách học viên</h4>
+            <span class="count">18</span>
             <span class="spacer"></span>
             <span class="chip ghost">🔍 Tìm tên hoặc email</span>
             <span class="chip ghost">Tiến độ thấp trước ▾</span>
@@ -1376,45 +2499,121 @@
             <div class="tablewrap">
               <table>
                 <thead>
-                  <tr><th>Học viên</th><th>Đang học</th><th style="width:190px">Tiến độ</th><th class="num">Điểm TB</th><th class="num">Chưa nộp</th><th></th></tr>
+                  <tr>
+                    <th>Học viên</th>
+                    <th>Đang học</th>
+                    <th style="width: 190px">Tiến độ</th>
+                    <th class="num">Điểm TB</th>
+                    <th class="num">Chưa nộp</th>
+                    <th></th>
+                  </tr>
                 </thead>
                 <tbody>
                   <tr class="clickable">
-                    <td><div class="who"><span class="qav">BN</span><div><div class="nm">Bùi Bảo Ngọc</div><div class="em">baongoc@example.com</div></div></div></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">BN</span>
+                        <div>
+                          <div class="nm">Bùi Bảo Ngọc</div>
+                          <div class="em">baongoc@example.com</div>
+                        </div>
+                      </div>
+                    </td>
                     <td>Part 1 — Trả lời ngắn</td>
-                    <td><div style="display:flex; align-items:center; gap:9px;"><div class="bar" style="flex:1"><i style="width:13%; background:var(--straw-500)"></i></div><span class="muted" style="font-size:11.5px;">3/24</span></div></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <div class="bar" style="flex: 1">
+                          <i style="width: 13%; background: var(--straw-500)"></i>
+                        </div>
+                        <span class="muted" style="font-size: 11.5px">3/24</span>
+                      </div>
+                    </td>
                     <td class="num"><span class="score bad">4,5</span></td>
                     <td class="num"><span class="chip warn">3</span></td>
                     <td><button class="btn sm">Xem</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><div class="who"><span class="qav">HL</span><div><div class="nm">Hoàng Khánh Ly</div><div class="em">khanhly@example.com</div></div></div></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">HL</span>
+                        <div>
+                          <div class="nm">Hoàng Khánh Ly</div>
+                          <div class="em">khanhly@example.com</div>
+                        </div>
+                      </div>
+                    </td>
                     <td>Part 1 — Trả lời ngắn</td>
-                    <td><div style="display:flex; align-items:center; gap:9px;"><div class="bar" style="flex:1"><i style="width:21%; background:var(--straw-500)"></i></div><span class="muted" style="font-size:11.5px;">5/24</span></div></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <div class="bar" style="flex: 1">
+                          <i style="width: 21%; background: var(--straw-500)"></i>
+                        </div>
+                        <span class="muted" style="font-size: 11.5px">5/24</span>
+                      </div>
+                    </td>
                     <td class="num"><span class="score mid">6,0</span></td>
                     <td class="num"><span class="chip warn">2</span></td>
                     <td><button class="btn sm">Xem</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><div class="who"><span class="qav">NA</span><div><div class="nm">Nguyễn Thị Vân Anh</div><div class="em">vananh@example.com</div></div></div></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">NA</span>
+                        <div>
+                          <div class="nm">Nguyễn Thị Vân Anh</div>
+                          <div class="em">vananh@example.com</div>
+                        </div>
+                      </div>
+                    </td>
                     <td>Part 3 — Diễn đàn</td>
-                    <td><div style="display:flex; align-items:center; gap:9px;"><div class="bar" style="flex:1"><i style="width:71%"></i></div><span class="muted" style="font-size:11.5px;">17/24</span></div></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <div class="bar" style="flex: 1"><i style="width: 71%"></i></div>
+                        <span class="muted" style="font-size: 11.5px">17/24</span>
+                      </div>
+                    </td>
                     <td class="num"><span class="score good">8,1</span></td>
                     <td class="num muted">0</td>
                     <td><button class="btn sm">Xem</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><div class="who"><span class="qav">VK</span><div><div class="nm">Vũ Đăng Khoa</div><div class="em">dangkhoa@example.com</div></div></div></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">VK</span>
+                        <div>
+                          <div class="nm">Vũ Đăng Khoa</div>
+                          <div class="em">dangkhoa@example.com</div>
+                        </div>
+                      </div>
+                    </td>
                     <td>Part 4 — Thư trang trọng</td>
-                    <td><div style="display:flex; align-items:center; gap:9px;"><div class="bar" style="flex:1"><i style="width:88%"></i></div><span class="muted" style="font-size:11.5px;">21/24</span></div></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <div class="bar" style="flex: 1"><i style="width: 88%"></i></div>
+                        <span class="muted" style="font-size: 11.5px">21/24</span>
+                      </div>
+                    </td>
                     <td class="num"><span class="score good">8,4</span></td>
                     <td class="num muted">0</td>
                     <td><button class="btn sm">Xem</button></td>
                   </tr>
                   <tr class="clickable">
-                    <td><div class="who"><span class="qav">TĐ</span><div><div class="nm">Trần Minh Đức</div><div class="em">minhduc@example.com</div></div></div></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">TĐ</span>
+                        <div>
+                          <div class="nm">Trần Minh Đức</div>
+                          <div class="em">minhduc@example.com</div>
+                        </div>
+                      </div>
+                    </td>
                     <td>Thi thử toàn phần</td>
-                    <td><div style="display:flex; align-items:center; gap:9px;"><div class="bar" style="flex:1"><i style="width:96%"></i></div><span class="muted" style="font-size:11.5px;">23/24</span></div></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <div class="bar" style="flex: 1"><i style="width: 96%"></i></div>
+                        <span class="muted" style="font-size: 11.5px">23/24</span>
+                      </div>
+                    </td>
                     <td class="num"><span class="score good">9,0</span></td>
                     <td class="num muted">0</td>
                     <td><button class="btn sm">Xem</button></td>
@@ -1430,9 +2629,18 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li>So với <code>StudentsTable.tsx</code> hiện tại: thêm cột <b>Điểm TB</b> và <b>Chưa nộp</b>, và <b>hàng bấm được</b> (hiện không cột nào là link).</li>
-        <li>Nút "Gỡ khỏi lớp" chuyển vào trang chi tiết học sinh chứ không để ngay trên bảng — thao tác hủy enrollment không nên nằm cách một cú trượt chuột với thao tác xem bài.</li>
-        <li>Roster ở đây scope theo <b>một khóa</b>, và quyền dùng <code>isCourseTeacher</code> nên <b>co-teacher thấy được</b> — sửa cái lệch ở <code>students/page.tsx:40</code>.</li>
+        <li>
+          So với <code>StudentsTable.tsx</code> hiện tại: thêm cột <b>Điểm TB</b> và
+          <b>Chưa nộp</b>, và <b>hàng bấm được</b> (hiện không cột nào là link).
+        </li>
+        <li>
+          Nút "Gỡ khỏi lớp" chuyển vào trang chi tiết học sinh chứ không để ngay trên bảng — thao
+          tác hủy enrollment không nên nằm cách một cú trượt chuột với thao tác xem bài.
+        </li>
+        <li>
+          Roster ở đây scope theo <b>một khóa</b>, và quyền dùng <code>isCourseTeacher</code> nên
+          <b>co-teacher thấy được</b> — sửa cái lệch ở <code>students/page.tsx:40</code>.
+        </li>
       </ul>
     </div>
   </section>
@@ -1447,61 +2655,111 @@
     <div class="app">
       <div class="urlbar">
         <span class="dots"><i></i><i></i><i></i></span>
-        <span class="url">nhanho.edu.vn<b>/teach/classroom/aptis-b1-writing/students/van-anh</b></span>
+        <span class="url"
+          >nhanho.edu.vn<b>/teach/classroom/aptis-b1-writing/students/van-anh</b></span
+        >
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
-        <div class="crumb"><a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a> <span>›</span> <a href="#">Học sinh</a> <span>›</span> <span>Nguyễn Thị Vân Anh</span></div>
+        <div class="crumb">
+          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a>
+          <span>›</span> <a href="#">Học sinh</a> <span>›</span> <span>Nguyễn Thị Vân Anh</span>
+        </div>
 
         <div class="ph">
-          <div style="display:flex; gap:14px; align-items:center;">
-            <span class="qav" style="width:48px; height:48px; font-size:16px;">NA</span>
+          <div style="display: flex; gap: 14px; align-items: center">
+            <span class="qav" style="width: 48px; height: 48px; font-size: 16px">NA</span>
             <div>
-              <h3 style="margin:0">Nguyễn Thị Vân Anh</h3>
+              <h3 style="margin: 0">Nguyễn Thị Vân Anh</h3>
               <p>vananh@example.com · vào lớp 12/06/2026 · hoạt động gần nhất 2 giờ trước</p>
             </div>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div style="display: flex; gap: 8px">
             <button class="btn ghost">Nhắn tin</button>
-            <button class="btn ghost" style="color:var(--crimson-500)">Gỡ khỏi lớp</button>
+            <button class="btn ghost" style="color: var(--crimson-500)">Gỡ khỏi lớp</button>
           </div>
         </div>
 
         <div class="stats">
-          <div class="stat cool"><span class="v">71%</span><span class="l">Tiến độ · 17/24 bài</span></div>
+          <div class="stat cool">
+            <span class="v">71%</span><span class="l">Tiến độ · 17/24 bài</span>
+          </div>
           <div class="stat"><span class="v">8,1</span><span class="l">Điểm trung bình</span></div>
-          <div class="stat hot"><span class="v">1</span><span class="l">Bài chờ bạn chấm</span></div>
+          <div class="stat hot">
+            <span class="v">1</span><span class="l">Bài chờ bạn chấm</span>
+          </div>
           <div class="stat"><span class="v">0</span><span class="l">Quá hạn chưa nộp</span></div>
         </div>
 
         <div class="cols">
           <div class="panel">
-            <header><h4>Bài chấm điểm được</h4><span class="spacer"></span><span class="chip ghost">Theo thứ tự khóa học</span></header>
+            <header>
+              <h4>Bài chấm điểm được</h4>
+              <span class="spacer"></span><span class="chip ghost">Theo thứ tự khóa học</span>
+            </header>
             <div class="body flush">
               <div class="tablewrap">
                 <table>
-                  <thead><tr><th>Bài</th><th>Trạng thái</th><th class="num">Điểm</th><th></th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Bài</th>
+                      <th>Trạng thái</th>
+                      <th class="num">Điểm</th>
+                      <th></th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    <tr class="clickable"><td><b>Part 1 — Trả lời ngắn</b></td><td><span class="chip ok">Đã chấm</span></td>
-                      <td class="num"><span class="score good">17<small>/20</small></span></td><td><button class="btn sm ghost">Xem bài</button></td></tr>
-                    <tr class="clickable"><td><b>Từ vựng chủ đề công việc</b></td><td><span class="chip ghost">Trắc nghiệm</span></td>
-                      <td class="num"><span class="score good">9,0<small>/10</small></span></td><td><button class="btn sm ghost">Xem bài</button></td></tr>
-                    <tr class="clickable" style="background:var(--straw-100)"><td><b>Part 2 — Email cho ban quản lý</b></td><td><span class="chip info">Chờ chấm</span></td>
-                      <td class="num muted">—</td><td><button class="btn sm primary">Chấm</button></td></tr>
-                    <tr class="clickable"><td><b>Kiểm tra giữa kỳ</b></td><td><span class="chip ghost">Trắc nghiệm</span></td>
-                      <td class="num"><span class="score mid">6,5<small>/10</small></span></td><td><button class="btn sm ghost">Xem bài</button></td></tr>
-                    <tr><td><b>Part 3 — Diễn đàn</b></td><td><span class="chip ghost">Chưa nộp</span></td>
-                      <td class="num muted">—</td><td></td></tr>
-                    <tr><td><b>Part 4 — Thư trang trọng</b></td><td><span class="chip ghost">Chưa mở</span></td>
-                      <td class="num muted">—</td><td></td></tr>
+                    <tr class="clickable">
+                      <td><b>Part 1 — Trả lời ngắn</b></td>
+                      <td><span class="chip ok">Đã chấm</span></td>
+                      <td class="num">
+                        <span class="score good">17<small>/20</small></span>
+                      </td>
+                      <td><button class="btn sm ghost">Xem bài</button></td>
+                    </tr>
+                    <tr class="clickable">
+                      <td><b>Từ vựng chủ đề công việc</b></td>
+                      <td><span class="chip ghost">Trắc nghiệm</span></td>
+                      <td class="num">
+                        <span class="score good">9,0<small>/10</small></span>
+                      </td>
+                      <td><button class="btn sm ghost">Xem bài</button></td>
+                    </tr>
+                    <tr class="clickable" style="background: var(--straw-100)">
+                      <td><b>Part 2 — Email cho ban quản lý</b></td>
+                      <td><span class="chip info">Chờ chấm</span></td>
+                      <td class="num muted">—</td>
+                      <td><button class="btn sm primary">Chấm</button></td>
+                    </tr>
+                    <tr class="clickable">
+                      <td><b>Kiểm tra giữa kỳ</b></td>
+                      <td><span class="chip ghost">Trắc nghiệm</span></td>
+                      <td class="num">
+                        <span class="score mid">6,5<small>/10</small></span>
+                      </td>
+                      <td><button class="btn sm ghost">Xem bài</button></td>
+                    </tr>
+                    <tr>
+                      <td><b>Part 3 — Diễn đàn</b></td>
+                      <td><span class="chip ghost">Chưa nộp</span></td>
+                      <td class="num muted">—</td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td><b>Part 4 — Thư trang trọng</b></td>
+                      <td><span class="chip ghost">Chưa mở</span></td>
+                      <td class="num muted">—</td>
+                      <td></td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -1509,27 +2767,54 @@
           </div>
 
           <div class="panel">
-            <header><h4>Đường đi trong khóa</h4><span class="spacer"></span><span class="chip ok">17/24</span></header>
+            <header>
+              <h4>Đường đi trong khóa</h4>
+              <span class="spacer"></span><span class="chip ok">17/24</span>
+            </header>
             <div class="body">
               <div class="tl">
-                <div class="tlrow"><span class="node done"></span>
-                  <span class="tlname">Module 1 · Nhập môn Writing<small>4/4 bài · xong 18/06</small></span>
-                  <span class="chip ok">Xong</span></div>
-                <div class="tlrow"><span class="node done"></span>
-                  <span class="tlname">Module 2 · Part 1 — Trả lời ngắn<small>5/5 bài · xong 02/07</small></span>
-                  <span class="chip ok">Xong</span></div>
-                <div class="tlrow"><span class="node done"></span>
-                  <span class="tlname">Module 3 · Part 2 — Email thân mật<small>5/5 bài · xong 23/07</small></span>
-                  <span class="chip ok">Xong</span></div>
-                <div class="tlrow"><span class="node now"></span>
-                  <span class="tlname">Module 4 · Part 3 — Diễn đàn<small>3/6 bài · đang học</small></span>
-                  <span class="chip warn">Đang ở đây</span></div>
-                <div class="tlrow"><span class="node"></span>
-                  <span class="tlname">Module 5 · Part 4 — Thư trang trọng<small>0/3 bài</small></span>
-                  <span class="chip ghost">Chưa tới</span></div>
-                <div class="tlrow"><span class="node"></span>
-                  <span class="tlname">Module 6 · Thi thử<small>0/1 bài · khóa bằng mật khẩu</small></span>
-                  <span class="chip ghost">🔒 Khóa</span></div>
+                <div class="tlrow">
+                  <span class="node done"></span>
+                  <span class="tlname"
+                    >Module 1 · Nhập môn Writing<small>4/4 bài · xong 18/06</small></span
+                  >
+                  <span class="chip ok">Xong</span>
+                </div>
+                <div class="tlrow">
+                  <span class="node done"></span>
+                  <span class="tlname"
+                    >Module 2 · Part 1 — Trả lời ngắn<small>5/5 bài · xong 02/07</small></span
+                  >
+                  <span class="chip ok">Xong</span>
+                </div>
+                <div class="tlrow">
+                  <span class="node done"></span>
+                  <span class="tlname"
+                    >Module 3 · Part 2 — Email thân mật<small>5/5 bài · xong 23/07</small></span
+                  >
+                  <span class="chip ok">Xong</span>
+                </div>
+                <div class="tlrow">
+                  <span class="node now"></span>
+                  <span class="tlname"
+                    >Module 4 · Part 3 — Diễn đàn<small>3/6 bài · đang học</small></span
+                  >
+                  <span class="chip warn">Đang ở đây</span>
+                </div>
+                <div class="tlrow">
+                  <span class="node"></span>
+                  <span class="tlname"
+                    >Module 5 · Part 4 — Thư trang trọng<small>0/3 bài</small></span
+                  >
+                  <span class="chip ghost">Chưa tới</span>
+                </div>
+                <div class="tlrow">
+                  <span class="node"></span>
+                  <span class="tlname"
+                    >Module 6 · Thi thử<small>0/1 bài · khóa bằng mật khẩu</small></span
+                  >
+                  <span class="chip ghost">🔒 Khóa</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1540,10 +2825,24 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li>Cột điểm dùng lại <code>buildGradebook(courseId, { userIds: [x] })</code> — đường này <b>đã có sẵn</b> (<code>gradebook.ts:103</code>), vốn dùng cho học sinh xem hàng của chính mình.</li>
-        <li>"Đường đi trong khóa" cần lib tiến độ theo module — chính là lib tách ra từ <code>students/page.tsx</code> đã nói ở tab Tổng quan. Một lib, ba nơi dùng.</li>
-        <li>Chip 🔒 lấy từ cơ chế khóa module sẵn có (<code>ModuleUnlock</code> / mật khẩu / lịch mở), để bạn không nhầm "em này lười" với "em này chưa được mở khóa".</li>
-        <li><b>Riêng tư:</b> trang chỉ hiện dữ liệu <i>trong phạm vi khóa này</i>. Hoạt động của em đó ở lớp của giáo viên khác không bao giờ lộ sang đây — giữ đúng nguyên tắc đang ghi ở <code>students/page.tsx:24-29</code>.</li>
+        <li>
+          Cột điểm dùng lại <code>buildGradebook(courseId, { userIds: [x] })</code> — đường này
+          <b>đã có sẵn</b> (<code>gradebook.ts:103</code>), vốn dùng cho học sinh xem hàng của chính
+          mình.
+        </li>
+        <li>
+          "Đường đi trong khóa" cần lib tiến độ theo module — chính là lib tách ra từ
+          <code>students/page.tsx</code> đã nói ở tab Tổng quan. Một lib, ba nơi dùng.
+        </li>
+        <li>
+          Chip 🔒 lấy từ cơ chế khóa module sẵn có (<code>ModuleUnlock</code> / mật khẩu / lịch mở),
+          để bạn không nhầm "em này lười" với "em này chưa được mở khóa".
+        </li>
+        <li>
+          <b>Riêng tư:</b> trang chỉ hiện dữ liệu <i>trong phạm vi khóa này</i>. Hoạt động của em đó
+          ở lớp của giáo viên khác không bao giờ lộ sang đây — giữ đúng nguyên tắc đang ghi ở
+          <code>students/page.tsx:24-29</code>.
+        </li>
       </ul>
     </div>
   </section>
@@ -1552,7 +2851,10 @@
   <section class="screen" id="s-t6">
     <div class="screen-head">
       <h2>Tầng 2 · Sổ điểm — ma trận cũ, nay bấm được</h2>
-      <p>Giữ nguyên <code>GradebookView</code> hiện có. Thay đổi thật sự chỉ có một: ô điểm trở thành nút.</p>
+      <p>
+        Giữ nguyên <code>GradebookView</code> hiện có. Thay đổi thật sự chỉ có một: ô điểm trở thành
+        nút.
+      </p>
     </div>
 
     <div class="app">
@@ -1562,23 +2864,30 @@
       </div>
       <div class="appheader">
         <span class="logo"><span class="mark">N</span> Ngôi Nhà Nhỏ</span>
-        <span class="spacer"></span><span class="bell">🔔<b>7</b></span><span class="avatar">TH</span>
+        <span class="spacer"></span><span class="bell">🔔<b>7</b></span
+        ><span class="avatar">TH</span>
       </div>
       <div class="sectionnav">
-        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a>
-        <a href="#">Ngân hàng câu hỏi</a><a href="#">Media</a>
+        <a href="#">Khóa học</a><a href="#" class="cur">Lớp học</a> <a href="#">Ngân hàng câu hỏi</a
+        ><a href="#">Media</a>
       </div>
 
       <div class="canvas">
-        <div class="crumb"><a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a> <span>›</span> <span>Sổ điểm</span></div>
+        <div class="crumb">
+          <a href="#">Lớp học</a> <span>›</span> <a href="#">APTIS B1 — Luyện viết</a>
+          <span>›</span> <span>Sổ điểm</span>
+        </div>
         <div class="ph">
-          <div><h3>Sổ điểm</h3><p>18 học viên × 7 hạng mục chấm điểm</p></div>
+          <div>
+            <h3>Sổ điểm</h3>
+            <p>18 học viên × 7 hạng mục chấm điểm</p>
+          </div>
           <button class="btn">⬇ Xuất CSV</button>
         </div>
 
         <div class="tabs">
-          <span>Tổng quan</span><span>Bài học <b class="pip">9</b></span>
-          <span>Học sinh</span><span class="cur">Sổ điểm</span>
+          <span>Tổng quan</span><span>Bài học <b class="pip">9</b></span> <span>Học sinh</span
+          ><span class="cur">Sổ điểm</span>
         </div>
 
         <div class="panel">
@@ -1587,58 +2896,172 @@
               <table>
                 <thead>
                   <tr>
-                    <th style="min-width:200px">Học viên</th>
-                    <th class="num">Part 1<br><span style="font-weight:500; text-transform:none; letter-spacing:0">/20</span></th>
-                    <th class="num">Từ vựng<br><span style="font-weight:500; text-transform:none; letter-spacing:0">/100</span></th>
-                    <th class="num">Part 2<br><span style="font-weight:500; text-transform:none; letter-spacing:0">/20</span></th>
-                    <th class="num">Giữa kỳ<br><span style="font-weight:500; text-transform:none; letter-spacing:0">/100</span></th>
-                    <th class="num">Part 3<br><span style="font-weight:500; text-transform:none; letter-spacing:0">/20</span></th>
+                    <th style="min-width: 200px">Học viên</th>
+                    <th class="num">
+                      Part 1<br /><span
+                        style="font-weight: 500; text-transform: none; letter-spacing: 0"
+                        >/20</span
+                      >
+                    </th>
+                    <th class="num">
+                      Từ vựng<br /><span
+                        style="font-weight: 500; text-transform: none; letter-spacing: 0"
+                        >/100</span
+                      >
+                    </th>
+                    <th class="num">
+                      Part 2<br /><span
+                        style="font-weight: 500; text-transform: none; letter-spacing: 0"
+                        >/20</span
+                      >
+                    </th>
+                    <th class="num">
+                      Giữa kỳ<br /><span
+                        style="font-weight: 500; text-transform: none; letter-spacing: 0"
+                        >/100</span
+                      >
+                    </th>
+                    <th class="num">
+                      Part 3<br /><span
+                        style="font-weight: 500; text-transform: none; letter-spacing: 0"
+                        >/20</span
+                      >
+                    </th>
                     <th class="num">TB</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><div class="who"><span class="qav">NA</span><div><div class="nm">Nguyễn Thị Vân Anh</div><div class="em">vananh@example.com</div></div></div></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">17</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">90</span><span class="chip ghost" style="font-size:9.5px">🎧 2/3</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="chip info">Chờ chấm</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score mid">65</span><span class="chip risk" style="font-size:9.5px">Rủi ro cao</span></button></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">NA</span>
+                        <div>
+                          <div class="nm">Nguyễn Thị Vân Anh</div>
+                          <div class="em">vananh@example.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">17</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn">
+                        <span class="score good">90</span
+                        ><span class="chip ghost" style="font-size: 9.5px">🎧 2/3</span>
+                      </button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="chip info">Chờ chấm</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn">
+                        <span class="score mid">65</span
+                        ><span class="chip risk" style="font-size: 9.5px">Rủi ro cao</span>
+                      </button>
+                    </td>
                     <td class="num muted">—</td>
                     <td class="num"><b>81%</b></td>
                   </tr>
                   <tr>
-                    <td><div class="who"><span class="qav">VK</span><div><div class="nm">Vũ Đăng Khoa</div><div class="em">dangkhoa@example.com</div></div></div></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">18</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">86</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">16</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">88</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score mid">13</span></button></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">VK</span>
+                        <div>
+                          <div class="nm">Vũ Đăng Khoa</div>
+                          <div class="em">dangkhoa@example.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">18</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">86</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">16</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">88</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score mid">13</span></button>
+                    </td>
                     <td class="num"><b>84%</b></td>
                   </tr>
                   <tr>
-                    <td><div class="who"><span class="qav">BN</span><div><div class="nm">Bùi Bảo Ngọc</div><div class="em">baongoc@example.com</div></div></div></td>
-                    <td class="num"><button class="cellbtn"><span class="score bad">9</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score mid">62</span><span class="chip warn" style="font-size:9.5px">🎧 3/3</span></button></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">BN</span>
+                        <div>
+                          <div class="nm">Bùi Bảo Ngọc</div>
+                          <div class="em">baongoc@example.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score bad">9</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn">
+                        <span class="score mid">62</span
+                        ><span class="chip warn" style="font-size: 9.5px">🎧 3/3</span>
+                      </button>
+                    </td>
                     <td class="num muted">—</td>
                     <td class="num muted">—</td>
                     <td class="num muted">—</td>
                     <td class="num"><b>45%</b></td>
                   </tr>
                   <tr>
-                    <td><div class="who"><span class="qav">TĐ</span><div><div class="nm">Trần Minh Đức</div><div class="em">minhduc@example.com</div></div></div></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">19</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">94</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">18</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">91</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">17</span></button></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">TĐ</span>
+                        <div>
+                          <div class="nm">Trần Minh Đức</div>
+                          <div class="em">minhduc@example.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">19</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">94</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">18</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">91</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">17</span></button>
+                    </td>
                     <td class="num"><b>90%</b></td>
                   </tr>
                   <tr>
-                    <td><div class="who"><span class="qav">LH</span><div><div class="nm">Lê Gia Hân</div><div class="em">giahan@example.com</div></div></div></td>
-                    <td class="num"><button class="cellbtn"><span class="score mid">14</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score good">78</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="chip warn">Đã trả lại</span></button></td>
-                    <td class="num"><button class="cellbtn"><span class="score mid">70</span></button></td>
+                    <td>
+                      <div class="who">
+                        <span class="qav">LH</span>
+                        <div>
+                          <div class="nm">Lê Gia Hân</div>
+                          <div class="em">giahan@example.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score mid">14</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score good">78</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="chip warn">Đã trả lại</span></button>
+                    </td>
+                    <td class="num">
+                      <button class="cellbtn"><span class="score mid">70</span></button>
+                    </td>
                     <td class="num muted">—</td>
                     <td class="num"><b>69%</b></td>
                   </tr>
@@ -1646,8 +3069,10 @@
               </table>
             </div>
           </div>
-          <header style="border-bottom:0; border-top:1px solid var(--line);">
-            <span class="muted" style="font-size:12.5px;">Bấm vào bất kỳ ô điểm nào để mở bài làm của em đó</span>
+          <header style="border-bottom: 0; border-top: 1px solid var(--line)">
+            <span class="muted" style="font-size: 12.5px"
+              >Bấm vào bất kỳ ô điểm nào để mở bài làm của em đó</span
+            >
             <span class="spacer"></span>
             <span class="chip ghost">1–5 / 18</span>
           </header>
@@ -1658,18 +3083,30 @@
     <div class="notes">
       <h5>Ghi chú kỹ thuật</h5>
       <ul>
-        <li><b>Thay đổi duy nhất về hành vi:</b> ô điểm là <code>&lt;button&gt;</code> mở bài làm của đúng (học sinh × bài) đó. Hiện chỉ chip liêm chính và chip lượt nghe bấm được (<code>GradebookView.tsx:112</code>, <code>:133</code>), con số điểm là <code>&lt;Typography&gt;</code> trơ.</li>
-        <li>Ô của bài <b>tự luận</b> mở ngăn kéo chấm; ô của <b>trắc nghiệm</b> mở bài thi đã chấm (xem lại đáp án + báo cáo liêm chính) — hai đích khác nhau, cùng một cử chỉ.</li>
+        <li>
+          <b>Thay đổi duy nhất về hành vi:</b> ô điểm là <code>&lt;button&gt;</code> mở bài làm của
+          đúng (học sinh × bài) đó. Hiện chỉ chip liêm chính và chip lượt nghe bấm được
+          (<code>GradebookView.tsx:112</code>, <code>:133</code>), con số điểm là
+          <code>&lt;Typography&gt;</code> trơ.
+        </li>
+        <li>
+          Ô của bài <b>tự luận</b> mở ngăn kéo chấm; ô của <b>trắc nghiệm</b> mở bài thi đã chấm
+          (xem lại đáp án + báo cáo liêm chính) — hai đích khác nhau, cùng một cử chỉ.
+        </li>
         <li>Chip 🎧 lượt nghe và chip rủi ro giữ nguyên như hiện tại, không đụng vào.</li>
-        <li>Xuất CSV giữ nguyên <code>/api/courses/[id]/gradebook/export</code>, vẫn gate bằng <code>gradebook_export</code> (Ultra).</li>
+        <li>
+          Xuất CSV giữ nguyên <code>/api/courses/[id]/gradebook/export</code>, vẫn gate bằng
+          <code>gradebook_export</code> (Ultra).
+        </li>
       </ul>
     </div>
   </section>
 
   <footer class="pagefoot">
-    Mockup tĩnh — chỉ để duyệt bố cục và luồng. Số liệu là ví dụ. Chưa có dòng code sản phẩm nào được viết.
-    Màu, bo góc, khoảng cách lấy từ hệ token sẵn có của dự án (<code>src/brands/nha-nho.ts</code>, <code>src/styles/brand.config.ts</code>);
-    phông chữ Baloo 2 / Be Vietnam Pro không tải được trong trang này nên hiển thị bằng phông hệ thống.
+    Mockup tĩnh — chỉ để duyệt bố cục và luồng. Số liệu là ví dụ. Chưa có dòng code sản phẩm nào
+    được viết. Màu, bo góc, khoảng cách lấy từ hệ token sẵn có của dự án
+    (<code>src/brands/nha-nho.ts</code>, <code>src/styles/brand.config.ts</code>); phông chữ Baloo 2
+    / Be Vietnam Pro không tải được trong trang này nên hiển thị bằng phông hệ thống.
   </footer>
 </div>
 
@@ -1678,8 +3115,12 @@
     var buttons = Array.prototype.slice.call(document.querySelectorAll(".switcher button"));
     buttons.forEach(function (b) {
       b.addEventListener("click", function () {
-        buttons.forEach(function (o) { o.setAttribute("aria-selected", String(o === b)); });
-        document.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
+        buttons.forEach(function (o) {
+          o.setAttribute("aria-selected", String(o === b));
+        });
+        document.querySelectorAll(".screen").forEach(function (s) {
+          s.classList.remove("active");
+        });
         var el = document.getElementById("s-" + b.dataset.s);
         if (el) el.classList.add("active");
         window.scrollTo({ top: 0, behavior: "smooth" });

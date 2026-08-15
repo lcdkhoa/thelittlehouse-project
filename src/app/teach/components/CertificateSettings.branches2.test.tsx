@@ -93,7 +93,9 @@ function installFetch(overrides?: {
         : { ok: false, json: async () => ({}) };
     }
     if (u.endsWith("/certificate/revoke-request")) {
-      return o.revokeOk ? { ok: true, json: async () => ({ data: {} }) } : { ok: false, json: async () => ({}) };
+      return o.revokeOk
+        ? { ok: true, json: async () => ({ data: {} }) }
+        : { ok: false, json: async () => ({}) };
     }
     if (u.endsWith("/certificate") && init?.method === "PUT") {
       return o.putOk

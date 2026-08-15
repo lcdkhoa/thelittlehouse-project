@@ -10,10 +10,7 @@ interface HelpOverviewGridProps {
   studentGroups: HelpGroupMeta[];
 }
 
-export default function HelpOverviewGrid({
-  teacherGroups,
-  studentGroups,
-}: HelpOverviewGridProps) {
+export default function HelpOverviewGrid({ teacherGroups, studentGroups }: HelpOverviewGridProps) {
   const { user } = useAuth();
   const isStudent = user?.role === "student";
   const groups = isStudent ? studentGroups : teacherGroups;

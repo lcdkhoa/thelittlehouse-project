@@ -58,22 +58,22 @@ môn, dù mockup vẽ chấm màu)**.
 
 ## Quyết định đã chốt (không mở lại khi thi hành)
 
-| # | Câu hỏi | Chốt | Lý do |
-| - | ------- | ---- | ----- |
-| 1 | Mega-menu lấy **tất cả** `Category` hay chỉ môn **có khoá học**? | **Chỉ môn có ≥1 khoá học mà NGƯỜI ĐANG XEM được thấy.** | (a) Trùng đúng cách `/courses` dựng facet (`src/app/courses/page.tsx:69-80` lọc theo `usedCategoryIds`) ⇒ menu và trang lọc không bao giờ nói khác nhau; (b) quyền riêng tư **suy ra từ `courseListWhere(user)`** (`src/utils/get-course.ts:29-42`) chứ không phải một luật tự viết lần hai — khách chỉ thấy môn có khoá `PUBLIC`, nên khoá `DRAFT`/`PRIVATE` không thể lộ qua danh sách môn; (c) link dẫn tới "0 kết quả" dạy người dùng mất tin vào menu. |
-| 2 | Môn có **0 khoá học** hiện hay ẩn? | **Ẩn** — hệ quả trực tiếp của #1. | Cùng lý do (c). |
-| 3 | DB chưa seed `Category` / chưa có khoá nào công khai ⇒ panel rỗng? | **Không.** Panel hiện một dòng chữ + link "Xem tất cả khoá học". | Panel trắng đọc như lỗi tải. |
-| 4 | Dùng `ModernEmptyState` cho trạng thái trống đó? | **Không.** | Nó là **thẻ Paper cấp trang** (elevation 1, icon 76px, `py: 4` — `src/components/ModernEmptyState/index.tsx:31-52`); nhét vào panel là thẻ lồng trong thẻ. Đây là "không phù hợp", không phải "fork bản gần giống". |
-| 5 | Rãnh cấp học gồm mấy giá trị? | **Đủ 6** `COURSE_LEVELS` (kể cả `MOI_CAP`), lấy từ `src/lib/validation.ts:92` — **không chép tay**. | Mockup liệt kê đủ 6 (`…mockup.html:731-736`) và mockup thắng về nội dung/bố cục. Nhãn qua `t("courses.index.levels.<LEVEL>")` (đã tồn tại — `vi.ts:1090`). |
-| 6 | Đếm số khoá học cạnh tên môn? | **Không** ở pha 1. | Con số đúng phải theo từng vai (khách/GV/admin thấy khác nhau) ⇒ thêm một `groupBy` mỗi request để đổi lấy trang trí. Panel giữ yên tĩnh. |
-| 7 | Mở mega-menu bằng **hover** hay **click**? | **Click** (nút `aria-expanded`). | Mockup dùng click (`…mockup.html:698`); hover không dùng được trên cảm ứng và bật/tắt bất ngờ khi rê chuột ngang header. |
-| 8 | Mega-menu có **focus trap** không? | **KHÔNG.** Đây là disclosure (`aria-expanded`/`aria-controls`), không phải dialog: Tab đi tiếp theo thứ tự DOM vào panel, `Escape` đóng và **trả focus về nút**, click ra ngoài đóng. | Trap focus trong menu điều hướng là cái bẫy a11y — người dùng bàn phím không thoát ra được cụm tiện ích. |
-| 9 | Đồng hồ header? | **Gỡ `HeaderClockWidget` khỏi global header** (owner chốt phiên 2026-08-09: _"xóa đồng hồ luôn, tôi không thấy nó còn có ích nữa"_). | Trả ~85px cho nav. **Giữ nguyên component + hai chỗ dùng còn lại**: `PlayerShell.tsx:356` (widget của player, có công tắc `hideWidgets`) và prop `weather` của `UtilityControls`. Gỡ khỏi player là phạm vi khác, owner chưa yêu cầu. |
-| 10 | "?" đặt ở đâu? | **Thêm prop `help` vào `UtilityControls`, mặc định `false`**; chỉ global Header bật. (Owner duyệt phiên 2026-08-09.) | Landing Nhà Nhỏ (`Landing/index.tsx:113`), Landing Học Vui (`HocVuiLanding.tsx:97`) và `GuestGate` (`GuestGate.tsx:116`) **không đổi hình dạng**. |
-| 11 | "Nhắn cho đội hỗ trợ" trỏ đâu? | **Messenger — nhưng URL để sau** (owner). Pha 1 dựng sẵn mối nối `support?: { messengerUrl: string }` trong `BrandConfig`, **cả hai brand đều chưa khai** ⇒ mục thứ 3 **không render**. | Bật sau = thêm một dòng vào `nha-nho.ts`. Không bịa đích, không để mục chết trong menu. |
-| 12 | Rãnh cấp học dùng `ModernChip`? | **Không** — dùng `Box component={Link}` bo tròn pill. | `ModernChipProps extends Omit<ChipProps, …>` mà `ChipProps` mặc định root `'div'` (`node_modules/@mui/material/Chip/Chip.d.ts:120-139`) ⇒ **`href` không có trong kiểu**; muốn dùng phải sửa typing của component chung, mà CLAUDE.md bắt hỏi owner trước. Đây là **link**, không phải chip trạng thái. |
-| 13 | Ngưỡng gộp drawer? | **`md` = 900px** theo spec §3.5, thi hành bằng **breakpoint CSS** (`display: { xs: …, md: … }`), **không** dùng `useDevice()`. | `useMediaQuery` trả `false` ở lần render đầu ⇒ nav desktop nhấp nháy rồi mới đổi trên máy hẹp. CSS không có nhấp nháy. Đo lại ở Task 8; van xả đã được owner cấp phép chính là quyết định #9. |
-| 14 | Ở jsdom, breakpoint CSS không chạy ⇒ cả nav desktop lẫn hamburger cùng có trong DOM. Xử lý sao trong test? | Nút mở có **tên khả truy cập khác nhau** (`Khám phá` vs `Mở menu`), và **nội dung** (panel/drawer) chỉ render khi mở (`Drawer` **không** `keepMounted`). | Không có truy vấn nào mơ hồ; không cần mock media query. |
+| #   | Câu hỏi                                                                                                    | Chốt                                                                                                                                                                                    | Lý do                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Mega-menu lấy **tất cả** `Category` hay chỉ môn **có khoá học**?                                           | **Chỉ môn có ≥1 khoá học mà NGƯỜI ĐANG XEM được thấy.**                                                                                                                                 | (a) Trùng đúng cách `/courses` dựng facet (`src/app/courses/page.tsx:69-80` lọc theo `usedCategoryIds`) ⇒ menu và trang lọc không bao giờ nói khác nhau; (b) quyền riêng tư **suy ra từ `courseListWhere(user)`** (`src/utils/get-course.ts:29-42`) chứ không phải một luật tự viết lần hai — khách chỉ thấy môn có khoá `PUBLIC`, nên khoá `DRAFT`/`PRIVATE` không thể lộ qua danh sách môn; (c) link dẫn tới "0 kết quả" dạy người dùng mất tin vào menu. |
+| 2   | Môn có **0 khoá học** hiện hay ẩn?                                                                         | **Ẩn** — hệ quả trực tiếp của #1.                                                                                                                                                       | Cùng lý do (c).                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 3   | DB chưa seed `Category` / chưa có khoá nào công khai ⇒ panel rỗng?                                         | **Không.** Panel hiện một dòng chữ + link "Xem tất cả khoá học".                                                                                                                        | Panel trắng đọc như lỗi tải.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 4   | Dùng `ModernEmptyState` cho trạng thái trống đó?                                                           | **Không.**                                                                                                                                                                              | Nó là **thẻ Paper cấp trang** (elevation 1, icon 76px, `py: 4` — `src/components/ModernEmptyState/index.tsx:31-52`); nhét vào panel là thẻ lồng trong thẻ. Đây là "không phù hợp", không phải "fork bản gần giống".                                                                                                                                                                                                                                         |
+| 5   | Rãnh cấp học gồm mấy giá trị?                                                                              | **Đủ 6** `COURSE_LEVELS` (kể cả `MOI_CAP`), lấy từ `src/lib/validation.ts:92` — **không chép tay**.                                                                                     | Mockup liệt kê đủ 6 (`…mockup.html:731-736`) và mockup thắng về nội dung/bố cục. Nhãn qua `t("courses.index.levels.<LEVEL>")` (đã tồn tại — `vi.ts:1090`).                                                                                                                                                                                                                                                                                                  |
+| 6   | Đếm số khoá học cạnh tên môn?                                                                              | **Không** ở pha 1.                                                                                                                                                                      | Con số đúng phải theo từng vai (khách/GV/admin thấy khác nhau) ⇒ thêm một `groupBy` mỗi request để đổi lấy trang trí. Panel giữ yên tĩnh.                                                                                                                                                                                                                                                                                                                   |
+| 7   | Mở mega-menu bằng **hover** hay **click**?                                                                 | **Click** (nút `aria-expanded`).                                                                                                                                                        | Mockup dùng click (`…mockup.html:698`); hover không dùng được trên cảm ứng và bật/tắt bất ngờ khi rê chuột ngang header.                                                                                                                                                                                                                                                                                                                                    |
+| 8   | Mega-menu có **focus trap** không?                                                                         | **KHÔNG.** Đây là disclosure (`aria-expanded`/`aria-controls`), không phải dialog: Tab đi tiếp theo thứ tự DOM vào panel, `Escape` đóng và **trả focus về nút**, click ra ngoài đóng.   | Trap focus trong menu điều hướng là cái bẫy a11y — người dùng bàn phím không thoát ra được cụm tiện ích.                                                                                                                                                                                                                                                                                                                                                    |
+| 9   | Đồng hồ header?                                                                                            | **Gỡ `HeaderClockWidget` khỏi global header** (owner chốt phiên 2026-08-09: _"xóa đồng hồ luôn, tôi không thấy nó còn có ích nữa"_).                                                    | Trả ~85px cho nav. **Giữ nguyên component + hai chỗ dùng còn lại**: `PlayerShell.tsx:356` (widget của player, có công tắc `hideWidgets`) và prop `weather` của `UtilityControls`. Gỡ khỏi player là phạm vi khác, owner chưa yêu cầu.                                                                                                                                                                                                                       |
+| 10  | "?" đặt ở đâu?                                                                                             | **Thêm prop `help` vào `UtilityControls`, mặc định `false`**; chỉ global Header bật. (Owner duyệt phiên 2026-08-09.)                                                                    | Landing Nhà Nhỏ (`Landing/index.tsx:113`), Landing Học Vui (`HocVuiLanding.tsx:97`) và `GuestGate` (`GuestGate.tsx:116`) **không đổi hình dạng**.                                                                                                                                                                                                                                                                                                           |
+| 11  | "Nhắn cho đội hỗ trợ" trỏ đâu?                                                                             | **Messenger — nhưng URL để sau** (owner). Pha 1 dựng sẵn mối nối `support?: { messengerUrl: string }` trong `BrandConfig`, **cả hai brand đều chưa khai** ⇒ mục thứ 3 **không render**. | Bật sau = thêm một dòng vào `nha-nho.ts`. Không bịa đích, không để mục chết trong menu.                                                                                                                                                                                                                                                                                                                                                                     |
+| 12  | Rãnh cấp học dùng `ModernChip`?                                                                            | **Không** — dùng `Box component={Link}` bo tròn pill.                                                                                                                                   | `ModernChipProps extends Omit<ChipProps, …>` mà `ChipProps` mặc định root `'div'` (`node_modules/@mui/material/Chip/Chip.d.ts:120-139`) ⇒ **`href` không có trong kiểu**; muốn dùng phải sửa typing của component chung, mà CLAUDE.md bắt hỏi owner trước. Đây là **link**, không phải chip trạng thái.                                                                                                                                                     |
+| 13  | Ngưỡng gộp drawer?                                                                                         | **`md` = 900px** theo spec §3.5, thi hành bằng **breakpoint CSS** (`display: { xs: …, md: … }`), **không** dùng `useDevice()`.                                                          | `useMediaQuery` trả `false` ở lần render đầu ⇒ nav desktop nhấp nháy rồi mới đổi trên máy hẹp. CSS không có nhấp nháy. Đo lại ở Task 8; van xả đã được owner cấp phép chính là quyết định #9.                                                                                                                                                                                                                                                               |
+| 14  | Ở jsdom, breakpoint CSS không chạy ⇒ cả nav desktop lẫn hamburger cùng có trong DOM. Xử lý sao trong test? | Nút mở có **tên khả truy cập khác nhau** (`Khám phá` vs `Mở menu`), và **nội dung** (panel/drawer) chỉ render khi mở (`Drawer` **không** `keepMounted`).                                | Không có truy vấn nào mơ hồ; không cần mock media query.                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ---
 
@@ -81,32 +81,32 @@ môn, dù mockup vẽ chấm màu)**.
 
 **Tạo mới**
 
-| File | Trách nhiệm |
-| ---- | ----------- |
-| `src/lib/nav-categories.ts` | (server-only) Đọc `Category` đã lọc theo tầm nhìn của người xem + gom nhóm. Export kiểu `NavCategoryGroup` cho client dùng bằng `import type`. |
-| `src/lib/nav-categories.test.ts` | Test bắt buộc cho file `src/lib/` mới. |
-| `src/components/Header/components/HeaderExploreMenu.tsx` | Nút "Khám phá ▾" + panel mega-menu (controlled bởi Header). |
-| `src/components/Header/components/HeaderExploreMenu.test.tsx` | |
-| `src/components/Header/components/HeaderPricingLink.tsx` | Nút "Bảng giá" + luật `flags.billing`. |
-| `src/components/Header/components/HeaderPricingLink.test.tsx` | |
-| `src/components/Header/components/HeaderHelpMenu.tsx` | Nút "?" + popover 2–3 mục. |
-| `src/components/Header/components/HeaderHelpMenu.test.tsx` | |
-| `src/components/Header/components/HeaderMobileNav.tsx` | Hamburger + Drawer gộp Khám phá + Bảng giá cho `< md`. |
-| `src/components/Header/components/HeaderMobileNav.test.tsx` | |
+| File                                                          | Trách nhiệm                                                                                                                                    |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/nav-categories.ts`                                   | (server-only) Đọc `Category` đã lọc theo tầm nhìn của người xem + gom nhóm. Export kiểu `NavCategoryGroup` cho client dùng bằng `import type`. |
+| `src/lib/nav-categories.test.ts`                              | Test bắt buộc cho file `src/lib/` mới.                                                                                                         |
+| `src/components/Header/components/HeaderExploreMenu.tsx`      | Nút "Khám phá ▾" + panel mega-menu (controlled bởi Header).                                                                                    |
+| `src/components/Header/components/HeaderExploreMenu.test.tsx` |                                                                                                                                                |
+| `src/components/Header/components/HeaderPricingLink.tsx`      | Nút "Bảng giá" + luật `flags.billing`.                                                                                                         |
+| `src/components/Header/components/HeaderPricingLink.test.tsx` |                                                                                                                                                |
+| `src/components/Header/components/HeaderHelpMenu.tsx`         | Nút "?" + popover 2–3 mục.                                                                                                                     |
+| `src/components/Header/components/HeaderHelpMenu.test.tsx`    |                                                                                                                                                |
+| `src/components/Header/components/HeaderMobileNav.tsx`        | Hamburger + Drawer gộp Khám phá + Bảng giá cho `< md`.                                                                                         |
+| `src/components/Header/components/HeaderMobileNav.test.tsx`   |                                                                                                                                                |
 
 **Sửa**
 
-| File | Thay đổi |
-| ---- | -------- |
-| `src/app/layout.tsx:68-90` | `await getNavCategories(user)` → prop `navCategories` cho `Providers`. |
-| `src/app/Providers.tsx:26-58` | Nhận `navCategories`, chuyển thẳng cho `<Header />`. |
-| `src/app/Providers.test.tsx` | Truyền prop mới. |
-| `src/components/Header/index.tsx` | Nhận `navCategories`; **gỡ `HeaderClockWidget`**; thêm Explore + Pricing + MobileNav; giữ state `exploreOpen` để bật chrome. |
-| `src/components/Header/index.test.tsx` | Cập nhật theo prop mới + clock đã gỡ. |
-| `src/components/Header/components/UtilityControls.tsx` | Thêm prop `help?: boolean` (mặc định `false`). |
-| `src/components/Header/components/UtilityControls.test.tsx` | Test mặc định tắt / bật khi truyền. |
-| `src/brands/types.ts` | Thêm `support?: { messengerUrl: string }` (optional, chưa brand nào khai). |
-| `src/i18n/messages/vi.ts` + `en.ts` | Khối `header.*` mới. |
+| File                                                        | Thay đổi                                                                                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/layout.tsx:68-90`                                  | `await getNavCategories(user)` → prop `navCategories` cho `Providers`.                                                       |
+| `src/app/Providers.tsx:26-58`                               | Nhận `navCategories`, chuyển thẳng cho `<Header />`.                                                                         |
+| `src/app/Providers.test.tsx`                                | Truyền prop mới.                                                                                                             |
+| `src/components/Header/index.tsx`                           | Nhận `navCategories`; **gỡ `HeaderClockWidget`**; thêm Explore + Pricing + MobileNav; giữ state `exploreOpen` để bật chrome. |
+| `src/components/Header/index.test.tsx`                      | Cập nhật theo prop mới + clock đã gỡ.                                                                                        |
+| `src/components/Header/components/UtilityControls.tsx`      | Thêm prop `help?: boolean` (mặc định `false`).                                                                               |
+| `src/components/Header/components/UtilityControls.test.tsx` | Test mặc định tắt / bật khi truyền.                                                                                          |
+| `src/brands/types.ts`                                       | Thêm `support?: { messengerUrl: string }` (optional, chưa brand nào khai).                                                   |
+| `src/i18n/messages/vi.ts` + `en.ts`                         | Khối `header.*` mới.                                                                                                         |
 
 ---
 
@@ -122,6 +122,7 @@ môn, dù mockup vẽ chấm màu)**.
 - Consumes: `prisma` (`src/lib/prisma.ts`), `courseListWhere` (`src/utils/get-course.ts:29`),
   `LocalizedString` (`src/utils/resolve-locale.ts:2`).
 - Produces — các task sau dựa vào **đúng** những tên này:
+
   ```ts
   export type NavCategory = { slug: string; name: LocalizedString | string };
   export type NavCategoryGroup = {
@@ -448,13 +449,13 @@ và `<Header navCategories={navCategories} />` tại dòng 58.
 ```tsx
 import { getNavCategories } from "@/lib/nav-categories";
 // …
-  const user = await getCurrentUser();
-  const entitlements = await getEntitlementSnapshot(user);
-  const themePreference = await getThemePreference(user);
-  // Mega-menu "Khám phá" đọc Category ở server rồi truyền xuống (D-355): client
-  // KHÔNG gọi API mỗi lần mở menu. `getCurrentUser` được React `cache()` bọc
-  // (auth.ts:257) nên không phát sinh vòng session thứ hai.
-  const navCategories = await getNavCategories(user);
+const user = await getCurrentUser();
+const entitlements = await getEntitlementSnapshot(user);
+const themePreference = await getThemePreference(user);
+// Mega-menu "Khám phá" đọc Category ở server rồi truyền xuống (D-355): client
+// KHÔNG gọi API mỗi lần mở menu. `getCurrentUser` được React `cache()` bọc
+// (auth.ts:257) nên không phát sinh vòng session thứ hai.
+const navCategories = await getNavCategories(user);
 ```
 
 và thêm `navCategories={navCategories}` vào `<Providers …>`.
@@ -563,6 +564,7 @@ git commit -m "feat(header): gỡ đồng hồ khỏi global header, nhường c
   `locale`), `COURSE_LEVELS` (`src/lib/validation.ts:92`), `HEADER_HEIGHT`, `radius`
   (`src/styles/brand.config.ts`).
 - Produces:
+
   ```ts
   export default function HeaderExploreMenu(props: {
     groups: NavCategoryGroup[];
@@ -570,6 +572,7 @@ git commit -m "feat(header): gỡ đồng hồ khỏi global header, nhường c
     onOpenChange: (open: boolean) => void;
   }): JSX.Element;
   ```
+
   (**controlled** — Header sở hữu state để bật chrome kính mờ khi panel bung.)
 
 - [ ] **Step 1: Thêm key i18n (vi trước, en bắt buộc theo)**
@@ -648,10 +651,9 @@ describe("HeaderExploreMenu", () => {
       "href",
       "/courses?category=toan",
     );
-    expect(within(panel).getByRole("link", { name: "Giáo dục kinh tế & pháp luật" })).toHaveAttribute(
-      "href",
-      "/courses?category=gdkt-pl",
-    );
+    expect(
+      within(panel).getByRole("link", { name: "Giáo dục kinh tế & pháp luật" }),
+    ).toHaveAttribute("href", "/courses?category=gdkt-pl");
     expect(screen.getByRole("button", { name: "Khám phá" })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -957,7 +959,11 @@ export default function HeaderExploreMenu({
             >
               <Typography
                 component="span"
-                sx={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "text.secondary" }}
+                sx={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.72rem",
+                  color: "text.secondary",
+                }}
               >
                 {t("header.byLevel")}
               </Typography>
@@ -1374,7 +1380,15 @@ npx vitest run src/components/Header/components/HeaderHelpMenu.test.tsx src/comp
 ```tsx
 "use client";
 
-import { IconButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Tooltip } from "@mui/material";
+import {
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import Link from "next/link";
 import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
@@ -1479,8 +1493,12 @@ export default function UtilityControls({
 Render **trước** language (thứ tự spec §3.1: `[?] [🌐] [🔔] [avatar]`):
 
 ```tsx
-      {help ? <HeaderHelpMenu /> : null}
-      {language ? <HeaderLanguageToggle /> : null}
+{
+  help ? <HeaderHelpMenu /> : null;
+}
+{
+  language ? <HeaderLanguageToggle /> : null;
+}
 ```
 
 Và ở `src/components/Header/index.tsx` đổi thành:
@@ -1728,7 +1746,12 @@ export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[]
           {brand.flags.billing ? (
             <>
               <Divider sx={{ my: 1.5 }} />
-              <Box component={Link} href="/pricing" onClick={close} sx={{ ...linkSx, fontWeight: 700 }}>
+              <Box
+                component={Link}
+                href="/pricing"
+                onClick={close}
+                sx={{ ...linkSx, fontWeight: 700 }}
+              >
                 {t("header.pricing")}
               </Box>
             </>
@@ -1814,13 +1837,13 @@ Ngưỡng: **≥70% branches trên code mới** (D-234). Thiếu thì thêm test
 
 - [ ] **Step 3: Rà tay 5 vai trên `npm run dev`** — ghi kết quả vào commit body
 
-| Vai | Phải thấy | Bẫy đang soi |
-| --- | --------- | ------------ |
-| **Khách chưa đăng nhập** | Chỉ những môn có khoá `PUBLIC` | Khoá `DRAFT`/`PRIVATE` **không được** làm một môn xuất hiện. Kiểm bằng cách đặt một khoá DRAFT vào một môn không có khoá public nào khác ⇒ môn đó phải **vắng mặt** với khách. |
-| **student** | Thêm môn của khoá đã ghi danh / được mời | |
-| **teacher (owner)** | Thêm môn của khoá **mình sở hữu**, kể cả DRAFT | Đây là nhánh dễ mất nhất nếu ai đó thay `courseListWhere` bằng `visibility: "PUBLIC"` cứng. |
-| **co-teacher ACCEPTED** | Giống student — **`courseListWhere` KHÔNG có nhánh co-teacher** (`get-course.ts:34-41`) | **Rủi ro đã thấy, cố ý không sửa ở pha này:** co-teacher của một khoá `DRAFT` mà không ghi danh sẽ **không** thấy môn đó trong menu. Đúng với hành vi hiện tại của `/courses`, nên menu và trang lọc vẫn khớp nhau. Nếu owner muốn đổi thì phải sửa `courseListWhere` — ảnh hưởng cả catalog, là việc riêng. **Ghi vào Decision Log.** |
-| **admin** | Mọi môn có ≥1 khoá học | |
+| Vai                      | Phải thấy                                                                               | Bẫy đang soi                                                                                                                                                                                                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Khách chưa đăng nhập** | Chỉ những môn có khoá `PUBLIC`                                                          | Khoá `DRAFT`/`PRIVATE` **không được** làm một môn xuất hiện. Kiểm bằng cách đặt một khoá DRAFT vào một môn không có khoá public nào khác ⇒ môn đó phải **vắng mặt** với khách.                                                                                                                                                         |
+| **student**              | Thêm môn của khoá đã ghi danh / được mời                                                |                                                                                                                                                                                                                                                                                                                                        |
+| **teacher (owner)**      | Thêm môn của khoá **mình sở hữu**, kể cả DRAFT                                          | Đây là nhánh dễ mất nhất nếu ai đó thay `courseListWhere` bằng `visibility: "PUBLIC"` cứng.                                                                                                                                                                                                                                            |
+| **co-teacher ACCEPTED**  | Giống student — **`courseListWhere` KHÔNG có nhánh co-teacher** (`get-course.ts:34-41`) | **Rủi ro đã thấy, cố ý không sửa ở pha này:** co-teacher của một khoá `DRAFT` mà không ghi danh sẽ **không** thấy môn đó trong menu. Đúng với hành vi hiện tại của `/courses`, nên menu và trang lọc vẫn khớp nhau. Nếu owner muốn đổi thì phải sửa `courseListWhere` — ảnh hưởng cả catalog, là việc riêng. **Ghi vào Decision Log.** |
+| **admin**                | Mọi môn có ≥1 khoá học                                                                  |                                                                                                                                                                                                                                                                                                                                        |
 
 Cộng thêm, với **brand Học Vui** (đổi host hoặc ép `brandId`): "Bảng giá" **biến mất** ở cả header
 lẫn drawer.

@@ -43,7 +43,10 @@ describe("uploadImageFile", () => {
       durationSec: null,
       assetId: null,
     });
-    expect(fetch).toHaveBeenCalledWith("/api/media/upload-image", expect.objectContaining({ method: "POST" }));
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/media/upload-image",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("throws when the server rejects the upload (e.g. quota exceeded)", async () => {

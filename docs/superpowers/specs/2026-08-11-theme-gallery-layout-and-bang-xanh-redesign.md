@@ -3,6 +3,7 @@
 ## Overview
 
 Refine the `/account/theme` page layout and Bảng Xanh theme skin (`bang-xanh`) according to user approval:
+
 1. Align the right-hand **Theme Preview Panel** (`ThemePreviewPanel`) vertically with the top of the **Skin Cards Grid** (`ThemeSkinCard` list).
 2. Darken Bảng Xanh theme skin's primary color to `#123C47` (richer, deeper traditional blackboard green/teal) and set its background pattern to `"grid"`.
 

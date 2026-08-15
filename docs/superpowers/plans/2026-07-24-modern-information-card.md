@@ -22,12 +22,15 @@
 ### Task 1: ModernInformationCard shell + test
 
 **Files:**
+
 - Create: `src/components/ModernInformationCard/index.tsx`
 - Test: `src/components/ModernInformationCard/index.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `tokens` từ `@/styles/color` (đã tồn tại); MUI `Paper`/`Stack`/`Box`/`Typography`.
 - Produces:
+
   ```ts
   export interface ModernInformationCardProps {
     title: string;
@@ -143,10 +146,7 @@ export default function ModernInformationCard({
   return (
     <Paper
       elevation={0}
-      sx={[
-        { borderRadius: `${tokens.radius.md}px`, p: 2.5 },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
+      sx={[{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         {icon}
@@ -186,12 +186,14 @@ git commit -m "feat(ui): add ModernInformationCard shared shell"
 ### Task 2: Refactor CourseOverview + xóa 2 card cũ
 
 **Files:**
+
 - Modify: `src/app/courses/components/overview/CourseOverview.tsx` (imports 3/16/26-28; sidebar 322-367)
 - Delete: `src/app/courses/components/overview/InstructorCard.tsx`
 - Delete: `src/app/courses/components/overview/QaPlaceholderCard.tsx`
 - Test: `src/app/courses/components/overview/CourseOverview.test.tsx` (suite hiện có — chạy để không hồi quy)
 
 **Interfaces:**
+
 - Consumes: `ModernInformationCard` (Task 1); `ModernButton` (`@/components/ModernButton`); `ModernChip` (đã import); `GraduationCapIcon`/`HelpIcon`/`InfoIcon` (`@/components/icons`); `Avatar`/`Link` (đã import); helper `DetailRow` (đã có trong file).
 - Produces: không có API mới cho task sau.
 
@@ -240,95 +242,93 @@ Xóa 2 dòng import card cũ (dòng 27-28):
 Thay nguyên khối `<Stack spacing={2.5}>…</Stack>` trong sidebar Grid (dòng 324-366) bằng:
 
 ```tsx
-          <Stack spacing={2.5}>
-            {instructor ? (
-              <ModernInformationCard
-                title={t("courses.overview.instructorTitle")}
-                icon={<GraduationCapIcon size={16} sx={{ color: "primary.main" }} />}
-                actions={
-                  <ModernButton
-                    component={Link}
-                    href={`/instructor/${instructor.id}`}
-                    buttonVariant="secondary"
-                    size="small"
-                    withArrow
-                  >
-                    {t("courses.overview.viewProfile")}
-                  </ModernButton>
-                }
-              >
-                <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                  <Avatar src={instructor.image ?? undefined} sx={{ width: 48, height: 48 }}>
-                    {instructor.name.charAt(0).toUpperCase()}
-                  </Avatar>
-                  <Typography variant="h6" sx={{ fontSize: "1rem", minWidth: 0 }}>
-                    {instructor.name}
-                  </Typography>
-                </Stack>
-                {instructor.bio ? (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      mt: 1.5,
-                      display: "-webkit-box",
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {instructor.bio}
-                  </Typography>
-                ) : null}
-              </ModernInformationCard>
-            ) : null}
+<Stack spacing={2.5}>
+  {instructor ? (
+    <ModernInformationCard
+      title={t("courses.overview.instructorTitle")}
+      icon={<GraduationCapIcon size={16} sx={{ color: "primary.main" }} />}
+      actions={
+        <ModernButton
+          component={Link}
+          href={`/instructor/${instructor.id}`}
+          buttonVariant="secondary"
+          size="small"
+          withArrow
+        >
+          {t("courses.overview.viewProfile")}
+        </ModernButton>
+      }
+    >
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+        <Avatar src={instructor.image ?? undefined} sx={{ width: 48, height: 48 }}>
+          {instructor.name.charAt(0).toUpperCase()}
+        </Avatar>
+        <Typography variant="h6" sx={{ fontSize: "1rem", minWidth: 0 }}>
+          {instructor.name}
+        </Typography>
+      </Stack>
+      {instructor.bio ? (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            mt: 1.5,
+            display: "-webkit-box",
+            WebkitLineClamp: 3,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {instructor.bio}
+        </Typography>
+      ) : null}
+    </ModernInformationCard>
+  ) : null}
 
-            <ModernInformationCard
-              title={t("courses.overview.qaTitle")}
-              icon={<HelpIcon size={16} sx={{ color: "primary.main" }} />}
-              actions={
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <ModernButton buttonVariant="secondary" size="small" disabled>
-                    {t("courses.overview.qaCta")}
-                  </ModernButton>
-                  <ModernChip tone="neutral" label={t("courses.overview.qaComingSoon")} />
-                </Stack>
-              }
-            >
-              <Typography variant="body2" color="text.secondary">
-                {t("courses.overview.qaBody")}
-              </Typography>
-            </ModernInformationCard>
+  <ModernInformationCard
+    title={t("courses.overview.qaTitle")}
+    icon={<HelpIcon size={16} sx={{ color: "primary.main" }} />}
+    actions={
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <ModernButton buttonVariant="secondary" size="small" disabled>
+          {t("courses.overview.qaCta")}
+        </ModernButton>
+        <ModernChip tone="neutral" label={t("courses.overview.qaComingSoon")} />
+      </Stack>
+    }
+  >
+    <Typography variant="body2" color="text.secondary">
+      {t("courses.overview.qaBody")}
+    </Typography>
+  </ModernInformationCard>
 
-            <ModernInformationCard
-              title={t("courses.overview.detailsTitle")}
-              icon={<InfoIcon size={16} sx={{ color: "primary.main" }} />}
-            >
-              <Stack spacing={1} sx={{ "& hr": { my: 0.5 } }}>
-                <DetailRow
-                  label={t("courses.overview.details.level")}
-                  value={levelLabel(course.level)}
-                />
-                {course.category ? (
-                  <DetailRow
-                    label={t("courses.overview.details.category")}
-                    value={resolveLocale(course.category.name, locale)}
-                  />
-                ) : null}
-                <DetailRow
-                  label={t("courses.overview.details.language")}
-                  value={t("courses.overview.details.languageValue")}
-                />
-                <DetailRow
-                  label={t("courses.overview.details.updated")}
-                  value={new Date(course.updatedAt).toLocaleDateString(
-                    locale === "vi" ? "vi-VN" : "en-US",
-                    { year: "numeric", month: "long", day: "numeric" },
-                  )}
-                />
-              </Stack>
-            </ModernInformationCard>
-          </Stack>
+  <ModernInformationCard
+    title={t("courses.overview.detailsTitle")}
+    icon={<InfoIcon size={16} sx={{ color: "primary.main" }} />}
+  >
+    <Stack spacing={1} sx={{ "& hr": { my: 0.5 } }}>
+      <DetailRow label={t("courses.overview.details.level")} value={levelLabel(course.level)} />
+      {course.category ? (
+        <DetailRow
+          label={t("courses.overview.details.category")}
+          value={resolveLocale(course.category.name, locale)}
+        />
+      ) : null}
+      <DetailRow
+        label={t("courses.overview.details.language")}
+        value={t("courses.overview.details.languageValue")}
+      />
+      <DetailRow
+        label={t("courses.overview.details.updated")}
+        value={new Date(course.updatedAt).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })}
+      />
+    </Stack>
+  </ModernInformationCard>
+</Stack>
 ```
 
 > Lưu ý: `Paper` không còn dùng trực tiếp cho 3 khối này. Nếu sau khi sửa `Paper` chỉ còn dùng ở nơi khác trong file (khối tab wrapper dòng ~319 vẫn dùng), GIỮ import `Paper`. Kiểm tra bằng lint ở Step 5.
@@ -363,6 +363,7 @@ git commit -m "refactor(overview): use ModernInformationCard for sidebar cards; 
 ## Self-Review
 
 **1. Spec coverage:**
+
 - Shell dùng chung slotted (title/icon/children/actions/sx) → Task 1. ✅
 - Header thống nhất eyebrow uppercase primary + icon → Task 1 (style) + Task 2 (3 icon). ✅
 - Xóa InstructorCard/QaPlaceholderCard, inline vào CourseOverview → Task 2. ✅

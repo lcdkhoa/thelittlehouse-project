@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  MATH_STRUCTURES,
-  toPreviewLatex,
-  type MathStructureCategoryKey,
-} from "./mathStructures";
+import { MATH_STRUCTURES, toPreviewLatex, type MathStructureCategoryKey } from "./mathStructures";
 
 const EXPECTED_KEYS: MathStructureCategoryKey[] = [
   "fraction",

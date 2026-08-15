@@ -210,8 +210,8 @@ export default function HelpTableOfContents({
                   color: isActive
                     ? "primary.main"
                     : item.level === 2
-                    ? "text.primary"
-                    : "text.secondary",
+                      ? "text.primary"
+                      : "text.secondary",
                   bgcolor: isActive ? "primary.50" : "transparent",
                   transition: "all 0.15s ease",
                   "&:hover": { bgcolor: "action.hover", color: "primary.main" },

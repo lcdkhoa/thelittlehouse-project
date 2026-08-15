@@ -41,9 +41,7 @@ describe("<ModernShareButton />", () => {
       configurable: true,
     });
 
-    renderWithProviders(
-      withSnackbar(<ModernShareButton url="https://x.test/c/algebra" />),
-    );
+    renderWithProviders(withSnackbar(<ModernShareButton url="https://x.test/c/algebra" />));
     await user.click(screen.getByRole("button", { name: /share/i }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://x.test/c/algebra"));
@@ -58,9 +56,7 @@ describe("<ModernShareButton />", () => {
       configurable: true,
     });
 
-    renderWithProviders(
-      withSnackbar(<ModernShareButton url="https://x.test/c/p" privateNotice />),
-    );
+    renderWithProviders(withSnackbar(<ModernShareButton url="https://x.test/c/p" privateNotice />));
     await user.click(screen.getByRole("button", { name: /share/i }));
     // Two toasts fire in sequence; the reminder is the last state shown.
     expect(await screen.findByText(/invite|access|enrol|riêng tư/i)).toBeInTheDocument();

@@ -68,7 +68,15 @@ describe("buildPagePattern", () => {
   });
 
   it("lists Web-safe keys for page patterns", () => {
-    expect([...PAGE_PATTERN_KEYS]).toEqual(["linen", "clouds", "crayon", "ruled", "chalk", "grid", "none"]);
+    expect([...PAGE_PATTERN_KEYS]).toEqual([
+      "linen",
+      "clouds",
+      "crayon",
+      "ruled",
+      "chalk",
+      "grid",
+      "none",
+    ]);
   });
 });
 

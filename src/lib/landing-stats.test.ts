@@ -7,7 +7,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { getLandingStats, LANDING_STATS_FALLBACK } from "./landing-stats";
+import { getLandingStats, LANDING_STATS_FALLBACK, planSeatCap } from "./landing-stats";
 import { prisma } from "@/lib/prisma";
 import { COURSE_LEVELS } from "@/lib/validation";
 
@@ -68,5 +68,31 @@ describe("getLandingStats", () => {
   it("never advertises a subject count of zero — an empty catalog says nothing true", async () => {
     mockedCount.mockResolvedValue(0 as never);
     expect((await getLandingStats()).subjectCount).toBe(LANDING_STATS_FALLBACK.subjectCount);
+  });
+});
+
+describe("planSeatCap", () => {
+  it("reads the seat count out of an enabled cell", () => {
+    expect(planSeatCap({ value: "60", enabled: true })).toBe(60);
+  });
+
+  it("says nothing when the plan does not have the feature at all", () => {
+    // `enabled: false` = gói KHÔNG có tính năng. In số của nó là quảng cáo
+    // thứ người mua sẽ không nhận được.
+    expect(planSeatCap({ value: "60", enabled: false })).toBeNull();
+  });
+
+  it("says nothing when the plan is missing from the query result", () => {
+    expect(planSeatCap(undefined)).toBeNull();
+  });
+
+  it.each([
+    ["a null value", null],
+    ["an empty value", ""],
+    ["a non-numeric value", "không giới hạn"],
+    ["a negative value", "-5"],
+    ["zero", "0"],
+  ])("says nothing for %s", (_label, value) => {
+    expect(planSeatCap({ value, enabled: true })).toBeNull();
   });
 });

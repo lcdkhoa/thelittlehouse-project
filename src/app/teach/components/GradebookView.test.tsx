@@ -92,7 +92,13 @@ describe("GradebookView scored cells + average + integrity", () => {
             l1: {
               score: 8,
               status: "GRADED",
-              integrity: { risk: "high", awayCount: 2, copyCount: 1, pasteCount: 0, awayEvents: [] },
+              integrity: {
+                risk: "high",
+                awayCount: 2,
+                copyCount: 1,
+                pasteCount: 0,
+                awayEvents: [],
+              },
             },
           },
         },

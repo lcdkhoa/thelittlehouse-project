@@ -65,10 +65,12 @@ route này trực tiếp (student đã ghi danh, có `canViewContent`) vẫn th�
 thuộc bài trong module đang khoá.
 
 **Files:**
+
 - Modify: `src/app/api/courses/[id]/attachments/route.ts`
 - Test: `src/app/api/courses/[id]/attachments/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `computeModuleLock` từ `@/lib/module-gating` (đã có, chữ ký
   `(opts: {passwordHash, availableFrom, availableUntil, isUnlocked, isOwnerOrAdmin}) => ModuleLock`).
 - Produces: không đổi shape response, chỉ lọc bớt phần tử khi người gọi không phải
@@ -171,61 +173,57 @@ Trong `GET`, thay đoạn từ `const rows = await prisma.lessonAttachment.findM
 `return jsonOk({...})` — chèn khối lọc SAU khi có `rows`, TRƯỚC khối `withStorage`:
 
 ```ts
-    const rows = await prisma.lessonAttachment.findMany({
-      where: {
-        courseId,
-        ...(lessonId === undefined
-          ? {}
-          : lessonId === "course"
-            ? { lessonId: null }
-            : { lessonId }),
-      },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: DTO_SELECT,
-    });
+const rows = await prisma.lessonAttachment.findMany({
+  where: {
+    courseId,
+    ...(lessonId === undefined ? {} : lessonId === "course" ? { lessonId: null } : { lessonId }),
+  },
+  orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  select: DTO_SELECT,
+});
 
-    // Player (get-course-player.ts:289) che rỗng attachments của bài trong module
-    // đang khoá; route này (dùng cho cả Trung tâm tệp của giáo viên) trước đây
-    // KHÔNG lọc, nên gọi trực tiếp lộ tên/dung lượng/id của tệp thuộc module
-    // chưa tới hạn mở (M4, audit 2026-08-05). Tệp cấp khoá (lessonId null)
-    // không thuộc module nào nên không bị lọc — khớp quy tắc của player.
-    let visibleRows = rows;
-    if (!access.isOwnerOrAdmin) {
-      const lessonIds = [...new Set(rows.map((r) => r.lessonId).filter((v): v is string => !!v))];
-      if (lessonIds.length > 0) {
-        const lessons = await prisma.lesson.findMany({
-          where: { id: { in: lessonIds } },
+// Player (get-course-player.ts:289) che rỗng attachments của bài trong module
+// đang khoá; route này (dùng cho cả Trung tâm tệp của giáo viên) trước đây
+// KHÔNG lọc, nên gọi trực tiếp lộ tên/dung lượng/id của tệp thuộc module
+// chưa tới hạn mở (M4, audit 2026-08-05). Tệp cấp khoá (lessonId null)
+// không thuộc module nào nên không bị lọc — khớp quy tắc của player.
+let visibleRows = rows;
+if (!access.isOwnerOrAdmin) {
+  const lessonIds = [...new Set(rows.map((r) => r.lessonId).filter((v): v is string => !!v))];
+  if (lessonIds.length > 0) {
+    const lessons = await prisma.lesson.findMany({
+      where: { id: { in: lessonIds } },
+      select: {
+        id: true,
+        module: {
           select: {
-            id: true,
-            module: {
-              select: {
-                passwordHash: true,
-                availableFrom: true,
-                availableUntil: true,
-                unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
-              },
-            },
+            passwordHash: true,
+            availableFrom: true,
+            availableUntil: true,
+            unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
           },
-        });
-        const lockedLessonIds = new Set(
-          lessons
-            .filter(
-              (l) =>
-                computeModuleLock({
-                  passwordHash: l.module.passwordHash,
-                  availableFrom: l.module.availableFrom,
-                  availableUntil: l.module.availableUntil,
-                  isUnlocked: l.module.unlocks.length > 0,
-                  isOwnerOrAdmin: false,
-                }).locked,
-            )
-            .map((l) => l.id),
-        );
-        if (lockedLessonIds.size > 0) {
-          visibleRows = rows.filter((r) => !r.lessonId || !lockedLessonIds.has(r.lessonId));
-        }
-      }
+        },
+      },
+    });
+    const lockedLessonIds = new Set(
+      lessons
+        .filter(
+          (l) =>
+            computeModuleLock({
+              passwordHash: l.module.passwordHash,
+              availableFrom: l.module.availableFrom,
+              availableUntil: l.module.availableUntil,
+              isUnlocked: l.module.unlocks.length > 0,
+              isOwnerOrAdmin: false,
+            }).locked,
+        )
+        .map((l) => l.id),
+    );
+    if (lockedLessonIds.size > 0) {
+      visibleRows = rows.filter((r) => !r.lessonId || !lockedLessonIds.has(r.lessonId));
     }
+  }
+}
 ```
 
 Rồi đổi `return jsonOk({ attachments: rows.map(toAttachmentDto), ... })` thành
@@ -263,6 +261,7 @@ nhận ý định giữ lựa chọn qua các lượt thao tác; prune sẽ phá
 kiếm khác nhau".
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseFileHub.tsx`
 - Test: `src/app/teach/components/CourseFileHub.test.tsx`
 
@@ -303,8 +302,8 @@ Kỳ vọng: FAIL — dialog hiện tại không có "Slide bài mở đầu" (c
 `selectedFiles`:
 
 ```tsx
-  const selectedFiles = files.filter((f) => selected.has(f.id));
-  const selectedTotal = selectedFiles.reduce((n, f) => n + f.sizeBytes, 0);
+const selectedFiles = files.filter((f) => selected.has(f.id));
+const selectedTotal = selectedFiles.reduce((n, f) => n + f.sizeBytes, 0);
 ```
 
 Rồi trong `ModernDialog` xoá hàng loạt, thêm danh sách tên NGAY SAU `deleteManyBody`, TRƯỚC
@@ -354,10 +353,12 @@ lỗi là do 1 id đã bị xoá ở tab khác (`bulk/route.ts:39` trả 404 all
 đúng bộ id cũ (gồm id đã hỏng) ⇒ lỗi mãi, không có cách tự thoát.
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseFileHub.tsx` (cùng file Task 2, commit riêng)
 - Test: `src/app/teach/components/CourseFileHub.test.tsx`
 
 **Interfaces:**
+
 - Produces: `load()` giờ trả `Promise<Attachment[] | null>` (thêm giá trị trả về, không đổi các
   lời gọi `void load()` / `await load()` sẵn có — `onChanged={load}` của `AttachmentManager` nhận
   `() => void`, TypeScript cho phép hàm trả giá trị khác void khớp kiểu đó).
@@ -413,37 +414,37 @@ hiện.
 `CourseFileHub.tsx` — đổi `load` để trả về danh sách vừa nạp:
 
 ```tsx
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/courses/${courseId}/attachments?withStorage=1`);
-      const json = await res.json();
-      if (res.ok && json.success && Array.isArray(json.data?.attachments)) {
-        setFiles(json.data.attachments);
-        setStorage((json.data.storage ?? null) as Storage);
-        return json.data.attachments as Attachment[];
-      }
-    } catch {
-      // Danh sách hỏng không nên làm trắng cả ngăn kéo.
+const load = useCallback(async () => {
+  try {
+    const res = await fetch(`/api/courses/${courseId}/attachments?withStorage=1`);
+    const json = await res.json();
+    if (res.ok && json.success && Array.isArray(json.data?.attachments)) {
+      setFiles(json.data.attachments);
+      setStorage((json.data.storage ?? null) as Storage);
+      return json.data.attachments as Attachment[];
     }
-    return null;
-  }, [courseId]);
+  } catch {
+    // Danh sách hỏng không nên làm trắng cả ngăn kéo.
+  }
+  return null;
+}, [courseId]);
 ```
 
 Rồi trong `runBulk`, đổi nhánh lỗi:
 
 ```tsx
-      if (!res.ok || !json.success) {
-        // L10 (audit 2026-08-05): một id có thể đã bị xoá ở tab khác. Nạp lại
-        // danh sách và bỏ khỏi `selected` những id không còn tồn tại — nếu
-        // không, bấm lại sẽ dùng đúng bộ id cũ (gồm id hỏng) và lỗi mãi.
-        snackbar.error(t("teach.attachments.bulkFailed"));
-        const fresh = await load();
-        if (fresh) {
-          const freshIds = new Set(fresh.map((f) => f.id));
-          setSelected((prev) => new Set([...prev].filter((id) => freshIds.has(id))));
-        }
-        return;
-      }
+if (!res.ok || !json.success) {
+  // L10 (audit 2026-08-05): một id có thể đã bị xoá ở tab khác. Nạp lại
+  // danh sách và bỏ khỏi `selected` những id không còn tồn tại — nếu
+  // không, bấm lại sẽ dùng đúng bộ id cũ (gồm id hỏng) và lỗi mãi.
+  snackbar.error(t("teach.attachments.bulkFailed"));
+  const fresh = await load();
+  if (fresh) {
+    const freshIds = new Set(fresh.map((f) => f.id));
+    setSelected((prev) => new Set([...prev].filter((id) => freshIds.has(id))));
+  }
+  return;
+}
 ```
 
 - [ ] **Step 4: Chạy lại cả file**
@@ -473,6 +474,7 @@ git commit -m "fix(attachments): bulk loi vi id da xoa o tab khac thi nap lai, b
 Bật chứng chỉ xong đóng ngăn kéo, bảng vẫn nói "Chưa bật".
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx`
 - Test: `src/app/teach/components/CourseEditor.branches4.test.tsx`
 
@@ -533,26 +535,26 @@ Kỳ vọng: FAIL — `opsCalls()` dừng ở 1.
 `CourseEditor.tsx` — thêm state ngay trước effect nạp `ops` (khoảng dòng 400):
 
 ```tsx
-  // Bump sau khi đóng một ngăn kéo có thể đã đổi số liệu bảng bên dưới (Chứng
-  // chỉ/Giám sát/Lớp học) — router.refresh() không đổi course.id nên effect
-  // theo course.id không tự chạy lại (M7, audit 2026-08-05).
-  const [opsRefreshKey, setOpsRefreshKey] = useState(0);
-  const [ops, setOps] = useState<CourseOpsSummary | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/courses/${course.id}/ops-summary`);
-        const json = await res.json();
-        if (alive && res.ok && json.success) setOps(json.data as CourseOpsSummary);
-      } catch {
-        // Im lặng có chủ đích: đây là số liệu trang trí cho một cái menu.
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [course.id, opsRefreshKey]);
+// Bump sau khi đóng một ngăn kéo có thể đã đổi số liệu bảng bên dưới (Chứng
+// chỉ/Giám sát/Lớp học) — router.refresh() không đổi course.id nên effect
+// theo course.id không tự chạy lại (M7, audit 2026-08-05).
+const [opsRefreshKey, setOpsRefreshKey] = useState(0);
+const [ops, setOps] = useState<CourseOpsSummary | null>(null);
+useEffect(() => {
+  let alive = true;
+  void (async () => {
+    try {
+      const res = await fetch(`/api/courses/${course.id}/ops-summary`);
+      const json = await res.json();
+      if (alive && res.ok && json.success) setOps(json.data as CourseOpsSummary);
+    } catch {
+      // Im lặng có chủ đích: đây là số liệu trang trí cho một cái menu.
+    }
+  })();
+  return () => {
+    alive = false;
+  };
+}, [course.id, opsRefreshKey]);
 ```
 
 Rồi đổi 3 `onClose` của các ngăn kéo mà `CourseActionMenu` hiển thị số liệu (Chứng chỉ, Giám sát,
@@ -586,15 +588,15 @@ Lớp học — KHÔNG đụng Sao lưu/Tệp, vì ô của chúng không có s�
 v.v., KHÔNG qua `onClose`; đổi luôn 3 chỗ đó thành cùng pattern để nút Close trong footer cũng bump:)
 
 ```tsx
-            <Button
-              variant="outlined"
-              onClick={() => {
-                setCertOpen(false);
-                setOpsRefreshKey((k) => k + 1);
-              }}
-            >
-              {t("common.close")}
-            </Button>
+<Button
+  variant="outlined"
+  onClick={() => {
+    setCertOpen(false);
+    setOpsRefreshKey((k) => k + 1);
+  }}
+>
+  {t("common.close")}
+</Button>
 ```
 
 (tương tự cho nút Close trong footer của Proctor và Classroom.)
@@ -626,6 +628,7 @@ mount `lessonId={null}` nên không có 2 thẻ, không bị lỗi này) mà th�
 sách đang xem (khoá) không đổi — gây hiểu lầm "upload không tác dụng".
 
 **Files:**
+
 - Modify: `src/app/teach/components/AttachmentManager.tsx`
 - Test: `src/app/teach/components/AttachmentManager.test.tsx`
 
@@ -667,22 +670,26 @@ khoá học".
 `AttachmentManager.tsx` — bọc khối `ModernField`+`ModernDropzone` (dòng 250-258) trong điều kiện:
 
 ```tsx
-      {/* Ẩn dropzone khi đang xem thẻ readonly "Tệp của khoá học" — handleFiles
+{
+  /* Ẩn dropzone khi đang xem thẻ readonly "Tệp của khoá học" — handleFiles
           luôn gửi `lessonId` cố định của prop nên thả tệp lúc đó sẽ vào BÀI
           trong khi danh sách đang xem là khoá, gây hiểu lầm "upload không tác
           dụng" (M9, audit 2026-08-05; hub course-scope không có 2 thẻ nên
-          không bị ảnh hưởng). */}
-      {lessonId && scopeTab === "course" ? null : (
-        <ModernField {...fieldProps("file")}>
-          <ModernDropzone
-            onFiles={(list) => void handleFiles(list)}
-            busy={uploading}
-            disabled={uploading}
-            label={uploading ? t("teach.attachments.uploading") : t("teach.attachments.add")}
-            hint={t("teach.attachments.hint", { size: maxMb })}
-          />
-        </ModernField>
-      )}
+          không bị ảnh hưởng). */
+}
+{
+  lessonId && scopeTab === "course" ? null : (
+    <ModernField {...fieldProps("file")}>
+      <ModernDropzone
+        onFiles={(list) => void handleFiles(list)}
+        busy={uploading}
+        disabled={uploading}
+        label={uploading ? t("teach.attachments.uploading") : t("teach.attachments.add")}
+        hint={t("teach.attachments.hint", { size: maxMb })}
+      />
+    </ModernField>
+  );
+}
 ```
 
 - [ ] **Step 4: Chạy lại cả file**
@@ -712,6 +719,7 @@ thức nền đã biết rộng rãi (MDN/tài liệu kỹ thuật), KHÔNG đo 
 KHÔNG động tới `application/octet-stream`/MIME rỗng — đó là đánh đổi bảo mật khác, ngoài phạm vi.
 
 **Files:**
+
 - Modify: `src/lib/attachment-mime.ts`
 - Test: `src/lib/attachment-mime.test.ts`
 
@@ -825,6 +833,7 @@ không phải input người dùng gõ, nên lỗi ở đó là bug client chứ
 (khớp cách `media/assets/[id]/route.ts` chỉ gắn message cho `name`/`description`/`transcript`).
 
 **Files:**
+
 - Modify: `src/app/api/courses/[id]/attachments/route.ts` (registerSchema)
 - Modify: `src/app/api/courses/[id]/attachments/upload-url/route.ts` (bodySchema)
 - Modify: `src/app/api/attachments/[id]/route.ts` (patchSchema)
@@ -994,10 +1003,12 @@ CÒN KHỚP với giá trị đã gửi lên lúc `saveMeta()` (nghĩa là chưa
 snapshot đó (người dùng đã gõ tiếp) thì GIỮ nguyên giá trị mới hơn.
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseEditor.tsx`
 - Test: `src/app/teach/components/CourseEditor.branches4.test.tsx`
 
 **Interfaces:**
+
 - Produces: hàm module-scope `metaFromCourse(course: SafeCourseDetail)` và
   `mergeMetaAfterSave<T>(prev: T, submitted: T, fresh: T): T` (thuần, không phụ thuộc React).
 
@@ -1107,22 +1118,22 @@ function mergeMetaAfterSave<T extends Record<string, unknown>>(prev: T, submitte
 Đổi khởi tạo `meta` (dòng ~231) để dùng lại `metaFromCourse`:
 
 ```tsx
-  const [meta, setMeta] = useState(() => metaFromCourse(course));
+const [meta, setMeta] = useState(() => metaFromCourse(course));
 ```
 
 Thêm `metaSnapshotRef` cạnh `pendingMetaSyncRef` (dòng ~276):
 
 ```tsx
-  const pendingMetaSyncRef = useRef(false);
-  const metaSnapshotRef = useRef<ReturnType<typeof metaFromCourse> | null>(null);
-  useEffect(() => {
-    if (!pendingMetaSyncRef.current) return;
-    pendingMetaSyncRef.current = false;
-    const submitted = metaSnapshotRef.current;
-    metaSnapshotRef.current = null;
-    const fresh = metaFromCourse(course);
-    setMeta((prev) => (submitted ? mergeMetaAfterSave(prev, submitted, fresh) : fresh));
-  }, [course]);
+const pendingMetaSyncRef = useRef(false);
+const metaSnapshotRef = useRef<ReturnType<typeof metaFromCourse> | null>(null);
+useEffect(() => {
+  if (!pendingMetaSyncRef.current) return;
+  pendingMetaSyncRef.current = false;
+  const submitted = metaSnapshotRef.current;
+  metaSnapshotRef.current = null;
+  const fresh = metaFromCourse(course);
+  setMeta((prev) => (submitted ? mergeMetaAfterSave(prev, submitted, fresh) : fresh));
+}, [course]);
 ```
 
 (Xoá khối `setMeta({ title: course.title, ... })` cũ dài — đã thay bằng `metaFromCourse`.)
@@ -1130,32 +1141,32 @@ Thêm `metaSnapshotRef` cạnh `pendingMetaSyncRef` (dòng ~276):
 Trong `saveMeta` (dòng ~358), chụp snapshot NGAY TRƯỚC khi gửi request:
 
 ```tsx
-  const saveMeta = () =>
-    run(async () => {
-      metaSnapshotRef.current = meta;
-      await api(`/api/courses/${course.id}`, "PATCH", {
-        title: meta.title,
-        slug: meta.slug,
-        excerpt: meta.excerpt,
-        description: meta.description || undefined,
-        coverImage: meta.coverImage || null,
-        coverPosition: meta.coverImage ? meta.coverPosition : null,
-        categoryId: meta.categoryId || null,
-        level: meta.level,
-        tags: meta.tags
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean),
-        visibility: meta.visibility,
-        accentKey: meta.accentKey,
-        bgType: meta.bgType,
-        bgColor: meta.bgColor,
-        bgImage: meta.bgImage,
-        outcomes: meta.outcomes.map((o) => o.trim()).filter(Boolean),
-        ...(isOwner ? { seriesId: meta.seriesId || null, seriesOrder: meta.seriesOrder } : {}),
-      });
-      pendingMetaSyncRef.current = true;
-    }, t("teach.course.metaSaved"));
+const saveMeta = () =>
+  run(async () => {
+    metaSnapshotRef.current = meta;
+    await api(`/api/courses/${course.id}`, "PATCH", {
+      title: meta.title,
+      slug: meta.slug,
+      excerpt: meta.excerpt,
+      description: meta.description || undefined,
+      coverImage: meta.coverImage || null,
+      coverPosition: meta.coverImage ? meta.coverPosition : null,
+      categoryId: meta.categoryId || null,
+      level: meta.level,
+      tags: meta.tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean),
+      visibility: meta.visibility,
+      accentKey: meta.accentKey,
+      bgType: meta.bgType,
+      bgColor: meta.bgColor,
+      bgImage: meta.bgImage,
+      outcomes: meta.outcomes.map((o) => o.trim()).filter(Boolean),
+      ...(isOwner ? { seriesId: meta.seriesId || null, seriesOrder: meta.seriesOrder } : {}),
+    });
+    pendingMetaSyncRef.current = true;
+  }, t("teach.course.metaSaved"));
 ```
 
 - [ ] **Step 4: Chạy lại cả file — PHẢI xanh cả test BUG#6 cũ**
@@ -1195,6 +1206,7 @@ git commit -m "fix(teach): rebase meta sau khi luu theo tung field, khong de pha
 giờ là `AttachmentManager` thật.)
 
 **Files:**
+
 - Modify: `src/app/teach/components/CourseFileHub.tsx`
 - Test: `src/app/teach/components/CourseFileHub.test.tsx`
 
@@ -1309,78 +1321,80 @@ hợp lệ HTML, và click sẽ kích hoạt cả 2 xử lý). Đổi:
 thành:
 
 ```tsx
-          {visible.map((f) => {
-            const isSel = selected.has(f.id);
-            return (
-              <Box key={f.id} sx={{ position: "relative" }}>
-                <Stack
-                  component="button"
-                  type="button"
-                  aria-pressed={isSel}
-                  onClick={() => toggle(f.id)}
-                  sx={{
-                    p: 1.5,
-                    gap: 0.75,
-                    alignItems: "flex-start",
-                    textAlign: "left",
-                    border: "1.5px solid",
-                    borderColor: isSel ? "primary.main" : "divider",
-                    borderRadius: `${tokens.radius.md}px`,
-                    bgcolor: "background.paper",
-                    cursor: "pointer",
-                    font: "inherit",
-                    color: "text.primary",
-                    width: "100%",
-                  }}
-                >
-                  <TypeChip mime={f.mime} fileName={f.fileName} />
-                  <Typography variant="body2" sx={{ fontWeight: 600, width: "100%" }} noWrap>
-                    {f.name}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {formatSize(f.sizeBytes, t)}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      px: 0.75,
-                      borderRadius: `${tokens.radius.xs}px`,
-                      bgcolor: "action.hover",
-                      color: f.lessonId ? "text.secondary" : "primary.main",
-                      fontWeight: 700,
-                      maxWidth: "100%",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {f.lessonId
-                      ? (lessonTitle.get(f.lessonId) ?? f.lessonId)
-                      : t("teach.attachments.moveToCourse")}
-                  </Typography>
-                </Stack>
-                {/* Anh em, KHÔNG lồng trong <button> ở trên — bấm không kích
+{
+  visible.map((f) => {
+    const isSel = selected.has(f.id);
+    return (
+      <Box key={f.id} sx={{ position: "relative" }}>
+        <Stack
+          component="button"
+          type="button"
+          aria-pressed={isSel}
+          onClick={() => toggle(f.id)}
+          sx={{
+            p: 1.5,
+            gap: 0.75,
+            alignItems: "flex-start",
+            textAlign: "left",
+            border: "1.5px solid",
+            borderColor: isSel ? "primary.main" : "divider",
+            borderRadius: `${tokens.radius.md}px`,
+            bgcolor: "background.paper",
+            cursor: "pointer",
+            font: "inherit",
+            color: "text.primary",
+            width: "100%",
+          }}
+        >
+          <TypeChip mime={f.mime} fileName={f.fileName} />
+          <Typography variant="body2" sx={{ fontWeight: 600, width: "100%" }} noWrap>
+            {f.name}
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {formatSize(f.sizeBytes, t)}
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              px: 0.75,
+              borderRadius: `${tokens.radius.xs}px`,
+              bgcolor: "action.hover",
+              color: f.lessonId ? "text.secondary" : "primary.main",
+              fontWeight: 700,
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {f.lessonId
+              ? (lessonTitle.get(f.lessonId) ?? f.lessonId)
+              : t("teach.attachments.moveToCourse")}
+          </Typography>
+        </Stack>
+        {/* Anh em, KHÔNG lồng trong <button> ở trên — bấm không kích
                     hoạt chọn/bỏ chọn (L16, audit 2026-08-05). */}
-                <IconButton
-                  size="small"
-                  component={MuiLink}
-                  href={`/api/attachments/${f.id}/download`}
-                  aria-label={`${t("teach.attachments.download")} ${f.name}`}
-                  sx={{
-                    position: "absolute",
-                    top: 6,
-                    right: 6,
-                    bgcolor: "background.paper",
-                    border: "1px solid",
-                    borderColor: "divider",
-                    "&:hover": { bgcolor: "action.hover" },
-                  }}
-                >
-                  <DownloadIcon size={13} />
-                </IconButton>
-              </Box>
-            );
-          })}
+        <IconButton
+          size="small"
+          component={MuiLink}
+          href={`/api/attachments/${f.id}/download`}
+          aria-label={`${t("teach.attachments.download")} ${f.name}`}
+          sx={{
+            position: "absolute",
+            top: 6,
+            right: 6,
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
+            "&:hover": { bgcolor: "action.hover" },
+          }}
+        >
+          <DownloadIcon size={13} />
+        </IconButton>
+      </Box>
+    );
+  });
+}
 ```
 
 - [ ] **Step 4: Chạy lại cả file**
@@ -1416,6 +1430,7 @@ mới trải nghiệm guest — hiện tab Tệp, tên/dung lượng thấy đư
 nhập (D-145) — không mở rộng.
 
 **Files:**
+
 - Modify: `src/app/courses/components/LessonPane.tsx`
 - Modify: `src/app/courses/components/LessonSideRail.tsx`
 - Modify: `src/app/courses/components/AttachmentList.tsx`
@@ -1425,6 +1440,7 @@ nhập (D-145) — không mở rộng.
   `src/app/courses/components/LessonPane.test.tsx`
 
 **Interfaces:**
+
 - `AttachmentList` produces/consumes mới: `isGuest?: boolean`, `loginHref?: string` (thêm cạnh
   `locked`/`lessonFiles`/`courseFiles` đã có).
 - `LessonSideRail` produces/consumes mới: `isGuest?: boolean`, `loginHref?: string`.
@@ -1717,17 +1733,17 @@ export default function LessonSideRail({
 Đổi state `tab` khởi tạo:
 
 ```tsx
-  // Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
-  // Tệp thay vì một tab họ không chạm tới được.
-  const [tab, setTab] = useState<TabKey>(isGuest ? "files" : "notes");
+// Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
+// Tệp thay vì một tab họ không chạm tới được.
+const [tab, setTab] = useState<TabKey>(isGuest ? "files" : "notes");
 ```
 
 Sau khối `const TABS = [...]`, thêm:
 
 ```tsx
-  // M5 (audit 2026-08-05): khách chỉ được thấy Tệp — Ghi chú/Gợi ý/Phụ đề vẫn
-  // chỉ dành người đã đăng nhập (D-145).
-  const visibleTabs = isGuest ? TABS.filter((it) => it.key === "files") : TABS;
+// M5 (audit 2026-08-05): khách chỉ được thấy Tệp — Ghi chú/Gợi ý/Phụ đề vẫn
+// chỉ dành người đã đăng nhập (D-145).
+const visibleTabs = isGuest ? TABS.filter((it) => it.key === "files") : TABS;
 ```
 
 Đổi icon strip: `{TABS.map((it) => {` → `{visibleTabs.map((it) => {`.
@@ -1735,12 +1751,12 @@ Sau khối `const TABS = [...]`, thêm:
 Đổi khối render nội dung tab Tệp (dòng ~338):
 
 ```tsx
-              <AttachmentList
-                lessonFiles={lessonFiles}
-                courseFiles={courseFiles}
-                isGuest={isGuest}
-                loginHref={loginHref}
-              />
+<AttachmentList
+  lessonFiles={lessonFiles}
+  courseFiles={courseFiles}
+  isGuest={isGuest}
+  loginHref={loginHref}
+/>
 ```
 
 Chạy lại: `npx vitest run src/app/courses/components/LessonSideRail.test.tsx` — kỳ vọng PASS toàn
@@ -1787,39 +1803,43 @@ không mount cho guest ⇒ không tìm thấy nút "Files").
 Sau dòng định nghĩa `notesEnabled` (~119):
 
 ```tsx
-  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !module?.lock.locked);
-  // Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
-  // cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
-  // (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
-  const railEnabled = Boolean(
-    lesson?.id && !preview && !module?.lock.locked && (isAuthenticated || isGuest),
-  );
+const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !module?.lock.locked);
+// Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
+// cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
+// (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
+const railEnabled = Boolean(
+  lesson?.id && !preview && !module?.lock.locked && (isAuthenticated || isGuest),
+);
 ```
 
 Đổi khối render rail (~679-696):
 
 ```tsx
-      {/* Right side rail — Notes for every lesson type (D-221), Files also for
+{
+  /* Right side rail — Notes for every lesson type (D-221), Files also for
           a share-link guest (M5, audit 2026-08-05). Desktop-only; mobile keeps
-          the rail's full-page "My notes" link. */}
-      {railEnabled && lesson ? (
-        <LessonSideRail
-          notes={notes}
-          onUpdate={(id, patch) => void updateNote(id, patch)}
-          onDelete={(id) => void removeNote(id)}
-          controls={videoControls}
-          transcript={lesson.audioTranscript ?? null}
-          // Sample answers for a writing assignment (D-256). The rail hides
-          // every tab except Files for a guest, so the hints tab still can't
-          // appear on that path even though the rail now mounts for them —
-          // and skip the fetch entirely instead of doing it for nothing.
-          hintsLessonId={!isGuest && lesson.type === "ASSIGNMENT" ? lesson.id : null}
-          lessonFiles={lesson.attachments ?? []}
-          courseFiles={courseAttachments ?? []}
-          isGuest={isGuest}
-          loginHref={loginHref}
-        />
-      ) : null}
+          the rail's full-page "My notes" link. */
+}
+{
+  railEnabled && lesson ? (
+    <LessonSideRail
+      notes={notes}
+      onUpdate={(id, patch) => void updateNote(id, patch)}
+      onDelete={(id) => void removeNote(id)}
+      controls={videoControls}
+      transcript={lesson.audioTranscript ?? null}
+      // Sample answers for a writing assignment (D-256). The rail hides
+      // every tab except Files for a guest, so the hints tab still can't
+      // appear on that path even though the rail now mounts for them —
+      // and skip the fetch entirely instead of doing it for nothing.
+      hintsLessonId={!isGuest && lesson.type === "ASSIGNMENT" ? lesson.id : null}
+      lessonFiles={lesson.attachments ?? []}
+      courseFiles={courseAttachments ?? []}
+      isGuest={isGuest}
+      loginHref={loginHref}
+    />
+  ) : null;
+}
 ```
 
 - [ ] **Step 8: Chạy lại toàn bộ 3 file test đã đụng**
@@ -1890,10 +1910,11 @@ Append vào cuối `DECISIONS[]` (Edit phần đuôi `];`, không đọc cả fi
 - [ ] **Step 6: Memory (NGOÀI repo)**
 
 Cập nhật `qa-audit-2026-08-05.md`: đổi trạng thái M4→L16 thành "đã sửa + commit nào" / "không sửa
-+ lý do" (L11/L13/L14), ghi rõ M5 premise sai + hướng owner chốt, ghi transcript-leak là rủi ro mới
-phát hiện chưa vá. Cập nhật dòng chỉ mục `MEMORY.md`.
 
-- [ ] **Step 7: Báo cáo cho owner**
+- lý do" (L11/L13/L14), ghi rõ M5 premise sai + hướng owner chốt, ghi transcript-leak là rủi ro mới
+  phát hiện chưa vá. Cập nhật dòng chỉ mục `MEMORY.md`.
+
+* [ ] **Step 7: Báo cáo cho owner**
 
 10 finding đã sửa (M4, M5, M6, M7, M8, M9, L10, L12, L15, L16) + commit tương ứng; 3 finding giữ
 nguyên có lý do (L11, L13, L14); rủi ro mới phát hiện (transcript leak) nêu rõ để owner quyết đợt

@@ -12,16 +12,16 @@
 
 Các mặt dành cho giáo viên đang rời rạc và thiếu lối vào (khảo sát 2026-07-26, đọc code thật):
 
-| Sự thật | Bằng chứng |
-| --- | --- |
-| Trang bài nộp chỉ có **một** lối vào duy nhất | `src/app/teach/components/AssignmentConfigPanel.tsx:265` — nút trong trang sửa lesson; grep toàn `src/app` không còn link nào khác |
-| Sổ điểm chỉ vào được từ trang **soạn thảo** | `src/app/teach/components/CourseEditor.tsx:718-726` |
-| Ô điểm trong sổ điểm không bấm sang bài nộp được | `GradebookView.tsx:82-147` — `onClick` chỉ có trên chip liêm chính (`:112`) và chip lượt nghe (`:133`) |
-| Roster học sinh không bấm được, không có trang chi tiết học sinh | `students/components/StudentsTable.tsx:44-106` |
-| Breadcrumb trang bài nộp cụt, không về được khóa | `SubmissionsManager.tsx:321-328` |
-| **Nộp bài tự luận không bắn thông báo** cho giáo viên | `src/app/api/lessons/[id]/submissions/route.ts` không có `notification`; trong khi nộp quiz thì có — `api/lessons/[id]/quiz/submit/route.ts:271` |
-| `/teach/students` **bỏ sót co-teacher** | `students/page.tsx:40` scope `{ ownerId }` thuần, trong khi `/teach` (`page.tsx:42-50`) và gradebook (`gradebook/page.tsx:28` → `isCourseTeacher`) đều tính co-teacher ACCEPTED |
-| Không có nơi nào đếm "bao nhiêu bài chưa chấm" | Không API nào trả; `buildGradebook` có `status` (`gradebook.ts:237`) nhưng chỉ để hiện chip trong ô |
+| Sự thật                                                          | Bằng chứng                                                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trang bài nộp chỉ có **một** lối vào duy nhất                    | `src/app/teach/components/AssignmentConfigPanel.tsx:265` — nút trong trang sửa lesson; grep toàn `src/app` không còn link nào khác                                              |
+| Sổ điểm chỉ vào được từ trang **soạn thảo**                      | `src/app/teach/components/CourseEditor.tsx:718-726`                                                                                                                             |
+| Ô điểm trong sổ điểm không bấm sang bài nộp được                 | `GradebookView.tsx:82-147` — `onClick` chỉ có trên chip liêm chính (`:112`) và chip lượt nghe (`:133`)                                                                          |
+| Roster học sinh không bấm được, không có trang chi tiết học sinh | `students/components/StudentsTable.tsx:44-106`                                                                                                                                  |
+| Breadcrumb trang bài nộp cụt, không về được khóa                 | `SubmissionsManager.tsx:321-328`                                                                                                                                                |
+| **Nộp bài tự luận không bắn thông báo** cho giáo viên            | `src/app/api/lessons/[id]/submissions/route.ts` không có `notification`; trong khi nộp quiz thì có — `api/lessons/[id]/quiz/submit/route.ts:271`                                |
+| `/teach/students` **bỏ sót co-teacher**                          | `students/page.tsx:40` scope `{ ownerId }` thuần, trong khi `/teach` (`page.tsx:42-50`) và gradebook (`gradebook/page.tsx:28` → `isCourseTeacher`) đều tính co-teacher ACCEPTED |
+| Không có nơi nào đếm "bao nhiêu bài chưa chấm"                   | Không API nào trả; `buildGradebook` có `status` (`gradebook.ts:237`) nhưng chỉ để hiện chip trong ô                                                                             |
 
 Với bài viết nhiều câu (D-256) giáo viên phải chấm rất thường xuyên ⇒ đây là nút thắt.
 
@@ -45,7 +45,7 @@ Với bài viết nhiều câu (D-256) giáo viên phải chấm rất thường
 
 ## 3. Nguyên tắc thiết kế
 
-- **Hub là nơi *quản lý*; `/teach/courses/[id]` vẫn là nơi *soạn*.** Không nuốt trang soạn thảo.
+- **Hub là nơi _quản lý_; `/teach/courses/[id]` vẫn là nơi _soạn_.** Không nuốt trang soạn thảo.
 - **"Cần chấm" và "Cần chú ý" là hai khối tách rời.** Mục (e) không bao giờ tự hết (không có cơ chế
   "đã bỏ qua" trong `Submission`); trộn chung thì hàng đợi không về 0 và giáo viên sẽ ngừng tin nó.
 - **Di cư, không viết lại.** `GradebookView` và `SubmissionsManager` được dùng lại nguyên trạng.
@@ -57,15 +57,15 @@ Với bài viết nhiều câu (D-256) giáo viên phải chấm rất thường
 Tất cả dùng **course id** (nhất quán với `/teach/courses/[id]`), không dùng slug — URL trong mockup
 chỉ là minh họa.
 
-| Route | Nội dung | Ghi chú |
-| --- | --- | --- |
-| `/teach/classroom` | Tầng 1: 4 ô thống kê · Cần chấm · Cần chú ý · Các lớp đang dạy | Server component |
-| `/teach/classroom/[courseId]` | Tầng 2 · Tổng quan | |
-| `/teach/classroom/[courseId]/lessons` | Tầng 2 · Bài học | |
-| `/teach/classroom/[courseId]/lessons/[lessonId]` | Bài nộp của một bài + ngăn kéo chấm | Bọc `SubmissionsManager` |
-| `/teach/classroom/[courseId]/students` | Tầng 2 · Học sinh | |
-| `/teach/classroom/[courseId]/students/[userId]` | Chi tiết một học sinh | **Mới hoàn toàn** |
-| `/teach/classroom/[courseId]/gradebook` | Tầng 2 · Sổ điểm | Bọc `GradebookView` |
+| Route                                            | Nội dung                                                       | Ghi chú                  |
+| ------------------------------------------------ | -------------------------------------------------------------- | ------------------------ |
+| `/teach/classroom`                               | Tầng 1: 4 ô thống kê · Cần chấm · Cần chú ý · Các lớp đang dạy | Server component         |
+| `/teach/classroom/[courseId]`                    | Tầng 2 · Tổng quan                                             |                          |
+| `/teach/classroom/[courseId]/lessons`            | Tầng 2 · Bài học                                               |                          |
+| `/teach/classroom/[courseId]/lessons/[lessonId]` | Bài nộp của một bài + ngăn kéo chấm                            | Bọc `SubmissionsManager` |
+| `/teach/classroom/[courseId]/students`           | Tầng 2 · Học sinh                                              |                          |
+| `/teach/classroom/[courseId]/students/[userId]`  | Chi tiết một học sinh                                          | **Mới hoàn toàn**        |
+| `/teach/classroom/[courseId]/gradebook`          | Tầng 2 · Sổ điểm                                               | Bọc `GradebookView`      |
 
 `TeachNav.tsx` (`:18-35`) đổi thành 4 tab: **Khóa học · Lớp học · Ngân hàng câu hỏi · Media**.
 Tab "Học viên" bị gỡ (route `/teach/students` vẫn sống, chỉ mất lối vào).
@@ -175,7 +175,7 @@ hợp mới**: Đã nộp · Chưa chấm · Chưa nộp · Điểm TB · Hạn 
   công việc hằng ngày — chấm 5 bài liên tiếp không phải đóng/mở lại từng em.
   Điều hướng chạy trong danh sách đang lọc, dừng ở hai đầu (không vòng).
 - Breadcrumb đủ 4 cấp. Khi vào từ trục Học sinh, breadcrumb đổi thành
-  *Lớp học › Lớp › Học sinh › Tên em*, **ngăn kéo giữ nguyên**.
+  _Lớp học › Lớp › Học sinh › Tên em_, **ngăn kéo giữ nguyên**.
 
 ### 6.5 Tầng 2 · Học sinh
 
@@ -208,13 +208,13 @@ một cú trượt chuột với thao tác xem bài.
 
 ## 7. Phân quyền (bắt buộc phủ đủ vai)
 
-| Vai | Hành vi |
-| --- | --- |
-| **Owner** | Thấy toàn bộ hub cho khóa mình sở hữu |
-| **Co-teacher ACCEPTED** | Thấy y hệt owner ở mọi mặt *quản lý*; card lớp gắn chip "Đồng giảng". Các thứ owner-only sẵn có (sao lưu, chứng chỉ, giám sát) **không** nằm trong hub nên không phát sinh nhánh mới |
-| **Co-teacher PENDING** | Không vào được hub (chỉ `/teach/courses/[id]` hiện màn chấp nhận lời mời — `courses/[id]/page.tsx:51-67`) |
-| **Admin** | Bypass, thấy tất cả khóa (nhất quán `admin-bypasses-all-security`) |
-| **Student / guest** | `notFound()`; `/teach/*` vốn đã bị layout chặn |
+| Vai                     | Hành vi                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Owner**               | Thấy toàn bộ hub cho khóa mình sở hữu                                                                                                                                                |
+| **Co-teacher ACCEPTED** | Thấy y hệt owner ở mọi mặt _quản lý_; card lớp gắn chip "Đồng giảng". Các thứ owner-only sẵn có (sao lưu, chứng chỉ, giám sát) **không** nằm trong hub nên không phát sinh nhánh mới |
+| **Co-teacher PENDING**  | Không vào được hub (chỉ `/teach/courses/[id]` hiện màn chấp nhận lời mời — `courses/[id]/page.tsx:51-67`)                                                                            |
+| **Admin**               | Bypass, thấy tất cả khóa (nhất quán `admin-bypasses-all-security`)                                                                                                                   |
+| **Student / guest**     | `notFound()`; `/teach/*` vốn đã bị layout chặn                                                                                                                                       |
 
 Mọi trang gọi `isCourseTeacher(user.id, courseId)` + admin bypass, đúng khuôn `gradebook/page.tsx:28`.
 **Kèm theo: sửa `students/page.tsx:40`** từ `{ ownerId }` sang cùng scope owner ∪ co-teacher ACCEPTED.

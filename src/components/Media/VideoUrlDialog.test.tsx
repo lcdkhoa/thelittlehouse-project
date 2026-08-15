@@ -28,7 +28,12 @@ describe("VideoUrlDialog", () => {
 
   it("detects vimeo, direct file, and generic embed sources", () => {
     const { rerender } = renderT(
-      <VideoUrlDialog open onClose={() => {}} onSelect={() => {}} initialUrl="https://vimeo.com/123" />,
+      <VideoUrlDialog
+        open
+        onClose={() => {}}
+        onSelect={() => {}}
+        initialUrl="https://vimeo.com/123"
+      />,
     );
     expect(screen.getByText("Vimeo")).toBeInTheDocument();
 
