@@ -8,6 +8,11 @@ let path = "/courses";
 vi.mock("next/navigation", () => ({ usePathname: () => path }));
 vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 const isHeaderHidden = vi.fn((p: string) => p.startsWith("/login"));
+// Chân trang thật đọc brand + locale; ở đây chỉ cần biết NÓ CÓ ĐƯỢC DỰNG KHÔNG.
+vi.mock("@/components/Footer", () => ({ default: () => <div data-testid="site-footer" /> }));
+vi.mock("@/components/Footer/visibility", () => ({
+  isFooterHidden: (p: string) => p === "/" || /\/learn(\/|$)/.test(p),
+}));
 vi.mock("@/components/Header/visibility", () => ({
   HEADER_HEIGHT: 64,
   isHeaderHidden: (p: string) => isHeaderHidden(p),
@@ -53,7 +58,9 @@ describe("ClientWrapper", () => {
   // reset, /courses → /courses/[slug] opens mid-page at the previous scrollTop.
   it("resets the scroll container to the top when the pathname changes", () => {
     const { rerender } = renderT();
-    const scrollBox = screen.getByTestId("child").parentElement!;
+    // Từ D-390 nội dung nằm trong một khối co giãn (để chân trang tụt xuống
+    // đáy), nên rãnh cuộn là ÔNG chứ không còn là cha trực tiếp của children.
+    const scrollBox = screen.getByTestId("child").parentElement!.parentElement!;
     const scrollToMock = Element.prototype.scrollTo as ReturnType<typeof vi.fn>;
     scrollToMock.mockClear();
 
@@ -76,5 +83,38 @@ describe("ClientWrapper", () => {
     const style = getComputedStyle(shell);
     expect(["", "rgba(0, 0, 0, 0)", "transparent"]).toContain(style.backgroundColor);
     expect(["", "none"]).toContain(style.backgroundImage);
+  });
+});
+
+describe("ClientWrapper — chân trang (D-390)", () => {
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn();
+  });
+
+  it("dựng chân trang trên một route thường", () => {
+    path = "/courses";
+    renderT();
+    expect(screen.getByTestId("site-footer")).toBeInTheDocument();
+  });
+
+  it("KHÔNG dựng trên trang học bài", () => {
+    path = "/courses/toan-9/learn";
+    renderT();
+    expect(screen.queryByTestId("site-footer")).toBeNull();
+  });
+
+  it("KHÔNG dựng trên landing — landing tự có chân trang của nó", () => {
+    path = "/";
+    renderT();
+    expect(screen.queryByTestId("site-footer")).toBeNull();
+  });
+
+  it("đặt nội dung trong một khối co giãn để chân trang tụt xuống đáy", () => {
+    // Trang ngắn hơn màn hình mà không có khối này thì chân trang treo lơ lửng
+    // giữa trang, dưới nó là một mảng trống.
+    path = "/courses";
+    renderT();
+    const holder = screen.getByTestId("child").parentElement as HTMLElement;
+    expect(getComputedStyle(holder).flex).toBe("1 0 auto");
   });
 });

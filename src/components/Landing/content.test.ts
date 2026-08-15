@@ -126,12 +126,6 @@ describe("LANDING_COPY", () => {
     }
   });
 
-  it.each(LOCALES)("keeps the %s footer columns non-empty", (locale) => {
-    const columns = LANDING_COPY[locale].shared.footerColumns;
-    expect(columns.length).toBeGreaterThan(0);
-    for (const column of columns) expect(column.links.length).toBeGreaterThan(0);
-  });
-
   it.each(LOCALES)("gives every %s lane the same number of facts and rooms", (locale) => {
     // Hero dựng lưới ba cột và các phòng dựng lưới 2×2; lệch số ô thì một làn
     // thủng lưới.

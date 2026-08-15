@@ -18,7 +18,7 @@ import { formatVnd } from "@/utils/format";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import AudienceFits from "./AudienceFits";
 import type { HeroRailData } from "./HeroChapterRail";
-import LandingFooter from "./LandingFooter";
+import SiteFooter from "@/components/Footer";
 import LinkSpine from "./LinkSpine";
 import MascotFigure from "./MascotFigure";
 import { DEFAULT_CLIP, LANDING_COPY, LANE_COLOR, type LandingLane } from "./content";
@@ -518,7 +518,7 @@ export default function MarketingSections({
         </Box>
       </Box>
 
-      <LandingFooter lane={lane} />
+      <SiteFooter accent={accent} />
     </Box>
   );
 }

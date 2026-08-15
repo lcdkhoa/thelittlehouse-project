@@ -1,6 +1,6 @@
 "use client";
 
-// ─── Chân trang landing (D-388) ──────────────────────────────────────────────
+// ─── Chân trang của cả app (D-388, mở ra toàn app ở D-390) ───────────────────
 // Trước đó chỉ có một dòng "© Ngôi Nhà Nhỏ". Chân trang thật cần đủ ba việc:
 // dẫn tới các trang có thật, cho một đường liên hệ, và trỏ tới điều khoản +
 // chính sách bảo mật.
@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useBrand } from "@/brands/BrandContext";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
-import { LANE_COLOR, LANDING_COPY, type FooterLinkId, type LandingLane } from "./content";
+import { FOOTER_COPY, type FooterLinkId } from "./content";
 
 /** Nguồn duy nhất cho đường dẫn chân trang. Mọi đường ở đây đều mở được thật. */
 const HREF: Record<FooterLinkId, string> = {
@@ -98,11 +98,18 @@ function SocialMark({ mark, label, live }: { mark: SocialKey; label: string; liv
   );
 }
 
-export default function LandingFooter({ lane }: { lane: LandingLane }) {
+export default function SiteFooter({
+  accent = "primary",
+}: {
+  /**
+   * Màu nhấn cho link khi rê chuột. Mặc định `primary`; landing truyền màu của
+   * làn đang chọn để chân trang đổi theo cùng cả trang (D-387).
+   */
+  accent?: "primary" | "secondary";
+}) {
   const { locale } = useLocale();
   const brand = useBrand();
-  const copy = LANDING_COPY[locale].shared;
-  const accent = LANE_COLOR[lane];
+  const copy = FOOTER_COPY[locale];
 
   const email = brand.support?.email;
   const social = brand.social;
@@ -155,13 +162,13 @@ export default function LandingFooter({ lane }: { lane: LandingLane }) {
             </Box>
 
             <Typography variant="body2" sx={{ mt: 2, color: "text.secondary", maxWidth: "34ch" }}>
-              {copy.footerTagline}
+              {copy.tagline}
             </Typography>
 
             {email ? (
               <Typography variant="body2" sx={{ mt: 2 }}>
                 <Box component="span" sx={{ color: "text.secondary" }}>
-                  {copy.footerContactLabel}:{" "}
+                  {copy.contactLabel}:{" "}
                 </Box>
                 <MuiLink href={`mailto:${email}`} sx={{ ...linkSx, color: `${accent}.main` }}>
                   {email}
@@ -181,7 +188,7 @@ export default function LandingFooter({ lane }: { lane: LandingLane }) {
                   <SocialMark
                     key={key}
                     mark={key}
-                    label={`${label} — ${copy.footerSocialsSoon}`}
+                    label={`${label} — ${copy.socialsSoon}`}
                     live={false}
                   />
                 );
@@ -189,7 +196,7 @@ export default function LandingFooter({ lane }: { lane: LandingLane }) {
             </Box>
           </Box>
 
-          {copy.footerColumns.map((column) => (
+          {copy.columns.map((column) => (
             <Box component="nav" key={column.heading} sx={{ minWidth: 0 }}>
               <Typography
                 variant="caption"
@@ -232,13 +239,13 @@ export default function LandingFooter({ lane }: { lane: LandingLane }) {
           }}
         >
           <Typography variant="body2" sx={{ color: "text.disabled" }}>
-            © {new Date().getFullYear()} {copy.footerRights}
+            © {new Date().getFullYear()} {copy.rights}
           </Typography>
           <MuiLink component={Link} href="/terms" sx={{ ...linkSx, fontSize: "0.84rem" }}>
-            {copy.footerTerms}
+            {copy.terms}
           </MuiLink>
           <MuiLink component={Link} href="/privacy" sx={{ ...linkSx, fontSize: "0.84rem" }}>
-            {copy.footerPrivacy}
+            {copy.privacy}
           </MuiLink>
         </Box>
       </Box>

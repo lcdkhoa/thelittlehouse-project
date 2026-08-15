@@ -3,20 +3,20 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import type { BrandConfig } from "@/brands/types";
 import { nhaNho } from "@/brands/nha-nho";
-import { LANDING_COPY } from "./content";
-import LandingFooter from "./LandingFooter";
+import { FOOTER_COPY } from "./content";
+import SiteFooter from ".";
 
-/** Chân trang landing (D-388). */
+/** Chân trang của cả app (D-388, mở ra toàn app ở D-390). */
 
 let brand: BrandConfig = nhaNho;
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => brand }));
 
 function render(overrides: Partial<BrandConfig> = {}, locale: "vi" | "en" = "vi") {
   brand = { ...nhaNho, ...overrides };
-  return renderWithProviders(<LandingFooter lane="teacher" />, { locale });
+  return renderWithProviders(<SiteFooter />, { locale });
 }
 
-describe("LandingFooter — links", () => {
+describe("SiteFooter — links", () => {
   it("points every link at a route that exists", () => {
     render();
     const expected: Record<string, string> = {
@@ -63,7 +63,7 @@ describe("LandingFooter — links", () => {
   });
 });
 
-describe("LandingFooter — contact", () => {
+describe("SiteFooter — contact", () => {
   it("shows the brand's support address as a mail link", () => {
     render({ support: { email: "support@ngoinhanho.com.vn" } });
     expect(screen.getByRole("link", { name: "support@ngoinhanho.com.vn" })).toHaveAttribute(
@@ -80,7 +80,7 @@ describe("LandingFooter — contact", () => {
   });
 });
 
-describe("LandingFooter — social channels", () => {
+describe("SiteFooter — social channels", () => {
   it("renders the channels as placeholders while the brand has no URLs", () => {
     // Owner chốt 2026-08-15: dựng sẵn chỗ, kênh xây sau. Chỗ giữ chỗ KHÔNG được
     // là link chết.
@@ -103,10 +103,10 @@ describe("LandingFooter — social channels", () => {
   });
 });
 
-describe("LandingFooter — structure", () => {
+describe("SiteFooter — structure", () => {
   it("renders one heading per column of the copy table", () => {
     render();
-    for (const column of LANDING_COPY.vi.shared.footerColumns) {
+    for (const column of FOOTER_COPY.vi.columns) {
       expect(screen.getByRole("heading", { name: column.heading })).toBeInTheDocument();
     }
   });
