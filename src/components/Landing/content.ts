@@ -284,7 +284,7 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
         "Không cài phần mềm, không mã lớp rắc rối. Ghi danh xong là vào học; tiến độ tự lưu.",
       spineTruths: [
         {
-          title: "Ghi danh khoá công khai luôn miễn phí.",
+          title: "Ghi danh khoá học công khai luôn miễn phí.",
           body: "Học sinh vào học tự do ngay, không cần thầy cô duyệt.",
         },
         {
@@ -362,8 +362,8 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
       ctaPrimary: "Tìm khoá học",
       ctaSecondary: "Tạo tài khoản miễn phí",
       facts: [
-        { value: "0đ", label: "học sinh không trả tiền, kể cả lớp có sổ điểm" },
-        { value: "1", label: "tài khoản dùng cho mọi lớp bạn tham gia" },
+        { value: "0đ", label: "học sinh luôn luôn miễn phí" },
+        { value: "1", label: "một tài khoản dùng cho mọi khóa học" },
         { value: "2", label: "ngôn ngữ Việt – Anh, đổi bằng một chạm" },
       ],
       proofFoot: "Mở link là học được — chấm xong hiện luôn đáp án đúng.",
