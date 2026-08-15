@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Container } from "@mui/material";
-import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import { getT } from "@/i18n/server";
 import CertificateLookup from "./CertificateLookup";
 
@@ -18,14 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VerifyLookupPage() {
-  const t = await getT();
-
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
-      <ModernBreadcrumb
-        items={[{ label: t("common.home"), href: "/" }, { label: t("verify.lookupTitle") }]}
-        sx={{ mb: 2 }}
-      />
       <CertificateLookup />
     </Container>
   );

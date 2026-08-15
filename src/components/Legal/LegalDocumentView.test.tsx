@@ -24,12 +24,7 @@ const doc: LegalDocument = {
 
 function render(props: Partial<React.ComponentProps<typeof LegalDocumentView>> = {}) {
   return renderWithProviders(
-    <LegalDocumentView
-      doc={doc}
-      effectiveDate="15 tháng 8, 2026"
-      homeLabel="Trang chủ"
-      {...props}
-    />,
+    <LegalDocumentView doc={doc} effectiveDate="15 tháng 8, 2026" {...props} />,
     { locale: "vi" },
   );
 }
@@ -90,7 +85,9 @@ describe("LegalDocumentView", () => {
 
   it("renders the real terms document end to end", () => {
     render({ doc: LEGAL_COPY.vi.terms });
-    expect(screen.getByRole("heading", { level: 1, name: "Điều khoản dịch vụ" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Điều khoản dịch vụ" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /16\./ })).toBeInTheDocument();
   });
 

@@ -50,6 +50,14 @@ model User {
   // Đăng ký qua OAuth: không có bước hỏi ⇒ null ⇒ AuthGuard đá sang
   // /onboarding/role. Người dùng có trước D-326 được backfill = createdAt.
   roleChosenAt           DateTime?
+  // Mốc người dùng chấp nhận Điều khoản dịch vụ + Chính sách bảo mật (D-389).
+  // NULL = tài khoản có TRƯỚC khi cổng chấp nhận tồn tại — cố ý KHÔNG backfill:
+  // đóng dấu ngày hôm nay cho người chưa từng bấm gì là bịa ra bằng chứng, đúng
+  // thứ hai cột này sinh ra để tránh. `termsVersion` giữ NGÀY HIỆU LỰC của bản
+  // họ đã đồng ý (`LEGAL_EFFECTIVE_DATE`), vì văn bản còn sửa: biết "đã đồng ý"
+  // mà không biết đồng ý với bản nào thì không dùng được khi tranh chấp.
+  termsAcceptedAt        DateTime?               @map("terms_accepted_at")
+  termsVersion           String?                 @map("terms_version")
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
   tier                   String?                 @default("free")

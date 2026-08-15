@@ -7,6 +7,7 @@ import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
 import { getLimitForTier } from "./entitlements";
 import { FEATURES } from "@/configs/features";
+import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
@@ -183,6 +184,12 @@ export const auth = betterAuth({
       // không ném FIELD_NOT_ALLOWED — cùng khuôn với themePreset ở trên; giá trị
       // được zod chặn ở route nên chuỗi lạ không tới được đây.
       patternIntensity: { type: "string", required: false, defaultValue: null, input: true },
+      // Mốc chấp nhận điều khoản (D-389). `input: false` là điểm mấu chốt, không
+      // phải hình thức: đây là thứ đem ra dùng khi tranh chấp, nên client tuyệt
+      // đối không được tự đóng dấu hay tự sửa ngày. Chỉ hook `user.create.before`
+      // ghi, và ghi từ đồng hồ server.
+      termsAcceptedAt: { type: "date", required: false, defaultValue: null, input: false },
+      termsVersion: { type: "string", required: false, defaultValue: null, input: false },
     },
   },
 
@@ -220,6 +227,15 @@ export const auth = betterAuth({
               role,
               roleChosenAt,
               brandId: brandId === DEFAULT_BRAND_ID ? null : brandId,
+              // Chấp nhận điều khoản (D-389). Đóng dấu VÔ ĐIỀU KIỆN, và điều đó
+              // chỉ đúng vì MỌI đường tạo được tài khoản đều đã đi qua một cổng
+              // hiện điều khoản: form email và nút Google ở /signup đều bị ô
+              // tick chặn, còn /login thì có dòng nhắc cạnh nút Google. Thêm
+              // một đường tạo tài khoản mới mà quên cổng ⇒ dòng này biến thành
+              // bằng chứng bịa. Không đọc gì từ client: cờ client gửi lên thì
+              // client sửa được, mà đây là thứ phải dùng khi tranh chấp.
+              termsAcceptedAt: new Date(),
+              termsVersion: LEGAL_EFFECTIVE_DATE,
             },
           };
         },

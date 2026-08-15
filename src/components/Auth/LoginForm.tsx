@@ -132,7 +132,7 @@ export default function LoginForm() {
 
   return (
     <>
-      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
+      {flags.socialLogin ? <SocialButtons disabled={pending} consentNotice /> : null}
       {oauthError ? (
         <ModernAlert severity="warning" sx={{ mb: 2 }}>
           {oauthError}

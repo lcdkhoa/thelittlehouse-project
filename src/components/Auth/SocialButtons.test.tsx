@@ -92,3 +92,55 @@ describe("SocialButtons", () => {
     release();
   });
 });
+
+describe("SocialButtons — cổng trước khi chuyển hướng (D-389)", () => {
+  beforeEach(() => {
+    process.env[G] = "true";
+  });
+
+  it("không đi đâu cả khi cổng trả false", async () => {
+    // Trang /signup dùng cổng này để bắt tick điều khoản. Không có nó thì nút
+    // Google là đường vòng qua ô tick — tạo được tài khoản mà chưa đồng ý gì.
+    const gate = vi.fn(() => false);
+    renderWithProviders(<SocialButtons beforeStart={gate} />, { locale: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(social).not.toHaveBeenCalled();
+  });
+
+  it("đi tiếp khi cổng trả true", async () => {
+    const gate = vi.fn(() => true);
+    renderWithProviders(<SocialButtons beforeStart={gate} />, { locale: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(social).toHaveBeenCalledTimes(1);
+  });
+
+  it("KHÔNG khoá nút — nút mờ không nói được vì sao (D-317)", () => {
+    renderWithProviders(<SocialButtons beforeStart={() => false} />, { locale: "en" });
+    expect(screen.getByRole("button", { name: "Continue with Google" })).not.toBeDisabled();
+  });
+
+  it("không có cổng thì hành vi cũ giữ nguyên — trang /login không đổi", () => {
+    renderWithProviders(<SocialButtons />, { locale: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(social).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SocialButtons — dòng nhắc điều khoản (D-389)", () => {
+  beforeEach(() => {
+    process.env[G] = "true";
+  });
+
+  it("hiện khi được bật — đăng nhập Google cũng TẠO tài khoản mới", () => {
+    renderWithProviders(<SocialButtons consentNotice />, { locale: "en" });
+    expect(
+      screen.getByText(/By continuing you agree to the Terms of service/i),
+    ).toBeInTheDocument();
+  });
+
+  it("mặc định tắt — trang /signup đã có ô tick, hai câu cùng nghĩa làm loãng", () => {
+    renderWithProviders(<SocialButtons />, { locale: "en" });
+    expect(screen.queryByText(/By continuing you agree/i)).not.toBeInTheDocument();
+  });
+});

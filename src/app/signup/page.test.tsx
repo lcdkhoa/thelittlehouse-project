@@ -19,8 +19,22 @@ vi.mock("nextjs-toploader/app", () => ({
 const useBrand = vi.fn();
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => useBrand() }));
 
+// Giả lập nút Google nhưng GIỮ đường `beforeStart`: đó chính là cổng điều khoản
+// cho luồng OAuth (D-389), nên mock nuốt nó đi là mock che mất thứ đang test.
+const socialStarted = vi.fn();
 vi.mock("@/components/Auth/SocialButtons", () => ({
-  default: () => <div data-testid="social-buttons">social</div>,
+  default: ({ beforeStart }: { beforeStart?: () => boolean }) => (
+    <button
+      type="button"
+      data-testid="social-buttons"
+      onClick={() => {
+        if (beforeStart && !beforeStart()) return;
+        socialStarted();
+      }}
+    >
+      social
+    </button>
+  ),
 }));
 
 const signUpEmail = vi.fn();
@@ -65,6 +79,9 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await user.type(screen.getByLabelText(/^Email/), "a@test.dev");
     await user.type(screen.getByLabelText(/^Password/), "supersecret");
     if (role === "teacher") await user.click(screen.getByRole("radio", { name: /teacher/i }));
+    // Cổng điều khoản (D-389) chặn mọi lần gửi chưa tick — mọi test về luồng
+    // đăng ký phải đi qua nó, đúng như người dùng thật.
+    await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /sign up/i }));
     return user;
   }
@@ -131,5 +148,65 @@ describe("SignupPage — cặp thẻ vai trò", () => {
     await user.click(screen.getByRole("radio", { name: /teacher/i }));
     expect(screen.getByRole("radio", { name: /teacher/i })).toBeChecked();
     expect(screen.getByRole("radio", { name: /student/i })).not.toBeChecked();
+  });
+});
+
+describe("SignupPage — cổng chấp nhận điều khoản (D-389)", () => {
+  async function fill() {
+    const user = userEvent.setup();
+    renderWithProviders(<SignupPage />);
+    await user.type(screen.getByLabelText(/^Full name/), "Khoa");
+    await user.type(screen.getByLabelText(/^Email/), "a@test.dev");
+    await user.type(screen.getByLabelText(/^Password/), "supersecret");
+    return user;
+  }
+
+  it("không tạo tài khoản khi chưa tick, và nói rõ vì sao", async () => {
+    const user = await fill();
+    await user.click(screen.getByRole("button", { name: /sign up/i }));
+    expect(signUpEmail).not.toHaveBeenCalled();
+    expect(screen.getByText(/must accept the Terms of service/i)).toBeInTheDocument();
+  });
+
+  it("KHÔNG khoá nút gửi — nút mờ giấu mất chỗ sai (D-317)", async () => {
+    await fill();
+    expect(screen.getByRole("button", { name: /sign up/i })).not.toBeDisabled();
+  });
+
+  it("tick rồi thì gửi được", async () => {
+    const user = await fill();
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /sign up/i }));
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+  });
+
+  it("tắt câu lỗi ngay lúc người ta tick, không bắt bấm gửi lần nữa", async () => {
+    const user = await fill();
+    await user.click(screen.getByRole("button", { name: /sign up/i }));
+    expect(screen.getByText(/must accept the Terms of service/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox"));
+    expect(screen.queryByText(/must accept the Terms of service/i)).not.toBeInTheDocument();
+  });
+
+  it("đưa con trỏ về ô tick, để người ta thấy ngay phải sửa ở đâu", async () => {
+    const user = await fill();
+    await user.click(screen.getByRole("button", { name: /sign up/i }));
+    expect(screen.getByRole("checkbox")).toHaveFocus();
+  });
+
+  it("chặn CẢ nút Google — nếu không thì ô tick chỉ là trang trí", async () => {
+    // Đăng ký bằng Google cũng tạo tài khoản. Không chặn đường này thì người ta
+    // vòng qua ô tick trong một cú bấm.
+    const user = await fill();
+    await user.click(screen.getByTestId("social-buttons"));
+    expect(socialStarted).not.toHaveBeenCalled();
+    expect(screen.getByText(/must accept the Terms of service/i)).toBeInTheDocument();
+  });
+
+  it("cho nút Google đi tiếp sau khi đã tick", async () => {
+    const user = await fill();
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByTestId("social-buttons"));
+    expect(socialStarted).toHaveBeenCalledTimes(1);
   });
 });

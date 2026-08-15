@@ -6,29 +6,21 @@
 // người ta cần trỏ vào đúng một điều, và một đường dẫn tới đúng điều đó thì hơn
 // hẳn câu "xem mục ở giữa trang".
 import { Box, Container, Divider, Typography } from "@mui/material";
-import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import type { LegalDocument } from "./content";
 
 export default function LegalDocumentView({
   doc,
   effectiveDate,
-  homeLabel,
   contactEmail,
 }: {
   doc: LegalDocument;
   /** Ngày hiệu lực đã định dạng theo ngôn ngữ đang đọc. */
   effectiveDate: string;
-  homeLabel: string;
   /** Email liên hệ của brand; vắng ⇒ không in khối liên hệ. */
   contactEmail?: string;
 }) {
   return (
     <Container maxWidth="md" sx={{ py: { xs: 4, md: 6 } }}>
-      <ModernBreadcrumb
-        items={[{ label: homeLabel, href: "/" }, { label: doc.title }]}
-        sx={{ mb: 2 }}
-      />
-
       <Typography variant="h1" sx={{ fontSize: { xs: "2rem", md: "2.5rem" } }}>
         {doc.title}
       </Typography>

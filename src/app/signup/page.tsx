@@ -6,11 +6,12 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import AuthTextField from "@/components/Auth/AuthTextField";
 import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
 import SocialButtons from "@/components/Auth/SocialButtons";
+import TermsConsent from "@/components/Auth/TermsConsent";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
@@ -27,9 +28,27 @@ export default function SignupPage() {
   const [role, setRole] = useState<SignupRole>("student");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cổng chấp nhận điều khoản (D-389). Áp cho CẢ HAI đường tạo tài khoản: form
+  // email ở dưới và nút Google ở trên — nút Google mà không đi qua đây thì ô
+  // tick chỉ là trang trí.
+  const [accepted, setAccepted] = useState(false);
+  const [consentError, setConsentError] = useState(false);
+  const consentRef = useRef<HTMLInputElement>(null);
+
+  /**  ⇒ chưa tick: hiện lỗi ngay ở ô tick và đưa con trỏ về đó. */
+  const requireConsent = () => {
+    if (accepted) return true;
+    setConsentError(true);
+    consentRef.current?.focus();
+    // `scrollIntoView` không có trong jsdom, và cũng không có ở mọi trình duyệt
+    // cũ — nó là thứ làm đẹp, không được phép làm hỏng cổng.
+    consentRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    return false;
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!requireConsent()) return;
     setError(null);
     setPending(true);
     try {
@@ -73,7 +92,7 @@ export default function SignupPage() {
           KÝ mà trang ĐĂNG NHẬP thì không; bấm vào là redirect_uri_mismatch.
           Không brand nào đang tắt cờ này (D-378), nhưng nhánh phải ở lại — nó là
           thứ chặn đúng bug trên, cho brand white-label kế tiếp. */}
-      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
+      {flags.socialLogin ? <SocialButtons disabled={pending} beforeStart={requireConsent} /> : null}
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -136,6 +155,19 @@ export default function SignupPage() {
               ))}
             </Box>
           </Box>
+
+          <TermsConsent
+            checked={accepted}
+            onChange={(next) => {
+              setAccepted(next);
+              // Đã đỏ rồi thì tắt lỗi ngay lúc người ta tick, chứ không bắt bấm
+              // gửi lần nữa mới biết là đã xong.
+              if (next) setConsentError(false);
+            }}
+            error={consentError}
+            disabled={pending}
+            inputRef={consentRef}
+          />
 
           <ModernButton
             type="submit"
