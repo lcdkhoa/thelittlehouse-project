@@ -522,6 +522,13 @@ export const en: Messages = {
     issuedOn: "Issued on",
     issuedBy: "Issued by",
     credential: "Credential ID",
+    lookupTitle: "Check a certificate",
+    lookupDesc: "Enter the code printed on the certificate to check whether it is real.",
+    lookupLabel: "Credential ID",
+    lookupPlaceholder: "LH-XXXX-XXXX",
+    lookupHint: "Dashes are optional.",
+    lookupSubmit: "Check",
+    lookupInvalid: "That is not a valid credential ID. Check the characters on the certificate.",
   },
   header: {
     manageTeaching: "Manage teaching",

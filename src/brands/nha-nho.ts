@@ -203,6 +203,11 @@ export const nhaNho: BrandConfig = {
 
   email: { name: "Ngôi Nhà Nhỏ" },
 
+  // Owner chốt 2026-08-15. Messenger vẫn để trống (D-355) nên popover "?" của
+  // header không đổi; ba kênh mạng xã hội cũng chưa xây, chân trang sẽ vẽ chỗ
+  // giữ chỗ chứ không vẽ link chết.
+  support: { email: "support@ngoinhanho.com.vn" },
+
   flags: {
     billing: true,
     socialLogin: true,

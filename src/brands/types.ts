@@ -124,10 +124,17 @@ export interface BrandConfig {
    *  Admin + billing emails always use the default brand — billing is the owner's. */
   email: { name: string };
 
-  /** Kênh nhắn tin hỗ trợ hiện trong popover "?" của header. CHƯA brand nào khai
-   *  (owner chốt 2026-08-09: dùng Messenger, URL để sau) ⇒ mục đó không render.
-   *  Bật = thêm một dòng ở brand tương ứng, không sửa component. */
-  support?: { messengerUrl: string };
+  /** Kênh liên hệ của brand. Mỗi trường vắng mặt ⇒ chỗ dùng nó không render,
+   *  chứ KHÔNG render một đường dẫn chết. Bật = thêm một dòng ở brand tương ứng,
+   *  không sửa component.
+   *  - `messengerUrl`: popover "?" của header (owner chốt 2026-08-09, URL để sau).
+   *  - `email`: chân trang landing (D-388). */
+  support?: { messengerUrl?: string; email?: string };
+
+  /** Kênh mạng xã hội hiện ở chân trang landing (D-388). Owner chốt 2026-08-15:
+   *  dựng sẵn CHỖ, kênh xây sau — nên giá trị vắng mặt là trạng thái BÌNH THƯỜNG
+   *  và chân trang vẽ biểu tượng mờ kèm chú thích "sắp có", không phải link `#`. */
+  social?: { facebook?: string; zalo?: string; youtube?: string };
 
   flags: {
     /** false → hide/redirect all billing surfaces (/pricing, /upgrade,

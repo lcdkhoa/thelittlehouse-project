@@ -111,6 +111,27 @@ describe("LANDING_COPY", () => {
     }
   });
 
+  it.each(LOCALES)("asks %s 'which class does this fit' only on the teacher lane", (locale) => {
+    // Câu hỏi đó chỉ người cân nhắc MỞ LỚP mới hỏi; học sinh đi theo link thầy
+    // cô gửi chứ không chọn nền tảng. Kiểu tuỳ chọn giữ quyết định này, test
+    // này chốt nó lại.
+    const copy = LANDING_COPY[locale];
+    expect(copy.teacher.fits?.items).toHaveLength(4);
+    expect(copy.student.fits).toBeUndefined();
+  });
+
+  it.each(LOCALES)("gives every %s audience card something to say", (locale) => {
+    for (const fit of LANDING_COPY[locale].teacher.fits?.items ?? []) {
+      expect(fit.points.length).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(LOCALES)("keeps the %s footer columns non-empty", (locale) => {
+    const columns = LANDING_COPY[locale].shared.footerColumns;
+    expect(columns.length).toBeGreaterThan(0);
+    for (const column of columns) expect(column.links.length).toBeGreaterThan(0);
+  });
+
   it.each(LOCALES)("gives every %s lane the same number of facts and rooms", (locale) => {
     // Hero dựng lưới ba cột và các phòng dựng lưới 2×2; lệch số ô thì một làn
     // thủng lưới.

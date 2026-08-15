@@ -524,6 +524,13 @@ export const vi = {
     issuedOn: "Cấp ngày",
     issuedBy: "Cấp bởi",
     credential: "Mã chứng chỉ",
+    lookupTitle: "Tra cứu chứng chỉ",
+    lookupDesc: "Nhập mã in trên chứng chỉ để kiểm tra chứng chỉ đó có thật hay không.",
+    lookupLabel: "Mã chứng chỉ",
+    lookupPlaceholder: "LH-XXXX-XXXX",
+    lookupHint: "Gõ cả gạch nối hay không đều được.",
+    lookupSubmit: "Tra cứu",
+    lookupInvalid: "Mã chứng chỉ không đúng dạng. Kiểm tra lại các ký tự trên chứng chỉ.",
   },
   header: {
     manageTeaching: "Quản lý giảng dạy",
