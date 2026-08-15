@@ -39,12 +39,15 @@ export default function HeroChapterRail({
   data,
   chapterLabel,
   lessonsLabel,
+  footNote,
 }: {
   data: HeroRailData | null;
   /** "Chương" / "Chapter". */
   chapterLabel: string;
   /** "bài" / "lessons". */
   lessonsLabel: string;
+  /** Dòng chân thẻ (D-387) — bỏ trống thì không in gì, thẻ giữ hình dạng cũ. */
+  footNote?: string;
 }) {
   const { locale } = useLocale();
 
@@ -158,6 +161,22 @@ export default function HeroChapterRail({
           </Box>
         ))}
       </Box>
+
+      {footNote ? (
+        <Typography
+          variant="caption"
+          sx={{
+            display: "block",
+            mt: 1.75,
+            pt: 1.5,
+            borderTop: "1px solid",
+            borderColor: "divider",
+            color: "text.secondary",
+          }}
+        >
+          {footNote}
+        </Typography>
+      ) : null}
     </Paper>
   );
 }

@@ -3,8 +3,9 @@ import Landing from "@/components/Landing";
 import type { HeroRailData } from "@/components/Landing/HeroChapterRail";
 import type { LandingFeaturedCourse, LandingPlan } from "@/components/Landing/MarketingSections";
 import { DEFAULT_ROUTE } from "@/configs/constants";
+import { FEATURES } from "@/configs/features";
 import { getCurrentUser } from "@/lib/auth";
-import { getLandingStats, LANDING_STATS_FALLBACK } from "@/lib/landing-stats";
+import { getLandingStats, LANDING_STATS_FALLBACK, planSeatCap } from "@/lib/landing-stats";
 import { prisma } from "@/lib/prisma";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
@@ -52,9 +53,17 @@ export default async function Home() {
         select: {
           key: true,
           name: true,
+          badge: true,
           prices: {
             where: { interval: "MONTH", isActive: true },
             select: { amount: true },
+          },
+          // Số ghế của gói — dải tiền của landing nói "trả theo số ghế", nên con
+          // số đó phải là con số THẬT của gói chứ không phải chữ viết cứng
+          // (D-387). Đọc qua khoá registry, không gõ chuỗi tay (CLAUDE.md).
+          features: {
+            where: { feature: { key: FEATURES.MAX_ACTIVE_STUDENTS } },
+            select: { value: true, enabled: true },
           },
         },
       }),
@@ -100,7 +109,9 @@ export default async function Home() {
     plans = plansRaw.map((p) => ({
       key: p.key,
       name: p.name,
+      badge: p.badge,
       monthlyAmount: p.prices[0]?.amount ?? null,
+      seatCap: planSeatCap(p.features[0]),
     }));
     stats = statsRaw;
 
