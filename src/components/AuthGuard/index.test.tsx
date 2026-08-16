@@ -18,13 +18,19 @@ vi.mock("next/navigation", () => ({
 
 import AuthGuard from "./index";
 import { getCurrentUser } from "@/lib/auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 const mockedUser = vi.mocked(getCurrentUser);
 const mockedRedirect = vi.mocked(redirect);
+const mockedHeaders = vi.mocked(headers);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // `clearAllMocks` xoá cả implementation của factory mock, nên phải dựng lại
+  // mặc định — thiếu bước này `headers()` trả undefined và mọi test đọc
+  // `x-pathname` nổ ở chỗ không liên quan.
+  mockedHeaders.mockResolvedValue(new Map([["x-pathname", "/teach"]]) as never);
 });
 
 /**
@@ -83,5 +89,25 @@ describe("AuthGuard", () => {
     await expect(AuthGuard({ children: "x", roles: ["teacher", "admin"] })).rejects.toThrow(
       /REDIRECT:\/onboarding\/role/,
     );
+  });
+
+  // Bug 2026-08-16: cổng vai trò không biết người dùng đang đứng ở đâu, nên sau
+  // khi chọn vai trò họ rơi về /courses — mất luôn link chia sẻ đang mở dở.
+  it("mang đường đang đứng vào ?next= khi đá về cổng chọn vai trò", async () => {
+    mockedUser.mockResolvedValue({ id: "u1", role: "student", roleChosenAt: null } as never);
+    mockedHeaders.mockResolvedValue(
+      new Map([["x-pathname", "/courses/he-tieu-hoa/learn?share=abc123"]]) as never,
+    );
+    await expect(AuthGuard({ children: "x" })).rejects.toThrow(/REDIRECT:/);
+    expect(mockedRedirect).toHaveBeenCalledWith(
+      "/onboarding/role?next=%2Fcourses%2Fhe-tieu-hoa%2Flearn%3Fshare%3Dabc123",
+    );
+  });
+
+  it("đá về cổng vai trò KHÔNG kèm next khi thiếu x-pathname", async () => {
+    mockedUser.mockResolvedValue({ id: "u1", role: "student", roleChosenAt: null } as never);
+    mockedHeaders.mockResolvedValue(new Map() as never);
+    await expect(AuthGuard({ children: "x" })).rejects.toThrow(/REDIRECT:/);
+    expect(mockedRedirect).toHaveBeenCalledWith("/onboarding/role");
   });
 });

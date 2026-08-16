@@ -8,6 +8,7 @@ import ModernButton from "@/components/ModernButton";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { authCallbackNext, readNextParam } from "@/lib/safe-next";
 
 /**
  * Nút đăng nhập Google. Chỉ render khi `NEXT_PUBLIC_AUTH_GOOGLE === "true"`,
@@ -22,6 +23,11 @@ import { authClient } from "@/lib/auth-client";
  *   khi `result.isRegister`). Đây là đường vào cổng chọn vai trò.
  * - `errorCallbackURL`   — thất bại; better-auth gắn `?error=<code>` vào
  *   (oauth2/errors.mjs). Trỏ về /login để LoginForm dịch mã đó ra tiếng người.
+ *
+ * Cả `callbackURL` lẫn `newUserCallbackURL` đều mang `?next=` (sửa 2026-08-16).
+ * Trước đó cả hai là hằng số, nên người nhận link chia sẻ đăng nhập bằng Google
+ * xong bị thả về /courses và không hiểu chuyện gì vừa xảy ra — trong khi đường
+ * mật khẩu ngay bên dưới thì vẫn tôn trọng `next`.
  */
 export default function SocialButtons({
   disabled,
@@ -60,11 +66,26 @@ export default function SocialButtons({
   const handle = async () => {
     if (beforeStart && !beforeStart()) return;
     setPending(true);
+    // `?next=` do cổng auth đặt (GuestGate → /login?next=…, AuthGuard, proxy.ts).
+    // Đọc tại thời điểm BẤM chứ không lúc render — URL có thể vừa đổi.
+    // `authCallbackNext` LUÔN trả một chuỗi hợp lệ: better-auth ném FORBIDDEN
+    // INVALID_CALLBACK_URL nếu chuỗi không lọt regex của nó, và lúc đó nút này
+    // chết hẳn chứ không chỉ đi sai chỗ.
+    const next = authCallbackNext(
+      /* v8 ignore next -- handler chỉ chạy sau một cú bấm trong trình duyệt */
+      typeof window === "undefined" ? null : readNextParam(window.location.search),
+    );
+    // Người dùng MỚI phải qua cổng chọn vai trò trước, nên đích thật đi kèm để
+    // trang cổng tự chuyển tiếp (xem /onboarding/role).
+    const newUserTarget =
+      next === DEFAULT_ROUTE
+        ? ONBOARDING_ROLE_PATH
+        : `${ONBOARDING_ROLE_PATH}?next=${encodeURIComponent(next)}`;
     try {
       await authClient.signIn.social({
         provider: "google",
-        callbackURL: DEFAULT_ROUTE,
-        newUserCallbackURL: ONBOARDING_ROLE_PATH,
+        callbackURL: next,
+        newUserCallbackURL: newUserTarget,
         errorCallbackURL: "/login",
       });
     } finally {

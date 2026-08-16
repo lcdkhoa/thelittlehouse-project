@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import OnboardingRolePage from "./page";
 
@@ -98,6 +98,43 @@ describe("OnboardingRolePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
+  });
+
+  // Bug 2026-08-16: tài khoản Google tạo từ GIỮA một link chia sẻ bị đá qua cổng
+  // này, và cổng đánh rơi đích ⇒ người dùng hạ cánh ở /courses, không hiểu gì.
+  describe("giữ ?next= sau khi chọn vai trò", () => {
+    const SHARE = "/courses/he-tieu-hoa/learn?share=abc123";
+
+    /** jsdom cho `window === globalThis`, nên stub `location` là đủ. */
+    function withSearch(search: string) {
+      vi.stubGlobal("location", { ...window.location, search });
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("học viên đi tới next", async () => {
+      withSearch(`?next=${encodeURIComponent(SHARE)}`);
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith(SHARE));
+    });
+
+    // Cố ý: người tự khai là giáo viên đang dựng chỗ soạn bài, không phải đi học.
+    it("giáo viên vẫn về /teach dù có next", async () => {
+      withSearch(`?next=${encodeURIComponent(SHARE)}`);
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: /^Giáo viên/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/teach"));
+    });
+
+    it("từ chối next trỏ ra ngoài (open redirect)", async () => {
+      withSearch("?next=https%3A%2F%2Fevil.com");
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    });
   });
 
   it("điều hướng SAU khi session đã xoá xong — đi sớm là server vẫn thấy đăng nhập", async () => {

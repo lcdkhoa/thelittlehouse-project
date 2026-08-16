@@ -140,7 +140,7 @@ function toPlayerAttachment(a: {
 export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
-  opts: { guest?: ShareGuest | null; simulate?: boolean } = {},
+  opts: { guest?: ShareGuest | null; simulate?: boolean; shareGranted?: boolean } = {},
 ): Promise<CoursePlayerData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -212,9 +212,20 @@ export async function getCoursePlayerData(
   // PUBLIC / invited / enrolled rules.
   // Đây là PLAYER, tức nội dung bài học ⇒ `canViewContent` (§1.4): với khóa PRIVATE
   // một lời mời không còn đủ, phải đã ghi danh (trừ vai không ghi danh được — S1).
+  //
+  // `shareGranted` (2026-08-16) là cùng một ý đó cho người ĐÃ ĐĂNG NHẬP mà
+  // **không ghi danh được** — vai `teacher` không phải nhân sự của khoá. Bên gọi
+  // (`learn/page.tsx`) CHỈ được bật cờ này khi `canEnrollByRole(user)` là false:
+  // với người ghi danh được, cho xem mà không ghi danh sẽ khiến `getLessonGate`
+  // chặn mọi API ghi ⇒ học xong mất sạch. Xem luật L1/L2, plan 2026-08-16.
+  //
+  // Cờ này CỐ Ý không chảy vào `computeModuleLock` bên dưới: nó là quyền XEM
+  // khoá, không phải quyền mở module (bài học D-349).
+  const shareGranted = Boolean(opts.shareGranted);
   if (
     !isOwnerOrAdmin &&
     !isGuest &&
+    !shareGranted &&
     !canViewContent(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
     return null;

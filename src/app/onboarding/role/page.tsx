@@ -10,6 +10,7 @@ import ModernButton from "@/components/ModernButton";
 import { DEFAULT_ROUTE, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { readNextParam, safeNextPath } from "@/lib/safe-next";
 
 type Choice = "student" | "teacher";
 
@@ -59,9 +60,17 @@ export default function OnboardingRolePage() {
         body: JSON.stringify({ role }),
       });
       if (!res.ok) throw new Error("save failed");
+      // Đích thật do `SocialButtons` gửi kèm khi tạo tài khoản mới bằng Google
+      // (`newUserCallbackURL`), hoặc do `AuthGuard` gắn khi đá một tài khoản
+      // OAuth đang đứng giữa chừng qua đây. Không đọc nó thì người nhận link
+      // chia sẻ vừa đăng ký xong bị thả về /courses — lỗi 2026-08-16.
+      //
+      // CỐ Ý chỉ áp cho "học viên": người vừa tự khai là giáo viên đang dựng chỗ
+      // soạn bài, còn `/learn?share=` là bề mặt của người học.
+      const next = safeNextPath(readNextParam(window.location.search));
       // Điều hướng CHỈ khi đã lưu xong. Đi sớm là bị AuthGuard đá ngược về đây
       // vì mốc chưa được ghi — trông như trang bị treo.
-      router.push(role === "teacher" ? "/teach" : DEFAULT_ROUTE);
+      router.push(role === "teacher" ? "/teach" : (next ?? DEFAULT_ROUTE));
     } catch {
       setError(t("auth.onboarding.failed"));
       // Trả nút về trạng thái bấm được: giữ `pending` sau khi lỗi là khoá chết

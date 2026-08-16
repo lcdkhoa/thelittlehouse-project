@@ -129,6 +129,51 @@ describe("getCoursePlayerData", () => {
     expect(await getCoursePlayerData("course-1", otherTeacher)).toBeNull();
   });
 
+  // Link chia sẻ cho người ĐÃ ĐĂNG NHẬP (2026-08-16). Cờ này chỉ được bên gọi bật
+  // cho vai KHÔNG ghi danh được — xem luật L1/L2, plan 2026-08-16.
+  describe("shareGranted", () => {
+    const otherTeacher = { id: "t-other", email: "other@x.com", role: "teacher" };
+
+    beforeEach(() => {
+      prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+      prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    });
+
+    it("giáo viên KHÔNG phải nhân sự xem được khoá PRIVATE khi có shareGranted", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PRIVATE" }));
+      const data = await getCoursePlayerData("course-1", otherTeacher, { shareGranted: true });
+      expect(data).not.toBeNull();
+      expect(data!.enrolled).toBe(false);
+      expect(data!.isOwnerOrAdmin).toBe(false);
+    });
+
+    it("mở được cả khoá DRAFT — token đứng thay cho quyền hiển thị (D-233)", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+      const data = await getCoursePlayerData("course-1", otherTeacher, { shareGranted: true });
+      expect(data).not.toBeNull();
+    });
+
+    it("vẫn 'không thấy' khoá PRIVATE khi KHÔNG có shareGranted", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PRIVATE" }));
+      await expect(getCoursePlayerData("course-1", otherTeacher, {})).resolves.toBeNull();
+    });
+
+    // Chốt quan trọng: cờ này KHÔNG được chảy vào computeModuleLock (bài học D-349).
+    it("shareGranted KHÔNG mở khoá module (lịch/mật khẩu vẫn có hiệu lực)", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(
+        baseCourse({
+          visibility: "PRIVATE",
+          modules: [
+            moduleRow({ passwordHash: "hash", lessons: [lesson({ videoUrl: "http://v" })] }),
+          ],
+        }),
+      );
+      const data = await getCoursePlayerData("course-1", otherTeacher, { shareGranted: true });
+      expect(data!.modules[0].lock.locked).toBe(true);
+      expect(data!.modules[0].lessons[0].videoUrl).toBeNull();
+    });
+  });
+
   it("allows accepted co-teacher to bypass visibility gating", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({ visibility: "PRIVATE", teachers: [{ id: "t1" }] }),

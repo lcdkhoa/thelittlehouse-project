@@ -46,7 +46,13 @@ export default async function AuthGuard({
   // bằng Google vào /teach sẽ bị đá về /courses bởi khối roles và KHÔNG BAO GIỜ
   // tới được màn hỏi vai trò — đúng cái bế tắc cổng này sinh ra để gỡ.
   if (needsRoleChoice(user)) {
-    redirect(ONBOARDING_ROLE_PATH);
+    // Mang theo đường đang đứng: một tài khoản OAuth mới có thể bị đá qua đây từ
+    // GIỮA một link chia sẻ, và nếu cổng không biết đích thì sau khi chọn vai trò
+    // họ rơi về /courses (lỗi 2026-08-16). `x-pathname` do proxy.ts đặt và CÓ
+    // kèm query, nên `?share=` đi theo.
+    const path = (await headers()).get("x-pathname");
+    const next = path ? `?next=${encodeURIComponent(path)}` : "";
+    redirect(`${ONBOARDING_ROLE_PATH}${next}`);
   }
 
   if (roles && !roles.includes(user.role)) {

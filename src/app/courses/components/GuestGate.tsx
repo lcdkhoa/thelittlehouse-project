@@ -8,15 +8,11 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import Image from "next/image";
-import { useEffect, useState } from "react";
-import { useBrand } from "@/brands/BrandContext";
-import UtilityControls from "@/components/Header/components/UtilityControls";
+import { useState } from "react";
 import { ArrowIcon, ChevronIcon, KeyIcon, SproutIcon } from "@/components/icons";
-import MascotFigure from "@/components/Landing/MascotFigure";
-import WeatherScene from "@/components/Landing/WeatherScene";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
+import ShareEntryShell from "./ShareEntryShell";
 
 /**
  * GuestGate (D-237) — the full-screen entry gate a share-link guest sees before
@@ -26,10 +22,9 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * every navigation (the "frozen next lesson" bug). Lives once at the player
  * level (`PlayerShell`).
  *
- * It shares the signed-out landing's look — a light `WeatherScene` background,
- * the landing top bar (brand logo + language switch), and the same full-figure
- * `MascotFigure` beside the decision card — rather than the old opaque
- * brand-green scrim that drowned the mascot.
+ * Khung (nền `WeatherScene`, thanh trên, thẻ trắng, mascot) nằm ở
+ * `ShareEntryShell` — dùng chung với `ShareClaimGate` và `ShareLinkNotice`
+ * (2026-08-16). File này chỉ còn phần NỘI DUNG của thẻ.
  */
 export default function GuestGate({
   hydrated,
@@ -45,233 +40,112 @@ export default function GuestGate({
   onEnter: (name: string) => void;
 }) {
   const { t } = useTranslation();
-  const brand = useBrand();
   const [step, setStep] = useState<"choice" | "name">("choice");
   const [name, setName] = useState("");
-  const clip = brand.assets.mascotClip ?? "/clips/hi.webm";
-  const logoSrc = brand.assets.logo ?? brand.assets.favicon;
-
-  // Time-of-day for the shared WeatherScene tint — resolved on the client only
-  // (default day) so the gate can never trip an SSR hydration mismatch.
-  const [isDay, setIsDay] = useState(true);
-  useEffect(() => {
-    const hour = new Date().getHours();
-    setIsDay(hour >= 5 && hour < 18);
-  }, []);
 
   return (
-    <Box
-      sx={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1400,
-        overflow: "hidden",
-        bgcolor: "background.default",
-      }}
-    >
-      {/* Light, time-reactive background shared with the landing hero. */}
-      <WeatherScene isDay={isDay} />
-
-      <Box
-        sx={{
-          position: "relative",
-          zIndex: 3,
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        {/* Top bar — same chrome as the signed-out landing (logo + language). */}
-        <Box
-          component="header"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            px: { xs: 2.5, sm: 5 },
-            py: 2.5,
-            flexShrink: 0,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-            <Image
-              src={logoSrc}
-              alt={brand.siteName}
-              width={60}
-              height={60}
-              style={{ objectFit: "contain" }}
-            />
-            <Typography
-              sx={{
-                fontFamily: "var(--font-display)",
-                fontWeight: 800,
-                fontSize: "1.1rem",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {brand.siteName}
+    <ShareEntryShell>
+      {!hydrated ? (
+        <Stack sx={{ alignItems: "center", py: 5, gap: 2 }}>
+          <CircularProgress size={28} />
+        </Stack>
+      ) : step === "choice" ? (
+        <Stack spacing={2.5}>
+          <Stack spacing={1} sx={{ alignItems: "center", textAlign: "center" }}>
+            {courseTitle ? (
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 800,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "primary.main",
+                }}
+              >
+                {courseTitle}
+              </Typography>
+            ) : null}
+            <Typography variant="h4" sx={{ fontWeight: 800 }}>
+              {t("guest.entry.heading")}
             </Typography>
-          </Box>
+            <Typography variant="body2" color="text.secondary">
+              {t("guest.entry.invited")}
+            </Typography>
+          </Stack>
 
-          <UtilityControls notifications={false} account={false} frosted sx={{ gap: 1.25 }} />
-        </Box>
-
-        {/* Foreground: decision card beside the full-figure mascot (stacked on
-            mobile, card first). */}
-        <Box
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            px: { xs: 2.5, md: 6 },
-            py: { xs: 3, md: 4 },
-          }}
-        >
-          <Box
-            sx={{
-              width: "100%",
-              maxWidth: 1040,
-              display: "flex",
-              flexDirection: { xs: "column-reverse", md: "row" },
-              alignItems: "center",
-              justifyContent: "center",
-              gap: { xs: 2.5, md: 8 },
-            }}
-          >
-            {/* The decision card. */}
-            <Box
-              sx={{
-                position: "relative",
-                width: "100%",
-                maxWidth: 460,
-                flexShrink: 0,
-                borderRadius: "24px",
-                bgcolor: "background.paper",
-                border: "1px solid",
-                borderColor: "divider",
-                boxShadow: "0 20px 60px rgba(0,0,0,0.12)",
-                p: { xs: 3, sm: 4 },
-              }}
-            >
-              {!hydrated ? (
-                <Stack sx={{ alignItems: "center", py: 5, gap: 2 }}>
-                  <CircularProgress size={28} />
-                </Stack>
-              ) : step === "choice" ? (
-                <Stack spacing={2.5}>
-                  <Stack spacing={1} sx={{ alignItems: "center", textAlign: "center" }}>
-                    {courseTitle ? (
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 800,
-                          letterSpacing: "0.08em",
-                          textTransform: "uppercase",
-                          color: "primary.main",
-                        }}
-                      >
-                        {courseTitle}
-                      </Typography>
-                    ) : null}
-                    <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                      {t("guest.entry.heading")}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t("guest.entry.invited")}
-                    </Typography>
-                  </Stack>
-
-                  <Stack spacing={1.5}>
-                    <ChoiceRow
-                      component={MuiLink}
-                      href={loginHref}
-                      icon={<KeyIcon size={20} />}
-                      title={t("guest.entry.haveAccount")}
-                      hint={t("guest.entry.haveAccountHint")}
-                      primary
-                    />
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
-                      <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          color: "text.disabled",
-                          textTransform: "uppercase",
-                          letterSpacing: ".1em",
-                        }}
-                      >
-                        {t("guest.entry.or")}
-                      </Typography>
-                      <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
-                    </Stack>
-                    <ChoiceRow
-                      onClick={() => setStep("name")}
-                      icon={<SproutIcon size={20} />}
-                      title={t("guest.entry.asGuest")}
-                      hint={t("guest.entry.asGuestHint")}
-                    />
-                  </Stack>
-                </Stack>
-              ) : (
-                <Stack spacing={2.5}>
-                  <Stack spacing={0.5} sx={{ textAlign: "center" }}>
-                    <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                      {t("guest.entry.nameHeading")}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t("guest.entry.nameHint")}
-                    </Typography>
-                  </Stack>
-                  <TextField
-                    label={t("guest.entry.nameLabel")}
-                    placeholder={t("guest.entry.namePlaceholder")}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && name.trim()) onEnter(name.trim());
-                    }}
-                    autoFocus
-                    fullWidth
-                  />
-                  <Stack spacing={1}>
-                    <ModernButton
-                      buttonVariant="primary"
-                      disabled={!name.trim()}
-                      onClick={() => onEnter(name.trim())}
-                      withArrow
-                    >
-                      {t("guest.entry.start")}
-                    </ModernButton>
-                    <ModernButton
-                      buttonVariant="ghost"
-                      size="small"
-                      startIcon={<ArrowIcon size={16} sx={{ transform: "rotate(180deg)" }} />}
-                      onClick={() => setStep("choice")}
-                    >
-                      {t("guest.entry.back")}
-                    </ModernButton>
-                  </Stack>
-                </Stack>
-              )}
-            </Box>
-
-            {/* Full-figure mascot — the same character as the landing hero. Hidden
-              on the smallest screens so the decision card always fits. */}
-            <MascotFigure
-              src={clip}
-              label={`${brand.siteName} mascot`}
-              sx={{
-                display: { xs: "none", sm: "flex" },
-                width: { xs: "min(70vw, 300px)", md: "clamp(300px, 30vw, 440px)" },
-                height: { xs: "min(42vh, 340px)", md: "min(72vh, 560px)" },
-              }}
+          <Stack spacing={1.5}>
+            <ChoiceRow
+              component={MuiLink}
+              href={loginHref}
+              icon={<KeyIcon size={20} />}
+              title={t("guest.entry.haveAccount")}
+              hint={t("guest.entry.haveAccountHint")}
+              primary
             />
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+              <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.disabled",
+                  textTransform: "uppercase",
+                  letterSpacing: ".1em",
+                }}
+              >
+                {t("guest.entry.or")}
+              </Typography>
+              <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
+            </Stack>
+            <ChoiceRow
+              onClick={() => setStep("name")}
+              icon={<SproutIcon size={20} />}
+              title={t("guest.entry.asGuest")}
+              hint={t("guest.entry.asGuestHint")}
+            />
+          </Stack>
+        </Stack>
+      ) : (
+        <Stack spacing={2.5}>
+          <Stack spacing={0.5} sx={{ textAlign: "center" }}>
+            <Typography variant="h4" sx={{ fontWeight: 800 }}>
+              {t("guest.entry.nameHeading")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t("guest.entry.nameHint")}
+            </Typography>
+          </Stack>
+          <TextField
+            label={t("guest.entry.nameLabel")}
+            placeholder={t("guest.entry.namePlaceholder")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && name.trim()) onEnter(name.trim());
+            }}
+            autoFocus
+            fullWidth
+          />
+          <Stack spacing={1}>
+            <ModernButton
+              buttonVariant="primary"
+              disabled={!name.trim()}
+              onClick={() => onEnter(name.trim())}
+              withArrow
+            >
+              {t("guest.entry.start")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="ghost"
+              size="small"
+              startIcon={<ArrowIcon size={16} sx={{ transform: "rotate(180deg)" }} />}
+              onClick={() => setStep("choice")}
+            >
+              {t("guest.entry.back")}
+            </ModernButton>
+          </Stack>
+        </Stack>
+      )}
+    </ShareEntryShell>
   );
 }
 
