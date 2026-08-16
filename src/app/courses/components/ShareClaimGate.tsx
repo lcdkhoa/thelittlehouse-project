@@ -64,9 +64,12 @@ export default function ShareClaimGate({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/courses/${courseId}/enroll?share=${shareToken}`, {
-        method: "POST",
-      });
+      // Mã hoá dù token sinh ra là hex thuần (`randomBytes(9).toString("hex")`):
+      // giá trị đi vào đây từ query string nên về nguyên tắc là dữ liệu ngoài.
+      const res = await fetch(
+        `/api/courses/${courseId}/enroll?share=${encodeURIComponent(shareToken)}`,
+        { method: "POST" },
+      );
       // Envelope của repo là { success, data } — HTTP 200 kèm success:false vẫn là
       // lỗi, nên phải soi cả hai chứ không chỉ `res.ok`.
       const json = (await res.json().catch(() => ({}))) as { success?: boolean };
