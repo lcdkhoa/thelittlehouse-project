@@ -14,10 +14,16 @@ import AuthTextField from "@/components/Auth/AuthTextField";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { readNextParam, safeNextPath } from "@/lib/safe-next";
 
 /**
  * Post-login destination: honor a `?next=` set by the auth gate, but only for
  * safe in-app paths (avoid open redirects). Falls back to the course list.
+ *
+ * Luật lọc nằm ở `@/lib/safe-next` chứ không còn ở đây (2026-08-16): trước đó nó
+ * là hàm riêng của file này, nên nút đăng nhập Google (`SocialButtons`) không
+ * với tới được và luôn đi về `DEFAULT_ROUTE` — người nhận link chia sẻ đăng nhập
+ * xong bị thả về /courses.
  */
 function nextTarget(): string {
   /* v8 ignore next -- nextTarget is only called from the client-only submit
@@ -25,12 +31,7 @@ function nextTarget(): string {
    * defined at call time; this SSR guard is defensive and unreachable in
    * practice without deleting the jsdom global, which would break RTL itself. */
   if (typeof window === "undefined") return DEFAULT_ROUTE;
-  const next = new URLSearchParams(window.location.search).get("next");
-  // Same-origin path only: must start with a single "/" and contain no
-  // backslash (browsers normalize "\" → "/", so "/\evil.com" becomes the
-  // protocol-relative "//evil.com" — an open redirect). See D-147 review.
-  if (next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) return next;
-  return DEFAULT_ROUTE;
+  return safeNextPath(readNextParam(window.location.search)) ?? DEFAULT_ROUTE;
 }
 
 /**
