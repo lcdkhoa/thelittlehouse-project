@@ -212,7 +212,11 @@ Danh sách máy đọc được nằm ở `scripts/check-layout-guard.ts`; hiệ
 
 1. **Chạy `npm run test:layout`** (Playwright, trình duyệt thật) trước khi merge, rồi **dán SỐ ĐO
    vào Decision Log** — không viết "đã kiểm, ổn". Trang học bài cần `LAYOUT_PLAYER_URL` trỏ tới một
-   link `?share=`; **đừng commit token vào repo** (nó mở quyền xem một khoá riêng tư).
+   link `?share=`; **đừng commit token vào repo** (nó mở quyền xem một khoá riêng tư). Dữ liệu đo là
+   khoá cố định `qa-layout`, dựng bằng `npm run seed:qa-layout` (idempotent, giữ nguyên token cũ) —
+   **đừng trỏ cổng vào khoá của khách hàng**, vì khi đó cổng đỏ theo nội dung người ta sửa. Khoá này
+   PRIVATE nên ẩn với khách và học sinh, **nhưng admin thấy mọi khoá** (`get-course.ts:32`), nên nó
+   hiện trong danh mục của tài khoản admin — đó là chủ ý, không phải lỗi.
 2. **"Chưa kiểm được vì cần đăng nhập" KHÔNG phải lý do được ship.** Link `?share=` vào thẳng trang
    học bài mà không cần tài khoản (D-233). Chính câu đó trong commit message của D-390 là chỗ D-392
    lọt lưới.

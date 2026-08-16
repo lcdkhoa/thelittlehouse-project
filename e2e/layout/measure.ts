@@ -83,6 +83,27 @@ export async function gotoAndConfirm(page: Page, url: string, expectPath: RegExp
 }
 
 /**
+ * Token trong `LAYOUT_PLAYER_URL` còn hiệu lực không.
+ *
+ * Token bị xoay vòng / tắt / khoá bị xoá đều cho ra cùng một màn hình
+ * `ShareLinkNotice` (D-391), và khi đó `lesson-scroll` KHÔNG BAO GIỜ xuất hiện.
+ * Không bắt riêng ca này thì cổng chỉ báo timeout chung chung sau 25 giây, và
+ * người đọc log ở đúng lúc deploy phải đi đoán xem hỏng vì code hay vì dữ liệu.
+ */
+export async function assertShareLinkStillValid(page: Page) {
+  const notice = page.locator("[data-testid='share-link-notice']");
+  if (await notice.isVisible().catch(() => false)) {
+    const kind = await notice.getAttribute("data-kind");
+    throw new Error(
+      `LAYOUT_PLAYER_URL không còn dùng được (ShareLinkNotice kind="${kind}"). ` +
+        `Token đã bị xoay vòng/tắt, hoặc khoá đã bị xoá. ` +
+        `Chạy \`npm run seed:qa-layout\` rồi cập nhật secret LAYOUT_PLAYER_URL. ` +
+        `ĐÂY LÀ LỖI DỮ LIỆU, KHÔNG PHẢI LỖI LAYOUT.`,
+    );
+  }
+}
+
+/**
  * Qua cổng khách của trình phát nếu nó hiện ra (link `?share=`, D-233).
  * Cổng có HAI bước: chọn đường "vào học với tư cách khách", rồi mới nhập tên.
  */

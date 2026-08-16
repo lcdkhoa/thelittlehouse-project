@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   APP_SCROLL,
+  assertShareLinkStillValid,
   measure,
   passGuestGateIfPresent,
   scrollables,
@@ -29,6 +30,7 @@ test.describe("trang học bài", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto(PLAYER_URL!, { waitUntil: "domcontentloaded" });
+    await assertShareLinkStillValid(page);
     await passGuestGateIfPresent(page);
     await page.locator("[data-testid='lesson-scroll']").waitFor({ state: "visible" });
     // Bài phải DÀI hơn khung đọc thì phép đo "cái gì cuộn" mới có nghĩa; bài
