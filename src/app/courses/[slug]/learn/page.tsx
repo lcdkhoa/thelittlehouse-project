@@ -5,7 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { normalizeCourseBackground } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
-import { resolveShareGuest } from "@/lib/share-access";
+import { canEnrollByRole, getCourseViewAccess } from "@/lib/course-access";
+import { resolveSharedCourse } from "@/lib/share-access";
 import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
 import { lessonTypeHasBody } from "@/lib/validation";
@@ -21,6 +22,8 @@ import LessonPane from "../../components/LessonPane";
 import CourseNotes from "../../components/notes/CourseNotes";
 import { resolvePlayerChrome } from "../../components/player-chrome";
 import PlayerShell from "../../components/PlayerShell";
+import ShareClaimGate from "../../components/ShareClaimGate";
+import ShareLinkNotice from "../../components/ShareLinkNotice";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,13 +56,55 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const shareToken = typeof sp.share === "string" ? sp.share : undefined;
 
   const user = await getCurrentUser();
-  // Logged-in users ignore the share token and learn normally (persisted).
-  const guest = !user && shareToken ? await resolveShareGuest(slug, shareToken) : null;
+
+  // ── Link chia sẻ (D-233, sửa lớn 2026-08-16) ───────────────────────────────
+  // Dòng này TỪNG là `!user && shareToken ? … : null`, tức có phiên là VỨT token.
+  // Với khoá PRIVATE thì `canViewContent` đòi đã ghi danh, nên người vừa đăng
+  // nhập theo link rơi thẳng vào 404 — đúng lỗi khách hàng báo.
+  const shared = shareToken ? await resolveSharedCourse(slug, shareToken) : null;
+
+  // Token có mặt nhưng không giải ra khoá nào: sai, đã tắt, đã xoay vòng, hoặc
+  // slug không tồn tại. Trả CÙNG MỘT trang cho cả bốn ca — phân biệt là làm lộ
+  // sự tồn tại của khoá. Trước đây chỗ này là `notFound()`.
+  if (shareToken && !shared) return <ShareLinkNotice kind="invalid" slug={slug} />;
+
+  const guest =
+    !user && shared ? { kind: "guest" as const, courseId: shared.courseId, slug } : null;
+
+  // Người ĐÃ ĐĂNG NHẬP cầm token hợp lệ nhưng chưa có quyền xem nội dung.
+  let shareGranted = false;
+  if (user && shared) {
+    const access = await getCourseViewAccess(shared.courseId, user);
+    const alreadyIn = Boolean(access?.isOwnerOrAdmin || access?.canViewContent);
+    if (!alreadyIn) {
+      if (canEnrollByRole(user)) {
+        // Luật L3: khoá DRAFT thì ghi danh cũng vô ích — `canViewContent` trả
+        // false cho DRAFT KỂ CẢ khi đã ghi danh (course-access.ts:78), nên cho
+        // ghi danh sẽ đẻ ra trạng thái đọc-được-nhưng-ghi-403. Nói thẳng ra.
+        if (shared.visibility === "DRAFT") return <ShareLinkNotice kind="draft" slug={slug} />;
+        // Luật L1: người ghi danh ĐƯỢC thì phải ghi danh, không cho xem chay —
+        // `getLessonGate` không biết tới token nên mọi API ghi sẽ 403 và học
+        // xong mất sạch. Player KHÔNG được dựng ở nhánh này.
+        return (
+          <ShareClaimGate courseId={shared.courseId} courseSlug={slug} shareToken={shareToken!} />
+        );
+      }
+      // Luật L2: vai `teacher` không phải nhân sự KHÔNG ghi danh được
+      // (`assertLearner`), nên token cấp quyền XEM. Đúng bằng ngoại lệ "giáo viên
+      // được mời" đã có ở course-access.ts:80 — không sinh chênh lệch đọc/ghi mới.
+      shareGranted = true;
+    }
+  }
+
   // Mô phỏng học sinh chặt (D-349). Truyền thẳng vào loader vì nó quyết định cổng
   // gating; với người KHÔNG phải nhân sự, loader trả isOwnerOrAdmin=false nên cờ
   // này vô nghĩa — họ vốn đã chịu mọi hạn chế. `preview` bên dưới chốt lại lần nữa.
   const wantsSimulate = sp.preview === "1" && sp.simulate === "1";
-  const data = await getCoursePlayerData(slug, user, { guest, simulate: wantsSimulate });
+  const data = await getCoursePlayerData(slug, user, {
+    guest,
+    simulate: wantsSimulate,
+    shareGranted,
+  });
   if (!data) notFound();
 
   const isGuest = !user && !!guest;
