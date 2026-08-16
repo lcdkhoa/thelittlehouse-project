@@ -118,3 +118,40 @@ describe("ClientWrapper — chân trang (D-390)", () => {
     expect(getComputedStyle(holder).flex).toBe("1 0 auto");
   });
 });
+
+// ─── Trang học bài tự quản chiều cao (D-392) ────────────────────────────────
+// `flex-basis: auto` bắt khối chứa lấy chiều cao THEO NỘI DUNG. Trình duyệt đo
+// nội dung đó với chiều cao bất định, nên `height: 100%` của `PlayerShell` giải
+// ra `auto`: thẻ bài cao bằng cả bài, `overflow-y: auto` bên trong nó mất tác
+// dụng, và cả trang cuộn thay cho ruột bài. Đo trên production 16/08/2026:
+// rãnh cuộn app clientHeight 720 / scrollHeight 3930, còn `lesson-scroll` có
+// clientHeight === scrollHeight === 3662 (không cuộn nổi một pixel nào).
+//
+// jsdom KHÔNG tính layout flex, nên nó không dựng lại được cảnh đó. Thứ jsdom
+// đọc được — và cũng đúng là cơ chế gây lỗi — là ba giá trị dưới đây. Bằng
+// chứng thật nằm ở phép đo trình duyệt, ghi trong D-392.
+describe("ClientWrapper — trang học bài tự quản chiều cao (D-392)", () => {
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn();
+  });
+
+  it("cho khối chứa một chiều cao XÁC ĐỊNH trên trang học bài", () => {
+    path = "/courses/toan-9/learn";
+    renderT();
+    const holder = screen.getByTestId("child").parentElement as HTMLElement;
+    const cs = getComputedStyle(holder);
+    expect(cs.flexBasis).toBe("0%");
+    expect(cs.flexShrink).toBe("1");
+    expect(cs.minHeight).toBe("0px");
+  });
+
+  it("giữ nguyên khối co giãn theo nội dung ở những route có chân trang", () => {
+    // Đảo chiều của test trên: sửa cho trang học bài KHÔNG được đổi hành vi của
+    // các trang thường, nếu không chân trang lại treo lơ lửng (đúng lỗi D-390 đã sửa).
+    path = "/courses";
+    renderT();
+    const cs = getComputedStyle(screen.getByTestId("child").parentElement as HTMLElement);
+    expect(cs.flexBasis).toBe("auto");
+    expect(cs.flexShrink).toBe("0");
+  });
+});

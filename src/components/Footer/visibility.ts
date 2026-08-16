@@ -2,13 +2,12 @@
 // Cùng khuôn với `src/components/Header/visibility.ts`: một vị ngữ duy nhất, để
 // app shell và chính chân trang không bao giờ lệch nhau.
 
-/**
- * Trang học bài của học sinh. Owner chốt 2026-08-15: chân trang KHÔNG được xuất
- * hiện ở đây. Đây là bề mặt tập trung — người học đang xem video, làm bài, và
- * `PlayerShell` tự quản chiều cao + rãnh cuộn của nó; nhét một khối liên kết
- * marketing vào cuối là mời người ta rời bài giữa chừng.
- */
-const PLAYER_ROUTE = /^\/courses\/[^/]+\/learn(\/|$)/;
+// Trang học bài của học sinh. Owner chốt 2026-08-15: chân trang KHÔNG được xuất
+// hiện ở đây. Đây là bề mặt tập trung — người học đang xem video, làm bài, và
+// `PlayerShell` tự quản chiều cao + rãnh cuộn của nó; nhét một khối liên kết
+// marketing vào cuối là mời người ta rời bài giữa chừng.
+// Vị ngữ dùng chung với header + app shell (D-392) — xem `src/lib/player-route.ts`.
+import { isPlayerRoute } from "@/lib/player-route";
 
 /**
  * Các trang dùng `AuthShell` — khung chia đôi, cao đúng một màn hình theo thiết
@@ -33,7 +32,7 @@ const AUTH_SHELL_ROUTES = [
  */
 export function isFooterHidden(pathname: string): boolean {
   if (pathname === "/") return true;
-  if (PLAYER_ROUTE.test(pathname)) return true;
+  if (isPlayerRoute(pathname)) return true;
   // So khớp theo TIỀN TỐ có ranh giới, không phải `startsWith` trần: "/loginx"
   // là một route khác và phải giữ chân trang của nó.
   return AUTH_SHELL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));

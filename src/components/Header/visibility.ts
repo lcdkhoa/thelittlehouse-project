@@ -3,6 +3,9 @@
 // reserves the right top padding). Keeping the predicate in one place avoids the
 // header and the layout drifting apart.
 
+// The course-player predicate is shared with the footer + the app shell (D-392).
+import { isPlayerRoute } from "@/lib/player-route";
+
 /** Height of the transparent overlay header, in px. */
 export const HEADER_HEIGHT = 64;
 
@@ -31,7 +34,7 @@ const AUTH_SHELL_ROUTES = [
  */
 export function isHeaderHidden(pathname: string): boolean {
   if (pathname === "/") return true;
-  if (/^\/courses\/[^/]+\/learn(\/|$)/.test(pathname)) return true;
+  if (isPlayerRoute(pathname)) return true;
   // Prefix match (not equality): /onboarding/role is a child route, and the
   // others may gain children later. Guard the boundary so a future "/loginx"
   // doesn't silently lose its header.
