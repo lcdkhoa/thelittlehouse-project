@@ -18,14 +18,13 @@ import ShareEntryShell from "./ShareEntryShell";
  * - `draft` — khoá có thật, token đúng, nhưng chưa xuất bản. `canViewContent`
  *   trả false cho DRAFT kể cả khi đã ghi danh (course-access.ts:78), nên ghi
  *   danh không cứu được gì (luật L3, plan 2026-08-16).
+ *
+ * Đường thoát DUY NHẤT là `/courses`. Cố ý không có link sang `/courses/<slug>`:
+ * `canViewOverview` (course-access.ts:46) trả **false** cho DRAFT với mọi người
+ * không phải chủ/admin, và với `invalid` thì ta còn không biết slug có thật hay
+ * không — cả hai đường đều dẫn thẳng vào 404, tức đúng thứ màn hình này thay thế.
  */
-export default function ShareLinkNotice({
-  kind,
-  slug,
-}: {
-  kind: "invalid" | "draft";
-  slug: string;
-}) {
+export default function ShareLinkNotice({ kind }: { kind: "invalid" | "draft" }) {
   const { t } = useTranslation();
   // Hai ẩn dụ khác nhau có chủ ý: `invalid` là "hỏng, cần xin link mới" (cảnh
   // báo), `draft` là "chưa tới lúc" (đồng hồ cát). Cả hai đều là icon nhà sẵn có
@@ -43,16 +42,9 @@ export default function ShareLinkNotice({
             {t(`shareLink.${kind}.body`)}
           </Typography>
         </Stack>
-        <Stack spacing={1} sx={{ alignItems: "center" }}>
-          {kind === "draft" ? (
-            <MuiLink component={Link} href={`/courses/${slug}`} underline="hover">
-              {t("shareLink.claim.overview")}
-            </MuiLink>
-          ) : null}
-          <MuiLink component={Link} href="/courses" underline="hover">
-            {t("shareLink.backToCourses")}
-          </MuiLink>
-        </Stack>
+        <MuiLink component={Link} href="/courses" underline="hover">
+          {t("shareLink.backToCourses")}
+        </MuiLink>
       </Stack>
     </ShareEntryShell>
   );

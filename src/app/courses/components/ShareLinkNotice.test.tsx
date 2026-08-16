@@ -14,38 +14,34 @@ import ShareLinkNotice from "./ShareLinkNotice";
 
 describe("ShareLinkNotice", () => {
   it("kind=invalid: nói link hết hiệu lực", () => {
-    render(<ShareLinkNotice kind="invalid" slug="he-tieu-hoa" />);
+    render(<ShareLinkNotice kind="invalid" />);
     expect(screen.getByText("shareLink.invalid.heading")).toBeInTheDocument();
     expect(screen.getByText("shareLink.invalid.body")).toBeInTheDocument();
   });
 
   it("kind=draft: nói khoá chưa xuất bản", () => {
-    render(<ShareLinkNotice kind="draft" slug="he-tieu-hoa" />);
+    render(<ShareLinkNotice kind="draft" />);
     expect(screen.getByText("shareLink.draft.heading")).toBeInTheDocument();
     expect(screen.getByText("shareLink.draft.body")).toBeInTheDocument();
   });
 
   it("luôn có đường thoát về danh sách khoá học", () => {
-    render(<ShareLinkNotice kind="invalid" slug="he-tieu-hoa" />);
+    render(<ShareLinkNotice kind="invalid" />);
     expect(screen.getByRole("link", { name: "shareLink.backToCourses" })).toHaveAttribute(
       "href",
       "/courses",
     );
   });
 
-  // Với kind=invalid ta KHÔNG biết khoá có tồn tại hay không (token sai và slug
-  // sai trả về cùng một thứ), nên không được mời người ta bấm vào trang giới
-  // thiệu của một slug có thể không có thật.
-  it("kind=invalid KHÔNG dẫn tới trang giới thiệu khoá", () => {
-    render(<ShareLinkNotice kind="invalid" slug="he-tieu-hoa" />);
-    expect(screen.queryByRole("link", { name: "shareLink.claim.overview" })).toBeNull();
-  });
-
-  it("kind=draft có dẫn tới trang giới thiệu khoá (khoá chắc chắn tồn tại)", () => {
-    render(<ShareLinkNotice kind="draft" slug="he-tieu-hoa" />);
-    expect(screen.getByRole("link", { name: "shareLink.claim.overview" })).toHaveAttribute(
-      "href",
-      "/courses/he-tieu-hoa",
-    );
+  // KHÔNG dẫn tới `/courses/<slug>` ở BẤT KỲ ca nào:
+  //  - `invalid`: ta không biết slug có thật hay không (token sai và slug sai cho
+  //    ra cùng một thứ), mời bấm là mời vào 404.
+  //  - `draft`: `canViewOverview` (course-access.ts:46) trả **false** cho DRAFT
+  //    với mọi người không phải chủ/admin ⇒ trang giới thiệu cũng 404. Người
+  //    thấy màn hình này chính là nhóm bị 404 đó.
+  it.each([["invalid"], ["draft"]])("kind=%s KHÔNG có link tới trang giới thiệu khoá", (kind) => {
+    const { container } = render(<ShareLinkNotice kind={kind as "invalid" | "draft"} />);
+    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/courses"]);
   });
 });

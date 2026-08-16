@@ -3745,7 +3745,6 @@ export const vi = {
       body: "Ghi danh để lưu tiến độ, làm bài và nhận chứng chỉ.",
       signedInAs: "Đăng nhập với {email}",
       enroll: "Ghi danh & bắt đầu học",
-      overview: "Xem giới thiệu khoá học",
       failed: "Không ghi danh được. Hãy thử lại.",
     },
     migrate: {

@@ -63,11 +63,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // nhập theo link rơi thẳng vào 404 — đúng lỗi khách hàng báo.
   const shared = shareToken ? await resolveSharedCourse(slug, shareToken) : null;
 
-  // Token có mặt nhưng không giải ra khoá nào: sai, đã tắt, đã xoay vòng, hoặc
-  // slug không tồn tại. Trả CÙNG MỘT trang cho cả bốn ca — phân biệt là làm lộ
-  // sự tồn tại của khoá. Trước đây chỗ này là `notFound()`.
-  if (shareToken && !shared) return <ShareLinkNotice kind="invalid" slug={slug} />;
-
+  // CỐ Ý không bỏ cuộc ngay khi token hỏng: một token đã xoay vòng nằm trong
+  // bookmark cũ không được cướp quyền mà người dùng vốn có bằng đường khác (đã
+  // ghi danh, chủ khoá, trợ giảng). Cứ đi tiếp với `shared = null` như thể không
+  // có token; phần giải thích nằm ở dưới, SAU khi loader đã nói là không có
+  // quyền nào cả.
   const guest =
     !user && shared ? { kind: "guest" as const, courseId: shared.courseId, slug } : null;
 
@@ -81,13 +81,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         // Luật L3: khoá DRAFT thì ghi danh cũng vô ích — `canViewContent` trả
         // false cho DRAFT KỂ CẢ khi đã ghi danh (course-access.ts:78), nên cho
         // ghi danh sẽ đẻ ra trạng thái đọc-được-nhưng-ghi-403. Nói thẳng ra.
-        if (shared.visibility === "DRAFT") return <ShareLinkNotice kind="draft" slug={slug} />;
+        if (shared.visibility === "DRAFT") return <ShareLinkNotice kind="draft" />;
         // Luật L1: người ghi danh ĐƯỢC thì phải ghi danh, không cho xem chay —
         // `getLessonGate` không biết tới token nên mọi API ghi sẽ 403 và học
         // xong mất sạch. Player KHÔNG được dựng ở nhánh này.
-        return (
-          <ShareClaimGate courseId={shared.courseId} courseSlug={slug} shareToken={shareToken!} />
-        );
+        return <ShareClaimGate courseId={shared.courseId} shareToken={shareToken!} />;
       }
       // Luật L2: vai `teacher` không phải nhân sự KHÔNG ghi danh được
       // (`assertLearner`), nên token cấp quyền XEM. Đúng bằng ngoại lệ "giáo viên
@@ -105,7 +103,13 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     simulate: wantsSimulate,
     shareGranted,
   });
-  if (!data) notFound();
+  if (!data) {
+    // Đến bằng một link chia sẻ mà không có quyền nào khác ⇒ nói cho họ biết
+    // link đã hết hiệu lực, đừng ném ra "trang không tồn tại". Không có token
+    // thì giữ nguyên `notFound()` như cũ — không làm lộ sự tồn tại của khoá.
+    if (shareToken) return <ShareLinkNotice kind="invalid" />;
+    notFound();
+  }
 
   const isGuest = !user && !!guest;
 

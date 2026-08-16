@@ -41,11 +41,9 @@ function readGuestCount(courseId: string): number {
 
 export default function ShareClaimGate({
   courseId,
-  courseSlug,
   shareToken,
 }: {
   courseId: string;
-  courseSlug: string;
   shareToken: string;
 }) {
   const { t } = useTranslation();
@@ -127,9 +125,14 @@ export default function ShareClaimGate({
             <Typography variant="body2" color="text.secondary">
               {t("shareLink.claim.body")}
             </Typography>
-            <Typography variant="caption" color="text.disabled">
-              {t("shareLink.claim.signedInAs", { email: user?.email ?? "" })}
-            </Typography>
+            {/* Chỉ vẽ khi ĐÃ có email. `useAuth` hydrate bất đồng bộ sau khi
+                server render, nên vẽ vô điều kiện sẽ chớp một nhịp "Đăng nhập
+                với " rỗng đuôi. */}
+            {user?.email ? (
+              <Typography variant="caption" color="text.disabled">
+                {t("shareLink.claim.signedInAs", { email: user.email })}
+              </Typography>
+            ) : null}
           </Stack>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
           <Stack spacing={1.5} sx={{ alignItems: "center" }}>
@@ -142,8 +145,12 @@ export default function ShareClaimGate({
             >
               {t("shareLink.claim.enroll")}
             </ModernButton>
-            <MuiLink component={Link} href={`/courses/${courseSlug}`} underline="hover">
-              {t("shareLink.claim.overview")}
+            {/* Đường thoát trỏ `/courses`, KHÔNG phải `/courses/<slug>`:
+                `canViewOverview` (course-access.ts:46) trả false cho khoá PRIVATE
+                với người chưa được mời và chưa ghi danh — tức đúng nhóm đang nhìn
+                cổng này — nên trang giới thiệu sẽ 404 với họ. */}
+            <MuiLink component={Link} href="/courses" underline="hover">
+              {t("shareLink.backToCourses")}
             </MuiLink>
           </Stack>
         </Stack>

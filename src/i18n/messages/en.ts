@@ -3752,7 +3752,6 @@ export const en: Messages = {
       body: "Enroll to save your progress, take assessments, and earn a certificate.",
       signedInAs: "Signed in as {email}",
       enroll: "Enroll & start learning",
-      overview: "View course overview",
       failed: "Couldn't enroll. Please try again.",
     },
     migrate: {

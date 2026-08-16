@@ -9,9 +9,8 @@ vi.mock("./ShareEntryShell", () => ({
 vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({ t: (k: string) => k, locale: "vi", setLocale: () => {} }),
 }));
-vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u-s", email: "s@x.com", role: "student" } }),
-}));
+const authUser = { current: { id: "u-s", email: "s@x.com", role: "student" } as unknown };
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: authUser.current }) }));
 
 const mockRefresh = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
@@ -28,11 +27,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("fetch", mockFetch);
   localStorage.clear();
+  authUser.current = { id: "u-s", email: "s@x.com", role: "student" };
 });
 afterEach(() => vi.unstubAllGlobals());
 
 function renderGate() {
-  render(<ShareClaimGate courseId="c1" courseSlug="he-tieu-hoa" shareToken="tok" />);
+  render(<ShareClaimGate courseId="c1" shareToken="tok" />);
 }
 const enrollBtn = () => screen.getByRole("button", { name: "shareLink.claim.enroll" });
 
@@ -40,6 +40,25 @@ describe("ShareClaimGate", () => {
   it("hiện email đang đăng nhập để người dùng biết mình là ai", () => {
     renderGate();
     expect(screen.getByText("shareLink.claim.signedInAs")).toBeInTheDocument();
+  });
+
+  // `useAuth` hydrate bất đồng bộ SAU khi server render, nên nhịp đầu `user` là
+  // null. Vẽ vô điều kiện sẽ chớp một dòng "Đăng nhập với " cụt đuôi.
+  it("chưa có email thì KHÔNG vẽ dòng 'đăng nhập với'", () => {
+    authUser.current = null;
+    renderGate();
+    expect(screen.queryByText("shareLink.claim.signedInAs")).toBeNull();
+    // Nút ghi danh vẫn phải có — người dùng không bị kẹt chờ hydrate.
+    expect(enrollBtn()).toBeInTheDocument();
+  });
+
+  // `canViewOverview` (course-access.ts:46) trả false cho khoá PRIVATE với người
+  // KHÔNG được mời và CHƯA ghi danh — tức đúng nhóm đang nhìn cổng này. Dẫn họ
+  // sang `/courses/<slug>` là mời vào 404.
+  it("đường thoát KHÔNG trỏ vào trang giới thiệu khoá (nhóm này bị 404 ở đó)", () => {
+    const { container } = render(<ShareClaimGate courseId="c1" shareToken="tok" />);
+    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/courses"]);
   });
 
   it("gọi route ghi danh KÈM token khi bấm", async () => {

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import AuthGuard from "@/components/AuthGuard";
+import { getCurrentUser } from "@/lib/auth";
 import { resolveShareGuest } from "@/lib/share-access";
 import ShareLinkNotice from "../../components/ShareLinkNotice";
 
@@ -34,20 +35,29 @@ export default async function LearnLayout({
   const path = (await headers()).get("x-pathname") ?? "";
   const token = new URLSearchParams(path.split("?")[1] ?? "").get("share");
   if (token) {
-    const { slug } = await params;
-    if (await resolveShareGuest(slug, token)) return <>{children}</>;
-    // Token CÓ mặt nhưng không giải ra khoá nào: sai, đã tắt, đã xoay vòng, hoặc
-    // slug không tồn tại. Trả trang giải thích ngay TẠI ĐÂY (2026-08-16).
-    //
-    // Đo bằng trình duyệt thật, unit test tầng page không thấy: layout chạy
-    // TRƯỚC page, nên nếu rơi xuống `AuthGuard` thì khách VÔ DANH bị 307 về
-    // /login và trang giải thích ở tầng page KHÔNG BAO GIỜ chạy tới — người cầm
-    // một link đã hết hiệu lực bị đòi đăng nhập trong khi họ còn chẳng có tài
-    // khoản. Cùng khuôn lỗi D-236 (layout không thấy searchParams).
-    //
-    // Không làm lộ gì thêm: bốn ca trên cho ra CÙNG một trang, không có dữ liệu
-    // khoá nào được đọc, và trang không nói khoá có tồn tại hay không.
-    return <ShareLinkNotice kind="invalid" slug={slug} />;
+    // Ngoại lệ bỏ qua guard sinh ra CHỈ để cứu khách VÔ DANH, nên nó cũng chỉ áp
+    // cho họ (thu hẹp 2026-08-16). Người ĐÃ ĐĂNG NHẬP đi qua `AuthGuard` như mọi
+    // trang khác: bỏ qua guard là mất `SessionSentinel` (phiên chết giữa chừng
+    // không ai đá ra) và mất cổng chọn vai trò D-326 — một tài khoản Google mới
+    // lặng lẽ bị coi là học sinh mà chưa bao giờ được hỏi.
+    if (!(await getCurrentUser())) {
+      const { slug } = await params;
+      if (await resolveShareGuest(slug, token)) return <>{children}</>;
+      // Token CÓ mặt nhưng không giải ra khoá nào: sai, đã tắt, đã xoay vòng,
+      // hoặc slug không tồn tại. Khách vô danh phải thấy trang giải thích ngay
+      // TẠI ĐÂY: layout chạy TRƯỚC page, nên rơi xuống `AuthGuard` là bị 307 về
+      // /login và trang giải thích ở tầng page KHÔNG BAO GIỜ chạy tới — người
+      // cầm một link đã hết hiệu lực bị đòi đăng nhập trong khi còn chẳng có tài
+      // khoản. Cùng khuôn lỗi D-236 (layout không thấy `searchParams`); đo bằng
+      // trình duyệt thật, unit test tầng page không thấy.
+      //
+      // Không làm lộ gì thêm: bốn ca trên cho ra CÙNG một trang, không đọc dữ
+      // liệu khoá nào, và trang không nói khoá có tồn tại hay không.
+      return <ShareLinkNotice kind="invalid" />;
+    }
+    // Có phiên: token được `page.tsx` xử lý (cổng ghi danh / quyền xem / trang
+    // giải thích). Một token đã xoay vòng KHÔNG được cướp quyền mà họ vốn có
+    // bằng đường khác — đã ghi danh, chủ khoá, trợ giảng, admin.
   }
   return <AuthGuard>{children}</AuthGuard>;
 }

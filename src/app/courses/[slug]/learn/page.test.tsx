@@ -131,14 +131,16 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(mockLoader).not.toHaveBeenCalled();
   });
 
-  it("token đã xoay vòng ⇒ trang giải thích, KHÔNG 404", async () => {
+  // Loader VẪN được hỏi — token hỏng không được cướp quyền có sẵn. Chỉ khi loader
+  // cũng nói "không có quyền" thì mới giải thích.
+  it("token đã xoay vòng + không còn quyền nào ⇒ trang giải thích, KHÔNG 404", async () => {
     mockUser.mockResolvedValue(student as never);
     mockShared.mockResolvedValue(null);
+    mockLoader.mockResolvedValue(null as never);
 
     await renderPage("cu");
 
     expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
-    expect(mockLoader).not.toHaveBeenCalled();
   });
 
   // Slug không tồn tại + token bất kỳ phải cho ra ĐÚNG cùng một màn hình với
@@ -196,6 +198,41 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     );
   });
 
+  // D-213: phủ đủ 4 vai. Trợ giảng ACCEPTED và admin đều đi qua
+  // `isOwnerOrAdmin` của `getCourseViewAccess`, nên KHÔNG bao giờ được thấy cổng
+  // ghi danh — họ vốn đã có quyền, mời họ "ghi danh" là sai vai.
+  it.each([
+    ["trợ giảng ACCEPTED", { id: "co-1", role: "teacher", email: "co@x.com" }],
+    ["admin", { id: "a-1", role: "admin", email: "a@x.com" }],
+  ])("%s bỏ qua token, vào thẳng bài", async (_label, viewer) => {
+    mockUser.mockResolvedValue(viewer as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(access({ isOwnerOrAdmin: true, canViewContent: true }));
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("CLAIM")).toBeNull();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ shareGranted: false }),
+    );
+  });
+
+  // Học viên ĐANG ghi danh một khoá bị chủ khoá gỡ về DRAFT: `canViewContent`
+  // trả false cho DRAFT kể cả khi đã ghi danh, nên trước đây họ ăn 404 câm.
+  it("khoá bị gỡ về DRAFT ⇒ học viên đã ghi danh cũng nhận trang giải thích, không 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "DRAFT" });
+    mockAccess.mockResolvedValue(access({ visibility: "DRAFT" }));
+
+    await renderPage("tok");
+
+    expect(screen.getByText("NOTICE:draft")).toBeInTheDocument();
+  });
+
   it("học sinh ĐÃ ghi danh đi thẳng vào bài, không thấy cổng ghi danh", async () => {
     mockUser.mockResolvedValue(student as never);
     mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
@@ -223,6 +260,35 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
       null,
       expect.objectContaining({ guest: expect.objectContaining({ courseId: "c1" }) }),
     );
+  });
+
+  // Regression tự bắt được khi rà lại: token trong bookmark cũ đã bị xoay vòng.
+  // Học viên vẫn ĐANG ghi danh nên phải vào học bình thường — token hỏng không
+  // được cướp quyền mà họ có bằng đường khác.
+  it("học sinh ĐÃ ghi danh + token đã xoay vòng ⇒ vào bài, KHÔNG hiện trang giải thích", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue(null); // token không giải ra khoá nào
+    mockLoader.mockResolvedValue(playerData() as never); // nhưng quyền ghi danh vẫn cho vào
+
+    await renderPage("da-xoay-vong");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("NOTICE:invalid")).toBeNull();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ guest: null, shareGranted: false }),
+    );
+  });
+
+  it("người lạ + token đã xoay vòng ⇒ trang giải thích thay cho 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue(null);
+    mockLoader.mockResolvedValue(null as never); // không có quyền nào khác
+
+    await renderPage("da-xoay-vong");
+
+    expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
   });
 
   it("không có token, không có quyền ⇒ vẫn notFound như cũ", async () => {
