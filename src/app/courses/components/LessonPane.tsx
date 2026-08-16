@@ -46,6 +46,19 @@ import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
 import VideoLessonPlayer, { type PlayerControls } from "./VideoLessonPlayer";
 
+/** Dung sai đáy khi chấm SCROLL_END, tính bằng px. */
+const SCROLL_END_SLACK_PX = 32;
+/**
+ * Thời gian layout phải đứng yên trước khi chấm "không còn gì để cuộn" (D-392).
+ * Đủ dài để ảnh tải xong không bị bỏ sót, đủ ngắn để học sinh không phải chờ.
+ */
+const LAYOUT_SETTLE_MS = 300;
+
+/** Đã cuộn tới đáy (hoặc vốn không có gì để cuộn) chưa. */
+function atScrollEnd(el: HTMLElement): boolean {
+  return el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_END_SLACK_PX;
+}
+
 export default function LessonPane({
   courseId,
   lesson,
@@ -241,8 +254,43 @@ export default function LessonPane({
     }
 
     if (rule !== "SCROLL_END") return;
-    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 32) setCriteriaMet(true);
+    if (el && atScrollEnd(el)) setCriteriaMet(true);
   };
+
+  // SCROLL_END trên bài NGẮN hơn khung đọc (D-392). `handleScroll` ở trên là nơi
+  // duy nhất chấm điều kiện này, mà nó chỉ chạy khi có sự kiện `scroll`. Bài ngắn
+  // hơn khung thì không bao giờ phát ra sự kiện đó, nên học sinh đọc hết bài vẫn
+  // không thấy nút "Đánh dấu hoàn thành" — và D-276 đã bỏ dòng giải thích, nên
+  // không có gì nói cho họ biết vì sao.
+  //
+  // Vì sao phải CHỜ LẮNG chứ không chấm ngay lúc mount: `ContentImage` dựng ảnh
+  // bằng `width:100%; height:auto` — không giữ chỗ theo tỉ lệ. Một bài đầy ảnh
+  // lúc mới mở gần như không có chiều cao rồi mới phình ra khi ảnh tải xong. Chấm
+  // ngay lúc đó sẽ mở nút cho một bài chưa ai đọc được dòng nào. `ResizeObserver`
+  // theo dõi cả khung lẫn ruột: mỗi lần nội dung đổi kích thước là hẹn giờ đặt
+  // lại, nên chỉ khi layout đã đứng yên mới chấm.
+  useEffect(() => {
+    if (rule !== "SCROLL_END") return;
+    const el = scrollRef.current;
+    /* v8 ignore next -- effect chạy sau khi cây DOM đã gắn, ref luôn có giá trị. */
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleCheck = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (atScrollEnd(el)) setCriteriaMet(true);
+      }, LAYOUT_SETTLE_MS);
+    };
+    scheduleCheck();
+    const observer = new ResizeObserver(scheduleCheck);
+    observer.observe(el);
+    // Ruột bài: khung có thể giữ nguyên kích thước trong khi nội dung phình ra.
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [rule, lesson?.id]);
 
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
