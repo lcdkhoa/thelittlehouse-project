@@ -6,6 +6,7 @@ import { getOrCreateOpenClass } from "@/lib/class-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { verifyShareToken } from "@/lib/share-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,8 +15,9 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/courses/[id]/enroll ────────────────────────────────────────────
 // Enroll the current user in a course. Idempotent. PUBLIC courses are open;
-// PRIVATE courses require an invite (owners/admins always may); drafts are
-// owner/admin only. Mirrors course view-access (see getCourseViewAccess).
+// PRIVATE courses require an invite **or a valid `?share=` token** (owners/admins
+// always may); drafts are owner/admin only. Mirrors course view-access (see
+// getCourseViewAccess).
 //
 // **Không kiểm sức chứa ở đây** (pha 2 của epic Lớp học). Ghi danh tự do rơi
 // vào lớp OPEN ("học tự do") và **luôn miễn phí**: ghế chỉ bị tiêu khi giáo viên
@@ -34,7 +36,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     // (`canViewContent`) và ghi danh chính là đường để họ tự cứu. Bám vào mức
     // content ở đây là khoá chết tính năng chia sẻ khóa PRIVATE.
     const access = await getCourseViewAccess(courseId, user);
-    if (!access?.canView) return jsonError(404, "Course not found");
+    // Khóa không tồn tại: 404 ngay, KHÔNG hỏi tới token — nếu không thì một token
+    // đoán mò trên một slug bịa cũng đi được thêm một bước và lộ ra sự khác biệt.
+    if (!access) return jsonError(404, "Course not found");
+
+    // Link chia sẻ "Bất kỳ ai có link" (2026-08-16). D-233 đã chốt rằng một token
+    // hợp lệ ĐỨNG THAY cho một lời mời; trước đây điều đó chỉ đúng với khách vô
+    // danh, nên người vừa đăng nhập theo link mất sạch quyền và 404. Token được
+    // KIỂM ở đây, không tin `?share=` có mặt là đủ.
+    //
+    // `assertLearner` ở trên vẫn là chốt chặn vai `teacher`: token KHÔNG lách nó.
+    const shareToken = new URL(req.url).searchParams.get("share");
+    const sharedGrant = shareToken ? await verifyShareToken(courseId, shareToken) : false;
+
+    if (!access.canView && !sharedGrant) return jsonError(404, "Course not found");
 
     // Phải giải quyết TRƯỚC mọi transaction — getOrCreateOpenClass mở
     // transaction riêng, lồng vào là không chạy được. Khóa cũ chưa có lớp OPEN
