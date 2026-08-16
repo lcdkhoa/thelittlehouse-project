@@ -3746,6 +3746,30 @@ export const en: Messages = {
       login: "I already have an account",
     },
   },
+  shareLink: {
+    claim: {
+      heading: "You've been invited to this course",
+      body: "Enroll to save your progress, take assessments, and earn a certificate.",
+      signedInAs: "Signed in as {email}",
+      enroll: "Enroll & start learning",
+      failed: "Couldn't enroll. Please try again.",
+    },
+    migrate: {
+      heading: "Bring your progress over?",
+      body: "You completed {count} items as a guest in this browser.",
+      confirm: "Move to my account",
+      skip: "Skip",
+    },
+    invalid: {
+      heading: "This share link is no longer valid",
+      body: "Your teacher may have turned the link off or reset it. Ask them for a new one.",
+    },
+    draft: {
+      heading: "This course isn't published yet",
+      body: "Your teacher hasn't published this course, so you can't enroll yet. Check back later or ask them.",
+    },
+    backToCourses: "All courses",
+  },
   help: {
     title: "Teacher help guide",
     subtitle:

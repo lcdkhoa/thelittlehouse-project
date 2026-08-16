@@ -1,0 +1,301 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Điều phối của trang player khi có `?share=` (bug 2026-08-16). Mọi thứ nặng
+ * (PlayerShell, rail, pane) được mock — file này chỉ chốt xem trang CHỌN ĐÚNG
+ * NHÁNH nào, và quan trọng nhất: khi người dùng chưa có quyền thì **không nạp
+ * nội dung bài học**.
+ */
+
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
+vi.mock("@/lib/share-access", () => ({ resolveSharedCourse: vi.fn() }));
+vi.mock("@/lib/course-access", () => ({
+  getCourseViewAccess: vi.fn(),
+  canEnrollByRole: (v: { role: string } | null) => !!v && v.role !== "teacher",
+}));
+vi.mock("@/utils/get-course-player", () => ({ getCoursePlayerData: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+
+// Bề mặt nặng — thay bằng dấu hiệu nhận biết.
+vi.mock("../../components/PlayerShell", () => ({ default: () => <div>PLAYER</div> }));
+vi.mock("../../components/ShareClaimGate", () => ({ default: () => <div>CLAIM</div> }));
+vi.mock("../../components/ShareLinkNotice", () => ({
+  default: ({ kind }: { kind: string }) => <div>{`NOTICE:${kind}`}</div>,
+}));
+vi.mock("@/themes/SkinThemeProvider", () => ({
+  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/GuestAwareProgressBar", () => ({ default: () => null }));
+vi.mock("../../components/GuestAwareRail", () => ({ default: () => null }));
+vi.mock("../../components/LessonPane", () => ({ default: () => null }));
+vi.mock("../../components/notes/CourseNotes", () => ({ default: () => null }));
+vi.mock("@/components/content/TrashedMediaContext", () => ({
+  TrashedMediaProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/player-chrome", () => ({
+  resolvePlayerChrome: vi.fn(async () => ({
+    skinId: "nha-nho",
+    initialSettings: {},
+    resetDefaults: {},
+  })),
+}));
+vi.mock("@/utils/lesson-content", () => ({ readLessonContent: vi.fn(async () => null) }));
+vi.mock("@/lib/trashed-media", () => ({ findTrashedImageUrls: vi.fn(async () => []) }));
+vi.mock("@/lib/course-settings", () => ({
+  normalizeCourseBackground: () => ({ type: "none" }),
+  PLAYER_GUTTER: 0,
+}));
+vi.mock("@/lib/prisma", () => ({ prisma: { course: { findUnique: vi.fn() } } }));
+
+import { getCurrentUser } from "@/lib/auth";
+import { getCourseViewAccess } from "@/lib/course-access";
+import { resolveSharedCourse } from "@/lib/share-access";
+import { getCoursePlayerData } from "@/utils/get-course-player";
+import CoursePlayerPage from "./page";
+
+const mockUser = vi.mocked(getCurrentUser);
+const mockShared = vi.mocked(resolveSharedCourse);
+const mockAccess = vi.mocked(getCourseViewAccess);
+const mockLoader = vi.mocked(getCoursePlayerData);
+
+const student = { id: "u-s", role: "student", email: "s@x.com" };
+const teacher = { id: "u-t", role: "teacher", email: "t@x.com" };
+const owner = { id: "o1", role: "teacher", email: "o@x.com" };
+
+/** Dữ liệu tối thiểu để PlayerShell (đã mock) nhận được props mà không nổ. */
+function playerData() {
+  return {
+    course: {
+      id: "c1",
+      slug: "he-tieu-hoa",
+      title: "Hệ tiêu hoá",
+      visibility: "PRIVATE",
+      ownerId: "o1",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      excerpt: "",
+      description: null,
+      coverImage: null,
+      tags: [],
+    },
+    hasCertificate: false,
+    isOwnerOrAdmin: false,
+    enrolled: false,
+    resumeLessonId: null,
+    progress: { total: 0, completed: 0, byType: [] },
+    modules: [],
+    courseAttachments: [],
+  };
+}
+
+const access = (over: Record<string, unknown> = {}) =>
+  ({
+    visibility: "PRIVATE",
+    ownerId: "o1",
+    isOwnerOrAdmin: false,
+    canView: false,
+    canViewContent: false,
+    ...over,
+  }) as never;
+
+async function renderPage(share?: string) {
+  const ui = await CoursePlayerPage({
+    params: Promise.resolve({ slug: "he-tieu-hoa" }),
+    searchParams: Promise.resolve(share ? { share } : {}),
+  } as never);
+  render(ui as React.ReactElement);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockShared.mockResolvedValue(null);
+});
+
+describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)", () => {
+  it("học sinh chưa ghi danh, khoá PRIVATE ⇒ cổng ghi danh, KHÔNG 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(access());
+
+    await renderPage("tok");
+
+    expect(screen.getByText("CLAIM")).toBeInTheDocument();
+    // Chốt quan trọng nhất: KHÔNG nạp nội dung khi người ta chưa có quyền.
+    expect(mockLoader).not.toHaveBeenCalled();
+  });
+
+  // Loader VẪN được hỏi — token hỏng không được cướp quyền có sẵn. Chỉ khi loader
+  // cũng nói "không có quyền" thì mới giải thích.
+  it("token đã xoay vòng + không còn quyền nào ⇒ trang giải thích, KHÔNG 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue(null);
+    mockLoader.mockResolvedValue(null as never);
+
+    await renderPage("cu");
+
+    expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
+  });
+
+  // Slug không tồn tại + token bất kỳ phải cho ra ĐÚNG cùng một màn hình với
+  // token sai — khác nhau là làm lộ sự tồn tại của khoá.
+  it("khách VÔ DANH với token hỏng cũng thấy trang giải thích", async () => {
+    mockUser.mockResolvedValue(null as never);
+    mockShared.mockResolvedValue(null);
+
+    await renderPage("bay-gio-moi-bia");
+
+    expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
+  });
+
+  it("khoá DRAFT ⇒ trang giải thích 'chưa xuất bản'", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "DRAFT" });
+    mockAccess.mockResolvedValue(access({ visibility: "DRAFT" }));
+
+    await renderPage("tok");
+
+    expect(screen.getByText("NOTICE:draft")).toBeInTheDocument();
+    expect(mockLoader).not.toHaveBeenCalled();
+  });
+
+  it("giáo viên KHÔNG phải nhân sự ⇒ xem được, loader nhận shareGranted", async () => {
+    mockUser.mockResolvedValue(teacher as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(access());
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.objectContaining({ role: "teacher" }),
+      expect.objectContaining({ shareGranted: true }),
+    );
+  });
+
+  it("chủ khoá bỏ qua token hoàn toàn — không có shareGranted", async () => {
+    mockUser.mockResolvedValue(owner as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(
+      access({ isOwnerOrAdmin: true, canView: true, canViewContent: true }),
+    );
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ shareGranted: false }),
+    );
+  });
+
+  // D-213: phủ đủ 4 vai. Trợ giảng ACCEPTED và admin đều đi qua
+  // `isOwnerOrAdmin` của `getCourseViewAccess`, nên KHÔNG bao giờ được thấy cổng
+  // ghi danh — họ vốn đã có quyền, mời họ "ghi danh" là sai vai.
+  it.each([
+    ["trợ giảng ACCEPTED", { id: "co-1", role: "teacher", email: "co@x.com" }],
+    ["admin", { id: "a-1", role: "admin", email: "a@x.com" }],
+  ])("%s bỏ qua token, vào thẳng bài", async (_label, viewer) => {
+    mockUser.mockResolvedValue(viewer as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(access({ isOwnerOrAdmin: true, canViewContent: true }));
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("CLAIM")).toBeNull();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ shareGranted: false }),
+    );
+  });
+
+  // Học viên ĐANG ghi danh một khoá bị chủ khoá gỡ về DRAFT: `canViewContent`
+  // trả false cho DRAFT kể cả khi đã ghi danh, nên trước đây họ ăn 404 câm.
+  it("khoá bị gỡ về DRAFT ⇒ học viên đã ghi danh cũng nhận trang giải thích, không 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "DRAFT" });
+    mockAccess.mockResolvedValue(access({ visibility: "DRAFT" }));
+
+    await renderPage("tok");
+
+    expect(screen.getByText("NOTICE:draft")).toBeInTheDocument();
+  });
+
+  it("học sinh ĐÃ ghi danh đi thẳng vào bài, không thấy cổng ghi danh", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockAccess.mockResolvedValue(access({ canView: true, canViewContent: true }));
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("CLAIM")).toBeNull();
+  });
+
+  it("khách VÔ DANH với token hợp lệ giữ nguyên Guest Mode (D-233)", async () => {
+    mockUser.mockResolvedValue(null as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockLoader.mockResolvedValue(playerData() as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    // Khách KHÔNG đi qua getCourseViewAccess — họ không có phiên để mà xét.
+    expect(mockAccess).not.toHaveBeenCalled();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      null,
+      expect.objectContaining({ guest: expect.objectContaining({ courseId: "c1" }) }),
+    );
+  });
+
+  // Regression tự bắt được khi rà lại: token trong bookmark cũ đã bị xoay vòng.
+  // Học viên vẫn ĐANG ghi danh nên phải vào học bình thường — token hỏng không
+  // được cướp quyền mà họ có bằng đường khác.
+  it("học sinh ĐÃ ghi danh + token đã xoay vòng ⇒ vào bài, KHÔNG hiện trang giải thích", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue(null); // token không giải ra khoá nào
+    mockLoader.mockResolvedValue(playerData() as never); // nhưng quyền ghi danh vẫn cho vào
+
+    await renderPage("da-xoay-vong");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("NOTICE:invalid")).toBeNull();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ guest: null, shareGranted: false }),
+    );
+  });
+
+  it("người lạ + token đã xoay vòng ⇒ trang giải thích thay cho 404", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockShared.mockResolvedValue(null);
+    mockLoader.mockResolvedValue(null as never); // không có quyền nào khác
+
+    await renderPage("da-xoay-vong");
+
+    expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
+  });
+
+  it("không có token, không có quyền ⇒ vẫn notFound như cũ", async () => {
+    mockUser.mockResolvedValue(student as never);
+    mockLoader.mockResolvedValue(null as never);
+
+    await expect(renderPage()).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(mockShared).not.toHaveBeenCalled();
+  });
+});

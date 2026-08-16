@@ -127,6 +127,65 @@ describe("SocialButtons — cổng trước khi chuyển hướng (D-389)", () =
   });
 });
 
+describe("SocialButtons — giữ ?next= của link chia sẻ (bug 2026-08-16)", () => {
+  const SHARE = "/courses/he-tieu-hoa/learn?share=839959b1319bdd18c9";
+
+  /** jsdom cho `window === globalThis`, nên stub `location` là đủ. */
+  function withSearch(search: string) {
+    vi.stubGlobal("location", { ...window.location, search });
+  }
+
+  beforeEach(() => {
+    process.env[G] = "true";
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function clickGoogle() {
+    renderWithProviders(<SocialButtons />, { locale: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+  }
+
+  it("đưa next vào callbackURL cho người dùng CŨ", () => {
+    withSearch(`?next=${encodeURIComponent(SHARE)}`);
+    clickGoogle();
+    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: SHARE }));
+  });
+
+  it("đưa next vào newUserCallbackURL cho người dùng MỚI", () => {
+    withSearch(`?next=${encodeURIComponent(SHARE)}`);
+    clickGoogle();
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        newUserCallbackURL: `/onboarding/role?next=${encodeURIComponent(SHARE)}`,
+      }),
+    );
+  });
+
+  it("lùi về /courses khi không có next", () => {
+    withSearch("");
+    clickGoogle();
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({ callbackURL: "/courses", newUserCallbackURL: "/onboarding/role" }),
+    );
+  });
+
+  // better-auth từ chối "#" trong callbackURL tương đối (trusted-origins.mjs:15)
+  // và NÉM FORBIDDEN ⇒ nút chết hẳn, không phải chỉ đi sai chỗ.
+  it("lùi về /courses khi next chứa ký tự better-auth từ chối", () => {
+    withSearch("?next=%2Fcourses%2Fx%23frag");
+    clickGoogle();
+    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/courses" }));
+  });
+
+  it("lùi về /courses khi next trỏ ra ngoài (open redirect)", () => {
+    withSearch("?next=https%3A%2F%2Fevil.com");
+    clickGoogle();
+    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/courses" }));
+  });
+});
+
 describe("SocialButtons — dòng nhắc điều khoản (D-389)", () => {
   beforeEach(() => {
     process.env[G] = "true";

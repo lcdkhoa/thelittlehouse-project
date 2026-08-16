@@ -3736,6 +3736,33 @@ export const vi = {
       login: "Tôi đã có tài khoản",
     },
   },
+  // Cửa vào bằng link chia sẻ cho người ĐÃ ĐĂNG NHẬP (2026-08-16). Cố ý KHÔNG
+  // gộp vào `teach.share.*`: nhóm đó là hộp thoại của giáo viên, nhóm này là thứ
+  // người học đọc.
+  shareLink: {
+    claim: {
+      heading: "Bạn được mời vào học khoá này",
+      body: "Ghi danh để lưu tiến độ, làm bài và nhận chứng chỉ.",
+      signedInAs: "Đăng nhập với {email}",
+      enroll: "Ghi danh & bắt đầu học",
+      failed: "Không ghi danh được. Hãy thử lại.",
+    },
+    migrate: {
+      heading: "Chuyển tiến độ đã học?",
+      body: "Bạn đã học {count} nội dung ở chế độ khách trên trình duyệt này.",
+      confirm: "Chuyển vào tài khoản",
+      skip: "Bỏ qua",
+    },
+    invalid: {
+      heading: "Link chia sẻ này không còn hiệu lực",
+      body: "Giáo viên có thể đã tắt hoặc tạo lại link chia sẻ. Hãy xin giáo viên link mới.",
+    },
+    draft: {
+      heading: "Khoá học chưa được xuất bản",
+      body: "Giáo viên chưa xuất bản khoá học này, nên chưa ghi danh được. Hãy quay lại sau hoặc hỏi giáo viên.",
+    },
+    backToCourses: "Danh sách khoá học",
+  },
   help: {
     title: "Trung tâm Hướng dẫn Giáo viên",
     subtitle:
