@@ -57,6 +57,16 @@ describe("authCallbackNext", () => {
   it("lùi về /courses khi không có next", () => {
     expect(authCallbackNext(null)).toBe("/courses");
   });
+
+  // `SocialButtons` dựng `newUserCallbackURL` = "/onboarding/role?next=<mã hoá>".
+  // Đó là một chuỗi KHÁC với `next`, và better-auth kiểm nó bằng CÙNG regex —
+  // nếu nó rớt thì nút Google ném FORBIDDEN chứ không chỉ đi sai chỗ.
+  it("chuỗi /onboarding/role?next=<đã mã hoá> vẫn lọt cửa better-auth", () => {
+    const composed = `/onboarding/role?next=${encodeURIComponent(
+      "/courses/he-tieu-hoa/learn?share=abc123&lesson=l1",
+    )}`;
+    expect(authCallbackNext(composed)).toBe(composed);
+  });
 });
 
 describe("readNextParam", () => {
