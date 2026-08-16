@@ -50,4 +50,22 @@ describe("Providers", () => {
     renderProviders("vi");
     expect(screen.getByTestId("page-child")).toBeInTheDocument();
   });
+
+  // ── Cầu chì: gốc của chuỗi chiều cao (D-393) ───────────────────────────────
+  // Khung ngoài cùng là thứ DUY NHẤT trong app có chiều cao tuyệt đối. Mọi thứ
+  // dưới nó suy ra từ đây: `ClientWrapper` lấy `flex: 1` của khung này để có
+  // chiều cao xác định, rồi trang học bài lấy `height: 100%` của `ClientWrapper`.
+  // Bỏ `display: flex` hay đổi `100dvh` thành `auto` là cắt gốc — không lỗi nào
+  // nổ ra, chỉ có trình phát lặng lẽ cao bằng cả bài học (đúng D-392).
+  //
+  // jsdom KHÔNG tính layout, nên cầu chì này chỉ chốt được KHAI BÁO. Bằng chứng
+  // hành vi là `npm run test:layout` (đo trên trình duyệt thật).
+  it("[cầu chì] khung ngoài cùng giữ chiều cao tuyệt đối + flex column", () => {
+    renderProviders();
+    const shell = screen.getByTestId("app-scroll").parentElement as HTMLElement;
+    const cs = getComputedStyle(shell);
+    expect(cs.height).toBe("100dvh");
+    expect(cs.display).toBe("flex");
+    expect(cs.flexDirection).toBe("column");
+  });
 });
