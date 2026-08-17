@@ -207,6 +207,27 @@ describe("LessonPane — background + floating card branches", () => {
     // proves the footer is pinned within the card, not a separate strip below it.
     expect(card.querySelectorAll("a").length).toBeGreaterThanOrEqual(2);
   });
+
+  // ── Cầu chì: chỉ RUỘT bài được cuộn (D-393) ────────────────────────────────
+  // Toàn bộ thiết kế trình phát treo trên đúng câu này. Thẻ bài cắt
+  // (`overflow: hidden`) nên tiêu đề ghim (D-242) và thanh Bài trước/Bài tiếp
+  // ghim (D-244) đứng yên; chỉ khối giữa cuộn. Mất `minHeight: 0` là khối giữa
+  // không co xuống dưới kích thước nội dung được, và rãnh cuộn thành vô dụng —
+  // cùng một cách hỏng với D-392, chỉ khác tầng.
+  //
+  // jsdom không tính layout ⇒ chốt KHAI BÁO. Hành vi: `npm run test:layout`.
+  it("[cầu chì] thẻ bài cắt nội dung, chỉ khối giữa mang rãnh cuộn", () => {
+    const { container } = renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
+    );
+    expect(getComputedStyle(cardOf(container)).overflow).toBe("hidden");
+
+    const body = container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
+    const cs = getComputedStyle(body);
+    expect(cs.overflowY).toBe("auto");
+    expect(cs.flexGrow).toBe("1");
+    expect(cs.minHeight).toBe("0px");
+  });
 });
 
 describe("LessonPane — soft lesson switch (completion-state reset)", () => {

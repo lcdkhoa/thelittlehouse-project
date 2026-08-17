@@ -11,8 +11,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ─── Cổng chặn deploy (D-393) ──────────────────────────────────────────────
+  # Trước D-393 workflow này nạp SSH key rồi deploy thẳng — KHÔNG chạy một bài
+  # test nào. Nghĩa là không có gì chặn một bản hỏng đi ra production.
+  #
+  # Job này lặp lại đúng bộ cổng của `ci.yml`. `ci.yml` vẫn chạy trên `push:
+  # master` và KHÔNG bị gỡ: repo này merge cục bộ chứ không qua Pull Request
+  # (`git log --pretty=%s master | grep -c "pull request"` = 0), nên `push:
+  # master` là cổng tự động duy nhất tồn tại giữa hai lần đánh tag. Bỏ nó đi thì
+  # `master` thành không rõ lành hay hỏng, mà mọi nhánh việc đều cắt từ `master`.
+  verify:
+    runs-on: ubuntu-latest
+    # Xem chú thích cùng chỗ trong `ci.yml`: postinstall = "prisma generate" cần
+    # DIRECT_URL ngay trong `npm ci`. Giá trị giả, KHÔNG dùng DB thật trong CI.
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:i18n
+      - run: npm test
+        timeout-minutes: 30
+
   deploy:
     runs-on: ubuntu-latest
+    # Test đỏ ⇒ KHÔNG deploy. Đây là toàn bộ mục đích của job `verify` ở trên.
+    needs: verify
     steps:
       - name: Nạp SSH key
         env:
@@ -28,3 +59,48 @@ jobs:
           ssh -i ~/.ssh/id_ed25519 \
             "${{ secrets.ORACLE_USER }}@${{ secrets.ORACLE_HOST }}" \
             "bash /home/ubuntu/littlehouse/deploy/deploy.sh ${{ github.ref_name }}"
+
+  # ─── Smoke bất biến layout, SAU khi deploy (D-393) ─────────────────────────
+  # Phải nói thẳng giới hạn: job này KHÔNG chặn được deploy. Cổng layout cần một
+  # app ĐANG CHẠY có DB, mà runner CI không có DB — nên nó chỉ chạy được sau khi
+  # bản mới đã lên host thật. Nó báo động (và đỏ workflow) để người ta biết mà
+  # lăn ngược, chứ không ngăn được bản hỏng lên.
+  #
+  # Chặn THẬT cho lớp lỗi này nằm ở chỗ khác: chạy `npm run test:layout` tại máy
+  # TRƯỚC khi đánh tag — luật trong CLAUDE.md, mục "Bất biến layout".
+  layout-smoke:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Kiểm cấu hình trước khi chạy
+        id: cfg
+        env:
+          BASE: ${{ vars.PROD_BASE_URL }}
+          PLAYER: ${{ secrets.LAYOUT_PLAYER_URL }}
+        run: |
+          if [ -z "$BASE" ]; then
+            echo "::warning::Thiếu biến PROD_BASE_URL ⇒ BỎ QUA smoke layout. Đây KHÔNG phải 'đã kiểm và đạt'."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$PLAYER" ]; then
+            echo "::warning::Thiếu secret LAYOUT_PLAYER_URL ⇒ chỉ đo vỏ app, KHÔNG đo trang học bài."
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - if: steps.cfg.outputs.run == 'true'
+        run: npm ci
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+          DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      - if: steps.cfg.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.cfg.outputs.run == 'true'
+        run: npm run test:layout
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ vars.PROD_BASE_URL }}
+          LAYOUT_PLAYER_URL: ${{ secrets.LAYOUT_PLAYER_URL }}

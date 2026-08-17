@@ -78,6 +78,29 @@ describe("PlayerShell", () => {
     expect(screen.getByText("pane-slot")).toBeInTheDocument();
   });
 
+  // ── Cầu chì: trình phát mượn chiều cao của vỏ app (D-393) ──────────────────
+  // `height: 100%` chỉ giải ra một con số khi tổ tiên có chiều cao XÁC ĐỊNH.
+  // `ClientWrapper` cấp điều đó cho riêng route học bài (`isPlayerRoute` →
+  // `flex: 1 1 0%`). Đổi một trong hai đầu mà không đổi đầu kia là D-392: thẻ
+  // bài cao bằng cả bài học, ba rãnh cuộn lồng nhau chết, cả trang cuộn thay.
+  //
+  // Hàng ghi nội dung phải `minHeight: 0`: mặc định `min-height: auto` của một
+  // flex item KHÔNG cho nó co xuống dưới kích thước nội dung, nên rãnh cuộn bên
+  // trong không bao giờ có trần để mà cuộn.
+  //
+  // jsdom không tính layout ⇒ đây chỉ là chốt KHAI BÁO. Bằng chứng hành vi:
+  // `npm run test:layout`.
+  it("[cầu chì] root cao 100% và hàng nội dung co được (minHeight 0)", () => {
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    const ground = screen.getByTestId("player-ground");
+    const groundCs = getComputedStyle(ground);
+    expect(groundCs.minHeight).toBe("0px");
+    expect(groundCs.flexGrow).toBe("1");
+
+    const root = ground.parentElement as HTMLElement;
+    expect(getComputedStyle(root).height).toBe("100%");
+  });
+
   // ── Guest entry gate (D-237) ──
   describe("guest gate hosting", () => {
     beforeEach(() => localStorage.clear());

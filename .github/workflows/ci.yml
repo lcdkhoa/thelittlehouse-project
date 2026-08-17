@@ -4,7 +4,12 @@ on:
   pull_request:
     branches: [master]
   push:
-    branches: [master]
+    # `master`: cổng tự động DUY NHẤT giữa hai lần đánh tag. Repo này merge cục
+    # bộ chứ không qua Pull Request (đo 2026-08-16: `git log --pretty=%s master
+    # | grep -c "pull request"` = 0), nên nhánh `pull_request:` ở trên gần như
+    # không bao giờ nổ — đừng gỡ dòng `master` vì tưởng đã có PR canh.
+    # `deploy/**`: nhánh môi trường, chạy lại cùng bộ cổng sau khi merge xuống.
+    branches: [master, "deploy/**"]
 
 jobs:
   verify:
