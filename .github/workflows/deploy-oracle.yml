@@ -37,8 +37,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:i18n
-      - run: npm test
-        timeout-minutes: 30
+      # ở bước deploy sẽ không chạy lại test nữa, vì `verify` ở master đã chạy rồi, nhánh deploy chỉ được merge từ master. Nếu test đỏ thì workflow dừng, KHÔNG deploy.
+      # - run: npm test
+      #   timeout-minutes: 30
 
   deploy:
     runs-on: ubuntu-latest
