@@ -15,6 +15,10 @@ const useExternalServer = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
 export default defineConfig({
   testDir: "./e2e",
+  // Cổng bất biến layout có config riêng (`playwright.layout.config.ts`,
+  // D-393): viewport cố định, chạy tuần tự, và chạy được ngay hôm nay — trong
+  // khi suite này còn chờ DB test. Để chung thì nó thừa hưởng cấu hình sai.
+  testIgnore: "layout/**",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,

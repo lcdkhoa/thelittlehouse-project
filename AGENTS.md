@@ -196,6 +196,47 @@ hạ. Nợ test là nợ hoãn, không phải nợ xoá.
   save-flow flaky sẵn; `format:check` báo ~873 file do CRLF; `.next/dev/types` cũ làm
   `tsc --noEmit` bỏ qua semantic check toàn repo (D-200).
 
+### Bất biến layout — vitest KHÔNG chứng minh được (D-393)
+
+vitest chạy trên jsdom, mà jsdom trả **0** cho mọi số đo layout. Câu hỏi quyết định của lớp lỗi
+này — _"phần tử nào THẬT SỰ cuộn?"_ — không hỏi được ở đó. D-392 là bằng chứng: **8240 test xanh**
+trong khi trang học bài hỏng hoàn toàn trên production.
+
+**File CHỊU LỰC LAYOUT** — sửa nó có thể làm hỏng layout của một trang KHÁC mà không test nào đỏ.
+Danh sách máy đọc được nằm ở `scripts/check-layout-guard.ts`; hiện gồm `ClientWrapper/index.tsx`,
+`app/Providers.tsx`, `app/layout.tsx`, `styles/css/index.css`, `lib/player-route.ts`,
+`Header/visibility.ts`, `Footer/visibility.ts`, `Footer/index.tsx`, `PlayerShell.tsx`,
+`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`.
+
+Đụng vào bất kỳ file nào trong đó ⇒ **bắt buộc** ba việc:
+
+1. **Chạy `npm run test:layout`** (Playwright, trình duyệt thật) trước khi merge, rồi **dán SỐ ĐO
+   vào Decision Log** — không viết "đã kiểm, ổn". Trang học bài cần `LAYOUT_PLAYER_URL` trỏ tới một
+   link `?share=`; **đừng commit token vào repo** (nó mở quyền xem một khoá riêng tư). Dữ liệu đo là
+   khoá cố định `qa-layout`, dựng bằng `npm run seed:qa-layout` (idempotent, giữ nguyên token cũ) —
+   **đừng trỏ cổng vào khoá của khách hàng**, vì khi đó cổng đỏ theo nội dung người ta sửa. Khoá này
+   PRIVATE nên ẩn với khách và học sinh, **nhưng admin thấy mọi khoá** (`get-course.ts:32`), nên nó
+   hiện trong danh mục của tài khoản admin — đó là chủ ý, không phải lỗi.
+2. **"Chưa kiểm được vì cần đăng nhập" KHÔNG phải lý do được ship.** Link `?share=` vào thẳng trang
+   học bài mà không cần tài khoản (D-233). Chính câu đó trong commit message của D-390 là chỗ D-392
+   lọt lưới.
+3. **Test hình-dạng-vỏ ĐỎ = lệnh đi RÀ, không phải lệnh sửa assertion.** Khi một test về hình dạng
+   DOM / giá trị CSS của vỏ app đỏ lên, **cấm** sửa assertion cho khớp rồi đi tiếp: trước hết liệt kê
+   mọi bề mặt đang dựa vào hình dạng cũ và đo lại từng cái. D-390 đã làm đúng cái bị cấm này —
+   commit message tự ghi _"test reset-scroll đã đỏ và được sửa theo"_ — và trang học bài chết theo.
+
+**Cầu chì** (test có tiền tố `[cầu chì]`) chốt KHAI BÁO CSS ở các mối nối đó. Nó không chứng minh
+hành vi; việc của nó là **đỏ lên để buộc người ta nhìn**. Đừng xoá, đừng nới ngưỡng. Hook `Stop`
+`npm run test:layout-guard` nhắc lại danh sách này khi bạn sửa file chịu lực — nhưng nó chỉ soi file
+**chưa commit**, y hệt `test:new-files`.
+
+**Cổng ở deploy (D-393):** `deploy-oracle.yml` có job `verify` (lint + typecheck + i18n + toàn bộ
+vitest) và `deploy` khai `needs: verify` ⇒ **test đỏ thì không deploy**. Job `layout-smoke` chạy
+`test:layout` trên host thật **SAU** khi deploy: nó báo động chứ không chặn được, vì cổng layout cần
+một app đang chạy có DB mà runner CI không có DB. Chặn thật vẫn là việc chạy `npm run test:layout`
+tại máy TRƯỚC khi đánh tag. `ci.yml` vẫn giữ nguyên trên `push: master` — repo merge cục bộ chứ
+không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai lần đánh tag.
+
 ## Conventions
 
 - **KHÔNG BỊA CODE. Có chứng cứ mới được làm.** Mọi khẳng định về hành vi của code phải dựa trên

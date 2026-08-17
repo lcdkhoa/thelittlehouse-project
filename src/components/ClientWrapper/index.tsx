@@ -46,6 +46,9 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
   return (
     <Grid
       ref={scrollRef}
+      // Rãnh cuộn của vỏ app. Có tên để `npm run test:layout` bám vào được —
+      // tên class Emotion đổi theo từng lần build nên không dùng làm mốc đo.
+      data-testid="app-scroll"
       sx={{
         // `display: flex` phải khai TƯỜNG MINH: `Grid` không `container` không
         // tự là flex, nên `flexDirection: column` bên dưới vốn không có tác
