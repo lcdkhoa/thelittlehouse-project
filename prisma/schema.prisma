@@ -965,8 +965,22 @@ model MediaAsset {
   // Lesson.audioTranscript) — `resolveTranscript` in src/lib/audio-transcript.ts
   // is the ONLY place that precedence is decided.
   transcript       String?
-  // "manual" today. Reserved for a future ASR pass so adding it needs no migration.
+  // "manual" (giáo viên gõ) hoặc "asr" (sinh tự động, D-394).
   transcriptSource String?
+
+  // Vòng đời của một lần chạy ASR (D-394). null = chưa từng chạy.
+  // Tập đóng: PENDING | RUNNING | DONE | FAILED — ép ở TS, xem `src/lib/asr.ts`.
+  transcriptStatus String?
+  // KHOÁ i18n của lý do hỏng, KHÔNG phải câu tiếng Anh của thư viện (D-317).
+  transcriptError String?
+  // Mốc bắt đầu một lần chạy. Hai việc: cổng hạn mức cộng theo ngày UTC trên cột
+  // này, và cron `asr-sweep` dùng nó để nhận ra job đã kẹt.
+  transcriptRequestedAt DateTime?
+  // WebVTT do TA dựng từ `segments[]`, KHÔNG phải `result.vtt` của model: bản của
+  // model in `60:03.140` (phút = 60, sai chuẩn WebVTT) với tệp > 60 phút, có cue dài
+  // bằng 0, và mỗi cue chỉ một TỪ. Đo 2026-08-19, xem `src/lib/asr-vtt.ts`.
+  // ~366 KB cho tệp 60 phút ⇒ KHÔNG đưa vào `select` của endpoint danh sách.
+  transcriptVtt String?
 
   sizeBytes   Int?
   durationSec Int?
@@ -1007,6 +1021,7 @@ model MediaAsset {
   @@index([courseId])
   @@index([ownerId, deletedAt])
   @@index([usageKey])
+  @@index([transcriptRequestedAt])
   @@map("media_assets")
   @@schema("littlehouse")
 }
