@@ -215,6 +215,27 @@ export async function listObjects(prefix: string): Promise<{ key: string; size: 
 }
 
 /**
+ * Đọc một object trong R2 ra Buffer. Trả null khi object không tồn tại (NoSuchKey);
+ * mọi lỗi khác được NÉM LẠI, để tầng trên phân biệt "không có tệp" với "R2 hỏng".
+ *
+ * Khác `getObjectText`: audio là nhị phân, ép qua UTF-8 sẽ hỏng byte. Người gọi duy
+ * nhất hiện nay là `src/lib/asr.ts`, và nó phải tự chặn kích thước TRƯỚC khi gọi —
+ * hàm này nạp toàn bộ tệp vào bộ nhớ (D-394).
+ */
+export async function getObjectBytes(key: string): Promise<Buffer | null> {
+  try {
+    const result = await getR2Client().send(
+      new GetObjectCommand({ Bucket: getR2Bucket(), Key: key }),
+    );
+    if (!result.Body) return null;
+    return Buffer.from(await result.Body.transformToByteArray());
+  } catch (error) {
+    if (error instanceof Error && error.name === "NoSuchKey") return null;
+    throw error;
+  }
+}
+
+/**
  * Reads an object from the R2 bucket as a UTF-8 string.
  * Returns null when the object does not exist (NoSuchKey).
  */

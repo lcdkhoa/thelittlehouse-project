@@ -280,6 +280,44 @@ describe("getObjectText", () => {
   });
 });
 
+// D-394. Audio là nhị phân; ép nó qua UTF-8 như `getObjectText` sẽ hỏng byte, nên
+// đường ASR cần một hàm đọc bytes riêng.
+describe("getObjectBytes", () => {
+  it("trả Buffer đúng bytes của object", async () => {
+    setValidEnv();
+    send.mockResolvedValue({
+      Body: { transformToByteArray: async () => new Uint8Array([1, 2, 255]) },
+    });
+    const { getObjectBytes } = await import("./cloudflare-bucket");
+    expect(await getObjectBytes("k")).toEqual(Buffer.from([1, 2, 255]));
+  });
+
+  it("trả null khi object không có body", async () => {
+    setValidEnv();
+    send.mockResolvedValue({ Body: undefined });
+    const { getObjectBytes } = await import("./cloudflare-bucket");
+    expect(await getObjectBytes("k")).toBeNull();
+  });
+
+  it("trả null khi NoSuchKey", async () => {
+    setValidEnv();
+    const err = new Error("nope");
+    err.name = "NoSuchKey";
+    send.mockRejectedValue(err);
+    const { getObjectBytes } = await import("./cloudflare-bucket");
+    expect(await getObjectBytes("k")).toBeNull();
+  });
+
+  // Phân biệt "không có tệp" với "R2 hỏng" là điều kiện để tầng trên báo đúng lỗi:
+  // nuốt lỗi mạng thành null sẽ hoá một sự cố hạ tầng thành "tệp không tồn tại".
+  it("ném lại mọi lỗi khác", async () => {
+    setValidEnv();
+    send.mockRejectedValue(new Error("network down"));
+    const { getObjectBytes } = await import("./cloudflare-bucket");
+    await expect(getObjectBytes("k")).rejects.toThrow("network down");
+  });
+});
+
 describe("audio helpers (D-192)", () => {
   it("publicUrlFor joins the public base and key without a double slash", async () => {
     process.env.CLOUDFLARE_R2_PUBLIC_URL = "https://media.example.com";
