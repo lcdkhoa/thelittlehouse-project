@@ -63,6 +63,22 @@ export const en: Messages = {
     network: "Network error. Please try again.",
     conflict: "This already exists.",
     validation: "Invalid data.",
+    /** Automatic transcript (D-394). The server returns KEYS only; wording lives here. */
+    asr: {
+      audioOnly: "Only audio files can be transcribed automatically.",
+      noBits: "This file has not finished uploading yet.",
+      ASR_UPSTREAM: "The speech recognition service is failing. Try again in a few minutes.",
+      ASR_OBJECT_MISSING: "The audio file was not found in storage.",
+      ASR_FILE_TOO_LARGE: "The file is too large to transcribe automatically (100 MB maximum).",
+      ASR_FILE_TOO_LONG:
+        "The file is longer than 60 minutes, so it cannot be transcribed automatically.",
+      ASR_DAILY_LIMIT: "Today's transcription allowance is used up. Try again tomorrow.",
+      ASR_OWNER_LIMIT: "You have used your transcription allowance for today. Try again tomorrow.",
+      ASR_ALREADY_RUNNING: "This file is being transcribed. Wait for the current run to finish.",
+      ASR_TRANSCRIPT_EXISTS: "This file already has a transcript.",
+      ASR_NOT_CONFIGURED: "The server is not configured for automatic transcription.",
+      ASR_UNKNOWN: "The transcript could not be generated. Try again.",
+    },
     /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
     field: {
       unique: "This value is already in use. Please choose a different one.",
@@ -1709,6 +1725,17 @@ export const en: Messages = {
       subtitle: "Manage the video, audio and images used in your course content.",
       listTitle: "Media files",
       transcript: "Transcript",
+      asrButton: "Generate transcript",
+      asrRunning: "Generating transcript…",
+      asrQueued: "Queued, starting shortly…",
+      asrDone: "Done. Read it through and correct anything that is wrong.",
+      asrHint:
+        "The machine listens to the file and types the words. Always read the result before students see it.",
+      asrOverwriteTitle: "Overwrite the existing transcript?",
+      asrOverwriteBody:
+        "This file already has a transcript. Generating one replaces everything in it, and cannot be undone.",
+      asrOverwriteConfirm: "Overwrite",
+      asrCancel: "Cancel",
       transcriptHint:
         "Audio files only. Every question and lesson using this file shares this transcript unless it overrides it.",
       search: "Search by name",

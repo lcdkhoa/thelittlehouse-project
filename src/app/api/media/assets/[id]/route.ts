@@ -50,6 +50,11 @@ const DETAIL_SELECT = {
   description: true,
   transcript: true,
   transcriptSource: true,
+  // Ba cột trạng thái ASR (D-394) để giao diện biết đang chạy / hỏng vì sao.
+  // `transcriptVtt` CỐ Ý KHÔNG có mặt: nó tới ~366 KB cho tệp 60 phút và không màn
+  // hình nào đọc nó.
+  transcriptStatus: true,
+  transcriptError: true,
   sizeBytes: true,
   durationSec: true,
   width: true,
