@@ -399,7 +399,16 @@ export default function VideoLessonPlayer({
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/lessons/${lessonId}/quiz`);
+        // Cùng bộ tham số như đường nộp bài dưới (D-398): `share` để server nhận
+        // khách vô danh, `simulate` để nó TẮT `staffBypass` khi chủ khoá mô phỏng
+        // học sinh (D-349). Thiếu `share`, server trả 404 và catch dưới nuốt lỗi
+        // ⇒ khách xem hết video mà KHÔNG gặp câu chốt nào, không một thông báo.
+        const params = new URLSearchParams();
+        if (preview) params.set("preview", "1");
+        if (simulate) params.set("simulate", "1");
+        if (isGuest && shareToken) params.set("share", shareToken);
+        const query = params.toString();
+        const res = await fetch(`/api/lessons/${lessonId}/quiz${query ? `?${query}` : ""}`);
         const json = await res.json();
         if (active && res.ok && json.success && json.data) {
           const qs: CheckpointQuestion[] = [...json.data.questions].sort(
@@ -435,7 +444,7 @@ export default function VideoLessonPlayer({
     return () => {
       active = false;
     };
-  }, [lessonId]);
+  }, [lessonId, preview, simulate, isGuest, shareToken]);
 
   // Surface "this video is gated by required questions" to the parent so the
   // single mark-complete hint can be accurate (watch-to-end vs answer-questions).

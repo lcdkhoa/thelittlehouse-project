@@ -104,6 +104,36 @@ function render(props: Partial<ComponentProps<typeof VideoLessonPlayer>> = {}) {
   );
 }
 
+describe("đọc câu chốt cho khách qua link chia sẻ (D-398)", () => {
+  it("gửi share token khi nạp câu chốt, nếu không server 404 và câu chốt biến mất im lặng", async () => {
+    mockQuiz({ questions: [choice("q1", 10)] });
+    render({ isAuthenticated: false, isGuest: true, shareToken: "tok" });
+
+    await vi.waitFor(() => {
+      const url = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.map(([u]) => String(u))
+        .find((u) => /\/quiz(\?|$)/.test(u));
+      expect(url).toBeDefined();
+      expect(url).toContain("share=tok");
+    });
+  });
+
+  it("gửi cờ simulate khi chủ khoá mô phỏng học sinh (D-349)", async () => {
+    mockQuiz({ questions: [choice("q1", 10)] });
+    render({ preview: true, simulate: true });
+
+    await vi.waitFor(() => {
+      const url = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.map(([u]) => String(u))
+        .find((u) => /\/quiz(\?|$)/.test(u));
+      expect(url).toBeDefined();
+      expect(url).toContain("simulate=1");
+    });
+  });
+});
+
 function instrument(el: HTMLMediaElement, duration = 300) {
   let now = 0;
   const seeks: number[] = [];
