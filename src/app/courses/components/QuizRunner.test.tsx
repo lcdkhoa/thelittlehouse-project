@@ -321,6 +321,40 @@ describe("QuizRunner", () => {
     expect(onGuestScore).toHaveBeenCalledWith("lesson1", { score: 80, total: 100 });
   });
 
+  it("khách gửi share token trên cả đường ĐỌC ĐỀ, không chỉ đường nộp bài", async () => {
+    // Route GET đòi token cho khoá PRIVATE (D-398). Thiếu nó server trả 404 và
+    // `if (!quiz)` dịch thành "chưa có câu hỏi" — đúng bug production 2026-08-20.
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner({ isAuthenticated: false, isGuest: true, shareToken: "tok" });
+
+    await screen.findByRole("button", { name: "Start Quiz" });
+
+    const loadUrl = vi
+      .mocked(global.fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((u) => /\/quiz(\?|$)/.test(u));
+    expect(loadUrl).toContain("share=tok");
+  });
+
+  it("mô phỏng gửi cờ simulate trên đường ĐỌC ĐỀ (D-349)", async () => {
+    // Server đọc `simulate` ở GET để TẮT `staffBypass`. Thiếu cờ, chủ khoá đang
+    // mô phỏng nhận payload nhân sự — ORDERING hiện sẵn đúng thứ tự đáp án.
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner({ preview: true, simulate: true });
+
+    await screen.findByRole("button", { name: "Start Quiz" });
+
+    const loadUrl = vi
+      .mocked(global.fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((u) => /\/quiz(\?|$)/.test(u));
+    expect(loadUrl).toContain("simulate=1");
+  });
+
   it("retake resets the result and returns to the start gate", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
