@@ -211,7 +211,12 @@ export default function QuizRunner({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/quiz`);
+      // Đường ĐỌC ĐỀ phải mang đúng bộ tham số như `start`/`submit` (D-398):
+      // `share` để server nhận khách vô danh (thiếu ⇒ 404 và `if (!quiz)` dịch
+      // thành "chưa có câu hỏi"), `simulate` để server TẮT `staffBypass` khi chủ
+      // khoá mô phỏng học sinh (thiếu ⇒ họ nhận payload nhân sự, ORDERING hiện
+      // sẵn đúng thứ tự đáp án — D-349).
+      const res = await fetch(withQuery(`/api/lessons/${lessonId}/quiz`));
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.loadError"));
       setQuiz(json.data);
@@ -236,7 +241,7 @@ export default function QuizRunner({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t, status]);
+  }, [lessonId, t, status, withQuery]);
 
   useEffect(() => {
     load();
