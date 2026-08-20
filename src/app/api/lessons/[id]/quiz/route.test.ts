@@ -28,6 +28,8 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureForTier: vi.fn() }));
 
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
 vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
@@ -37,6 +39,7 @@ import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { verifyShareToken } from "@/lib/share-access";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -45,6 +48,7 @@ const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(body?: unknown, url = "http://localhost/api/lessons/l1/quiz"): NextRequest {
   return {
@@ -56,6 +60,7 @@ function makeReq(body?: unknown, url = "http://localhost/api/lessons/l1/quiz"): 
   } as unknown as NextRequest;
 }
 const SIM_URL = "http://localhost/api/lessons/l1/quiz?simulate=1";
+const SHARE_URL = "http://localhost/api/lessons/l1/quiz?share=tok";
 
 const params = { params: Promise.resolve({ id: "l1" }) };
 
@@ -71,6 +76,18 @@ const learnerGate = {
   courseId: "c1",
   ownerId: "u-teacher",
   canView: true,
+  isOwnerOrAdmin: false,
+  lock: { locked: false },
+};
+
+// Khách VÔ DANH đi bằng link chia sẻ trên khoá PRIVATE/DRAFT: `getLessonGate`
+// không biết share token nên nó luôn trả `canView: false` cho họ. Đây là trạng
+// thái THẬT (đo trên production 2026-08-20: 404), khác hẳn `learnerGate` — cái
+// đó là khách vô danh trên khoá PUBLIC, nơi `canViewContent` vốn trả true.
+const sharedGate = {
+  courseId: "c1",
+  ownerId: "u-teacher",
+  canView: false,
   isOwnerOrAdmin: false,
   lock: { locked: false },
 };
@@ -146,6 +163,133 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(200);
     expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
     expect(body.data.questions[0].explanation).toBeNull();
+  });
+
+  // ── Khách vào bằng link chia sẻ (D-233) ──────────────────────────────────
+  // Route này là bề mặt ĐỌC ĐỀ, và nó là route duy nhất trong bộ ba của quiz
+  // KHÔNG có nhánh khách: `start` và `submit` đã có từ D-233. Hệ quả đo được
+  // trên production 2026-08-20: khách nộp bài được và rút đề thi được, nhưng
+  // đọc đề thì 404 — và giao diện dịch 404 đó thành "chưa có câu hỏi".
+  //
+  // Đây là cổng ADMISSION, không phải cổng nội dung: token thay cho `canView`,
+  // KHÔNG thay cho quyền nhân sự. Khách vẫn phải đi đường học sinh bên dưới.
+  describe("guest via share token (D-233)", () => {
+    it("phát đề cho khách có token hợp lệ trên khoá không xem được", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.questions).toHaveLength(1);
+      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "tok");
+    });
+
+    it("khách KHÔNG bao giờ nhận đáp án: không isCorrect, explanation null", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      const body = await res.json();
+
+      // Token cấp quyền XEM, không cấp quyền nhân sự — `staffBypass` phải vẫn
+      // tắt, nếu không link chia sẻ trở thành đường đọc đáp án của cả khoá.
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+      expect(body.data.questions[0].explanation).toBeNull();
+    });
+
+    it("token sai vẫn 404, không phân biệt được với bài không tồn tại", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+      mockedVerifyShareToken.mockResolvedValue(false);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/quiz?share=bad"),
+        params,
+      );
+      expect(res.status).toBe(404);
+      expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("không có token thì vẫn 404 như trước", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(404);
+    });
+
+    it("chương đang khoá vẫn 403 dù token hợp lệ — khách không phải nhân sự", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        ...sharedGate,
+        lock: { locked: true },
+      } as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      expect(res.status).toBe(403);
+      expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("người ĐÃ ĐĂNG NHẬP không dùng token ở route này (cổng ghi danh lo việc đó)", async () => {
+      // Luật L1/L2/L3 (plan 2026-08-16) nằm ở `learn/page.tsx`: người có phiên
+      // mà chưa có quyền thì phải đi cổng ghi danh, không được xem chay — nếu
+      // không thì `getLessonGate` chặn mọi API GHI và họ học xong mất sạch.
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      expect(res.status).toBe(404);
+      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+    });
+
+    it("người xem hợp lệ không kích hoạt phép kiểm token", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      expect(res.status).toBe(200);
+      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+    });
+
+    it("CHỦ KHÓA không bị token làm mất đường nhân sự (vẫn thấy đáp án)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.questions[0].options[0].isCorrect).toBe(true);
+    });
+
+    it("khách không sinh truy vấn nào theo người dùng (không tiến độ, không lượt làm)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(sharedGate as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.quizAttempt.findMany).not.toHaveBeenCalled();
+      expect(body.data.userProgress).toBeNull();
+    });
   });
 
   // ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────
