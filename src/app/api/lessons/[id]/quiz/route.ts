@@ -7,6 +7,7 @@ import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
+import { verifyShareToken } from "@/lib/share-access";
 import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
 import { isExamQuiz } from "@/lib/quiz-exam";
 import { stripChart, type ChartData } from "@/lib/chart-question";
@@ -54,7 +55,19 @@ export async function GET(req: NextRequest, { params }: Params) {
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
     const gate = await getLessonGate(id, ctx.user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+    // Khách vào bằng link chia sẻ (D-233). `start` và `submit` đã có nhánh này
+    // từ đầu; route ĐỌC ĐỀ thì không, nên khách nộp bài được mà không đọc được
+    // đề — và `QuizRunner` dịch 404 đó thành "chưa có câu hỏi" (đo trên
+    // production 2026-08-20). Token thay cho `canView`, KHÔNG thay cho quyền
+    // nhân sự: `staffBypass` dưới đây vẫn tắt với khách, nên họ đi tiếp xuống
+    // đường học sinh và nhận payload ĐÃ lược đáp án.
+    //
+    // `!ctx.user &&` là CỐ Ý: người đã đăng nhập mà chưa có quyền phải đi cổng
+    // ghi danh ở `learn/page.tsx` (luật L1/L2/L3), không được xem chay — nếu
+    // không thì `getLessonGate` chặn mọi API GHI và họ học xong mất sạch.
+    const shareToken = req.nextUrl.searchParams.get("share");
+    const guest = !ctx.user && (await verifyShareToken(gate.courseId, shareToken));
+    if (!gate.canView && !guest) return jsonError(404, "Lesson not found");
     const staffBypass = gate.isOwnerOrAdmin && !simulate;
     if (gate.lock.locked && !staffBypass) return jsonError(403, "This module is locked");
 
