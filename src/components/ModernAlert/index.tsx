@@ -2,7 +2,7 @@
 
 import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
-import { CheckCircleIcon, XIcon, AlertIcon, HelpIcon, type IconProps } from "@/components/icons";
+import { CheckCircleIcon, XIcon, AlertIcon, InfoIcon, type IconProps } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 
 export type ModernAlertSeverity = "success" | "error" | "warning" | "info";
@@ -11,7 +11,7 @@ const SEVERITY_ICON: Record<ModernAlertSeverity, ComponentType<IconProps>> = {
   success: CheckCircleIcon,
   error: XIcon,
   warning: AlertIcon,
-  info: HelpIcon,
+  info: InfoIcon,
 };
 
 interface ModernAlertProps {

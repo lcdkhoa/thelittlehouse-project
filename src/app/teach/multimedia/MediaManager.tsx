@@ -16,7 +16,7 @@ import {
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
-import { HeadphonesIcon, ImageIcon, VideoIcon } from "@/components/icons";
+import { CheckIcon, HeadphonesIcon, ImageIcon, SparkleIcon, VideoIcon } from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
 import ModernAlert from "@/components/ModernAlert";
@@ -32,6 +32,7 @@ import ModernTextField from "@/components/ModernTextField";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
+import { hoverScrollbarSx } from "@/lib/course-settings";
 import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -1047,7 +1048,18 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       >
         {selected ? (
           <>
-            <MediaPreview asset={selected} />
+            <Box
+              sx={{
+                position: "sticky",
+                top: -8,
+                zIndex: 10,
+                bgcolor: "background.paper",
+                pb: 1.5,
+                pt: 0.5,
+              }}
+            >
+              <MediaPreview asset={selected} />
+            </Box>
             {deleteBlockedForTeacher ? (
               <ModernAlert severity="info">
                 {t("teach.media.deleteBlocked", { count: displayedUsedCount })}
@@ -1121,49 +1133,50 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             {/* Transcript belongs to the FILE (D-251), so it is edited here once and
                 every question/lesson reusing the clip picks it up. Audio only. */}
             {selected.kind === "AUDIO" ? (
-              <Box>
+              <Box sx={{ mt: 1.5 }}>
                 {/* Transcript tự động (D-394). Miễn phí mọi gói — CỐ Ý không có ổ khoá
                     theo bậc thuê bao ở đây, giống transcript gõ tay của D-251. */}
-                <Stack spacing={1} sx={{ mb: 1.5 }}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                    <ModernButton
-                      buttonVariant="secondary"
-                      size="small"
-                      loading={asrBusy || asrRunningNow}
-                      disabled={asrRunningNow}
-                      onClick={() => void startAsr(false)}
-                      data-testid="asr-generate"
-                    >
-                      {asrStatus === "RUNNING"
-                        ? t("teach.media.asrRunning")
-                        : asrStatus === "PENDING"
-                          ? t("teach.media.asrQueued")
-                          : t("teach.media.asrButton")}
-                    </ModernButton>
-                    {asrStatus === "DONE" ? (
-                      <Typography variant="caption" color="success.main">
-                        {t("teach.media.asrDone")}
-                      </Typography>
-                    ) : null}
-                  </Stack>
-                  <Typography variant="caption" color="text.secondary">
-                    {t("teach.media.asrHint")}
-                  </Typography>
-                  {/* Tầng 2 của luật báo lỗi 3 tầng: nghiệp vụ ⇒ banner tại chỗ. */}
-                  {/* `id` chứ không phải `data-testid`: `ModernAlert` cố ý chỉ nhận một
-                      tập prop đóng, và `id` là prop nó đã có sẵn cho việc định vị
-                      (`useFormErrors` cuộn tới banner tầng 2 bằng chính id này). */}
-                  {asrStatus === "FAILED" || asrError ? (
-                    <ModernAlert severity="error" id="asr-error">
-                      {asrMessage(asrError ?? "ASR_UNKNOWN")}
-                    </ModernAlert>
-                  ) : null}
-                </Stack>
                 <ModernTextField
                   label={t("teach.media.transcript")}
                   labelPlacement="above"
+                  headerAction={
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      {asrStatus === "DONE" ? (
+                        <Typography
+                          variant="caption"
+                          color="success.main"
+                          sx={{ display: "flex", alignItems: "center", gap: 0.5, fontWeight: 500 }}
+                        >
+                          <CheckIcon size={14} />
+                          {t("teach.media.asrDone")}
+                        </Typography>
+                      ) : null}
+                      <ModernButton
+                        buttonVariant="secondary"
+                        size="small"
+                        startIcon={<SparkleIcon size={14} />}
+                        loading={asrBusy || asrRunningNow}
+                        disabled={asrRunningNow}
+                        onClick={() => void startAsr(false)}
+                        data-testid="asr-generate"
+                        sx={{
+                          py: 0.35,
+                          px: 1.25,
+                          minHeight: 28,
+                          fontSize: "0.8125rem",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {asrStatus === "RUNNING"
+                          ? t("teach.media.asrRunning")
+                          : asrStatus === "PENDING"
+                            ? t("teach.media.asrQueued")
+                            : t("teach.media.asrButton")}
+                      </ModernButton>
+                    </Stack>
+                  }
                   value={editTranscript}
-                  {...meta.fieldProps("transcript", t("teach.media.transcriptHint"))}
+                  {...meta.fieldProps("transcript")}
                   onChange={(e) => {
                     setEditTranscript(e.target.value.slice(0, TRANSCRIPT_MAX_LEN));
                     if (meta.fieldErrors.transcript) meta.clearField("transcript");
@@ -1171,7 +1184,33 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                   fullWidth
                   multiline
                   minRows={4}
+                  maxRows={10}
+                  sx={(theme) => ({
+                    "& textarea": {
+                      ...hoverScrollbarSx(theme),
+                    },
+                    "&:hover textarea": {
+                      scrollbarColor: `${(theme.vars ?? theme).palette.divider} transparent`,
+                      "&::-webkit-scrollbar-thumb": {
+                        backgroundColor: (theme.vars ?? theme).palette.divider,
+                      },
+                    },
+                  })}
                 />
+                <Box sx={{ mt: 1.5 }}>
+                  <ModernAlert severity="info">{t("teach.media.asrHint")}</ModernAlert>
+                </Box>
+                {/* Tầng 2 của luật báo lỗi 3 tầng: nghiệp vụ ⇒ banner tại chỗ. */}
+                {/* `id` chứ không phải `data-testid`: `ModernAlert` cố ý chỉ nhận một
+                    tập prop đóng, và `id` là prop nó đã có sẵn cho việc định vị
+                    (`useFormErrors` cuộn tới banner tầng 2 bằng chính id này). */}
+                {asrStatus === "FAILED" || asrError ? (
+                  <Box sx={{ mt: 1 }}>
+                    <ModernAlert severity="error" id="asr-error">
+                      {asrMessage(asrError ?? "ASR_UNKNOWN")}
+                    </ModernAlert>
+                  </Box>
+                ) : null}
               </Box>
             ) : null}
             <DrawerSection title={t("teach.media.usedByTitle")}>
