@@ -363,3 +363,121 @@ describe("POST /api/media/assets/[id]/replace", () => {
     expect(res.status).toBe(400);
   });
 });
+
+// D-394. Transcript thuộc về BITS chứ không thuộc về row (luật của
+// `src/lib/audio-transcript.ts`), nên khi bits di chuyển thì transcript phải đi theo.
+// Lỗi có từ D-251: A nhận url/size/duration của B nhưng GIỮ transcript cũ của mình,
+// tức giáo viên đọc lời của một tệp KHÁC.
+describe("transcript đi theo bits khi thay tệp", () => {
+  const A_WITH_TRANSCRIPT = {
+    id: "A",
+    name: "Bai nghe 1",
+    ownerId: "u1",
+    courseId: "c1",
+    kind: "AUDIO",
+    status: "READY",
+    provider: "R2",
+    bunnyVideoId: null,
+    url: "https://r2/old.mp3",
+    providerKey: "old.mp3",
+    sizeBytes: 10,
+    durationSec: 60,
+    deletedAt: null,
+    transcript: "loi cua file CU",
+    transcriptSource: "manual",
+    transcriptVtt: "WEBVTT\n\ncu",
+    transcriptStatus: "DONE",
+    transcriptError: null,
+    transcriptRequestedAt: new Date("2026-08-01"),
+  };
+  const B_FRESH_UPLOAD = {
+    id: "B",
+    name: "Bai nghe 1 moi",
+    ownerId: "u1",
+    courseId: "c1",
+    kind: "AUDIO",
+    status: "UPLOADING",
+    provider: "R2",
+    bunnyVideoId: null,
+    url: "https://r2/new.mp3",
+    providerKey: "new.mp3",
+    sizeBytes: 20,
+    durationSec: 90,
+    deletedAt: null,
+    transcript: null,
+    transcriptSource: null,
+    transcriptVtt: null,
+    transcriptStatus: null,
+    transcriptError: null,
+    transcriptRequestedAt: null,
+  };
+
+  const arrange = (a = A_WITH_TRANSCRIPT, b = B_FRESH_UPLOAD) => {
+    prismaMock.mediaAsset.findUnique
+      .mockResolvedValueOnce(a as never)
+      .mockResolvedValueOnce(b as never);
+    prismaMock.mediaAsset.update.mockResolvedValue({ id: "A" } as never);
+    prismaMock.mediaAsset.create.mockResolvedValue({ id: "arch" } as never);
+  };
+
+  it("A nhận transcript của B — B vừa upload nên không có, tức lời cũ bị dọn", async () => {
+    arrange();
+
+    const res = await POST(makeReq({ newAssetId: "B" }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.mediaAsset.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "A" },
+        data: expect.objectContaining({
+          transcript: null,
+          transcriptSource: null,
+          transcriptVtt: null,
+          transcriptStatus: null,
+          transcriptError: null,
+          transcriptRequestedAt: null,
+        }),
+      }),
+    );
+  });
+
+  it("B ĐÃ có transcript thì A thừa hưởng đúng transcript đó, không phải null", async () => {
+    arrange(A_WITH_TRANSCRIPT, {
+      ...B_FRESH_UPLOAD,
+      transcript: "loi cua file MOI",
+      transcriptSource: "asr",
+      transcriptVtt: "WEBVTT\n\nmoi",
+      transcriptStatus: "DONE",
+    });
+
+    await POST(makeReq({ newAssetId: "B" }), params);
+
+    expect(prismaMock.mediaAsset.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "A" },
+        data: expect.objectContaining({
+          transcript: "loi cua file MOI",
+          transcriptSource: "asr",
+          transcriptVtt: "WEBVTT\n\nmoi",
+          transcriptStatus: "DONE",
+        }),
+      }),
+    );
+  });
+
+  it("row lưu trữ giữ transcript CŨ của A, vì nó đang giữ bits cũ của A", async () => {
+    arrange();
+
+    await POST(makeReq({ newAssetId: "B" }), params);
+
+    expect(prismaMock.mediaAsset.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          transcript: "loi cua file CU",
+          transcriptSource: "manual",
+          transcriptVtt: "WEBVTT\n\ncu",
+        }),
+      }),
+    );
+  });
+});

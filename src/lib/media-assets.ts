@@ -1,5 +1,5 @@
 import "server-only";
-import type { AuthUser } from "@/lib/auth";
+import { isCourseTeacher, type AuthUser } from "@/lib/auth";
 import { mediaUsageKey } from "@/lib/media-usage-key";
 import { prisma } from "@/lib/prisma";
 
@@ -19,6 +19,28 @@ export async function resolveOwnerId(actor: AuthUser, courseId: string | null): 
     if (course?.ownerId) return course.ownerId;
   }
   return actor.id;
+}
+
+/**
+ * Ai được quản lí một asset.
+ *
+ * `createMediaAsset` gán `ownerId` = CHỦ KHOÁ cho upload thuộc khoá (xem
+ * `resolveOwnerId` ngay trên), nên phép so `asset.ownerId === user.id` một mình
+ * khoá trợ giảng ra khỏi chính tệp họ vừa tải lên. Đơn vị đúng là ĐỘI DẠY — cùng
+ * tiền lệ với `media/video/[id]/status` (D-199).
+ *
+ * Asset KHÔNG thuộc khoá nào (`courseId` null) không có đội, nên chỉ chủ sở hữu và
+ * admin quản lí được: đó là tệp trong kho cá nhân, không phải tệp của một khoá.
+ * Trường hợp này thoát SỚM để không phải hỏi DB thêm một lần.
+ */
+export async function canManageAsset(
+  user: { id: string; role: string },
+  asset: { ownerId: string | null; courseId: string | null },
+): Promise<boolean> {
+  if (user.role === "admin") return true;
+  if (asset.ownerId && asset.ownerId === user.id) return true;
+  if (!asset.courseId) return false;
+  return isCourseTeacher(user.id, asset.courseId);
 }
 
 export interface CreateMediaAssetInput {

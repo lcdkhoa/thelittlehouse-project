@@ -2,6 +2,7 @@
 
 import * as tus from "tus-js-client";
 import { compressImageIfNeeded } from "@/lib/image-compress";
+import { probeAudioDuration } from "@/utils/probe-audio-duration";
 import { probeVideoHeight } from "@/utils/probe-video-height";
 
 /**
@@ -82,11 +83,17 @@ export async function uploadImageFile(file: File): Promise<UploadedAsset> {
   return { url: json.data.url as string, bunnyVideoId: null, durationSec: null, assetId: null };
 }
 
-/** Upload an audio file to R2 via a presigned PUT (registered UPLOADING). */
+/**
+ * Upload an audio file to R2 via a presigned PUT, then mark the asset READY.
+ *
+ * Độ dài đo tại trình duyệt TRƯỚC khi upload (cùng khuôn `probeVideoHeight` của
+ * video) và gửi kèm lúc xin presigned URL, nên row có con số ngay từ lúc tạo.
+ */
 export async function uploadAudioFile(
   file: File,
   courseId?: string | null,
 ): Promise<UploadedAsset> {
+  const durationSec = await probeAudioDuration(file);
   const res = await fetch("/api/media/audio-upload-url", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -95,6 +102,7 @@ export async function uploadAudioFile(
       contentType: file.type,
       size: file.size,
       courseId: courseId ?? null,
+      durationSec: durationSec || null,
     }),
   });
   const json = await res.json();
@@ -105,10 +113,23 @@ export async function uploadAudioFile(
     body: file,
   });
   if (!put.ok) throw new Error("Upload failed");
+  // Bits đã nằm trong R2 ⇒ asset READY. Thiếu bước này thì mọi tệp audio kẹt
+  // `UPLOADING` vĩnh viễn — đo 2026-08-19: 3/3 tệp thật trên production đang kẹt.
+  //
+  // Lỗi ở đây KHÔNG được làm hỏng cả lần upload: bits đã lên rồi, và bắt giáo viên
+  // upload lại vì một cú ping trượt là tệ hơn hẳn. Script backfill và bước hoàn tất
+  // lần sau đều dọn được.
+  if (json.data.assetId) {
+    try {
+      await fetch(`/api/media/assets/${json.data.assetId}/complete`, { method: "POST" });
+    } catch {
+      /* bỏ qua có chủ ý — xem chú thích trên */
+    }
+  }
   return {
     url: json.data.publicUrl as string,
     bunnyVideoId: null,
-    durationSec: null,
+    durationSec: durationSec || null,
     assetId: json.data.assetId ?? null,
   };
 }
