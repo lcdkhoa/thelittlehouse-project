@@ -51,6 +51,8 @@ export interface ModernTextFieldProps extends Omit<TextFieldProps, "variant"> {
   hint?: string;
   /** Shape of the static label. Defaults to "field". See the type's docs. */
   labelVariant?: ModernTextFieldLabelVariant;
+  /** Action sitting on the right side of the static label row (labelPlacement="above"). */
+  headerAction?: React.ReactNode;
 }
 
 /**
@@ -80,6 +82,7 @@ export default function ModernTextField({
   // DOM <input>, or React warns about unknown attributes.
   hint,
   labelVariant = "field",
+  headerAction,
   sx,
   slotProps,
   ...props
@@ -134,44 +137,55 @@ export default function ModernTextField({
       <Box sx={{ width: props.fullWidth ? "100%" : undefined }}>
         {/* `mb` lives on this row, not on the Typography: with a tooltip beside
             the label the two would otherwise sit on different baselines. */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.75 }}>
-          <Typography
-            // Cho `select`: `<span id>` + `slotProps.select.labelId`. Giữ
-            // `component="label" htmlFor` sẽ trỏ vào một div ⇒ vô hiệu, và làm
-            // getByLabelText ném lỗi thay vì tìm được ô.
-            component={isSelect ? "span" : "label"}
-            {...(isSelect ? { id: labelId } : { htmlFor: fieldId })}
-            variant={compact ? "caption" : "subtitle2"}
-            sx={{
-              display: "block",
-              ...(compact ? { fontWeight: 500 } : null),
-              color: props.error ? "error.main" : compact ? "text.secondary" : "text.primary",
-            }}
-          >
-            {captionLabel}
-            {props.required ? (
-              <Box component="span" aria-hidden sx={{ ml: 0.25, color: "error.main" }}>
-                *
-              </Box>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: headerAction ? "space-between" : "flex-start",
+            gap: 0.5,
+            mb: 0.75,
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Typography
+              // Cho `select`: `<span id>` + `slotProps.select.labelId`. Giữ
+              // `component="label" htmlFor` sẽ trỏ vào một div ⇒ vô hiệu, và làm
+              // getByLabelText ném lỗi thay vì tìm được ô.
+              component={isSelect ? "span" : "label"}
+              {...(isSelect ? { id: labelId } : { htmlFor: fieldId })}
+              variant={compact ? "caption" : "subtitle2"}
+              sx={{
+                display: "block",
+                ...(compact ? { fontWeight: 500 } : null),
+                color: props.error ? "error.main" : compact ? "text.secondary" : "text.primary",
+              }}
+            >
+              {captionLabel}
+              {props.required ? (
+                <Box component="span" aria-hidden sx={{ ml: 0.25, color: "error.main" }}>
+                  *
+                </Box>
+              ) : null}
+            </Typography>
+            {hint ? (
+              <ModernHelpTooltip
+                title={hint}
+                variant="info"
+                bare
+                // NOT the bare field name (which is what the deleted FieldLabel:135
+                // did): now that the input really carries that name, reusing it here
+                // gives two elements the same accessible name — a screen reader
+                // announces "Slug, edit" then "Slug, button", and getByLabelText
+                // matches both. Measured: it broke two tests before this changed.
+                ariaLabel={
+                  typeof captionLabel === "string"
+                    ? t("common.moreInfoAbout", { field: captionLabel })
+                    : undefined
+                }
+              />
             ) : null}
-          </Typography>
-          {hint ? (
-            <ModernHelpTooltip
-              title={hint}
-              variant="info"
-              bare
-              // NOT the bare field name (which is what the deleted FieldLabel:135
-              // did): now that the input really carries that name, reusing it here
-              // gives two elements the same accessible name — a screen reader
-              // announces "Slug, edit" then "Slug, button", and getByLabelText
-              // matches both. Measured: it broke two tests before this changed.
-              ariaLabel={
-                typeof captionLabel === "string"
-                  ? t("common.moreInfoAbout", { field: captionLabel })
-                  : undefined
-              }
-            />
-          ) : null}
+          </Box>
+          {headerAction}
         </Box>
         {field}
       </Box>

@@ -104,7 +104,7 @@ describe("MediaManager — transcript tự động (D-394)", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await openDrawer();
 
-    expect(screen.getByTestId("asr-generate")).toHaveTextContent("Generate transcript");
+    expect(screen.getByTestId("asr-generate")).toHaveTextContent("Auto generate");
   });
 
   it("bấm nút ⇒ POST tới route transcribe và chuyển sang trạng thái đang chạy", async () => {
@@ -292,5 +292,18 @@ describe("MediaManager — transcript tự động (D-394)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("hiện badge 'Done' khi trạng thái transcript là DONE", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockFetch({
+        detail: { ...AUDIO, transcriptStatus: "DONE", transcript: "Existing text" },
+      }),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openDrawer();
+
+    expect(screen.getByText("Done")).toBeInTheDocument();
   });
 });

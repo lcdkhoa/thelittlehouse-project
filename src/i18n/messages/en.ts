@@ -1725,19 +1725,17 @@ export const en: Messages = {
       subtitle: "Manage the video, audio and images used in your course content.",
       listTitle: "Media files",
       transcript: "Transcript",
-      asrButton: "Generate transcript",
+      asrButton: "Auto generate",
       asrRunning: "Generating transcript…",
       asrQueued: "Queued, starting shortly…",
-      asrDone: "Done. Read it through and correct anything that is wrong.",
+      asrDone: "Done",
       asrHint:
-        "The machine listens to the file and types the words. Always read the result before students see it.",
+        "The system listens to the audio and generates the transcript automatically. The result may be different from the actual audio content, please check and correct it before using it.",
       asrOverwriteTitle: "Overwrite the existing transcript?",
       asrOverwriteBody:
         "This file already has a transcript. Generating one replaces everything in it, and cannot be undone.",
       asrOverwriteConfirm: "Overwrite",
       asrCancel: "Cancel",
-      transcriptHint:
-        "Audio files only. Every question and lesson using this file shares this transcript unless it overrides it.",
       search: "Search by name",
       filterKind: "Type",
       filterCourse: "Course",

@@ -1597,7 +1597,7 @@ export const vi = {
       sizeMb: "{size} MB",
     },
     video: {
-      checkpointTitle: "Câu hỏi chớp nhoáng",
+      checkpointTitle: "Câu hỏi nhanh",
       continue: "Tiếp tục",
       answer: "Trả lời",
       rewatch: "Xem lại",
@@ -1721,19 +1721,17 @@ export const vi = {
       subtitle: "Quản lý video, âm thanh và hình ảnh dùng trong nội dung khoá học.",
       listTitle: "Tệp media",
       transcript: "Transcript",
-      asrButton: "Tạo transcript tự động",
-      asrRunning: "Đang tạo transcript…",
-      asrQueued: "Đã xếp hàng, sắp chạy…",
-      asrDone: "Đã tạo xong. Hãy đọc lại và sửa nếu cần.",
+      asrButton: "Tạo tự động",
+      asrRunning: "Đang xử lý tạo transcript…",
+      asrQueued: "Đã vào hàng đợi, chuẩn bị xử lý tạo transcript…",
+      asrDone: "Đã tạo xong",
       asrHint:
-        "Máy sẽ tự nghe tệp và gõ lại lời. Kết quả luôn cần người đọc lại — hãy sửa trước khi cho học sinh dùng.",
+        "Transcript được tạo ra từ nội dung audio một cách tự động. Kết quả có thể sai khác với nội dung audio thực tế , hãy kiểm tra và sửa lại.",
       asrOverwriteTitle: "Ghi đè transcript đang có?",
       asrOverwriteBody:
         "Tệp này đã có transcript. Tạo tự động sẽ thay thế toàn bộ nội dung đang có, và không hoàn tác được.",
       asrOverwriteConfirm: "Ghi đè",
       asrCancel: "Huỷ",
-      transcriptHint:
-        "Chỉ dùng cho file âm thanh. Mọi câu hỏi và bài học dùng file này đều thấy chung transcript, trừ khi được ghi đè riêng.",
       search: "Tìm theo tên",
       filterKind: "Loại",
       filterCourse: "Khóa học",
