@@ -40,7 +40,8 @@
     "db:backfill:classes": "tsx --conditions=react-server scripts/backfill-classes.ts",
     "db:backfill:media-refs": "tsx --conditions=react-server scripts/backfill-media-body-refs.ts",
     "memory:pack": "tsx scripts/memory-pack.ts",
-    "memory:restore": "tsx scripts/memory-restore.ts"
+    "memory:restore": "tsx scripts/memory-restore.ts",
+    "db:backfill:audio-ready": "tsx --conditions=react-server --env-file=.env.local scripts/backfill-audio-ready.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1073.0",

@@ -63,6 +63,22 @@ export const vi = {
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
     validation: "Dữ liệu không hợp lệ.",
+    /** Transcript tự động (D-394). Server chỉ trả KHOÁ; câu chữ nằm ở đây. */
+    asr: {
+      audioOnly: "Chỉ tệp âm thanh mới tạo transcript tự động được.",
+      noBits: "Tệp này chưa tải lên xong nên chưa tạo transcript được.",
+      ASR_UPSTREAM: "Dịch vụ nhận dạng giọng nói đang lỗi. Hãy thử lại sau ít phút.",
+      ASR_OBJECT_MISSING: "Không tìm thấy tệp âm thanh trên máy chủ lưu trữ.",
+      ASR_FILE_TOO_LARGE: "Tệp quá lớn để tạo transcript tự động (tối đa 100 MB).",
+      ASR_FILE_TOO_LONG: "Tệp dài quá 60 phút nên không tạo transcript tự động được.",
+      ASR_DAILY_LIMIT:
+        "Hôm nay hệ thống đã dùng hết lượt tạo transcript. Hãy thử lại vào ngày mai.",
+      ASR_OWNER_LIMIT: "Bạn đã dùng hết lượt tạo transcript trong ngày. Hãy thử lại vào ngày mai.",
+      ASR_ALREADY_RUNNING: "Tệp này đang được tạo transcript. Hãy chờ lượt hiện tại xong.",
+      ASR_TRANSCRIPT_EXISTS: "Tệp này đã có transcript.",
+      ASR_NOT_CONFIGURED: "Máy chủ chưa được cấu hình để tạo transcript tự động.",
+      ASR_UNKNOWN: "Không tạo được transcript. Hãy thử lại.",
+    },
     /** Per-field messages (server returns the key; client resolves via resolveFieldError). */
     field: {
       unique: "Giá trị này đã được dùng. Hãy chọn giá trị khác.",
@@ -1705,6 +1721,17 @@ export const vi = {
       subtitle: "Quản lý video, âm thanh và hình ảnh dùng trong nội dung khoá học.",
       listTitle: "Tệp media",
       transcript: "Transcript",
+      asrButton: "Tạo transcript tự động",
+      asrRunning: "Đang tạo transcript…",
+      asrQueued: "Đã xếp hàng, sắp chạy…",
+      asrDone: "Đã tạo xong. Hãy đọc lại và sửa nếu cần.",
+      asrHint:
+        "Máy sẽ tự nghe tệp và gõ lại lời. Kết quả luôn cần người đọc lại — hãy sửa trước khi cho học sinh dùng.",
+      asrOverwriteTitle: "Ghi đè transcript đang có?",
+      asrOverwriteBody:
+        "Tệp này đã có transcript. Tạo tự động sẽ thay thế toàn bộ nội dung đang có, và không hoàn tác được.",
+      asrOverwriteConfirm: "Ghi đè",
+      asrCancel: "Huỷ",
       transcriptHint:
         "Chỉ dùng cho file âm thanh. Mọi câu hỏi và bài học dùng file này đều thấy chung transcript, trừ khi được ghi đè riêng.",
       search: "Tìm theo tên",

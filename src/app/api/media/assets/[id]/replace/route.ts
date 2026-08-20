@@ -23,6 +23,13 @@ const ASSET_SELECT = {
   sizeBytes: true,
   durationSec: true,
   deletedAt: true,
+  // Transcript thuộc về BITS (D-394), nên nó phải đi theo trong phép hoán đổi dưới.
+  transcript: true,
+  transcriptSource: true,
+  transcriptVtt: true,
+  transcriptStatus: true,
+  transcriptError: true,
+  transcriptRequestedAt: true,
 } as const;
 
 // POST /api/media/assets/[id]/replace — swap asset A's file bits for those of a
@@ -93,6 +100,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           providerKey: B.providerKey,
           sizeBytes: B.sizeBytes,
           durationSec: B.durationSec,
+          // Transcript thuộc về FILE, không thuộc về row (`src/lib/audio-transcript.ts`).
+          // A vừa nhận bits của B nên A nhận luôn lời của B — thường là null, vì B là
+          // tệp vừa tải lên. Giữ nguyên lời cũ ở đây chính là bug có từ D-251: giáo
+          // viên và học sinh đọc transcript của một tệp KHÁC.
+          transcript: B.transcript,
+          transcriptSource: B.transcriptSource,
+          transcriptVtt: B.transcriptVtt,
+          transcriptStatus: B.transcriptStatus,
+          transcriptError: B.transcriptError,
+          transcriptRequestedAt: B.transcriptRequestedAt,
         },
       });
 
@@ -120,6 +137,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             name: `${A.name} (bản trước)`,
             sizeBytes: A.sizeBytes,
             durationSec: A.durationSec,
+            // Row này giữ bits CŨ của A ⇒ nó giữ luôn lời cũ của A. Khôi phục từ
+            // thùng rác vì thế trả lại đúng cặp bits + lời, không phải bits mồ côi.
+            transcript: A.transcript,
+            transcriptSource: A.transcriptSource,
+            transcriptVtt: A.transcriptVtt,
             ownerId: A.ownerId,
             uploadedById: user.id,
             courseId: A.courseId,

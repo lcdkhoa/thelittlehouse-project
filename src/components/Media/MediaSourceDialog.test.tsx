@@ -38,6 +38,9 @@ vi.mock("tus-js-client", () => ({
 // the real probe would hang the upload forever here. It lives in its own module
 // precisely so it can be stubbed (D-199).
 vi.mock("@/utils/probe-video-height", () => ({ probeVideoHeight: vi.fn(async () => 1080) }));
+// jsdom không bắn `loadedmetadata`/`error` cho `<audio>` ⇒ phải chặn, nếu không mọi
+// test upload audio treo (xem chú thích trong `probe-audio-duration.ts`).
+vi.mock("@/utils/probe-audio-duration", () => ({ probeAudioDuration: vi.fn(async () => 30) }));
 
 const CREATE_OK = {
   success: true,

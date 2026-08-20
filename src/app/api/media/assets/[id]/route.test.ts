@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn() };
+  return { AuthError, requireAuth: vi.fn(), isCourseTeacher: vi.fn() };
 });
 vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("cloudinary", () => ({
 }));
 
 import { GET, PATCH, DELETE } from "./route";
-import { requireAuth } from "@/lib/auth";
+import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { countUsage, findUsage } from "@/lib/media-usage";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { deleteObject } from "@/utils/cloudflare-bucket";
@@ -39,6 +39,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { purgeAsset } from "@/lib/media-trash";
 
 const mockedAuth = vi.mocked(requireAuth);
+const mockedIsCourseTeacher = vi.mocked(isCourseTeacher);
 const mockedCount = vi.mocked(countUsage);
 const mockedFind = vi.mocked(findUsage);
 const mockedDeleteObject = vi.mocked(deleteObject);
@@ -58,6 +59,8 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedAuth.mockResolvedValue({ id: "u1", role: "teacher", email: "t@x.com" } as never);
+  // Mặc định KHÔNG thuộc đội dạy, để mọi test cũ giữ nguyên hành vi chủ-sở-hữu.
+  mockedIsCourseTeacher.mockResolvedValue(false);
   mockedFind.mockResolvedValue({ refs: [], hiddenCount: 0 });
   mockedPurgeAsset.mockResolvedValue({ refs: [], hiddenCount: 0 } as never);
 });
@@ -571,5 +574,89 @@ describe("DELETE — chặn ảnh đang dùng (pha B)", () => {
       userId: "adm",
       isAdmin: true,
     });
+  });
+});
+
+// D-394 / tiền lệ D-199. `createMediaAsset` gán `ownerId` = CHỦ KHOÁ cho một upload
+// thuộc khoá (`src/lib/media-assets.ts` → `resolveOwnerId`), nên phép so
+// `ownerId === user.id` một mình khoá trợ giảng ra khỏi chính tệp họ vừa tải lên.
+describe("quyền theo ĐỘI dạy (co-teacher)", () => {
+  const AUDIO_IN_COURSE = {
+    id: "m1",
+    ownerId: "owner1",
+    courseId: "c1",
+    kind: "AUDIO",
+    bunnyVideoId: null,
+    url: "https://r2/a.mp3",
+    name: "A",
+    createdAt: new Date("2026-01-01"),
+    updatedAt: new Date("2026-01-02"),
+  };
+
+  beforeEach(() => {
+    mockedAuth.mockResolvedValue({ id: "co1", role: "teacher", email: "co@x.com" } as never);
+  });
+
+  it("GET: trợ giảng ACCEPTED đọc được tệp của chủ khoá", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue(AUDIO_IN_COURSE as never);
+    mockedIsCourseTeacher.mockResolvedValue(true);
+
+    const res = await GET(makeReq(), params);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("GET: giáo viên không thuộc đội nào vẫn 404", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue(AUDIO_IN_COURSE as never);
+    mockedIsCourseTeacher.mockResolvedValue(false);
+
+    const res = await GET(makeReq(), params);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("GET: tệp không thuộc khoá nào thì không có đội để hỏi ⇒ 404, và không hỏi", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      ...AUDIO_IN_COURSE,
+      courseId: null,
+    } as never);
+
+    const res = await GET(makeReq(), params);
+
+    expect(res.status).toBe(404);
+    expect(mockedIsCourseTeacher).not.toHaveBeenCalled();
+  });
+
+  it("PATCH: trợ giảng sửa được transcript", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      ownerId: "owner1",
+      courseId: "c1",
+    } as never);
+    mockedIsCourseTeacher.mockResolvedValue(true);
+    prismaMock.mediaAsset.update.mockResolvedValue({
+      id: "m1",
+      name: "A",
+      createdAt: new Date("2026-01-01"),
+      updatedAt: new Date("2026-01-02"),
+    } as never);
+
+    const res = await PATCH(makeReq({ transcript: "xin chao" }), params);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("DELETE: trợ giảng bỏ được tệp chưa dùng vào thùng rác", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      ...AUDIO_IN_COURSE,
+      providerKey: "a.mp3",
+      deletedAt: null,
+    } as never);
+    mockedIsCourseTeacher.mockResolvedValue(true);
+    mockedCount.mockResolvedValue(new Map([["m1", { count: 0, complete: true }]]) as never);
+    prismaMock.mediaAsset.update.mockResolvedValue({} as never);
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
   });
 });

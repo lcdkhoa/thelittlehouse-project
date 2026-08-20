@@ -68,6 +68,10 @@ export interface AssetRow {
   description: string | null;
   /** Transcript of an AUDIO asset (D-251); null for other kinds / not written yet. */
   transcript?: string | null;
+  /** Vòng đời một lần chạy ASR (D-394). Chỉ endpoint CHI TIẾT trả hai trường này. */
+  transcriptStatus?: string | null;
+  /** KHOÁ i18n của lý do hỏng, không phải câu hoàn chỉnh (D-317). */
+  transcriptError?: string | null;
   sizeBytes: number | null;
   durationSec: number | null;
   width: number | null;
@@ -165,6 +169,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [editTranscript, setEditTranscript] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Transcript tự động (D-394). Cờ bận RIÊNG, không dùng chung `busy`/`savingMeta`:
+  // dùng chung thì một cú bấm làm quay cả nút Xoá lẫn nút Lưu.
+  const [asrBusy, setAsrBusy] = useState(false);
+  const [asrStatus, setAsrStatus] = useState<string | null>(null);
+  const [asrError, setAsrError] = useState<string | null>(null);
+  const [asrConfirmOpen, setAsrConfirmOpen] = useState(false);
   // The drawer's edit form owns its own error state — the page-level `error`
   // banner belongs to the LIST request, and one must not clear the other.
   const meta = useFormErrors({
@@ -259,6 +269,8 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     setEditTranscript(row.transcript ?? "");
     setUsage(null);
     setUsageHidden(0);
+    setAsrStatus(null);
+    setAsrError(null);
     try {
       const res = await fetch(`/api/media/assets/${row.id}`);
       const json = await res.json();
@@ -266,6 +278,8 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         setUsage(json.data.usage as UsageRef[]);
         setUsageHidden((json.data.usageHidden as number) ?? 0);
         setEditTranscript((json.data.asset?.transcript as string | null) ?? "");
+        setAsrStatus((json.data.asset?.transcriptStatus as string | null) ?? null);
+        setAsrError((json.data.asset?.transcriptError as string | null) ?? null);
       } else setUsage([]);
     } catch {
       setUsage([]);
@@ -276,6 +290,94 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     setSelected(null);
     setUsage(null);
     setUsageHidden(0);
+    setAsrStatus(null);
+    setAsrError(null);
+  };
+
+  /**
+   * Server chỉ trả KHOÁ i18n (D-317). Hai dạng khoá tồn tại: khoá đầy đủ
+   * (`errors.asr.audioOnly`) và mã ngắn (`ASR_UPSTREAM`). `translate()` trả về CHÍNH
+   * cái khoá khi thiếu bản dịch (`src/i18n/index.ts:44`), nên phải so lại và lùi về
+   * câu chung — nếu không giáo viên sẽ đọc thấy đúng chuỗi `ASR_UPSTREAM` trên màn hình.
+   */
+  const asrMessage = (key: string): string => {
+    const full = key.startsWith("errors.") ? key : `errors.asr.${key}`;
+    const text = t(full);
+    return text === full ? t("errors.asr.ASR_UNKNOWN") : text;
+  };
+
+  const asrRunningNow = asrStatus === "PENDING" || asrStatus === "RUNNING";
+
+  /** Đọc lại trạng thái ASR của tệp đang mở. Trả về trạng thái mới nhất đọc được. */
+  const readAsrState = useCallback(async (assetId: string) => {
+    const res = await fetch(`/api/media/assets/${assetId}`);
+    const json = await res.json();
+    if (!res.ok || !json.success) return null;
+    const status = (json.data.asset?.transcriptStatus as string | null) ?? null;
+    return {
+      status,
+      error: (json.data.asset?.transcriptError as string | null) ?? null,
+      transcript: (json.data.asset?.transcript as string | null) ?? "",
+    };
+  }, []);
+
+  // Hỏi lại trạng thái trong lúc job chạy nền. Cờ `cancelled` là bắt buộc: đóng drawer
+  // hay chuyển sang tệp khác giữa chừng mà vẫn ghi state thì giáo viên thấy trạng thái
+  // của MỘT TỆP KHÁC.
+  const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    if (!selectedId || !asrRunningNow) return;
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      try {
+        const next = await readAsrState(selectedId);
+        if (cancelled || !next) return;
+        setAsrStatus(next.status);
+        setAsrError(next.error);
+        // Nạp lại ô transcript khi xong. Thiếu bước này thì giáo viên bấm Lưu và GHI ĐÈ
+        // kết quả vừa tạo bằng nội dung cũ còn nằm trong ô.
+        if (next.status === "DONE") setEditTranscript(next.transcript);
+      } catch {
+        /* mạng chập chờn — lượt sau hỏi lại */
+      }
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [selectedId, asrRunningNow, readAsrState]);
+
+  /**
+   * Xin một lần chạy ASR. `overwrite` chỉ được bật sau khi giáo viên xác nhận trong hộp
+   * thoại — ghi đè công sức gõ tay phải là hành động có ý.
+   */
+  const startAsr = async (overwrite = false) => {
+    if (!selected) return;
+    setAsrBusy(true);
+    setAsrError(null);
+    try {
+      const res = await fetch(
+        `/api/media/assets/${selected.id}/transcribe${overwrite ? "?overwrite=1" : ""}`,
+        { method: "POST" },
+      );
+      const json = await res.json().catch(() => null);
+      if (res.status === 409 && json?.error === "ASR_TRANSCRIPT_EXISTS") {
+        setAsrConfirmOpen(true);
+        return;
+      }
+      if (!res.ok || !json?.success) {
+        // Tầng 2 (D-317): lỗi nghiệp vụ ⇒ banner ngay trong form, KHÔNG phải toast.
+        setAsrError(String(json?.error ?? "ASR_UNKNOWN"));
+        return;
+      }
+      setAsrStatus("PENDING");
+      setAsrConfirmOpen(false);
+    } catch {
+      // Tầng 3: mất mạng / hệ thống ⇒ toast.
+      snackbar.error(t("errors.network"));
+    } finally {
+      setAsrBusy(false);
+    }
   };
 
   const toggleOne = (id: string) =>
@@ -1020,6 +1122,43 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 every question/lesson reusing the clip picks it up. Audio only. */}
             {selected.kind === "AUDIO" ? (
               <Box>
+                {/* Transcript tự động (D-394). Miễn phí mọi gói — CỐ Ý không có ổ khoá
+                    theo bậc thuê bao ở đây, giống transcript gõ tay của D-251. */}
+                <Stack spacing={1} sx={{ mb: 1.5 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <ModernButton
+                      buttonVariant="secondary"
+                      size="small"
+                      loading={asrBusy || asrRunningNow}
+                      disabled={asrRunningNow}
+                      onClick={() => void startAsr(false)}
+                      data-testid="asr-generate"
+                    >
+                      {asrStatus === "RUNNING"
+                        ? t("teach.media.asrRunning")
+                        : asrStatus === "PENDING"
+                          ? t("teach.media.asrQueued")
+                          : t("teach.media.asrButton")}
+                    </ModernButton>
+                    {asrStatus === "DONE" ? (
+                      <Typography variant="caption" color="success.main">
+                        {t("teach.media.asrDone")}
+                      </Typography>
+                    ) : null}
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("teach.media.asrHint")}
+                  </Typography>
+                  {/* Tầng 2 của luật báo lỗi 3 tầng: nghiệp vụ ⇒ banner tại chỗ. */}
+                  {/* `id` chứ không phải `data-testid`: `ModernAlert` cố ý chỉ nhận một
+                      tập prop đóng, và `id` là prop nó đã có sẵn cho việc định vị
+                      (`useFormErrors` cuộn tới banner tầng 2 bằng chính id này). */}
+                  {asrStatus === "FAILED" || asrError ? (
+                    <ModernAlert severity="error" id="asr-error">
+                      {asrMessage(asrError ?? "ASR_UNKNOWN")}
+                    </ModernAlert>
+                  ) : null}
+                </Stack>
                 <ModernTextField
                   label={t("teach.media.transcript")}
                   labelPlacement="above"
@@ -1085,6 +1224,32 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
 
       {/* Delete confirm. Force copy for an admin deleting an in-use file; the
           image copy warns that content usage can't be verified. */}
+      {/* Ghi đè transcript đang có là hành động KHÔNG hoàn tác được, nên nó phải đi qua
+          một bước xác nhận riêng chứ không nằm chung với cú bấm đầu tiên (D-394). */}
+      <ModernDialog
+        open={asrConfirmOpen}
+        onClose={() => setAsrConfirmOpen(false)}
+        maxWidth="xs"
+        title={t("teach.media.asrOverwriteTitle")}
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" onClick={() => setAsrConfirmOpen(false)}>
+              {t("teach.media.asrCancel")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="danger"
+              loading={asrBusy}
+              onClick={() => void startAsr(true)}
+              data-testid="asr-overwrite-confirm"
+            >
+              {t("teach.media.asrOverwriteConfirm")}
+            </ModernButton>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("teach.media.asrOverwriteBody")}</Typography>
+      </ModernDialog>
+
       <ModernDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}

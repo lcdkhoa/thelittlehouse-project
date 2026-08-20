@@ -28,6 +28,15 @@ const bodySchema = z.object({
   contentType: z.string().trim().min(1),
   size: z.number().int().positive(),
   courseId: z.string().min(1).nullable().optional(),
+  // Độ dài do CLIENT đo (`probeAudioDuration`). Là GỢI Ý, không phải sự thật: nó chỉ
+  // để hiện ra và để chặn sớm theo độ dài. Đường ASR ghi đè bằng số của model
+  // (`transcription_info.duration`). Trần 24 giờ chỉ để chặn giá trị vô lý.
+  durationSec: z
+    .number()
+    .positive()
+    .max(24 * 60 * 60)
+    .nullable()
+    .optional(),
 });
 
 // ─── POST /api/media/audio-upload-url ─────────────────────────────────────────
@@ -40,7 +49,9 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
 
-    const { fileName, contentType, size, courseId } = bodySchema.parse(await req.json());
+    const { fileName, contentType, size, courseId, durationSec } = bodySchema.parse(
+      await req.json(),
+    );
 
     const ext = AUDIO_MIME_EXT[contentType.toLowerCase()];
     if (!ext) return jsonError(400, "Only audio files (mp3, m4a, wav, ogg) are allowed");
@@ -86,6 +97,9 @@ export async function POST(req: NextRequest) {
       providerKey: key,
       name: fileName,
       sizeBytes: size,
+      // Ghi độ dài NGAY lúc tạo row, không chờ bước hoàn tất: nếu cú ping hoàn tất
+      // bị trượt thì ta vẫn còn con số để hiện ra và để chặn theo độ dài.
+      durationSec: durationSec ?? null,
       status: "UPLOADING",
       actor: user,
       courseId: courseId ?? null,

@@ -4,6 +4,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { logAdminAction } from "@/lib/admin-audit";
 import { requireAuth } from "@/lib/auth";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
+import { canManageAsset } from "@/lib/media-assets";
 import { purgeAsset } from "@/lib/media-trash";
 import { countUsage, findUsage } from "@/lib/media-usage";
 import { prisma } from "@/lib/prisma";
@@ -49,6 +50,11 @@ const DETAIL_SELECT = {
   description: true,
   transcript: true,
   transcriptSource: true,
+  // Ba cột trạng thái ASR (D-394) để giao diện biết đang chạy / hỏng vì sao.
+  // `transcriptVtt` CỐ Ý KHÔNG có mặt: nó tới ~366 KB cho tệp 60 phút và không màn
+  // hình nào đọc nó.
+  transcriptStatus: true,
+  transcriptError: true,
   sizeBytes: true,
   durationSec: true,
   width: true,
@@ -68,9 +74,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
 
     const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
-    // Owner scoping: admins bypass (D-196); a teacher only sees their own — a
-    // missing OR someone else's asset is 404 either way (don't leak existence).
-    if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
+    // Phạm vi theo ĐỘI DẠY, không theo một chủ sở hữu (D-394): admin bỏ qua (D-196),
+    // chủ sở hữu và trợ giảng ACCEPTED của khoá đều thấy. Tệp không tồn tại và tệp
+    // của người khác đều trả 404 — không rò rỉ sự tồn tại.
+    if (!asset || !(await canManageAsset(user, asset))) {
       return jsonError(404, "Asset not found");
     }
 
@@ -102,8 +109,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
 
-    const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: { ownerId: true } });
-    if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
+    const asset = await prisma.mediaAsset.findUnique({
+      where: { id },
+      select: { ownerId: true, courseId: true },
+    });
+    if (!asset || !(await canManageAsset(user, asset))) {
       return jsonError(404, "Asset not found");
     }
 
@@ -151,7 +161,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { id } = await params;
 
     const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
-    if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
+    if (!asset || !(await canManageAsset(user, asset))) {
       return jsonError(404, "Asset not found");
     }
 
