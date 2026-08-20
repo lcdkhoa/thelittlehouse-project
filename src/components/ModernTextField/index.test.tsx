@@ -220,3 +220,27 @@ describe('ModernTextField — select + labelPlacement="above" (Đ-7)', () => {
     expect(screen.getByRole("combobox", { name: "Loại câu hỏi" })).toBeInTheDocument();
   });
 });
+
+describe("ModernTextField — headerAction", () => {
+  it("renders headerAction on the right side of the label when labelPlacement='above'", () => {
+    renderWithProviders(
+      <ModernTextField
+        label="Transcript"
+        labelPlacement="above"
+        headerAction={<button type="button">Auto generate</button>}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Auto generate" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Transcript")).toBeInTheDocument();
+  });
+
+  it("headerAction does not render when labelPlacement is default (floating)", () => {
+    renderWithProviders(
+      <ModernTextField
+        label="Transcript"
+        headerAction={<button type="button">Auto generate</button>}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Auto generate" })).not.toBeInTheDocument();
+  });
+});
