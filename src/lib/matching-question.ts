@@ -74,20 +74,46 @@ function cleanExtras(extraRights: string[] | undefined): string[] {
 }
 
 /**
+ * Hai đáp án có bị coi là MỘT không? So bằng `answerMatches` — đúng matcher lớp
+ * chấm điểm dùng — nên "hiện chung một mục" và "chấm như nhau" không thể lệch
+ * nhau. Thêm nhánh so text đã trim vì `answerMatches` trả `false` khi vế phải
+ * rỗng, mà hai đáp án cùng rỗng vẫn là một mục.
+ */
+function sameRightText(a: string, b: string): boolean {
+  return a.trim() === b.trim() || answerMatches(a, b);
+}
+
+/**
  * Dựng cột phải để serve cho learner: `pairs[].right` + `extraRights`, đã trộn.
  * Trộn theo **đơn vị (text + media)** nên media không bao giờ lệch index — đúng
  * cách `stripLeaf`/`quiz/route.ts` đang làm. `shuffleFn` chỉ để test tiêm vào.
+ *
+ * **Style dropdown thì gộp các đáp án trùng text về một mục.** Đề APTIS Multiple
+ * Matching cho nhiều dòng dùng chung một đáp án (Man / Woman / Both), nên cột
+ * phải chứa "Both" ba lần; mà ở dropdown mỗi dòng liệt kê CẢ cột phải, nên danh
+ * sách xổ xuống hiện "Both" ba lần — không dòng nào phân biệt được ba mục đó.
+ * Gộp trước khi trộn, giữ lần xuất hiện đầu tiên, nên bản sống sót là cố định
+ * chứ không đổi theo mỗi lần trộn. Việc này còn bịt một lỗ lộ đáp án: đếm số lần
+ * mỗi text lặp trong payload là đọc ra được phân bố đáp án.
+ *
+ * **Style connect thì KHÔNG gộp**: nối một-một, ba dòng cùng đáp "Both" cần đủ ba
+ * thẻ bên phải, gộp lại sẽ làm câu hỏi không trả lời nổi.
  */
 export function assembleRights(
   pairs: MatchingPair[],
   extraRights: string[] | undefined,
-  shuffleFn: <T>(a: T[]) => T[] = shuffle,
+  opts: { style?: MatchStyle; shuffleFn?: <T>(a: T[]) => T[] } = {},
 ): { rights: string[]; rightsMedia: (MatchingPairMedia | null)[] } {
+  const { style = "connect", shuffleFn = shuffle } = opts;
   const units: { text: string; media: MatchingPairMedia | null }[] = [
     ...pairs.map((p) => ({ text: p.right, media: p.rightMedia ?? null })),
     ...cleanExtras(extraRights).map((text) => ({ text, media: null })),
   ];
-  const mixed = shuffleFn(units);
+  const listed =
+    style === "dropdown"
+      ? units.filter((u, i) => units.findIndex((v) => sameRightText(v.text, u.text)) === i)
+      : units;
+  const mixed = shuffleFn(listed);
   return {
     rights: mixed.map((u) => u.text),
     rightsMedia: mixed.map((u) => u.media),

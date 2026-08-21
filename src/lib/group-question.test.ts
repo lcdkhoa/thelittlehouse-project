@@ -318,6 +318,34 @@ describe("stripGroup", () => {
     expect(pub.rightsMedia).toEqual([]);
   });
 
+  // Con MATCHING trong GROUP đi qua đúng `assembleRights` như câu top-level, nên
+  // luật gộp đáp án trùng ở dropdown phải giống hệt (bẫy hai-đường-code D-213).
+  it("gộp đáp án trùng cho con MATCHING dropdown, giữ nguyên ở style connect", () => {
+    const pairs = [
+      { left: "1", right: "Both" },
+      { left: "2", right: "Woman" },
+      { left: "3", right: "Both" },
+    ];
+    const dropdown = stripLeaf({
+      id: "chd",
+      type: "MATCHING",
+      prompt: "Topic",
+      points: 2,
+      data: { pairs, extraRights: ["Man"], matchStyle: "dropdown" },
+    });
+    expect([...dropdown.rights!].sort()).toEqual(["Both", "Man", "Woman"]);
+    expect(dropdown.rightsMedia).toHaveLength(3);
+
+    const connect = stripLeaf({
+      id: "chc",
+      type: "MATCHING",
+      prompt: "Topic",
+      points: 2,
+      data: { pairs, extraRights: ["Man"] },
+    });
+    expect([...connect.rights!].sort()).toEqual(["Both", "Both", "Man", "Woman"]);
+  });
+
   it("treats a choice child with no options field as an empty option list", () => {
     const pub = stripLeaf(noOptionsChoiceChild);
     expect(pub.options).toEqual([]);

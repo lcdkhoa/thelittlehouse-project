@@ -191,6 +191,44 @@ describe("QuizQuestionItem — pure helpers", () => {
     expect(ownerPreview.rightsMedia).toEqual([null, null]);
   });
 
+  // Bug khách báo: đề APTIS cho nhiều dòng dùng chung một đáp án ("Both" ba lần),
+  // nên danh sách xổ xuống hiện "Both" ba lần. Server đã gộp trong assembleRights;
+  // bản xem trước của giáo viên tự dựng cột phải nên phải gộp y hệt (bẫy D-213).
+  it("normalizeData: dropdown gộp đáp án trùng ở CẢ bản xem trước lẫn bản học sinh", () => {
+    const ownerPreview = normalizeData({
+      pairs: [
+        { left: "1", right: "Both" },
+        { left: "2", right: "Woman" },
+        { left: "3", right: "Both" },
+        { left: "4", right: "Both" },
+      ],
+      extraRights: ["Man"],
+      matchStyle: "dropdown",
+    });
+    expect(ownerPreview.rights).toEqual(["Both", "Woman", "Man"]);
+    expect(ownerPreview.rightsMedia).toHaveLength(3);
+
+    // Học sinh nhận `rights` đã gộp sẵn từ server ⇒ hai đường cho cùng một bộ đáp án.
+    const learner = normalizeData({
+      lefts: ["1", "2", "3", "4"],
+      rights: ["Man", "Both", "Woman"],
+      matchStyle: "dropdown",
+    });
+    expect([...ownerPreview.rights].sort()).toEqual([...learner.rights].sort());
+  });
+
+  it("normalizeData: connect KHÔNG gộp — nối một-một cần đủ thẻ cho mỗi cặp", () => {
+    const out = normalizeData({
+      pairs: [
+        { left: "1", right: "Both" },
+        { left: "2", right: "Both" },
+      ],
+      extraRights: ["Man"],
+      matchStyle: "connect",
+    });
+    expect(out.rights).toEqual(["Both", "Both", "Man"]);
+  });
+
   it("normalizeData defaults matchStyle to connect for a question authored before D-249", () => {
     expect(normalizeData({ pairs: [{ left: "L1", right: "R1" }] }).matchStyle).toBe("connect");
     expect(normalizeData(null).matchStyle).toBe("connect");
@@ -347,6 +385,40 @@ describe("QuizQuestionItem — rendering per type", () => {
     renderWithProviders(<QuizQuestionItem {...baseProps(q)} />);
     expect(screen.getByText("Left A")).toBeInTheDocument();
     expect(screen.getByText("Right A")).toBeInTheDocument();
+  });
+
+  // Cái người dùng THẤY: mở một ô chọn ra thì "Both" chỉ hiện MỘT lần, dù ba dòng
+  // cùng đáp "Both". Dựng từ dữ liệu thô (bản xem trước của giáo viên) vì đó là
+  // đường code duy nhất còn tự dựng cột phải ở client.
+  it("MATCHING dropdown: danh sách xổ xuống không lặp đáp án trùng", async () => {
+    const user = userEvent.setup();
+    const q = {
+      id: "q-aptis",
+      prompt: "Topic: The Internet",
+      type: "MATCHING",
+      points: 2,
+      options: [],
+      data: {
+        pairs: [
+          { left: "1. Too much information", right: "Both" },
+          { left: "2. Requires skills", right: "Woman" },
+          { left: "3. Changing the way we think", right: "Both" },
+          { left: "4. Less patient", right: "Both" },
+        ],
+        extraRights: ["Man"],
+        matchStyle: "dropdown",
+      },
+    } as unknown as Question;
+
+    renderWithProviders(<QuizQuestionItem {...baseProps(q)} />);
+    const boxes = screen.getAllByRole("combobox");
+    expect(boxes).toHaveLength(4);
+
+    await user.click(boxes[0]);
+    const options = await screen.findAllByRole("option");
+    expect(options).toHaveLength(3);
+    expect(options.filter((o) => o.textContent === "Both")).toHaveLength(1);
+    expect(options.map((o) => o.textContent).sort()).toEqual(["Both", "Man", "Woman"]);
   });
 
   it("CLASSIFICATION renders the shared ClassificationField tray/baskets", () => {

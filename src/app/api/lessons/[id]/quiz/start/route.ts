@@ -207,7 +207,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         // Right column = the pairs' answers + any distractor (D-249). Carry the
         // quiz_media attachments (D-140) too: dropping the media made image/video
         // matching questions unanswerable in an exam.
-        const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+        // Style quyết định cột phải có gộp đáp án trùng hay không (dropdown gộp).
+        const matchStyle = resolveMatchStyle(d.matchStyle);
+        const { rights, rightsMedia } = assembleRights(pairs, d.extraRights, {
+          style: matchStyle,
+        });
         return {
           ...base,
           options: [],
@@ -216,7 +220,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             leftsMedia: pairs.map((p) => p.leftMedia ?? null),
             rights,
             rightsMedia,
-            matchStyle: resolveMatchStyle(d.matchStyle),
+            matchStyle,
           },
         };
       }
