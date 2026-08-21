@@ -165,13 +165,15 @@ export function stripLeaf(child: GroupChild): PublicLeafPayload {
   if (child.type === "MATCHING") {
     const pairs = d.pairs ?? [];
     // Right column = the pairs' answers + any distractor (D-249).
-    const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+    // Style quyết định cột phải có gộp đáp án trùng hay không (dropdown gộp).
+    const matchStyle = resolveMatchStyle(d.matchStyle);
+    const { rights, rightsMedia } = assembleRights(pairs, d.extraRights, { style: matchStyle });
     return {
       lefts: pairs.map((p) => p.left),
       leftsMedia: pairs.map((p) => p.leftMedia ?? null),
       rights,
       rightsMedia,
-      matchStyle: resolveMatchStyle(d.matchStyle),
+      matchStyle,
     };
   }
   if (child.type === "CLASSIFICATION") {
