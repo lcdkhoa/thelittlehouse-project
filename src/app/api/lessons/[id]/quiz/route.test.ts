@@ -731,6 +731,56 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(q.gr.data).toBeNull();
   });
 
+  // Bug khách báo: đề APTIS cho nhiều dòng chung một đáp án ("Both" ba lần), mà ở
+  // dropdown mỗi dòng liệt kê cả cột phải ⇒ danh sách xổ xuống hiện "Both" ba lần.
+  it("gộp đáp án trùng của MATCHING dropdown, giữ nguyên khi ở style connect", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    const aptisPairs = [
+      { left: "1. Too much information", right: "Both" },
+      { left: "2. Requires skills", right: "Woman" },
+      { left: "3. Changing the way we think", right: "Both" },
+      { left: "4. Less patient", right: "Both" },
+    ];
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "drop",
+          type: "MATCHING",
+          prompt: "Topic: The Internet",
+          explanation: "e",
+          points: 2,
+          options: [],
+          data: { pairs: aptisPairs, extraRights: ["Man"], matchStyle: "dropdown" },
+        },
+        {
+          id: "conn",
+          type: "MATCHING",
+          prompt: "Match",
+          explanation: "e",
+          points: 2,
+          options: [],
+          data: { pairs: aptisPairs, extraRights: ["Man"] },
+        },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
+
+    // Dropdown: mỗi đáp án đúng một mục — và payload không còn để lộ phân bố đáp án.
+    expect([...q.drop.data.rights].sort()).toEqual(["Both", "Man", "Woman"]);
+    expect(q.drop.data.rightsMedia).toHaveLength(3);
+    // Connect: nối một-một nên phải đủ một thẻ cho mỗi cặp.
+    expect([...q.conn.data.rights].sort()).toEqual(["Both", "Both", "Both", "Man", "Woman"]);
+  });
+
   it("defaults FILL_BLANK/MATCHING data to empty when the stored payload has no blanks/pairs", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);

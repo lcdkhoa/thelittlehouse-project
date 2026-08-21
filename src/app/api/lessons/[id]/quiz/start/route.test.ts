@@ -424,6 +424,94 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(d.pairs).toBeUndefined();
   });
 
+  // Bug khách báo: đề APTIS cho nhiều dòng chung một đáp án ("Both" ba lần), mà ở
+  // dropdown mỗi dòng liệt kê cả cột phải ⇒ danh sách xổ xuống hiện "Both" ba lần.
+  // Gộp ở server còn bịt lỗ lộ đáp án: đếm số lần lặp trong payload là ra phân bố.
+  it("gộp đáp án trùng cho MATCHING dropdown trong đề thi của học sinh", async () => {
+    mockedAssertLearner.mockImplementation(() => {});
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...examQuiz,
+      questions: [
+        {
+          id: "qmatch",
+          type: "MATCHING",
+          prompt: "Topic: The Internet",
+          points: 2,
+          atSeconds: null,
+          data: {
+            pairs: [
+              { left: "1. Too much information", right: "Both" },
+              { left: "2. Requires skills", right: "Woman" },
+              { left: "3. Changing the way we think", right: "Both" },
+              { left: "4. Less patient", right: "Both" },
+            ],
+            extraRights: ["Man"],
+            matchStyle: "dropdown",
+          },
+          options: [],
+        },
+      ],
+    } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" } as never);
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+
+    const d = body.data.questions[0].data as { rights: string[]; rightsMedia: unknown[] };
+    expect([...d.rights].sort()).toEqual(["Both", "Man", "Woman"]);
+    expect(d.rightsMedia).toHaveLength(3);
+  });
+
+  // Nối một-một: ba dòng cùng đáp "Both" cần đủ ba thẻ bên phải, gộp lại thì câu
+  // hỏi không trả lời nổi ⇒ style connect KHÔNG được gộp.
+  it("KHÔNG gộp đáp án trùng khi MATCHING ở style connect", async () => {
+    mockedAssertLearner.mockImplementation(() => {});
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...examQuiz,
+      questions: [
+        {
+          id: "qmatch",
+          type: "MATCHING",
+          prompt: "Match",
+          points: 2,
+          atSeconds: null,
+          data: {
+            pairs: [
+              { left: "1", right: "Both" },
+              { left: "2", right: "Both" },
+            ],
+            extraRights: ["Man"],
+          },
+          options: [],
+        },
+      ],
+    } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" } as never);
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    const d = body.data.questions[0].data as { rights: string[]; matchStyle: string };
+    expect([...d.rights].sort()).toEqual(["Both", "Both", "Man"]);
+    expect(d.matchStyle).toBe("connect");
+  });
+
   it("strips CHART/CLASSIFICATION to their public projection and yields null for a data-less GROUP", async () => {
     const interactiveQuiz = {
       ...examQuiz,

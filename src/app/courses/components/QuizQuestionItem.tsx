@@ -13,7 +13,7 @@ import { CheckCircleIcon, ChevronIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
 import { assembleBlankOptions, blankIsDropdown } from "@/lib/fill-blank-question";
-import { resolveMatchStyle } from "@/lib/matching-question";
+import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import {
   encodeChartAnswerPart,
   parseChartAnswerPart,
@@ -178,26 +178,23 @@ export function normalizeData(data: QuestionData | null | undefined) {
   const blankOptions =
     data?.blankOptions ?? data?.blanks?.map((b) => assembleBlankOptions(b)) ?? [];
   const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
-  // Learner shape: `rights` already has the distractors merged in server-side.
-  // Owner-preview shape: only the raw `pairs` + `extraRights` arrive, so merge
-  // here too — otherwise a teacher previewing their own question would not see
-  // the distractor answers a student sees (the two-code-paths trap of D-213).
-  const rights = data?.rights ?? [
-    ...(data?.pairs?.map((p) => p.right) ?? []),
-    ...(data?.extraRights ?? []),
-  ];
+  const matchStyle = resolveMatchStyle(data?.matchStyle);
+  // Learner shape: `rights`/`rightsMedia` already come merged (and de-duplicated
+  // for dropdown) from the server. Owner-preview shape: only the raw `pairs` +
+  // `extraRights` arrive, so build the column through the SAME `assembleRights`
+  // the serve routes use — otherwise the teacher previewing their own question
+  // sees a different answer column than the student (the two-code-paths trap of
+  // D-213). Order is kept here: MatchingField shuffles once on mount, and
+  // shuffling inside this render-time helper would reorder on every render.
+  const authored = assembleRights(data?.pairs ?? [], data?.extraRights, {
+    style: matchStyle,
+    shuffleFn: (a) => a,
+  });
+  const rights = data?.rights ?? authored.rights;
   // Parallel media arrays (learner shape carries them explicitly; owner-preview
   // shape derives them from the authoring pairs — a distractor never has media).
   const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
-  const rightsMedia =
-    data?.rightsMedia ??
-    (data?.pairs || data?.extraRights
-      ? [
-          ...(data?.pairs?.map((p) => p.rightMedia ?? null) ?? []),
-          ...(data?.extraRights?.map(() => null) ?? []),
-        ]
-      : []);
-  const matchStyle = resolveMatchStyle(data?.matchStyle);
+  const rightsMedia = data?.rightsMedia ?? authored.rightsMedia;
   return {
     blankCount,
     mathBlanks,

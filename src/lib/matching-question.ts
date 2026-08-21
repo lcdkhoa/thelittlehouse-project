@@ -14,7 +14,7 @@
  * chung bởi route serve (server) và MatchingField (client).
  */
 
-import { answerMatches } from "@/lib/math-answer";
+import { answerMatches, containsMath, normalizeMathAnswer } from "@/lib/math-answer";
 
 /** Cách learner trả lời: nối dot↔dot (mặc định, cũ) hay chọn trong dropdown. */
 export type MatchStyle = "connect" | "dropdown";
@@ -74,20 +74,63 @@ function cleanExtras(extraRights: string[] | undefined): string[] {
 }
 
 /**
+ * Hai đáp án có hiện thành MỘT mục không? Câu hỏi ở đây là **người học có phân
+ * biệt nổi hai mục đó trên màn hình hay không**, chứ không phải "lớp chấm điểm có
+ * coi chúng như nhau hay không" — hai chuyện khác nhau, và chỗ này theo cái thứ
+ * nhất (chủ repo chốt 2026-08-21).
+ *
+ * - **PHÂN BIỆT hoa/thường**: `Both` và `both` nhìn ra khác nhau, nên có thể là
+ *   hai đáp án giáo viên cố ý viết khác nhau; gộp lại là tự ý xoá mất một đáp án.
+ *   (Cố ý KHÔNG dùng `answerMatches` cho text thường vì nó hạ hết về chữ thường —
+ *   `normalizeTextAnswer`. Hệ quả đã biết, nằm ở lớp CHẤM ĐIỂM chứ không ở đây:
+ *   nếu một đề thật sự có cả hai, danh sách hiện hai mục nhưng chọn mục nào cũng
+ *   được chấm đúng. Muốn đổi thì phải đổi ở `math-answer.ts`.)
+ * - **Bỏ qua khoảng trắng thừa**: vô hình trên màn hình ⇒ vẫn là một mục. Nhánh
+ *   này cũng lo luôn ca hai đáp án cùng rỗng.
+ * - **Gộp các biến thể LaTeX vẽ ra giống hệt nhau** (`\dfrac{1}{2}` vs `\frac12`):
+ *   KaTeX cho ra cùng một hình nên người học không phân biệt được.
+ *   `normalizeMathAnswer` vốn đã giữ nguyên hoa/thường (trong toán `x` khác `X`),
+ *   nên nhánh này không phá luật đầu tiên.
+ */
+function sameRightText(a: string, b: string): boolean {
+  if (a.trim() === b.trim()) return true;
+  if (containsMath(a) || containsMath(b)) {
+    return normalizeMathAnswer(a) === normalizeMathAnswer(b);
+  }
+  return false;
+}
+
+/**
  * Dựng cột phải để serve cho learner: `pairs[].right` + `extraRights`, đã trộn.
  * Trộn theo **đơn vị (text + media)** nên media không bao giờ lệch index — đúng
  * cách `stripLeaf`/`quiz/route.ts` đang làm. `shuffleFn` chỉ để test tiêm vào.
+ *
+ * **Style dropdown thì gộp các đáp án trùng text về một mục.** Đề APTIS Multiple
+ * Matching cho nhiều dòng dùng chung một đáp án (Man / Woman / Both), nên cột
+ * phải chứa "Both" ba lần; mà ở dropdown mỗi dòng liệt kê CẢ cột phải, nên danh
+ * sách xổ xuống hiện "Both" ba lần — không dòng nào phân biệt được ba mục đó.
+ * Gộp trước khi trộn, giữ lần xuất hiện đầu tiên, nên bản sống sót là cố định
+ * chứ không đổi theo mỗi lần trộn. Việc này còn bịt một lỗ lộ đáp án: đếm số lần
+ * mỗi text lặp trong payload là đọc ra được phân bố đáp án.
+ *
+ * **Style connect thì KHÔNG gộp**: nối một-một, ba dòng cùng đáp "Both" cần đủ ba
+ * thẻ bên phải, gộp lại sẽ làm câu hỏi không trả lời nổi.
  */
 export function assembleRights(
   pairs: MatchingPair[],
   extraRights: string[] | undefined,
-  shuffleFn: <T>(a: T[]) => T[] = shuffle,
+  opts: { style?: MatchStyle; shuffleFn?: <T>(a: T[]) => T[] } = {},
 ): { rights: string[]; rightsMedia: (MatchingPairMedia | null)[] } {
+  const { style = "connect", shuffleFn = shuffle } = opts;
   const units: { text: string; media: MatchingPairMedia | null }[] = [
     ...pairs.map((p) => ({ text: p.right, media: p.rightMedia ?? null })),
     ...cleanExtras(extraRights).map((text) => ({ text, media: null })),
   ];
-  const mixed = shuffleFn(units);
+  const listed =
+    style === "dropdown"
+      ? units.filter((u, i) => units.findIndex((v) => sameRightText(v.text, u.text)) === i)
+      : units;
+  const mixed = shuffleFn(listed);
   return {
     rights: mixed.map((u) => u.text),
     rightsMedia: mixed.map((u) => u.media),

@@ -270,7 +270,11 @@ export async function GET(req: NextRequest, { params }: Params) {
           const pairs = d.pairs ?? [];
           // Right column = the pairs' answers + any distractor (D-249), shuffled as
           // (text + its media) units so media stays attached to its own text.
-          const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
+          // Style quyết định cột phải có gộp đáp án trùng hay không (dropdown gộp).
+          const matchStyle = resolveMatchStyle(d.matchStyle);
+          const { rights, rightsMedia } = assembleRights(pairs, d.extraRights, {
+            style: matchStyle,
+          });
           return {
             ...base,
             data: {
@@ -278,7 +282,7 @@ export async function GET(req: NextRequest, { params }: Params) {
               leftsMedia: pairs.map((p) => p.leftMedia ?? null),
               rights,
               rightsMedia,
-              matchStyle: resolveMatchStyle(d.matchStyle),
+              matchStyle,
             },
           };
         }
