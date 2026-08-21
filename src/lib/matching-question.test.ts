@@ -95,17 +95,38 @@ describe("assembleRights — gộp đáp án trùng ở style dropdown", () => {
     expect(rightsMedia).toHaveLength(rights.length);
   });
 
-  it("dropdown: gộp theo ĐÚNG matcher chấm điểm (hoa/thường, khoảng trắng)", () => {
+  // Chủ repo chốt: HOA/thường là khác biệt NHÌN THẤY ĐƯỢC, "Both" và "both" có thể
+  // là hai đáp án giáo viên cố ý viết khác nhau ⇒ không được gộp. Khoảng trắng thừa
+  // thì ngược lại — vô hình trên màn hình — nên vẫn gộp.
+  it("dropdown: PHÂN BIỆT hoa/thường, nhưng bỏ qua khoảng trắng thừa", () => {
     const variants: MatchingPair[] = [
       { left: "l1", right: "Both" },
       { left: "l2", right: "  both " },
-      { left: "l3", right: "Woman" },
+      { left: "l3", right: "  Both  " },
+      { left: "l4", right: "Woman" },
     ];
     const { rights } = assembleRights(variants, undefined, {
       style: "dropdown",
       shuffleFn: noShuffle,
     });
-    expect(rights).toEqual(["Both", "Woman"]);
+    expect(rights).toEqual(["Both", "  both ", "Woman"]);
+  });
+
+  // Hai chuỗi LaTeX khác nhau nhưng KaTeX vẽ ra y hệt thì vẫn là hai mục không
+  // phân biệt được trên màn hình ⇒ vẫn gộp. `normalizeMathAnswer` vốn đã giữ
+  // nguyên hoa/thường (trong toán `x` khác `X`), nên nhánh này không phá luật trên.
+  it("dropdown: gộp hai biến thể LaTeX vẽ ra giống hệt nhau", () => {
+    const variants: MatchingPair[] = [
+      { left: "l1", right: "$\\dfrac{1}{2}$" },
+      { left: "l2", right: "$\\frac12$" },
+      { left: "l3", right: "$X$" },
+      { left: "l4", right: "$x$" },
+    ];
+    const { rights } = assembleRights(variants, undefined, {
+      style: "dropdown",
+      shuffleFn: noShuffle,
+    });
+    expect(rights).toEqual(["$\\dfrac{1}{2}$", "$X$", "$x$"]);
   });
 
   it("dropdown: giữ media của lần xuất hiện ĐẦU tiên, không lệch index", () => {

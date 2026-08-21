@@ -14,7 +14,7 @@
  * chung bởi route serve (server) và MatchingField (client).
  */
 
-import { answerMatches } from "@/lib/math-answer";
+import { answerMatches, containsMath, normalizeMathAnswer } from "@/lib/math-answer";
 
 /** Cách learner trả lời: nối dot↔dot (mặc định, cũ) hay chọn trong dropdown. */
 export type MatchStyle = "connect" | "dropdown";
@@ -74,13 +74,30 @@ function cleanExtras(extraRights: string[] | undefined): string[] {
 }
 
 /**
- * Hai đáp án có bị coi là MỘT không? So bằng `answerMatches` — đúng matcher lớp
- * chấm điểm dùng — nên "hiện chung một mục" và "chấm như nhau" không thể lệch
- * nhau. Thêm nhánh so text đã trim vì `answerMatches` trả `false` khi vế phải
- * rỗng, mà hai đáp án cùng rỗng vẫn là một mục.
+ * Hai đáp án có hiện thành MỘT mục không? Câu hỏi ở đây là **người học có phân
+ * biệt nổi hai mục đó trên màn hình hay không**, chứ không phải "lớp chấm điểm có
+ * coi chúng như nhau hay không" — hai chuyện khác nhau, và chỗ này theo cái thứ
+ * nhất (chủ repo chốt 2026-08-21).
+ *
+ * - **PHÂN BIỆT hoa/thường**: `Both` và `both` nhìn ra khác nhau, nên có thể là
+ *   hai đáp án giáo viên cố ý viết khác nhau; gộp lại là tự ý xoá mất một đáp án.
+ *   (Cố ý KHÔNG dùng `answerMatches` cho text thường vì nó hạ hết về chữ thường —
+ *   `normalizeTextAnswer`. Hệ quả đã biết, nằm ở lớp CHẤM ĐIỂM chứ không ở đây:
+ *   nếu một đề thật sự có cả hai, danh sách hiện hai mục nhưng chọn mục nào cũng
+ *   được chấm đúng. Muốn đổi thì phải đổi ở `math-answer.ts`.)
+ * - **Bỏ qua khoảng trắng thừa**: vô hình trên màn hình ⇒ vẫn là một mục. Nhánh
+ *   này cũng lo luôn ca hai đáp án cùng rỗng.
+ * - **Gộp các biến thể LaTeX vẽ ra giống hệt nhau** (`\dfrac{1}{2}` vs `\frac12`):
+ *   KaTeX cho ra cùng một hình nên người học không phân biệt được.
+ *   `normalizeMathAnswer` vốn đã giữ nguyên hoa/thường (trong toán `x` khác `X`),
+ *   nên nhánh này không phá luật đầu tiên.
  */
 function sameRightText(a: string, b: string): boolean {
-  return a.trim() === b.trim() || answerMatches(a, b);
+  if (a.trim() === b.trim()) return true;
+  if (containsMath(a) || containsMath(b)) {
+    return normalizeMathAnswer(a) === normalizeMathAnswer(b);
+  }
+  return false;
 }
 
 /**
