@@ -1,0 +1,40 @@
+import { checkEnv, formatEnvReport } from "@/lib/env-requirements";
+
+/**
+ * Next runs this once when the server process starts (`register()` — Next 16,
+ * `node_modules/next/dist/server/lib/router-utils/instrumentation-globals.external.js:51-68`;
+ * skipped during `next build`).
+ *
+ * Its only job: print what the running container is missing, so a configuration
+ * gap shows up in `docker compose logs` at boot instead of in a customer's face
+ * at the pay button (D-401).
+ *
+ * It deliberately does NOT throw. A hard failure here would refuse to start the
+ * whole site over, say, an absent CRON_SECRET — trading a broken feature for a
+ * total outage. The blocking gate belongs in `deploy/deploy.sh`, which can stop
+ * a rollout while the previous container keeps serving.
+ */
+export async function register(): Promise<void> {
+  // Edge and node runtimes see different environments; only the node server
+  // holds the real one.
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  const result = checkEnv();
+
+  if (result.ok) {
+    console.info("[env-check] Cấu hình đầy đủ.");
+    return;
+  }
+
+  const report = formatEnvReport(result);
+  const header =
+    result.missingCritical.length > 0 || result.clientGaps.length > 0
+      ? `[env-check] THIẾU CẤU HÌNH NGHIÊM TRỌNG (${result.missingCritical.length + result.clientGaps.length}):`
+      : `[env-check] Thiếu cấu hình không nghiêm trọng (${result.missing.length}):`;
+
+  if (result.missingCritical.length > 0 || result.clientGaps.length > 0) {
+    console.error(`${header}\n${report}`);
+  } else {
+    console.warn(`${header}\n${report}`);
+  }
+}
