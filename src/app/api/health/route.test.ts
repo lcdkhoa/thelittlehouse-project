@@ -42,4 +42,59 @@ describe("GET /api/health", () => {
     const res = await GET();
     expect(res.status).toBe(200);
   });
+
+  // ─── Cờ cấu hình (D-401) ────────────────────────────────────────────────
+  // Endpoint này public qua Cloudflare tunnel, nên nó CHỈ được trả một cờ.
+  // Danh sách tên biến thiếu nằm ở log container, không ở đây.
+  describe("cờ config", () => {
+    it("trả 'incomplete' khi còn biến bắt buộc chưa đặt", async () => {
+      vi.resetModules();
+      vi.doMock("@/lib/env-requirements", () => ({
+        checkEnv: () => ({
+          ok: false,
+          missing: [{ id: "app.url", anyOf: ["NEXT_PUBLIC_APP_URL"] }],
+          missingCritical: [{ id: "app.url", anyOf: ["NEXT_PUBLIC_APP_URL"] }],
+          clientGaps: [],
+        }),
+      }));
+      const { GET: GETReloaded } = await import("./route");
+
+      const body = await (await GETReloaded()).json();
+
+      expect(body.data.config).toBe("incomplete");
+      // Không được lộ tên biến ra ngoài Internet.
+      expect(JSON.stringify(body)).not.toMatch(/NEXT_PUBLIC_APP_URL/);
+      vi.doUnmock("@/lib/env-requirements");
+    });
+
+    it("trả 'ok' khi cấu hình đầy đủ", async () => {
+      vi.resetModules();
+      vi.doMock("@/lib/env-requirements", () => ({
+        checkEnv: () => ({ ok: true, missing: [], missingCritical: [], clientGaps: [] }),
+      }));
+      const { GET: GETReloaded } = await import("./route");
+
+      const body = await (await GETReloaded()).json();
+
+      expect(body.data.config).toBe("ok");
+      vi.doUnmock("@/lib/env-requirements");
+    });
+
+    it("vẫn trả status ok khi cấu hình thiếu — probe đo tiến trình sống, không đo cấu hình", async () => {
+      vi.resetModules();
+      vi.doMock("@/lib/env-requirements", () => ({
+        checkEnv: () => ({ ok: false, missing: [], missingCritical: [], clientGaps: [] }),
+      }));
+      const { GET: GETReloaded } = await import("./route");
+
+      const res = await GETReloaded();
+      const body = await res.json();
+
+      // Nếu probe đỏ theo cấu hình, Docker sẽ giết và dựng lại container liên
+      // tục — biến một tính năng hỏng thành downtime toàn trang.
+      expect(res.status).toBe(200);
+      expect(body.data.status).toBe("ok");
+      vi.doUnmock("@/lib/env-requirements");
+    });
+  });
 });

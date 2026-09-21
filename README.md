@@ -85,7 +85,7 @@ Luồng mặc định:
 
 | Nhóm       | Biến chính                                                          | Bắt buộc                          |
 | ---------- | ------------------------------------------------------------------- | --------------------------------- |
-| App        | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`              | ❌                                |
+| App        | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`              | ✅ APP_URL ở prod, GA ❌          |
 | Database   | `DATABASE_URL`, `DIRECT_URL`                                        | ✅                                |
 | Auth       | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL` (seed admin) | ✅\*                              |
 | OAuth      | `GOOGLE_*`, `MICROSOFT_*`, `NEXT_PUBLIC_AUTH_*`                     | ❌                                |
@@ -97,6 +97,12 @@ Luồng mặc định:
 | Cron       | `CRON_SECRET`                                                       | ✅ trên Vercel (dọn notification) |
 
 \* `BETTER_AUTH_*` bắt buộc khi bật auth (mặc định đã bật). Widget thời tiết **không cần** API key.
+
+**Soát trước khi deploy (D-401):** `npm run check:env` đọc `.env.local` (hoặc file truyền vào:
+`npm run check:env -- .env.prod`) và đối chiếu với `src/lib/env-requirements.ts` — danh sách duy
+nhất về biến nào cần, đọc ở đâu, và luồng nào hỏng nếu thiếu. Trên máy chạy thật, container in
+cùng báo cáo đó ra log lúc khởi động (`[env-check]`), `/api/health` trả cờ `config`, và
+`deploy/deploy.sh` dừng với mã lỗi khi cờ là `incomplete`.
 
 ---
 
