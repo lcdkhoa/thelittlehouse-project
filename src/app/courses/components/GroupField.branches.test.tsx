@@ -38,8 +38,8 @@ describe("GroupField — choice child review", () => {
     points: 1,
     payload: {
       options: [
-        { id: "o1", text: "Yes" },
-        { id: "o2", text: "No" },
+        { key: "o1", text: "Yes" },
+        { key: "o2", text: "No" },
       ],
     },
   } as unknown as PublicGroupChild;

@@ -160,6 +160,15 @@ export default function GroupField({
                 onIndexed={setIndexed}
               />
             )}
+            {cr?.explanation ? (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 0.75, fontStyle: "italic" }}
+              >
+                <MathText text={cr.explanation} />
+              </Typography>
+            ) : null}
           </Box>
         );
       })}
@@ -244,7 +253,12 @@ function ChildField({
   if (child.type === "FILL_BLANK") {
     // Reached only for a prompt with no <n> markers — the parent renders the
     // blanks inline otherwise (and both validators require the markers).
-    return <FillBlankStack blankCount={p.blankCount ?? 0} labelMinWidth={72} {...fillBlankProps} />;
+    return (
+      <>
+        <FillBlankStack blankCount={p.blankCount ?? 0} labelMinWidth={72} {...fillBlankProps} />
+        {cr ? <FillBlankAnswerKey values={selected} correctBlanks={cr.correctBlanks} /> : null}
+      </>
+    );
   }
 
   // Choice types (SINGLE_CHOICE / MULTIPLE_CHOICE). Options carry index keys.
@@ -264,8 +278,18 @@ function ChildField({
     <Stack spacing={1} sx={{ mt: 0.5 }}>
       {options.map((o) => {
         const checked = selected.includes(o.key);
-        const pickState =
-          cr && checked ? (cr.correctOptionKeys?.includes(o.key) ? "correct" : "wrong") : undefined;
+        // Review reveal (D-216 parity with QuizQuestionItem): once graded, the
+        // correct option(s) always show "correct" — even when the learner did
+        // NOT pick them — so the answer key is visible; a picked wrong option
+        // still shows "wrong".
+        const isCorrectOption = !!cr?.correctOptionKeys?.includes(o.key);
+        const pickState = cr
+          ? isCorrectOption
+            ? "correct"
+            : checked
+              ? "wrong"
+              : undefined
+          : undefined;
         return (
           <ChoiceOptionCard
             key={o.key}
