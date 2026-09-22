@@ -4107,6 +4107,15 @@
         "Phát hiện từ phản ánh của khách hàng trên Topic 29 (ảnh chụp học sinh chọn sai phương án câu 16.1 nhưng không có đáp án đúng nào được highlight xanh). `QuizQuestionItem.tsx:774-781` đã có logic này từ D-216 nhưng `GroupField.tsx` bị bỏ sót. Viết test TDD `GroupField.review-reveal.test.tsx` chứng minh fail trước khi fix (4/4 tests fail), sau đó fix code và xác nhận 100% test pass (24/24 tests trong bộ test `GroupField`). Chạy kiểm tra hồi quy trên 62 tests của `QuizQuestionItem` toàn bộ đều xanh. Typecheck tsc và lint sạch sẽ.",
       tags: ["Quiz", "Player", "Testing"],
     },
+    {
+      id: "D-403",
+      date: "2026-09-22",
+      decision:
+        "**Sửa D-397: bấm Lưu trong thư viện media không còn khai bản transcript do máy tạo thành người gõ.** `MediaManager.saveMeta` giờ chỉ đưa trường `transcript` vào PATCH khi nội dung (đã `trim`) KHÁC bản server đang giữ. Mốc so sánh là state `savedTranscript`, nạp ở ba chỗ server trả transcript: seed từ dòng danh sách, response chi tiết khi mở drawer, và vòng polling ASR khi `DONE`; cập nhật lại sau một lần Lưu thành công có gửi transcript. **Server không đổi ngữ nghĩa**: `PATCH /api/media/assets/[id]` vẫn đóng dấu `manual` khi trường có mặt, và bỏ qua khi trường vắng mặt — đúng hướng sửa đã chốt ở D-397.",
+      notes:
+        "**6 test mới** trong `MediaManager.asr.test.tsx`, assert trên body PATCH thật: chỉ đổi tên ⇒ không có khoá `transcript`; sửa ⇒ gửi nội dung mới; xoá trắng ⇒ gửi `null`; chỉ thêm khoảng trắng hai đầu ⇒ coi như không sửa; Lưu lần hai sau khi đã lưu bản sửa ⇒ không gửi lại; máy tạo xong trong lúc drawer mở ⇒ Lưu không gửi. **4/6 ĐỎ trước khi sửa** đúng thông báo `to not have property \"transcript\"`; hai test còn lại chốt chiều ngược (phải gửi khi có sửa). Đột biến bỏ `setSavedTranscript` trong nhánh polling ⇒ test cuối đỏ, nên test đó có sức nặng. **Vá luôn một lỗi chưa ai ghi:** trước đây bấm Lưu TRƯỚC khi response chi tiết về thì ô transcript còn rỗng (endpoint danh sách không trả transcript) ⇒ client gửi `transcript: null` ⇒ server XOÁ transcript thật. Nay ô rỗng bằng mốc rỗng nên không gửi gì. **CỐ Ý KHÔNG làm:** (1) không backfill dữ liệu production — asset đã bị ghi `manual` vẫn sai, và `transcriptVtt` khác null + `manual` là mơ hồ vì giáo viên có thể đã sửa thật sau ASR; (2) giáo viên sửa tay bản ASR thì nguồn thành `manual` nhưng `transcriptVtt` cũ vẫn còn, mốc giờ lệch với chữ mới — hành vi có từ D-395, chưa chốt cách xử lý. Vai: `saveMeta` không rẽ nhánh theo vai, nên teacher-owner, co-teacher được `canManageAsset` cho sửa và admin đi cùng một đường client; student bị `notFound()` ở `teach/multimedia/page.tsx:18` và 403 ở PATCH.",
+      tags: ["Media", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>

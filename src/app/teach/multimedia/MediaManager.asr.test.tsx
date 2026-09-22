@@ -307,3 +307,118 @@ describe("MediaManager — transcript tự động (D-394)", () => {
     expect(screen.getByText("Done")).toBeInTheDocument();
   });
 });
+
+/**
+ * D-397: server đóng dấu `transcriptSource: manual` mỗi khi PATCH có trường `transcript`.
+ * Nên client chỉ được gửi trường đó khi giáo viên THẬT SỰ sửa nó — nếu không, đổi tên tệp
+ * rồi bấm Lưu là bản do máy tạo bị khai thành người gõ.
+ */
+describe("MediaManager — Lưu không làm mất dấu nguồn transcript (D-397)", () => {
+  const ASR_DONE = {
+    ...AUDIO,
+    transcriptStatus: "DONE",
+    transcriptSource: "asr",
+    transcript: "Loi may vua go ra",
+  };
+
+  /** Body JSON của mọi lần PATCH, theo thứ tự. */
+  const patchBodies = (fm: ReturnType<typeof mockFetch>) =>
+    fm.mock.calls
+      .filter((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")
+      .map((c) => JSON.parse(String((c[1] as RequestInit).body)) as Record<string, unknown>);
+
+  async function openLoaded(fm: ReturnType<typeof mockFetch>) {
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await openDrawer();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Transcript")).toHaveValue(ASR_DONE.transcript),
+    );
+  }
+
+  async function save(fm: ReturnType<typeof mockFetch>, count: number) {
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patchBodies(fm)).toHaveLength(count));
+  }
+
+  it("chỉ đổi tên ⇒ PATCH KHÔNG mang trường transcript", async () => {
+    const fm = mockFetch({ detail: ASR_DONE });
+    await openLoaded(fm);
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ten moi" } });
+    await save(fm, 1);
+
+    const [body] = patchBodies(fm);
+    expect(body.name).toBe("Ten moi");
+    expect(body).not.toHaveProperty("transcript");
+  });
+
+  it("sửa transcript ⇒ PATCH mang nội dung mới", async () => {
+    const fm = mockFetch({ detail: ASR_DONE });
+    await openLoaded(fm);
+
+    fireEvent.change(screen.getByLabelText("Transcript"), { target: { value: "Da sua tay" } });
+    await save(fm, 1);
+
+    expect(patchBodies(fm)[0].transcript).toBe("Da sua tay");
+  });
+
+  it("xoá trắng transcript ⇒ PATCH gửi null", async () => {
+    const fm = mockFetch({ detail: ASR_DONE });
+    await openLoaded(fm);
+
+    fireEvent.change(screen.getByLabelText("Transcript"), { target: { value: "   " } });
+    await save(fm, 1);
+
+    expect(patchBodies(fm)[0]).toHaveProperty("transcript", null);
+  });
+
+  it("chỉ thêm khoảng trắng hai đầu ⇒ coi như không sửa", async () => {
+    const fm = mockFetch({ detail: ASR_DONE });
+    await openLoaded(fm);
+
+    fireEvent.change(screen.getByLabelText("Transcript"), {
+      target: { value: `  ${ASR_DONE.transcript}\n` },
+    });
+    await save(fm, 1);
+
+    expect(patchBodies(fm)[0]).not.toHaveProperty("transcript");
+  });
+
+  it("Lưu lần hai sau khi đã lưu bản sửa ⇒ không gửi lại transcript", async () => {
+    const fm = mockFetch({ detail: ASR_DONE });
+    await openLoaded(fm);
+
+    fireEvent.change(screen.getByLabelText("Transcript"), { target: { value: "Da sua tay" } });
+    await save(fm, 1);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ten moi" } });
+    await save(fm, 2);
+
+    expect(patchBodies(fm)[1]).not.toHaveProperty("transcript");
+  });
+
+  it("máy vừa tạo xong trong lúc drawer mở ⇒ Lưu không khai bản đó là gõ tay", async () => {
+    vi.useFakeTimers();
+    try {
+      const fm = mockFetch({
+        detailQueue: [{ ...AUDIO, transcriptStatus: "RUNNING" }, ASR_DONE],
+      });
+      vi.stubGlobal("fetch", fm);
+      renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+      await vi.waitFor(() => expect(screen.getByText("Bai nghe 1")).toBeInTheDocument());
+      fireEvent.click(screen.getByText("Bai nghe 1"));
+      await vi.waitFor(() => expect(screen.getByTestId("asr-generate")).toBeInTheDocument());
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.waitFor(() =>
+        expect(screen.getByLabelText("Transcript")).toHaveValue(ASR_DONE.transcript),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await vi.waitFor(() => expect(patchBodies(fm)).toHaveLength(1));
+      expect(patchBodies(fm)[0]).not.toHaveProperty("transcript");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -168,6 +168,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   // Transcript of the selected AUDIO asset (D-251). Lives on the FILE, so editing
   // it here updates every question/lesson that reuses the clip.
   const [editTranscript, setEditTranscript] = useState("");
+  // Bản transcript server đang giữ — mốc để biết giáo viên có SỬA ô hay không (D-397).
+  // Server đóng dấu `transcriptSource: manual` mỗi khi PATCH có trường `transcript`, nên
+  // gửi lại nguyên văn bản máy tạo là khai nó thành người gõ.
+  const [savedTranscript, setSavedTranscript] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [busy, setBusy] = useState(false);
   // Transcript tự động (D-394). Cờ bận RIÊNG, không dùng chung `busy`/`savingMeta`:
@@ -268,6 +272,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     // Seeded from the row, then corrected by the detail response below: the LIST
     // endpoint doesn't carry the transcript, only the detail one does (D-251).
     setEditTranscript(row.transcript ?? "");
+    setSavedTranscript(row.transcript ?? "");
     setUsage(null);
     setUsageHidden(0);
     setAsrStatus(null);
@@ -278,7 +283,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       if (res.ok && json.success) {
         setUsage(json.data.usage as UsageRef[]);
         setUsageHidden((json.data.usageHidden as number) ?? 0);
-        setEditTranscript((json.data.asset?.transcript as string | null) ?? "");
+        const loaded = (json.data.asset?.transcript as string | null) ?? "";
+        setEditTranscript(loaded);
+        setSavedTranscript(loaded);
         setAsrStatus((json.data.asset?.transcriptStatus as string | null) ?? null);
         setAsrError((json.data.asset?.transcriptError as string | null) ?? null);
       } else setUsage([]);
@@ -337,7 +344,10 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         setAsrError(next.error);
         // Nạp lại ô transcript khi xong. Thiếu bước này thì giáo viên bấm Lưu và GHI ĐÈ
         // kết quả vừa tạo bằng nội dung cũ còn nằm trong ô.
-        if (next.status === "DONE") setEditTranscript(next.transcript);
+        if (next.status === "DONE") {
+          setEditTranscript(next.transcript);
+          setSavedTranscript(next.transcript);
+        }
       } catch {
         /* mạng chập chờn — lượt sau hỏi lại */
       }
@@ -461,6 +471,11 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       );
       return;
     }
+    const transcriptValue = editTranscript.trim() || null;
+    // Only AUDIO carries a transcript, and only an EDITED one is sent: omitting the key
+    // leaves both the text and its `transcriptSource` untouched (D-397).
+    const sendTranscript =
+      selected.kind === "AUDIO" && transcriptValue !== (savedTranscript.trim() || null);
     setSavingMeta(true);
     try {
       const result = await meta.submit(() =>
@@ -470,12 +485,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
           body: JSON.stringify({
             name: editName.trim(),
             description: editDescription.trim() || null,
-            // Only AUDIO carries a transcript; omitting the key leaves it untouched.
-            ...(selected.kind === "AUDIO" ? { transcript: editTranscript.trim() || null } : {}),
+            ...(sendTranscript ? { transcript: transcriptValue } : {}),
           }),
         }),
       );
       if (result.ok) {
+        if (sendTranscript) setSavedTranscript(transcriptValue ?? "");
         snackbar.success(t("teach.media.saved"));
         await load();
       }
