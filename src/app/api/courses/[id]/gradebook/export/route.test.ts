@@ -61,7 +61,7 @@ beforeEach(() => {
     xlsx: {
       writeBuffer: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
     },
-  } as any);
+  } as never);
 });
 
 describe("GET /api/courses/[id]/gradebook/export", () => {

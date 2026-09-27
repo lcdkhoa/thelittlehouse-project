@@ -4134,6 +4134,15 @@
         "Override `deepmerge-ts: ^8.0.2` trong `package.json` đã giải quyết toàn bộ 3 cảnh báo High severity còn lại từ `@prisma/config` mà không cần hạ cấp Prisma 7 về v6. Đồng thời thêm `*.local/**` và `design-review.local/**` vào `ignores` của `eslint.config.mjs`. Bộ kiểm tra toàn diện: `npm run lint`, `npm run typecheck`, `npm run test:i18n`, `npm run test:unit` (336 test files, 4108 tests) đều xanh 100%.",
       tags: ["Ops", "Auth"],
     },
+    {
+      id: "D-406",
+      date: "2026-09-27",
+      decision:
+        "**Tách biệt triệt để giao diện Soạn giáo trình vs Quản lý lớp học; nâng cấp xuất dữ liệu Sổ điểm sang Excel (.xlsx) đa Sheet.** Xóa nút 'Sổ điểm học sinh' khỏi toolbar `CourseEditor` nhằm tôn trọng kiến trúc Moodle-parity (Course = curriculum authoring, Class = cohort runtime). Nâng cấp API `/api/courses/[id]/gradebook/export` sang file `.xlsx` 3 sheet bằng `exceljs`: Sheet 1 (Bảng điểm tổng hợp), Sheet 2 (Danh sách học sinh & tiến độ khóa học), Sheet 3 (Lịch sử chi tiết từng lần thi trắc nghiệm).",
+      notes:
+        "Quy chuẩn kiến trúc: Rule §13.8 được bảo đảm nghiêm ngặt — từ chối xuất sổ điểm của lớp OPEN (400 Bad Request), bắt buộc lớp MANAGED. Kiểm tra phân quyền đa tầng: cho phép cả Co-teacher được xuất dữ liệu lớp nếu chủ khóa có Ultra (kế thừa owner-tier `gradebook_export`). Bảo mật CWE-1236: sanitize mọi chuỗi cell bắt đầu bằng `=`, `+`, `-`, `@` chống Excel Formula Injection; RFC 5987 `contentDispositionAttachment` xuất tên file tiếng Việt UTF-8 chuẩn. Backend `classroom-excel` tối ưu bộ nhớ: chỉ nạp các trường cần thiết của `QuizAttempt`, không kéo JSONB khổng lồ. 100% test xanh (5/5 unit tests mới, 12/12 route tests, 7/7 GradebookView tests, 35/35 CourseEditor tests).",
+      tags: ["Model", "Billing", "Learning", "Ops"],
+    },
   ];
 
   // <</DECISIONS>>

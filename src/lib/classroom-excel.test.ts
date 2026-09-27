@@ -46,7 +46,7 @@ describe("buildClassroomWorkbook", () => {
   it("generates a workbook with 3 sheets and expected column headers and rows", async () => {
     vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
     vi.mocked(prisma.user.findMany).mockResolvedValue([
-      { id: "u1", name: "Nguyen Van A", email: "a@example.com" } as any,
+      { id: "u1", name: "Nguyen Van A", email: "a@example.com" } as never,
     ]);
     vi.mocked(buildGradebook).mockResolvedValue({
       items: [{ lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 100 }],
@@ -66,13 +66,13 @@ describe("buildClassroomWorkbook", () => {
       byModule: [],
     });
     vi.mocked(prisma.classMembership.findMany).mockResolvedValue([
-      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as any,
+      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as never,
     ]);
     vi.mocked(prisma.enrollment.findMany).mockResolvedValue([
-      { userId: "u1", lastLessonId: "l1", completedAt: null } as any,
+      { userId: "u1", lastLessonId: "l1", completedAt: null } as never,
     ]);
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([
-      { id: "l1", title: "Quiz 1", type: "QUIZ", quiz: { passingScore: 80 } } as any,
+      { id: "l1", title: "Quiz 1", type: "QUIZ", quiz: { passingScore: 80 } } as never,
     ]);
     vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
       {
@@ -84,7 +84,7 @@ describe("buildClassroomWorkbook", () => {
         startedAt: new Date("2026-09-01T10:05:00Z"),
         createdAt: new Date("2026-09-01T10:20:00Z"),
         durationSeconds: 900,
-      } as any,
+      } as never,
     ]);
 
     const wb = await buildClassroomWorkbook("course-1", "class-1");
@@ -139,7 +139,7 @@ describe("buildClassroomWorkbook", () => {
   it("handles multiple attempts for same user and sanitizes formula triggers", async () => {
     vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
     vi.mocked(prisma.user.findMany).mockResolvedValue([
-      { id: "u1", name: "=DangerUser", email: "danger@example.com" } as any,
+      { id: "u1", name: "=DangerUser", email: "danger@example.com" } as never,
     ]);
     vi.mocked(buildGradebook).mockResolvedValue({
       items: [{ lessonId: "l1", assignmentId: null, title: "=DangerQuiz", type: "QUIZ", max: 100 }],
@@ -159,13 +159,13 @@ describe("buildClassroomWorkbook", () => {
       byModule: [],
     });
     vi.mocked(prisma.classMembership.findMany).mockResolvedValue([
-      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as any,
+      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as never,
     ]);
     vi.mocked(prisma.enrollment.findMany).mockResolvedValue([
-      { userId: "u1", lastLessonId: "l1", completedAt: new Date("2026-09-02T10:00:00Z") } as any,
+      { userId: "u1", lastLessonId: "l1", completedAt: new Date("2026-09-02T10:00:00Z") } as never,
     ]);
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([
-      { id: "l1", title: "=DangerQuiz", type: "QUIZ", quiz: { passingScore: 80 } } as any,
+      { id: "l1", title: "=DangerQuiz", type: "QUIZ", quiz: { passingScore: 80 } } as never,
     ]);
     vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
       {
@@ -177,7 +177,7 @@ describe("buildClassroomWorkbook", () => {
         startedAt: new Date("2026-09-01T10:05:00Z"),
         createdAt: new Date("2026-09-01T10:20:00Z"),
         durationSeconds: 900,
-      } as any,
+      } as never,
       {
         id: "att-2",
         userId: "u1",
@@ -187,7 +187,7 @@ describe("buildClassroomWorkbook", () => {
         startedAt: new Date("2026-09-01T11:05:00Z"),
         createdAt: new Date("2026-09-01T11:25:00Z"),
         durationSeconds: 1200,
-      } as any,
+      } as never,
     ]);
 
     const wb = await buildClassroomWorkbook("course-1", "class-1");
