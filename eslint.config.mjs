@@ -13,6 +13,8 @@ export default tseslint.config(
       "public/**",
       "tsconfig.tsbuildinfo",
       ".superpowers/**",
+      "*.local/**",
+      "design-review.local/**",
       // Mã spike đo Cloudflare Workers (D-367, đã dừng epic). Chạy trên runtime
       // Workers + Node script, không phải trên app Next — global của nó
       // (`Response`, `Buffer`, `process`, `console`) không có trong cấu hình

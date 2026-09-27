@@ -47,7 +47,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1073.0",
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
-    "@better-auth/expo": "^1.6.23",
+    "@better-auth/expo": "1.6.25",
     "@codemirror/lang-markdown": "latest",
     "@codemirror/language": "latest",
     "@codemirror/state": "latest",
@@ -86,7 +86,7 @@
     "@uiw/react-codemirror": "latest",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.38.0",
-    "better-auth": "^1.6.20",
+    "better-auth": "1.6.25",
     "cloudinary": "^2.8.0",
     "date-fns": "^4.1.0",
     "dotenv": "^17.4.2",
@@ -146,6 +146,7 @@
   "overrides": {
     "postcss": "^8.5.24",
     "sharp": "$sharp",
-    "mysql2": "^3.24.4"
+    "mysql2": "^3.24.4",
+    "deepmerge-ts": "^8.0.2"
   }
 }
