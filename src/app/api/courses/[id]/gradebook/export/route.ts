@@ -3,6 +3,8 @@ import { handleApiError, jsonError } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { resolveClassForCourse } from "@/lib/class-roster";
 import { getCourseViewAccess } from "@/lib/course-access";
+import { contentDispositionAttachment } from "@/lib/attachment-mime";
+import { buildClassroomWorkbook } from "@/lib/classroom-excel";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
 import { withFeature } from "@/lib/with-feature";
 import { FEATURES } from "@/configs/features";
@@ -13,8 +15,8 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 // ─── GET /api/courses/[id]/gradebook/export ───────────────────────────────────
-// CSV export of the whole gradebook. Gated on `gradebook_export` (Ultra) via the
-// withFeature HOF; owner/admin only. Returns an attachment.
+// Export gradebook as multi-sheet Excel (.xlsx) or legacy CSV.
+// Gated on `gradebook_export` (Ultra) via withFeature; owner/co-teacher/admin only.
 export const GET = withFeature(
   FEATURES.GRADEBOOK_EXPORT,
   async (req: NextRequest, { params }: Ctx) => {
@@ -22,9 +24,39 @@ export const GET = withFeature(
       const { id: courseId } = await params;
       const user = await requireAuth(req);
       const access = await getCourseViewAccess(courseId, user);
-      if (!access?.isOwnerOrAdmin) return jsonError(403, "Only the course owner can export grades");
+      if (!access?.isOwnerOrAdmin) {
+        return jsonError(403, "Only the course owner or teaching staff can export grades");
+      }
 
       const classId = req.nextUrl.searchParams.get("class");
+      const format = req.nextUrl.searchParams.get("format");
+
+      // Multi-sheet Excel (.xlsx) export
+      if (format === "xlsx") {
+        if (!classId) {
+          return jsonError(400, "Vui lòng chọn lớp học để xuất báo cáo Excel");
+        }
+
+        const cls = await resolveClassForCourse(classId, courseId);
+        if (!cls) return jsonError(404, "Class not found");
+        if (cls.kind === "OPEN") {
+          return jsonError(400, "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu");
+        }
+
+        const wb = await buildClassroomWorkbook(courseId, classId);
+        const buffer = await wb.xlsx.writeBuffer();
+        const safeClassName = cls.title ? cls.title.trim() : "lop";
+        const filename = `so-diem-${courseId}-${safeClassName}.xlsx`;
+
+        return new Response(buffer, {
+          headers: {
+            "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Content-Disposition": contentDispositionAttachment(filename),
+          },
+        });
+      }
+
+      // Legacy / CSV export path
       let gb;
       if (classId) {
         // Anti-IDOR: never trust a client classId without scoping to this course.

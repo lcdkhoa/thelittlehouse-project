@@ -21,12 +21,14 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
 vi.mock("@/lib/gradebook", () => ({ buildGradebook: vi.fn(), gradebookToCsv: vi.fn() }));
 vi.mock("@/lib/class-roster", () => ({ resolveClassForCourse: vi.fn() }));
+vi.mock("@/lib/classroom-excel", () => ({ buildClassroomWorkbook: vi.fn() }));
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { resolveClassForCourse } from "@/lib/class-roster";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
+import { buildClassroomWorkbook } from "@/lib/classroom-excel";
 import { requireFeature } from "@/lib/entitlements";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
@@ -35,6 +37,7 @@ const mockedBuildGradebook = vi.mocked(buildGradebook);
 const mockedToCsv = vi.mocked(gradebookToCsv);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedResolveClass = vi.mocked(resolveClassForCourse);
+const mockedBuildWorkbook = vi.mocked(buildClassroomWorkbook);
 
 function makeReq(url = "http://test/api/courses/c1/gradebook/export"): NextRequest {
   return {
@@ -54,6 +57,11 @@ beforeEach(() => {
   mockedRequireFeature.mockResolvedValue(undefined as never);
   mockedBuildGradebook.mockResolvedValue({ items: [], students: [] } as never);
   mockedToCsv.mockReturnValue("name,grade\nStu,90");
+  mockedBuildWorkbook.mockResolvedValue({
+    xlsx: {
+      writeBuffer: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+    },
+  } as any);
 });
 
 describe("GET /api/courses/[id]/gradebook/export", () => {
@@ -147,5 +155,56 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
     expect(res.status).toBe(403);
     expect(body.success).toBe(false);
     expect(mockedBuildGradebook).not.toHaveBeenCalled();
+  });
+
+  describe("format=xlsx", () => {
+    it("yêu cầu ?class= ⇒ 400 nếu thiếu", async () => {
+      mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+      mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+
+      const res = await GET(
+        makeReq("http://test/api/courses/c1/gradebook/export?format=xlsx"),
+        params,
+      );
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error).toContain("chọn lớp học");
+    });
+
+    it("lớp OPEN ⇒ 400 (Rule §13.8)", async () => {
+      mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+      mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+      mockedResolveClass.mockResolvedValue({ id: "cls-open", kind: "OPEN" } as never);
+
+      const res = await GET(
+        makeReq("http://test/api/courses/c1/gradebook/export?format=xlsx&class=cls-open"),
+        params,
+      );
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error).toContain("MANAGED");
+    });
+
+    it("lớp MANAGED ⇒ xuất file .xlsx thành công", async () => {
+      mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+      mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+      mockedResolveClass.mockResolvedValue({ id: "cls1", kind: "MANAGED", title: "Lớp 1" } as never);
+
+      const res = await GET(
+        makeReq("http://test/api/courses/c1/gradebook/export?format=xlsx&class=cls1"),
+        params,
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+      expect(res.headers.get("Content-Disposition")).toContain(
+        'filename="so-diem-c1-L_p 1.xlsx"',
+      );
+      expect(res.headers.get("Content-Disposition")).toContain(
+        "filename*=UTF-8''so-diem-c1-L%E1%BB%9Bp%201.xlsx",
+      );
+      expect(mockedBuildWorkbook).toHaveBeenCalledWith("c1", "cls1");
+    });
   });
 });
