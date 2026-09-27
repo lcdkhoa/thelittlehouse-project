@@ -4116,6 +4116,15 @@
         "**6 test mới** trong `MediaManager.asr.test.tsx`, assert trên body PATCH thật: chỉ đổi tên ⇒ không có khoá `transcript`; sửa ⇒ gửi nội dung mới; xoá trắng ⇒ gửi `null`; chỉ thêm khoảng trắng hai đầu ⇒ coi như không sửa; Lưu lần hai sau khi đã lưu bản sửa ⇒ không gửi lại; máy tạo xong trong lúc drawer mở ⇒ Lưu không gửi. **4/6 ĐỎ trước khi sửa** đúng thông báo `to not have property \"transcript\"`; hai test còn lại chốt chiều ngược (phải gửi khi có sửa). Đột biến bỏ `setSavedTranscript` trong nhánh polling ⇒ test cuối đỏ, nên test đó có sức nặng. **Vá luôn một lỗi chưa ai ghi:** trước đây bấm Lưu TRƯỚC khi response chi tiết về thì ô transcript còn rỗng (endpoint danh sách không trả transcript) ⇒ client gửi `transcript: null` ⇒ server XOÁ transcript thật. Nay ô rỗng bằng mốc rỗng nên không gửi gì. **CỐ Ý KHÔNG làm:** (1) không backfill dữ liệu production — asset đã bị ghi `manual` vẫn sai, và `transcriptVtt` khác null + `manual` là mơ hồ vì giáo viên có thể đã sửa thật sau ASR; (2) giáo viên sửa tay bản ASR thì nguồn thành `manual` nhưng `transcriptVtt` cũ vẫn còn, mốc giờ lệch với chữ mới — hành vi có từ D-395, chưa chốt cách xử lý. Vai: `saveMeta` không rẽ nhánh theo vai, nên teacher-owner, co-teacher được `canManageAsset` cho sửa và admin đi cùng một đường client; student bị `notFound()` ở `teach/multimedia/page.tsx:18` và 403 ở PATCH.",
       tags: ["Media", "Testing"],
     },
+    {
+      id: "D-404",
+      date: "2026-09-27",
+      decision:
+        "**Vá an ninh phụ thuộc không dùng `npm audit fix --force`: nâng `@tiptap/*` lên `^3.31.3`, `mathlive` lên `^0.110.0`, `vitest` lên `^4.1.11` và override `mysql2: ^3.24.4`.** Giảm từ 44 lỗ hổng (5 High, 39 Moderate) xuống 1 chuỗi cảnh báo duy nhất (`deepmerge-ts` thuộc CLI `@prisma/config`, vô hại ở runtime). **Tuyệt đối từ chối đề xuất hạ cấp của npm**: `npm audit fix --force` đòi hạ Prisma về v6.12/v6.19 sẽ phá hỏng `@prisma/adapter-pg` và PostgreSQL multi-schema của Prisma 7. Đồng bộ `@tiptap/*` triệt tiêu toàn bộ xung đột peer `ERESOLVE`.",
+      notes:
+        "36/44 cảnh báo cũ bắt nguồn từ `@tiptap/core` (ReDoS & Prototype pollution `mergeAttributes`), kế thừa qua 35 extensions. 3/44 từ `vitest` (Path traversal trong redirect mock). 1/44 từ `mathlive` (XSS unescaped text). 4/44 từ Prisma/Better-Auth (`mysql2` và `deepmerge-ts`). Ứng dụng chạy 100% PostgreSQL (Supabase) nên `mysql2` không có đường thực thi ở production; override `mysql2: ^3.24.4` trong `package.json` vá sạch advisory mà không động vào Prisma 7. `npm run typecheck` và 35 test files (347 tests) qua sạch sẽ.",
+      tags: ["Ops", "Editor"],
+    },
   ];
 
   // <</DECISIONS>>

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import { renderWithProviders, screen } from "../../../../test/render";
-import { CheckCircleIcon, XIcon } from "@/components/icons";
-import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
+import { CheckCircleIcon, XIcon } from "../../../components/icons";
+import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "../../../lib/group-question";
 import GroupField from "./GroupField";
 
 let CHECK_PATH = "";
