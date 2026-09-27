@@ -2653,7 +2653,8 @@ export const en: Messages = {
         loading: "Loading audio plays…",
         loadError: "Could not load the audio plays",
       },
-      export: "Export CSV",
+      export: "Export Excel",
+      export_csv: "Export CSV",
       empty: "No students are enrolled in this course yet.",
     },
     hub: {
@@ -3460,7 +3461,7 @@ export const en: Messages = {
       course_certificate: "Issue completion certificates for courses",
       max_assignments_per_course: "Max assignments per course",
       grading_rubric: "Rubric-based grading",
-      gradebook_export: "Export gradebook to CSV",
+      gradebook_export: "Export gradebook to Excel",
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
       quiz_media: "Attach images/videos to questions & answers",

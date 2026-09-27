@@ -2644,7 +2644,8 @@ export const vi = {
         loading: "Đang tải lượt nghe…",
         loadError: "Không tải được lượt nghe",
       },
-      export: "Xuất dữ liệu CSV",
+      export: "Xuất báo cáo Excel",
+      export_csv: "Xuất dữ liệu CSV",
       empty: "Chưa có học sinh nào ghi danh khóa học này.",
     },
     hub: {
@@ -3449,7 +3450,7 @@ export const vi = {
       course_certificate: "Phát hành chứng chỉ điện tử",
       max_assignments_per_course: "Giới hạn số bài tập mỗi khóa",
       grading_rubric: "Chấm điểm trực quan qua Rubric",
-      gradebook_export: "Xuất dữ liệu Sổ điểm ra file CSV",
+      gradebook_export: "Xuất dữ liệu Sổ điểm ra file Excel",
       question_bank_size: "Dung lượng Ngân hàng câu hỏi",
       quiz_random_pool: "Cơ chế trộn & rút đề thi ngẫu nhiên",
       quiz_media: "Đính kèm đa phương tiện (ảnh/video) vào đề thi",

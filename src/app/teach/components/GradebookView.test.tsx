@@ -49,17 +49,17 @@ describe("GradebookView eyebrow (Batch A)", () => {
 });
 
 describe("GradebookView export button (Batch A)", () => {
-  it("renders Export CSV as a secondary ModernButton when allowed", () => {
+  it("renders Export Excel as a secondary ModernButton when allowed", () => {
     flags.gradebookExport = true;
     renderGradebook();
-    const exportBtn = screen.getByRole("link", { name: /export csv/i });
+    const exportBtn = screen.getByRole("link", { name: /export excel/i });
     expect(exportBtn).toHaveAttribute("data-variant", "secondary");
   });
 
   it("renders a locked secondary button when gradebook_export is denied", () => {
     flags.gradebookExport = false;
     renderGradebook();
-    const lockedBtn = screen.getByRole("button", { name: /export csv/i });
+    const lockedBtn = screen.getByRole("button", { name: /export excel/i });
     expect(lockedBtn).toHaveAttribute("data-variant", "secondary");
   });
 });
