@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-08-12T18:00:03.407Z",
-  "fileCount": 136,
-  "totalBytes": 613955,
-  "zipBytes": 339468,
-  "zipSha256": "7a43e61568fe6ac1e6d32ac33967a4d54fde2814644068dc5363a7f140dd0c06",
+  "packedAt": "2026-09-28T02:32:31.211Z",
+  "fileCount": 142,
+  "totalBytes": 674069,
+  "zipBytes": 369483,
+  "zipSha256": "4599dce895e9a432eaeeefb4b4fe8cbfc59d434a987b972d21514e35990c1283",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 18001
+      "bytes": 23081
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -43,11 +43,11 @@
     },
     {
       "name": "aptis-multiple-matching-decision.md",
-      "bytes": 5812
+      "bytes": 9317
     },
     {
       "name": "asr-auto-transcript-epic.md",
-      "bytes": 12087
+      "bytes": 30899
     },
     {
       "name": "assertions-that-can-never-fail.md",
@@ -92,6 +92,10 @@
     {
       "name": "class-cohort-epic.md",
       "bytes": 4208
+    },
+    {
+      "name": "classroom-multi-sheet-excel-export-d406.md",
+      "bytes": 5227
     },
     {
       "name": "claude-md-optimized-2026-08-01.md",
@@ -150,6 +154,10 @@
       "bytes": 2311
     },
     {
+      "name": "env-config-guard-d401.md",
+      "bytes": 5131
+    },
+    {
       "name": "external-embed-epic.md",
       "bytes": 6665
     },
@@ -183,7 +191,7 @@
     },
     {
       "name": "guest-mode-epic.md",
-      "bytes": 7481
+      "bytes": 11526
     },
     {
       "name": "help-guide-mdx-redesign.md",
@@ -236,6 +244,10 @@
     {
       "name": "landing-header-pricing-theme-epic.md",
       "bytes": 5450
+    },
+    {
+      "name": "layout-invariant-gate-d393.md",
+      "bytes": 5062
     },
     {
       "name": "lead-with-best-practice-before-asking.md",
@@ -354,6 +366,10 @@
       "bytes": 5940
     },
     {
+      "name": "player-height-chain-d392.md",
+      "bytes": 4307
+    },
+    {
       "name": "pricing-analysis-2026-07-27.md",
       "bytes": 10002
     },
@@ -406,6 +422,10 @@
       "bytes": 3561
     },
     {
+      "name": "repo-status-2026-09-22.md",
+      "bytes": 2761
+    },
+    {
       "name": "rich-content-editor-epic.md",
       "bytes": 1285
     },
@@ -432,6 +452,10 @@
     {
       "name": "share-favorite-backlog.md",
       "bytes": 1215
+    },
+    {
+      "name": "share-link-signin-fix.md",
+      "bytes": 6184
     },
     {
       "name": "share-public-private-rbac.md",

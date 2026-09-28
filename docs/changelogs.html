@@ -4134,6 +4134,34 @@
         "Override `deepmerge-ts: ^8.0.2` trong `package.json` đã giải quyết toàn bộ 3 cảnh báo High severity còn lại từ `@prisma/config` mà không cần hạ cấp Prisma 7 về v6. Đồng thời thêm `*.local/**` và `design-review.local/**` vào `ignores` của `eslint.config.mjs`. Bộ kiểm tra toàn diện: `npm run lint`, `npm run typecheck`, `npm run test:i18n`, `npm run test:unit` (336 test files, 4108 tests) đều xanh 100%.",
       tags: ["Ops", "Auth"],
     },
+    {
+      id: "D-406",
+      date: "2026-09-27",
+      decision:
+        "**Tách biệt triệt để giao diện Soạn giáo trình vs Quản lý lớp học; nâng cấp xuất dữ liệu Sổ điểm sang Excel (.xlsx) đa Sheet.** Xóa nút 'Sổ điểm học sinh' khỏi toolbar `CourseEditor` nhằm tôn trọng kiến trúc Moodle-parity (Course = curriculum authoring, Class = cohort runtime). Nâng cấp API `/api/courses/[id]/gradebook/export` sang file `.xlsx` 3 sheet bằng `exceljs`: Sheet 1 (Bảng điểm tổng hợp), Sheet 2 (Danh sách học sinh & tiến độ khóa học), Sheet 3 (Lịch sử chi tiết từng lần thi trắc nghiệm).",
+      notes:
+        "Quy chuẩn kiến trúc: Rule §13.8 được bảo đảm nghiêm ngặt — từ chối xuất sổ điểm của lớp OPEN (400 Bad Request), bắt buộc lớp MANAGED. Kiểm tra phân quyền đa tầng: Co-teacher kế thừa gói Ultra của Chủ khóa qua `getCourseOwner` + `requireFeatureForTier` (không chặn ở actor-tier), UI bọc qua `OwnerEntitlementProvider` + `useOwnerFeature(gradebook_export)`, admin bypass. Bảo mật CWE-1236: sanitize toàn bộ chuỗi cell (tên, tiêu đề, email) bắt đầu bằng `=`, `+`, `-`, `@` chống Excel Formula Injection; RFC 5987 `contentDispositionAttachment` xuất tên file tiếng Việt UTF-8 chuẩn. Sheet 2 phân định rõ trạng thái 'Chưa bắt đầu' vs 'Đang học'. Sheet 3 tính chuẩn thời gian nộp bài thi Exam (`startedAt + durationSeconds`). 100% test xanh (6/6 unit tests mới, 14/14 route tests, 9/9 GradebookView tests, 35/35 CourseEditor tests, typecheck & lint 0 lỗi).",
+      tags: ["Model", "Billing", "Learning", "Ops"],
+    },
+    {
+      id: "D-407",
+      date: "2026-09-28",
+      reverses: true,
+      decision:
+        "**Sửa D-406 sau review 5 vai (SA/Tech/PM/QA/BA): nút xuất chỉ theo tier CHỦ KHÓA, giờ Việt Nam, §13.8 cho cả CSV, workbook i18n.** (1) `GradebookView` bỏ `|| actorCanExport` — chỉ `admin || useOwnerFeature(gradebook_export)` (D-219). (2) Mọi mốc giờ trong file Excel format qua `Intl` + `Asia/Ho_Chi_Minh`. (3) Sheet 3 sắp theo `createdAt` thay `startedAt`. (4) Cả CSV lẫn xlsx bắt buộc `?class=` của lớp MANAGED thuộc khóa; lỗi trả key `errors.gradebookExport.*` / `errors.forbidden`. (5) Nút xuất tải bằng `apiFetch` + blob, lỗi hiện toast; ẩn nút khi không có lớp. (6) Tên sheet/cột/trạng thái theo locale (`getRequestT`); tên file `so-diem-[slug]-[lớp]-[YYYYMMDD]`; `creator` = `getRequestBrand().siteName`; điểm TB là SỐ, in đậm.",
+      notes:
+        "**Ghi chú D-406 sai ở 2 chỗ:** (a) nói UI 'không chặn ở actor-tier' — code cũ OR thêm actor-tier nên co-teacher Ultra trên khóa chủ Free thấy nút mở rồi 403; (b) nói '35/35 CourseEditor tests' xanh — thực tế 2 test CourseEditor ĐỎ ngay tại HEAD vì D-406 xóa nút Gradebook mà không sửa test; nay test chốt nút KHÔNG còn (spec §2.1). **Múi giờ:** Dockerfile `node:24-bookworm-slim` không đặt `TZ` ⇒ container chạy UTC ⇒ `getHours()` lệch −7h; test mới so với chuỗi cứng và chạy xanh dưới `TZ=UTC` (test cũ so `formatDateTime(x)` với chính nó — xanh rỗng). **Thứ tự lần thi:** attempt single-shot cũ có `startedAt` null, Postgres `ASC` đẩy NULL xuống cuối ⇒ 'Lần n' sai; `createdAt` là lúc bắt đầu (exam) hoặc lúc nộp (legacy), đều đúng thứ tự thời gian. **§13.8:** đường CSV cũ xuất được cả khóa (không `class`) và lớp OPEN. **CWE-1236:** GIỮ dấu `'` (phòng giáo viên lưu lại thành CSV) dù ô chuỗi .xlsx không tự tính công thức; bỏ `trim()` làm đổi dữ liệu; thêm tab/CR theo OWASP. Nhỏ: điểm đạt mặc định 70 (khớp `@default(70)`, trước là 80); gỡ `@types/exceljs` (exceljs tự có `index.d.ts`); xóa key `export_csv` không dùng; `getCourseProgress` nhận `memberIds` (bớt một lần `getClassMemberIds`). **Chứng minh đỏ→xanh:** chạy test mới trên code HEAD: `classroom-excel` 16/21 đỏ (`TZ=UTC`), route 11/17 đỏ, `GradebookView` 10/16 đỏ; trên code mới tất cả xanh. Thêm `page.test.tsx` (snapshot owner-tier: Ultra/Free/null owner/không lớp/OPEN). Toàn bộ vitest: 8510 test, chỉ 2 đỏ là 2 test CourseEditor nói trên, đã sửa ⇒ 36/36. Coverage phần mới: `classroom-excel.ts` 88% branch, `GradebookView.tsx` 71% branch (cả file). **Chưa làm:** chưa kiểm trên trình duyệt thật; `.env` trên máy Oracle chưa được kiểm có `TZ` hay không (code mới không phụ thuộc).",
+      tags: ["Learning", "Billing", "Testing"],
+    },
+    {
+      id: "D-408",
+      date: "2026-09-28",
+      decision:
+        "**ĐÓNG epic Xuất Sổ điểm Excel 3 Sheet (D-406 + D-407).** Nhánh `feat/classroom-multi-sheet-export` merge `--no-ff` vào `master`, rồi `master` → `deploy/oracle` (một chiều, đúng quy ước). Push nhánh KHÔNG deploy — lên production cần đánh tag `*-v*` hoặc chạy `workflow_dispatch`.",
+      notes:
+        "Tại lúc đóng: toàn bộ vitest 8510 test xanh sau D-407; `typecheck`, `lint`, `test:i18n` và `npm run build` sạch. **Chưa làm (nợ mở):** chưa thử tải file .xlsx trên trình duyệt thật với tài khoản co-teacher; chưa đánh tag deploy; chưa kiểm `.env` trên máy Oracle có `TZ` hay không (code không phụ thuộc). Không file nào thuộc danh sách chịu lực layout (`scripts/check-layout-guard.ts`), nên không cần `test:layout`.",
+      tags: ["Ops", "Learning"],
+    },
   ];
 
   // <</DECISIONS>>

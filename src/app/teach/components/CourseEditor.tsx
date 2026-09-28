@@ -57,7 +57,6 @@ import {
   CheckCircleIcon,
   GearIcon,
   RestoreIcon,
-  ChartBarIcon,
   ExternalLinkIcon,
   StackIcon,
   BookIcon,
@@ -810,19 +809,10 @@ export default function CourseEditor({
             onOpenBackup={() => setBackupOpen(true)}
           />
 
-          {/* Đẩy hai lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
-              wrap thì phần tử này co về 0 và hai nút xuống dòng bình thường. */}
+          {/* Đẩy lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
+              wrap thì phần tử này co về 0 và nút xuống dòng bình thường. */}
           <Box sx={{ flex: 1, minWidth: 8 }} />
 
-          <ModernButton
-            component={Link}
-            href={`/teach/classroom/${course.id}/gradebook`}
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<ChartBarIcon size={18} />}
-          >
-            {t("teach.gradebook.link")}
-          </ModernButton>
           <ModernButton
             component={Link}
             href={`/courses/${course.slug}/learn?preview=1`}
