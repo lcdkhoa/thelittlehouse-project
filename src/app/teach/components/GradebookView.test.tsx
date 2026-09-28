@@ -5,13 +5,20 @@ import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GradebookView from "./GradebookView";
 
 // Feature gates — mutable flags for per-test toggle.
-const flags = vi.hoisted(() => ({ gradebookExport: true }));
+const flags = vi.hoisted(() => ({
+  gradebookExport: true,
+  ownerGradebookExport: false,
+}));
 vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade: vi.fn() }),
   useFeature: (key: string) => ({
     allowed: key === "gradebook_export" ? flags.gradebookExport : true,
     requiredPlan: null,
   }),
+}));
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: (key: string) =>
+    key === "gradebook_export" ? flags.ownerGradebookExport : false,
 }));
 
 function renderGradebook(overrides: Partial<Parameters<typeof GradebookView>[0]> = {}) {
@@ -23,6 +30,7 @@ function renderGradebook(overrides: Partial<Parameters<typeof GradebookView>[0]>
     page: 1,
     pageSize: 20,
     total: 0,
+    basePath: "/teach/classroom/c1/gradebook",
   };
   return renderWithProviders(
     <SnackbarProvider>
@@ -34,6 +42,7 @@ function renderGradebook(overrides: Partial<Parameters<typeof GradebookView>[0]>
 
 beforeEach(() => {
   flags.gradebookExport = true;
+  flags.ownerGradebookExport = false;
 });
 
 afterEach(() => {
@@ -56,11 +65,30 @@ describe("GradebookView export button (Batch A)", () => {
     expect(exportBtn).toHaveAttribute("data-variant", "secondary");
   });
 
-  it("renders a locked secondary button when gradebook_export is denied", () => {
+  it("renders a locked secondary button when gradebook_export is denied on both actor and owner", () => {
     flags.gradebookExport = false;
+    flags.ownerGradebookExport = false;
     renderGradebook();
     const lockedBtn = screen.getByRole("button", { name: /export excel/i });
     expect(lockedBtn).toHaveAttribute("data-variant", "secondary");
+  });
+
+  it("renders Export Excel when owner has gradebook_export enabled via useOwnerFeature", () => {
+    flags.gradebookExport = false; // Actor is free
+    flags.ownerGradebookExport = true; // Owner is ultra
+    renderGradebook();
+    const exportBtn = screen.getByRole("link", { name: /export excel/i });
+    expect(exportBtn).toBeInTheDocument();
+  });
+
+  it("appends only &class= from paginationParams on export link", () => {
+    flags.gradebookExport = true;
+    renderGradebook({ paginationParams: { class: "cls-101", page: "3" } });
+    const exportBtn = screen.getByRole("link", { name: /export excel/i });
+    expect(exportBtn).toHaveAttribute(
+      "href",
+      "/api/courses/c1/gradebook/export?format=xlsx&class=cls-101",
+    );
   });
 });
 

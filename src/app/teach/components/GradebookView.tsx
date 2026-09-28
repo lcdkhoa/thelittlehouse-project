@@ -11,6 +11,8 @@ import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import type { GradebookCell, GradebookItem, GradebookStudent } from "@/lib/gradebook";
@@ -90,7 +92,10 @@ export default function GradebookView({
   paginationParams?: Record<string, string>;
 }) {
   const { t } = useTranslation();
-  const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
+  const { user } = useAuth();
+  const { allowed: actorCanExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
+  const isOwnerUltra = useOwnerFeature(FEATURES.GRADEBOOK_EXPORT);
+  const canExport = user?.role === "admin" || isOwnerUltra || actorCanExport;
   const { openUpgrade } = useEntitlements();
 
   // Whichever cell the teacher clicked: the proctoring report (D-182) and/or the
@@ -290,8 +295,8 @@ export default function GradebookView({
             ? {
                 component: "a",
                 href: `/api/courses/${courseId}/gradebook/export?format=xlsx${
-                  paginationParams && Object.keys(paginationParams).length > 0
-                    ? `&${new URLSearchParams(paginationParams).toString()}`
+                  paginationParams?.class
+                    ? `&class=${encodeURIComponent(paginationParams.class)}`
                     : ""
                 }`,
                 startIcon: <DownloadIcon size={18} />,
