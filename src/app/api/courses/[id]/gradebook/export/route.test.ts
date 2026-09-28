@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPrismaMock } from "../../../../../../../test/prisma-mock";
 import { FeatureError } from "@/lib/entitlements-core";
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
@@ -18,7 +18,10 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth: vi.fn() };
 });
 
-vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
+vi.mock("@/lib/course-access", () => ({
+  getCourseViewAccess: vi.fn(),
+  getCourseOwner: vi.fn(),
+}));
 vi.mock("@/lib/gradebook", () => ({ buildGradebook: vi.fn(), gradebookToCsv: vi.fn() }));
 vi.mock("@/lib/class-roster", () => ({ resolveClassForCourse: vi.fn() }));
 vi.mock("@/lib/classroom-excel", () => ({ buildClassroomWorkbook: vi.fn() }));
@@ -26,16 +29,17 @@ vi.mock("@/lib/classroom-excel", () => ({ buildClassroomWorkbook: vi.fn() }));
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { resolveClassForCourse } from "@/lib/class-roster";
-import { getCourseViewAccess } from "@/lib/course-access";
+import { getCourseViewAccess, getCourseOwner } from "@/lib/course-access";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
 import { buildClassroomWorkbook } from "@/lib/classroom-excel";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetAccess = vi.mocked(getCourseViewAccess);
+const mockedGetCourseOwner = vi.mocked(getCourseOwner);
 const mockedBuildGradebook = vi.mocked(buildGradebook);
 const mockedToCsv = vi.mocked(gradebookToCsv);
-const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedResolveClass = vi.mocked(resolveClassForCourse);
 const mockedBuildWorkbook = vi.mocked(buildClassroomWorkbook);
 
@@ -54,7 +58,12 @@ const params = { params: Promise.resolve({ id: "c1" }) };
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
-  mockedRequireFeature.mockResolvedValue(undefined as never);
+  mockedGetCourseOwner.mockResolvedValue({
+    courseId: "c1",
+    ownerId: "u-owner",
+    ownerTier: "ultra",
+  } as never);
+  mockedRequireFeatureForTier.mockResolvedValue(undefined as never);
   mockedBuildGradebook.mockResolvedValue({ items: [], students: [] } as never);
   mockedToCsv.mockReturnValue("name,grade\nStu,90");
   mockedBuildWorkbook.mockResolvedValue({
@@ -132,8 +141,30 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
     expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { classId: "cls1" });
   });
 
-  it("returns 403 FEATURE_LOCKED when the gradebook_export feature is gated", async () => {
-    mockedRequireFeature.mockRejectedValue(
+  it("cho phép co-teacher (tier: free) export khi chủ khóa sở hữu gói Ultra", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-co", role: "teacher", tier: "free" } as never);
+    mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+    mockedGetCourseOwner.mockResolvedValue({
+      courseId: "c1",
+      ownerId: "u-owner",
+      ownerTier: "ultra",
+    } as never);
+    mockedRequireFeatureForTier.mockResolvedValue(undefined as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "gradebook_export");
+  });
+
+  it("chặn 403 FEATURE_LOCKED khi chủ khóa không có gói Ultra", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher", tier: "free" } as never);
+    mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+    mockedGetCourseOwner.mockResolvedValue({
+      courseId: "c1",
+      ownerId: "u-owner",
+      ownerTier: "free",
+    } as never);
+    mockedRequireFeatureForTier.mockRejectedValue(
       new FeatureError("gradebook_export", { key: "ultra", name: "Ultra" }),
     );
 
@@ -143,6 +174,20 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
     expect(res.status).toBe(403);
     expect(body.code).toBe("FEATURE_LOCKED");
     expect(mockedBuildGradebook).not.toHaveBeenCalled();
+  });
+
+  it("admin bypasses feature check", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-admin", role: "admin", tier: "free" } as never);
+    mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
+    mockedGetCourseOwner.mockResolvedValue({
+      courseId: "c1",
+      ownerId: "u-owner",
+      ownerTier: "free",
+    } as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
   });
 
   it("returns 403 when a non-owner tries to export", async () => {
@@ -188,7 +233,11 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
     it("lớp MANAGED ⇒ xuất file .xlsx thành công", async () => {
       mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
       mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: true } as never);
-      mockedResolveClass.mockResolvedValue({ id: "cls1", kind: "MANAGED", title: "Lớp 1" } as never);
+      mockedResolveClass.mockResolvedValue({
+        id: "cls1",
+        kind: "MANAGED",
+        title: "Lớp 1",
+      } as never);
 
       const res = await GET(
         makeReq("http://test/api/courses/c1/gradebook/export?format=xlsx&class=cls1"),
@@ -198,9 +247,7 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
       expect(res.headers.get("Content-Type")).toBe(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       );
-      expect(res.headers.get("Content-Disposition")).toContain(
-        'filename="so-diem-c1-L_p 1.xlsx"',
-      );
+      expect(res.headers.get("Content-Disposition")).toContain('filename="so-diem-c1-L_p 1.xlsx"');
       expect(res.headers.get("Content-Disposition")).toContain(
         "filename*=UTF-8''so-diem-c1-L%E1%BB%9Bp%201.xlsx",
       );
