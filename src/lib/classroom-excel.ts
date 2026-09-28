@@ -32,7 +32,10 @@ export function formatDuration(seconds: number | null | undefined): string {
 /**
  * Format date timestamp to standard Vietnamese locale format (DD/MM/YYYY HH:mm).
  */
-export function formatDateTime(date: Date | string | null | undefined, includeSeconds = false): string {
+export function formatDateTime(
+  date: Date | string | null | undefined,
+  includeSeconds = false,
+): string {
   if (!date) return "—";
   const d = typeof date === "string" ? new Date(date) : date;
   if (isNaN(d.getTime())) return "—";
@@ -80,7 +83,10 @@ function applySheetStyling(sheet: ExcelJS.Worksheet) {
  * 2. "Tien-do-hoc-tap": Roster & course completion progress
  * 3. "Lich-su-kiem-tra": Detailed quiz attempts with durations and retry counts
  */
-export async function buildClassroomWorkbook(courseId: string, classId: string): Promise<ExcelJS.Workbook> {
+export async function buildClassroomWorkbook(
+  courseId: string,
+  classId: string,
+): Promise<ExcelJS.Workbook> {
   const memberIds = await getClassMemberIds(classId);
 
   const [gb, progress, users, memberships, enrollments, lessons] = await Promise.all([
@@ -121,7 +127,10 @@ export async function buildClassroomWorkbook(courseId: string, classId: string):
     joinedAtByUser.set(m.userId, m.joinedAt);
   }
 
-  const enrollmentByUser = new Map<string, { lastLessonId: string | null; completedAt: Date | null }>();
+  const enrollmentByUser = new Map<
+    string,
+    { lastLessonId: string | null; completedAt: Date | null }
+  >();
   for (const e of enrollments) {
     enrollmentByUser.set(e.userId, { lastLessonId: e.lastLessonId, completedAt: e.completedAt });
   }
@@ -199,7 +208,7 @@ export async function buildClassroomWorkbook(courseId: string, classId: string):
     const row = sheet1.addRow([
       idx + 1,
       sanitizeExcelText(s.user.name),
-      s.user.email,
+      sanitizeExcelText(s.user.email),
       ...scores,
       avg != null ? `${avg}%` : "—",
     ]);
@@ -237,17 +246,22 @@ export async function buildClassroomWorkbook(courseId: string, classId: string):
     const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
     const lastLessonTitle = enr?.lastLessonId ? lessonTitleById.get(enr.lastLessonId) || "—" : "—";
     const isCompleted = (completed === total && total > 0) || Boolean(enr?.completedAt);
+    const statusText = isCompleted
+      ? "Đã hoàn thành"
+      : completed === 0
+        ? "Chưa bắt đầu"
+        : "Đang học";
 
     const row = sheet2.addRow([
       idx + 1,
       sanitizeExcelText(u.name),
-      u.email,
+      sanitizeExcelText(u.email),
       formatDateTime(joined),
       sanitizeExcelText(lastLessonTitle),
       completed,
       total,
       percent,
-      isCompleted ? "Đã hoàn thành" : "Đang học",
+      statusText,
     ]);
 
     row.getCell(1).alignment = { horizontal: "center" };
@@ -292,15 +306,19 @@ export async function buildClassroomWorkbook(courseId: string, classId: string):
 
     const isPassed =
       att.passed != null ? att.passed : att.score != null ? att.score >= q.passingScore : false;
+    const submittedAt =
+      att.startedAt && att.durationSeconds != null
+        ? new Date(att.startedAt.getTime() + att.durationSeconds * 1000)
+        : att.createdAt;
 
     const row = sheet3.addRow([
       attemptRowIdx++,
       sanitizeExcelText(u.name),
-      u.email,
+      sanitizeExcelText(u.email),
       sanitizeExcelText(q.title),
       `Lần ${count}`,
       formatDateTime(att.startedAt, true),
-      formatDateTime(att.createdAt, true),
+      formatDateTime(submittedAt, true),
       formatDuration(att.durationSeconds),
       att.score ?? "—",
       isPassed ? "Đạt" : "Chưa đạt",

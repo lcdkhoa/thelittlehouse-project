@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { buildClassroomWorkbook, sanitizeExcelText, formatDuration } from "./classroom-excel";
+import {
+  buildClassroomWorkbook,
+  sanitizeExcelText,
+  formatDuration,
+  formatDateTime,
+} from "./classroom-excel";
 import { buildGradebook } from "./gradebook";
 import { getCourseProgress } from "./course-progress";
 import { getClassMemberIds } from "./class-roster";
@@ -201,5 +206,68 @@ describe("buildClassroomWorkbook", () => {
     expect(attemptSheet.getRow(2).values).toContain("Chưa đạt");
     expect(attemptSheet.getRow(3).values).toContain("Lần 2");
     expect(attemptSheet.getRow(3).values).toContain("Đạt");
+  });
+
+  it("computes submittedAt from startedAt + durationSeconds, sanitizes emails, and reports Chua bat dau", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: "u1", name: "Student 1", email: "+student@example.com" } as never,
+    ]);
+    vi.mocked(buildGradebook).mockResolvedValue({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Student 1", email: "+student@example.com", image: null },
+          cells: {},
+        },
+      ],
+      totalStudents: 1,
+    });
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 5,
+      lessonIds: [],
+      totalStudents: 1,
+      byUser: new Map([["u1", { completed: 0, percent: 0 }]]),
+      byModule: [],
+    });
+    vi.mocked(prisma.classMembership.findMany).mockResolvedValue([
+      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as never,
+    ]);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([
+      { userId: "u1", lastLessonId: null, completedAt: null } as never,
+    ]);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      { id: "l1", title: "Exam Quiz", type: "QUIZ", quiz: { passingScore: 80 } } as never,
+    ]);
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
+      {
+        id: "att-1",
+        userId: "u1",
+        lessonId: "l1",
+        score: 90,
+        passed: true,
+        startedAt: new Date("2026-09-01T10:00:00Z"),
+        createdAt: new Date("2026-09-01T10:00:00Z"), // Exam attempt created at start time
+        durationSeconds: 900, // 15 minutes
+      } as never,
+    ]);
+
+    const wb = await buildClassroomWorkbook("c1", "cls1");
+
+    const sheet1 = wb.getWorksheet("Bang-diem")!;
+    expect(sheet1.getRow(2).getCell(3).value).toBe("'+student@example.com");
+
+    const sheet2 = wb.getWorksheet("Tien-do-hoc-tap")!;
+    const rowS2 = sheet2.getRow(2);
+    expect(rowS2.getCell(3).value).toBe("'+student@example.com");
+    expect(rowS2.getCell(9).value).toBe("Chưa bắt đầu");
+
+    const sheet3 = wb.getWorksheet("Lich-su-kiem-tra")!;
+    const rowS3 = sheet3.getRow(2);
+    expect(rowS3.getCell(3).value).toBe("'+student@example.com");
+    // Column 6: Bắt đầu lúc
+    expect(rowS3.getCell(6).value).toBe(formatDateTime(new Date("2026-09-01T10:00:00Z"), true));
+    // Column 7: Nộp bài lúc (10:00:00Z + 900s = 10:15:00Z)
+    expect(rowS3.getCell(7).value).toBe(formatDateTime(new Date("2026-09-01T10:15:00Z"), true));
   });
 });
