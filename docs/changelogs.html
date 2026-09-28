@@ -4153,6 +4153,15 @@
         "**Ghi chú D-406 sai ở 2 chỗ:** (a) nói UI 'không chặn ở actor-tier' — code cũ OR thêm actor-tier nên co-teacher Ultra trên khóa chủ Free thấy nút mở rồi 403; (b) nói '35/35 CourseEditor tests' xanh — thực tế 2 test CourseEditor ĐỎ ngay tại HEAD vì D-406 xóa nút Gradebook mà không sửa test; nay test chốt nút KHÔNG còn (spec §2.1). **Múi giờ:** Dockerfile `node:24-bookworm-slim` không đặt `TZ` ⇒ container chạy UTC ⇒ `getHours()` lệch −7h; test mới so với chuỗi cứng và chạy xanh dưới `TZ=UTC` (test cũ so `formatDateTime(x)` với chính nó — xanh rỗng). **Thứ tự lần thi:** attempt single-shot cũ có `startedAt` null, Postgres `ASC` đẩy NULL xuống cuối ⇒ 'Lần n' sai; `createdAt` là lúc bắt đầu (exam) hoặc lúc nộp (legacy), đều đúng thứ tự thời gian. **§13.8:** đường CSV cũ xuất được cả khóa (không `class`) và lớp OPEN. **CWE-1236:** GIỮ dấu `'` (phòng giáo viên lưu lại thành CSV) dù ô chuỗi .xlsx không tự tính công thức; bỏ `trim()` làm đổi dữ liệu; thêm tab/CR theo OWASP. Nhỏ: điểm đạt mặc định 70 (khớp `@default(70)`, trước là 80); gỡ `@types/exceljs` (exceljs tự có `index.d.ts`); xóa key `export_csv` không dùng; `getCourseProgress` nhận `memberIds` (bớt một lần `getClassMemberIds`). **Chứng minh đỏ→xanh:** chạy test mới trên code HEAD: `classroom-excel` 16/21 đỏ (`TZ=UTC`), route 11/17 đỏ, `GradebookView` 10/16 đỏ; trên code mới tất cả xanh. Thêm `page.test.tsx` (snapshot owner-tier: Ultra/Free/null owner/không lớp/OPEN). Toàn bộ vitest: 8510 test, chỉ 2 đỏ là 2 test CourseEditor nói trên, đã sửa ⇒ 36/36. Coverage phần mới: `classroom-excel.ts` 88% branch, `GradebookView.tsx` 71% branch (cả file). **Chưa làm:** chưa kiểm trên trình duyệt thật; `.env` trên máy Oracle chưa được kiểm có `TZ` hay không (code mới không phụ thuộc).",
       tags: ["Learning", "Billing", "Testing"],
     },
+    {
+      id: "D-408",
+      date: "2026-09-28",
+      decision:
+        "**ĐÓNG epic Xuất Sổ điểm Excel 3 Sheet (D-406 + D-407).** Nhánh `feat/classroom-multi-sheet-export` merge `--no-ff` vào `master`, rồi `master` → `deploy/oracle` (một chiều, đúng quy ước). Push nhánh KHÔNG deploy — lên production cần đánh tag `*-v*` hoặc chạy `workflow_dispatch`.",
+      notes:
+        "Tại lúc đóng: toàn bộ vitest 8510 test xanh sau D-407; `typecheck`, `lint`, `test:i18n` và `npm run build` sạch. **Chưa làm (nợ mở):** chưa thử tải file .xlsx trên trình duyệt thật với tài khoản co-teacher; chưa đánh tag deploy; chưa kiểm `.env` trên máy Oracle có `TZ` hay không (code không phụ thuộc). Không file nào thuộc danh sách chịu lực layout (`scripts/check-layout-guard.ts`), nên không cần `test:layout`.",
+      tags: ["Ops", "Learning"],
+    },
   ];
 
   // <</DECISIONS>>
