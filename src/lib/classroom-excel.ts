@@ -1,21 +1,30 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import type { Translator } from "@/i18n";
 import { getClassMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
 
 /**
- * Sanitize cell values against formula injection (CWE-1236).
- * Prepends a single quote if the text begins with dangerous formula triggers.
+ * Teachers read every timestamp in Vietnam time. The production container runs
+ * in UTC (no `TZ` in the Dockerfile), so `Date#getHours()` would be 7h behind.
+ */
+export const EXPORT_TIME_ZONE = "Asia/Ho_Chi_Minh";
+
+/** Same default as `Quiz.passingScore @default(70)` in the schema. */
+const DEFAULT_PASSING_SCORE = 70;
+
+/**
+ * Sanitize cell text against formula injection (CWE-1236, OWASP list:
+ * `=`, `+`, `-`, `@`, tab, CR). An .xlsx string cell never evaluates as a
+ * formula, but a teacher can re-save the sheet as CSV — the leading quote keeps
+ * the value inert there too. The text itself is kept as-is (no trim).
  */
 export function sanitizeExcelText(val: string | null | undefined): string {
   if (!val) return "";
-  const trimmed = String(val).trim();
-  if (/^[=+\-@]/.test(trimmed)) {
-    return `'${trimmed}`;
-  }
-  return trimmed;
+  const text = String(val);
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 
 /**
@@ -29,29 +38,56 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${m}m ${s}s`;
 }
 
-/**
- * Format date timestamp to standard Vietnamese locale format (DD/MM/YYYY HH:mm).
- */
+function vnParts(d: Date): Record<string, string> {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: EXPORT_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  return Object.fromEntries(parts.map((p) => [p.type, p.value]));
+}
+
+function toDate(date: Date | string | null | undefined): Date | null {
+  if (!date) return null;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** `DD/MM/YYYY HH:mm[:ss]` in Vietnam time, whatever the server time zone is. */
 export function formatDateTime(
   date: Date | string | null | undefined,
   includeSeconds = false,
 ): string {
-  if (!date) return "—";
-  const d = typeof date === "string" ? new Date(date) : date;
-  if (isNaN(d.getTime())) return "—";
+  const d = toDate(date);
+  if (!d) return "—";
+  const p = vnParts(d);
+  const time = includeSeconds ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
+  return `${p.day}/${p.month}/${p.year} ${time}`;
+}
 
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const day = pad(d.getDate());
-  const month = pad(d.getMonth() + 1);
-  const year = d.getFullYear();
-  const hours = pad(d.getHours());
-  const minutes = pad(d.getMinutes());
+/** `YYYYMMDD` in Vietnam time — the date stamp of the export file name. */
+export function formatDateStamp(date: Date): string {
+  const p = vnParts(date);
+  return `${p.year}${p.month}${p.day}`;
+}
 
-  if (includeSeconds) {
-    const seconds = pad(d.getSeconds());
-    return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
-  }
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
+/** ASCII file-name part: strips Vietnamese diacritics, keeps `[a-z0-9-]`. */
+export function slugifyFilePart(text: string | null | undefined, fallback: string): string {
+  const slug = (text ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+  return slug || fallback;
 }
 
 function applySheetStyling(sheet: ExcelJS.Worksheet) {
@@ -68,7 +104,7 @@ function applySheetStyling(sheet: ExcelJS.Worksheet) {
   sheet.columns.forEach((col) => {
     let maxLength = 0;
     col.eachCell?.({ includeEmpty: false }, (cell) => {
-      const valStr = cell.value ? String(cell.value) : "";
+      const valStr = cell.value != null ? String(cell.value) : "";
       if (valStr.length > maxLength) {
         maxLength = valStr.length;
       }
@@ -77,21 +113,31 @@ function applySheetStyling(sheet: ExcelJS.Worksheet) {
   });
 }
 
+export type ClassroomWorkbookOptions = {
+  /** Translator of the requesting teacher's locale (headers, statuses, sheet names). */
+  t: Translator;
+  /** Workbook author metadata — the brand serving the request. */
+  creator: string;
+};
+
 /**
  * Build a 3-sheet Excel workbook for a managed class:
- * 1. "Bang-diem": Gradebook matrix (students × graded items)
- * 2. "Tien-do-hoc-tap": Roster & course completion progress
- * 3. "Lich-su-kiem-tra": Detailed quiz attempts with durations and retry counts
+ * 1. Gradebook matrix (students × graded items)
+ * 2. Roster & course completion progress
+ * 3. Detailed quiz attempts with durations and retry counts
  */
 export async function buildClassroomWorkbook(
   courseId: string,
   classId: string,
+  { t, creator }: ClassroomWorkbookOptions,
 ): Promise<ExcelJS.Workbook> {
   const memberIds = await getClassMemberIds(classId);
+  const k = (key: string) => t(`teach.gradebook.excel.${key}`);
 
   const [gb, progress, users, memberships, enrollments, lessons] = await Promise.all([
     buildGradebook(courseId, { classId }),
-    getCourseProgress(courseId, { classId }),
+    // Same roster as `{ classId }`, without a second `getClassMemberIds` round-trip.
+    getCourseProgress(courseId, memberIds),
     memberIds.length > 0
       ? prisma.user.findMany({
           where: { id: { in: memberIds } },
@@ -143,7 +189,7 @@ export async function buildClassroomWorkbook(
       quizLessonMap.set(l.id, {
         id: l.id,
         title: l.title,
-        passingScore: l.quiz?.passingScore ?? 80,
+        passingScore: l.quiz?.passingScore ?? DEFAULT_PASSING_SCORE,
       });
     }
   }
@@ -167,29 +213,34 @@ export async function buildClassroomWorkbook(
             createdAt: true,
             durationSeconds: true,
           },
-          orderBy: [{ userId: "asc" }, { lessonId: "asc" }, { startedAt: "asc" }],
+          // `createdAt`, not `startedAt`: legacy single-shot attempts have a null
+          // `startedAt`, which Postgres sorts LAST and would break "Lần n".
+          // createdAt is the start time of an exam attempt and the submit time of
+          // a legacy one — chronological for both kinds.
+          orderBy: [{ userId: "asc" }, { lessonId: "asc" }, { createdAt: "asc" }],
         })
       : [];
 
   const userById = new Map(users.map((u) => [u.id, u]));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Littlehouse LMS";
+  wb.creator = creator;
   wb.created = new Date();
 
-  // ── Sheet 1: Bang-diem (Gradebook) ───────────────────────────────────────
-  const sheet1 = wb.addWorksheet("Bang-diem", {
+  // ── Sheet 1: Gradebook ───────────────────────────────────────────────────
+  const sheet1 = wb.addWorksheet(k("sheetGradebook"), {
     views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
   });
 
   const gbHeaders = [
-    "STT",
-    "Họ và tên",
-    "Email",
-    ...gb.items.map((i) => `${i.title} (/${i.max})`),
-    "Điểm trung bình (%)",
+    k("colIndex"),
+    k("colName"),
+    k("colEmail"),
+    ...gb.items.map((i) => `${sanitizeExcelText(i.title)} (/${i.max})`),
+    k("colAverage"),
   ];
   sheet1.addRow(gbHeaders);
+  const avgCol = 3 + gb.items.length + 1;
 
   gb.students.forEach((s, idx) => {
     const pcts = gb.items
@@ -199,6 +250,7 @@ export async function buildClassroomWorkbook(
       })
       .filter((v): v is number => v != null);
 
+    // A number (not "85%") so the teacher can sort and compute on it.
     const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
     const scores = gb.items.map((i) => {
       const cell = s.cells[i.lessonId];
@@ -210,33 +262,33 @@ export async function buildClassroomWorkbook(
       sanitizeExcelText(s.user.name),
       sanitizeExcelText(s.user.email),
       ...scores,
-      avg != null ? `${avg}%` : "—",
+      avg ?? "—",
     ]);
 
     row.getCell(1).alignment = { horizontal: "center" };
-    for (let colIdx = 4; colIdx <= 3 + gb.items.length + 1; colIdx++) {
+    for (let colIdx = 4; colIdx <= avgCol; colIdx++) {
       row.getCell(colIdx).alignment = { horizontal: "center" };
     }
+    row.getCell(avgCol).font = { bold: true };
   });
   applySheetStyling(sheet1);
 
-  // ── Sheet 2: Tien-do-hoc-tap (Roster & Progress) ───────────────────────────
-  const sheet2 = wb.addWorksheet("Tien-do-hoc-tap", {
+  // ── Sheet 2: Roster & Progress ─────────────────────────────────────────────
+  const sheet2 = wb.addWorksheet(k("sheetProgress"), {
     views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
   });
 
-  const progressHeaders = [
-    "STT",
-    "Họ và tên",
-    "Email",
-    "Ngày tham gia lớp",
-    "Bài học gần nhất",
-    "Số bài hoàn thành",
-    "Tổng số bài",
-    "Tiến độ (%)",
-    "Trạng thái hoàn thành",
-  ];
-  sheet2.addRow(progressHeaders);
+  sheet2.addRow([
+    k("colIndex"),
+    k("colName"),
+    k("colEmail"),
+    k("colJoinedAt"),
+    k("colLastLesson"),
+    k("colCompleted"),
+    k("colTotalLessons"),
+    k("colProgress"),
+    k("colStatus"),
+  ]);
 
   users.forEach((u, idx) => {
     const joined = joinedAtByUser.get(u.id);
@@ -247,10 +299,10 @@ export async function buildClassroomWorkbook(
     const lastLessonTitle = enr?.lastLessonId ? lessonTitleById.get(enr.lastLessonId) || "—" : "—";
     const isCompleted = (completed === total && total > 0) || Boolean(enr?.completedAt);
     const statusText = isCompleted
-      ? "Đã hoàn thành"
+      ? k("statusCompleted")
       : completed === 0
-        ? "Chưa bắt đầu"
-        : "Đang học";
+        ? k("statusNotStarted")
+        : k("statusInProgress");
 
     const row = sheet2.addRow([
       idx + 1,
@@ -264,33 +316,27 @@ export async function buildClassroomWorkbook(
       statusText,
     ]);
 
-    row.getCell(1).alignment = { horizontal: "center" };
-    row.getCell(4).alignment = { horizontal: "center" };
-    row.getCell(6).alignment = { horizontal: "center" };
-    row.getCell(7).alignment = { horizontal: "center" };
-    row.getCell(8).alignment = { horizontal: "center" };
-    row.getCell(9).alignment = { horizontal: "center" };
+    for (const c of [1, 4, 6, 7, 8, 9]) row.getCell(c).alignment = { horizontal: "center" };
   });
   applySheetStyling(sheet2);
 
-  // ── Sheet 3: Lich-su-kiem-tra (Quiz Attempts) ─────────────────────────────
-  const sheet3 = wb.addWorksheet("Lich-su-kiem-tra", {
+  // ── Sheet 3: Quiz Attempts ─────────────────────────────────────────────────
+  const sheet3 = wb.addWorksheet(k("sheetAttempts"), {
     views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
   });
 
-  const attemptHeaders = [
-    "STT",
-    "Họ và tên",
-    "Email",
-    "Bài kiểm tra",
-    "Lần thi",
-    "Bắt đầu lúc",
-    "Nộp bài lúc",
-    "Thời lượng",
-    "Điểm số (%)",
-    "Kết quả",
-  ];
-  sheet3.addRow(attemptHeaders);
+  sheet3.addRow([
+    k("colIndex"),
+    k("colName"),
+    k("colEmail"),
+    k("colQuiz"),
+    k("colAttempt"),
+    k("colStartedAt"),
+    k("colSubmittedAt"),
+    k("colDuration"),
+    k("colScore"),
+    k("colResult"),
+  ]);
 
   const attemptCounter = new Map<string, number>();
   let attemptRowIdx = 1;
@@ -306,6 +352,7 @@ export async function buildClassroomWorkbook(
 
     const isPassed =
       att.passed != null ? att.passed : att.score != null ? att.score >= q.passingScore : false;
+    // Exam attempts are created at START, so createdAt is not the submit time.
     const submittedAt =
       att.startedAt && att.durationSeconds != null
         ? new Date(att.startedAt.getTime() + att.durationSeconds * 1000)
@@ -316,21 +363,15 @@ export async function buildClassroomWorkbook(
       sanitizeExcelText(u.name),
       sanitizeExcelText(u.email),
       sanitizeExcelText(q.title),
-      `Lần ${count}`,
+      t("teach.gradebook.excel.attemptN", { n: count }),
       formatDateTime(att.startedAt, true),
       formatDateTime(submittedAt, true),
       formatDuration(att.durationSeconds),
       att.score ?? "—",
-      isPassed ? "Đạt" : "Chưa đạt",
+      isPassed ? k("resultPassed") : k("resultFailed"),
     ]);
 
-    row.getCell(1).alignment = { horizontal: "center" };
-    row.getCell(5).alignment = { horizontal: "center" };
-    row.getCell(6).alignment = { horizontal: "center" };
-    row.getCell(7).alignment = { horizontal: "center" };
-    row.getCell(8).alignment = { horizontal: "center" };
-    row.getCell(9).alignment = { horizontal: "center" };
-    row.getCell(10).alignment = { horizontal: "center" };
+    for (const c of [1, 5, 6, 7, 8, 9, 10]) row.getCell(c).alignment = { horizontal: "center" };
   }
   applySheetStyling(sheet3);
 

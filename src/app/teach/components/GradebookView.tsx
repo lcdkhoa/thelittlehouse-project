@@ -10,14 +10,32 @@ import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { FEATURES } from "@/configs/features";
-import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { apiFetch } from "@/lib/api-fetch";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import type { GradebookCell, GradebookItem, GradebookStudent } from "@/lib/gradebook";
 import type { RiskLevel } from "@/lib/quiz-proctor";
 import IntegrityDetailDialog from "./IntegrityDetailDialog";
+
+/** File name from `Content-Disposition` (RFC 5987 `filename*` first, then `filename`). */
+function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // Malformed percent-encoding — fall through to the ASCII name.
+    }
+  }
+  const plain = /filename="([^"]+)"/i.exec(header);
+  return plain ? plain[1] : null;
+}
 
 const RISK_TONE: Record<RiskLevel, "success" | "warning" | "error"> = {
   low: "success",
@@ -93,10 +111,49 @@ export default function GradebookView({
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { allowed: actorCanExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
-  const isOwnerUltra = useOwnerFeature(FEATURES.GRADEBOOK_EXPORT);
-  const canExport = user?.role === "admin" || isOwnerUltra || actorCanExport;
+  // D-219: the server gates `gradebook_export` on the course OWNER's tier only,
+  // so the padlock must too — never the actor's own plan (an Ultra co-teacher on
+  // a Free owner's course would see an open button, then a 403). Admin bypasses.
+  const ownerCanExport = useOwnerFeature(FEATURES.GRADEBOOK_EXPORT);
+  const canExport = user?.role === "admin" || ownerCanExport;
   const { openUpgrade } = useEntitlements();
+  const snackbar = useSnackbar();
+  const [exporting, setExporting] = useState(false);
+  // Export is per class (§13.8): without a class there is nothing to export.
+  const exportClassId = paginationParams?.class;
+
+  async function handleExport() {
+    if (!exportClassId || exporting) return;
+    setExporting(true);
+    try {
+      const res = await apiFetch(
+        `/api/courses/${courseId}/gradebook/export?format=xlsx&class=${encodeURIComponent(exportClassId)}`,
+      );
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as {
+          error?: string;
+          code?: string;
+        } | null;
+        // FEATURE_LOCKED: apiFetch already opened the upgrade modal.
+        if (json?.code !== "FEATURE_LOCKED") {
+          snackbar.error(serverErrorText(t, json?.error, t("teach.gradebook.exportFailed")));
+        }
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        fileNameFromDisposition(res.headers.get("Content-Disposition")) ?? "gradebook.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   // Whichever cell the teacher clicked: the proctoring report (D-182) and/or the
   // audio listening history (D-251). `userId`/`lessonId` ride along because the
@@ -289,25 +346,23 @@ export default function GradebookView({
             {t("teach.gradebook.subtitle")}
           </Typography>
         </Box>
-        <ModernButton
-          buttonVariant="secondary"
-          {...(canExport
-            ? {
-                component: "a",
-                href: `/api/courses/${courseId}/gradebook/export?format=xlsx${
-                  paginationParams?.class
-                    ? `&class=${encodeURIComponent(paginationParams.class)}`
-                    : ""
-                }`,
-                startIcon: <DownloadIcon size={18} />,
-              }
-            : {
-                startIcon: <LockIcon size={18} />,
-                onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
-              })}
-        >
-          {t("teach.gradebook.export")}
-        </ModernButton>
+        {exportClassId ? (
+          <ModernButton
+            buttonVariant="secondary"
+            {...(canExport
+              ? {
+                  onClick: handleExport,
+                  loading: exporting,
+                  startIcon: <DownloadIcon size={18} />,
+                }
+              : {
+                  startIcon: <LockIcon size={18} />,
+                  onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
+                })}
+          >
+            {t("teach.gradebook.export")}
+          </ModernButton>
+        ) : null}
       </Stack>
 
       <Box sx={{ overflowX: "auto" }}>
