@@ -113,8 +113,13 @@ describe("CourseEditor action bar (Batch B)", () => {
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
+  });
+
+  it("has NO gradebook entry — the gradebook lives in the classroom, not the course editor (D-406)", () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    expect(screen.queryByRole("link", { name: "Gradebook" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Gradebook" })).not.toBeInTheDocument();
   });
 
   it("opens the course details drawer from the Settings action", async () => {
@@ -398,11 +403,10 @@ describe("course management menu (D-330)", () => {
     expect(screen.queryByRole("button", { name: /Backup & Restore/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the 4 everyday entry points outside the menu", () => {
+  it("keeps the 3 everyday entry points outside the menu (Gradebook left in D-406)", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
   });
 

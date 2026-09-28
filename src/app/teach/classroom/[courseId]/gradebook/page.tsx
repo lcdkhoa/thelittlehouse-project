@@ -1,5 +1,9 @@
 import { Box } from "@mui/material";
 import { buildGradebook } from "@/lib/gradebook";
+import { getCourseOwner } from "@/lib/course-access";
+import { getCatalog } from "@/lib/entitlements";
+import { buildSnapshot } from "@/lib/entitlements-core";
+import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import GradebookView from "@/app/teach/components/GradebookView";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { getT } from "@/i18n/server";
@@ -39,27 +43,38 @@ export default async function ClassroomGradebookPage({
   }
 
   const page = Math.max(1, Number(pageParam) || 1);
-  const gb = await buildGradebook(courseId, {
-    skip: (page - 1) * PAGE_SIZE,
-    take: PAGE_SIZE,
-    ...(activeClass ? { classId: activeClass.id } : {}),
+  const [gb, owner, { catalog }] = await Promise.all([
+    buildGradebook(courseId, {
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      ...(activeClass ? { classId: activeClass.id } : {}),
+    }),
+    getCourseOwner(courseId),
+    getCatalog(),
+  ]);
+
+  const ownerSnapshot = buildSnapshot(catalog, {
+    planKey: owner?.ownerTier ?? "free",
+    isAdmin: false,
   });
 
   const basePath = `/teach/classroom/${courseId}/gradebook`;
 
   return (
-    <GradebookView
-      courseId={courseId}
-      courseTitle={course.title}
-      items={gb.items}
-      students={gb.students}
-      page={page}
-      pageSize={PAGE_SIZE}
-      total={gb.totalStudents}
-      embedded
-      basePath={basePath}
-      paginationParams={activeClass ? { class: activeClass.id } : undefined}
-      cellLinkBase={`/teach/classroom/${courseId}/lessons`}
-    />
+    <OwnerEntitlementProvider snapshot={ownerSnapshot}>
+      <GradebookView
+        courseId={courseId}
+        courseTitle={course.title}
+        items={gb.items}
+        students={gb.students}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={gb.totalStudents}
+        embedded
+        basePath={basePath}
+        paginationParams={activeClass ? { class: activeClass.id } : undefined}
+        cellLinkBase={`/teach/classroom/${courseId}/lessons`}
+      />
+    </OwnerEntitlementProvider>
   );
 }
