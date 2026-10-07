@@ -150,6 +150,7 @@ Each module (and optionally course/lesson) carries config:
 | **Password gate**          | Module locked → content **blurred** + unlock prompt. Verify against per-module hashed secret (bcrypt/argon). Unlock state stored per session/user. | none (works pre-auth)             |
 | **Scheduled release**      | `availableFrom` / `availableUntil`. Before/after window → locked state with countdown. Server-enforced (don't trust client clock).                 | none                              |
 | **Progress tracking**      | Per-item completion, course % complete, "resume where you left off".                                                                               | **per-user (auth)** — see auth.md |
+| **Section / Lesson gate (D-410)** | Password + schedule also per **section** (nhóm) and per **lesson**; effective lock = module → section → lesson, outermost locking tier wins (`computeAccessLock`, `src/lib/module-gating.ts`). Own unlock tables (`SectionUnlock`, `LessonUnlock`). | per-user (unlock) |
 | **Prerequisites (future)** | Module N locked until Module N-1 complete.                                                                                                         | per-user                          |
 
 Gating is **server-enforced**: the API never returns gated bodies to an unauthorized/locked request; the client only renders the lock UI.

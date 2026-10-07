@@ -4189,6 +4189,15 @@
         "Cả hai nằm trong Task 8 của plan `docs/superpowers/plans/2026-10-07-section-lesson-access-lock.md`; test co-teacher phải viết trước và thấy đỏ (bug có sẵn). Hệ quả của (2): `audioUrl` của bài khoá không còn lộ qua `GET /api/courses/[id]`. `teachers` dùng cho phép kiểm nhân sự **không** được đưa ra output. Entry đóng epic dời sang D-412.",
       tags: ["Learning", "Gating"],
     },
+    {
+      id: "D-412",
+      date: "2026-10-07",
+      decision:
+        "**Khoá mật khẩu + lịch cho Nhóm và Bài học — phần CODE xong, nhánh `feat/section-lesson-access-lock` chờ migration + cổng layout + review Opus 4 vai.** Khoá hiệu lực của bài = gộp chương → nhóm → bài (`computeAccessLock`); `getLessonGate` dùng nó nên 16 route lesson được bảo vệ; mở khoá qua `handleUnlock` cho cả ba tầng; ghi cấu hình qua `resolveLockWrite` (cổng `module_access_lock` trên tier CHỦ KHOÁ, chỉ khi BẬT); form trong editor dùng chung `AccessLockFields`; player hiện khoá ở nhóm và bài. Đã sửa luôn hai lỗi có sẵn: `UnlockForm` thiếu `?simulate=1` (D-410 §6.1) và co-teacher ACCEPTED bị coi như học sinh trong cây editor (D-411). **Không làm** điều kiện \"phải hoàn thành X trước\" (owner bỏ hẳn).",
+      notes:
+        "Spec `docs/superpowers/specs/2026-10-07-section-lesson-access-lock-design.md`, plan `docs/superpowers/plans/2026-10-07-section-lesson-access-lock.md`. Thi hành inline bằng Sonnet medium (D-409), 13/14 task có test đỏ-trước và đột biến chứng minh test bắt được lỗi. Số đo: **vitest 723 file / 8697 test xanh** (D-408 là 8510), `tsc --noEmit`, `eslint .`, `test:i18n` và `npm run build` sạch. **CHƯA làm (nợ mở, PHẢI xong trước khi merge/tag):** (1) migration `20261007120000_section_lesson_access_lock` CHƯA áp lên DB — DB duy nhất trong `.env.local` là Supabase dùng chung; `deploy.sh` KHÔNG chạy migrate, nên phải áp tay `npm run db:migrate:deploy` TRƯỚC khi đánh tag, nếu không code mới select cột chưa có và mọi trang bài học lỗi; (2) `npm run test:layout` CHƯA chạy (`LessonPane.tsx` + `PlayerRail.tsx` là file chịu lực layout, D-393) — cần DB đã migrate; (3) CHƯA thử trên trình duyệt thật (đặt mật khẩu nhóm, mô phỏng, nhập mật khẩu); (4) review Opus 4 vai (D-409). **Bẫy cho phiên sau:** `learn/page.tsx` đọc R2 thẳng nên phải kiểm `lesson.lock`; test route mock cứng `@/lib/course-access` nên attachments dùng `select` lồng nhau thay vì `loadUnlockedIds`; restore file backup CŨ ghi null cho cột khoá nhóm/bài (gỡ khoá hiện có, đúng nghĩa 'về lại bản sao'); `ModuleDialog` vẫn disable nút Lưu khi lịch sai (nhóm/bài thì báo lỗi ở ô, không disable); `teacher-hub.ts` vẫn chỉ tính khoá chương. Công cụ shell ở phiên này nuốt dấu `\\` và hỏng heredoc dài — viết script ra file bằng Write rồi chạy node.",
+      tags: ["Learning", "Gating", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>
