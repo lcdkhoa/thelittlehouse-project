@@ -77,6 +77,55 @@ describe("getCourseReadiness", () => {
     expect(objectExists).toHaveBeenCalledWith("courses/c1/lessons/r1.json");
   });
 
+  describe("ASSIGNMENT lessons (instructions body in R2 OR writing questions in DB)", () => {
+    const asg = (id: string) => lesson({ id, type: "ASSIGNMENT" });
+
+    it("is ready when only the instructions body exists in R2", async () => {
+      objectExists.mockResolvedValue(true);
+      prismaMock.assignment.findMany.mockResolvedValue([{ lessonId: "s1", questions: null }]);
+      expect(await getCourseReadiness(course([asg("s1")]))).toEqual({ s1: true });
+      expect(objectExists).toHaveBeenCalledWith("courses/c1/lessons/s1.json");
+    });
+
+    it("is ready when only writing questions exist (no body in R2)", async () => {
+      objectExists.mockResolvedValue(false);
+      prismaMock.assignment.findMany.mockResolvedValue([
+        { lessonId: "s1", questions: [{ id: "q", prompt: "p" }] },
+      ]);
+      expect(await getCourseReadiness(course([asg("s1")]))).toEqual({ s1: true });
+    });
+
+    it("is NOT ready when there is no body and questions are null, empty or the row is missing", async () => {
+      objectExists.mockResolvedValue(false);
+      prismaMock.assignment.findMany.mockResolvedValue([
+        { lessonId: "s1", questions: null },
+        { lessonId: "s2", questions: [] },
+      ]);
+      const c = course([asg("s1"), asg("s2"), asg("s3")]);
+      expect(await getCourseReadiness(c)).toEqual({ s1: false, s2: false, s3: false });
+    });
+
+    it("judges each assignment independently of the others", async () => {
+      objectExists.mockImplementation(async (key: string) => key.includes("s1"));
+      prismaMock.assignment.findMany.mockResolvedValue([
+        { lessonId: "s2", questions: [{ id: "q" }] },
+      ]);
+      const c = course([asg("s1"), asg("s2"), asg("s3")]);
+      expect(await getCourseReadiness(c)).toEqual({ s1: true, s2: true, s3: false });
+    });
+
+    it("does not query assignments when the course has none", async () => {
+      await getCourseReadiness(course([lesson({ id: "d1", type: "DISCUSSION" })]));
+      expect(prismaMock.assignment.findMany).not.toHaveBeenCalled();
+    });
+
+    it("returns null when the assignment lookup throws (best-effort)", async () => {
+      objectExists.mockResolvedValue(true);
+      prismaMock.assignment.findMany.mockRejectedValue(new Error("db down"));
+      expect(await getCourseReadiness(course([asg("s1")]))).toBeNull();
+    });
+  });
+
   it("returns null when any lookup throws (best-effort)", async () => {
     prismaMock.quiz.findMany.mockRejectedValue(new Error("db down"));
     const c = course([lesson({ id: "q1", type: "QUIZ" })]);
