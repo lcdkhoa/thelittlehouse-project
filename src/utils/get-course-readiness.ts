@@ -12,9 +12,11 @@ import type { SafeCourseDetail } from "./get-course";
  *   VIDEO      — a videoUrl is set
  *   AUDIO      — an audioUrl is set
  *   QUIZ       — the quiz has at least one question
+ *   ASSIGNMENT — an instructions body exists in R2 (same key as READING) OR the
+ *                assignment has at least one writing question (D-256)
  *   DISCUSSION — always ready (no authored content needed)
  *
- * READING checks hit R2 (HEAD, parallel). The whole computation is best-effort:
+ * READING/ASSIGNMENT body checks hit R2 (HEAD, parallel). The whole computation is best-effort:
  * if anything throws (e.g. R2 misconfigured) it returns `null` and the editor
  * simply hides the completeness UI rather than breaking the page.
  */
@@ -36,14 +38,30 @@ export async function getCourseReadiness(
       : [];
     const quizReady = new Set(quizzes.filter((q) => q._count.questions > 0).map((q) => q.lessonId));
 
-    // Reading bodies in R2 (parallel HEAD requests).
-    const readingLessons = lessons.filter((l) => l.type === "READING");
-    const readingEntries = await Promise.all(
-      readingLessons.map(
+    // Assignments carrying at least one writing question (single grouped query).
+    // `questions` is Json: null/[] both mean "none authored".
+    const assignmentLessonIds = lessons.filter((l) => l.type === "ASSIGNMENT").map((l) => l.id);
+    const assignments = assignmentLessonIds.length
+      ? await prisma.assignment.findMany({
+          where: { lessonId: { in: assignmentLessonIds } },
+          select: { lessonId: true, questions: true },
+        })
+      : [];
+    const assignmentHasQuestions = new Set(
+      assignments
+        .filter((a) => Array.isArray(a.questions) && a.questions.length > 0)
+        .map((a) => a.lessonId),
+    );
+
+    // Lesson bodies in R2 (parallel HEAD requests). READING and ASSIGNMENT
+    // (instructions) share the same `lessonContentKey`.
+    const bodyLessons = lessons.filter((l) => l.type === "READING" || l.type === "ASSIGNMENT");
+    const bodyEntries = await Promise.all(
+      bodyLessons.map(
         async (l) => [l.id, await objectExists(lessonContentKey(course.id, l.id))] as const,
       ),
     );
-    const readingReady = new Map(readingEntries);
+    const bodyReady = new Map(bodyEntries);
 
     const map: LessonReadiness = {};
     for (const l of lessons) {
@@ -56,7 +74,9 @@ export async function getCourseReadiness(
               ? !!l.audioUrl
               : l.type === "QUIZ"
                 ? quizReady.has(l.id)
-                : (readingReady.get(l.id) ?? false);
+                : l.type === "ASSIGNMENT"
+                  ? (bodyReady.get(l.id) ?? false) || assignmentHasQuestions.has(l.id)
+                  : (bodyReady.get(l.id) ?? false);
     }
     return map;
   } catch {
