@@ -69,15 +69,18 @@ type CourseTree = Prisma.CourseGetPayload<{
 }>;
 
 /**
- * Strip `passwordHash` from a module row, exposing only `hasPassword`. Works for
- * flat module rows and module-with-lessons alike; reused by the module routes.
+ * Strip `passwordHash` from a module / section / lesson row, exposing only
+ * `hasPassword` (BR-9, D-410). Works for flat rows and rows-with-children alike.
  */
-export function serializeModule<T extends { passwordHash: string | null }>(
-  mod: T,
+export function serializeLockable<T extends { passwordHash?: string | null }>(
+  row: T,
 ): Omit<T, "passwordHash"> & { hasPassword: boolean } {
-  const { passwordHash, ...rest } = mod;
+  const { passwordHash, ...rest } = row;
   return { ...rest, hasPassword: passwordHash != null };
 }
+
+/** Giữ tên cũ cho các route chương đang dùng. */
+export const serializeModule = serializeLockable;
 
 function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolean) {
   const { lessons, sections, unlocks, ...flat } = mod;

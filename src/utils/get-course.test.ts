@@ -7,6 +7,7 @@ import {
   courseListWhere,
   getCourseDetailById,
   getCourseDetailBySlug,
+  serializeLockable,
   serializeModule,
 } from "./get-course";
 
@@ -143,5 +144,17 @@ describe("getCourseDetailBySlug", () => {
     await getCourseDetailBySlug("course-1", null);
     const callArgs = prismaMock.course.findUnique.mock.calls[0][0];
     expect(callArgs.include.modules.include.unlocks.where.userId).toBe("");
+  });
+});
+
+describe("serializeLockable (D-410)", () => {
+  it("bỏ passwordHash, thêm hasPassword", () => {
+    const out = serializeLockable({ id: "s1", passwordHash: "salt:hash" });
+    expect(out).toEqual({ id: "s1", hasPassword: true });
+    expect(out).not.toHaveProperty("passwordHash");
+  });
+  it("hash null hoặc thiếu ⇒ hasPassword false", () => {
+    expect(serializeLockable({ id: "s1", passwordHash: null }).hasPassword).toBe(false);
+    expect(serializeLockable({ id: "s1" }).hasPassword).toBe(false);
   });
 });

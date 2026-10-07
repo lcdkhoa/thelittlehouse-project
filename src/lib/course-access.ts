@@ -138,13 +138,22 @@ export async function getSectionContext(sectionId: string): Promise<{
   moduleId: string;
   courseId: string;
   ownerId: string | null;
+  /** Tier hiệu lực của CHỦ khoá — cổng khoá truy cập tính trên đây (D-219, D-410). */
+  ownerTier: string;
 } | null> {
   const section = await prisma.section.findUnique({
     where: { id: sectionId },
     select: {
       id: true,
       moduleId: true,
-      module: { select: { courseId: true, course: { select: { ownerId: true } } } },
+      module: {
+        select: {
+          courseId: true,
+          course: {
+            select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+          },
+        },
+      },
     },
   });
   return section
@@ -153,6 +162,11 @@ export async function getSectionContext(sectionId: string): Promise<{
         moduleId: section.moduleId,
         courseId: section.module.courseId,
         ownerId: section.module.course.ownerId,
+        ownerTier: effectiveTier(
+          section.module.course.owner?.tier,
+          section.module.course.owner?.tierExpiresAt,
+          new Date(),
+        ),
       }
     : null;
 }

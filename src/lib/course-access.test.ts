@@ -177,13 +177,32 @@ describe("ownership context lookups", () => {
     prismaMock.section.findUnique.mockResolvedValue({
       id: "sec1",
       moduleId: "m1",
-      module: { courseId: "c1", course: { ownerId: "owner1" } },
+      module: {
+        courseId: "c1",
+        course: { ownerId: "owner1", owner: { tier: "premium", tierExpiresAt: null } },
+      },
     });
     expect(await getSectionContext("sec1")).toEqual({
       sectionId: "sec1",
       moduleId: "m1",
       courseId: "c1",
       ownerId: "owner1",
+      ownerTier: "premium",
+    });
+    // Chủ khoá mồ côi (owner null) ⇒ free (D-410).
+    prismaMock.section.findUnique.mockResolvedValue({
+      id: "sec1",
+      moduleId: "m1",
+      module: { courseId: "c1", course: { ownerId: null, owner: null } },
+    });
+    expect((await getSectionContext("sec1"))?.ownerTier).toBe("free");
+    prismaMock.section.findUnique.mockResolvedValue({
+      id: "sec1",
+      moduleId: "m1",
+      module: {
+        courseId: "c1",
+        course: { ownerId: "owner1", owner: { tier: "premium", tierExpiresAt: null } },
+      },
     });
 
     prismaMock.section.findUnique.mockResolvedValue(null);
