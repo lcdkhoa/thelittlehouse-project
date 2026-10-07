@@ -1,9 +1,11 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { lessonUpdateSchema } from "@/lib/validation";
+import { serializeLockable } from "@/utils/get-course";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { resolveTranscript } from "@/lib/audio-transcript";
 import { deleteLessonContent } from "@/utils/lesson-content";
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       : await loadAssetTranscripts([lesson.audioUrl]);
 
     return jsonOk({
-      ...lesson,
+      ...serializeLockable(lesson),
       videoUrl: gate.lock.locked ? null : lesson.videoUrl,
       audioUrl: gate.lock.locked ? null : lesson.audioUrl,
       audioTranscript: gate.lock.locked
@@ -55,7 +57,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
-    const data = lessonUpdateSchema.parse(await req.json());
+    const { password, availableFrom, availableUntil, ...data } = lessonUpdateSchema.parse(
+      await req.json(),
+    );
+    // Khoá truy cập (D-410): luật gác bật/gỡ xem access-lock-write.ts.
+    const lockData = await resolveLockWrite(
+      { password, availableFrom, availableUntil },
+      {
+        ownerTier: ctx.ownerTier,
+        loadCurrent: () =>
+          prisma.lesson.findUnique({
+            where: { id },
+            select: { availableFrom: true, availableUntil: true },
+          }),
+      },
+    );
 
     // A required quiz forces completionEnforced=true (D-143): refuse to lower
     // it here while the quiz stays required, mirroring the quiz PUT clamp.
@@ -82,7 +98,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
 
-    const updated = await prisma.lesson.update({ where: { id }, data });
+    const updated = await prisma.lesson.update({ where: { id }, data: { ...data, ...lockData } });
 
     // A lesson that becomes an ASSIGNMENT needs its config row, or the player
     // hides the submit form silently (D-255). Read the type off the updated row
@@ -114,7 +130,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         }
       }
     }
-    return jsonOk(updated);
+    return jsonOk(serializeLockable(updated));
   } catch (error) {
     return handleApiError(error, "PATCH /api/lessons/[id]");
   }

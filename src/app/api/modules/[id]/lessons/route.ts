@@ -6,6 +6,7 @@ import { requireWithinForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { lessonCreateSchema } from "@/lib/validation";
+import { serializeLockable } from "@/utils/get-course";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         create: { lessonId: created.id },
       });
     }
-    return jsonOk(created, 201);
+    return jsonOk(serializeLockable(created), 201);
   } catch (error) {
     return handleApiError(error, "POST /api/modules/[id]/lessons");
   }
