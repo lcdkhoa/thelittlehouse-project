@@ -5,6 +5,20 @@ import { renderWithProviders } from "../../../../test/render";
 import PlayerRail from "./PlayerRail";
 import type { PlayerModule } from "@/utils/get-course-player";
 
+const OPEN_LESSON_LOCK = {
+  locked: false,
+  reasons: [],
+  hasPassword: false,
+  availableFrom: null,
+  availableUntil: null,
+  scope: null,
+  targetId: null,
+};
+
+/** Icon khoá của LockIcon: hình chữ nhật 16×10 (xem components/icons/LockIcon.tsx). */
+const lockIcons = (root: ParentNode = document) =>
+  root.querySelectorAll('svg rect[width="16"][height="10"]');
+
 function lesson(overrides: Partial<PlayerModule["groups"][number]["lessons"][number]> = {}) {
   return {
     id: "l1",
@@ -13,6 +27,8 @@ function lesson(overrides: Partial<PlayerModule["groups"][number]["lessons"][num
     optional: false,
     estimatedMinutes: null,
     status: null,
+    // Khoá hiệu lực của bài (D-410): loader luôn cấp; mặc định là bài mở.
+    lock: OPEN_LESSON_LOCK,
     ...overrides,
   } as PlayerModule["groups"][number]["lessons"][number];
 }
@@ -231,6 +247,79 @@ describe("PlayerRail", () => {
     // The active entry renders with fontWeight 700 vs the 500 default — assert
     // the observable style distinction rather than internal state.
     expect(notesText).toHaveStyle({ fontWeight: "700" });
+  });
+
+  describe("khoá nhóm / bài (D-410)", () => {
+    const groupLock = (over: Record<string, unknown>) => ({
+      locked: true,
+      reasons: ["password"],
+      hasPassword: true,
+      availableFrom: null,
+      availableUntil: null,
+      ...over,
+    });
+    const modWithGroup = (lock: unknown, lessons = [lesson({ id: "l1" })]) =>
+      unlockedModule({
+        lessons,
+        groups: [{ id: "s1", title: "Nhóm A", lock, lessons } as never],
+      });
+
+    it("nhóm khoá mật khẩu: icon khoá cạnh tên nhóm + dòng lý do", () => {
+      renderWithProviders(<PlayerRail {...baseProps} modules={[modWithGroup(groupLock({}))]} />);
+      const title = screen.getByText("Nhóm A");
+      expect(lockIcons(title)).toHaveLength(1);
+      expect(screen.getByText("Password required")).toBeInTheDocument();
+    });
+
+    it("nhóm khoá lịch: hiện ngày mở", () => {
+      const lock = groupLock({
+        reasons: ["schedule_before"],
+        availableFrom: "2026-08-15T00:00:00.000Z",
+      });
+      renderWithProviders(<PlayerRail {...baseProps} modules={[modWithGroup(lock)]} />);
+      expect(screen.getByText(/opens 15.08.2026/i)).toBeInTheDocument();
+    });
+
+    it("nhóm khoá lịch đã đóng: hiện ngày đóng", () => {
+      const lock = groupLock({
+        reasons: ["schedule_after"],
+        availableUntil: "2026-01-01T00:00:00.000Z",
+      });
+      renderWithProviders(<PlayerRail {...baseProps} modules={[modWithGroup(lock)]} />);
+      expect(screen.getByText(/closed 01.01.2026/i)).toBeInTheDocument();
+    });
+
+    it("nhóm khoá nhưng lý do không có chuỗi tương ứng: có icon, không có dòng lý do", () => {
+      renderWithProviders(
+        <PlayerRail {...baseProps} modules={[modWithGroup(groupLock({ reasons: [] }))]} />,
+      );
+      expect(lockIcons(screen.getByText("Nhóm A"))).toHaveLength(1);
+      expect(screen.queryByText("Password required")).not.toBeInTheDocument();
+    });
+
+    it("nhóm MỞ (đã unlock): không icon khoá, không dòng lý do", () => {
+      const open = groupLock({ locked: false, reasons: [] });
+      renderWithProviders(<PlayerRail {...baseProps} modules={[modWithGroup(open)]} />);
+      expect(lockIcons(screen.getByText("Nhóm A"))).toHaveLength(0);
+      expect(screen.queryByText("Password required")).not.toBeInTheDocument();
+    });
+
+    it("chỉ MỘT bài khoá trong chương mở: hàng bài đó có icon khoá, bài cạnh nó thì không", () => {
+      const locked = lesson({
+        id: "l1",
+        title: "Bài khoá",
+        lock: { ...OPEN_LESSON_LOCK, locked: true, reasons: ["password"], scope: "lesson" },
+      });
+      const free = lesson({ id: "l2", title: "Bài mở" });
+      const mod = unlockedModule({
+        lessons: [locked, free],
+        groups: [{ id: null, title: null, lock: null, lessons: [locked, free] } as never],
+      });
+      renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} />);
+      const rowOf = (title: string) => screen.getByText(title).closest("a") as HTMLElement;
+      expect(lockIcons(rowOf("Bài khoá"))).toHaveLength(1);
+      expect(lockIcons(rowOf("Bài mở"))).toHaveLength(0);
+    });
   });
 
   it("shows no lock detail line when a module is locked for a reason with no matching copy", () => {

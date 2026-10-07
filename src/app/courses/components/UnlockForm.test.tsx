@@ -12,8 +12,19 @@ vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ refresh, push: vi.f
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
-function render() {
-  return renderWithProviders(withSnackbar(<UnlockForm moduleId="m1" />), { locale: "en" });
+type Scope = "module" | "section" | "lesson";
+
+function render(props: { scope?: Scope; targetId?: string; simulate?: boolean } = {}) {
+  return renderWithProviders(withSnackbar(<UnlockForm scope="module" targetId="m1" {...props} />), {
+    locale: "en",
+  });
+}
+
+function submitPassword(value = "secret") {
+  fireEvent.change(document.querySelector('input[type="password"]') as HTMLInputElement, {
+    target: { value },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
 }
 
 beforeEach(() => refresh.mockClear());
@@ -57,6 +68,44 @@ describe("UnlockForm", () => {
     expect(await screen.findByText("Wrong password")).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
   });
+  it.each([
+    ["module", "/api/modules/t1/unlock", "Protected module"],
+    ["section", "/api/sections/t1/unlock", "Locked lesson group"],
+    ["lesson", "/api/lessons/t1/unlock", "Locked lesson"],
+  ] as const)("scope %s gọi %s và hiện tiêu đề riêng của tầng", async (scope, url, title) => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    render({ scope, targetId: "t1" });
+    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    submitPassword();
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ method: "POST" })),
+    );
+  });
+
+  it("không ở chế độ mô phỏng thì KHÔNG thêm ?simulate=1", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    render();
+    submitPassword();
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/modules/m1/unlock", expect.anything()),
+    );
+  });
+
+  it("BUG (D-410 §6.1): ở chế độ mô phỏng phải gửi ?simulate=1", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    render({ simulate: true });
+    submitPassword();
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/modules/m1/unlock?simulate=1",
+        expect.anything(),
+      ),
+    );
+  });
+
   // D-347/D5: text-swapped to "Unlocking…" with no spinner.
   it("spins beside the Unlocking… label while the password is checked", async () => {
     let release!: () => void;

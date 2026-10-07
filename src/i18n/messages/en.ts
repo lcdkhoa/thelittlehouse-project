@@ -1351,6 +1351,18 @@ export const en: Messages = {
         closedTitle: "Module closed",
         closedAt: "Content closed since {date}.",
         locked: "This module is currently locked.",
+        scope: {
+          section: {
+            notOpenTitle: "Lesson group not open yet",
+            closedTitle: "Lesson group closed",
+            locked: "This lesson group is currently locked.",
+          },
+          lesson: {
+            notOpenTitle: "Lesson not open yet",
+            closedTitle: "Lesson closed",
+            locked: "This lesson is currently locked.",
+          },
+        },
       },
     },
     quiz: {
@@ -1494,6 +1506,18 @@ export const en: Messages = {
       passwordLabel: "Password",
       submitting: "Unlocking…",
       submit: "Unlock",
+      scope: {
+        section: {
+          title: "Locked lesson group",
+          description: "Enter the password to unlock the lessons in this group.",
+          success: "Lesson group unlocked.",
+        },
+        lesson: {
+          title: "Locked lesson",
+          description: "Enter the password to unlock this lesson.",
+          success: "Lesson unlocked.",
+        },
+      },
     },
     actions: {
       signInToTrack: "Sign in to track your progress",

@@ -101,6 +101,16 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
     completionEnforced: true,
     status: "NOT_STARTED",
     hasRequiredQuiz: false,
+    // Khoá hiệu lực của bài (D-410): loader luôn cấp; mặc định là bài mở.
+    lock: {
+      locked: false,
+      reasons: [],
+      hasPassword: false,
+      availableFrom: null,
+      availableUntil: null,
+      scope: null,
+      targetId: null,
+    },
     ...overrides,
   };
 }

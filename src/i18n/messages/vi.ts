@@ -1348,6 +1348,18 @@ export const vi = {
         closedTitle: "Chương đã đóng",
         closedAt: "Nội dung đã đóng từ {date}.",
         locked: "Chương này hiện đang bị khóa.",
+        scope: {
+          section: {
+            notOpenTitle: "Nhóm bài học chưa mở",
+            closedTitle: "Nhóm bài học đã đóng",
+            locked: "Nhóm bài học này hiện đang bị khóa.",
+          },
+          lesson: {
+            notOpenTitle: "Bài học chưa mở",
+            closedTitle: "Bài học đã đóng",
+            locked: "Bài học này hiện đang bị khóa.",
+          },
+        },
       },
     },
     quiz: {
@@ -1492,6 +1504,18 @@ export const vi = {
       passwordLabel: "Mật khẩu",
       submitting: "Đang mở khóa…",
       submit: "Mở khóa",
+      scope: {
+        section: {
+          title: "Nhóm bài học bị khóa",
+          description: "Nhập mật khẩu để mở khóa các bài trong nhóm này.",
+          success: "Nhóm bài học đã được mở khóa.",
+        },
+        lesson: {
+          title: "Bài học bị khóa",
+          description: "Nhập mật khẩu để mở khóa bài học này.",
+          success: "Bài học đã được mở khóa.",
+        },
+      },
     },
     actions: {
       signInToTrack: "Đăng nhập để lưu tiến độ học tập",
