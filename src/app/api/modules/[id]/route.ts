@@ -1,12 +1,9 @@
-import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
-import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
-import { requireFeatureForTier } from "@/lib/entitlements";
 import { computeModuleLock } from "@/lib/module-gating";
-import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
 import { serializeModule } from "@/utils/get-course";
@@ -72,48 +69,27 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Module not found");
 
     await requirePermission(req, "update", "module", { courseId: ctx.courseId });
-    const { password, ...rest } = moduleUpdateSchema.parse(await req.json());
+    const { password, availableFrom, availableUntil, ...rest } = moduleUpdateSchema.parse(
+      await req.json(),
+    );
 
-    // Setting (not clearing) a password or a scheduled-release window is gated by
-    // module_access_lock. `password === null` clears the lock → not gated.
-    //
-    // For the schedule, gating on "any non-null value present in the request"
-    // over-gates: the dialog resends the whole form on save, so clearing just
-    // one bound (e.g. availableUntil: null) while the OTHER bound is unchanged
-    // still carries its existing non-null value in the body. That is not a new
-    // lock being set, so we only gate a bound that is transitioning from
-    // null/unset to non-null (checked against the current row, fetched lazily
-    // — only when a date field in the request is non-null).
-    const settingPassword = typeof password === "string" && password.length > 0;
-    const touchesFrom = rest.availableFrom !== undefined;
-    const touchesUntil = rest.availableUntil !== undefined;
-    let settingSchedule = false;
-    if (
-      (touchesFrom && rest.availableFrom != null) ||
-      (touchesUntil && rest.availableUntil != null)
-    ) {
-      const current = await prisma.module.findUnique({
-        where: { id },
-        select: { availableFrom: true, availableUntil: true },
-      });
-      const wasFromSet = (current?.availableFrom ?? null) != null;
-      const wasUntilSet = (current?.availableUntil ?? null) != null;
-      settingSchedule =
-        (touchesFrom && rest.availableFrom != null && !wasFromSet) ||
-        (touchesUntil && rest.availableUntil != null && !wasUntilSet);
-    }
-    if (settingPassword || settingSchedule) {
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
-    }
-
-    const passwordData: Prisma.ModuleUpdateInput =
-      password === undefined
-        ? {}
-        : { passwordHash: password === null ? null : hashModulePassword(password) };
+    // Luật gác bật/gỡ khoá (module_access_lock, tier CHỦ KHOÁ): xem
+    // access-lock-write.ts — tách nguyên văn từ chính route này (D-410).
+    const lockData = await resolveLockWrite(
+      { password, availableFrom, availableUntil },
+      {
+        ownerTier: ctx.ownerTier,
+        loadCurrent: () =>
+          prisma.module.findUnique({
+            where: { id },
+            select: { availableFrom: true, availableUntil: true },
+          }),
+      },
+    );
 
     const updated = await prisma.module.update({
       where: { id },
-      data: { ...rest, ...passwordData },
+      data: { ...rest, ...lockData },
     });
     return jsonOk(serializeModule(updated));
   } catch (error) {
