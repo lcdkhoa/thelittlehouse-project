@@ -1631,6 +1631,11 @@ trong nhóm, một ngoài nhóm có `availableFrom` tương lai), người xem l
 - mọi section/lesson trả về **không** có `passwordHash`, **không** có `unlocks`; section có
   `hasPassword: true`;
 - người xem là owner (`role: "teacher"`, `id === ownerId`): không trường nào bị giữ lại.
+- **D-411 — co-teacher ACCEPTED** (`role: "teacher"`, `id !== ownerId`, cây mock có
+  `teachers: [{ id: "ct" }]`): không trường nào bị giữ lại, và output **không** có khoá `teachers`.
+  Viết test này **trước** khi sửa và thấy nó ĐỎ (bug có sẵn: hôm nay co-teacher bị xoá `videoUrl`).
+- giáo viên **không** thuộc đội ngũ (`teachers: []`): vẫn bị giữ lại như học sinh.
+- admin: không trường nào bị giữ lại.
 
 `src/app/api/modules/[id]/route.test.ts` GET — bài trong nhóm khoá bị `videoUrl: null`; không bài nào
 có `passwordHash`.
@@ -1728,7 +1733,40 @@ function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolea
 }
 ```
 
-Spec §6 mục 6 ghi rõ việc mở rộng từ "chỉ `videoUrl`" sang bốn trường — owner duyệt trong spec.
+Spec §6 mục 6 ghi rõ việc mở rộng từ "chỉ `videoUrl`" sang bốn trường — owner duyệt (D-411).
+
+**Co-teacher là nhân sự (spec §6.2, owner chốt SỬA — D-411).** `CourseTree` thêm
+`teachers: { select: { id: true } }` ở cấp course; `fetchCourseTree` thêm, cạnh `modules`:
+
+```ts
+      // Co-teacher ACCEPTED là nhân sự (D-411) — cùng luật với getCourseViewAccess.
+      teachers: { where: { userId: viewerId ?? "", status: "ACCEPTED" }, select: { id: true } },
+```
+
+`toSafeCourse`:
+
+```ts
+function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
+  // `teachers` chỉ phục vụ phép kiểm nhân sự — không đưa ra output.
+  const { teachers, ...rest } = course;
+  // Team-aware (owner / admin / co-teacher ACCEPTED), giống getCourseViewAccess
+  // (course-access.ts:244-247). Trước D-411 thiếu co-teacher ⇒ co-teacher mở editor
+  // bị xoá videoUrl của bài trong chương khoá.
+  const isOwnerOrAdmin =
+    !!viewer &&
+    (viewer.role === "admin" ||
+      (viewer.role === "teacher" && (viewer.id === course.ownerId || teachers.length > 0)));
+  return {
+    ...rest,
+    modules: [...course.modules]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((m) => toSafeModule(m, isOwnerOrAdmin)),
+  };
+}
+```
+
+Rà: `grep -rn "SafeCourseDetail\|getCourseDetailBy" src` — không nơi nào đọc `course.teachers` từ
+kết quả này (hôm nay trường đó không tồn tại), nên bỏ nó khỏi output không phá ai.
 
 - [ ] **Step 4: Cài đặt `GET /api/modules/[id]`** — `include` thêm
       `lessons: { orderBy: …, include: { unlocks: { where: { userId: ctx.user?.id ?? "" }, select: { id: true } } } }`
@@ -2632,7 +2670,7 @@ Expected: tất cả xanh. Dán số test (`Tests  N passed`) vào Decision Log.
     nhóm/bài, `file:line` thật (grep lại sau khi code xong).
   - `.claude/skills/entitlements/SKILL.md:44` (và bản sao `.agents/skills/entitlements/SKILL.md` nếu có):
     "when a module, section or lesson sets a password or scheduled window".
-  - Decision Log `docs/changelogs.html`: thêm entry `D-411` (đóng epic) với số đo `test:layout`,
+  - Decision Log `docs/changelogs.html`: thêm entry `D-412` (đóng epic) với số đo `test:layout`,
     số test vitest, những gì chưa làm. Sau khi append, chạy
     `node -e "const s=require('fs').readFileSync('docs/changelogs.html','utf8');const m=s.match(/DECISIONS\s*=\s*(\[[\s\S]*?\n  \]);/);eval(m[1]);console.log('ok')"`
     (memory: file từng bị agent khác làm hỏng — phải parse lại được).
@@ -2640,7 +2678,7 @@ Expected: tất cả xanh. Dán số test (`Tests  N passed`) vào Decision Log.
 - [ ] **Step 5: Commit tài liệu**
 
 ```bash
-git commit -m "docs: khoá nhóm/bài (D-411)" -- docs .claude/skills/entitlements/SKILL.md
+git commit -m "docs: khoá nhóm/bài (D-412)" -- docs .claude/skills/entitlements/SKILL.md
 ```
 
 - [ ] **Step 6: Review bằng Opus mới nhất, đủ 4 vai (D-409)** — dừng, báo owner chuyển

@@ -4180,6 +4180,15 @@
         "Spec `docs/superpowers/specs/2026-10-07-section-lesson-access-lock-design.md` (BR-1…BR-14), plan `docs/superpowers/plans/2026-10-07-section-lesson-access-lock.md` (14 task), nhánh `feat/section-lesson-access-lock`. **Chưa có dòng code nào.** Bẫy đã thấy khi rà: (1) `learn/page.tsx:159` đọc R2 trực tiếp theo khoá CHƯƠNG — quên đổi là rò thân bài; (2) nhiều route trả nguyên hàng Prisma (`jsonOk(updated)`, `...lesson`) — thêm cột `passwordHash` là lộ hash; (3) bug có sẵn, chưa chạy thử: `UnlockForm` không gửi `?simulate=1` nên chủ khoá đang mô phỏng có thể bị 403 khi nhập mật khẩu chương; (4) `toSafeCourse` không tính co-teacher là nhân sự (câu hỏi mở cho owner, mặc định không sửa); (5) `get-course.ts` và `GET /api/modules/[id]` hiện chỉ xoá `videoUrl` của bài khoá — plan mở rộng thành 4 trường như player, cần owner duyệt.",
       tags: ["Learning", "Gating", "Spec"],
     },
+    {
+      id: "D-411",
+      date: "2026-10-07",
+      decision:
+        "**Owner duyệt spec + plan D-410 và chốt hai câu hỏi mở.** (1) **Sửa** `toSafeCourse` (`src/utils/get-course.ts`) để co-teacher ACCEPTED là nhân sự, giống `getCourseViewAccess` — trước đó co-teacher mở editor bị xoá `videoUrl` của bài trong chương khoá, và tính năng D-410 sẽ mở rộng lỗi này sang nhóm/bài. (2) **Duyệt** việc cây khoá học (`get-course.ts`) và `GET /api/modules/[id]` giữ lại đủ bốn trường `videoUrl`/`bunnyVideoId`/`audioUrl`/`audioTranscript` của bài bị khoá, như player — thay vì chỉ `videoUrl`.",
+      notes:
+        "Cả hai nằm trong Task 8 của plan `docs/superpowers/plans/2026-10-07-section-lesson-access-lock.md`; test co-teacher phải viết trước và thấy đỏ (bug có sẵn). Hệ quả của (2): `audioUrl` của bài khoá không còn lộ qua `GET /api/courses/[id]`. `teachers` dùng cho phép kiểm nhân sự **không** được đưa ra output. Entry đóng epic dời sang D-412.",
+      tags: ["Learning", "Gating"],
+    },
   ];
 
   // <</DECISIONS>>

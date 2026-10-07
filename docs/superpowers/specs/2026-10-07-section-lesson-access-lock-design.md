@@ -1,9 +1,9 @@
 # Design Spec: Khoá quyền truy cập cho Nhóm và Bài học (mật khẩu + lịch)
 
 **Ngày:** 2026-10-07
-**Trạng thái:** Owner đã duyệt hướng trong chat, chờ duyệt bản viết này
+**Trạng thái:** Owner duyệt spec + plan 2026-10-07; quyết định §6.2 và §6.6 ở D-411
 **Nhánh:** `feat/section-lesson-access-lock` (tách từ `master` @ `d2f7f8c8`)
-**Decision Log:** D-410 (spec này), D-409 (quy tắc model khi thi hành)
+**Decision Log:** D-409 (quy tắc model khi thi hành), D-410 (spec này), D-411 (quyết định §6.2 + §6.6)
 
 ---
 
@@ -240,14 +240,16 @@ Ngưỡng coverage trên code mới: ~70% (D-234).
    gửi `?simulate=1`. Route mở khoá chỉ hoãn `assertLearner` khi có cờ đó (`route.ts:28-33`), nên
    chủ khoá đang mô phỏng sẽ nhận 403 khi nhập mật khẩu chương. Epic này phải sửa vì form mới cần
    chạy được ở chế độ mô phỏng. Theo quy tắc bug fix: test đỏ trước.
-2. **Câu hỏi cho owner, mặc định KHÔNG sửa:** `toSafeCourse` (`src/utils/get-course.ts:111-113`) tính
+2. **Owner chốt 2026-10-07: SỬA (D-411).** `toSafeCourse` (`src/utils/get-course.ts:111-113`) tính
    `isOwnerOrAdmin` **không** tính co-teacher. Hệ quả: co-teacher mở `CourseEditor` thấy `videoUrl`
-   của bài trong chương khoá bị xoá. Tính năng mới mở rộng hiện tượng này sang nhóm và bài. Sửa là
-   thay bằng cờ team-aware như `getCourseViewAccess`.
+   của bài trong chương khoá bị xoá. Tính năng mới mở rộng hiện tượng này sang nhóm và bài. Cách sửa:
+   `fetchCourseTree` select thêm `teachers` ACCEPTED của người xem, và `toSafeCourse` dùng cờ
+   team-aware giống `getCourseViewAccess` (`course-access.ts:244-247`); `teachers` không có trong
+   output. Plan Task 8.
 3. Thêm hai truy vấn unlock vào loader player (gộp trong một `Promise.all`), nên độ trễ tăng ít.
 4. BR-14: giáo viên xoá nhóm có thể vô tình mở khoá các bài trong nhóm.
 5. `npm run test:layout` cần `LAYOUT_PLAYER_URL` trỏ tới link `?share=` của khoá `qa-layout`.
-6. **Mở rộng hành vi cũ, cần owner duyệt:** `toSafeModule` (`get-course.ts:99`) và
+6. **Mở rộng hành vi cũ — owner DUYỆT 2026-10-07 (D-411):** `toSafeModule` (`get-course.ts:99`) và
    `GET /api/modules/[id]` (`route.ts:53`) hiện chỉ xoá `videoUrl` của bài bị khoá, trong khi player
    xoá bốn trường (`videoUrl`, `bunnyVideoId`, `audioUrl`, `audioTranscript`). Plan cho hai đường này
    xoá đủ bốn trường như player (BR-10). Hệ quả: `audioUrl` của bài khoá không còn lộ qua
