@@ -14,7 +14,12 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// URL phát Bunny được ký theo request từ `bunnyVideoId` (D-193) và cần biến môi trường —
+// mock ở đây để test khoá 3 tầng (D-410) kiểm được `bunnyVideoId` bị giữ lại.
+vi.mock("@/utils/bunny-stream", () => ({ bunnySignedHlsUrl: (id: string) => `https://cdn/${id}` }));
+
 import { getCoursePlayerData } from "./get-course-player";
+import { getLessonGate } from "@/lib/course-access";
 
 const admin = { id: "u-admin", email: "a@x.com", role: "admin" };
 const owner = { id: "owner-1", email: "o@x.com", role: "teacher" };
@@ -78,6 +83,9 @@ function baseCourse(overrides: Partial<Record<string, unknown>> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   cookieValue.current = undefined;
+  // Bảng unlock cấp nhóm/bài (D-410): mặc định không ai mở gì.
+  prismaMock.sectionUnlock.findMany.mockResolvedValue([]);
+  prismaMock.lessonUnlock.findMany.mockResolvedValue([]);
 });
 
 describe("getCoursePlayerData", () => {
@@ -312,7 +320,7 @@ describe("getCoursePlayerData", () => {
     const video = result!.modules[0].lessons.find((l) => l.id === "l2");
     expect(video!.hasRequiredQuiz).toBe(true);
     expect(result!.modules[0].groups).toEqual([
-      { id: null, title: null, lessons: result!.modules[0].lessons },
+      { id: null, title: null, lock: null, lessons: result!.modules[0].lessons },
     ]);
   });
 
@@ -561,5 +569,152 @@ describe("getCoursePlayerData", () => {
       const data = await getCoursePlayerData("course-1", student);
       expect(data?.hasCertificate).toBe(true);
     });
+  });
+});
+
+// ── Khoá nhóm / bài (D-410) ─────────────────────────────────────────────────
+describe("getCoursePlayerData — khoá hiệu lực 3 tầng (D-410)", () => {
+  const FUTURE = new Date("2999-01-01T00:00:00Z");
+  const media = {
+    videoUrl: "http://v",
+    bunnyVideoId: "b",
+    audioUrl: "http://a",
+    audioTranscript: "t",
+  };
+  const open = { passwordHash: null, availableFrom: null, availableUntil: null };
+  const att = [{ id: "a1", name: "n", fileName: "f", mime: "m", sizeBytes: 1 }];
+
+  /** s1 khoá mật khẩu; l1 thuộc s1; l2 ngoài nhóm có lịch riêng; l3 ngoài nhóm, mở. */
+  function tree() {
+    return moduleRow({
+      sections: [{ id: "s1", sortOrder: 1, title: "S1", ...open, passwordHash: "hash" }],
+      lessons: [
+        lesson({ id: "l1", sortOrder: 1, sectionId: "s1", ...media, ...open, attachments: att }),
+        lesson({
+          id: "l2",
+          sortOrder: 2,
+          ...media,
+          ...open,
+          availableFrom: FUTURE,
+          attachments: att,
+        }),
+        lesson({ id: "l3", sortOrder: 3, ...media, ...open, attachments: att }),
+      ],
+    });
+  }
+  function arm(modules = [tree()], extra: Record<string, unknown> = {}) {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules, ...extra }));
+    prismaMock.mediaAsset.findMany.mockResolvedValue([]); // transcript của file audio (D-251)
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+  }
+  const lessonOf = (r: Awaited<ReturnType<typeof getCoursePlayerData>>, id: string) =>
+    r!.modules[0].lessons.find((l) => l.id === id)!;
+
+  it("học sinh: bài trong NHÓM khoá bị giữ nội dung; group.lock + lesson.lock báo scope section", async () => {
+    arm();
+    const r = await getCoursePlayerData("course-1", student);
+    const l1 = lessonOf(r, "l1");
+    expect(l1.lock).toMatchObject({ locked: true, scope: "section", targetId: "s1" });
+    expect(l1.videoUrl).toBeNull();
+    expect(l1.bunnyVideoId).toBeNull();
+    expect(l1.audioUrl).toBeNull();
+    expect(l1.audioTranscript).toBeNull();
+    expect(l1.attachments).toEqual([]);
+    const group = r!.modules[0].groups.find((g) => g.id === "s1")!;
+    expect(group.lock).toMatchObject({ locked: true, reasons: ["password"] });
+    // Chương mở nên khoá chương vẫn mở.
+    expect(r!.modules[0].lock.locked).toBe(false);
+  });
+
+  it("học sinh: bài có khoá lịch RIÊNG bị giữ nội dung; bài cạnh nó thì không", async () => {
+    arm();
+    const r = await getCoursePlayerData("course-1", student);
+    expect(lessonOf(r, "l2").lock).toMatchObject({ locked: true, scope: "lesson", targetId: "l2" });
+    expect(lessonOf(r, "l2").audioUrl).toBeNull();
+    const l3 = lessonOf(r, "l3");
+    expect(l3.lock.locked).toBe(false);
+    expect(l3.videoUrl).toBe("https://cdn/b");
+    expect(l3.attachments).toHaveLength(1);
+    // Nhóm "không nhóm" không có khoá riêng.
+    expect(r!.modules[0].groups.find((g) => g.id === null)!.lock).toBeNull();
+  });
+
+  it("đã mở mật khẩu nhóm (sectionUnlock) ⇒ bài trong nhóm mở", async () => {
+    arm();
+    prismaMock.sectionUnlock.findMany.mockResolvedValue([{ sectionId: "s1" }]);
+    const r = await getCoursePlayerData("course-1", student);
+    expect(lessonOf(r, "l1").lock.locked).toBe(false);
+    expect(lessonOf(r, "l1").videoUrl).toBe("https://cdn/b");
+    expect(r!.modules[0].groups.find((g) => g.id === "s1")!.lock!.locked).toBe(false);
+  });
+
+  it("mô phỏng: chủ khoá bị khoá nhóm chặn; cookie mở được", async () => {
+    arm();
+    const locked = await getCoursePlayerData("course-1", owner, { simulate: true });
+    expect(lessonOf(locked, "l1").lock.locked).toBe(true);
+    cookieValue.current = "s1";
+    const opened = await getCoursePlayerData("course-1", owner, { simulate: true });
+    expect(lessonOf(opened, "l1").lock.locked).toBe(false);
+  });
+
+  it.each([
+    ["chủ khoá", owner, []],
+    ["admin", admin, []],
+    ["co-teacher ACCEPTED", { id: "ct1", email: "ct@x.com", role: "teacher" }, [{ id: "t-row" }]],
+  ])("%s thấy đủ nội dung của bài khoá", async (_n, viewer, teachers) => {
+    arm([tree()], { teachers });
+    const r = await getCoursePlayerData("course-1", viewer);
+    for (const id of ["l1", "l2"]) {
+      expect(lessonOf(r, id).lock.locked).toBe(false);
+      expect(lessonOf(r, id).videoUrl).toBe("https://cdn/b");
+    }
+  });
+
+  it("D-213: PlayerLesson.lock trùng getLessonGate(...).lock cho CÙNG bài + CÙNG người xem", async () => {
+    const t = tree();
+    arm([t]);
+    const player = await getCoursePlayerData("course-1", student);
+    for (const l of t.lessons) {
+      const section =
+        t.sections.find((sec) => sec.id === (l as { sectionId: string | null }).sectionId) ?? null;
+      prismaMock.lesson.findUnique.mockResolvedValue({
+        type: l.type,
+        completionRule: l.completionRule,
+        passwordHash: (l as { passwordHash: string | null }).passwordHash,
+        availableFrom: (l as { availableFrom: Date | null }).availableFrom,
+        availableUntil: null,
+        unlocks: [],
+        section: section ? { ...section, unlocks: [] } : null,
+        module: {
+          id: "m1",
+          passwordHash: null,
+          availableFrom: null,
+          availableUntil: null,
+          courseId: "c1",
+          course: {
+            visibility: "PUBLIC",
+            ownerId: "owner-1",
+            invites: [],
+            enrollments: [],
+            teachers: [],
+          },
+          unlocks: [],
+        },
+      });
+      const gate = await getLessonGate(l.id, student);
+      const pick = (x: {
+        locked: boolean;
+        scope: unknown;
+        targetId: unknown;
+        reasons: unknown;
+      }) => ({
+        locked: x.locked,
+        scope: x.scope,
+        targetId: x.targetId,
+        reasons: x.reasons,
+      });
+      expect(pick(gate!.lock)).toEqual(pick(lessonOf(player, l.id).lock));
+    }
   });
 });
