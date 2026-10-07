@@ -156,7 +156,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // DISCUSSION intro, VIDEO/AUDIO instructions — rendered above the submit form,
   // chat frame or player respectively.
   let content: unknown = null;
-  if (current && lessonTypeHasBody(current.lesson.type) && !current.module.lock.locked) {
+  // Khoá HIỆU LỰC 3 tầng (D-410) — KHÔNG phải khoá chương: trang này đọc R2 thẳng,
+  // không đi qua getLessonGate, nên nhóm/bài khoá cũng phải chặn lần đọc này.
+  if (current && lessonTypeHasBody(current.lesson.type) && !current.lesson.lock.locked) {
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
   // Sidecar thùng rác (spec 2026-08-08 §5.4): ảnh có tệp đang trong thùng rác ẩn
