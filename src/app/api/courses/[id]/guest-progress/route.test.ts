@@ -48,14 +48,19 @@ function courseWithLessons() {
         passwordHash: null,
         availableFrom: null,
         availableUntil: null,
-        lessons: [{ id: "l1" }, { id: "l2" }],
+        sections: [],
+        lessons: [
+          { id: "l1", sectionId: null },
+          { id: "l2", sectionId: null },
+        ],
       },
       {
         id: "m2",
         passwordHash: null,
         availableFrom: new Date("2099-01-01T00:00:00Z"),
         availableUntil: null,
-        lessons: [{ id: "l9" }],
+        sections: [],
+        lessons: [{ id: "l9", sectionId: null }],
       },
     ],
   };
@@ -77,6 +82,8 @@ beforeEach(() => {
   prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
   prismaMock.course.findUnique.mockResolvedValue(courseWithLessons());
   prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+  prismaMock.sectionUnlock.findMany.mockResolvedValue([]);
+  prismaMock.lessonUnlock.findMany.mockResolvedValue([]);
   prismaMock.lessonProgress.createMany.mockResolvedValue({ count: 1 });
 });
 
@@ -138,7 +145,8 @@ describe("POST /api/courses/[id]/guest-progress", () => {
           passwordHash: "hash",
           availableFrom: null,
           availableUntil: null,
-          lessons: [{ id: "l1" }],
+          sections: [],
+          lessons: [{ id: "l1", sectionId: null }],
         },
       ],
     });
@@ -147,6 +155,56 @@ describe("POST /api/courses/[id]/guest-progress", () => {
     await POST(makeReq({ token: "tok", completedLessonIds: ["l1"], quizScores: {} }), params);
 
     expect(createdLessonIds()).toEqual(["l1"]);
+  });
+
+  describe("khoá nhóm / bài (D-410)", () => {
+    const open = { passwordHash: null, availableFrom: null, availableUntil: null };
+    function tree(over: { section?: object; lesson?: object } = {}) {
+      return {
+        modules: [
+          {
+            id: "m1",
+            ...open,
+            sections: [{ id: "s1", ...open, ...over.section }],
+            lessons: [
+              { id: "l1", sectionId: "s1", ...open },
+              { id: "l2", sectionId: null, ...open, ...over.lesson },
+              { id: "l3", sectionId: null, ...open },
+            ],
+          },
+        ],
+      };
+    }
+    const send = (ids: string[]) =>
+      POST(makeReq({ token: "tok", completedLessonIds: ids, quizScores: {} }), params);
+
+    it("bỏ bài thuộc NHÓM đang khoá, nhận bài ngoài nhóm", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(tree({ section: { passwordHash: "h" } }));
+      await send(["l1", "l3"]);
+      expect(createdLessonIds()).toEqual(["l3"]);
+    });
+
+    it("bỏ bài có khoá lịch RIÊNG", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(
+        tree({ lesson: { availableFrom: new Date("2099-01-01T00:00:00Z") } }),
+      );
+      await send(["l2", "l3"]);
+      expect(createdLessonIds()).toEqual(["l3"]);
+    });
+
+    it("nhận bài trong nhóm khi học viên đã mở mật khẩu nhóm", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(tree({ section: { passwordHash: "h" } }));
+      prismaMock.sectionUnlock.findMany.mockResolvedValue([{ sectionId: "s1" }]);
+      await send(["l1"]);
+      expect(createdLessonIds()).toEqual(["l1"]);
+    });
+
+    it("nhận bài khoá mật khẩu khi học viên đã mở mật khẩu BÀI đó", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(tree({ lesson: { passwordHash: "h" } }));
+      prismaMock.lessonUnlock.findMany.mockResolvedValue([{ lessonId: "l2" }]);
+      await send(["l2"]);
+      expect(createdLessonIds()).toEqual(["l2"]);
+    });
   });
 
   it("token sai ⇒ 403, không ghi gì và KHÔNG hỏi tới ghi danh", async () => {

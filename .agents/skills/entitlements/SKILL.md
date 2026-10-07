@@ -41,7 +41,7 @@ Phase 2 gates:
 - `quiz_import_docx` — boolean, docx import route + button.
 - `priority_support` — display-only.
 - `max_private_courses` — number, free **0** / premium 30 / ultra 1000; `requireWithin` when a course flips **into** `PRIVATE` (`POST /api/courses` + `PATCH /api/courses/[id]`).
-- `module_access_lock` — boolean, premium+; `requireFeature` when a module sets a password or scheduled window (module create/update routes). Clearing is never gated.
+- `module_access_lock` — boolean, premium+; `requireFeature` when a module, section or lesson sets a password or scheduled window (module/section/lesson create/update routes, via `resolveLockWrite` in `src/lib/access-lock-write.ts`; owner-tier, D-410). Clearing is never gated.
 - `customize_appearance` — boolean, premium+, category **Customize**. Gates the course accent **and** the player's content background. Both are **owner-only** columns on `Course` (`accentKey`, `bgType`/`bgColor`/`bgImage` — the background moved off the per-learner `CourseSetting` row in D-278), both written through `PATCH /api/courses/[id]`, and both gated on the **actor** via `requireFeature` + `useFeature` — safe precisely because the route restricts the change to the owner, so actor tier _is_ owner tier (admin bypasses both). Turning a background on is gated; setting `bgType: "none"` never is, so a lapsed owner can always clear it. Learners cannot set a background at all — `PUT /api/courses/[id]/settings` carries no gated field and is plain free reading prefs.
 
 Also in the registry, all resolved on the course-OWNER's tier via `requireFeatureForTier` unless noted:

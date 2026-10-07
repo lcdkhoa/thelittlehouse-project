@@ -173,7 +173,15 @@ export async function restoreCourseBackup(
           await tx.section.deleteMany({ where: { id: { in: removedSectionIds } } });
         }
         for (const section of mod.sections) {
-          const data = { title: section.title, sortOrder: section.sortOrder };
+          const data = {
+            title: section.title,
+            sortOrder: section.sortOrder,
+            // Khoá truy cập (D-410). File cũ không có ⇒ null: restore đưa nhóm về đúng
+            // trạng thái của bản sao, tức không khoá.
+            passwordHash: section.passwordHash ?? null,
+            availableFrom: section.availableFrom ?? null,
+            availableUntil: section.availableUntil ?? null,
+          };
           if (currentSectionIds.has(section.id)) {
             await tx.section.update({ where: { id: section.id }, data });
           } else {
@@ -196,6 +204,9 @@ export async function restoreCourseBackup(
             completionRule: lesson.completionRule,
             completionThreshold: lesson.completionThreshold,
             completionEnforced: lesson.completionEnforced,
+            passwordHash: lesson.passwordHash ?? null,
+            availableFrom: lesson.availableFrom ?? null,
+            availableUntil: lesson.availableUntil ?? null,
           };
           if (state.lessonIds.has(lesson.id)) {
             await tx.lesson.update({ where: { id: lesson.id }, data: lessonData });

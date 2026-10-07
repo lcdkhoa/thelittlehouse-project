@@ -20,6 +20,14 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   useFeature: () => ({ allowed: true, requiredPlan: null }),
 }));
 
+// Cổng khoá truy cập tính trên tier CHỦ KHOÁ (D-219). Mặc định false — y hệt khi
+// không có OwnerEntitlementProvider; test khoá truy cập (D-410) bật nó lên.
+const ownerGate = vi.hoisted(() => ({ allowed: false }));
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: () => ownerGate.allowed,
+  useOwnerLimit: () => 0,
+}));
+
 // Defensive: a transitive editor import can touch pdfjs-dist (DOMMatrix absent
 // in jsdom). The block editor is stubbed below, but keep this as insurance.
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, version: "test" }));
@@ -714,5 +722,127 @@ describe("LessonEditor — tên khả truy cập của các ô trong drawer (Đ-
       screen.getByRole("button", { name: "More information about Lesson type" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("combobox", { name: "Lesson type" })).toHaveLength(1);
+  });
+});
+
+// ── Khoá truy cập của bài (D-410) ───────────────────────────────────────────
+describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
+  const PATCH_URL = "/api/lessons/l1";
+  const stubFetch = () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const patches = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls
+      .filter(
+        (c) =>
+          (c as unknown as [string, RequestInit])[0] === PATCH_URL &&
+          (c as unknown as [string, RequestInit])[1].method === "PATCH",
+      )
+      .map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string));
+  const openDrawer = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+  const save = () => screen.getByRole("button", { name: /save lesson configuration/i });
+
+  beforeEach(() => {
+    ownerGate.allowed = true;
+  });
+  afterEach(() => {
+    ownerGate.allowed = false;
+    vi.unstubAllGlobals();
+  });
+
+  it("gõ mật khẩu rồi Lưu ⇒ body PATCH có password", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor();
+    await openDrawer(user);
+    await user.type(screen.getByLabelText(/^Password/), "mat-khau");
+    expect(save()).toBeEnabled();
+    await user.click(save());
+    await waitFor(() => expect(patches(fetchMock)).toHaveLength(1));
+    expect(patches(fetchMock)[0].password).toBe("mat-khau");
+  });
+
+  it("chỉ đổi tiêu đề ⇒ body KHÔNG có password (giữ nguyên hash của học sinh đang dùng)", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(lessonFixture({ hasPassword: true }));
+    await openDrawer(user);
+    const title = screen.getByDisplayValue("Reading lesson");
+    await user.clear(title);
+    await user.type(title, "Tiêu đề mới");
+    await user.click(save());
+    await waitFor(() => expect(patches(fetchMock)).toHaveLength(1));
+    expect(patches(fetchMock)[0]).not.toHaveProperty("password");
+  });
+
+  it("bật Gỡ mật khẩu ⇒ body có password:null", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(lessonFixture({ hasPassword: true }));
+    await openDrawer(user);
+    await user.click(screen.getByRole("switch", { name: "Remove password" }));
+    await user.click(save());
+    await waitFor(() => expect(patches(fetchMock)).toHaveLength(1));
+    expect(patches(fetchMock)[0].password).toBeNull();
+  });
+
+  it("lịch hiện có được gửi lại nguyên văn khi chỉ đổi tên (server so với hàng hiện tại để không gác oan)", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(lessonFixture({ availableFrom: "2026-10-10T00:00:00.000Z" }));
+    await openDrawer(user);
+    const title = screen.getByDisplayValue("Reading lesson");
+    await user.clear(title);
+    await user.type(title, "Khác");
+    await user.click(save());
+    await waitFor(() => expect(patches(fetchMock)).toHaveLength(1));
+    expect(patches(fetchMock)[0].availableFrom).toBe("2026-10-10T00:00:00.000Z");
+    expect(patches(fetchMock)[0].availableUntil).toBeNull();
+  });
+
+  it("ĐỔI VIDEO (PATCH media) không bao giờ mang theo password đang gõ dở", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
+    await openDrawer(user);
+    await user.type(screen.getByLabelText(/^Password/), "dang-go-do");
+    await act(async () => {
+      mediaDialogProps().onSelect({ url: "https://youtu.be/abc", bunnyVideoId: null });
+    });
+    await waitFor(() => expect(patches(fetchMock).length).toBeGreaterThan(0));
+    for (const body of patches(fetchMock)) expect(body).not.toHaveProperty("password");
+  });
+
+  it("cửa sổ lịch đảo ngược ⇒ báo lỗi ở ô, KHÔNG gọi server, nút Lưu vẫn bấm được", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(
+      lessonFixture({
+        availableFrom: "2026-10-10T00:00:00.000Z",
+        availableUntil: "2026-10-01T00:00:00.000Z",
+      }),
+    );
+    await openDrawer(user);
+    const title = screen.getByDisplayValue("Reading lesson");
+    await user.clear(title);
+    await user.type(title, "Khác");
+    expect(save()).toBeEnabled();
+    await user.click(save());
+    expect(await screen.findByText(/must be on or before/i)).toBeInTheDocument();
+    expect(patches(fetchMock)).toHaveLength(0);
+  });
+
+  it("D-219: chủ khoá KHÔNG có gói ⇒ ô mật khẩu tắt dù actor có (co-teacher)", async () => {
+    ownerGate.allowed = false;
+    const user = userEvent.setup();
+    renderEditor();
+    await openDrawer(user);
+    expect(screen.getByLabelText(/^Password/)).toBeDisabled();
   });
 });

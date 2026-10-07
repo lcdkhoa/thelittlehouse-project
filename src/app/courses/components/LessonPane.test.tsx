@@ -78,7 +78,15 @@ vi.mock("./SimulationToggle", () => ({
 }));
 
 vi.mock("./UnlockForm", () => ({
-  default: ({ moduleId }: { moduleId: string }) => <div data-testid="unlock-form">{moduleId}</div>,
+  default: ({
+    scope,
+    targetId,
+    simulate,
+  }: {
+    scope: string;
+    targetId: string;
+    simulate?: boolean;
+  }) => <div data-testid="unlock-form">{`${scope}:${targetId}:${simulate ? "sim" : "real"}`}</div>,
 }));
 vi.mock("./VideoLessonPlayer", () => ({
   default: () => <div data-testid="video-lesson-player" />,
@@ -120,6 +128,11 @@ const NO_LOCK = {
   availableUntil: null,
 };
 
+/** Khoá hiệu lực của BÀI (D-410): cùng hình dạng ModuleLock + scope/targetId. */
+const OPEN_LOCK = { ...NO_LOCK, scope: null, targetId: null };
+const moduleLock = (over: Record<string, unknown>) =>
+  ({ ...OPEN_LOCK, locked: true, scope: "module", targetId: "mod-1", ...over }) as never;
+
 function makeModule(overrides: Partial<PlayerModule> = {}): PlayerModule {
   return {
     id: "mod-1",
@@ -150,6 +163,7 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
     completionEnforced: true,
     status: "NOT_STARTED",
     hasRequiredQuiz: false,
+    lock: OPEN_LOCK,
     ...overrides,
   };
 }
@@ -378,13 +392,15 @@ describe("LessonPane", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
-        lesson={makeLesson()}
+        lesson={makeLesson({
+          lock: moduleLock({ hasPassword: true, reasons: ["password"] }),
+        })}
         module={makeModule({
           lock: { ...NO_LOCK, locked: true, hasPassword: true, reasons: ["password"] },
         })}
       />,
     );
-    expect(screen.getByTestId("unlock-form")).toHaveTextContent("mod-1");
+    expect(screen.getByTestId("unlock-form")).toHaveTextContent("module:mod-1:real");
     expect(screen.queryByText("Hi")).not.toBeInTheDocument();
     expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
   });
@@ -393,7 +409,12 @@ describe("LessonPane", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
-        lesson={makeLesson()}
+        lesson={makeLesson({
+          lock: moduleLock({
+            reasons: ["schedule_before"],
+            availableFrom: new Date("2026-08-01T10:00:00.000Z"),
+          }),
+        })}
         module={makeModule({
           lock: {
             ...NO_LOCK,
@@ -411,7 +432,12 @@ describe("LessonPane", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
-        lesson={makeLesson()}
+        lesson={makeLesson({
+          lock: moduleLock({
+            reasons: ["schedule_after"],
+            availableUntil: new Date("2020-01-01T10:00:00.000Z"),
+          }),
+        })}
         module={makeModule({
           lock: {
             ...NO_LOCK,
@@ -423,6 +449,104 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.getByText("Module closed")).toBeInTheDocument();
+  });
+
+  // ── Khoá nhóm / bài (D-410): chương MỞ, khoá nằm trên bài ───────────────────
+  it("D-410: khoá NHÓM hiện form mở NHÓM và giấu thân bài", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          lock: moduleLock({
+            hasPassword: true,
+            reasons: ["password"],
+            scope: "section",
+            targetId: "sec-1",
+          }),
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByTestId("unlock-form")).toHaveTextContent("section:sec-1:real");
+    expect(screen.queryByText("Hi")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
+  });
+
+  it("D-410: khoá mật khẩu của BÀI hiện form mở BÀI", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          lock: moduleLock({
+            hasPassword: true,
+            reasons: ["password"],
+            scope: "lesson",
+            targetId: "lesson-1",
+          }),
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByTestId("unlock-form")).toHaveTextContent("lesson:lesson-1:real");
+  });
+
+  it("D-410: chế độ mô phỏng truyền simulate xuống form mở khoá (bug §6.1)", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        isTeacher
+        preview
+        simulate
+        lesson={makeLesson({
+          lock: moduleLock({ hasPassword: true, reasons: ["password"] }),
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByTestId("unlock-form")).toHaveTextContent("module:mod-1:sim");
+  });
+
+  it("D-410: khoá lịch của BÀI hiện tiêu đề riêng của bài", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          lock: moduleLock({
+            reasons: ["schedule_before"],
+            availableFrom: new Date("2999-01-01T10:00:00.000Z"),
+            scope: "lesson",
+            targetId: "lesson-1",
+          }),
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText("Lesson not open yet")).toBeInTheDocument();
+    expect(screen.queryByText("Module not open yet")).not.toBeInTheDocument();
+  });
+
+  it("D-410: khoá lịch ĐÃ ĐÓNG của NHÓM hiện tiêu đề riêng của nhóm", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          lock: moduleLock({
+            reasons: ["schedule_after"],
+            availableUntil: new Date("2020-01-01T10:00:00.000Z"),
+            scope: "section",
+            targetId: "sec-1",
+          }),
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText("Lesson group closed")).toBeInTheDocument();
+  });
+
+  it("D-410: bài mở trong chương mở thì thấy thân bài, không có form mở khoá", () => {
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+    expect(screen.getByText("Hi")).toBeInTheDocument();
+    expect(screen.queryByTestId("unlock-form")).not.toBeInTheDocument();
   });
 
   it("hides the LessonActions bar for teacher viewers outside preview", () => {
@@ -736,7 +860,7 @@ describe("LessonPane", () => {
           isAuthenticated={false}
           isGuest
           shareToken="tok"
-          lesson={makeLesson()}
+          lesson={makeLesson({ lock: moduleLock({}) })}
           module={makeModule({ lock: { ...NO_LOCK, locked: true } })}
         />,
       );

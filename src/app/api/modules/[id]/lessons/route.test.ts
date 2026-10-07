@@ -148,3 +148,25 @@ describe("POST /api/modules/[id]/lessons", () => {
     expect(prismaMock.lesson.create).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/modules/[id]/lessons — không lộ hash (D-410)", () => {
+  it("trả hasPassword, không trả passwordHash", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.create.mockResolvedValue({ id: "l1", type: "READING", passwordHash: null });
+    const res = await POST(makeReq({ title: "Intro", type: "READING" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.data).not.toHaveProperty("passwordHash");
+    expect(body.data.hasPassword).toBe(false);
+  });
+
+  it("bỏ qua trường khoá do client gửi lên khi TẠO (form tạo bài không có ô này)", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.create.mockResolvedValue({ id: "l1", type: "READING", passwordHash: null });
+    await POST(makeReq({ title: "Intro", password: "pw" }), params);
+    expect(prismaMock.lesson.create.mock.calls[0][0].data).not.toHaveProperty("password");
+    expect(prismaMock.lesson.create.mock.calls[0][0].data).not.toHaveProperty("passwordHash");
+  });
+});

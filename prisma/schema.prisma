@@ -104,6 +104,8 @@ model User {
   bankQuestions          BankQuestion[]
   messages               DiscussionMessage[]
   unlocks                ModuleUnlock[]
+  sectionUnlocks         SectionUnlock[]
+  lessonUnlocks          LessonUnlock[]
   courseSettings         CourseSetting[]
   notifications          Notification[]          @relation("NotificationRecipient")
   notificationReceipts   NotificationReceipt[]
@@ -855,6 +857,11 @@ model Lesson {
   // được đóng dấu NGAY: thân rỗng thì chắc chắn 0 ref. Thiếu điều đó, mỗi lần một
   // giáo viên tạo bài học là cầu chì mở lại và cả thư viện về "Không xác định".
   bodyIndexedAt       DateTime?
+  // ── Gating config (D-410; null = open). Cùng nghĩa với Module — xem module-gating.ts.
+  passwordHash        String?
+  availableFrom       DateTime?
+  availableUntil      DateTime?
+  unlocks             LessonUnlock[]
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
@@ -886,9 +893,9 @@ model LessonAttachment {
   lesson   Lesson? @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   // Tên hiển thị — giáo viên sửa được, mặc định bằng tên file gốc.
-  name String
+  name      String
   // Tên file gốc, dùng cho Content-Disposition khi tải về.
-  fileName String
+  fileName  String
   // Object key trên R2. @unique chặn client register trùng một key hai lần.
   r2Key     String @unique
   mime      String
@@ -970,9 +977,9 @@ model MediaAsset {
 
   // Vòng đời của một lần chạy ASR (D-394). null = chưa từng chạy.
   // Tập đóng: PENDING | RUNNING | DONE | FAILED — ép ở TS, xem `src/lib/asr.ts`.
-  transcriptStatus String?
+  transcriptStatus      String?
   // KHOÁ i18n của lý do hỏng, KHÔNG phải câu tiếng Anh của thư viện (D-317).
-  transcriptError String?
+  transcriptError       String?
   // Mốc bắt đầu một lần chạy. Hai việc: cổng hạn mức cộng theo ngày UTC trên cột
   // này, và cron `asr-sweep` dùng nó để nhận ra job đã kẹt.
   transcriptRequestedAt DateTime?
@@ -980,7 +987,7 @@ model MediaAsset {
   // model in `60:03.140` (phút = 60, sai chuẩn WebVTT) với tệp > 60 phút, có cue dài
   // bằng 0, và mỗi cue chỉ một TỪ. Đo 2026-08-19, xem `src/lib/asr-vtt.ts`.
   // ~366 KB cho tệp 60 phút ⇒ KHÔNG đưa vào `select` của endpoint danh sách.
-  transcriptVtt String?
+  transcriptVtt         String?
 
   sizeBytes   Int?
   durationSec Int?
@@ -1064,14 +1071,19 @@ model MediaBodyRef {
 // sections, e.g. "Welcome to the Course" / "[Optional] …"). Optional — a module
 // may have lessons directly (no sections). See Decision Log D-39.
 model Section {
-  id        String   @id @default(cuid())
-  moduleId  String
-  module    Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  title     String
-  sortOrder Int      @default(0)
-  lessons   Lesson[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String          @id @default(cuid())
+  moduleId       String
+  module         Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title          String
+  sortOrder      Int             @default(0)
+  lessons        Lesson[]
+  // ── Gating config (D-410; null = open). Cùng nghĩa với Module — xem module-gating.ts.
+  passwordHash   String?
+  availableFrom  DateTime?
+  availableUntil DateTime?
+  unlocks        SectionUnlock[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([moduleId])
   @@map("sections")
@@ -1503,6 +1515,34 @@ model ModuleUnlock {
   @@unique([moduleId, userId])
   @@index([userId])
   @@map("module_unlocks")
+  @@schema("littlehouse")
+}
+
+model SectionUnlock {
+  id         String   @id @default(cuid())
+  sectionId  String
+  section    Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unlockedAt DateTime @default(now())
+
+  @@unique([sectionId, userId])
+  @@index([userId])
+  @@map("section_unlocks")
+  @@schema("littlehouse")
+}
+
+model LessonUnlock {
+  id         String   @id @default(cuid())
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unlockedAt DateTime @default(now())
+
+  @@unique([lessonId, userId])
+  @@index([userId])
+  @@map("lesson_unlocks")
   @@schema("littlehouse")
 }
 

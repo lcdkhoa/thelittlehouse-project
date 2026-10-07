@@ -796,7 +796,11 @@ describe("CourseEditor — module access-lock gating", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit module" }));
     await screen.findByRole("heading", { name: "Edit module" });
     expect(screen.getByLabelText("Password")).toBeDisabled();
-    fireEvent.click(screen.getByText("Upgrade to lock a module with a password or schedule"));
+    fireEvent.click(
+      screen.getByText(
+        "Upgrade to lock a module, sub-module or lesson with a password or schedule",
+      ),
+    );
     expect(openUpgradeMock).toHaveBeenCalledWith(FEATURES.MODULE_ACCESS_LOCK);
   });
 

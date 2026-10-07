@@ -44,6 +44,11 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import AccessLockFields, {
+  accessLockBody,
+  accessLockWindowInvalid,
+  initialAccessLock,
+} from "./AccessLockFields";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
@@ -104,6 +109,10 @@ interface LessonData {
   completionThreshold: number | null;
   completionEnforced: boolean;
   sectionId: string | null;
+  /** Khoá truy cập của bài (D-410). `passwordHash` KHÔNG bao giờ xuống client. */
+  hasPassword?: boolean;
+  availableFrom?: string | Date | null;
+  availableUntil?: string | Date | null;
   moduleTitle: string;
   courseId: string;
   courseSlug: string;
@@ -148,6 +157,10 @@ export default function LessonEditor({
   );
   const [completionEnforced, setCompletionEnforced] = useState(lesson.completionEnforced);
   const [sectionId, setSectionId] = useState(lesson.sectionId ?? "");
+  // Khoá truy cập (D-410): mật khẩu + lịch, khối dùng chung chương / nhóm / bài.
+  const [lockValue, setLockValue] = useState(() => initialAccessLock(lesson));
+  // Validate lần đầu khi bấm Lưu, rồi khi gõ (quy ước báo lỗi form).
+  const [lockTried, setLockTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -552,6 +565,16 @@ export default function LessonEditor({
       if ((sectionId || null) !== lesson.sectionId) changes.push("sectionId");
     }
 
+    // Khoá truy cập (D-410). Mật khẩu "đổi" khi gõ mới hoặc bật Gỡ.
+    if (lockValue.password || lockValue.clearPassword) changes.push("password");
+    const isoOf = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString() : null);
+    if ((lockValue.from?.toISOString() ?? null) !== isoOf(lesson.availableFrom)) {
+      changes.push("availableFrom");
+    }
+    if ((lockValue.until?.toISOString() ?? null) !== isoOf(lesson.availableUntil)) {
+      changes.push("availableUntil");
+    }
+
     if (type === "VIDEO") {
       const savedVideoUrl = videoUrl || null;
       if (savedVideoUrl !== lesson.videoUrl) changes.push("videoUrl");
@@ -619,6 +642,9 @@ export default function LessonEditor({
   };
 
   const saveMeta = async () => {
+    // Cửa sổ lịch đảo ngược ⇒ báo ở ô, không gọi server (BR-7).
+    setLockTried(true);
+    if (accessLockWindowInvalid(lockValue)) return;
     setBusy(true);
     setError(null);
     try {
@@ -646,6 +672,8 @@ export default function LessonEditor({
         body.audioUrl = audioUrl || null;
         body.audioTranscript = audioTranscript.trim() || null;
       }
+      // Chỉ lần LƯU CẤU HÌNH này gửi trường khoá; hai PATCH media (video/audio) thì không.
+      Object.assign(body, accessLockBody(lockValue));
 
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
@@ -655,6 +683,8 @@ export default function LessonEditor({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      // Mật khẩu đã lưu: xoá ô để lần Lưu sau không gửi lại / băm lại.
+      setLockValue((v) => ({ ...v, password: "", clearPassword: false }));
       setUserTouchedMeta(false);
       setInfoOpen(false);
       router.refresh();
@@ -1435,6 +1465,22 @@ export default function LessonEditor({
               </Box>
             </>
           )}
+        </DrawerSection>
+
+        {/* Khoá truy cập (D-410): mật khẩu + lịch mở/đóng riêng của bài. */}
+        <DrawerSection title={t("teach.module.accessSection")}>
+          <AccessLockFields
+            scope="lesson"
+            hasPassword={!!lesson.hasPassword}
+            value={lockValue}
+            onChange={(v) => {
+              setUserTouchedMeta(true);
+              setLockValue(v);
+            }}
+            busy={busy}
+            showWindowError={lockTried}
+            idPrefix="lesson-access"
+          />
         </DrawerSection>
 
         {/* Autosave — per-user preference; applies to every lesson type (all now

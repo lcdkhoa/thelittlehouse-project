@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
+import { loadUnlockedIds } from "@/lib/course-access";
 import { normalizeGuestProgress } from "@/lib/guest-progress-claim";
-import { computeModuleLock } from "@/lib/module-gating";
+import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { verifyShareToken } from "@/lib/share-access";
 
@@ -19,8 +20,9 @@ type Params = { params: Promise<{ id: string }> };
 //   1. requireAuth + assertLearner — vai `teacher` không có tiến độ để chuyển.
 //   2. verifyShareToken — không có token hợp lệ thì không được ghi gì.
 //   3. phải ĐÃ GHI DANH khoá này.
-//   4. chỉ nhận bài THUỘC KHOÁ và ở module KHÔNG bị khoá — nếu không, payload
-//      nắn tay đánh dấu hoàn thành cả bài của module chưa tới hạn mở.
+//   4. chỉ nhận bài THUỘC KHOÁ và KHÔNG bị khoá ở bất kỳ tầng nào (chương / nhóm /
+//      bài — D-410) — nếu không, payload nắn tay đánh dấu hoàn thành cả bài chưa
+//      tới hạn mở.
 //
 // `update: {}` RỖNG có chủ ý: tiến độ đã có trên server KHÔNG BAO GIỜ bị lời khai
 // từ localStorage ghi đè. Chuyển tiến độ là bù vào chỗ trống, không phải đồng bộ.
@@ -45,44 +47,45 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     if (!enrollment) return jsonError(403, "Not enrolled in this course");
 
-    const [course, unlocks] = await Promise.all([
+    // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410); id đã mở gộp cả ba bảng.
+    const lockCols = { passwordHash: true, availableFrom: true, availableUntil: true } as const;
+    const [course, unlockedIds] = await Promise.all([
       prisma.course.findUnique({
         where: { id: courseId },
         select: {
           modules: {
             select: {
               id: true,
-              passwordHash: true,
-              availableFrom: true,
-              availableUntil: true,
-              lessons: { select: { id: true } },
+              ...lockCols,
+              sections: { select: { id: true, ...lockCols } },
+              lessons: { select: { id: true, sectionId: true, ...lockCols } },
             },
           },
         },
       }),
-      prisma.moduleUnlock.findMany({
-        where: { userId: user.id, module: { courseId } },
-        select: { moduleId: true },
-      }),
+      loadUnlockedIds(user.id, courseId),
     ]);
     if (!course) return jsonError(404, "Course not found");
 
-    const unlockedIds = new Set(unlocks.map((u) => u.moduleId));
     const now = new Date();
     const allowed = new Set<string>();
     for (const m of course.modules) {
-      const lock = computeModuleLock({
-        passwordHash: m.passwordHash,
-        availableFrom: m.availableFrom,
-        availableUntil: m.availableUntil,
-        isUnlocked: unlockedIds.has(m.id),
-        // CỐ Ý false: đây là người HỌC, không phải nhân sự. Truyền true ở đây là
-        // mở toang mọi module đang khoá cho một payload nắn tay.
-        isOwnerOrAdmin: false,
-        now,
-      });
-      if (lock.locked) continue;
-      for (const l of m.lessons) allowed.add(l.id);
+      const sectionById = new Map(m.sections.map((sec) => [sec.id, sec]));
+      for (const l of m.lessons) {
+        const lock = computeAccessLock({
+          tiers: lessonLockTiers({
+            module: m,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          }),
+          unlockedIds,
+          // CỐ Ý false: đây là người HỌC, không phải nhân sự. Truyền true ở đây là
+          // mở toang mọi khoá cho một payload nắn tay.
+          isOwnerOrAdmin: false,
+          now,
+        });
+        if (!lock.locked) allowed.add(l.id);
+      }
     }
 
     const entries = normalizeGuestProgress(body, allowed);

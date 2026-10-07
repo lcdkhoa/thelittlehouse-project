@@ -85,6 +85,10 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
           completionThreshold: lesson.completionThreshold,
           completionEnforced: lesson.completionEnforced,
           sectionId: lesson.sectionId,
+          // Khoá truy cập (D-410): chỉ cờ + lịch, KHÔNG BAO GIỜ passwordHash.
+          hasPassword: lesson.passwordHash != null,
+          availableFrom: lesson.availableFrom,
+          availableUntil: lesson.availableUntil,
           moduleTitle: lesson.module.title,
           courseId: lesson.module.course.id,
           courseSlug: lesson.module.course.slug,

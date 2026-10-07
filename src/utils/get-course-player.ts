@@ -1,11 +1,16 @@
 import "server-only";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
-import { canViewContent } from "@/lib/course-access";
+import { canViewContent, loadUnlockedIds } from "@/lib/course-access";
 import type { ShareGuest } from "@/lib/share-access";
-import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
+import {
+  computeAccessLock,
+  computeModuleLock,
+  lessonLockTiers,
+  type AccessLock,
+  type ModuleLock,
+} from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
-import { readSimUnlockedModuleIds } from "@/lib/sim-unlock";
 import { FEATURES } from "@/configs/features";
 import { isEligibleForCertificate } from "@/lib/cert-service";
 import { hasFeatureForTier } from "@/lib/entitlements";
@@ -62,12 +67,20 @@ export interface PlayerLesson {
    * module chưa tới hạn mở.
    */
   attachments: PlayerAttachment[];
+  /**
+   * Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410). Mọi phép giữ lại nội dung ở
+   * trên (video/audio/transcript/tệp) đọc cờ này; UI chọn form mở khoá theo
+   * `lock.scope` + `lock.targetId`.
+   */
+  lock: AccessLock;
 }
 
 /** A lesson group within a module. `id`/`title` null = the ungrouped lessons. */
 export interface PlayerGroup {
   id: string | null;
   title: string | null;
+  /** Khoá của riêng tầng NHÓM (D-410); null cho nhóm "không nhóm". */
+  lock: ModuleLock | null;
   lessons: PlayerLesson[];
 }
 
@@ -231,29 +244,19 @@ export async function getCoursePlayerData(
     return null;
   }
 
-  // Viewer-specific state.
-  const unlockedModuleIds = new Set<string>();
+  // Viewer-specific state. Id đã mở bằng mật khẩu gộp cả ba tầng chương / nhóm / bài
+  // (D-410); khi mô phỏng nó nằm ở cookie phiên, KHÔNG ở bảng unlock (D-349).
   const progressByLesson = new Map<string, LessonStatus>();
-
-  if (user) {
-    const [unlocks, progress] = await Promise.all([
-      prisma.moduleUnlock.findMany({
-        where: { userId: user.id, module: { courseId: course.id } },
-        select: { moduleId: true },
-      }),
-      prisma.lessonProgress.findMany({
-        where: { userId: user.id, lesson: { module: { courseId: course.id } } },
-        select: { lessonId: true, status: true },
-      }),
-    ]);
-    unlocks.forEach((u) => unlockedModuleIds.add(u.moduleId));
-    progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
-  }
-
-  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở `ModuleUnlock` (D-349).
-  if (opts.simulate) {
-    for (const id of await readSimUnlockedModuleIds(course.id)) unlockedModuleIds.add(id);
-  }
+  const [unlockedIds, progress] = await Promise.all([
+    loadUnlockedIds(user?.id ?? null, course.id, { simulate: opts.simulate }),
+    user
+      ? prisma.lessonProgress.findMany({
+          where: { userId: user.id, lesson: { module: { courseId: course.id } } },
+          select: { lessonId: true, status: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
 
   // Transcripts for every AUDIO lesson in the course, in ONE query rather than one
   // per lesson (D-251). Locked modules are filtered out below, not here — the lock
@@ -267,19 +270,34 @@ export async function getCoursePlayerData(
   let completed = 0;
   const byTypeMap = new Map<string, { total: number; completed: number }>();
 
+  // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở course-access.ts
+  // `getLessonGate`. Chỉ cổng gating, không đụng quyền xem.
+  const staffBypass = isOwnerOrAdmin && !opts.simulate;
+
   const modules: PlayerModule[] = course.modules.map((m) => {
     const lock = computeModuleLock({
       passwordHash: m.passwordHash,
       availableFrom: m.availableFrom,
       availableUntil: m.availableUntil,
-      isUnlocked: unlockedModuleIds.has(m.id),
-      // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở
-      // course-access.ts `getLessonGate`. Chỉ cổng gating, không đụng quyền xem.
-      isOwnerOrAdmin: isOwnerOrAdmin && !opts.simulate,
+      isUnlocked: unlockedIds.has(m.id),
+      isOwnerOrAdmin: staffBypass,
       now,
     });
+    const sectionById = new Map(m.sections.map((s) => [s.id, s]));
 
     const allLessons: PlayerLesson[] = m.lessons.map((l) => {
+      // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410). MỌI phép giữ lại nội dung
+      // bên dưới đọc \`lessonLock\`, KHÔNG phải \`lock\` của chương.
+      const lessonLock = computeAccessLock({
+        tiers: lessonLockTiers({
+          module: m,
+          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+          lesson: l,
+        }),
+        unlockedIds,
+        isOwnerOrAdmin: staffBypass,
+        now,
+      });
       total += 1;
       const status = progressByLesson.get(l.id) ?? "NOT_STARTED";
       if (status === "COMPLETED") completed += 1;
@@ -304,33 +322,44 @@ export async function getCoursePlayerData(
         // durable `bunnyVideoId` — its CDN token expires, and the stored
         // `videoUrl` may carry a stale pull-zone host (D-193). Embeds
         // (YouTube/Vimeo) and direct files keep their stored URL.
-        videoUrl: lock.locked
+        videoUrl: lessonLock.locked
           ? null
           : l.bunnyVideoId
             ? bunnySignedHlsUrl(l.bunnyVideoId)
             : l.videoUrl,
-        bunnyVideoId: lock.locked ? null : l.bunnyVideoId,
-        audioUrl: lock.locked ? null : l.audioUrl,
-        audioTranscript: lock.locked
+        bunnyVideoId: lessonLock.locked ? null : l.bunnyVideoId,
+        audioUrl: lessonLock.locked ? null : l.audioUrl,
+        audioTranscript: lessonLock.locked
           ? null
           : resolveTranscript(l.audioTranscript, assetTranscripts.get(l.audioUrl ?? "")),
-        attachments: lock.locked ? [] : l.attachments.map(toPlayerAttachment),
+        attachments: lessonLock.locked ? [] : l.attachments.map(toPlayerAttachment),
         completionRule: l.completionRule,
         completionThreshold: l.completionThreshold,
         completionEnforced: l.completionEnforced,
         status,
         hasRequiredQuiz,
+        lock: lessonLock,
       };
     });
 
     // Group: ungrouped lessons first, then each section in order.
     const groups: PlayerGroup[] = [];
     const ungrouped = allLessons.filter((l) => l.sectionId == null);
-    if (ungrouped.length > 0) groups.push({ id: null, title: null, lessons: ungrouped });
+    if (ungrouped.length > 0)
+      groups.push({ id: null, title: null, lock: null, lessons: ungrouped });
     for (const s of m.sections) {
       groups.push({
         id: s.id,
         title: s.title,
+        // Khoá của riêng tầng NHÓM (D-410).
+        lock: computeModuleLock({
+          passwordHash: s.passwordHash,
+          availableFrom: s.availableFrom,
+          availableUntil: s.availableUntil,
+          isUnlocked: unlockedIds.has(s.id),
+          isOwnerOrAdmin: staffBypass,
+          now,
+        }),
         lessons: allLessons.filter((l) => l.sectionId === s.id),
       });
     }

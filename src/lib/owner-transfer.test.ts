@@ -176,6 +176,8 @@ describe("evaluateForCourse / collectAdvancedContent (C-10b)", () => {
     prismaMock.courseTeacher.count.mockResolvedValue(0);
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
     prismaMock.module.count.mockResolvedValue(0);
+    prismaMock.section.count.mockResolvedValue(0);
+    prismaMock.lesson.count.mockResolvedValue(0);
     prismaMock.courseSetting.findUnique.mockResolvedValue(null);
     prismaMock.course.count.mockResolvedValue(0);
     prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
@@ -288,6 +290,9 @@ function stubCollectFactsBasics(over?: {
   prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
   prismaMock.lessonAttachment.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
   prismaMock.module.count.mockResolvedValue(0);
+  // Khoá cấp nhóm / bài (D-410) cũng được đếm vào hasModuleLock.
+  prismaMock.section.count.mockResolvedValue(0);
+  prismaMock.lesson.count.mockResolvedValue(0);
   const settings = over?.ownerSettings === undefined ? null : over.ownerSettings;
   prismaMock.courseSetting.findUnique.mockResolvedValue(settings);
   prismaMock.course.count.mockResolvedValue(0);
@@ -708,6 +713,46 @@ describe("acceptOwnerTransfer", () => {
     expect(prismaMock.courseOwnerTransfer.update).toHaveBeenCalledWith({
       where: { id: "tr1" },
       data: { status: "ACCEPTED", respondedAt: expect.any(Date) },
+    });
+  });
+});
+
+describe("collectFacts — hasModuleLock gộp cả nhóm và bài (D-410, BR-13)", () => {
+  const recipient = { id: "t2", tier: "free", tierExpiresAt: null, themePreset: null };
+  const lockOr = [
+    { passwordHash: { not: null } },
+    { availableFrom: { not: null } },
+    { availableUntil: { not: null } },
+  ];
+
+  it("không tầng nào khoá ⇒ false", async () => {
+    stubCollectFactsBasics();
+    const facts = await collectFacts(prismaMock as never, "c1", recipient, true);
+    expect(facts?.course.hasModuleLock).toBe(false);
+  });
+
+  it.each([
+    ["chương", "module"],
+    ["nhóm", "section"],
+    ["bài", "lesson"],
+  ] as const)(
+    "CHỈ %s bị khoá ⇒ true (người nhận thiếu gói vẫn được cảnh báo)",
+    async (_n, model) => {
+      stubCollectFactsBasics();
+      prismaMock[model].count.mockResolvedValue(1);
+      const facts = await collectFacts(prismaMock as never, "c1", recipient, true);
+      expect(facts?.course.hasModuleLock).toBe(true);
+    },
+  );
+
+  it("đếm trong phạm vi khoá học đang chuyển, không phải toàn hệ thống", async () => {
+    stubCollectFactsBasics();
+    await collectFacts(prismaMock as never, "c1", recipient, true);
+    expect(prismaMock.section.count).toHaveBeenCalledWith({
+      where: { module: { courseId: "c1" }, OR: lockOr },
+    });
+    expect(prismaMock.lesson.count).toHaveBeenCalledWith({
+      where: { module: { courseId: "c1" }, OR: lockOr },
     });
   });
 });

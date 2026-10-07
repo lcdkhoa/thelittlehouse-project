@@ -22,11 +22,14 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requirePermission: vi.fn() };
 });
 
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
+
 vi.mock("@/lib/course-access", () => ({ getModuleContext: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getModuleContext } from "@/lib/course-access";
+import { requireFeatureForTier } from "@/lib/entitlements";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
@@ -35,7 +38,7 @@ function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
 }
 const params = { params: Promise.resolve({ id: "m1" }) };
-const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner" };
+const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner", ownerTier: "premium" };
 
 beforeEach(() => {
   resetPrismaMock();
@@ -85,5 +88,32 @@ describe("POST /api/modules/[id]/sections", () => {
     const res = await POST(makeReq({ title: "" }), params);
     expect(res.status).toBe(400);
     expect(prismaMock.section.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/modules/[id]/sections — khoá truy cập (D-410)", () => {
+  beforeEach(() => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+  });
+
+  it("tạo nhóm có mật khẩu: gác theo tier chủ khoá, ghi hash, không trả hash", async () => {
+    prismaMock.section.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({ id: "s1", ...data }),
+    );
+    const res = await POST(makeReq({ title: "Week 1", password: "pw" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(typeof prismaMock.section.create.mock.calls[0][0].data.passwordHash).toBe("string");
+    expect(body.data).not.toHaveProperty("passwordHash");
+    expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("tạo nhóm không có trường khoá ⇒ không gác", async () => {
+    prismaMock.section.create.mockResolvedValue({ id: "s1", title: "W", passwordHash: null });
+    const res = await POST(makeReq({ title: "W" }), params);
+    expect(res.status).toBe(201);
+    expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
   });
 });

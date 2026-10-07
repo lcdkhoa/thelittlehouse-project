@@ -407,7 +407,8 @@ export async function removeFromClass(input: {
  * "Đặt lại tiến độ" (Đ11) — phạm vi phải NÓI RÕ, nếu không sẽ có nhánh xử lý mâu
  * thuẫn. Xoá **đúng** những thứ này, trong phạm vi khóa đó:
  *
- *   ✅ `LessonProgress`  ✅ `QuizAttempt`  ✅ `ModuleUnlock`  ✅ `Enrollment.completedAt` → null
+ *   ✅ `LessonProgress`  ✅ `QuizAttempt`  ✅ `ModuleUnlock` / `SectionUnlock` / `LessonUnlock`
+ *      (mở khoá mật khẩu ở cả ba tầng — D-410)  ✅ `Enrollment.completedAt` → null
  *   ❌ `Submission` (bài đã nộp + điểm giáo viên đã chấm là HỒ SƠ, không phải tiến độ)
  *   ❌ `LessonNote` (ghi chú/highlight của học viên)
  *   ❌ `Certificate` (đã cấp thì không thu hồi)
@@ -437,10 +438,21 @@ export async function resetLearnerProgress(input: {
     const unlocks = await tx.moduleUnlock.deleteMany({
       where: { userId: input.userId, module: { courseId: input.courseId } },
     });
+    const sectionUnlocks = await tx.sectionUnlock.deleteMany({
+      where: { userId: input.userId, section: { module: { courseId: input.courseId } } },
+    });
+    const lessonUnlocks = await tx.lessonUnlock.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
     await tx.enrollment.updateMany({
       where: { userId: input.userId, courseId: input.courseId },
       data: { completedAt: null },
     });
-    return { progress: progress.count, attempts: attempts.count, unlocks: unlocks.count };
+    return {
+      progress: progress.count,
+      attempts: attempts.count,
+      // Tổng ba bảng unlock (chương + nhóm + bài).
+      unlocks: unlocks.count + sectionUnlocks.count + lessonUnlocks.count,
+    };
   });
 }

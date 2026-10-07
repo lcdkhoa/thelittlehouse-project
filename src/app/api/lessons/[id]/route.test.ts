@@ -32,6 +32,8 @@ vi.mock("@/lib/course-access", () => ({
   getLessonContext: vi.fn(),
 }));
 
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
+
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
@@ -43,6 +45,7 @@ vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -96,7 +99,7 @@ describe("GET /api/lessons/[id]", () => {
     // the client can tell "no transcript" from "withheld" (D-251).
     expect(body).toEqual({
       success: true,
-      data: { id: "l1", videoUrl: "https://v/1", audioTranscript: null },
+      data: { id: "l1", videoUrl: "https://v/1", audioTranscript: null, hasPassword: false },
     });
   });
 
@@ -140,7 +143,7 @@ describe("PATCH /api/lessons/[id]", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { id: "l1", title: "New" } });
+    expect(body).toEqual({ success: true, data: { id: "l1", title: "New", hasPassword: false } });
     expect(mockedRequirePermission).toHaveBeenCalledWith(expect.anything(), "update", "lesson", {
       courseId: "c1",
     });
@@ -384,5 +387,74 @@ describe("GET /api/lessons/[id] — audio transcript (D-251)", () => {
     const body = await (await GET(makeReq(), params)).json();
 
     expect(body.data.audioTranscript).toBe("Mine");
+  });
+});
+
+describe("khoá truy cập của bài (D-410)", () => {
+  it("GET: không bao giờ trả passwordHash, có hasPassword", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      id: "l1",
+      videoUrl: null,
+      audioUrl: null,
+      audioTranscript: null,
+      passwordHash: "salt:hash",
+    });
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data).not.toHaveProperty("passwordHash");
+    expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("PATCH đặt mật khẩu: gác trên tier chủ khoá, lưu hash, không trả hash", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        id: "l1",
+        type: "READING",
+        ...data,
+      }),
+    );
+    const res = await PATCH(makeReq({ password: "pw" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(typeof prismaMock.lesson.update.mock.calls[0][0].data.passwordHash).toBe("string");
+    expect(body.data).not.toHaveProperty("passwordHash");
+    expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("PATCH chỉ đổi tiêu đề: không gác, data không chứa trường khoá", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "READING", title: "x" });
+    const res = await PATCH(makeReq({ title: "x" }), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update.mock.calls[0][0].data).toEqual({ title: "x" });
+  });
+
+  it("PATCH gỡ mật khẩu khi chủ đã hạ gói ⇒ được, không gác", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "READING", passwordHash: null });
+    const res = await PATCH(makeReq({ password: null }), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update.mock.calls[0][0].data).toEqual({ passwordHash: null });
+  });
+
+  it("PATCH cửa sổ lịch đảo ngược ⇒ 400, không ghi", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    const res = await PATCH(
+      makeReq({ availableFrom: "2026-10-10T00:00:00Z", availableUntil: "2026-10-01T00:00:00Z" }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
   });
 });

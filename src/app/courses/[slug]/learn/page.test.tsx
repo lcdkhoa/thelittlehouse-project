@@ -56,6 +56,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { getCoursePlayerData } from "@/utils/get-course-player";
+import { readLessonContent } from "@/utils/lesson-content";
 import CoursePlayerPage from "./page";
 
 const mockUser = vi.mocked(getCurrentUser);
@@ -297,5 +298,53 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
 
     await expect(renderPage()).rejects.toThrow("NEXT_NOT_FOUND");
     expect(mockShared).not.toHaveBeenCalled();
+  });
+});
+
+// Thân bài đọc thẳng từ R2 ở trang này, KHÔNG đi qua getLessonGate — nên nó phải tự
+// kiểm khoá HIỆU LỰC của bài (chương/nhóm/bài, D-410), không chỉ khoá chương.
+describe("learn page — không đọc thân bài khi bài đang khoá (D-410)", () => {
+  const OPEN = {
+    locked: false,
+    reasons: [],
+    hasPassword: false,
+    availableFrom: null,
+    availableUntil: null,
+    scope: null,
+    targetId: null,
+  };
+  const LOCKED_BY_SECTION = {
+    ...OPEN,
+    locked: true,
+    reasons: ["password"],
+    hasPassword: true,
+    scope: "section",
+    targetId: "s1",
+  };
+  /** Chương MỞ; chỉ khoá hiệu lực của bài thay đổi. */
+  function withLesson(lessonLock: unknown) {
+    const lesson = { id: "l1", type: "READING", lock: lessonLock };
+    return {
+      ...playerData(),
+      enrolled: true,
+      modules: [{ id: "m1", lock: OPEN, groups: [], lessons: [lesson] }],
+    };
+  }
+
+  beforeEach(() => {
+    mockUser.mockResolvedValue(student as never);
+  });
+
+  it("bài bị khoá ở tầng NHÓM (chương mở) ⇒ KHÔNG đọc R2", async () => {
+    mockLoader.mockResolvedValue(withLesson(LOCKED_BY_SECTION) as never);
+    await renderPage();
+    expect(vi.mocked(readLessonContent)).not.toHaveBeenCalled();
+  });
+
+  it("bài mở ⇒ đọc R2 đúng một lần với đúng khoá học + bài", async () => {
+    mockLoader.mockResolvedValue(withLesson(OPEN) as never);
+    await renderPage();
+    expect(vi.mocked(readLessonContent)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(readLessonContent)).toHaveBeenCalledWith("c1", "l1");
   });
 });
