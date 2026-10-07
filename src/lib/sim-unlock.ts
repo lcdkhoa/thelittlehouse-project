@@ -17,7 +17,9 @@ import { cookies } from "next/headers";
  * `simulate && isOwnerOrAdmin` trước khi đọc (sửa sau review D-410 — trước đó đọc
  * cho mọi người, học sinh giả cookie là vượt khoá mật khẩu).
  */
-export const SIM_UNLOCK_MAX = 50;
+// Một cookie gom id của CẢ ba tầng (chương + nhóm + bài). 100 id cuid (~25 ký tự)
+// ≈ 2,6KB, còn dưới trần ~4KB của một cookie.
+export const SIM_UNLOCK_MAX = 100;
 
 export function simUnlockCookieName(courseId: string): string {
   return `lh-sim-unlock-${courseId}`;

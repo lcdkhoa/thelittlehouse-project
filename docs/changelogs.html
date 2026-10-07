@@ -4207,6 +4207,15 @@
         "Lỗ có từ D-349 (chỉ ở chương), D-410 nới sang nhóm/bài; comment cũ ở `sim-unlock.ts` khẳng định sai là cookie 'chỉ được đọc trên request đã qua phép kiểm nhân sự'. 3 test đỏ trước khi sửa (học sinh + cookie giả ở chương, ở bài, và qua loader player), 1 test đỏ cho `bunnyVideoId`. Bài học: test 'inert for a student' cũ chỉ dùng khoá LỊCH nên không bao giờ đỏ được — test vai học sinh phải dùng khoá MẬT KHẨU kèm cookie. Cùng đợt review còn nợ MỞ (chưa sửa): (1) `test:layout` chưa chạy, chưa có số đo (LessonPane/PlayerRail là file chịu lực, D-393); (2) `LessonEditor.saveMeta` không focus/scroll tới ô lịch sai; (3) trần 50 id cookie mô phỏng dùng chung 3 tầng; (4) PATCH một mốc lịch không so với mốc đã lưu nên cửa sổ đảo ngược lọt qua API trực tiếp (chương cũng vậy); (5) khách `?share=` vẫn thấy form nhập mật khẩu nhưng gửi bị 401 (BR-6; chương cũng vậy). Nhánh `fix/sim-unlock-cookie-staff-only`.",
       tags: ["Learning", "Gating", "Security", "Testing"],
     },
+    {
+      id: "D-414",
+      date: "2026-10-07",
+      decision:
+        "**Sửa bốn finding mức thấp còn nợ của D-413.** (1) Khách `?share=` gặp khoá MẬT KHẨU nay thấy lời mời đăng nhập (`GuestLockedPanel` kind `password`, khoá i18n `guest.locked.password`) thay vì form nhập mật khẩu sẽ bị 401 (BR-6); khoá lịch của khách vẫn là chữ thường. (2) `resolveLockWrite` so mốc mới với mốc đã lưu khi PATCH chỉ MỘT mốc, đảo cửa sổ ⇒ 400 `teach.module.scheduleWindowInvalid` gắn `field: availableUntil` (dùng chung chương/nhóm/bài). (3) `SIM_UNLOCK_MAX` 50 → 100 vì một cookie gom id của cả ba tầng (~2,6KB, dưới trần 4KB). (4) `LessonEditor.saveMeta` và `SectionDialog` focus + cuộn tới `#lesson-access-until` / `#section-access-until` khi lịch sai (`focusAccessLockWindowError`).",
+      notes:
+        "Mỗi finding có test đỏ trước (LessonPane khách, access-lock-write 2 ca đảo, sim-unlock 100 id, toHaveFocus ở LessonEditor + CourseEditor.branches). Số đo: **vitest 723 file / 8710 test xanh**, `tsc --noEmit`, eslint file đã sửa, `test:i18n` sạch. **CHƯA làm:** `npm run test:layout` — `LessonPane.tsx` là file chịu lực (D-393) và lần này đụng thêm `LockedView`; owner bảo bỏ qua ở đợt D-413, nên vẫn chưa có số đo. **Chưa sửa, cố ý:** `ModuleDialog` (CourseEditor) vẫn disable nút Lưu khi lịch sai thay vì báo ở ô + focus như nhóm/bài. Nhánh `fix/gating-review-low-findings`.",
+      tags: ["Learning", "Gating", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>

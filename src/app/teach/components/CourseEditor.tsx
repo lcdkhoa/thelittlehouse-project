@@ -84,6 +84,7 @@ import AccessLockFields, {
   AccessLockChips,
   accessLockBody,
   accessLockWindowInvalid,
+  focusAccessLockWindowError,
   initialAccessLock,
 } from "./AccessLockFields";
 import ModernField from "@/components/ModernField";
@@ -3040,7 +3041,10 @@ function SectionDialog({
 
   const submit = () => {
     setTried(true);
-    if (accessLockWindowInvalid(lockValue)) return;
+    if (accessLockWindowInvalid(lockValue)) {
+      focusAccessLockWindowError("section-access");
+      return;
+    }
     onSubmit({ title, ...accessLockBody(lockValue) });
   };
 

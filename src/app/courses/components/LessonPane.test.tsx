@@ -734,6 +734,46 @@ describe("LessonPane", () => {
       expect(screen.getByText("👋 Minh Anh")).toBeInTheDocument();
     });
 
+    it("hides the password form behind a sign-in prompt for a guest (BR-6)", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ lock: moduleLock({ hasPassword: true, reasons: ["password"] }) })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.queryByTestId("unlock-form")).not.toBeInTheDocument();
+      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "I already have an account" })).toHaveAttribute(
+        "href",
+        expect.stringMatching(/^\/login/),
+      );
+    });
+
+    it("keeps a guest's schedule lock as plain text, not a sign-in prompt", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({
+            lock: moduleLock({
+              reasons: ["schedule_before"],
+              availableFrom: "2030-01-01T00:00:00Z",
+            }),
+          })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.queryByText("Sign in to continue")).not.toBeInTheDocument();
+    });
+
     it("locks an ASSIGNMENT lesson for a guest with a sign-up prompt", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       renderPane(

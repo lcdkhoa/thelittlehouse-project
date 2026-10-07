@@ -1,5 +1,6 @@
 import "server-only";
 import { FEATURES } from "@/configs/features";
+import { DomainError } from "@/lib/domain-error";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { hashModulePassword } from "@/lib/module-password";
 
@@ -45,6 +46,17 @@ export async function resolveLockWrite(
     settingSchedule =
       (touchesFrom && availableFrom != null && !wasFromSet) ||
       (touchesUntil && availableUntil != null && !wasUntilSet);
+
+    // zod (`moduleWindowRefine`) chỉ thấy body. PATCH một mốc mà mốc kia đã lưu
+    // trong DB có thể đảo cửa sổ mà zod không biết ⇒ so với giá trị hiệu lực.
+    // Cả hai mốc cùng gửi thì zod đã kiểm rồi.
+    if (touchesFrom !== touchesUntil) {
+      const from = touchesFrom ? availableFrom : (current?.availableFrom ?? null);
+      const until = touchesUntil ? availableUntil : (current?.availableUntil ?? null);
+      if (from != null && until != null && from > until) {
+        throw new DomainError("teach.module.scheduleWindowInvalid", 400, "availableUntil");
+      }
+    }
   }
   if (settingPassword || settingSchedule) {
     await requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK);

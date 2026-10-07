@@ -70,6 +70,19 @@ export function accessLockWindowInvalid(v: AccessLockValue): boolean {
   return !!v.from && !!v.until && v.from > v.until;
 }
 
+/**
+ * Đưa focus + cuộn tới ô "Tự động đóng vào" khi cửa sổ lịch sai (quy ước form-error:
+ * không disable nút Lưu, mà dẫn người dùng tới ô đỏ). Ô nằm trong drawer/dialog cuộn
+ * được nên chỉ đổi màu thì dễ bị khuất. Tìm theo id vì `AccessLockFields` dựng ô.
+ */
+export function focusAccessLockWindowError(idPrefix: string): void {
+  const el = document.getElementById(`${idPrefix}-until`);
+  if (!el) return;
+  el.focus?.();
+  // jsdom và một số trình duyệt không có scrollIntoView.
+  el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+}
+
 const HELPER: Record<AccessLockScope, string> = {
   module: "teach.module.passwordHelper",
   section: "teach.access.passwordHelperSection",

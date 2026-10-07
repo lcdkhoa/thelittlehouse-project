@@ -3833,6 +3833,8 @@ export const en: Messages = {
         "Assignments are graded and saved by your teacher, so they're for signed-in learners. Create a free account to submit work, join discussions, and start saving your progress.",
       discussion:
         "Discussions are tied to your account, so they're for signed-in learners. Create a free account to join in and start saving your progress.",
+      password:
+        "This part is password-locked. Unlocking needs an account so your access can be saved, so it's for signed-in learners. Create a free account or sign in to enter the password.",
       signup: "Create a free account",
       login: "I already have an account",
     },

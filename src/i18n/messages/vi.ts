@@ -3824,6 +3824,8 @@ export const vi = {
         "Bài tập cần được giáo viên chấm và lưu lại, nên chỉ dành cho học viên đã đăng nhập. Tạo tài khoản miễn phí để nộp bài, thảo luận và bắt đầu lưu lại tiến độ học của bạn.",
       discussion:
         "Thảo luận gắn với tài khoản của bạn, nên chỉ dành cho học viên đã đăng nhập. Tạo tài khoản miễn phí để tham gia và bắt đầu lưu lại tiến độ học của bạn.",
+      password:
+        "Phần này khoá bằng mật khẩu. Mở khoá cần tài khoản để lưu lại việc đã mở, nên chỉ dành cho học viên đã đăng nhập. Tạo tài khoản miễn phí hoặc đăng nhập để nhập mật khẩu.",
       signup: "Tạo tài khoản miễn phí",
       login: "Tôi đã có tài khoản",
     },
