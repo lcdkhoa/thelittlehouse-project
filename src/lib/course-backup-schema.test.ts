@@ -287,3 +287,39 @@ describe("courseBackupSchema — assignment", () => {
     expect(ok(b)).toBe(false);
   });
 });
+
+describe("courseBackupSchema — khoá nhóm / bài (D-410)", () => {
+  const lockCols = {
+    passwordHash: "salt:hash",
+    availableFrom: "2026-10-10T00:00:00.000Z",
+    availableUntil: null,
+  };
+
+  it("nhận ba cột khoá ở NHÓM và ở BÀI", () => {
+    const b = clone(validBackup);
+    b.modules[0].sections = [{ id: "s1", title: "S", sortOrder: 0, ...lockCols }] as never;
+    b.modules[0].lessons[0] = { ...b.modules[0].lessons[0], ...lockCols } as never;
+    expect(ok(b)).toBe(true);
+  });
+
+  it("file backup CŨ (không có cột khoá ở nhóm/bài) vẫn hợp lệ", () => {
+    const b = clone(validBackup);
+    b.modules[0].sections = [{ id: "s1", title: "S", sortOrder: 0 }] as never;
+    expect(ok(b)).toBe(true);
+  });
+
+  it("vẫn từ chối khoá lạ ở nhóm (strict)", () => {
+    const b = clone(validBackup);
+    b.modules[0].sections = [{ id: "s1", title: "S", sortOrder: 0, bogus: 1 }] as never;
+    expect(ok(b)).toBe(false);
+  });
+
+  it("từ chối availableFrom không phải ngày ở bài", () => {
+    const b = clone(validBackup);
+    b.modules[0].lessons[0] = {
+      ...b.modules[0].lessons[0],
+      availableFrom: "không phải ngày",
+    } as never;
+    expect(ok(b)).toBe(false);
+  });
+});

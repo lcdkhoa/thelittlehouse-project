@@ -533,3 +533,110 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
     );
   });
 });
+
+describe("restoreCourseBackup — khoá nhóm / bài (D-410)", () => {
+  const from = new Date("2026-10-10T00:00:00Z");
+
+  it("TẠO nhóm + bài kèm ba cột khoá từ file", async () => {
+    mockCurrentState([]);
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          sections: [
+            {
+              id: "s-new",
+              title: "S",
+              sortOrder: 0,
+              passwordHash: "salt:hash-nhom",
+              availableFrom: from,
+              availableUntil: null,
+            },
+          ],
+          lessons: [
+            lesson({
+              id: "l-new",
+              sectionId: "s-new",
+              passwordHash: "salt:hash-bai",
+              availableFrom: null,
+              availableUntil: from,
+            }),
+          ],
+        }),
+      ]),
+    );
+    expect(prismaMock.section.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordHash: "salt:hash-nhom",
+          availableFrom: from,
+          availableUntil: null,
+        }),
+      }),
+    );
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ passwordHash: "salt:hash-bai", availableUntil: from }),
+      }),
+    );
+  });
+
+  it("CẬP NHẬT nhóm + bài đang có bằng cột khoá trong file", async () => {
+    mockCurrentState([
+      { id: "m1", title: "M", sections: [{ id: "s-old" }], lessons: [{ id: "l-old" }] },
+    ]);
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          sections: [
+            { id: "s-old", title: "S", sortOrder: 0, passwordHash: "h", availableFrom: from },
+          ],
+          lessons: [lesson({ id: "l-old", passwordHash: "h2" })],
+        }),
+      ]),
+    );
+    expect(prismaMock.section.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "s-old" },
+        data: expect.objectContaining({ passwordHash: "h", availableFrom: from }),
+      }),
+    );
+    const lessonUpdate = prismaMock.lesson.update.mock.calls.find(
+      (c: [{ where: { id: string }; data: Record<string, unknown> }]) =>
+        c[0].where.id === "l-old" && "passwordHash" in c[0].data,
+    );
+    expect(lessonUpdate?.[0].data.passwordHash).toBe("h2");
+  });
+
+  it("file backup CŨ (nhóm/bài không có cột khoá) ⇒ ghi null — restore GỠ khoá đang có (đúng nghĩa 'về lại bản sao')", async () => {
+    mockCurrentState([]);
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          sections: [{ id: "s1", title: "S", sortOrder: 0 }],
+          lessons: [lesson({ id: "l1" })],
+        }),
+      ]),
+    );
+    expect(prismaMock.section.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordHash: null,
+          availableFrom: null,
+          availableUntil: null,
+        }),
+      }),
+    );
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordHash: null,
+          availableFrom: null,
+          availableUntil: null,
+        }),
+      }),
+    );
+  });
+});

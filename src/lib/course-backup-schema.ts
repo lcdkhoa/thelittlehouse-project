@@ -96,6 +96,14 @@ const backupAttachmentSchema = z
   })
   .strict();
 
+// Khoá truy cập của nhóm / bài (D-410). `.optional()`: file backup trước D-410 không có.
+// Hash ghi lại nguyên văn, không băm lại — như `passwordHash` của chương.
+const backupAccessLockShape = {
+  passwordHash: z.string().nullable().optional(),
+  availableFrom: z.coerce.date().nullable().optional(),
+  availableUntil: z.coerce.date().nullable().optional(),
+};
+
 const backupLessonSchema = z
   .object({
     id,
@@ -116,6 +124,7 @@ const backupLessonSchema = z
     assignment: backupAssignmentSchema.nullable().optional(),
     // `.optional()`: file backup tạo trước D-329 không có khoá này.
     attachments: z.array(backupAttachmentSchema).max(50).optional(),
+    ...backupAccessLockShape,
   })
   .strict();
 
@@ -124,6 +133,7 @@ const backupSectionSchema = z
     id,
     title: z.string().trim().min(1),
     sortOrder: z.number().int(),
+    ...backupAccessLockShape,
   })
   .strict();
 

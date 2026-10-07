@@ -31,7 +31,15 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
           availableUntil: true,
           sections: {
             orderBy: { sortOrder: "asc" },
-            select: { id: true, title: true, sortOrder: true },
+            // Cột khoá của nhóm (D-410): hash đi vào file nguyên văn như của chương.
+            select: {
+              id: true,
+              title: true,
+              sortOrder: true,
+              passwordHash: true,
+              availableFrom: true,
+              availableUntil: true,
+            },
           },
           lessons: {
             orderBy: { sortOrder: "asc" },
@@ -48,6 +56,9 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
               completionRule: true,
               completionThreshold: true,
               completionEnforced: true,
+              passwordHash: true,
+              availableFrom: true,
+              availableUntil: true,
               quiz: {
                 select: {
                   id: true,

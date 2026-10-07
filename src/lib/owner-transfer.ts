@@ -44,6 +44,13 @@ export interface TransferRecipient {
  * bypasses every ownership check (D-196), so making one the owner would make
  * ownership meaningless.
  */
+/** Hàng có cấu hình khoá truy cập (mật khẩu hoặc lịch) — dùng chung chương / nhóm / bài. */
+const LOCK_OR = [
+  { passwordHash: { not: null } },
+  { availableFrom: { not: null } },
+  { availableUntil: { not: null } },
+];
+
 export async function resolveRecipient(email: string): Promise<
   | {
       ok: true;
@@ -162,16 +169,13 @@ export async function collectFacts(
     }),
     // `LessonAttachment` là bảng riêng (D-329) và cũng đổi chủ theo khoá học.
     db.lessonAttachment.aggregate({ where: { courseId }, _sum: { sizeBytes: true } }),
-    db.module.count({
-      where: {
-        courseId,
-        OR: [
-          { passwordHash: { not: null } },
-          { availableFrom: { not: null } },
-          { availableUntil: { not: null } },
-        ],
-      },
-    }),
+    // Khoá ở MỌI tầng (D-410): người nhận thiếu gói phải được cảnh báo kể cả khi chỉ
+    // một nhóm hoặc một bài bị khoá.
+    Promise.all([
+      db.module.count({ where: { courseId, OR: LOCK_OR } }),
+      db.section.count({ where: { module: { courseId }, OR: LOCK_OR } }),
+      db.lesson.count({ where: { module: { courseId }, OR: LOCK_OR } }),
+    ]).then(([modules, sections, lessons]) => modules + sections + lessons),
     collectAdvancedContent(db, courseId),
     course.ownerId
       ? db.courseSetting.findUnique({
