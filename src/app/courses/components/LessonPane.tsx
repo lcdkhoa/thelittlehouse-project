@@ -572,7 +572,14 @@ export default function LessonPane({
             )}
 
             {lesson.lock.locked ? (
-              <LockedView lock={lesson.lock} simulate={simulate} t={t} />
+              <LockedView
+                lock={lesson.lock}
+                simulate={simulate}
+                isGuest={isGuest}
+                loginHref={loginHref}
+                signupHref={signupHref}
+                t={t}
+              />
             ) : (
               <>
                 <LessonBody
@@ -1070,7 +1077,7 @@ function GuestLockedPanel({
   signupHref,
   t,
 }: {
-  kind: "assignment" | "discussion";
+  kind: "assignment" | "discussion" | "password";
   loginHref: string;
   signupHref: string;
   t: TFn;
@@ -1124,7 +1131,21 @@ function GuestLockedPanel({
  * Bài đang khoá: chọn chuỗi + form mở khoá theo TẦNG CHẶN (`lock.scope`, D-410).
  * Tầng ngoài cùng khoá trước — học sinh mở chương rồi mới thấy form của nhóm/bài.
  */
-function LockedView({ lock, simulate, t }: { lock: AccessLock; simulate: boolean; t: TFn }) {
+function LockedView({
+  lock,
+  simulate,
+  isGuest,
+  loginHref,
+  signupHref,
+  t,
+}: {
+  lock: AccessLock;
+  simulate: boolean;
+  isGuest: boolean;
+  loginHref: string;
+  signupHref: string;
+  t: TFn;
+}) {
   // Chương giữ khoá i18n cũ; nhóm/bài có chuỗi riêng.
   const copy =
     lock.scope === "section" || lock.scope === "lesson"
@@ -1133,6 +1154,12 @@ function LockedView({ lock, simulate, t }: { lock: AccessLock; simulate: boolean
   const scheduleBefore = lock.reasons.includes("schedule_before");
   const scheduleAfter = lock.reasons.includes("schedule_after");
   const needsPassword = lock.reasons.includes("password");
+
+  // Khách `?share=` không ghi được DB nên không thể mở khoá (BR-6): đừng cho
+  // gõ mật khẩu rồi 401 — chuyển thành lời mời đăng nhập, cùng khuôn D-233.
+  if (needsPassword && isGuest) {
+    return <GuestLockedPanel kind="password" loginHref={loginHref} signupHref={signupHref} t={t} />;
+  }
 
   return (
     <Box

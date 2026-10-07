@@ -55,6 +55,53 @@ describe("resolveLockWrite (BR-8)", () => {
     expect(gate).not.toHaveBeenCalled();
   });
 
+  describe("cửa sổ hiệu lực khi chỉ gửi MỘT mốc (zod chỉ thấy body)", () => {
+    const untilSet = async () => ({ availableFrom: null, availableUntil: D1 });
+
+    it("until mới < from đã lưu ⇒ 400 gắn field availableUntil", async () => {
+      const err = await resolveLockWrite(
+        { availableUntil: new Date("2026-10-01T00:00:00Z") },
+        { ownerTier: "free", loadCurrent: fromSet },
+      ).catch((e) => e);
+      expect(err).toMatchObject({
+        message: "teach.module.scheduleWindowInvalid",
+        status: 400,
+        field: "availableUntil",
+      });
+    });
+
+    it("from mới > until đã lưu ⇒ 400 gắn field availableUntil", async () => {
+      const err = await resolveLockWrite(
+        { availableFrom: D2 },
+        { ownerTier: "free", loadCurrent: untilSet },
+      ).catch((e) => e);
+      expect(err).toMatchObject({ status: 400, field: "availableUntil" });
+    });
+
+    it("mốc mới nằm đúng phía ⇒ qua", async () => {
+      const data = await resolveLockWrite(
+        { availableUntil: D2 },
+        { ownerTier: "free", loadCurrent: fromSet },
+      );
+      expect(data).toEqual({ availableUntil: D2 });
+    });
+
+    it("gỡ một mốc (null) ⇒ không đọc hàng hiện tại, không lỗi", async () => {
+      const load = vi.fn(fromSet);
+      await resolveLockWrite({ availableUntil: null }, { ownerTier: "free", loadCurrent: load });
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it("gửi cả hai mốc ⇒ để zod lo, không đọc hàng hiện tại", async () => {
+      const load = vi.fn(fromSet);
+      await resolveLockWrite(
+        { availableFrom: D1, availableUntil: D2 },
+        { ownerTier: "free", loadCurrent: load },
+      );
+      expect(load).toHaveBeenCalledTimes(1); // chỉ cho nhánh gác tier (không tăng thêm)
+    });
+  });
+
   it("cổng ném ⇒ lỗi lan ra, không trả data", async () => {
     gate.mockRejectedValueOnce(new Error("FEATURE_LOCKED"));
     await expect(

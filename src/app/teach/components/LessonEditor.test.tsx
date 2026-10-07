@@ -836,6 +836,8 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await user.click(save());
     expect(await screen.findByText(/must be on or before/i)).toBeInTheDocument();
     expect(patches(fetchMock)).toHaveLength(0);
+    // Ô sai nằm trong drawer cuộn được: phải được focus chứ không chỉ đổi màu.
+    expect(screen.getByRole("button", { name: /Available until/i })).toHaveFocus();
   });
 
   it("D-219: chủ khoá KHÔNG có gói ⇒ ô mật khẩu tắt dù actor có (co-teacher)", async () => {
