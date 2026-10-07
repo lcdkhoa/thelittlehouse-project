@@ -41,22 +41,22 @@ mâu thuẫn quyết định nào trong Decision Log.
 
 ## 3. Quy tắc hành vi
 
-| ID | Quy tắc |
-| --- | --- |
-| **BR-1** | Chương, nhóm và bài là **ba tầng độc lập**. Mỗi tầng có `passwordHash`, `availableFrom`, `availableUntil`, đều nullable. Null ở cả ba nghĩa là tầng đó mở. |
-| **BR-2** | **Khoá hiệu lực** của một bài = tầng chương, cộng tầng nhóm (nếu bài thuộc nhóm), cộng tầng bài. Bài bị khoá khi **bất kỳ** tầng nào khoá. Bài không thuộc nhóm chỉ có hai tầng. |
-| **BR-3** | **Tầng chặn** là tầng **ngoài cùng** đang khoá (chương trước nhóm, nhóm trước bài). Player và API báo lý do của tầng chặn đó. Học sinh mở tầng ngoài trước, rồi mới thấy form của tầng trong. |
-| **BR-4** | Mỗi tầng có mật khẩu riêng. Trạng thái "đã mở" lưu theo **từng người** và **từng tầng**: mở chương không mở nhóm, mở nhóm không mở bài. |
-| **BR-5** | Chủ khoá, co-teacher `ACCEPTED` và admin **bỏ qua mọi tầng**. Chế độ mô phỏng học sinh (`simulate=1`, D-349) **chịu khoá như học sinh**: mở khoá ghi vào cookie phiên, không ghi DB. |
-| **BR-6** | Khách vào bằng link `?share=` chịu cả khoá lịch lẫn khoá mật khẩu, và **không** mở được mật khẩu (route mở khoá đòi đăng nhập). Đây là hành vi hiện có của chương, nay áp cho nhóm và bài. |
-| **BR-7** | Server từ chối cửa sổ lịch đảo ngược (`availableFrom > availableUntil`) ở nhóm và bài, cùng luật với chương (`moduleWindowRefine`, `src/lib/validation.ts:320-326`). |
-| **BR-8** | Cổng gói dùng lại `FEATURES.MODULE_ACCESS_LOCK`, tính trên **tier của chủ khoá** (`requireFeatureForTier`, D-219). Chỉ gác khi **bật**: đặt mật khẩu mới, hoặc một mốc lịch chuyển từ null sang có giá trị. **Gỡ** không bao giờ bị gác. Key không đổi; chỉ đổi nhãn hiển thị thành "khoá chương / nhóm / bài học". |
-| **BR-9** | `passwordHash` của nhóm và bài **không bao giờ** rời server. Mọi response trả `hasPassword: boolean` thay thế. Ngoại lệ duy nhất: file backup, giống chương hiện nay. |
+| ID        | Quy tắc                                                                                                                                                                                                                                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **BR-1**  | Chương, nhóm và bài là **ba tầng độc lập**. Mỗi tầng có `passwordHash`, `availableFrom`, `availableUntil`, đều nullable. Null ở cả ba nghĩa là tầng đó mở.                                                                                                                                                                                    |
+| **BR-2**  | **Khoá hiệu lực** của một bài = tầng chương, cộng tầng nhóm (nếu bài thuộc nhóm), cộng tầng bài. Bài bị khoá khi **bất kỳ** tầng nào khoá. Bài không thuộc nhóm chỉ có hai tầng.                                                                                                                                                              |
+| **BR-3**  | **Tầng chặn** là tầng **ngoài cùng** đang khoá (chương trước nhóm, nhóm trước bài). Player và API báo lý do của tầng chặn đó. Học sinh mở tầng ngoài trước, rồi mới thấy form của tầng trong.                                                                                                                                                 |
+| **BR-4**  | Mỗi tầng có mật khẩu riêng. Trạng thái "đã mở" lưu theo **từng người** và **từng tầng**: mở chương không mở nhóm, mở nhóm không mở bài.                                                                                                                                                                                                       |
+| **BR-5**  | Chủ khoá, co-teacher `ACCEPTED` và admin **bỏ qua mọi tầng**. Chế độ mô phỏng học sinh (`simulate=1`, D-349) **chịu khoá như học sinh**: mở khoá ghi vào cookie phiên, không ghi DB.                                                                                                                                                          |
+| **BR-6**  | Khách vào bằng link `?share=` chịu cả khoá lịch lẫn khoá mật khẩu, và **không** mở được mật khẩu (route mở khoá đòi đăng nhập). Đây là hành vi hiện có của chương, nay áp cho nhóm và bài.                                                                                                                                                    |
+| **BR-7**  | Server từ chối cửa sổ lịch đảo ngược (`availableFrom > availableUntil`) ở nhóm và bài, cùng luật với chương (`moduleWindowRefine`, `src/lib/validation.ts:320-326`).                                                                                                                                                                          |
+| **BR-8**  | Cổng gói dùng lại `FEATURES.MODULE_ACCESS_LOCK`, tính trên **tier của chủ khoá** (`requireFeatureForTier`, D-219). Chỉ gác khi **bật**: đặt mật khẩu mới, hoặc một mốc lịch chuyển từ null sang có giá trị. **Gỡ** không bao giờ bị gác. Key không đổi; chỉ đổi nhãn hiển thị thành "khoá chương / nhóm / bài học".                           |
+| **BR-9**  | `passwordHash` của nhóm và bài **không bao giờ** rời server. Mọi response trả `hasPassword: boolean` thay thế. Ngoại lệ duy nhất: file backup, giống chương hiện nay.                                                                                                                                                                         |
 | **BR-10** | Khi bài bị khoá với người xem, server giữ lại: thân bài R2 (route `content` **và** lần đọc trực tiếp trong `learn/page.tsx:159`), `videoUrl`, `bunnyVideoId`, `audioUrl`, `audioTranscript`, `attachments`, cùng mọi API ghi/đọc qua `getLessonGate` (quiz, bài tập, thảo luận, ghi chú, tiến độ, resume, video-play, nộp bài, tệp đính kèm). |
-| **BR-11** | "Đặt lại tiến độ" (`resetLearnerProgress`) xoá thêm `SectionUnlock` và `LessonUnlock` trong khoá đó. |
-| **BR-12** | Backup mang ba cột mới của nhóm và bài. File backup cũ không có các cột này vẫn restore được, và giá trị thiếu thành null. Hàng unlock không vào backup (giống `ModuleUnlock`). |
-| **BR-13** | Chuyển quyền sở hữu: cờ `hasModuleLock` (`src/lib/owner-transfer.ts:165-173`) đếm cả nhóm và bài có khoá, để người nhận thiếu gói vẫn được cảnh báo. |
-| **BR-14** | Xoá một nhóm đưa bài của nó về "không nhóm" (`onDelete: SetNull`), nên các bài đó **mất khoá cấp nhóm**. Chuyển bài sang nhóm khác đổi khoá hiệu lực của bài. Đây là hành vi chấp nhận, ghi rõ trong help text của form. |
+| **BR-11** | "Đặt lại tiến độ" (`resetLearnerProgress`) xoá thêm `SectionUnlock` và `LessonUnlock` trong khoá đó.                                                                                                                                                                                                                                          |
+| **BR-12** | Backup mang ba cột mới của nhóm và bài. File backup cũ không có các cột này vẫn restore được, và giá trị thiếu thành null. Hàng unlock không vào backup (giống `ModuleUnlock`).                                                                                                                                                               |
+| **BR-13** | Chuyển quyền sở hữu: cờ `hasModuleLock` (`src/lib/owner-transfer.ts:165-173`) đếm cả nhóm và bài có khoá, để người nhận thiếu gói vẫn được cảnh báo.                                                                                                                                                                                          |
+| **BR-14** | Xoá một nhóm đưa bài của nó về "không nhóm" (`onDelete: SetNull`), nên các bài đó **mất khoá cấp nhóm**. Chuyển bài sang nhóm khác đổi khoá hiệu lực của bài. Đây là hành vi chấp nhận, ghi rõ trong help text của form.                                                                                                                      |
 
 ## 4. Kiến trúc
 
@@ -119,20 +119,22 @@ Tập `unlockedIds` chứa id của cả ba loại. Id là cuid nên không trù
 
 Thêm `loadUnlockedIds(userId, courseId, { simulate })` vào `src/lib/course-access.ts`: một
 `Promise.all` đọc ba bảng unlock trong phạm vi khoá học, cộng id trong cookie mô phỏng khi
-`simulate`. Cookie mô phỏng (`src/lib/sim-unlock.ts`) giữ nguyên tên và trần 50; nó chứa thêm id
-nhóm và bài. Đổi tên hàm đọc thành `readSimUnlockedIds` (giữ alias cũ cho tới khi gỡ hết chỗ gọi).
+`simulate`. Cookie mô phỏng (`src/lib/sim-unlock.ts`) giữ nguyên tên cookie, tên hàm
+`readSimUnlockedModuleIds` và trần 50; nó chứa thêm id nhóm và bài. Loader player, route
+attachments và guest-progress dùng `loadUnlockedIds`; `getLessonGate` đọc unlock qua `select` lồng
+nhau (một truy vấn) như hiện nay.
 
 ### 4.4 Các nơi tính khoá phải chuyển sang hàm gộp
 
-| Nơi | Hiện tại | Sau |
-| --- | --- | --- |
-| `getLessonGate` (`src/lib/course-access.ts:267-353`) | khoá chương | `computeAccessLock` 3 tầng — 16 route lesson + `lesson-attachments.ts` được bảo vệ mà không sửa từng route |
-| `getCoursePlayerData` (`src/utils/get-course-player.ts:270-345`) | khoá chương | `PlayerModule.lock` giữ khoá chương; thêm `PlayerGroup.lock` (khoá tầng nhóm, null cho nhóm "không nhóm") và `PlayerLesson.lock: AccessLock`; mọi phép giữ lại nội dung đổi sang `lesson.lock` |
-| `learn/page.tsx:159` | `current.module.lock.locked` | `current.lesson.lock.locked` — **đây là chỗ rò rỉ thân bài nếu quên** |
-| `toSafeModule` (`src/utils/get-course.ts:82-108`) | khoá chương, chỉ strip `videoUrl` | khoá hiệu lực từng bài; strip `passwordHash` của nhóm và bài |
-| `GET /api/modules/[id]` (`route.ts:22-64`) | khoá chương | khoá hiệu lực từng bài; strip `passwordHash` |
-| `GET /api/courses/[id]/attachments` (`route.ts:117-152`) | khoá chương | khoá hiệu lực từng bài |
-| `POST /api/courses/[id]/guest-progress` (`route.ts:48-86`) | khoá chương | khoá hiệu lực từng bài; `isOwnerOrAdmin: false` giữ nguyên |
+| Nơi                                                              | Hiện tại                          | Sau                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getLessonGate` (`src/lib/course-access.ts:267-353`)             | khoá chương                       | `computeAccessLock` 3 tầng — 16 route lesson + `lesson-attachments.ts` được bảo vệ mà không sửa từng route                                                                                     |
+| `getCoursePlayerData` (`src/utils/get-course-player.ts:270-345`) | khoá chương                       | `PlayerModule.lock` giữ khoá chương; thêm `PlayerGroup.lock` (khoá tầng nhóm, null cho nhóm "không nhóm") và `PlayerLesson.lock: AccessLock`; mọi phép giữ lại nội dung đổi sang `lesson.lock` |
+| `learn/page.tsx:159`                                             | `current.module.lock.locked`      | `current.lesson.lock.locked` — **đây là chỗ rò rỉ thân bài nếu quên**                                                                                                                          |
+| `toSafeModule` (`src/utils/get-course.ts:82-108`)                | khoá chương, chỉ strip `videoUrl` | khoá hiệu lực từng bài; strip `passwordHash` của nhóm và bài                                                                                                                                   |
+| `GET /api/modules/[id]` (`route.ts:22-64`)                       | khoá chương                       | khoá hiệu lực từng bài; strip `passwordHash`                                                                                                                                                   |
+| `GET /api/courses/[id]/attachments` (`route.ts:117-152`)         | khoá chương                       | khoá hiệu lực từng bài                                                                                                                                                                         |
+| `POST /api/courses/[id]/guest-progress` (`route.ts:48-86`)       | khoá chương                       | khoá hiệu lực từng bài; `isOwnerOrAdmin: false` giữ nguyên                                                                                                                                     |
 
 ### 4.5 API
 
@@ -146,7 +148,11 @@ export async function resolveLockWrite(input: {
   availableUntil?: Date | null;
   loadCurrent: () => Promise<{ availableFrom: Date | null; availableUntil: Date | null } | null>;
   ownerTier: string;
-}): Promise<{ passwordHash?: string | null; availableFrom?: Date | null; availableUntil?: Date | null }>;
+}): Promise<{
+  passwordHash?: string | null;
+  availableFrom?: Date | null;
+  availableUntil?: Date | null;
+}>;
 ```
 
 Helper này gọi `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` đúng theo BR-8 và
@@ -213,17 +219,17 @@ Thêm `teach.section.accessSection`, `teach.section.passwordHelper`, `teach.less
 
 ## 5. Kế hoạch test (theo hành vi, đủ vai — D-213)
 
-| Đơn vị | Phải chứng minh |
-| --- | --- |
-| `computeAccessLock` | mọi tổ hợp tầng mở/khoá; tầng chặn là tầng ngoài cùng; `unlockedIds` mở đúng tầng của nó và không mở tầng khác; nhân sự bỏ qua; `now` biên |
-| `getLessonGate` | học sinh bị chặn bởi khoá nhóm, bởi khoá bài; owner / co-teacher ACCEPTED / admin không bị chặn; `simulate` bị chặn như học sinh |
-| Player loader | `PlayerLesson.lock` khớp `getLessonGate` cho **cùng** bài, cùng người xem (một test so cả hai đường); nội dung bị giữ lại khi khoá nhóm hoặc khoá bài |
-| `learn/page.tsx` | thân bài không được đọc khi bài bị khoá bởi tầng nhóm/bài |
-| Route unlock nhóm, bài | đúng mật khẩu ghi unlock; sai → 403; không có mật khẩu → 400; không xem được nội dung → 404; giáo viên ngoài đội ngũ → 403; nhánh mô phỏng ghi cookie, không ghi DB |
-| Route ghi cấu hình | owner free đặt khoá → `FEATURE_LOCKED`; co-teacher trên khoá của owner premium → được; gỡ khoá khi owner đã hạ gói → được; cửa sổ đảo ngược → 400; `passwordHash` không có trong body |
-| `UnlockForm` | gọi đúng URL theo `scope`; mô phỏng thêm `?simulate=1` (**bug có sẵn — xem §6, viết test đỏ trước**) |
-| `AccessLockFields` / `SectionDialog` / `LessonEditor` | padlock theo **owner-tier**; gửi `password` chỉ khi đổi; gỡ mật khẩu gửi `null`; lịch sai báo lỗi ở ô, nút Lưu vẫn bấm được |
-| `resetLearnerProgress`, backup/restore, owner-transfer | xoá đủ ba bảng unlock; round-trip cột mới; file backup cũ vẫn hợp lệ; cờ `hasModuleLock` bật khi chỉ có bài bị khoá |
+| Đơn vị                                                 | Phải chứng minh                                                                                                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `computeAccessLock`                                    | mọi tổ hợp tầng mở/khoá; tầng chặn là tầng ngoài cùng; `unlockedIds` mở đúng tầng của nó và không mở tầng khác; nhân sự bỏ qua; `now` biên                                            |
+| `getLessonGate`                                        | học sinh bị chặn bởi khoá nhóm, bởi khoá bài; owner / co-teacher ACCEPTED / admin không bị chặn; `simulate` bị chặn như học sinh                                                      |
+| Player loader                                          | `PlayerLesson.lock` khớp `getLessonGate` cho **cùng** bài, cùng người xem (một test so cả hai đường); nội dung bị giữ lại khi khoá nhóm hoặc khoá bài                                 |
+| `learn/page.tsx`                                       | thân bài không được đọc khi bài bị khoá bởi tầng nhóm/bài                                                                                                                             |
+| Route unlock nhóm, bài                                 | đúng mật khẩu ghi unlock; sai → 403; không có mật khẩu → 400; không xem được nội dung → 404; giáo viên ngoài đội ngũ → 403; nhánh mô phỏng ghi cookie, không ghi DB                   |
+| Route ghi cấu hình                                     | owner free đặt khoá → `FEATURE_LOCKED`; co-teacher trên khoá của owner premium → được; gỡ khoá khi owner đã hạ gói → được; cửa sổ đảo ngược → 400; `passwordHash` không có trong body |
+| `UnlockForm`                                           | gọi đúng URL theo `scope`; mô phỏng thêm `?simulate=1` (**bug có sẵn — xem §6, viết test đỏ trước**)                                                                                  |
+| `AccessLockFields` / `SectionDialog` / `LessonEditor`  | padlock theo **owner-tier**; gửi `password` chỉ khi đổi; gỡ mật khẩu gửi `null`; lịch sai báo lỗi ở ô, nút Lưu vẫn bấm được                                                           |
+| `resetLearnerProgress`, backup/restore, owner-transfer | xoá đủ ba bảng unlock; round-trip cột mới; file backup cũ vẫn hợp lệ; cờ `hasModuleLock` bật khi chỉ có bài bị khoá                                                                   |
 
 Mỗi test viết sau code phải được **đột biến** code để thấy nó đỏ được (bài học D-384/D-385).
 Ngưỡng coverage trên code mới: ~70% (D-234).
@@ -241,3 +247,8 @@ Ngưỡng coverage trên code mới: ~70% (D-234).
 3. Thêm hai truy vấn unlock vào loader player (gộp trong một `Promise.all`), nên độ trễ tăng ít.
 4. BR-14: giáo viên xoá nhóm có thể vô tình mở khoá các bài trong nhóm.
 5. `npm run test:layout` cần `LAYOUT_PLAYER_URL` trỏ tới link `?share=` của khoá `qa-layout`.
+6. **Mở rộng hành vi cũ, cần owner duyệt:** `toSafeModule` (`get-course.ts:99`) và
+   `GET /api/modules/[id]` (`route.ts:53`) hiện chỉ xoá `videoUrl` của bài bị khoá, trong khi player
+   xoá bốn trường (`videoUrl`, `bunnyVideoId`, `audioUrl`, `audioTranscript`). Plan cho hai đường này
+   xoá đủ bốn trường như player (BR-10). Hệ quả: `audioUrl` của bài khoá không còn lộ qua
+   `GET /api/courses/[id]`.

@@ -4162,6 +4162,24 @@
         "Tại lúc đóng: toàn bộ vitest 8510 test xanh sau D-407; `typecheck`, `lint`, `test:i18n` và `npm run build` sạch. **Chưa làm (nợ mở):** chưa thử tải file .xlsx trên trình duyệt thật với tài khoản co-teacher; chưa đánh tag deploy; chưa kiểm `.env` trên máy Oracle có `TZ` hay không (code không phụ thuộc). Không file nào thuộc danh sách chịu lực layout (`scripts/check-layout-guard.ts`), nên không cần `test:layout`.",
       tags: ["Ops", "Learning"],
     },
+    {
+      id: "D-409",
+      date: "2026-10-07",
+      decision:
+        "**Quy ước model khi thi hành plan: implement bằng Sonnet mới nhất effort `medium`, review bằng Opus mới nhất với đủ 4 vai Tech Lead/SA · PM · BA · QA.** Ghi vào `CLAUDE.md` và `AGENTS.md` (nội dung giống hệt). Quy tắc Inline Execution (không subagent khi thi hành) vẫn giữ — quy tắc mới chỉ chọn model cho từng giai đoạn. Agent thi hành mà không chạy đúng model/effort thì dừng và nhắc owner chuyển (`/model sonnet` + `/effort medium`).",
+      notes:
+        "Owner chốt trong phiên 2026-10-07. Review dùng `git diff master...HEAD` + spec + plan; mỗi finding ghi mức độ, `file:line`, kịch bản lỗi; sửa finding chặn rồi review lại. Quy tắc **không** quy định effort cho bước review. Agent không phải Claude: dùng model tầm trung tương đương để implement, model mạnh nhất để review, hoặc nói rõ là không áp được.",
+      tags: ["Process", "Docs"],
+    },
+    {
+      id: "D-410",
+      date: "2026-10-07",
+      decision:
+        "**Khoá mật khẩu + lịch cho Nhóm (`Section`) và Bài học (`Lesson`), không chỉ Chương.** Ba tầng độc lập; khoá hiệu lực của bài = gộp chương → nhóm → bài; tầng chặn là tầng **ngoài cùng** đang khoá; mỗi tầng có mật khẩu và trạng thái mở riêng theo người. Một hàm thuần `computeAccessLock` thay chỗ `computeModuleLock` ở mọi nơi quyết định nội dung của **bài**. Cổng gói dùng lại `module_access_lock` trên tier chủ khoá. Điều kiện \"phải hoàn thành X trước\" **bỏ hẳn** theo yêu cầu owner.",
+      notes:
+        "Spec `docs/superpowers/specs/2026-10-07-section-lesson-access-lock-design.md` (BR-1…BR-14), plan `docs/superpowers/plans/2026-10-07-section-lesson-access-lock.md` (14 task), nhánh `feat/section-lesson-access-lock`. **Chưa có dòng code nào.** Bẫy đã thấy khi rà: (1) `learn/page.tsx:159` đọc R2 trực tiếp theo khoá CHƯƠNG — quên đổi là rò thân bài; (2) nhiều route trả nguyên hàng Prisma (`jsonOk(updated)`, `...lesson`) — thêm cột `passwordHash` là lộ hash; (3) bug có sẵn, chưa chạy thử: `UnlockForm` không gửi `?simulate=1` nên chủ khoá đang mô phỏng có thể bị 403 khi nhập mật khẩu chương; (4) `toSafeCourse` không tính co-teacher là nhân sự (câu hỏi mở cho owner, mặc định không sửa); (5) `get-course.ts` và `GET /api/modules/[id]` hiện chỉ xoá `videoUrl` của bài khoá — plan mở rộng thành 4 trường như player, cần owner duyệt.",
+      tags: ["Learning", "Gating", "Spec"],
+    },
   ];
 
   // <</DECISIONS>>

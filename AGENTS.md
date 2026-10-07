@@ -35,7 +35,7 @@ This file provides guidance to Codex and other coding agents when working with c
 > which are authoritative:
 >
 > - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-408**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-410**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.agents/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
@@ -261,6 +261,23 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
   cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
   trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
+- **Model theo vai khi thi hành plan (owner chốt 2026-10-07, D-409).** Quy tắc Inline Execution ở
+  trên vẫn giữ; quy tắc này chỉ chọn **model** cho từng giai đoạn.
+  - **Implement = Sonnet mới nhất, effort `medium`.** Phiên thi hành plan
+    (`superpowers:executing-plans`) chạy trên model Sonnet mới nhất của họ Claude, mức effort
+    medium. Owner chuyển bằng `/model sonnet` + `/effort medium`. Agent bắt đầu thi hành mà thấy
+    mình **không** chạy đúng model và effort đó ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
+  - **Review = Opus mới nhất, đủ 4 vai.** Implement xong (trước merge), owner chuyển sang model Opus
+    mới nhất (`/model opus`) để review toàn nhánh (`git diff master...HEAD` + spec + plan) với 4 vai:
+    **Tech Lead/SA** (kiến trúc, nhất quán với Decision Log, bảo mật, hiệu năng, migration);
+    **PM** (đúng phạm vi đã chốt — không thiếu, không thừa; rủi ro release/deploy);
+    **BA** (quy tắc nghiệp vụ + tiêu chí chấp nhận cho từng vai student / teacher-owner / co-teacher
+    ACCEPTED / admin, khách `?share=`, chế độ mô phỏng); **QA** (edge case, test theo hành vi đủ vai,
+    đột biến chứng minh test đỏ được, cổng layout nếu đụng file chịu lực). Mỗi finding ghi mức độ,
+    `file:line` và kịch bản lỗi. Sửa finding chặn rồi review lại tới khi sạch.
+  - Quy tắc không quy định effort của bước review. Agent không phải Claude: dùng model tầm trung
+    tương đương để implement và model mạnh nhất của nhà cung cấp để review, hoặc nói rõ là không áp
+    được.
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - **Báo lỗi form = 3 tầng, không bao giờ dồn hết vào toast** (thiết kế đầy đủ:
   `docs/superpowers/specs/2026-08-03-form-error-handling-design.md`). **Tầng 1 — field**: lỗi thuộc
