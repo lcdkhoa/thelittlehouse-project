@@ -1,6 +1,6 @@
 import "server-only";
 import type { LessonType, Visibility } from "@prisma/client";
-import { computeModuleLock, type ModuleLock } from "./module-gating";
+import { computeAccessLock, lessonLockTiers, type AccessLock } from "./module-gating";
 import { prisma } from "./prisma";
 import { readSimUnlockedModuleIds } from "./sim-unlock";
 import { effectiveTier } from "./subscription-core";
@@ -273,10 +273,46 @@ export async function getCourseViewAccess(
 }
 
 /**
+ * Id đã mở bằng mật khẩu của người xem trong một khoá học — gộp chương / nhóm / bài
+ * (D-410). Cộng cookie mô phỏng khi `simulate` (D-349): cookie chứa id mọi tầng.
+ */
+export async function loadUnlockedIds(
+  userId: string | null,
+  courseId: string,
+  opts: { simulate?: boolean } = {},
+): Promise<Set<string>> {
+  const ids = new Set<string>();
+  if (userId) {
+    const [mods, secs, lessons] = await Promise.all([
+      prisma.moduleUnlock.findMany({
+        where: { userId, module: { courseId } },
+        select: { moduleId: true },
+      }),
+      prisma.sectionUnlock.findMany({
+        where: { userId, section: { module: { courseId } } },
+        select: { sectionId: true },
+      }),
+      prisma.lessonUnlock.findMany({
+        where: { userId, lesson: { module: { courseId } } },
+        select: { lessonId: true },
+      }),
+    ]);
+    mods.forEach((u) => ids.add(u.moduleId));
+    secs.forEach((u) => ids.add(u.sectionId));
+    lessons.forEach((u) => ids.add(u.lessonId));
+  }
+  if (opts.simulate) {
+    for (const id of await readSimUnlockedModuleIds(courseId)) ids.add(id);
+  }
+  return ids;
+}
+
+/**
  * Resolve a lesson's access gate for a viewer: course visibility + invite/enroll
- * (→ `canView`), ownership, and the computed module lock (schedule + password +
- * unlock). Used by the content route and lesson GET to enforce gating
- * server-side. `canView` replaces the old `published` flag (Decision Log D-41).
+ * (→ `canView`), ownership, and the effective 3-tier lock — module → section →
+ * lesson (D-410; schedule + password + unlock). Used by the content route and every
+ * lesson API to enforce gating server-side. `canView` replaces the old `published`
+ * flag (Decision Log D-41).
  */
 export async function getLessonGate(
   lessonId: string,
@@ -287,7 +323,8 @@ export async function getLessonGate(
   ownerId: string | null;
   canView: boolean;
   isOwnerOrAdmin: boolean;
-  lock: ModuleLock;
+  /** Khoá hiệu lực 3 tầng (D-410); là siêu tập của `ModuleLock`. */
+  lock: AccessLock;
   type: LessonType;
   completionRule: string;
 } | null> {
@@ -296,6 +333,20 @@ export async function getLessonGate(
     select: {
       type: true,
       completionRule: true,
+      // Cột khoá cấp BÀI + cấp NHÓM và trạng thái đã mở của người xem (D-410).
+      passwordHash: true,
+      availableFrom: true,
+      availableUntil: true,
+      unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+      section: {
+        select: {
+          id: true,
+          passwordHash: true,
+          availableFrom: true,
+          availableUntil: true,
+          unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+        },
+      },
       module: {
         select: {
           // `id` phục vụ tra cookie mở-khoá-mô-phỏng (D-349). Thiếu nó thì
@@ -340,15 +391,23 @@ export async function getLessonGate(
       invited: mod.course.invites.length > 0,
       enrolled: mod.course.enrollments.length > 0,
     });
-  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở `ModuleUnlock` (D-349).
-  const simUnlocked = opts.simulate
+  // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở bảng unlock (D-349). Cookie
+  // chứa id của MỌI tầng (cuid không trùng giữa các bảng).
+  const unlockedIds: Set<string> = opts.simulate
     ? await readSimUnlockedModuleIds(mod.courseId)
     : new Set<string>();
-  const lock = computeModuleLock({
-    passwordHash: mod.passwordHash,
-    availableFrom: mod.availableFrom,
-    availableUntil: mod.availableUntil,
-    isUnlocked: mod.unlocks.length > 0 || simUnlocked.has(mod.id),
+  // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410): id đã mở của người xem ở cả
+  // ba tầng, cộng cookie mô phỏng ở trên.
+  if (mod.unlocks.length > 0) unlockedIds.add(mod.id);
+  if (lesson.section && lesson.section.unlocks.length > 0) unlockedIds.add(lesson.section.id);
+  if (lesson.unlocks.length > 0) unlockedIds.add(lessonId);
+  const lock = computeAccessLock({
+    tiers: lessonLockTiers({
+      module: mod,
+      section: lesson.section,
+      lesson: { ...lesson, id: lessonId },
+    }),
+    unlockedIds,
     // Mô phỏng học sinh chặt (D-349). `simulate` chỉ được phép chảy vào ĐÚNG
     // chỗ này — cổng gating. Nhét nó vào bất kỳ phép kiểm visibility nào ở trên
     // là chủ khóa bị 404 khỏi chính khóa DRAFT của mình.

@@ -19,6 +19,7 @@ vi.mock("next/headers", () => ({
 
 import {
   canEnrollByRole,
+  loadUnlockedIds,
   canViewContent,
   canViewOverview,
   getCourseOwner,
@@ -354,9 +355,19 @@ describe("getCourseViewAccess", () => {
 });
 
 describe("getLessonGate", () => {
-  const lessonRow = (over: Record<string, unknown> = {}) => ({
+  // Hình dạng khớp `select` của getLessonGate: cột khoá cấp BÀI + `section` (D-410).
+  const lessonRow = (
+    over: Record<string, unknown> = {},
+    lessonOver: Record<string, unknown> = {},
+  ) => ({
     type: "READING",
     completionRule: "MANUAL",
+    passwordHash: null,
+    availableFrom: null,
+    availableUntil: null,
+    unlocks: [],
+    section: null,
+    ...lessonOver,
     module: {
       passwordHash: null,
       availableFrom: null,
@@ -372,6 +383,96 @@ describe("getLessonGate", () => {
       unlocks: [],
       ...over,
     },
+  });
+
+  const FUTURE = new Date("2999-01-01");
+  const sec = (over: Record<string, unknown> = {}) => ({
+    id: "s1",
+    passwordHash: null,
+    availableFrom: null,
+    availableUntil: null,
+    unlocks: [],
+    ...over,
+  });
+
+  it("D-410: học sinh bị chặn bởi khoá NHÓM", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { section: sec({ passwordHash: "h" }) }),
+    );
+    const gate = await getLessonGate("l1", stranger);
+    expect(gate?.lock).toMatchObject({ locked: true, scope: "section", targetId: "s1" });
+  });
+
+  it("D-410: học sinh bị chặn bởi khoá lịch của BÀI", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { availableFrom: FUTURE }),
+    );
+    const gate = await getLessonGate("l1", stranger);
+    expect(gate?.lock).toMatchObject({ locked: true, scope: "lesson", targetId: "l1" });
+  });
+
+  it("D-410: đã mở mật khẩu bài ⇒ mở; đã mở mật khẩu nhóm ⇒ mở", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { passwordHash: "h", unlocks: [{ id: "u" }] }),
+    );
+    expect((await getLessonGate("l1", stranger))?.lock.locked).toBe(false);
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { section: sec({ passwordHash: "h", unlocks: [{ id: "u" }] }) }),
+    );
+    expect((await getLessonGate("l1", stranger))?.lock.locked).toBe(false);
+  });
+
+  it("D-410: mở mật khẩu CHƯƠNG không mở khoá NHÓM bên trong", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow(
+        { id: "m1", passwordHash: "h", unlocks: [{ id: "u" }] },
+        { section: sec({ passwordHash: "h" }) },
+      ),
+    );
+    expect((await getLessonGate("l1", stranger))?.lock).toMatchObject({
+      locked: true,
+      scope: "section",
+    });
+  });
+
+  it.each([
+    ["owner", owner],
+    ["admin", admin],
+  ])("D-410: %s bỏ qua khoá nhóm + bài", async (_n, viewer) => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { section: sec({ passwordHash: "h" }), availableFrom: FUTURE }),
+    );
+    expect((await getLessonGate("l1", viewer))?.lock.locked).toBe(false);
+  });
+
+  it("D-410: co-teacher ACCEPTED bỏ qua khoá nhóm", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow(
+        {
+          id: "m1",
+          course: {
+            visibility: "PUBLIC",
+            ownerId: "owner1",
+            invites: [],
+            enrollments: [],
+            teachers: [{ id: "ct" }],
+          },
+        },
+        { section: sec({ passwordHash: "h" }) },
+      ),
+    );
+    expect((await getLessonGate("l1", otherTeacher))?.lock.locked).toBe(false);
+  });
+
+  it("D-410: chủ khoá đang mô phỏng bị khoá nhóm chặn; cookie mở được", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({ id: "m1" }, { section: sec({ passwordHash: "h" }) }),
+    );
+    cookieValue.current = undefined;
+    expect((await getLessonGate("l1", owner, { simulate: true }))?.lock.locked).toBe(true);
+    cookieValue.current = "s1";
+    expect((await getLessonGate("l1", owner, { simulate: true }))?.lock.locked).toBe(false);
+    cookieValue.current = undefined;
   });
 
   it("returns null when the lesson does not exist", async () => {
@@ -585,5 +686,27 @@ describe("getLessonGate", () => {
       expect(simulated?.canView).toBe(plain?.canView);
       expect(simulated?.isOwnerOrAdmin).toBe(plain?.isOwnerOrAdmin);
     });
+  });
+});
+
+describe("loadUnlockedIds (D-410)", () => {
+  it("gộp id của ba bảng unlock trong khoá học", async () => {
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([{ moduleId: "m1" }]);
+    prismaMock.sectionUnlock.findMany.mockResolvedValue([{ sectionId: "s1" }]);
+    prismaMock.lessonUnlock.findMany.mockResolvedValue([{ lessonId: "l1" }]);
+    expect([...(await loadUnlockedIds("u1", "c1"))].sort()).toEqual(["l1", "m1", "s1"]);
+    expect(prismaMock.sectionUnlock.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", section: { module: { courseId: "c1" } } },
+      select: { sectionId: true },
+    });
+  });
+  it("người xem vô danh ⇒ rỗng, không truy vấn", async () => {
+    expect((await loadUnlockedIds(null, "c1")).size).toBe(0);
+    expect(prismaMock.moduleUnlock.findMany).not.toHaveBeenCalled();
+  });
+  it("simulate ⇒ cộng id trong cookie", async () => {
+    cookieValue.current = "s9";
+    expect((await loadUnlockedIds(null, "c1", { simulate: true })).has("s9")).toBe(true);
+    cookieValue.current = undefined;
   });
 });
