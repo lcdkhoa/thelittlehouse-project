@@ -4216,6 +4216,24 @@
         "Mỗi finding có test đỏ trước (LessonPane khách, access-lock-write 2 ca đảo, sim-unlock 100 id, toHaveFocus ở LessonEditor + CourseEditor.branches). Số đo: **vitest 723 file / 8710 test xanh**, `tsc --noEmit`, eslint file đã sửa, `test:i18n` sạch. **CHƯA làm:** `npm run test:layout` — `LessonPane.tsx` là file chịu lực (D-393) và lần này đụng thêm `LockedView`; owner bảo bỏ qua ở đợt D-413, nên vẫn chưa có số đo. **Chưa sửa, cố ý:** `ModuleDialog` (CourseEditor) vẫn disable nút Lưu khi lịch sai thay vì báo ở ô + focus như nhóm/bài. Nhánh `fix/gating-review-low-findings`.",
       tags: ["Learning", "Gating", "Testing"],
     },
+    {
+      id: "D-415",
+      date: "2026-10-07",
+      decision:
+        "**Đóng nợ `test:layout` của epic khoá Nhóm/Bài (D-410→414): job `layout-smoke` sau deploy Oracle đo 8/8 xanh, gồm cả 4 test trang học bài.** Gỡ `next-env.d.ts` khỏi git (`git rm --cached`; đã nằm trong `.gitignore`, Next tự sinh).",
+      notes:
+        "Số đo (owner dán ảnh log GitHub Actions của tag `prod-v1.10.3-2026`, `PLAYWRIGHT_BASE_URL=https://ngoinhanho.com.vn`, `LAYOUT_PLAYER_URL` đã đặt ⇒ trang học bài được đo thật, không bị bỏ qua): **8 passed (25.9s), 1 worker, chromium.** `app-shell.spec.ts` — trang ngắn: chân trang tụt xuống đáy màn hình (5.0s), không khoảng trắng dưới chân trang (3.4s); trang dài: vỏ app là rãnh cuộn duy nhất (2.4s), không khoảng trắng dưới chân trang (2.1s). `player.spec.ts` — vỏ app KHÔNG cuộn, trình phát tự quản chiều cao (2.7s); ruột bài là thứ cuộn và không cao quá màn hình (2.5s); cây chương và hai thanh ghim đứng yên khi cuộn ruột bài (2.8s); bấm Bài tiếp thì bài mới mở ở ĐẦU bài (3.8s). **Giới hạn phải nói thẳng:** đây là đo trên production SAU deploy (job không chặn được deploy, D-393), run này là của tag `prod-v1.10.3-2026` (owner xác nhận; tag đã chứa D-414); và cổng chỉ chứng minh bốn bất biến trên, không chứng minh các `LockedView` mới đúng. `next-env.d.ts`: đã thử `tsc --noEmit` khi dời cả `.next` lẫn file này (giống CI sạch) ⇒ exit 0, nên `ci.yml`/`deploy-oracle.yml` không cần file đó.",
+      tags: ["Testing", "Layout", "Gating"],
+    },
+    {
+      id: "D-416",
+      date: "2026-10-07",
+      decision:
+        "**Badge \"Chưa có nội dung\" không còn báo sai cho bài Bài tập.** `getCourseReadiness` thêm nhánh `ASSIGNMENT`: ready khi có body hướng dẫn ở R2 (cùng `lessonContentKey` với READING) **HOẶC** `Assignment.questions` là mảng không rỗng (D-256).",
+      notes:
+        "Nguyên nhân: hàm chỉ có nhánh DISCUSSION/VIDEO/AUDIO/QUIZ; ASSIGNMENT rơi vào `readingReady.get(id) ?? false` mà map đó chỉ chứa bài READING ⇒ MỌI bài Bài tập luôn `false`, kéo cả `completionPct` xuống. Đo DB+R2 (khoá `cmushnwke00dp01pbvez4wztz`, `.env.local`): 4/4 bài ASSIGNMENT có body R2 (3–7 block), hàng `Assignment` và 2–3 câu hỏi viết ⇒ dữ liệu đủ, lỗi thuần ở code. Sau sửa, `getCourseReadiness` trên đúng khoá đó trả `true` cho cả 4 bài. Test: +6 ca (chỉ body / chỉ câu hỏi / null-rỗng-thiếu hàng / độc lập từng bài / không query khi không có assignment / lỗi ⇒ null); đột biến bỏ vế `questions` và bỏ vế body đều làm 2 test đỏ. **Cố ý KHÔNG làm:** phương án chỉ-kiểm-hàng-`Assignment` (hàng có sẵn cho mọi bài ASSIGNMENT nên luôn ready); chưa xét body R2 có chữ thật hay chỉ đoạn trống (cùng chuẩn 'object tồn tại' như READING). Hàm là thuần dữ liệu, không rẽ theo vai (student/teacher/co-teacher/admin) — chỉ trang giáo viên dùng.",
+      tags: ["Fix", "Authoring", "Assignments"],
+    },
   ];
 
   // <</DECISIONS>>
