@@ -224,6 +224,21 @@ if (!enrollment) return jsonError(403, "This class has reached its capacity");</
         </p>
       </div>
       <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Khoá được xếp thành ba tầng: chương → nhóm → bài (D-410)</div>
+        <p>
+          Giáo viên đặt mật khẩu hoặc lịch mở/đóng được ở <strong>chương</strong>,
+          <strong>nhóm</strong> và <strong>từng bài</strong>. Một bài bị khoá khi
+          <em>bất kỳ</em> tầng nào chứa nó đang khoá; học sinh mở tầng ngoài cùng trước, rồi mới
+          thấy ô nhập mật khẩu của tầng trong. Mở khoá chương <strong>không</strong> tự mở khoá
+          nhóm bên trong. Toàn bộ phép tính nằm trong một hàm thuần
+          <code>computeAccessLock()</code> (<span class="file-ref">src/lib/module-gating.ts:118</span>),
+          và mọi API của bài học đều đi qua cùng một cổng
+          <code>getLessonGate()</code> (<span class="file-ref">src/lib/course-access.ts:317</span>),
+          nên không có "cửa sau" để đọc nội dung bài đang khoá. Điều kiện kiểu "phải học xong bài X
+          trước" <strong>chưa</strong> được làm.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
         <div class="callout-title">✅ Mọi thao tác ghi đều idempotent (dùng upsert)</div>
         <p>
           Ghi danh lại, mở lại bài học, nhập lại mật khẩu đúng — gọi API nhiều lần không tạo bản ghi

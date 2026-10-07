@@ -6,7 +6,7 @@ import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
-import { computeModuleLock } from "@/lib/module-gating";
+import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
 import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
@@ -121,10 +121,26 @@ export async function GET(req: NextRequest, { params }: Params) {
       if (lessonIds.length > 0) {
         const lessons = await prisma.lesson.findMany({
           where: { id: { in: lessonIds } },
+          // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410): mỗi tầng kèm unlock của
+          // người xem.
           select: {
             id: true,
+            passwordHash: true,
+            availableFrom: true,
+            availableUntil: true,
+            unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+            section: {
+              select: {
+                id: true,
+                passwordHash: true,
+                availableFrom: true,
+                availableUntil: true,
+                unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+              },
+            },
             module: {
               select: {
+                id: true,
                 passwordHash: true,
                 availableFrom: true,
                 availableUntil: true,
@@ -135,16 +151,17 @@ export async function GET(req: NextRequest, { params }: Params) {
         });
         const lockedLessonIds = new Set(
           lessons
-            .filter(
-              (l) =>
-                computeModuleLock({
-                  passwordHash: l.module.passwordHash,
-                  availableFrom: l.module.availableFrom,
-                  availableUntil: l.module.availableUntil,
-                  isUnlocked: l.module.unlocks.length > 0,
-                  isOwnerOrAdmin: false,
-                }).locked,
-            )
+            .filter((l) => {
+              const unlockedIds = new Set<string>();
+              if (l.module.unlocks.length > 0) unlockedIds.add(l.module.id);
+              if (l.section && l.section.unlocks.length > 0) unlockedIds.add(l.section.id);
+              if (l.unlocks.length > 0) unlockedIds.add(l.id);
+              return computeAccessLock({
+                tiers: lessonLockTiers({ module: l.module, section: l.section, lesson: l }),
+                unlockedIds,
+                isOwnerOrAdmin: false,
+              }).locked;
+            })
             .map((l) => l.id),
         );
         if (lockedLessonIds.size > 0) {

@@ -198,3 +198,66 @@ describe("buildCourseBackup", () => {
     await expect(buildCourseBackup("missing")).rejects.toThrow("Course not found");
   });
 });
+
+describe("buildCourseBackup — khoá nhóm / bài (D-410)", () => {
+  it("select lấy ba cột khoá của nhóm và của bài", async () => {
+    prismaMock.course.findUniqueOrThrow.mockResolvedValue(baseCourse());
+    await buildCourseBackup("c1");
+    const mods = prismaMock.course.findUniqueOrThrow.mock.calls[0][0].select.modules.select;
+    for (const sel of [mods.sections.select, mods.lessons.select]) {
+      expect(sel.passwordHash).toBe(true);
+      expect(sel.availableFrom).toBe(true);
+      expect(sel.availableUntil).toBe(true);
+    }
+  });
+
+  it("đưa passwordHash + lịch của nhóm và bài vào file NGUYÊN VĂN (không băm lại)", async () => {
+    const from = new Date("2026-10-10T00:00:00Z");
+    prismaMock.course.findUniqueOrThrow.mockResolvedValue(
+      baseCourse({
+        modules: [
+          {
+            id: "m1",
+            title: "M",
+            summary: null,
+            sortOrder: 0,
+            passwordHash: null,
+            availableFrom: null,
+            availableUntil: null,
+            sections: [
+              {
+                id: "s1",
+                title: "S",
+                sortOrder: 0,
+                passwordHash: "salt:hash-nhom",
+                availableFrom: from,
+                availableUntil: null,
+              },
+            ],
+            lessons: [
+              {
+                id: "l1",
+                type: "VIDEO",
+                title: "L",
+                quiz: null,
+                assignment: null,
+                passwordHash: "salt:hash-bai",
+                availableFrom: null,
+                availableUntil: from,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const backup = await buildCourseBackup("c1");
+    expect(backup.modules[0].sections[0]).toMatchObject({
+      passwordHash: "salt:hash-nhom",
+      availableFrom: from,
+    });
+    expect(backup.modules[0].lessons[0]).toMatchObject({
+      passwordHash: "salt:hash-bai",
+      availableUntil: from,
+    });
+  });
+});

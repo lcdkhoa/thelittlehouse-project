@@ -1348,6 +1348,18 @@ export const vi = {
         closedTitle: "Chương đã đóng",
         closedAt: "Nội dung đã đóng từ {date}.",
         locked: "Chương này hiện đang bị khóa.",
+        scope: {
+          section: {
+            notOpenTitle: "Nhóm bài học chưa mở",
+            closedTitle: "Nhóm bài học đã đóng",
+            locked: "Nhóm bài học này hiện đang bị khóa.",
+          },
+          lesson: {
+            notOpenTitle: "Bài học chưa mở",
+            closedTitle: "Bài học đã đóng",
+            locked: "Bài học này hiện đang bị khóa.",
+          },
+        },
       },
     },
     quiz: {
@@ -1492,6 +1504,18 @@ export const vi = {
       passwordLabel: "Mật khẩu",
       submitting: "Đang mở khóa…",
       submit: "Mở khóa",
+      scope: {
+        section: {
+          title: "Nhóm bài học bị khóa",
+          description: "Nhập mật khẩu để mở khóa các bài trong nhóm này.",
+          success: "Nhóm bài học đã được mở khóa.",
+        },
+        lesson: {
+          title: "Bài học bị khóa",
+          description: "Nhập mật khẩu để mở khóa bài học này.",
+          success: "Bài học đã được mở khóa.",
+        },
+      },
     },
     actions: {
       signInToTrack: "Đăng nhập để lưu tiến độ học tập",
@@ -2333,6 +2357,12 @@ export const vi = {
       availableFrom: "Bắt đầu mở từ",
       availableUntil: "Tự động đóng vào",
       scheduleWindowInvalid: "“Bắt đầu mở từ” phải trước hoặc bằng “Tự động đóng vào”.",
+    },
+    // Khoá truy cập cho nhóm và bài học (D-410) — dùng chung khối AccessLockFields.
+    access: {
+      passwordHelperSection: "Bỏ trống nếu không muốn khóa nhóm.",
+      passwordHelperLesson: "Bỏ trống nếu không muốn khóa bài học.",
+      sectionRemovedHint: "Xóa nhóm sẽ gỡ khóa của nhóm khỏi các bài học bên trong.",
     },
     lesson: {
       add: "Thêm bài học",
@@ -3476,7 +3506,7 @@ export const vi = {
       max_students_per_course: "Quy mô học sinh tối đa mỗi khóa",
       max_active_students: "Số học sinh đang hoạt động (toàn tài khoản)",
       max_private_courses: "Số lượng khóa học cấp quyền riêng tư",
-      module_access_lock: "Khóa chương (mật mã / cài đặt lịch mở khóa)",
+      module_access_lock: "Khóa chương, nhóm, bài học (mật mã / cài đặt lịch mở khóa)",
       autosave: "Tính năng tự động lưu bài đang soạn",
       quiz_import_docx: "Tải đề nhanh từ định dạng Word (.docx)",
       customize_appearance: "Tùy biến trang trí khóa học (màu accent & nền nội dung)",
@@ -3519,7 +3549,8 @@ export const vi = {
     } satisfies Record<FeatureUnit, string>,
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",
-      moduleLock: "Nâng cấp để khóa chặt chương bằng mật mã bảo vệ hoặc lịch phát sóng",
+      moduleLock:
+        "Nâng cấp để khóa chặt chương, nhóm hoặc bài học bằng mật mã bảo vệ hoặc lịch phát sóng",
     },
   },
   payment: {

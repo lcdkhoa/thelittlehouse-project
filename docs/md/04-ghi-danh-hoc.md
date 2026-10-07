@@ -107,6 +107,19 @@ Mở khoá mật khẩu: `POST /api/modules/[id]/unlock` (`src/app/api/modules/[
 
 `getLessonGate()` (`src/lib/course-access.ts:139`) gộp cả 2 tầng gating (course-level `canView` + module-level `lock`) cho 1 lesson, dùng chung bởi route `resume`, `progress`, và content route đọc R2.
 
+### 4.3b Khoá gộp 3 tầng: chương → nhóm → bài (D-410)
+
+Mật khẩu + lịch không chỉ ở `Module` mà cả `Section` (nhóm) và `Lesson` (bài): mỗi tầng có `passwordHash`, `availableFrom`, `availableUntil` (nullable) và bảng mở khoá riêng — `ModuleUnlock` (`prisma/schema.prisma:1507`), `SectionUnlock` (`:1521`), `LessonUnlock` (`:1535`), mỗi bảng unique `(đích, userId)` và cascade.
+
+- **Hàm tính**: `computeAccessLock()` (`src/lib/module-gating.ts:118`) nhận danh sách tầng ngoài → trong (dựng bằng `lessonLockTiers()`, `:100`), gọi `computeModuleLock()` cho từng tầng và trả tầng **ngoài cùng** đang khoá, kèm `scope` + `targetId` để UI biết gọi route mở khoá nào. Bài khoá khi **bất kỳ** tầng nào khoá; mở chương **không** mở nhóm (id đã mở của cả ba loại cùng nằm trong một `Set`, cuid không trùng giữa các bảng).
+- **Điểm chặn phía server**: `getLessonGate()` (`src/lib/course-access.ts:317`) trả `lock: AccessLock` — 16 route lesson dùng nó nên được bảo vệ mà không phải sửa từng route. `loadUnlockedIds()` (`:279`) gộp ba bảng unlock + cookie mô phỏng cho các nơi tính hàng loạt (player, guest-progress). **Chỗ đọc R2 trực tiếp** `src/app/courses/[slug]/learn/page.tsx` không đi qua `getLessonGate` nên tự kiểm `current.lesson.lock`.
+- **Mở khoá**: `POST /api/{modules|sections|lessons}/[id]/unlock` là ba route mỏng gọi `handleUnlock()` (`src/lib/access-unlock.ts:72`) — cùng rate-limit 10 lần/5 phút, cùng nhánh mô phỏng (`?simulate=1`, cookie phiên, không ghi DB).
+- **Ghi cấu hình**: `resolveLockWrite()` (`src/lib/access-lock-write.ts`) dùng chung cho chương/nhóm/bài; cổng `module_access_lock` tính trên tier **chủ khoá**, chỉ khi **bật** (đặt mật khẩu mới, hoặc mốc lịch từ null sang có giá trị) — gỡ khoá không bao giờ bị gác.
+- **Không lộ hash**: mọi response của nhóm/bài đi qua `serializeLockable()` (`src/utils/get-course.ts`) → `hasPassword`, không `passwordHash`.
+- **Phần phụ**: "đặt lại tiến độ" xoá cả ba bảng unlock; backup mang các cột khoá (optional cho file cũ); chuyển quyền sở hữu đếm khoá ở cả ba tầng vào `hasModuleLock`.
+
+Không làm: điều kiện "phải hoàn thành X trước" (owner bỏ hẳn, 2026-10-07).
+
 ### 4.4 Tính % tiến độ khoá học
 
 `getCoursePlayerData()` (`src/utils/get-course-player.ts:81`) — không có bảng "progress %" riêng, tính runtime mỗi lần load player:
@@ -124,6 +137,8 @@ Mở khoá mật khẩu: `POST /api/modules/[id]/unlock` (`src/app/api/modules/[
 | POST   | `/api/courses/[id]/invites`              | `src/app/api/courses/[id]/invites/route.ts:39`              | Thêm email vào allowlist (idempotent), gửi notification nếu email đã có tài khoản                              |
 | DELETE | `/api/courses/[id]/invites/[inviteId]`   | `src/app/api/courses/[id]/invites/[inviteId]/route.ts:15`   | Thu hồi 1 lời mời (không thu hồi enrollment đã có)                                                             |
 | POST   | `/api/modules/[id]/unlock`               | `src/app/api/modules/[id]/unlock/route.ts:19`               | Xác thực mật khẩu module → tạo `ModuleUnlock`                                                                  |
+| POST   | `/api/sections/[id]/unlock`              | `src/app/api/sections/[id]/unlock/route.ts`                 | Mật khẩu nhóm → tạo `SectionUnlock` (D-410, qua `handleUnlock`)                                                |
+| POST   | `/api/lessons/[id]/unlock`               | `src/app/api/lessons/[id]/unlock/route.ts`                  | Mật khẩu bài → tạo `LessonUnlock` (D-410, qua `handleUnlock`)                                                  |
 | POST   | `/api/lessons/[id]/resume`               | `src/app/api/lessons/[id]/resume/route.ts:17`               | Auto-enroll nhẹ + cập nhật `lastLessonId` khi mở bài                                                           |
 | POST   | `/api/lessons/[id]/progress`             | `src/app/api/lessons/[id]/progress/route.ts:17`             | Ghi `LessonProgress`, auto-enroll, trigger cấp chứng chỉ                                                       |
 | GET    | `/api/account/courses`                   | `src/app/api/account/courses/route.ts:12`                   | Danh sách khoá đã ghi danh + trạng thái chứng chỉ (tab Certificates/`/account`)                                |

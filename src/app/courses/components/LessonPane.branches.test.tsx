@@ -150,6 +150,16 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
     completionEnforced: true,
     status: "NOT_STARTED",
     hasRequiredQuiz: false,
+    // Khoá hiệu lực của bài (D-410): loader luôn cấp; mặc định là bài mở.
+    lock: {
+      locked: false,
+      reasons: [],
+      hasPassword: false,
+      availableFrom: null,
+      availableUntil: null,
+      scope: null,
+      targetId: null,
+    },
     ...overrides,
   };
 }
@@ -586,7 +596,17 @@ describe("LessonPane — generic locked-module message (no schedule/password rea
     renderPane(
       <LessonPane
         {...BASE_PROPS}
-        lesson={makeLesson()}
+        lesson={makeLesson({
+          lock: {
+            locked: true,
+            reasons: [],
+            hasPassword: false,
+            availableFrom: null,
+            availableUntil: null,
+            scope: "module",
+            targetId: "mod-1",
+          },
+        })}
         module={makeModule({ lock: { ...NO_LOCK, locked: true, reasons: [] } })}
       />,
     );

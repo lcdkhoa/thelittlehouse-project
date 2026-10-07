@@ -22,11 +22,15 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requirePermission: vi.fn() };
 });
 
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
+
 vi.mock("@/lib/course-access", () => ({ getSectionContext: vi.fn() }));
 
 import { DELETE, PATCH } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getSectionContext } from "@/lib/course-access";
+import { requireFeatureForTier } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetSectionContext = vi.mocked(getSectionContext);
@@ -35,7 +39,13 @@ function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
 }
 const params = { params: Promise.resolve({ id: "s1" }) };
-const sectionCtx = { sectionId: "s1", moduleId: "m1", courseId: "c1", ownerId: "u-owner" };
+const sectionCtx = {
+  sectionId: "s1",
+  moduleId: "m1",
+  courseId: "c1",
+  ownerId: "u-owner",
+  ownerTier: "premium",
+};
 
 beforeEach(() => {
   resetPrismaMock();
@@ -52,7 +62,10 @@ describe("PATCH /api/sections/[id]", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { id: "s1", title: "Renamed" } });
+    expect(body).toEqual({
+      success: true,
+      data: { id: "s1", title: "Renamed", hasPassword: false },
+    });
     expect(prismaMock.section.update).toHaveBeenCalledWith({
       where: { id: "s1" },
       data: { title: "Renamed" },
@@ -116,5 +129,60 @@ describe("DELETE /api/sections/[id]", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(403);
+  });
+});
+
+describe("PATCH /api/sections/[id] — khoá truy cập (D-410)", () => {
+  beforeEach(() => {
+    mockedGetSectionContext.mockResolvedValue(sectionCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+  });
+
+  it("đặt mật khẩu: gác trên tier chủ khoá, lưu hash, KHÔNG trả hash", async () => {
+    prismaMock.section.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({ id: "s1", title: "A", ...data }),
+    );
+    const res = await PATCH(makeReq({ password: "pw" }), params);
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    const written = prismaMock.section.update.mock.calls[0][0].data;
+    expect(typeof written.passwordHash).toBe("string");
+    expect(json.data).not.toHaveProperty("passwordHash");
+    expect(json.data.hasPassword).toBe(true);
+  });
+
+  it("chủ khoá không đủ gói ⇒ 403 FEATURE_LOCKED, không ghi", async () => {
+    vi.mocked(requireFeatureForTier).mockRejectedValueOnce(
+      new FeatureError("module_access_lock", null),
+    );
+    const res = await PATCH(makeReq({ password: "pw" }), params);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.section.update).not.toHaveBeenCalled();
+  });
+
+  it("gỡ mật khẩu (chủ đã hạ gói) ⇒ được, không gác", async () => {
+    prismaMock.section.update.mockResolvedValue({ id: "s1", title: "A", passwordHash: null });
+    const res = await PATCH(makeReq({ password: null }), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
+  });
+
+  it("đổi tên không đụng khoá: không gác, data không có trường khoá", async () => {
+    prismaMock.section.update.mockResolvedValue({ id: "s1", title: "B", passwordHash: "h" });
+    const res = await PATCH(makeReq({ title: "B" }), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
+    expect(prismaMock.section.update.mock.calls[0][0].data).toEqual({ title: "B" });
+    expect((await res.json()).data).not.toHaveProperty("passwordHash");
+  });
+
+  it("cửa sổ lịch đảo ngược ⇒ 400", async () => {
+    const res = await PATCH(
+      makeReq({ availableFrom: "2026-10-10T00:00:00Z", availableUntil: "2026-10-01T00:00:00Z" }),
+      params,
+    );
+    expect(res.status).toBe(400);
   });
 });

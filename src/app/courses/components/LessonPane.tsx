@@ -31,6 +31,7 @@ import {
 } from "@/lib/course-settings";
 import { formatTimestamp } from "@/utils/format-timestamp";
 import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
+import type { AccessLock } from "@/lib/module-gating";
 import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
@@ -145,12 +146,12 @@ export default function LessonPane({
   // ── Notes & highlights (D-145) ──
   // One notes store per lesson, shared by the reading annotator, the video
   // composer and the free-standing notes section. Off for guests/preview/locked.
-  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !module?.lock.locked);
+  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !lesson?.lock.locked);
   // Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
   // cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
   // (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
   const railEnabled = Boolean(
-    lesson?.id && !preview && !module?.lock.locked && (isAuthenticated || isGuest),
+    lesson?.id && !preview && !lesson?.lock.locked && (isAuthenticated || isGuest),
   );
   const {
     notes,
@@ -223,11 +224,11 @@ export default function LessonPane({
   // Fire-and-forget; skipped in preview, for guests, and for locked modules.
   useEffect(() => {
     const id = lesson?.id;
-    if (!id || preview || !isAuthenticated || module?.lock.locked) return;
+    if (!id || preview || !isAuthenticated || lesson?.lock.locked) return;
     void fetch(`/api/lessons/${id}/resume`, { method: "POST" }).catch(() => {
       /* best-effort — resume tracking must never block the player */
     });
-  }, [lesson?.id, preview, isAuthenticated, module?.lock.locked]);
+  }, [lesson?.id, preview, isAuthenticated, lesson?.lock.locked]);
 
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {
@@ -570,8 +571,8 @@ export default function LessonPane({
               </Box>
             )}
 
-            {module.lock.locked ? (
-              <LockedView module={module} t={t} />
+            {lesson.lock.locked ? (
+              <LockedView lock={lesson.lock} simulate={simulate} t={t} />
             ) : (
               <>
                 <LessonBody
@@ -623,7 +624,7 @@ export default function LessonPane({
               Mark-complete moved down to the pinned footer so it sits where the
               learner's eye lands after finishing. The note button follows
               notesEnabled (already excludes locked modules / guests / preview). */}
-            {!module.lock.locked && notesEnabled ? (
+            {!lesson.lock.locked && notesEnabled ? (
               <Stack
                 direction="row"
                 sx={{
@@ -692,7 +693,7 @@ export default function LessonPane({
             </ModernButton>
 
             <Box sx={{ justifySelf: "center" }}>
-              {!module.lock.locked && !(isTeacher && !preview) ? (
+              {!lesson.lock.locked && !(isTeacher && !preview) ? (
                 <LessonActions
                   courseId={courseId}
                   lessonId={lesson.id}
@@ -1119,8 +1120,16 @@ function GuestLockedPanel({
   );
 }
 
-function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
-  const { lock } = module;
+/**
+ * Bài đang khoá: chọn chuỗi + form mở khoá theo TẦNG CHẶN (`lock.scope`, D-410).
+ * Tầng ngoài cùng khoá trước — học sinh mở chương rồi mới thấy form của nhóm/bài.
+ */
+function LockedView({ lock, simulate, t }: { lock: AccessLock; simulate: boolean; t: TFn }) {
+  // Chương giữ khoá i18n cũ; nhóm/bài có chuỗi riêng.
+  const copy =
+    lock.scope === "section" || lock.scope === "lesson"
+      ? `courses.player.lock.scope.${lock.scope}`
+      : "courses.player.lock";
   const scheduleBefore = lock.reasons.includes("schedule_before");
   const scheduleAfter = lock.reasons.includes("schedule_after");
   const needsPassword = lock.reasons.includes("password");
@@ -1138,7 +1147,11 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
     >
       {needsPassword ? (
         // UnlockForm carries its own heading + fields (recomposed in a later batch).
-        <UnlockForm moduleId={module.id} />
+        <UnlockForm
+          scope={lock.scope ?? "module"}
+          targetId={lock.targetId ?? ""}
+          simulate={simulate}
+        />
       ) : (
         <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>
           <LockedTile
@@ -1148,7 +1161,7 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
           />
           {scheduleBefore && lock.availableFrom ? (
             <>
-              <Typography variant="h5">{t("courses.player.lock.notOpenTitle")}</Typography>
+              <Typography variant="h5">{t(`${copy}.notOpenTitle`)}</Typography>
               <Typography variant="body2" color="text.secondary">
                 {t("courses.player.lock.opensAt", {
                   date: format(lock.availableFrom, "HH:mm dd/MM/yyyy"),
@@ -1157,7 +1170,7 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
             </>
           ) : scheduleAfter && lock.availableUntil ? (
             <>
-              <Typography variant="h5">{t("courses.player.lock.closedTitle")}</Typography>
+              <Typography variant="h5">{t(`${copy}.closedTitle`)}</Typography>
               <Typography variant="body2" color="text.secondary">
                 {t("courses.player.lock.closedAt", {
                   date: format(lock.availableUntil, "HH:mm dd/MM/yyyy"),
@@ -1166,7 +1179,7 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              {t("courses.player.lock.locked")}
+              {t(`${copy}.locked`)}
             </Typography>
           )}
         </Stack>

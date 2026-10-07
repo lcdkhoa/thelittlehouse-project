@@ -73,6 +73,35 @@ beforeEach(() => {
   asMock(prisma.lessonAttachment.create).mockResolvedValue({ ...ROW, id: "a2" });
 });
 
+/** Hình dạng khớp `select` của route: module / section / bài, mỗi tầng kèm unlock (D-410). */
+const modRow = (over: Record<string, unknown> = {}) => ({
+  id: "m1",
+  passwordHash: null,
+  availableFrom: null,
+  availableUntil: null,
+  unlocks: [],
+  ...over,
+});
+const secRow = (over: Record<string, unknown> = {}) => ({
+  id: "s1",
+  passwordHash: null,
+  availableFrom: null,
+  availableUntil: null,
+  unlocks: [],
+  ...over,
+});
+const lessonRow = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  sectionId: null,
+  passwordHash: null,
+  availableFrom: null,
+  availableUntil: null,
+  unlocks: [],
+  section: null,
+  module: modRow(),
+  ...over,
+});
+
 describe("GET /api/courses/[id]/attachments", () => {
   it("học sinh có quyền xem nội dung thì lấy được danh sách", async () => {
     const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
@@ -108,15 +137,7 @@ describe("GET /api/courses/[id]/attachments", () => {
       { ...ROW, id: "a2", lessonId: "l-locked" },
     ]);
     asMock(prisma.lesson.findMany).mockResolvedValue([
-      {
-        id: "l-locked",
-        module: {
-          passwordHash: "hash",
-          availableFrom: null,
-          availableUntil: null,
-          unlocks: [],
-        },
-      },
+      lessonRow("l-locked", { module: modRow({ passwordHash: "hash" }) }),
     ]);
     const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
     const json = await res.json();
@@ -129,19 +150,64 @@ describe("GET /api/courses/[id]/attachments", () => {
       { ...ROW, id: "a2", lessonId: "l-unlocked" },
     ]);
     asMock(prisma.lesson.findMany).mockResolvedValue([
-      {
-        id: "l-unlocked",
-        module: {
-          passwordHash: "hash",
-          availableFrom: null,
-          availableUntil: null,
-          unlocks: [{ id: "u1" }],
-        },
-      },
+      lessonRow("l-unlocked", {
+        module: modRow({ passwordHash: "hash", unlocks: [{ id: "u1" }] }),
+      }),
     ]);
     const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
     const json = await res.json();
     expect(json.data.attachments.map((a: { id: string }) => a.id)).toEqual(["a2"]);
+  });
+
+  describe("khoá nhóm / bài (D-410)", () => {
+    const get = async () => {
+      const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+      return (await res.json()).data.attachments.map((a: { id: string }) => a.id);
+    };
+    const withAttachment = (id: string, lessonId: string, lesson: unknown) => {
+      asMock(prisma.lessonAttachment.findMany).mockResolvedValue([{ ...ROW, id, lessonId }]);
+      asMock(prisma.lesson.findMany).mockResolvedValue([lesson]);
+    };
+
+    it("tệp của bài trong NHÓM đang khoá bị ẩn", async () => {
+      withAttachment(
+        "a2",
+        "l1",
+        lessonRow("l1", { sectionId: "s1", section: secRow({ passwordHash: "h" }) }),
+      );
+      expect(await get()).toEqual([]);
+    });
+
+    it("đã mở mật khẩu nhóm ⇒ thấy tệp", async () => {
+      withAttachment(
+        "a2",
+        "l1",
+        lessonRow("l1", {
+          sectionId: "s1",
+          section: secRow({ passwordHash: "h", unlocks: [{ id: "u" }] }),
+        }),
+      );
+      expect(await get()).toEqual(["a2"]);
+    });
+
+    it("tệp của bài có khoá lịch RIÊNG bị ẩn", async () => {
+      withAttachment("a2", "l1", lessonRow("l1", { availableFrom: new Date("2999-01-01") }));
+      expect(await get()).toEqual([]);
+    });
+
+    it("đã mở mật khẩu bài ⇒ thấy tệp", async () => {
+      withAttachment("a2", "l1", lessonRow("l1", { passwordHash: "h", unlocks: [{ id: "u" }] }));
+      expect(await get()).toEqual(["a2"]);
+    });
+
+    it("truy vấn lọc unlock theo người xem ở bài, nhóm và chương", async () => {
+      withAttachment("a2", "l1", lessonRow("l1"));
+      await get();
+      const sel = asMock(prisma.lesson.findMany).mock.calls[0][0].select;
+      expect(sel.unlocks.where.userId).toBe("s1");
+      expect(sel.section.select.unlocks.where.userId).toBe("s1");
+      expect(sel.module.select.unlocks.where.userId).toBe("s1");
+    });
   });
 
   it("chủ khoá/admin/co-teacher (isOwnerOrAdmin) thấy MỌI tệp, không lọc theo khoá — và không truy vấn lock", async () => {

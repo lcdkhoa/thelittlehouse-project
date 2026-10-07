@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeModuleLock } from "./module-gating";
+import {
+  computeAccessLock,
+  computeModuleLock,
+  lessonLockTiers,
+  OPEN_ACCESS_LOCK,
+} from "./module-gating";
 
 // `module-gating.ts` imports "server-only"; the vitest config aliases that to an
 // empty stub so this pure engine can be tested directly. This is the highest-
@@ -84,5 +89,107 @@ describe("computeModuleLock", () => {
     });
     expect(lock.locked).toBe(false);
     expect(lock.reasons).toEqual([]);
+  });
+});
+
+describe("computeAccessLock (D-410)", () => {
+  const NOW = new Date("2026-10-07T00:00:00Z");
+  const FUTURE = new Date("2999-01-01T00:00:00Z");
+  const PAST = new Date("2000-01-01T00:00:00Z");
+  const open = { passwordHash: null, availableFrom: null, availableUntil: null };
+  const tiers = (over: { m?: object; s?: object | null; l?: object } = {}) =>
+    lessonLockTiers({
+      module: { id: "m1", ...open, ...over.m },
+      section: over.s === null ? null : { id: "s1", ...open, ...over.s },
+      lesson: { id: "l1", ...open, ...over.l },
+    });
+  const run = (t: ReturnType<typeof tiers>, unlocked: string[] = [], staff = false) =>
+    computeAccessLock({
+      tiers: t,
+      unlockedIds: new Set(unlocked),
+      isOwnerOrAdmin: staff,
+      now: NOW,
+    });
+
+  it("mở khi cả ba tầng đều mở", () => {
+    expect(run(tiers())).toEqual(OPEN_ACCESS_LOCK);
+  });
+
+  it("bài không thuộc nhóm chỉ có hai tầng", () => {
+    expect(tiers({ s: null }).map((t) => t.scope)).toEqual(["module", "lesson"]);
+  });
+
+  it("khoá bằng mật khẩu ở tầng NHÓM thì báo scope section", () => {
+    const lock = run(tiers({ s: { passwordHash: "h" } }));
+    expect(lock).toMatchObject({
+      locked: true,
+      scope: "section",
+      targetId: "s1",
+      reasons: ["password"],
+    });
+  });
+
+  it("khoá lịch ở tầng BÀI thì báo scope lesson", () => {
+    const lock = run(tiers({ l: { availableFrom: FUTURE } }));
+    expect(lock).toMatchObject({
+      locked: true,
+      scope: "lesson",
+      targetId: "l1",
+      reasons: ["schedule_before"],
+    });
+  });
+
+  it("tầng chặn là tầng NGOÀI CÙNG (BR-3)", () => {
+    const lock = run(
+      tiers({
+        m: { availableUntil: PAST },
+        s: { passwordHash: "h" },
+        l: { passwordHash: "h" },
+      }),
+    );
+    expect(lock).toMatchObject({ scope: "module", targetId: "m1", reasons: ["schedule_after"] });
+  });
+
+  it("mở chương KHÔNG mở nhóm (BR-4)", () => {
+    const lock = run(tiers({ m: { passwordHash: "h" }, s: { passwordHash: "h" } }), ["m1"]);
+    expect(lock).toMatchObject({ locked: true, scope: "section" });
+  });
+
+  it("mở đủ các tầng có mật khẩu thì bài mở", () => {
+    const t = tiers({
+      m: { passwordHash: "h" },
+      s: { passwordHash: "h" },
+      l: { passwordHash: "h" },
+    });
+    expect(run(t, ["m1", "s1", "l1"]).locked).toBe(false);
+  });
+
+  it("unlock của bài khác không mở bài này", () => {
+    expect(run(tiers({ l: { passwordHash: "h" } }), ["l2"]).locked).toBe(true);
+  });
+
+  it("đã mở mật khẩu vẫn bị khoá lịch của cùng tầng", () => {
+    const lock = run(tiers({ l: { passwordHash: "h", availableFrom: FUTURE } }), ["l1"]);
+    expect(lock).toMatchObject({ locked: true, reasons: ["schedule_before"] });
+  });
+
+  it("nhân sự (owner/co-teacher/admin) bỏ qua mọi tầng", () => {
+    const t = tiers({
+      m: { passwordHash: "h" },
+      s: { availableFrom: FUTURE },
+      l: { availableUntil: PAST },
+    });
+    expect(run(t, [], true).locked).toBe(false);
+  });
+
+  it("cột undefined (hàng select thiếu cột) được coi là null", () => {
+    const t = lessonLockTiers({ module: { id: "m1" }, section: null, lesson: { id: "l1" } });
+    expect(t[1]).toEqual({
+      scope: "lesson",
+      id: "l1",
+      passwordHash: null,
+      availableFrom: null,
+      availableUntil: null,
+    });
   });
 });

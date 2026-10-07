@@ -1,15 +1,12 @@
-import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
-import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
-import { requireFeatureForTier } from "@/lib/entitlements";
-import { computeModuleLock } from "@/lib/module-gating";
-import { hashModulePassword } from "@/lib/module-password";
+import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
-import { serializeModule } from "@/utils/get-course";
+import { serializeLockable, serializeModule } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
 
 export const runtime = "nodejs";
@@ -23,12 +20,18 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
+    const viewerId = ctx.user?.id ?? "";
     const mod = await prisma.module.findUnique({
       where: { id },
       include: {
-        lessons: { orderBy: { sortOrder: "asc" } },
+        // Bài + nhóm kèm unlock của người xem: khoá hiệu lực 3 tầng (D-410).
+        lessons: {
+          orderBy: { sortOrder: "asc" },
+          include: { unlocks: { where: { userId: viewerId }, select: { id: true } } },
+        },
+        sections: { include: { unlocks: { where: { userId: viewerId }, select: { id: true } } } },
         course: { select: { ownerId: true } },
-        unlocks: { where: { userId: ctx.user?.id ?? "" }, select: { id: true } },
+        unlocks: { where: { userId: viewerId }, select: { id: true } },
       },
     });
     if (!mod) return jsonError(404, "Module not found");
@@ -49,8 +52,29 @@ export async function GET(req: NextRequest, { params }: Params) {
       isUnlocked: mod.unlocks.length > 0,
       isOwnerOrAdmin,
     });
-    const { course: _course, unlocks: _unlocks, lessons, ...flat } = mod;
-    const safeLessons = lock.locked ? lessons.map((l) => ({ ...l, videoUrl: null })) : lessons;
+    const { course: _course, unlocks, sections, lessons, ...flat } = mod;
+    // Bài bị khoá ở BẤT KỲ tầng nào (chương / nhóm / bài) bị giữ lại đủ bốn trường
+    // như player (BR-10, D-410); không bao giờ trả passwordHash/unlocks (BR-9).
+    const unlockedIds = new Set<string>();
+    if (unlocks.length > 0) unlockedIds.add(flat.id);
+    for (const s of sections) if (s.unlocks.length > 0) unlockedIds.add(s.id);
+    for (const l of lessons) if (l.unlocks.length > 0) unlockedIds.add(l.id);
+    const sectionById = new Map(sections.map((s) => [s.id, s]));
+    const safeLessons = lessons.map(({ unlocks: _lessonUnlocks, ...l }) => {
+      const lessonLock = computeAccessLock({
+        tiers: lessonLockTiers({
+          module: flat,
+          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+          lesson: l,
+        }),
+        unlockedIds,
+        isOwnerOrAdmin,
+      });
+      const safe = serializeLockable(l);
+      return lessonLock.locked
+        ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
+        : safe;
+    });
 
     return jsonOk({
       ...serializeModule(flat),
@@ -72,48 +96,27 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Module not found");
 
     await requirePermission(req, "update", "module", { courseId: ctx.courseId });
-    const { password, ...rest } = moduleUpdateSchema.parse(await req.json());
+    const { password, availableFrom, availableUntil, ...rest } = moduleUpdateSchema.parse(
+      await req.json(),
+    );
 
-    // Setting (not clearing) a password or a scheduled-release window is gated by
-    // module_access_lock. `password === null` clears the lock → not gated.
-    //
-    // For the schedule, gating on "any non-null value present in the request"
-    // over-gates: the dialog resends the whole form on save, so clearing just
-    // one bound (e.g. availableUntil: null) while the OTHER bound is unchanged
-    // still carries its existing non-null value in the body. That is not a new
-    // lock being set, so we only gate a bound that is transitioning from
-    // null/unset to non-null (checked against the current row, fetched lazily
-    // — only when a date field in the request is non-null).
-    const settingPassword = typeof password === "string" && password.length > 0;
-    const touchesFrom = rest.availableFrom !== undefined;
-    const touchesUntil = rest.availableUntil !== undefined;
-    let settingSchedule = false;
-    if (
-      (touchesFrom && rest.availableFrom != null) ||
-      (touchesUntil && rest.availableUntil != null)
-    ) {
-      const current = await prisma.module.findUnique({
-        where: { id },
-        select: { availableFrom: true, availableUntil: true },
-      });
-      const wasFromSet = (current?.availableFrom ?? null) != null;
-      const wasUntilSet = (current?.availableUntil ?? null) != null;
-      settingSchedule =
-        (touchesFrom && rest.availableFrom != null && !wasFromSet) ||
-        (touchesUntil && rest.availableUntil != null && !wasUntilSet);
-    }
-    if (settingPassword || settingSchedule) {
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
-    }
-
-    const passwordData: Prisma.ModuleUpdateInput =
-      password === undefined
-        ? {}
-        : { passwordHash: password === null ? null : hashModulePassword(password) };
+    // Luật gác bật/gỡ khoá (module_access_lock, tier CHỦ KHOÁ): xem
+    // access-lock-write.ts — tách nguyên văn từ chính route này (D-410).
+    const lockData = await resolveLockWrite(
+      { password, availableFrom, availableUntil },
+      {
+        ownerTier: ctx.ownerTier,
+        loadCurrent: () =>
+          prisma.module.findUnique({
+            where: { id },
+            select: { availableFrom: true, availableUntil: true },
+          }),
+      },
+    );
 
     const updated = await prisma.module.update({
       where: { id },
-      data: { ...rest, ...passwordData },
+      data: { ...rest, ...lockData },
     });
     return jsonOk(serializeModule(updated));
   } catch (error) {

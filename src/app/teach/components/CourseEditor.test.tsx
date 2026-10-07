@@ -516,3 +516,130 @@ describe("CourseEditor — tên khả truy cập của các ô trong drawer (Đ-
     expect(screen.getByRole("group", { name: "Who can access this course?" })).toBeInTheDocument();
   });
 });
+
+// ── Khoá nhóm / bài trong editor (D-410) ────────────────────────────────────
+describe("CourseEditor — khoá nhóm và bài (D-410)", () => {
+  const UNTIL = "2999-12-01T00:00:00.000Z";
+  const groupedFixture = () =>
+    moduleFixture({
+      sections: [
+        {
+          id: "s1",
+          title: "Nhóm A",
+          sortOrder: 0,
+          hasPassword: true,
+          availableFrom: null,
+          availableUntil: UNTIL,
+        },
+      ],
+      lessons: [
+        {
+          id: "l1",
+          title: "Bài 1",
+          type: "READING",
+          sortOrder: 0,
+          estimatedMinutes: 0,
+          sectionId: "s1",
+          videoUrl: null,
+          hasPassword: true,
+          availableFrom: null,
+          availableUntil: null,
+        },
+      ],
+    });
+
+  const stubFetch = () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const patchBody = (fetchMock: ReturnType<typeof stubFetch>) => {
+    const call = fetchMock.mock.calls.find(
+      (c) => (c as unknown as [string, RequestInit])[0] === "/api/sections/s1",
+    ) as unknown as [string, RequestInit];
+    return JSON.parse(call[1].body as string);
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("chip khoá hiện ở hàng nhóm (mật khẩu + lịch) và hàng bài (mật khẩu)", () => {
+    renderEditor(groupedFixture(), { l1: true });
+    // nhóm: Password + Schedule; bài: Password
+    expect(screen.getAllByText("Password")).toHaveLength(2);
+    expect(screen.getAllByText("Schedule")).toHaveLength(1);
+  });
+
+  it("không khoá ⇒ không có chip ở nhóm và bài", () => {
+    renderEditor(
+      moduleFixture({
+        sections: [
+          {
+            id: "s1",
+            title: "Nhóm A",
+            sortOrder: 0,
+            hasPassword: false,
+            availableFrom: null,
+            availableUntil: null,
+          },
+        ],
+      }),
+      { l1: true },
+    );
+    expect(screen.queryByText("Password")).not.toBeInTheDocument();
+    expect(screen.queryByText("Schedule")).not.toBeInTheDocument();
+  });
+
+  it("sửa nhóm: đổi tên KHÔNG gửi password (giữ nguyên hash), vẫn gửi lịch hiện có", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(groupedFixture(), { l1: true });
+    await user.click(screen.getByRole("button", { name: "Edit sub-module" }));
+    const title = await screen.findByLabelText(/Sub-module title/);
+    await user.clear(title);
+    await user.type(title, "Nhóm B");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/sections/s1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
+    const body = patchBody(fetchMock);
+    expect(body.title).toBe("Nhóm B");
+    expect(body).not.toHaveProperty("password");
+    expect(body.availableUntil).toBe(UNTIL);
+    expect(body.availableFrom).toBeNull();
+  });
+
+  it("sửa nhóm: gõ mật khẩu mới ⇒ body có password", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(groupedFixture(), { l1: true });
+    await user.click(screen.getByRole("button", { name: "Edit sub-module" }));
+    await user.type(await screen.findByLabelText(/Set new password/), "mat-khau-moi");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(patchBody(fetchMock).password).toBe("mat-khau-moi");
+  });
+
+  it("sửa nhóm: bật Gỡ mật khẩu ⇒ body có password:null", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetch();
+    renderEditor(groupedFixture(), { l1: true });
+    await user.click(screen.getByRole("button", { name: "Edit sub-module" }));
+    await user.click(await screen.findByRole("switch", { name: "Remove password" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(patchBody(fetchMock).password).toBeNull();
+  });
+
+  it("module dialog vẫn dùng khối khoá chung: có ô mật khẩu + lịch như trước", async () => {
+    renderEditor(moduleFixture({ hasPassword: true }), { l1: true });
+    await userEvent.click(screen.getByRole("button", { name: "Edit module" }));
+    expect(await screen.findByLabelText(/Set new password/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Available from/)).toBeInTheDocument();
+  });
+});

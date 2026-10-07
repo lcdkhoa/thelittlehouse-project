@@ -63,6 +63,7 @@ import {
   quizSchema,
   quizSubmitSchema,
   sectionCreateSchema,
+  sectionUpdateSchema,
   selfRoleSchema,
   seriesCreateSchema,
   submissionCreateSchema,
@@ -1655,5 +1656,35 @@ describe("audioPlaysQuerySchema", () => {
   it("rejects a missing or empty userId/lessonId", () => {
     expect(ok(audioPlaysQuerySchema, { lessonId: "l1" })).toBe(false);
     expect(ok(audioPlaysQuerySchema, { userId: "", lessonId: "l1" })).toBe(false);
+  });
+});
+
+describe("access lock fields on section/lesson (D-410)", () => {
+  const from = "2026-10-10T00:00:00.000Z";
+  const until = "2026-10-01T00:00:00.000Z";
+
+  it("section create + update nhận mật khẩu và lịch", () => {
+    expect(
+      sectionCreateSchema.parse({ title: "A", password: "pw", availableFrom: from }),
+    ).toMatchObject({ password: "pw", availableFrom: new Date(from) });
+    expect(sectionUpdateSchema.parse({ password: null })).toEqual({ password: null });
+  });
+
+  it("từ chối cửa sổ đảo ngược ở nhóm và bài (BR-7)", () => {
+    expect(() =>
+      sectionUpdateSchema.parse({ availableFrom: from, availableUntil: until }),
+    ).toThrow();
+    expect(() =>
+      lessonUpdateSchema.parse({ availableFrom: from, availableUntil: until }),
+    ).toThrow();
+  });
+
+  it("lesson update nhận trường khoá; lesson create thì KHÔNG", () => {
+    expect(lessonUpdateSchema.parse({ password: "pw" })).toEqual({ password: "pw" });
+    expect(lessonCreateSchema.parse({ title: "L", password: "pw" })).not.toHaveProperty("password");
+  });
+
+  it("mật khẩu rỗng bị từ chối", () => {
+    expect(() => sectionUpdateSchema.parse({ password: "" })).toThrow();
   });
 });

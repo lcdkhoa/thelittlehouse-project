@@ -21,7 +21,24 @@ import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { hoverScrollbarSx, PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import { tokens } from "@/styles/color";
-import type { PlayerModule } from "@/utils/get-course-player";
+import type { PlayerGroup, PlayerModule } from "@/utils/get-course-player";
+
+type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/** Lý do một khoá nhóm đang chặn, dạng một dòng ngắn; null nếu không có gì để nói. */
+function lockCaption(lock: NonNullable<PlayerGroup["lock"]>, t: TFn): string | null {
+  if (lock.reasons.includes("schedule_before") && lock.availableFrom) {
+    return t("courses.player.lockOpensAt", {
+      date: format(new Date(lock.availableFrom), "dd/MM/yyyy"),
+    });
+  }
+  if (lock.reasons.includes("schedule_after") && lock.availableUntil) {
+    return t("courses.player.lockClosedAt", {
+      date: format(new Date(lock.availableUntil), "dd/MM/yyyy"),
+    });
+  }
+  return lock.reasons.includes("password") ? t("courses.player.lockPassword") : null;
+}
 
 /**
  * Left rail: collapsible module tree with per-module progress, per-lesson
@@ -338,19 +355,36 @@ export default function PlayerRail({
                     <Box key={group.id ?? `ungrouped-${gi}`}>
                       {/* Sub-module heading (Coursera-style). Ungrouped lessons have none. */}
                       {group.title ? (
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            display: "block",
-                            px: 2.5,
-                            pt: 1.5,
-                            pb: 0.5,
-                            fontWeight: 700,
-                            color: "text.secondary",
-                          }}
-                        >
-                          {group.title}
-                        </Typography>
+                        <>
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              display: "block",
+                              px: 2.5,
+                              pt: 1.5,
+                              pb: 0.5,
+                              fontWeight: 700,
+                              color: "text.secondary",
+                            }}
+                          >
+                            {/* Nhóm khoá (D-410): icon khoá trước tên, lý do ở dòng dưới. */}
+                            {group.lock?.locked ? (
+                              <LockIcon
+                                size={12}
+                                sx={{ color: "text.disabled", verticalAlign: "-2px", mr: 0.5 }}
+                              />
+                            ) : null}
+                            {group.title}
+                          </Typography>
+                          {group.lock?.locked && lockCaption(group.lock, t) ? (
+                            <Typography
+                              variant="caption"
+                              sx={{ display: "block", px: 2.5, pb: 0.5, color: "text.secondary" }}
+                            >
+                              {lockCaption(group.lock, t)}
+                            </Typography>
+                          ) : null}
+                        </>
                       ) : null}
                       {group.lessons.map((lesson) => {
                         const active = lesson.id === currentLessonId;
@@ -374,7 +408,7 @@ export default function PlayerRail({
                               "&:hover": { bgcolor: "action.hover" },
                             }}
                           >
-                            {mod.lock.locked ? (
+                            {lesson.lock.locked ? (
                               <LockIcon size={18} sx={{ color: "text.disabled" }} />
                             ) : lessonDone ? (
                               <CheckCircleIcon size={18} sx={{ color: "success.main" }} />

@@ -76,7 +76,8 @@ describe("GET /api/modules/[id]", () => {
       availableFrom: null,
       availableUntil: null,
       sortOrder: 0,
-      lessons: [{ id: "l1", videoUrl: "https://v/1", sortOrder: 0 }],
+      lessons: [{ id: "l1", videoUrl: "https://v/1", sortOrder: 0, unlocks: [] }],
+      sections: [],
       course: { ownerId: "u-owner" },
       unlocks: [],
     });
@@ -109,7 +110,8 @@ describe("GET /api/modules/[id]", () => {
       availableFrom: null,
       availableUntil: null,
       sortOrder: 0,
-      lessons: [{ id: "l1", videoUrl: "https://v/1", sortOrder: 0 }],
+      lessons: [{ id: "l1", videoUrl: "https://v/1", sortOrder: 0, unlocks: [] }],
+      sections: [],
       course: { ownerId: "u-owner" },
       unlocks: [],
     });
@@ -161,6 +163,93 @@ describe("GET /api/modules/[id]", () => {
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /api/modules/[id] — khoá nhóm/bài (D-410)", () => {
+  const FUTURE = new Date("2999-01-01");
+  const media = {
+    videoUrl: "http://v",
+    bunnyVideoId: "b",
+    audioUrl: "http://a",
+    audioTranscript: "t",
+  };
+  const FIELDS = ["videoUrl", "bunnyVideoId", "audioUrl", "audioTranscript"] as const;
+  function tree() {
+    return {
+      id: "m1",
+      courseId: "c1",
+      title: "Mod 1",
+      passwordHash: null,
+      availableFrom: null,
+      availableUntil: null,
+      sortOrder: 0,
+      course: { ownerId: "u-owner" },
+      unlocks: [],
+      sections: [
+        { id: "s1", passwordHash: "hash", availableFrom: null, availableUntil: null, unlocks: [] },
+      ],
+      lessons: [
+        { id: "l1", sectionId: "s1", sortOrder: 1, ...media, passwordHash: null, unlocks: [] },
+        { id: "l2", sectionId: null, sortOrder: 2, ...media, availableFrom: FUTURE, unlocks: [] },
+        {
+          id: "l3",
+          sectionId: null,
+          sortOrder: 3,
+          ...media,
+          passwordHash: "salt:hash",
+          unlocks: [{ id: "u" }],
+        },
+      ],
+    };
+  }
+  const access = (isOwnerOrAdmin: boolean) =>
+    mockedGetCourseViewAccess.mockResolvedValue({
+      visibility: "PUBLIC",
+      ownerId: "u-owner",
+      isOwnerOrAdmin,
+      canView: true,
+      canViewContent: true,
+    } as never);
+
+  it("học sinh: bài trong nhóm khoá và bài có lịch riêng bị giữ lại đủ 4 trường; bài đã mở thì không", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
+    prismaMock.module.findUnique.mockResolvedValue(tree());
+    access(false);
+    const body = await (await GET(makeReq(), params)).json();
+    const byId = (id: string) => body.data.lessons.find((l: { id: string }) => l.id === id);
+    for (const id of ["l1", "l2"]) for (const k of FIELDS) expect(byId(id)[k]).toBeNull();
+    for (const k of FIELDS) expect(byId("l3")[k]).not.toBeNull();
+  });
+
+  it("không bao giờ trả passwordHash/unlocks của bài; bài có hasPassword", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
+    prismaMock.module.findUnique.mockResolvedValue(tree());
+    access(false);
+    const body = await (await GET(makeReq(), params)).json();
+    for (const l of body.data.lessons) {
+      expect(l).not.toHaveProperty("passwordHash");
+      expect(l).not.toHaveProperty("unlocks");
+    }
+    expect(body.data.lessons.find((l: { id: string }) => l.id === "l3").hasPassword).toBe(true);
+  });
+
+  it("nhân sự (owner / co-teacher / admin — isOwnerOrAdmin) thấy đủ nội dung", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-owner", role: "teacher" } } as never);
+    prismaMock.module.findUnique.mockResolvedValue(tree());
+    access(true);
+    const body = await (await GET(makeReq(), params)).json();
+    for (const l of body.data.lessons) for (const k of FIELDS) expect(l[k]).not.toBeNull();
+  });
+
+  it("truy vấn lọc unlock theo người xem ở bài và nhóm", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
+    prismaMock.module.findUnique.mockResolvedValue(tree());
+    access(false);
+    await GET(makeReq(), params);
+    const inc = prismaMock.module.findUnique.mock.calls[0][0].include;
+    expect(inc.lessons.include.unlocks.where.userId).toBe("u1");
+    expect(inc.sections.include.unlocks.where.userId).toBe("u1");
   });
 });
 

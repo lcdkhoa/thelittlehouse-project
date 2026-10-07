@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import type { CourseViewer } from "@/lib/course-access";
-import { computeModuleLock } from "@/lib/module-gating";
+import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -62,57 +62,97 @@ export const COURSE_CARD_SELECT = {
 
 type CourseTree = Prisma.CourseGetPayload<{
   include: {
+    teachers: { select: { id: true } };
     modules: {
-      include: { lessons: true; sections: true; unlocks: { select: { id: true } } };
+      include: {
+        lessons: { include: { unlocks: { select: { id: true } } } };
+        sections: { include: { unlocks: { select: { id: true } } } };
+        unlocks: { select: { id: true } };
+      };
     };
   };
 }>;
 
 /**
- * Strip `passwordHash` from a module row, exposing only `hasPassword`. Works for
- * flat module rows and module-with-lessons alike; reused by the module routes.
+ * Strip `passwordHash` from a module / section / lesson row, exposing only
+ * `hasPassword` (BR-9, D-410). Works for flat rows and rows-with-children alike.
  */
-export function serializeModule<T extends { passwordHash: string | null }>(
-  mod: T,
+export function serializeLockable<T extends { passwordHash?: string | null }>(
+  row: T,
 ): Omit<T, "passwordHash"> & { hasPassword: boolean } {
-  const { passwordHash, ...rest } = mod;
+  const { passwordHash, ...rest } = row;
   return { ...rest, hasPassword: passwordHash != null };
 }
 
+/** Giữ tên cũ cho các route chương đang dùng. */
+export const serializeModule = serializeLockable;
+
 function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolean) {
   const { lessons, sections, unlocks, ...flat } = mod;
+  const now = new Date();
   const lock = computeModuleLock({
     passwordHash: flat.passwordHash,
     availableFrom: flat.availableFrom,
     availableUntil: flat.availableUntil,
     isUnlocked: unlocks.length > 0,
     isOwnerOrAdmin,
+    now,
   });
 
+  // Id đã mở của người xem ở cả ba tầng (D-410).
+  const unlockedIds = new Set<string>();
+  if (unlocks.length > 0) unlockedIds.add(flat.id);
+  for (const s of sections) if (s.unlocks.length > 0) unlockedIds.add(s.id);
+  for (const l of lessons) if (l.unlocks.length > 0) unlockedIds.add(l.id);
+  const sectionById = new Map(sections.map((s) => [s.id, s]));
+
   // Flat lesson list (each carries `sectionId`); the editor groups by section.
-  const sorted = [...lessons].sort((a, b) => a.sortOrder - b.sortOrder);
-  // Module gating is server-enforced: when a module is locked for this viewer,
-  // never leak its primary paid content. Strip each lesson's videoUrl here — the
-  // single-lesson route does the same, but this tree route previously did not,
-  // letting a learner read video URLs of password/scheduled modules. Reading
+  // Module gating is server-enforced: a lesson locked at ANY tier (module / section /
+  // lesson) never leaks its primary paid content. Giữ lại đúng bốn trường mà player
+  // giữ lại (BR-10): trước D-410 chỉ có `videoUrl` và chỉ khi CHƯƠNG khoá. Reading
   // bodies live in R2 and stay gated by the content route.
-  const safeLessons = lock.locked ? sorted.map((l) => ({ ...l, videoUrl: null })) : sorted;
+  const safeLessons = [...lessons]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(({ unlocks: _unlocks, ...l }) => {
+      const lessonLock = computeAccessLock({
+        tiers: lessonLockTiers({
+          module: flat,
+          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+          lesson: l,
+        }),
+        unlockedIds,
+        isOwnerOrAdmin,
+        now,
+      });
+      const safe = serializeLockable(l);
+      return lessonLock.locked
+        ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
+        : safe;
+    });
 
   return {
-    ...serializeModule(flat),
+    ...serializeLockable(flat),
     locked: lock.locked,
     lockReasons: lock.reasons,
     lessons: safeLessons,
-    sections: [...sections].sort((a, b) => a.sortOrder - b.sortOrder),
+    sections: [...sections]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(({ unlocks: _unlocks, ...s }) => serializeLockable(s)),
   };
 }
 
 function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
+  // `teachers` chỉ phục vụ phép kiểm nhân sự — không đưa ra output.
+  const { teachers, ...rest } = course;
+  // Team-aware (owner / admin / co-teacher ACCEPTED), giống getCourseViewAccess
+  // (course-access.ts). Trước D-411 thiếu co-teacher ⇒ co-teacher mở editor bị xoá
+  // videoUrl của bài trong chương khoá.
   const isOwnerOrAdmin =
     !!viewer &&
-    (viewer.role === "admin" || (viewer.role === "teacher" && viewer.id === course.ownerId));
+    (viewer.role === "admin" ||
+      (viewer.role === "teacher" && (viewer.id === course.ownerId || teachers.length > 0)));
   return {
-    ...course,
+    ...rest,
     modules: [...course.modules]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((m) => toSafeModule(m, isOwnerOrAdmin)),
@@ -128,11 +168,19 @@ async function fetchCourseTree(
   return prisma.course.findUnique({
     where,
     include: {
+      // Co-teacher ACCEPTED là nhân sự (D-411) — cùng luật với getCourseViewAccess.
+      teachers: { where: { userId: viewerId ?? "", status: "ACCEPTED" }, select: { id: true } },
       modules: {
         orderBy: { sortOrder: "asc" },
         include: {
-          lessons: { orderBy: { sortOrder: "asc" } },
-          sections: { orderBy: { sortOrder: "asc" } },
+          lessons: {
+            orderBy: { sortOrder: "asc" },
+            include: { unlocks: { where: { userId: viewerId ?? "" }, select: { id: true } } },
+          },
+          sections: {
+            orderBy: { sortOrder: "asc" },
+            include: { unlocks: { where: { userId: viewerId ?? "" }, select: { id: true } } },
+          },
           unlocks: { where: { userId: viewerId ?? "" }, select: { id: true } },
         },
       },

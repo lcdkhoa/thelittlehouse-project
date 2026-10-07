@@ -305,13 +305,19 @@ export const COMPLETION_RULES = [
   "SUBMIT_ASSIGNMENT", // assignment: a submission exists (grading doesn't gate)
 ] as const;
 
+// Ba trường khoá truy cập dùng chung cho chương / nhóm / bài (D-410).
+// `password`: undefined = giữ nguyên, null = gỡ, chuỗi = đặt mới.
+const accessLockShape = {
+  password: z.string().min(1).nullable().optional(),
+  availableFrom: z.coerce.date().nullable().optional(),
+  availableUntil: z.coerce.date().nullable().optional(),
+};
+
 const moduleCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   summary: z.string().trim().min(1).optional(),
   sortOrder: z.number().int().optional(),
-  password: z.string().min(1).nullable().optional(),
-  availableFrom: z.coerce.date().nullable().optional(),
-  availableUntil: z.coerce.date().nullable().optional(),
+  ...accessLockShape,
 };
 // Reject an inverted schedule window (from > until): an owner bypasses module
 // gating, so an inverted window silently locks the module for every student
@@ -332,13 +338,19 @@ export const moduleUpdateSchema = z
   .partial()
   .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
-// Section (sub-module). `moduleId` comes from the route.
+// Section (sub-module). `moduleId` comes from the route. Khoá truy cập: D-410.
 const sectionCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   sortOrder: z.number().int().optional(),
+  ...accessLockShape,
 };
-export const sectionCreateSchema = z.object(sectionCreateShape);
-export const sectionUpdateSchema = z.object(sectionCreateShape).partial();
+export const sectionCreateSchema = z
+  .object(sectionCreateShape)
+  .refine(moduleWindowRefine, moduleWindowRefineOpts);
+export const sectionUpdateSchema = z
+  .object(sectionCreateShape)
+  .partial()
+  .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
 // Lesson write. `moduleId` comes from the route.
 const lessonCreateShape = {
@@ -362,8 +374,11 @@ const lessonCreateShape = {
 export const lessonCreateSchema = z.object(lessonCreateShape);
 // PATCH: `type`/`optional` carry create defaults — see `withoutDefaults`. Left
 // in, a title-only PATCH rewrote `type` to READING and turned a VIDEO lesson
-// into a reading one.
-export const lessonUpdateSchema = z.object(withoutDefaults(lessonCreateShape)).partial();
+// into a reading one. Khoá truy cập chỉ có ở PATCH (form tạo bài không có ô này).
+export const lessonUpdateSchema = z
+  .object({ ...withoutDefaults(lessonCreateShape), ...accessLockShape })
+  .partial()
+  .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
 // Lesson reading body (opaque block JSON; block schema lands in Phase 4).
 export const lessonContentSchema = z.object({
