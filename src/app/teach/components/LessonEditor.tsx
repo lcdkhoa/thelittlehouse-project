@@ -47,6 +47,7 @@ import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
 import AccessLockFields, {
   accessLockBody,
   accessLockWindowInvalid,
+  focusAccessLockWindowError,
   initialAccessLock,
 } from "./AccessLockFields";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
@@ -644,7 +645,10 @@ export default function LessonEditor({
   const saveMeta = async () => {
     // Cửa sổ lịch đảo ngược ⇒ báo ở ô, không gọi server (BR-7).
     setLockTried(true);
-    if (accessLockWindowInvalid(lockValue)) return;
+    if (accessLockWindowInvalid(lockValue)) {
+      focusAccessLockWindowError("lesson-access");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

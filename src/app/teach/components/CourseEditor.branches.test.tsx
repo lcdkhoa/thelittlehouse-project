@@ -207,6 +207,38 @@ describe("CourseEditor — lesson + section create", () => {
   });
 });
 
+describe("CourseEditor — section dialog schedule window", () => {
+  it("inverted window ⇒ inline error, no request, focus lands on the 'Available until' field", async () => {
+    const fetchMock = okFetch();
+    const user = userEvent.setup();
+    renderEditor(
+      moduleFixture({
+        sections: [
+          {
+            id: "s1",
+            title: "Phần A",
+            sortOrder: 0,
+            hasPassword: false,
+            locked: false,
+            lockReasons: [],
+            availableFrom: "2026-10-10T00:00:00.000Z",
+            availableUntil: "2026-10-01T00:00:00.000Z",
+          },
+        ],
+      }),
+      { l1: true },
+    );
+    await user.click(screen.getByRole("button", { name: "Edit sub-module" }));
+    await screen.findByRole("heading", { name: "Edit sub-module" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(/must be on or before/i)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/sections/s1", expect.anything());
+    // Nút Lưu không bị disable, nên người dùng phải được đưa tới ô sai (form-error 3 tầng).
+    expect(screen.getByRole("button", { name: /Available until/i })).toHaveFocus();
+  });
+});
+
 describe("CourseEditor — error surfacing", () => {
   it("shows an error when a module create request fails", async () => {
     const fetchMock = vi.fn(async () => ({

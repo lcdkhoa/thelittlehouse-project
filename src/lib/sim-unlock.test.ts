@@ -40,6 +40,15 @@ describe("sim-unlock (D-349)", () => {
     expect(out).not.toContain("m0");
   });
 
+  it("fits a whole course unlocked at all three tiers (module + section + lesson) under the 4KB cookie limit", () => {
+    // 100 ids ≈ 25-char cuid each; a teacher previewing a course with many locked
+    // sections/lessons must not silently lose earlier unlocks.
+    const ids = Array.from({ length: 100 }, (_, i) => `c${String(i).padStart(24, "0")}`);
+    const value = serializeSimUnlock(ids);
+    expect(parseSimUnlock(value)).toHaveLength(100);
+    expect(value.length).toBeLessThan(4000);
+  });
+
   it("round-trips a value written by the route", () => {
     const stored = serializeSimUnlock([...parseSimUnlock("m9"), "m1"]);
     expect(stored).toBe("m9,m1");
