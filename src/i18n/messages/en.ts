@@ -2364,6 +2364,12 @@ export const en: Messages = {
       availableUntil: "Available until",
       scheduleWindowInvalid: "“Available from” must be on or before “Available until”.",
     },
+    // Access lock for sections and lessons (D-410) — shared AccessLockFields block.
+    access: {
+      passwordHelperSection: "Leave blank to keep the sub-module unlocked.",
+      passwordHelperLesson: "Leave blank to keep the lesson unlocked.",
+      sectionRemovedHint: "Deleting the sub-module removes its lock from the lessons inside.",
+    },
     lesson: {
       add: "Add lesson",
       addSubmit: "Add",
@@ -3511,7 +3517,7 @@ export const en: Messages = {
       max_students_per_course: "Max students per course",
       max_active_students: "Active students (account-wide)",
       max_private_courses: "Private courses",
-      module_access_lock: "Module access lock (password / schedule)",
+      module_access_lock: "Access lock for modules, sub-modules and lessons (password / schedule)",
       autosave: "Autosave while editing",
       quiz_import_docx: "Import questions from Word (.docx)",
       customize_appearance: "Course decoration customization (accent color & content background)",
@@ -3554,7 +3560,7 @@ export const en: Messages = {
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",
-      moduleLock: "Upgrade to lock a module with a password or schedule",
+      moduleLock: "Upgrade to lock a module, sub-module or lesson with a password or schedule",
     },
   },
   payment: {

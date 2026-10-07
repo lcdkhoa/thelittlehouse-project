@@ -35,7 +35,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import ModernTextField from "@/components/ModernTextField";
-import ModernToggle from "@/components/ModernToggle";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import {
@@ -78,10 +77,15 @@ import {
   PaperclipIcon,
   SendIcon,
 } from "@/components/icons";
-import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import AccessLockFields, {
+  AccessLockChips,
+  accessLockBody,
+  accessLockWindowInvalid,
+  initialAccessLock,
+} from "./AccessLockFields";
 import ModernField from "@/components/ModernField";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import ModernTabs from "@/components/ModernTabs";
@@ -99,7 +103,6 @@ import type { CourseAccentKey } from "@/configs/course-accents";
 import type { CourseBackground } from "@/lib/course-settings";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useLimit } from "@/contexts/EntitlementContext";
-import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -501,7 +504,13 @@ export default function CourseEditor({
   const [sectionDialog, setSectionDialog] = useState<null | {
     moduleId: string;
     mode: "create" | "edit";
-    data?: { id: string; title: string };
+    data?: {
+      id: string;
+      title: string;
+      hasPassword?: boolean;
+      availableFrom?: string | Date | null;
+      availableUntil?: string | Date | null;
+    };
   }>(null);
   // Inline delete confirmation (replaces window.confirm).
   const [confirmState, setConfirmState] = useState<null | {
@@ -1586,22 +1595,10 @@ export default function CourseEditor({
                         .filter(Boolean)
                         .join(" · ")}
                       chips={
-                        <>
-                          {mod.hasPassword ? (
-                            <ModernChip
-                              tone="warning"
-                              icon={<LockIcon size={14} />}
-                              label={t("teach.module.passwordChip")}
-                            />
-                          ) : null}
-                          {mod.availableFrom || mod.availableUntil ? (
-                            <ModernChip
-                              tone="info"
-                              icon={<ClockIcon size={14} />}
-                              label={t("teach.module.scheduleChip")}
-                            />
-                          ) : null}
-                        </>
+                        <AccessLockChips
+                          hasPassword={mod.hasPassword}
+                          hasSchedule={!!(mod.availableFrom || mod.availableUntil)}
+                        />
                       }
                       onEdit={() => setModuleDialog({ mode: "edit", data: mod })}
                       editLabel={t("teach.module.edit")}
@@ -1661,6 +1658,12 @@ export default function CourseEditor({
                               count={t("teach.builder.lessonsCount", {
                                 count: sectionLessons(mod, section.id).length,
                               })}
+                              chips={
+                                <AccessLockChips
+                                  hasPassword={section.hasPassword}
+                                  hasSchedule={!!(section.availableFrom || section.availableUntil)}
+                                />
+                              }
                               editLabel={t("teach.section.edit")}
                               deleteLabel={t("teach.section.deleteConfirm", {
                                 title: section.title,
@@ -1669,7 +1672,13 @@ export default function CourseEditor({
                                 setSectionDialog({
                                   moduleId: mod.id,
                                   mode: "edit",
-                                  data: { id: section.id, title: section.title },
+                                  data: {
+                                    id: section.id,
+                                    title: section.title,
+                                    hasPassword: section.hasPassword,
+                                    availableFrom: section.availableFrom,
+                                    availableUntil: section.availableUntil,
+                                  },
                                 })
                               }
                               onDelete={() =>
@@ -1821,7 +1830,7 @@ export default function CourseEditor({
           dialog={sectionDialog}
           busy={busy}
           onClose={() => setSectionDialog(null)}
-          onSubmit={(title) =>
+          onSubmit={(body) =>
             run(
               async () => {
                 if (sectionDialog.mode === "create") {
@@ -1829,7 +1838,7 @@ export default function CourseEditor({
                     course.modules.find((m) => m.id === sectionDialog.moduleId)?.sections.length ??
                     0;
                   await api(`/api/modules/${sectionDialog.moduleId}/sections`, "POST", {
-                    title,
+                    ...body,
                     sortOrder,
                   });
                 } else {
@@ -1837,7 +1846,7 @@ export default function CourseEditor({
                      mode:"edit" by the single onEdit setter below; no path leaves
                      them apart. */
                   if (sectionDialog.data) {
-                    await api(`/api/sections/${sectionDialog.data.id}`, "PATCH", { title });
+                    await api(`/api/sections/${sectionDialog.data.id}`, "PATCH", body);
                   }
                 }
                 setSectionDialog(null);
@@ -2060,6 +2069,10 @@ function SortableLessonRow({
           {meta}
         </Typography>
       </Box>
+      <AccessLockChips
+        hasPassword={lesson.hasPassword}
+        hasSchedule={!!(lesson.availableFrom || lesson.availableUntil)}
+      />
       {incomplete ? (
         <ModernChip tone="warning" label={incompleteLabel} sx={{ flexShrink: 0 }} />
       ) : null}
@@ -2092,6 +2105,7 @@ function SortableSection({
   count,
   busy,
   dragLabel,
+  chips,
   onEdit,
   editLabel,
   onDelete,
@@ -2103,6 +2117,8 @@ function SortableSection({
   count: string;
   busy: boolean;
   dragLabel: string;
+  /** Chip khoá (mật khẩu / lịch) của nhóm (D-410). */
+  chips?: ReactNode;
   onEdit: () => void;
   editLabel: string;
   onDelete: () => void;
@@ -2149,6 +2165,7 @@ function SortableSection({
         >
           {title}
         </Typography>
+        {chips}
         <Typography variant="caption" color="text.secondary">
           {count}
         </Typography>
@@ -2789,29 +2806,22 @@ function ModuleDialog({
   // BUG#5) — requirePermission admits an ACCEPTED co-teacher, so gating on the
   // actor would show the wrong padlock to a co-teacher whose own tier differs
   // from the owner's.
-  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK);
-  const { openUpgrade } = useEntitlements();
   const d = dialog.data;
   const [title, setTitle] = useState(d.title ?? "");
   const [summary, setSummary] = useState(d.summary ?? "");
-  const [password, setPassword] = useState("");
-  const [clearPassword, setClearPassword] = useState(false);
-  const [from, setFrom] = useState<Date | null>(d.availableFrom ? new Date(d.availableFrom) : null);
-  const [until, setUntil] = useState<Date | null>(
-    d.availableUntil ? new Date(d.availableUntil) : null,
-  );
+  // Mật khẩu + lịch: khối dùng chung chương / nhóm / bài (D-410, AccessLockFields).
+  const [lockValue, setLockValue] = useState(() => initialAccessLock(d));
   // BUG #2: an inverted window (from > until) locks the module for every
   // student forever, invisibly to the owner (the owner bypasses gating).
   // Block Save client-side; the server mirrors this in moduleCreateSchema /
   // moduleUpdateSchema (src/lib/validation.ts).
-  const scheduleWindowInvalid = !!from && !!until && from > until;
+  const scheduleWindowInvalid = accessLockWindowInvalid(lockValue);
 
   const submit = () => {
     const body: Record<string, unknown> = {
       title,
       summary: summary || undefined,
-      availableFrom: from ? from.toISOString() : null,
-      availableUntil: until ? until.toISOString() : null,
+      ...accessLockBody(lockValue),
     };
     if (dialog.mode === "create") {
       /* v8 ignore next -- d.sortOrder is always provided by CourseEditor's two
@@ -2819,8 +2829,6 @@ function ModuleDialog({
          fallback only, for any future direct caller of this internal dialog. */
       body.sortOrder = d.sortOrder ?? 0;
     }
-    if (clearPassword) body.password = null;
-    else if (password) body.password = password;
     onSubmit(body);
   };
 
@@ -2867,67 +2875,15 @@ function ModuleDialog({
       </DrawerSection>
 
       <DrawerSection title={t("teach.module.accessSection")}>
-        <Stack
-          direction="row"
-          sx={{ alignItems: "center", gap: 0.75, cursor: canLock ? "default" : "pointer" }}
-          onClick={canLock ? undefined : () => openUpgrade(FEATURES.MODULE_ACCESS_LOCK)}
-        >
-          <ModernPremiumFeature
-            allowed={canLock}
-            icon={
-              <Typography variant="caption" color="text.secondary">
-                {t("features.gate.moduleLock")}
-              </Typography>
-            }
-          />
-        </Stack>
-        <ModernTextField
-          label={d.hasPassword ? t("teach.module.newPassword") : t("teach.module.password")}
-          kind="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          fullWidth
-          disabled={clearPassword || !canLock}
-          autoComplete="new-password"
-          helperText={
-            d.hasPassword
-              ? t("teach.module.passwordHelperExisting")
-              : t("teach.module.passwordHelper")
-          }
+        <AccessLockFields
+          scope="module"
+          hasPassword={!!d.hasPassword}
+          value={lockValue}
+          onChange={setLockValue}
+          busy={busy}
+          showWindowError
+          idPrefix="module-access"
         />
-        {d.hasPassword ? (
-          <ModernToggle
-            checked={clearPassword}
-            onChange={(e) => setClearPassword(e.target.checked)}
-            disabled={busy}
-            label={t("teach.module.clearPassword")}
-          />
-        ) : null}
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <ModernDateTimePicker
-            mode="datetime"
-            label={t("teach.module.availableFrom")}
-            value={from}
-            onChange={(v) => setFrom((v as Date | null) ?? null)}
-            fullWidth
-            disabled={busy}
-          />
-          <ModernDateTimePicker
-            mode="datetime"
-            label={t("teach.module.availableUntil")}
-            value={until}
-            onChange={(v) => setUntil((v as Date | null) ?? null)}
-            minDateTime={from ?? undefined}
-            fullWidth
-            disabled={busy}
-            error={scheduleWindowInvalid}
-          />
-        </Stack>
-        {scheduleWindowInvalid ? (
-          <Typography variant="caption" color="error.main">
-            {t("teach.module.scheduleWindowInvalid")}
-          </Typography>
-        ) : null}
       </DrawerSection>
     </ModernFormDrawer>
   );
@@ -3060,31 +3016,46 @@ function SectionDialog({
   onClose,
   onSubmit,
 }: {
-  dialog: { mode: "create" | "edit"; data?: { id: string; title: string } };
+  dialog: {
+    mode: "create" | "edit";
+    data?: {
+      id: string;
+      title: string;
+      hasPassword?: boolean;
+      availableFrom?: string | Date | null;
+      availableUntil?: string | Date | null;
+    };
+  };
   busy: boolean;
   onClose: () => void;
-  onSubmit: (title: string) => void;
+  /** Body gửi lên route: `title` + khoá truy cập (D-410). */
+  onSubmit: (body: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState(dialog.data?.title ?? "");
+  const [lockValue, setLockValue] = useState(() => initialAccessLock(dialog.data ?? {}));
+  // Validate lần đầu khi submit, rồi khi gõ (quy ước báo lỗi form). KHÔNG disable
+  // nút Lưu vì lịch sai — disable giấu mất ô nào sai.
+  const [tried, setTried] = useState(false);
+
+  const submit = () => {
+    setTried(true);
+    if (accessLockWindowInvalid(lockValue)) return;
+    onSubmit({ title, ...accessLockBody(lockValue) });
+  };
 
   return (
     <ModernDialog
       open
       onClose={onClose}
-      maxWidth="xs"
+      maxWidth="sm"
       title={dialog.mode === "create" ? t("teach.section.add") : t("teach.section.edit")}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button
-            variant="contained"
-            onClick={() => onSubmit(title)}
-            disabled={!title.trim()}
-            loading={busy}
-          >
+          <Button variant="contained" onClick={submit} disabled={!title.trim()} loading={busy}>
             {t("common.save")}
           </Button>
         </>
@@ -3098,6 +3069,18 @@ function SectionDialog({
           required
           fullWidth
           autoFocus
+        />
+        <Typography variant="overline" color="text.secondary">
+          {t("teach.module.accessSection")}
+        </Typography>
+        <AccessLockFields
+          scope="section"
+          hasPassword={!!dialog.data?.hasPassword}
+          value={lockValue}
+          onChange={setLockValue}
+          busy={busy}
+          showWindowError={tried}
+          idPrefix="section-access"
         />
       </Stack>
     </ModernDialog>
