@@ -2958,7 +2958,7 @@ export const en: Messages = {
       resetWillKeep: "WILL KEEP",
       resetDeleteLessonProgress: "Lesson progress",
       resetDeleteQuizAttempts: "Quiz attempts",
-      resetDeleteModuleUnlocks: "Password-unlocked modules",
+      resetDeleteModuleUnlocks: "Password-unlocked modules, sections and lessons",
       resetDeleteGraduation: "Course completion mark",
       resetKeepSubmissions: "Submitted work and graded scores",
       resetKeepNotes: "Notes / highlights",

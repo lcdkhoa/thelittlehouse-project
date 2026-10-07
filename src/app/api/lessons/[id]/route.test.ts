@@ -115,6 +115,16 @@ describe("GET /api/lessons/[id]", () => {
     expect(body.data.videoUrl).toBeNull();
   });
 
+  it("withholds bunnyVideoId too when the lesson is locked (BR-10)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
+    prismaMock.lesson.findUnique.mockResolvedValue({ id: "l1", bunnyVideoId: "bunny-1" });
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.bunnyVideoId).toBeNull();
+  });
+
   it("returns 404 when the viewer cannot see the lesson", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));

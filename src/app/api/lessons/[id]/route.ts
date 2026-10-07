@@ -39,6 +39,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     return jsonOk({
       ...serializeLockable(lesson),
       videoUrl: gate.lock.locked ? null : lesson.videoUrl,
+      bunnyVideoId: gate.lock.locked ? null : lesson.bunnyVideoId,
       audioUrl: gate.lock.locked ? null : lesson.audioUrl,
       audioTranscript: gate.lock.locked
         ? null

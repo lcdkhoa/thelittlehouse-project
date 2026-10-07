@@ -249,6 +249,21 @@ describe("getCoursePlayerData", () => {
     expect(result!.modules[0].lessons[0].videoUrl).toBe("http://v");
   });
 
+  it("a student forging the sim-unlock cookie + simulate flag does NOT open a password module", async () => {
+    cookieValue.current = "m1";
+    const locked = moduleRow({
+      passwordHash: "hash",
+      lessons: [lesson({ id: "l1", type: "VIDEO", videoUrl: "http://v" })],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", student, { simulate: true });
+    expect(result!.modules[0].lock.locked).toBe(true);
+    expect(result!.modules[0].lessons[0].lock.locked).toBe(true);
+    expect(result!.modules[0].lessons[0].videoUrl).toBeNull();
+  });
+
   it("keeps a scheduled module locked for an admin while simulating", async () => {
     const scheduled = moduleRow({ availableFrom: new Date(Date.now() + 3_600_000) });
     prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [scheduled] }));
