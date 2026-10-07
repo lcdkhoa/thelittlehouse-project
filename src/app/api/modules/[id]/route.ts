@@ -3,10 +3,10 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
-import { computeModuleLock } from "@/lib/module-gating";
+import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
-import { serializeModule } from "@/utils/get-course";
+import { serializeLockable, serializeModule } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
 
 export const runtime = "nodejs";
@@ -20,12 +20,18 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
+    const viewerId = ctx.user?.id ?? "";
     const mod = await prisma.module.findUnique({
       where: { id },
       include: {
-        lessons: { orderBy: { sortOrder: "asc" } },
+        // Bài + nhóm kèm unlock của người xem: khoá hiệu lực 3 tầng (D-410).
+        lessons: {
+          orderBy: { sortOrder: "asc" },
+          include: { unlocks: { where: { userId: viewerId }, select: { id: true } } },
+        },
+        sections: { include: { unlocks: { where: { userId: viewerId }, select: { id: true } } } },
         course: { select: { ownerId: true } },
-        unlocks: { where: { userId: ctx.user?.id ?? "" }, select: { id: true } },
+        unlocks: { where: { userId: viewerId }, select: { id: true } },
       },
     });
     if (!mod) return jsonError(404, "Module not found");
@@ -46,8 +52,29 @@ export async function GET(req: NextRequest, { params }: Params) {
       isUnlocked: mod.unlocks.length > 0,
       isOwnerOrAdmin,
     });
-    const { course: _course, unlocks: _unlocks, lessons, ...flat } = mod;
-    const safeLessons = lock.locked ? lessons.map((l) => ({ ...l, videoUrl: null })) : lessons;
+    const { course: _course, unlocks, sections, lessons, ...flat } = mod;
+    // Bài bị khoá ở BẤT KỲ tầng nào (chương / nhóm / bài) bị giữ lại đủ bốn trường
+    // như player (BR-10, D-410); không bao giờ trả passwordHash/unlocks (BR-9).
+    const unlockedIds = new Set<string>();
+    if (unlocks.length > 0) unlockedIds.add(flat.id);
+    for (const s of sections) if (s.unlocks.length > 0) unlockedIds.add(s.id);
+    for (const l of lessons) if (l.unlocks.length > 0) unlockedIds.add(l.id);
+    const sectionById = new Map(sections.map((s) => [s.id, s]));
+    const safeLessons = lessons.map(({ unlocks: _lessonUnlocks, ...l }) => {
+      const lessonLock = computeAccessLock({
+        tiers: lessonLockTiers({
+          module: flat,
+          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+          lesson: l,
+        }),
+        unlockedIds,
+        isOwnerOrAdmin,
+      });
+      const safe = serializeLockable(l);
+      return lessonLock.locked
+        ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
+        : safe;
+    });
 
     return jsonOk({
       ...serializeModule(flat),

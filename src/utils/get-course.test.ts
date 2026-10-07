@@ -62,23 +62,24 @@ function baseModule(overrides: Partial<Record<string, unknown>> = {}) {
     availableFrom: null,
     availableUntil: null,
     lessons: [
-      { id: "l2", sortOrder: 2, title: "L2", videoUrl: "http://v2" },
-      { id: "l1", sortOrder: 1, title: "L1", videoUrl: "http://v1" },
+      { id: "l2", sortOrder: 2, title: "L2", videoUrl: "http://v2", unlocks: [] },
+      { id: "l1", sortOrder: 1, title: "L1", videoUrl: "http://v1", unlocks: [] },
     ],
     sections: [
-      { id: "s2", sortOrder: 2, title: "S2" },
-      { id: "s1", sortOrder: 1, title: "S1" },
+      { id: "s2", sortOrder: 2, title: "S2", unlocks: [] },
+      { id: "s1", sortOrder: 1, title: "S1", unlocks: [] },
     ],
     unlocks: [],
     ...overrides,
   };
 }
 
-function baseCourse(modules: unknown[] = [baseModule()]) {
+function baseCourse(modules: unknown[] = [baseModule()], teachers: unknown[] = []) {
   return {
     id: "c1",
     slug: "course-1",
     ownerId: "owner-1",
+    teachers,
     modules,
   };
 }
@@ -120,6 +121,110 @@ describe("getCourseDetailById", () => {
 
     const result = await getCourseDetailById("c1", null);
     expect(result!.modules.map((m) => m.id)).toEqual(["m2", "m1"]);
+  });
+});
+
+const LOCK_FIELDS = ["videoUrl", "bunnyVideoId", "audioUrl", "audioTranscript"] as const;
+
+describe("khoá nhóm/bài trong cây editor (D-410)", () => {
+  const FUTURE = new Date("2999-01-01");
+  /** s1 khoá mật khẩu; l1 thuộc s1; l2 ngoài nhóm có lịch tương lai; l3 ngoài nhóm, mở. */
+  function lockedTree() {
+    const media = {
+      videoUrl: "http://v",
+      bunnyVideoId: "b",
+      audioUrl: "http://a",
+      audioTranscript: "t",
+    };
+    return baseModule({
+      sections: [{ id: "s1", sortOrder: 1, title: "S1", passwordHash: "hash", unlocks: [] }],
+      lessons: [
+        { id: "l1", sortOrder: 1, sectionId: "s1", title: "L1", ...media, unlocks: [] },
+        {
+          id: "l2",
+          sortOrder: 2,
+          sectionId: null,
+          title: "L2",
+          availableFrom: FUTURE,
+          ...media,
+          unlocks: [],
+        },
+        { id: "l3", sortOrder: 3, sectionId: null, title: "L3", ...media, unlocks: [] },
+      ],
+    });
+  }
+  const byId = (r: Awaited<ReturnType<typeof getCourseDetailById>>, id: string) =>
+    r!.modules[0].lessons.find((l) => l.id === id)!;
+
+  it("học sinh: bài trong nhóm khoá và bài có lịch riêng bị giữ lại đủ 4 trường; bài mở thì không", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()]));
+    const r = await getCourseDetailById("c1", user);
+    for (const id of ["l1", "l2"]) {
+      for (const k of LOCK_FIELDS) expect(byId(r, id)[k]).toBeNull();
+    }
+    for (const k of LOCK_FIELDS) expect(byId(r, "l3")[k]).not.toBeNull();
+  });
+
+  it("không bao giờ lộ passwordHash hay unlocks ở nhóm và bài; nhóm có hasPassword", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()]));
+    const r = await getCourseDetailById("c1", user);
+    const sec = r!.modules[0].sections[0] as Record<string, unknown>;
+    expect(sec.hasPassword).toBe(true);
+    expect(sec).not.toHaveProperty("passwordHash");
+    expect(sec).not.toHaveProperty("unlocks");
+    for (const l of r!.modules[0].lessons) {
+      expect(l).not.toHaveProperty("passwordHash");
+      expect(l).not.toHaveProperty("unlocks");
+    }
+  });
+
+  it("đã mở mật khẩu nhóm ⇒ bài trong nhóm không bị giữ lại", async () => {
+    const tree = lockedTree();
+    (tree.sections[0] as { unlocks: unknown[] }).unlocks = [{ id: "u" }];
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([tree]));
+    const r = await getCourseDetailById("c1", user);
+    for (const k of LOCK_FIELDS) expect(byId(r, "l1")[k]).not.toBeNull();
+  });
+
+  it.each([
+    ["chủ khoá", { id: "owner-1", email: "o@x.com", role: "teacher" }, []],
+    ["admin", admin, []],
+    // D-411: bug có sẵn — co-teacher ACCEPTED từng bị coi như học sinh trong editor.
+    ["co-teacher ACCEPTED", { id: "ct1", email: "ct@x.com", role: "teacher" }, [{ id: "t-row" }]],
+  ])("%s thấy đủ nội dung của bài khoá", async (_n, viewer, teachers) => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()], teachers));
+    const r = await getCourseDetailById("c1", viewer);
+    for (const id of ["l1", "l2"]) {
+      for (const k of LOCK_FIELDS) expect(byId(r, id)[k]).not.toBeNull();
+    }
+  });
+
+  it("D-411 (bug có sẵn): co-teacher ACCEPTED mở editor thấy videoUrl kể cả khi CHƯƠNG bị khoá", async () => {
+    const locked = baseModule({ passwordHash: "hash" });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([locked], [{ id: "t-row" }]));
+    const r = await getCourseDetailById("c1", { id: "ct1", email: "ct@x.com", role: "teacher" });
+    expect(r!.modules[0].locked).toBe(false);
+    expect(r!.modules[0].lessons.every((l) => l.videoUrl != null)).toBe(true);
+  });
+
+  it("giáo viên NGOÀI đội ngũ bị giữ lại như học sinh", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()], []));
+    const r = await getCourseDetailById("c1", { id: "t9", email: "t9@x.com", role: "teacher" });
+    for (const k of LOCK_FIELDS) expect(byId(r, "l1")[k]).toBeNull();
+  });
+
+  it("khoá `teachers` chỉ dùng để kiểm nhân sự, không có trong output", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()], [{ id: "x" }]));
+    expect(await getCourseDetailById("c1", user)).not.toHaveProperty("teachers");
+  });
+
+  it("fetch: unlock của người xem được lọc ở nhóm và bài; teachers lọc ACCEPTED theo người xem", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    await getCourseDetailById("c1", user);
+    const inc = prismaMock.course.findUnique.mock.calls[0][0].include;
+    expect(inc.modules.include.lessons.include.unlocks.where.userId).toBe("u1");
+    expect(inc.modules.include.sections.include.unlocks.where.userId).toBe("u1");
+    expect(inc.teachers.where).toEqual({ userId: "u1", status: "ACCEPTED" });
   });
 });
 
