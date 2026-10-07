@@ -677,6 +677,21 @@ describe("getLessonGate", () => {
       expect(gate?.lock.locked).toBe(true);
     });
 
+    it.each([
+      ["chương", { passwordHash: "salt:hash" }, {}, "m1"],
+      ["bài", {}, { passwordHash: "salt:hash" }, "l1"],
+    ])(
+      "học sinh giả cookie id %s + simulate=1 KHÔNG mở được khoá mật khẩu",
+      async (_n, modOver, lessonOver, id) => {
+        cookieValue.current = id;
+        prismaMock.lesson.findUnique.mockResolvedValue(
+          lessonRow({ id: "m1", ...modOver }, lessonOver),
+        );
+        const gate = await getLessonGate("l1", stranger, { simulate: true });
+        expect(gate?.lock.locked).toBe(true);
+      },
+    );
+
     it("changes NOTHING for a student — they are already under every restriction", async () => {
       prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ availableFrom: future() }));
       const plain = await getLessonGate("l1", stranger);

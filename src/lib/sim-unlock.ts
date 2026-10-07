@@ -12,8 +12,10 @@ import { cookies } from "next/headers";
  *
  * **Cố ý KHÔNG ký cookie.** Cookie giả mạo chỉ giúp người vốn đã vượt được mọi
  * khoá module trong preview thường (chủ khóa / trợ giảng ACCEPTED / admin — xem
- * `isOwnerOrAdmin` ở course-access.ts) bỏ qua một mật khẩu. Không ai lên quyền
- * được, và cookie chỉ được ĐỌC trên request đã qua đúng phép kiểm đó.
+ * `isOwnerOrAdmin` ở course-access.ts) bỏ qua một mật khẩu. Điều đó chỉ đúng
+ * khi NƠI ĐỌC tự kiểm nhân sự: `getLessonGate` và loader player đều gác
+ * `simulate && isOwnerOrAdmin` trước khi đọc (sửa sau review D-410 — trước đó đọc
+ * cho mọi người, học sinh giả cookie là vượt khoá mật khẩu).
  */
 export const SIM_UNLOCK_MAX = 50;
 

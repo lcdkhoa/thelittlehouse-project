@@ -393,9 +393,12 @@ export async function getLessonGate(
     });
   // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở bảng unlock (D-349). Cookie
   // chứa id của MỌI tầng (cuid không trùng giữa các bảng).
-  const unlockedIds: Set<string> = opts.simulate
-    ? await readSimUnlockedModuleIds(mod.courseId)
-    : new Set<string>();
+  // Chỉ NHÂN SỰ mới được đọc cookie: cookie không ký, nên học sinh tự đặt được —
+  // đọc nó cho mọi người là cho học sinh vượt khoá mật khẩu bằng `?simulate=1`.
+  const unlockedIds: Set<string> =
+    opts.simulate && isOwnerOrAdmin
+      ? await readSimUnlockedModuleIds(mod.courseId)
+      : new Set<string>();
   // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410): id đã mở của người xem ở cả
   // ba tầng, cộng cookie mô phỏng ở trên.
   if (mod.unlocks.length > 0) unlockedIds.add(mod.id);
