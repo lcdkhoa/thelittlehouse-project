@@ -52,7 +52,7 @@ describe("LessonStatsTable", () => {
       { locale: "en" },
     );
     expect(screen.getByText("4")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /grade|chấm/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^(grade|chấm) \d+$/i }));
     expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1");
   });
 
@@ -100,6 +100,45 @@ describe("LessonStatsTable", () => {
       { locale: "en" },
     );
     expect(screen.getByText("2 alerts")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /grade|chấm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(grade|chấm) \d+$/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("LessonStatsTable initial filter (deep link from the overview)", () => {
+  it("needGrading opens with only items that have ungraded work, and its chip toggles off", () => {
+    renderWithProviders(
+      <LessonStatsTable
+        courseId="c1"
+        initialFilter="needGrading"
+        rows={[
+          base({ lessonId: "g", title: "Needs grading", ungraded: 2 }),
+          base({ lessonId: "r", title: "Risk only", type: "QUIZ", ungraded: 0, highRisk: 3 }),
+          base({ lessonId: "m", title: "Missing only", ungraded: 0, missing: 4 }),
+        ]}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByText("Needs grading")).toBeInTheDocument();
+    expect(screen.queryByText("Risk only")).not.toBeInTheDocument();
+    expect(screen.queryByText("Missing only")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Waiting to be graded"));
+    expect(screen.getByText("Risk only")).toBeInTheDocument();
+    expect(screen.getByText("Missing only")).toBeInTheDocument();
+  });
+
+  it("shows every item by default (no hidden filter)", () => {
+    renderWithProviders(
+      <LessonStatsTable
+        courseId="c1"
+        rows={[
+          base({ lessonId: "a", title: "A", ungraded: 0 }),
+          base({ lessonId: "b", title: "B", ungraded: 1 }),
+        ]}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByText("A")).toBeInTheDocument();
+    expect(screen.getByText("B")).toBeInTheDocument();
   });
 });

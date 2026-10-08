@@ -332,3 +332,45 @@ describe("RosterTable — remove from class failures", () => {
     );
   });
 });
+
+describe("RosterTable initial progress filter (deep links from the overview)", () => {
+  const props = {
+    courseId: "c1",
+    courseTitle: "Course",
+    classId: "cls-m",
+    classKind: "MANAGED" as const,
+    classStatus: "ACTIVE" as const,
+  };
+
+  it("opens pre-filtered to learners falling behind when initialProgressFilter=behind", () => {
+    renderRoster(
+      <RosterTable
+        {...props}
+        rows={[
+          ...ROWS,
+          row({ userId: "4", name: "Dũng", email: "dung@x.com", completed: 3, percent: 39 }),
+          row({ userId: "5", name: "Em", email: "em@x.com", completed: 4, percent: 40 }),
+        ]}
+        initialProgressFilter="behind"
+      />,
+    );
+    expect(screen.getByText("An")).toBeInTheDocument(); // 0%
+    expect(screen.getByText("Dũng")).toBeInTheDocument(); // 39%
+    expect(screen.queryByText("Em")).not.toBeInTheDocument(); // 40% = đúng ngưỡng, KHÔNG tụt
+    expect(screen.queryByText("Bình")).not.toBeInTheDocument();
+    expect(screen.queryByText("Chi")).not.toBeInTheDocument();
+  });
+
+  it("shows every learner when no initial filter is given", () => {
+    renderRoster(<RosterTable {...props} rows={ROWS} />);
+    expect(screen.getByText("An")).toBeInTheDocument();
+    expect(screen.getByText("Bình")).toBeInTheDocument();
+    expect(screen.getByText("Chi")).toBeInTheDocument();
+  });
+
+  it("opens pre-filtered to missing work when initialProgressFilter=hasMissing", () => {
+    renderRoster(<RosterTable {...props} rows={ROWS} initialProgressFilter="hasMissing" />);
+    expect(screen.getByText("Bình")).toBeInTheDocument(); // missing 2
+    expect(screen.queryByText("An")).not.toBeInTheDocument();
+  });
+});

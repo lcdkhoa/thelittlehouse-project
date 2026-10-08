@@ -1,24 +1,21 @@
 import { Box } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
+import { isBehind } from "@/lib/classroom-filters";
 import { buildGradebook } from "@/lib/gradebook";
-import { getGradingQueue, getGradingQueueCounts } from "@/lib/teacher-hub";
-import { getT } from "@/i18n/server";
+import { getCourseLessonStats, getGradingQueue, getGradingQueueCounts } from "@/lib/teacher-hub";
 import { prisma } from "@/lib/prisma";
-import StatStrip, { Stat } from "@/components/StatStrip";
-import { ChartBarIcon, ClipboardCheckIcon, GradeIcon, SproutIcon } from "@/components/icons";
-import GradingQueue from "../components/GradingQueue";
-import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
-import FallingBehindPanel, { type BehindRow } from "./components/FallingBehindPanel";
-import ModuleProgressPanel from "./components/ModuleProgressPanel";
+import ClassStatsStrip from "./components/ClassStatsStrip";
+import ClassWorkPanel, { type BehindRow, type UpcomingRow } from "./components/ClassWorkPanel";
+import ModuleRoutePanel from "./components/ModuleRoutePanel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Dưới ngưỡng này thì coi là đang tụt lại so với lớp. */
-const BEHIND_PERCENT = 40;
-const BEHIND_LIST = 3;
-const CLASS_QUEUE_PREVIEW = 3;
+/** Số dòng mỗi danh sách trong panel "Việc của lớp này". */
+const WORK_PREVIEW = 5;
+/** Số hạn nộp hiện ở trạng thái "lớp đang ổn". */
+const UPCOMING_LIST = 2;
 
 /**
  * Tab Tổng quan của một lớp — trả lời "lớp này đang tắc ở đâu", thứ mà tầng 1
@@ -34,14 +31,14 @@ export default async function ClassroomOverviewPage({
   const { courseId } = await params;
   const { class: classId } = await searchParams;
   const { user, activeClass } = await requireClassroomAccess(courseId, classId);
-  const t = await getT();
 
   const classOpts = activeClass ? { classId: activeClass.id } : {};
 
   const [progress, gb, queue, counts, lessons] = await Promise.all([
     getCourseProgress(courseId, classOpts),
     buildGradebook(courseId, classOpts),
-    getGradingQueue(user, { courseId, take: CLASS_QUEUE_PREVIEW }),
+    // Chữ trên chip là "Chờ chấm" ⇒ chỉ SUBMITTED; bài "trả lại" đang đợi học sinh.
+    getGradingQueue(user, { courseId, take: WORK_PREVIEW, status: "SUBMITTED" }),
     getGradingQueueCounts(user, courseId),
     prisma.lesson.findMany({
       where: { module: { courseId } },
@@ -83,18 +80,18 @@ export default async function ClassroomOverviewPage({
   const firstModuleTitle = progress.byModule[0]?.title ?? "";
 
   const behind = perUserPercent
-    .filter((u) => u.percent < BEHIND_PERCENT)
+    .filter((u) => isBehind(u.percent))
     .sort((a, b) => a.percent - b.percent);
 
   const behindUsers = behind.length
     ? await prisma.user.findMany({
-        where: { id: { in: behind.slice(0, BEHIND_LIST).map((b) => b.userId) } },
+        where: { id: { in: behind.slice(0, WORK_PREVIEW).map((b) => b.userId) } },
         select: { id: true, name: true, email: true, image: true },
       })
     : [];
   const userById = new Map(behindUsers.map((u) => [u.id, u]));
 
-  const behindRows: BehindRow[] = behind.slice(0, BEHIND_LIST).map((b) => {
+  const behindRows: BehindRow[] = behind.slice(0, WORK_PREVIEW).map((b) => {
     const u = userById.get(b.userId);
     return {
       userId: b.userId,
@@ -109,44 +106,69 @@ export default async function ClassroomOverviewPage({
     };
   });
 
+  const withClass = (path: string, filter?: string) => {
+    const p = new URLSearchParams();
+    if (filter) p.set("filter", filter);
+    if (activeClass) p.set("class", activeClass.id);
+    const qs = p.toString();
+    return `/teach/classroom/${courseId}/${path}${qs ? `?${qs}` : ""}`;
+  };
+
+  // Chỉ khi lớp thật sự ổn mới cần "sắp tới" — đừng trả giá một truy vấn nữa lúc đang bận.
+  const calm = counts.submitted === 0 && behind.length === 0;
+  const now = Date.now();
+  const upcoming: UpcomingRow[] = calm
+    ? (await getCourseLessonStats(courseId, classOpts))
+        .filter((s) => s.dueAt != null && s.dueAt.getTime() > now)
+        .sort((a, b) => a.dueAt!.getTime() - b.dueAt!.getTime())
+        .slice(0, UPCOMING_LIST)
+        .map((s) => ({
+          lessonId: s.lessonId,
+          title: s.title,
+          dueAt: s.dueAt!.toISOString(),
+          submitted: s.submitted,
+          totalStudents: s.totalStudents,
+        }))
+    : [];
+
   return (
     <>
-      <StatStrip>
-        <Stat
-          icon={<ChartBarIcon size={20} />}
-          value={`${avgProgress}%`}
-          label={t("teach.hub.overview.avgProgress")}
-          palette="primary"
-        />
-        <Stat
-          icon={<ClipboardCheckIcon size={20} />}
-          value={counts.total}
-          label={t("teach.hub.stats.toGrade")}
-          palette="error"
-        />
-        <Stat
-          icon={<GradeIcon size={20} />}
-          value={avgScore != null ? `${avgScore}%` : "—"}
-          label={t("teach.hub.overview.avgScore")}
-          palette="info"
-        />
-        <Stat
-          icon={<SproutIcon size={20} />}
-          value={behind.length}
-          label={t("teach.hub.overview.fallingBehind")}
-          palette="warning"
-        />
-      </StatStrip>
+      <ClassStatsStrip
+        avgProgress={avgProgress}
+        avgScore={avgScore}
+        students={progress.totalStudents}
+      />
 
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "1.65fr 1fr" },
+          gridTemplateColumns: { xs: "1fr", md: "1.55fr 1fr" },
           gap: 2,
-          alignItems: "start",
+          // Hai panel cao bằng nhau; mỗi panel tự ghim chân xuống đáy.
+          alignItems: "stretch",
         }}
       >
-        <ModuleProgressPanel
+        <ClassWorkPanel
+          courseId={courseId}
+          grade={{
+            total: counts.submitted,
+            rows: queue.map((q) => ({
+              submissionId: q.submissionId,
+              studentName: q.student.name,
+              studentImage: q.student.image,
+              lessonId: q.lessonId,
+              lessonTitle: q.lessonTitle,
+              submittedAt: q.submittedAt.toISOString(),
+            })),
+          }}
+          behind={{ total: behind.length, rows: behindRows }}
+          upcoming={upcoming}
+          gradeHref={withClass("lessons", "need-grading")}
+          behindHref={withClass("students", "behind")}
+          gradebookHref={withClass("gradebook")}
+        />
+
+        <ModuleRoutePanel
           modules={progress.byModule.map((m) => ({
             moduleId: m.moduleId,
             title: m.title,
@@ -155,49 +177,6 @@ export default async function ClassroomOverviewPage({
           }))}
           totalStudents={progress.totalStudents}
         />
-
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <GradingQueue
-            title={t("teach.hub.overview.classWork")}
-            total={counts.total}
-            items={queue.map((q) => ({
-              submissionId: q.submissionId,
-              status: q.status,
-              submittedAt: q.submittedAt.toISOString(),
-              student: { id: q.student.id, name: q.student.name, image: q.student.image },
-              lessonId: q.lessonId,
-              lessonTitle: q.lessonTitle,
-              courseId: q.courseId,
-              courseTitle: q.courseTitle,
-              questionCount: q.questionCount,
-              attachmentCount: q.attachmentCount,
-            }))}
-            footer={
-              counts.total > 0 ? (
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    px: { xs: 2, sm: 2.5 },
-                    py: 1.25,
-                    borderTop: "1px solid",
-                    borderColor: "divider",
-                  }}
-                >
-                  <HubLinkButton
-                    href={`/teach/classroom/${courseId}/lessons`}
-                    buttonVariant="ghost"
-                    size="small"
-                  >
-                    {t("teach.hub.overview.toLessonsTab")}
-                  </HubLinkButton>
-                </Box>
-              ) : null
-            }
-          />
-
-          <FallingBehindPanel courseId={courseId} rows={behindRows} />
-        </Box>
       </Box>
     </>
   );

@@ -28,6 +28,13 @@ interface ModernPaginationProps {
   pageSizeOptions?: readonly number[];
   /** The default page size — when selected the param is omitted from the URL. */
   defaultPageSize?: number;
+  /**
+   * Forwarded to every page `<Link>`. Default (omitted) keeps Next's behaviour. Pass
+   * `false` when the list is not at the top of the page — e.g. two paged panels on one
+   * page — otherwise Next pulls the page up and the list the reader just paged leaves
+   * the screen (measured D-418: inbox top at y=970 in a 900px viewport).
+   */
+  scroll?: boolean;
 }
 
 /**
@@ -48,6 +55,7 @@ export default function ModernPagination({
   hideLabel,
   pageSizeOptions,
   defaultPageSize,
+  scroll,
 }: ModernPaginationProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -132,7 +140,12 @@ export default function ModernPagination({
             item.page == null || item.disabled ? (
               <PaginationItem {...item} />
             ) : (
-              <PaginationItem component={Link} href={hrefFor(item.page)} {...item} />
+              <PaginationItem
+                component={Link}
+                href={hrefFor(item.page)}
+                scroll={scroll}
+                {...item}
+              />
             )
           }
         />

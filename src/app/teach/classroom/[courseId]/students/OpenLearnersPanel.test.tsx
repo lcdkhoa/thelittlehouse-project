@@ -120,3 +120,25 @@ describe("OpenLearnersPanel", () => {
     await waitFor(() => expect(btn.querySelector(".MuiCircularProgress-root")).toBeNull());
   });
 });
+
+describe("OpenLearnersPanel embedded", () => {
+  it("embedded drops the panel frame but keeps admit working", async () => {
+    const user = userEvent.setup();
+    renderPanel({ embedded: true });
+    expect(screen.queryByText(/Self-paced learners \(2\)/)).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("checkbox")[0]!); // "select all"
+    await user.click(screen.getByRole("button", { name: /Admit to class \(2\)/i }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+  });
+
+  it("not embedded still shows the framed title", () => {
+    renderPanel();
+    expect(screen.getByText(/Self-paced learners \(2\)/)).toBeInTheDocument();
+  });
+
+  it("embedded with no learners shows just the empty state, no frame title", () => {
+    renderPanel({ embedded: true, learners: [] });
+    expect(screen.getByText(/No self-paced learners/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Self-paced learners \(0\)/)).not.toBeInTheDocument();
+  });
+});

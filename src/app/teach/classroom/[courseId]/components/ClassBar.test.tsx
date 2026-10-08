@@ -90,7 +90,59 @@ function renderBar(classes: ClassBarClass[], search = "") {
   );
 }
 
+/** Mở menu `⋯` của ClassBar rồi chọn một mục. */
+async function pickFromMenu(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  await user.click(screen.getByRole("button", { name: /Class actions/i }));
+  await user.click(await screen.findByRole("menuitem", { name }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+}
+
 describe("ClassBar", () => {
+  it("puts Edit / End / Delete in the ⋯ menu, not on the bar", async () => {
+    const user = userEvent.setup();
+    renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
+    expect(screen.queryByRole("button", { name: /^Edit class$/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Class actions/i }));
+    expect(await screen.findByRole("menuitem", { name: /^Edit class$/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^End class$/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Delete class$/i })).toBeInTheDocument();
+  });
+
+  it("omits Delete from the menu while the class still has learners", async () => {
+    const user = userEvent.setup();
+    renderBar([managedActive, open], "class=cls-m"); // seatCount 3
+    await user.click(screen.getByRole("button", { name: /Class actions/i }));
+    expect(await screen.findByRole("menuitem", { name: /^End class$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /^Delete class$/i })).not.toBeInTheDocument();
+  });
+
+  it("has no ⋯ menu for the OPEN class", () => {
+    renderBar([managedActive, open], "class=cls-o");
+    expect(screen.queryByRole("button", { name: /Class actions/i })).not.toBeInTheDocument();
+  });
+
+  it("has no ⋯ menu for an ENDED managed class", () => {
+    renderBar([{ ...managedActive, status: "ENDED" }, open], "class=cls-m");
+    expect(screen.queryByRole("button", { name: /Class actions/i })).not.toBeInTheDocument();
+  });
+
+  it("has no ⋯ menu and no Create when canManage is false", () => {
+    searchParamsRef.current = new URLSearchParams("class=cls-m");
+    renderWithProviders(
+      <SnackbarProvider>
+        <ClassBar courseId="c1" classes={[managedActive, open]} canManage={false} />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    expect(screen.queryByRole("button", { name: /Class actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create class/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the learner count of the selected class next to the picker", () => {
+    renderBar([managedActive, open], "class=cls-m");
+    expect(screen.getByText("3 learners")).toBeInTheDocument();
+  });
+
   it("hides Create when a MANAGED ACTIVE class already exists", () => {
     renderBar([managedActive, open]);
     expect(screen.queryByRole("button", { name: /Create class/i })).not.toBeInTheDocument();
@@ -119,7 +171,7 @@ describe("ClassBar", () => {
   it("defaults EndClassDialog to review mode", async () => {
     const user = userEvent.setup();
     renderBar([managedActive, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^End class$/i }));
+    await pickFromMenu(user, /^End class$/i);
     const review = screen.getByRole("radio", { name: /Keep review access/i });
     expect(review).toBeChecked();
   });
@@ -132,7 +184,7 @@ describe("ClassBar", () => {
       anchor: "ENROLLMENT",
     };
     renderBar([withNote, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+    await pickFromMenu(user, /^Edit class$/i);
 
     expect(screen.getByDisplayValue("ghi chú cũ")).toBeInTheDocument();
     // Anchor Select shows the ENROLLMENT option label.
@@ -155,7 +207,7 @@ describe("ClassBar", () => {
     const user = userEvent.setup();
     apiClientMock.mockRejectedValueOnce(new Error("CLASS_HAS_HISTORY"));
     renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    await pickFromMenu(user, /^Delete class$/i);
     // Confirm dialog has another Delete class button.
     const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
     await user.click(buttons[buttons.length - 1]!);
@@ -177,7 +229,7 @@ describe("ClassBar", () => {
       return Promise.resolve({});
     });
     renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    await pickFromMenu(user, /^Delete class$/i);
     const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
     await user.click(buttons[buttons.length - 1]!);
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -217,7 +269,7 @@ describe("ClassBar", () => {
       });
     });
     renderBar([managedActive, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+    await pickFromMenu(user, /^Edit class$/i);
     await user.click(screen.getByRole("button", { name: /^Save$/i }));
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
     resolveEdit({});
@@ -233,7 +285,7 @@ describe("ClassBar", () => {
       });
     });
     renderBar([managedActive, open], "class=cls-m");
-    await user.click(screen.getByRole("button", { name: /^End class$/i }));
+    await pickFromMenu(user, /^End class$/i);
     await user.click(await screen.findByRole("button", { name: /^End · 3 learners$/i }));
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
     resolveEnd({});

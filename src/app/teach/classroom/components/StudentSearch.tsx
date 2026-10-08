@@ -11,7 +11,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
  * Tra cứu học viên trên mọi lớp, ngay ở tầng 1 của hub (D-283) — thay cho trang
  * `/teach/students` cũ đã bị gỡ.
  *
- * URL-driven như `CourseFilter` bên cạnh, và cố ý GIỮ `?course=` đang có: nếu
+ * URL-driven, và cố ý GIỮ `?course=` đang có (link cũ từ `/teach/students`): nếu
  * giáo viên đã lọc về một lớp thì ô tìm kiếm phải tìm trong đúng lớp đó, chứ
  * không âm thầm mở rộng lại ra toàn bộ.
  *

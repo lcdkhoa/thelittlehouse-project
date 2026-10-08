@@ -79,6 +79,11 @@ export default async function ClassroomCourseLayout({
         sx={{ mb: 2 }}
       />
       <Suspense fallback={null}>
+        {/* `canManage` luôn true là ĐÚNG: chỉ chủ khóa, co-teacher ACCEPTED và admin qua
+            được `requireClassroomAccess`, và cả ba đều được server cho tạo/sửa/kết thúc/
+            xóa lớp (`/api/courses/[id]/classes` + `/api/classes/[id]` dùng
+            `requirePermission({ courseId })`, không `requireOwner`). Ẩn menu với co-teacher
+            sẽ làm UI hẹp hơn quyền thật. */}
         <ClassBar courseId={courseId} classes={classes} canManage />
       </Suspense>
       <Suspense fallback={null}>

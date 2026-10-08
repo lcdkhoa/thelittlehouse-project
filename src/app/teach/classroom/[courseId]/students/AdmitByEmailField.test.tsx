@@ -101,3 +101,21 @@ describe("AdmitByEmailField", () => {
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 });
+
+describe("AdmitByEmailField embedded", () => {
+  const renderField = (embedded?: boolean) =>
+    renderWithProviders(
+      <SnackbarProvider>
+        <AdmitByEmailField classId="cls-m" embedded={embedded} />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+
+  it("embedded drops the panel title; default keeps it", () => {
+    const first = renderField(true);
+    expect(screen.queryByText("Invite / admit by email")).not.toBeInTheDocument();
+    first.unmount();
+    renderField();
+    expect(screen.getByText("Invite / admit by email")).toBeInTheDocument();
+  });
+});
