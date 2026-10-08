@@ -1,4 +1,5 @@
 import { rosterFilterFromQuery } from "@/lib/classroom-filters";
+import { Box } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
@@ -6,9 +7,7 @@ import { getSeatStatus } from "@/lib/class-seats";
 import { getCourseLessonStats } from "@/lib/teacher-hub";
 import { prisma } from "@/lib/prisma";
 import { requireClassroomAccess } from "../access";
-import AdmitByEmailField from "./AdmitByEmailField";
-import OpenLearnersPanel from "./OpenLearnersPanel";
-import PendingInvitesList from "./PendingInvitesList";
+import AddStudentsDialog from "./AddStudentsDialog";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
 export const runtime = "nodejs";
@@ -139,18 +138,20 @@ export default async function ClassroomStudentsPage({
 
   return (
     <>
-      <OpenLearnersPanel
-        classId={managedActive?.id ?? null}
-        learners={openLearners.map((l) => ({
-          id: l.id,
-          name: l.name,
-          email: l.email,
-          image: l.image,
-        }))}
-        seatsRemaining={seatsRemaining}
-      />
-      <AdmitByEmailField classId={managedActive?.id ?? null} />
-      <PendingInvitesList classId={managedActive?.id ?? null} />
+      {managedActive ? (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
+          <AddStudentsDialog
+            classId={managedActive.id}
+            learners={openLearners.map((l) => ({
+              id: l.id,
+              name: l.name,
+              email: l.email,
+              image: l.image,
+            }))}
+            seatsRemaining={seatsRemaining}
+          />
+        </Box>
+      ) : null}
       <RosterTable
         courseId={courseId}
         courseTitle={course.title}

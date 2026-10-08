@@ -23,7 +23,14 @@ type AdmitResult = {
  * Invite / admit by email chips.
  * D-253: commit draft text on blur AND before submit so mid-type submit does not drop input.
  */
-export default function AdmitByEmailField({ classId }: { classId: string | null }) {
+export default function AdmitByEmailField({
+  classId,
+  embedded = false,
+}: {
+  classId: string | null;
+  /** Trong dialog: bỏ vỏ ModernPanel. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
@@ -97,74 +104,80 @@ export default function AdmitByEmailField({ classId }: { classId: string | null 
     .filter((r) => r.reason === "NOT_ENROLLED")
     .map((r) => r.email || t("teach.class.unknownAccount"));
 
-  return (
-    <ModernPanel title={t("teach.class.admitByEmailTitle")} sx={{ mb: 3 }}>
-      <Stack spacing={1.5}>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-          {chips.map((email) => (
-            <Chip key={email} label={email} onDelete={() => removeChip(email)} size="small" />
-          ))}
-        </Box>
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-          <ModernTextField
-            label={t("teach.class.admitByEmailPlaceholder")}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commitDraft}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === ",") {
-                e.preventDefault();
-                commitDraft();
-              }
-            }}
-            fullWidth
-            size="small"
-            disabled={pending}
-          />
-          <ModernButton
-            size="small"
-            disabled={chips.length === 0 && !draft.trim()}
-            loading={pending}
-            onClick={submit}
-          >
-            {t("teach.class.admitByEmailSubmit")}
-          </ModernButton>
-        </Stack>
-
-        {result ? (
-          <Stack spacing={1}>
-            {result.admitted.length > 0 ? (
-              <ModernAlert severity="success">
-                {t("teach.class.resultAdmitted", { count: result.admitted.length })}
-              </ModernAlert>
-            ) : null}
-            {result.skipped.length > 0 ? (
-              <ModernAlert severity="info">
-                {t("teach.class.resultSkipped", { count: result.skipped.length })}
-              </ModernAlert>
-            ) : null}
-            {result.invited.length > 0 ? (
-              <ModernAlert severity="info">
-                {t("teach.class.resultInvited", { count: result.invited.length })}
-              </ModernAlert>
-            ) : null}
-            {teachers.length > 0 ? (
-              <ModernAlert severity="warning">
-                {t("teach.class.resultTeacherAccount", { emails: teachers.join(", ") })}
-              </ModernAlert>
-            ) : null}
-            {notEnrolled.length > 0 ? (
-              <ModernAlert severity="warning">
-                {t("teach.class.resultNotEnrolled", { emails: notEnrolled.join(", ") })}
-              </ModernAlert>
-            ) : null}
-          </Stack>
-        ) : null}
-
-        <Typography variant="caption" color="text.secondary">
-          {t("teach.class.admitByEmailHelp")}
-        </Typography>
+  const body = (
+    <Stack spacing={1.5}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        {chips.map((email) => (
+          <Chip key={email} label={email} onDelete={() => removeChip(email)} size="small" />
+        ))}
+      </Box>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+        <ModernTextField
+          label={t("teach.class.admitByEmailPlaceholder")}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitDraft}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              commitDraft();
+            }
+          }}
+          fullWidth
+          size="small"
+          disabled={pending}
+        />
+        <ModernButton
+          size="small"
+          disabled={chips.length === 0 && !draft.trim()}
+          loading={pending}
+          onClick={submit}
+        >
+          {t("teach.class.admitByEmailSubmit")}
+        </ModernButton>
       </Stack>
+
+      {result ? (
+        <Stack spacing={1}>
+          {result.admitted.length > 0 ? (
+            <ModernAlert severity="success">
+              {t("teach.class.resultAdmitted", { count: result.admitted.length })}
+            </ModernAlert>
+          ) : null}
+          {result.skipped.length > 0 ? (
+            <ModernAlert severity="info">
+              {t("teach.class.resultSkipped", { count: result.skipped.length })}
+            </ModernAlert>
+          ) : null}
+          {result.invited.length > 0 ? (
+            <ModernAlert severity="info">
+              {t("teach.class.resultInvited", { count: result.invited.length })}
+            </ModernAlert>
+          ) : null}
+          {teachers.length > 0 ? (
+            <ModernAlert severity="warning">
+              {t("teach.class.resultTeacherAccount", { emails: teachers.join(", ") })}
+            </ModernAlert>
+          ) : null}
+          {notEnrolled.length > 0 ? (
+            <ModernAlert severity="warning">
+              {t("teach.class.resultNotEnrolled", { emails: notEnrolled.join(", ") })}
+            </ModernAlert>
+          ) : null}
+        </Stack>
+      ) : null}
+
+      <Typography variant="caption" color="text.secondary">
+        {t("teach.class.admitByEmailHelp")}
+      </Typography>
+    </Stack>
+  );
+
+  return embedded ? (
+    body
+  ) : (
+    <ModernPanel title={t("teach.class.admitByEmailTitle")} sx={{ mb: 3 }}>
+      {body}
     </ModernPanel>
   );
 }

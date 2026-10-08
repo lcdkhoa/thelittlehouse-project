@@ -28,10 +28,13 @@ export default function OpenLearnersPanel({
   classId,
   learners,
   seatsRemaining,
+  embedded = false,
 }: {
   classId: string | null;
   learners: OpenLearner[];
   seatsRemaining: number;
+  /** Trong dialog: bỏ vỏ ModernPanel (tiêu đề + mô tả số chỗ do dialog đảm nhiệm). */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -91,96 +94,112 @@ export default function OpenLearnersPanel({
   };
 
   if (learners.length === 0) {
-    return (
+    const empty = (
+      <ModernEmptyState
+        icon={<UsersIcon size={32} />}
+        description={t("teach.class.openLearnersEmpty")}
+      />
+    );
+    return embedded ? (
+      empty
+    ) : (
       <ModernPanel title={t("teach.class.openLearnersTitle", { count: 0 })} sx={{ mb: 3 }}>
-        <ModernEmptyState
-          icon={<UsersIcon size={32} />}
-          description={t("teach.class.openLearnersEmpty")}
-        />
+        {empty}
       </ModernPanel>
     );
   }
 
-  return (
+  const admitButton = (
+    <ModernButton size="small" disabled={n === 0} loading={pending} onClick={admit}>
+      {t("teach.class.admitSelected", { count: n })}
+    </ModernButton>
+  );
+
+  const body = (
+    <Stack spacing={1.5}>
+      {embedded ? (
+        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>{admitButton}</Box>
+      ) : null}
+      {overSeats ? (
+        <ModernAlert severity="warning">{t("teach.class.notEnoughSeats")}</ModernAlert>
+      ) : null}
+      {locked ? (
+        <Stack spacing={1}>
+          <ModernAlert severity="warning">
+            {t("teach.class.seatsLocked", {
+              limit: locked.limit ?? "—",
+              current: locked.current ?? "—",
+            })}
+          </ModernAlert>
+          <ModernButton size="small" onClick={() => openUpgrade(FEATURES.MAX_ACTIVE_STUDENTS)}>
+            {t("teach.class.upgradeSeats")}
+          </ModernButton>
+        </Stack>
+      ) : null}
+
+      <FormControlLabel
+        control={
+          <Checkbox
+            checked={selected.size === allIds.length && allIds.length > 0}
+            indeterminate={selected.size > 0 && selected.size < allIds.length}
+            onChange={toggleAll}
+          />
+        }
+        label={t("teach.class.selectAll")}
+      />
+
+      <Stack spacing={0.5}>
+        {learners.map((l) => (
+          <Box
+            key={l.id}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              py: 0.5,
+              borderBottom: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            {/* Thẻ bọc là <Box> trần (không `component="label"`) nên ô tích
+                  KHÔNG lấy được tên từ nội dung hàng — khác ChoiceOptionCard.
+                  `slotProps.input`, không `inputProps`: MUI 9 bỏ qua inputProps
+                  trên SwitchBase (đo được: ra null). */}
+            <Checkbox
+              slotProps={{
+                input: {
+                  "aria-label": t("teach.class.selectLearner", {
+                    name: l.name?.trim() || l.email,
+                  }),
+                },
+              }}
+              checked={selected.has(l.id)}
+              onChange={() => toggle(l.id)}
+            />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                {l.name?.trim() || l.email}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap>
+                {l.email}
+              </Typography>
+            </Box>
+          </Box>
+        ))}
+      </Stack>
+    </Stack>
+  );
+
+  return embedded ? (
+    body
+  ) : (
     <ModernPanel
       title={t("teach.class.openLearnersTitle", { count: learners.length })}
       description={t("teach.class.seatsRemaining", { count: seatsRemaining })}
       sx={{ mb: 3 }}
-      action={
-        <ModernButton size="small" disabled={n === 0} loading={pending} onClick={admit}>
-          {t("teach.class.admitSelected", { count: n })}
-        </ModernButton>
-      }
+      action={admitButton}
     >
-      <Stack spacing={1.5}>
-        {overSeats ? (
-          <ModernAlert severity="warning">{t("teach.class.notEnoughSeats")}</ModernAlert>
-        ) : null}
-        {locked ? (
-          <Stack spacing={1}>
-            <ModernAlert severity="warning">
-              {t("teach.class.seatsLocked", {
-                limit: locked.limit ?? "—",
-                current: locked.current ?? "—",
-              })}
-            </ModernAlert>
-            <ModernButton size="small" onClick={() => openUpgrade(FEATURES.MAX_ACTIVE_STUDENTS)}>
-              {t("teach.class.upgradeSeats")}
-            </ModernButton>
-          </Stack>
-        ) : null}
-
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={selected.size === allIds.length && allIds.length > 0}
-              indeterminate={selected.size > 0 && selected.size < allIds.length}
-              onChange={toggleAll}
-            />
-          }
-          label={t("teach.class.selectAll")}
-        />
-
-        <Stack spacing={0.5}>
-          {learners.map((l) => (
-            <Box
-              key={l.id}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-                py: 0.5,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              {/* Thẻ bọc là <Box> trần (không `component="label"`) nên ô tích
-                  KHÔNG lấy được tên từ nội dung hàng — khác ChoiceOptionCard.
-                  `slotProps.input`, không `inputProps`: MUI 9 bỏ qua inputProps
-                  trên SwitchBase (đo được: ra null). */}
-              <Checkbox
-                slotProps={{
-                  input: {
-                    "aria-label": t("teach.class.selectLearner", {
-                      name: l.name?.trim() || l.email,
-                    }),
-                  },
-                }}
-                checked={selected.has(l.id)}
-                onChange={() => toggle(l.id)}
-              />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                  {l.name?.trim() || l.email}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap>
-                  {l.email}
-                </Typography>
-              </Box>
-            </Box>
-          ))}
-        </Stack>
-      </Stack>
+      {body}
     </ModernPanel>
   );
 }
