@@ -2766,6 +2766,10 @@ export const vi = {
         alertChip: "{count} cảnh báo",
         clear: "Không tồn đọng",
         coTeacher: "Đồng giảng",
+        colCourse: "Lớp",
+        colStudents: "Học sinh",
+        colProgress: "Tiến độ TB",
+        colStatus: "Cần xử lý",
         empty: "Bạn chưa dạy lớp nào.",
       },
       tabs: {

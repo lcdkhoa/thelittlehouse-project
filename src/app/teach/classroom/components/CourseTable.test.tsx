@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, renderWithProviders, screen } from "../../../../../test/render";
+import CourseTable, { type CourseCardRow } from "./CourseTable";
+
+const push = vi.fn();
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push }) }));
+
+beforeEach(() => push.mockClear());
+
+const course = (over: Partial<CourseCardRow> = {}): CourseCardRow => ({
+  id: "c1",
+  title: "English A2",
+  isOwner: true,
+  students: 28,
+  avgPercent: 64,
+  pending: 0,
+  alerts: 0,
+  ...over,
+});
+
+describe("CourseTable", () => {
+  it("shows an empty state when the teacher teaches no class", () => {
+    renderWithProviders(<CourseTable courses={[]} />, { locale: "en" });
+    expect(screen.getByText(/not teaching any class/i)).toBeInTheDocument();
+  });
+
+  it("links each row to its class and shows students and progress", () => {
+    renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
+    expect(screen.getByRole("link", { name: "English A2" })).toHaveAttribute(
+      "href",
+      "/teach/classroom/c1",
+    );
+    expect(screen.getByText("28")).toBeInTheDocument();
+    expect(screen.getByText("64%")).toBeInTheDocument();
+  });
+
+  it("clicking anywhere on the row opens the class", () => {
+    renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
+    fireEvent.click(screen.getByText("28"));
+    expect(push).toHaveBeenCalledWith("/teach/classroom/c1");
+  });
+
+  it("status chips: pending links to the filtered lessons tab, alert shows, clear shows when idle", () => {
+    renderWithProviders(
+      <CourseTable
+        courses={[
+          course({ id: "a", title: "Busy", pending: 3, alerts: 1 }),
+          course({ id: "b", title: "Idle" }),
+        ]}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByRole("link", { name: /3 to grade/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom/a/lessons?filter=need-grading",
+    );
+    expect(screen.getByText(/1 alerts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing pending/i)).toBeInTheDocument();
+  });
+
+  it("clicking the pending chip does not also open the class (no double navigation)", () => {
+    renderWithProviders(<CourseTable courses={[course({ pending: 2 })]} />, { locale: "en" });
+    fireEvent.click(screen.getByRole("link", { name: /2 to grade/i }));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("marks a class I only co-teach, and owner rows carry no such badge", () => {
+    const { unmount } = renderWithProviders(
+      <CourseTable courses={[course({ isOwner: false })]} />,
+      {
+        locale: "en",
+      },
+    );
+    expect(screen.getByText(/Co-teaching/i)).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
+    expect(screen.queryByText(/Co-teaching/i)).not.toBeInTheDocument();
+  });
+});

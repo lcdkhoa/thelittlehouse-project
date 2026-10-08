@@ -2775,6 +2775,10 @@ export const en: Messages = {
         alertChip: "{count} alerts",
         clear: "Nothing pending",
         coTeacher: "Co-teaching",
+        colCourse: "Class",
+        colStudents: "Students",
+        colProgress: "Avg progress",
+        colStatus: "Needs action",
         empty: "You are not teaching any class yet.",
       },
       tabs: {
