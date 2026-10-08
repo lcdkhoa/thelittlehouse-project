@@ -2802,6 +2802,7 @@ export const vi = {
         autoGraded: "tự chấm",
         gradeN: "Chấm {count} bài",
         alertsN: "{count} cảnh báo",
+        onlyGrading: "Chờ chấm",
         onlyPending: "Chỉ bài còn tồn đọng",
         empty: "Khóa này chưa có bài nào chấm điểm được.",
       },

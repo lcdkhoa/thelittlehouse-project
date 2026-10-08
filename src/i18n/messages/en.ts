@@ -2811,6 +2811,7 @@ export const en: Messages = {
         autoGraded: "auto-graded",
         gradeN: "Grade {count}",
         alertsN: "{count} alerts",
+        onlyGrading: "Waiting to be graded",
         onlyPending: "Only items with pending work",
         empty: "This course has no graded items yet.",
       },

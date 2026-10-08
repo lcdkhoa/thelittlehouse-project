@@ -1,3 +1,4 @@
+import { lessonFilterFromQuery } from "@/lib/classroom-filters";
 import { getCourseLessonStats } from "@/lib/teacher-hub";
 import { requireClassroomAccess } from "../access";
 import LessonStatsTable from "./LessonStatsTable";
@@ -11,10 +12,10 @@ export default async function ClassroomLessonsPage({
   searchParams,
 }: {
   params: Promise<{ courseId: string }>;
-  searchParams: Promise<{ class?: string }>;
+  searchParams: Promise<{ class?: string; filter?: string }>;
 }) {
   const { courseId } = await params;
-  const { class: classId } = await searchParams;
+  const { class: classId, filter } = await searchParams;
   const { activeClass } = await requireClassroomAccess(courseId, classId);
 
   const stats = await getCourseLessonStats(
@@ -25,6 +26,7 @@ export default async function ClassroomLessonsPage({
   return (
     <LessonStatsTable
       courseId={courseId}
+      initialFilter={lessonFilterFromQuery(filter)}
       rows={stats.map((s) => ({
         lessonId: s.lessonId,
         title: s.title,
