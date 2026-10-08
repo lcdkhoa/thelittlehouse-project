@@ -1,3 +1,4 @@
+import { rosterFilterFromQuery } from "@/lib/classroom-filters";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
@@ -19,10 +20,10 @@ export default async function ClassroomStudentsPage({
   searchParams,
 }: {
   params: Promise<{ courseId: string }>;
-  searchParams: Promise<{ class?: string }>;
+  searchParams: Promise<{ class?: string; filter?: string }>;
 }) {
   const { courseId } = await params;
-  const { class: requestedClassId } = await searchParams;
+  const { class: requestedClassId, filter } = await searchParams;
   const { course, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
 
   const classKind = activeClass?.kind ?? "OPEN";
@@ -157,6 +158,7 @@ export default async function ClassroomStudentsPage({
         classId={activeClass?.id ?? null}
         classKind={classKind}
         classStatus={classStatus}
+        initialProgressFilter={rosterFilterFromQuery(filter)}
       />
     </>
   );

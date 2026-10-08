@@ -2827,6 +2827,7 @@ export const vi = {
           notStarted: "Chưa bắt đầu",
           inProgress: "Đang học",
           completed: "Hoàn thành",
+          behind: "Đang tụt lại",
           hasMissing: "Có bài thiếu",
         },
       },
