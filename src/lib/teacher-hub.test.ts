@@ -105,6 +105,22 @@ describe("getGradingQueue", () => {
     });
   });
 
+  it("restricts to one status when asked, and keeps SUBMITTED+RETURNED by default", async () => {
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    await getGradingQueue(teacher, { status: "RETURNED" });
+    expect(prismaMock.submission.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: "RETURNED" }) }),
+    );
+
+    await getGradingQueue(teacher);
+    expect(prismaMock.submission.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ["SUBMITTED", "RETURNED"] } }),
+      }),
+    );
+  });
+
   it("orders oldest submissions first and scopes by teacher course filter", async () => {
     prismaMock.submission.findMany.mockResolvedValue([]);
 

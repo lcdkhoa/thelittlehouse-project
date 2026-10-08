@@ -78,14 +78,20 @@ export interface QueueItem {
  */
 export async function getGradingQueue(
   user: HubUser,
-  opts: { courseId?: string; take?: number; skip?: number } = {},
+  opts: {
+    courseId?: string;
+    take?: number;
+    skip?: number;
+    /** Bỏ trống = cả SUBMITTED lẫn RETURNED. */
+    status?: "SUBMITTED" | "RETURNED";
+  } = {},
 ): Promise<QueueItem[]> {
   const memberIds = await managedUserIdsForHub(user, opts.courseId);
   if (memberIds.length === 0) return [];
 
   const rows = await prisma.submission.findMany({
     where: {
-      status: PENDING_STATUSES,
+      status: opts.status ?? PENDING_STATUSES,
       userId: { in: memberIds },
       assignment: { lesson: { module: { course: courseFilter(user, opts.courseId) } } },
     },
