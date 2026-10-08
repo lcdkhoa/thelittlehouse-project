@@ -68,7 +68,9 @@ export default async function ClassroomHubPage({
       // chip, còn hộp thư chỉ hiện phần thuộc khóa đang lọc. Một lần quét.
       getAttentionItems(user),
       getCoursesProgressSummary(courseIds),
-      getPendingCountByCourse(user),
+      // Cùng định nghĩa "chờ chấm" với hộp thư bên dưới (chỉ SUBMITTED): bài "trả lại"
+      // đang đợi học sinh, giáo viên chưa có việc gì để làm.
+      getPendingCountByCourse(user, { status: "SUBMITTED" }),
       // Không gõ gì thì hàm trả mảng rỗng ngay, không chạm DB.
       searchStudents(user, { q: query, courseId }),
     ]);

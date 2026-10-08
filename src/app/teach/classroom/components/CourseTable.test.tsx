@@ -58,6 +58,14 @@ describe("CourseTable", () => {
     expect(screen.getByText(/Nothing pending/i)).toBeInTheDocument();
   });
 
+  it("ctrl/cmd-click on the course title leaves the current tab alone (opens in a new tab only)", () => {
+    renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
+    const title = screen.getByRole("link", { name: "English A2" });
+    fireEvent.click(title, { ctrlKey: true });
+    fireEvent.click(title, { metaKey: true });
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("clicking the pending chip does not also open the class (no double navigation)", () => {
     renderWithProviders(<CourseTable courses={[course({ pending: 2 })]} />, { locale: "en" });
     fireEvent.click(screen.getByRole("link", { name: /2 to grade/i }));

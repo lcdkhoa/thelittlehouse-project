@@ -166,7 +166,11 @@ export async function getGradingQueueCounts(
  * `Submission` không có cột courseId nên phải gộp theo assignment rồi quy về khóa —
  * hai truy vấn, thay vì kéo cả hàng đợi về đếm ở JS.
  */
-export async function getPendingCountByCourse(user: HubUser): Promise<Map<string, number>> {
+export async function getPendingCountByCourse(
+  user: HubUser,
+  /** Bỏ trống = cả SUBMITTED lẫn RETURNED. Trang tổng truyền SUBMITTED để khớp hộp thư. */
+  opts: { status?: "SUBMITTED" | "RETURNED" } = {},
+): Promise<Map<string, number>> {
   const memberIds = await managedUserIdsForHub(user);
   const out = new Map<string, number>();
   if (memberIds.length === 0) return out;
@@ -174,7 +178,7 @@ export async function getPendingCountByCourse(user: HubUser): Promise<Map<string
   const groups = await prisma.submission.groupBy({
     by: ["assignmentId"],
     where: {
-      status: PENDING_STATUSES,
+      status: opts.status ?? PENDING_STATUSES,
       userId: { in: memberIds },
       assignment: { lesson: { module: { course: teacherCourseScope(user) } } },
     },

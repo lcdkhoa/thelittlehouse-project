@@ -116,7 +116,8 @@ export default async function ClassroomOverviewPage({
   return (
     <>
       <TodayPanel
-        toGrade={counts.total}
+        // Chữ là "N bài đang chờ chấm" ⇒ chỉ SUBMITTED; bài "trả lại" đang đợi học sinh.
+        toGrade={counts.submitted}
         behind={behind.length}
         gradeHref={tabLink("lessons", "need-grading")}
         behindHref={tabLink("students", "behind")}

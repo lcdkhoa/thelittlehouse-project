@@ -69,7 +69,13 @@ export default function CourseTable({ courses }: { courses: CourseCardRow[] }) {
           {courses.map((c) => (
             <Box
               key={c.id}
-              onClick={() => router.push(`/teach/classroom/${c.id}`)}
+              onClick={(e) => {
+                // Click đi ra từ một link bên trong (tên khóa, chip chờ chấm) thì link tự
+                // điều hướng — kể cả Ctrl/⌘-click mở tab mới. Dòng mà push nữa thì tab
+                // hiện tại cũng bị kéo đi.
+                if ((e.target as HTMLElement).closest("a")) return;
+                router.push(`/teach/classroom/${c.id}`);
+              }}
               sx={{
                 display: "grid",
                 gridTemplateColumns: COLUMNS,

@@ -386,6 +386,22 @@ describe("getPendingCountByCourse", () => {
     expect(prismaMock.assignment.findMany).not.toHaveBeenCalled();
   });
 
+  it("counts only one status when asked, both by default", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+
+    await getPendingCountByCourse(teacher, { status: "SUBMITTED" });
+    expect(prismaMock.submission.groupBy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: "SUBMITTED" }) }),
+    );
+
+    await getPendingCountByCourse(teacher);
+    expect(prismaMock.submission.groupBy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ["SUBMITTED", "RETURNED"] } }),
+      }),
+    );
+  });
+
   it("sums pending submissions per course and skips orphan assignmentIds", async () => {
     prismaMock.submission.groupBy.mockResolvedValue([
       { assignmentId: "a1", _count: { _all: 2 } },
