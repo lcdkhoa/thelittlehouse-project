@@ -2735,6 +2735,10 @@ export const vi = {
         integrity: "Cảnh báo liêm chính",
         overdue: "Quá hạn chưa nộp",
       },
+      scope: {
+        filtered: "Đang lọc theo: {course}",
+        clear: "Xem tất cả lớp",
+      },
       inbox: {
         title: "Việc cần làm",
         chip: "{label} · {count}",

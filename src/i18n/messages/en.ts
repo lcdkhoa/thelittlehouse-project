@@ -2744,6 +2744,10 @@ export const en: Messages = {
         integrity: "Integrity alerts",
         overdue: "Overdue, not submitted",
       },
+      scope: {
+        filtered: "Showing only: {course}",
+        clear: "Show all classes",
+      },
       inbox: {
         title: "To do",
         chip: "{label} · {count}",
