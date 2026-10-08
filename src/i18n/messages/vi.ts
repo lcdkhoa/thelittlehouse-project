@@ -2735,6 +2735,12 @@ export const vi = {
         integrity: "Cảnh báo liêm chính",
         overdue: "Quá hạn chưa nộp",
       },
+      inbox: {
+        title: "Việc cần làm",
+        chip: "{label} · {count}",
+        empty: "Hiện không có việc nào cần làm.",
+        emptyFiltered: "Danh sách này đang trống.",
+      },
       queue: {
         title: "Bài tập cần chấm",
         oldestFirst: "Cũ nhất trước",

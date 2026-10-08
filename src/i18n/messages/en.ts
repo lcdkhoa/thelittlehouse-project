@@ -2744,6 +2744,12 @@ export const en: Messages = {
         integrity: "Integrity alerts",
         overdue: "Overdue, not submitted",
       },
+      inbox: {
+        title: "To do",
+        chip: "{label} · {count}",
+        empty: "Nothing to do right now.",
+        emptyFiltered: "Nothing in this list.",
+      },
       queue: {
         title: "To grade",
         oldestFirst: "Oldest first",
