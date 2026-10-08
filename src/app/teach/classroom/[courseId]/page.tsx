@@ -1,5 +1,6 @@
 import { Box } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
+import { isBehind } from "@/lib/classroom-filters";
 import { buildGradebook } from "@/lib/gradebook";
 import { getGradingQueue, getGradingQueueCounts } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
@@ -15,8 +16,6 @@ import ModuleProgressPanel from "./components/ModuleProgressPanel";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Dưới ngưỡng này thì coi là đang tụt lại so với lớp. */
-const BEHIND_PERCENT = 40;
 const BEHIND_LIST = 3;
 const CLASS_QUEUE_PREVIEW = 3;
 
@@ -83,7 +82,7 @@ export default async function ClassroomOverviewPage({
   const firstModuleTitle = progress.byModule[0]?.title ?? "";
 
   const behind = perUserPercent
-    .filter((u) => u.percent < BEHIND_PERCENT)
+    .filter((u) => isBehind(u.percent))
     .sort((a, b) => a.percent - b.percent);
 
   const behindUsers = behind.length

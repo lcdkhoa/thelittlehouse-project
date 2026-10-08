@@ -28,6 +28,7 @@ import { UsersIcon, MoreVertIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
+import { isBehind } from "@/lib/classroom-filters";
 import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
@@ -175,7 +176,7 @@ export default function RosterTable({
           <LinearProgress
             variant="determinate"
             value={r.percent}
-            color={r.percent < 40 ? "warning" : "success"}
+            color={isBehind(r.percent) ? "warning" : "success"}
             sx={{ flex: 1, height: 6, borderRadius: 3 }}
           />
           <Typography
