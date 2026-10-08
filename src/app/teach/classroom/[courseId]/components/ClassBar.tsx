@@ -4,7 +4,9 @@ import {
   Box,
   FormControl,
   FormControlLabel,
+  IconButton,
   InputLabel,
+  Menu,
   MenuItem,
   Radio,
   RadioGroup,
@@ -14,10 +16,11 @@ import {
 } from "@mui/material";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { MoreVertIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
-import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -82,6 +85,10 @@ export default function ClassBar({
   const isManagedActive = active?.kind === "MANAGED" && active.status === "ACTIVE";
   const canDeleteEmpty =
     canManage && active?.kind === "MANAGED" && active.status === "ACTIVE" && active.seatCount === 0;
+
+  const showMenu = canManage && isManagedActive;
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
 
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [pending, setPending] = useState(false);
@@ -279,80 +286,115 @@ export default function ClassBar({
 
   return (
     <>
-      <ModernPanel
-        title={t("teach.class.selectLabel")}
-        sx={{ mb: 3 }}
-        action={
-          canManage && !hasManagedActive ? (
-            <ModernButton size="small" onClick={openCreate}>
-              {t("teach.class.create")}
-            </ModernButton>
-          ) : undefined
-        }
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1.5,
+          mb: 2,
+        }}
       >
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.5}
-          sx={{ alignItems: { sm: "center" } }}
+        <Typography
+          component="span"
+          variant="body2"
+          sx={{ color: "text.secondary", fontWeight: 600 }}
         >
-          <FormControl size="small" sx={{ minWidth: 220, flex: 1 }}>
-            {/* FormControl bọc ngoài KHÔNG có InputLabel nên combobox vô danh.
-                `aria-label` đi thẳng vào Select là được — đo được là với Select
-                thì cả aria-label / inputProps / slotProps.input đều tới combobox
-                (khác SwitchBase, nơi inputProps bị bỏ qua). */}
-            <Select
-              aria-label={t("teach.class.pickClass")}
-              value={active?.id ?? ""}
-              displayEmpty
-              onChange={(e) => selectClass(String(e.target.value))}
-              renderValue={() => {
-                if (!active) return "";
-                return (
-                  <Box component="span">
-                    {classLabel(active)}
-                    {active.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
-                    {` · ${t("teach.class.seatCount", { count: active.seatCount })}`}
-                  </Box>
-                );
-              }}
-            >
-              {classes.map((c) => (
-                <MenuItem key={c.id} value={c.id}>
-                  <Stack spacing={0.25}>
-                    <Typography variant="body2">
-                      {classLabel(c)}
-                      {c.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {t("teach.class.seatCount", { count: c.seatCount })}
-                    </Typography>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          {t("teach.class.selectLabel")}
+        </Typography>
+        <FormControl size="small" sx={{ minWidth: 220 }}>
+          {/* FormControl bọc ngoài KHÔNG có InputLabel nên combobox vô danh.
+              `aria-label` đi thẳng vào Select là được — đo được là với Select
+              thì cả aria-label / inputProps / slotProps.input đều tới combobox
+              (khác SwitchBase, nơi inputProps bị bỏ qua). */}
+          <Select
+            aria-label={t("teach.class.pickClass")}
+            value={active?.id ?? ""}
+            displayEmpty
+            onChange={(e) => selectClass(String(e.target.value))}
+            renderValue={() => {
+              if (!active) return "";
+              return (
+                <Box component="span">
+                  {classLabel(active)}
+                  {active.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
+                </Box>
+              );
+            }}
+          >
+            {classes.map((c) => (
+              <MenuItem key={c.id} value={c.id}>
+                <Stack spacing={0.25}>
+                  <Typography variant="body2">
+                    {classLabel(c)}
+                    {c.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("teach.class.learnerCount", { count: c.seatCount })}
+                  </Typography>
+                </Stack>
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        {active ? (
+          <ModernChip
+            size="small"
+            tone="neutral"
+            label={t("teach.class.learnerCount", { count: active.seatCount })}
+          />
+        ) : null}
+        {showMenu ? (
+          <IconButton
+            size="small"
+            aria-label={t("teach.class.menu")}
+            onClick={(e) => setMenuAnchor(e.currentTarget)}
+          >
+            <MoreVertIcon size={20} />
+          </IconButton>
+        ) : null}
+        {canManage && !hasManagedActive ? (
+          <ModernButton size="small" onClick={openCreate}>
+            {t("teach.class.create")}
+          </ModernButton>
+        ) : null}
+      </Box>
 
-          {canManage && isManagedActive ? (
-            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
-              <ModernButton size="small" buttonVariant="secondary" onClick={openEdit}>
-                {t("teach.class.edit")}
-              </ModernButton>
-              <ModernButton size="small" onClick={openEnd}>
-                {t("teach.class.end")}
-              </ModernButton>
-              {canDeleteEmpty ? (
-                <ModernButton
-                  size="small"
-                  buttonVariant="ghost"
-                  onClick={() => setDialog("delete")}
-                >
-                  {t("teach.class.delete")}
-                </ModernButton>
-              ) : null}
-            </Stack>
-          ) : null}
-        </Stack>
-      </ModernPanel>
+      <Menu
+        open={!!menuAnchor}
+        anchorEl={menuAnchor}
+        onClose={closeMenu}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+      >
+        <MenuItem
+          onClick={() => {
+            closeMenu();
+            openEdit();
+          }}
+        >
+          {t("teach.class.edit")}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            closeMenu();
+            openEnd();
+          }}
+        >
+          {t("teach.class.end")}
+        </MenuItem>
+        {canDeleteEmpty ? (
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              setDialog("delete");
+            }}
+            sx={{ color: "error.main" }}
+          >
+            {t("teach.class.delete")}
+          </MenuItem>
+        ) : null}
+      </Menu>
 
       <ModernDialog
         open={dialog === "create"}

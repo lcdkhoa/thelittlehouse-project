@@ -2865,6 +2865,8 @@ export const vi = {
       // Đ-7: Select chọn lớp đang xem — xem ghi chú ở en.ts.
       pickClass: "Lớp đang xem",
       seatCount: "{count} ghế đang dùng",
+      learnerCount: "{count} học sinh",
+      menu: "Thao tác với lớp",
       ended: "Đã kết thúc",
       create: "Tạo lớp",
       edit: "Sửa lớp",

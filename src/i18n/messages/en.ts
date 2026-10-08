@@ -2875,6 +2875,8 @@ export const en: Messages = {
       // nên combobox vô danh — đo được.
       pickClass: "Class being viewed",
       seatCount: "{count} seats in use",
+      learnerCount: "{count} learners",
+      menu: "Class actions",
       ended: "Ended",
       create: "Create class",
       edit: "Edit class",
