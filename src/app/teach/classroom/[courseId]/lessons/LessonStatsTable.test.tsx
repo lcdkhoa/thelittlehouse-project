@@ -52,7 +52,7 @@ describe("LessonStatsTable", () => {
       { locale: "en" },
     );
     expect(screen.getByText("4")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^(grade|chấm) d+$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^(grade|chấm) \d+$/i }));
     expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1");
   });
 
@@ -100,7 +100,7 @@ describe("LessonStatsTable", () => {
       { locale: "en" },
     );
     expect(screen.getByText("2 alerts")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(grade|chấm) d+$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(grade|chấm) \d+$/i })).not.toBeInTheDocument();
   });
 });
 
