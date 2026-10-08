@@ -2753,10 +2753,8 @@ export const en: Messages = {
         emptyFiltered: "Nothing in this list.",
       },
       queue: {
-        title: "To grade",
         oldestFirst: "Oldest first",
         empty: "Nothing is waiting to be graded.",
-        viewAll: "Showing the {shown} oldest of {count} items",
         grade: "Grade",
         view: "View",
         questions: "{count} questions",

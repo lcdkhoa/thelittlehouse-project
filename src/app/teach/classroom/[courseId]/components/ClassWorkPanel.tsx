@@ -10,6 +10,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { formatDate } from "@/utils/format";
 import HubLinkButton from "../../components/HubLinkButton";
 
 export interface GradeRow {
@@ -168,7 +169,9 @@ export default function ClassWorkPanel({
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                       {t("teach.hub.overview.dueOn", {
-                        date: new Date(u.dueAt).toLocaleDateString(locale),
+                        // Cố định giờ VN: container production chạy UTC, tự format sẽ lệch ngày
+                        // và lệch giữa HTML server với trình duyệt (hydration mismatch).
+                        date: formatDate(u.dueAt, locale),
                       })}
                     </Typography>
                   </Box>

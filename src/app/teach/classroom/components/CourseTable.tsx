@@ -208,6 +208,8 @@ export default function CourseTable({
                 pageSizeParam="coursePageSize"
                 pageSizeOptions={COURSE_PAGE_SIZES}
                 defaultPageSize={COURSE_PAGE_SIZES[0]}
+                // Hai bảng phân trang trên một trang: đừng để Next kéo trang lên, mất chỗ đang đọc.
+                scroll={false}
               />
             </Box>
           ) : null}

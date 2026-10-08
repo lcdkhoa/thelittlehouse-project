@@ -2744,10 +2744,8 @@ export const vi = {
         emptyFiltered: "Danh sách này đang trống.",
       },
       queue: {
-        title: "Bài tập cần chấm",
         oldestFirst: "Cũ nhất trước",
         empty: "Không còn bài nào chờ chấm.",
-        viewAll: "Đang hiện {shown} mục cũ nhất trong tổng {count} việc",
         grade: "Chấm bài",
         view: "Xem chi tiết",
         questions: "{count} câu hỏi",

@@ -117,6 +117,19 @@ describe("ClassWorkPanel", () => {
     expect(screen.getByRole("link", { name: "Open gradebook" })).toHaveAttribute("href", "/gb");
   });
 
+  it("shows the deadline day in Vietnam time, not the host's (a UTC server shifts it a day)", () => {
+    // 00:30 ngày 05/01 giờ VN = 17:30 UTC ngày 04/01 — container production chạy UTC.
+    renderWithProviders(
+      panel({
+        grade: { rows: [], total: 0 },
+        behind: { rows: [], total: 0 },
+        upcoming: [upcomingRow({ dueAt: "2030-01-04T17:30:00.000Z" })],
+      }),
+      { locale: "en" },
+    );
+    expect(screen.getByText("Due 01/05/2030")).toBeInTheDocument();
+  });
+
   it("calm class with no upcoming deadlines hides the 'Coming up' block entirely", () => {
     renderWithProviders(panel({ grade: { rows: [], total: 0 }, behind: { rows: [], total: 0 } }), {
       locale: "en",

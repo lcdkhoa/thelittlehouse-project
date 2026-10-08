@@ -161,6 +161,8 @@ export default function WorkInbox({
               basePath={basePath}
               params={{ ...baseParams, inbox: filter }}
               pageParam="inboxPage"
+              // Hai bảng phân trang trên một trang: đừng để Next kéo trang lên, mất chỗ đang đọc.
+              scroll={false}
             />
           </Box>
         </>
