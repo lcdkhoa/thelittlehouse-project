@@ -2800,6 +2800,13 @@ export const vi = {
         behindSub: "{completed}/{total} bài · dừng ở {module}",
         behindEmpty: "Cả lớp đang theo kịp.",
         authorContent: "Soạn nội dung",
+        today: "Hôm nay ở lớp này",
+        todayGrade: "{count} bài đang chờ chấm",
+        todayGradeCta: "Chấm ngay",
+        todayBehind: "{count} học sinh đang tụt lại",
+        todayBehindCta: "Xem danh sách",
+        todayClear: "Lớp này không có việc tồn đọng.",
+        metrics: "Chỉ số lớp",
         noModules: "Khóa này chưa có module nào.",
       },
       lessons: {

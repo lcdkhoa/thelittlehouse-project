@@ -2809,6 +2809,13 @@ export const en: Messages = {
         behindSub: "{completed}/{total} lessons · stopped at {module}",
         behindEmpty: "Everyone is keeping up.",
         authorContent: "Edit content",
+        today: "Today in this class",
+        todayGrade: "{count} submissions are waiting to be graded",
+        todayGradeCta: "Grade now",
+        todayBehind: "{count} learners are falling behind",
+        todayBehindCta: "See learners",
+        todayClear: "Nothing is pending in this class.",
+        metrics: "Class numbers",
         noModules: "This course has no modules yet.",
       },
       lessons: {
