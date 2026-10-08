@@ -1,6 +1,16 @@
 import type { Metadata } from "next";
 import { Stack } from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  INBOX_PAGE_SIZE,
+  clampPage,
+  parseInboxFilter,
+  parsePageSize,
+  parsePositiveInt,
+  pickDefaultInbox,
+  sliceForPage,
+  type InboxFilter,
+} from "@/lib/classroom-pagination";
 import { getCoursesProgressSummary } from "@/lib/course-progress";
 import {
   getAttentionItems,
@@ -25,8 +35,7 @@ import WorkInbox from "./components/WorkInbox";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Số dòng hiện sẵn trong hàng đợi; phần còn lại chỉ báo bằng con số tổng. */
-const QUEUE_PREVIEW = 5;
+const BASE_PATH = "/teach/classroom";
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("teach.hub.title");
@@ -41,7 +50,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ClassroomHubPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string; q?: string }>;
+  searchParams: Promise<{
+    course?: string;
+    q?: string;
+    coursePage?: string;
+    coursePageSize?: string;
+    inbox?: string;
+    inboxPage?: string;
+  }>;
 }) {
   const user = await getCurrentUser();
   const t = await getT();
@@ -65,23 +81,50 @@ export default async function ClassroomHubPage({
   });
   const courseIds = courses.map((c) => c.id);
 
-  const [toGrade, returned, counts, allAttention, progress, pendingByCourse, students] =
-    await Promise.all([
-      getGradingQueue(user, { courseId, take: QUEUE_PREVIEW, status: "SUBMITTED" }),
-      getGradingQueue(user, { courseId, take: QUEUE_PREVIEW, status: "RETURNED" }),
-      getGradingQueueCounts(user, courseId),
-      // Lấy KHÔNG lọc rồi lọc ở JS: bảng khóa vẫn cần cảnh báo của mọi khóa để gắn
-      // chip, còn hộp thư chỉ hiện phần thuộc khóa đang lọc. Một lần quét.
-      getAttentionItems(user),
-      getCoursesProgressSummary(courseIds),
-      // Cùng định nghĩa "chờ chấm" với hộp thư bên dưới (chỉ SUBMITTED): bài "trả lại"
-      // đang đợi học sinh, giáo viên chưa có việc gì để làm.
-      getPendingCountByCourse(user, { status: "SUBMITTED" }),
-      // Không gõ gì thì hàm trả mảng rỗng ngay, không chạm DB.
-      searchStudents(user, { q: query, courseId }),
-    ]);
+  const [counts, allAttention, progress, pendingByCourse, students] = await Promise.all([
+    getGradingQueueCounts(user, courseId),
+    // Lấy KHÔNG lọc rồi lọc ở JS: bảng khóa vẫn cần cảnh báo của mọi khóa để gắn
+    // chip, còn hộp thư chỉ hiện phần thuộc khóa đang lọc. Một lần quét.
+    getAttentionItems(user),
+    getCoursesProgressSummary(courseIds),
+    // Cùng định nghĩa "chờ chấm" với hộp thư bên dưới (chỉ SUBMITTED): bài "trả lại"
+    // đang đợi học sinh, giáo viên chưa có việc gì để làm.
+    getPendingCountByCourse(user, { status: "SUBMITTED" }),
+    // Không gõ gì thì hàm trả mảng rỗng ngay, không chạm DB.
+    searchStudents(user, { q: query, courseId }),
+  ]);
 
   const attention = courseId ? allAttention.filter((a) => a.courseId === courseId) : allAttention;
+  const integrityRows = attention.filter((a) => a.kind === "INTEGRITY");
+  const overdueRows = attention.filter((a) => a.kind === "OVERDUE");
+  const sumCount = (rows: typeof attention) => rows.reduce((n, r) => n + r.count, 0);
+
+  const inboxCounts: Record<InboxFilter, number> = {
+    toGrade: counts.submitted,
+    returned: counts.returned,
+    overdue: sumCount(overdueRows),
+    integrity: sumCount(integrityRows),
+  };
+  const requestedInbox = parseInboxFilter(sp.inbox);
+  const inbox = requestedInbox ?? pickDefaultInbox(inboxCounts);
+  const isQueue = inbox === "toGrade" || inbox === "returned";
+  // Quá hạn / liêm chính phân trang theo SỐ DÒNG (mỗi bài một dòng), không theo `count`.
+  const inboxTotalRows = isQueue
+    ? inboxCounts[inbox]
+    : (inbox === "overdue" ? overdueRows : integrityRows).length;
+  const inboxPage = clampPage(parsePositiveInt(sp.inboxPage), inboxTotalRows, INBOX_PAGE_SIZE);
+
+  const queue = isQueue
+    ? await getGradingQueue(user, {
+        courseId,
+        take: INBOX_PAGE_SIZE,
+        skip: (inboxPage - 1) * INBOX_PAGE_SIZE,
+        status: inbox === "toGrade" ? "SUBMITTED" : "RETURNED",
+      })
+    : [];
+  const attentionPage = isQueue
+    ? []
+    : sliceForPage(inbox === "overdue" ? overdueRows : integrityRows, inboxPage, INBOX_PAGE_SIZE);
 
   const alertsByCourse = new Map<string, number>();
   for (const a of allAttention) {
@@ -89,10 +132,30 @@ export default async function ClassroomHubPage({
     alertsByCourse.set(a.courseId, (alertsByCourse.get(a.courseId) ?? 0) + a.count);
   }
 
+  const coursePageSize = parsePageSize(sp.coursePageSize);
+  const coursePage = clampPage(parsePositiveInt(sp.coursePage), courses.length, coursePageSize);
+  const pagedCourses = sliceForPage(courses, coursePage, coursePageSize);
+
+  // Hai bảng chia sẻ một URL: mỗi pager phải giữ nguyên tham số của bảng kia.
+  const scopeParams: Record<string, string> = {
+    ...(courseId ? { course: courseId } : {}),
+    ...(query ? { q: query } : {}),
+  };
+  const inboxParams: Record<string, string> =
+    requestedInbox || inboxPage > 1
+      ? { inbox, ...(inboxPage > 1 ? { inboxPage: String(inboxPage) } : {}) }
+      : {};
+  const courseParams: Record<string, string> = {
+    ...(coursePage > 1 ? { coursePage: String(coursePage) } : {}),
+    ...(coursePageSize !== parsePageSize(undefined)
+      ? { coursePageSize: String(coursePageSize) }
+      : {}),
+  };
+
   const totalStudents = [...progress.values()].reduce((s, p) => s + p.students, 0);
   const scopedTitle = courseId ? courses.find((c) => c.id === courseId)?.title : undefined;
 
-  const toQueueRow = (q: (typeof toGrade)[number]): QueueRow => ({
+  const toQueueRow = (q: (typeof queue)[number]): QueueRow => ({
     submissionId: q.submissionId,
     status: q.status,
     submittedAt: q.submittedAt.toISOString(),
@@ -121,7 +184,7 @@ export default async function ClassroomHubPage({
         {query ? <StudentResults rows={students} query={query} /> : null}
 
         <CourseTable
-          courses={courses.map((c) => ({
+          courses={pagedCourses.map((c) => ({
             id: c.id,
             title: c.title,
             relation:
@@ -131,12 +194,21 @@ export default async function ClassroomHubPage({
             pending: pendingByCourse.get(c.id) ?? 0,
             alerts: alertsByCourse.get(c.id) ?? 0,
           }))}
+          pager={{
+            page: coursePage,
+            pageSize: coursePageSize,
+            total: courses.length,
+            basePath: BASE_PATH,
+            params: { ...scopeParams, ...inboxParams },
+          }}
         />
 
         <WorkInbox
-          toGrade={{ rows: toGrade.map(toQueueRow), total: counts.submitted }}
-          returned={{ rows: returned.map(toQueueRow), total: counts.returned }}
-          attention={attention.map((a) => ({
+          filter={inbox}
+          counts={inboxCounts}
+          rowTotal={inboxTotalRows}
+          queueRows={queue.map(toQueueRow)}
+          attentionRows={attentionPage.map((a) => ({
             kind: a.kind,
             courseId: a.courseId,
             courseTitle: a.courseTitle,
@@ -148,6 +220,10 @@ export default async function ClassroomHubPage({
             awayCount: a.awayCount,
             copyCount: a.copyCount,
           }))}
+          page={inboxPage}
+          pageSize={INBOX_PAGE_SIZE}
+          basePath={BASE_PATH}
+          baseParams={{ ...scopeParams, ...courseParams }}
         />
       </Stack>
     </PageContainer>

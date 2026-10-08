@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderWithProviders, screen } from "../../../../../test/render";
-import GradingQueue, { type QueueRow } from "./GradingQueue";
+import QueueItemRow, { type QueueRow } from "./QueueItemRow";
 import HubRow, { MetaDot } from "./HubRow";
 import HubLinkButton from "./HubLinkButton";
 
@@ -38,7 +38,7 @@ describe("HubRow", () => {
   });
 });
 
-describe("GradingQueue", () => {
+describe("QueueItemRow", () => {
   const row = (over: Partial<QueueRow> = {}): QueueRow => ({
     submissionId: "sub1",
     status: "SUBMITTED",
@@ -53,44 +53,27 @@ describe("GradingQueue", () => {
     ...over,
   });
 
-  it("empty state when no pending work", () => {
-    renderWithProviders(<GradingQueue items={[]} total={0} />, { locale: "en" });
-    expect(screen.getByText("Nothing is waiting to be graded.")).toBeInTheDocument();
-  });
+  it("SUBMITTED uses Grade CTA; RETURNED uses View; both open the submission deep-link", () => {
+    const { unmount } = renderWithProviders(<QueueItemRow row={row()} />, { locale: "en" });
+    expect(screen.getByText(/Ann — Essay/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /grade|chấm/i }));
+    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=sub1");
+    unmount();
 
-  it("SUBMITTED uses Grade CTA; RETURNED uses View; opens submission deep-link", () => {
     renderWithProviders(
-      <GradingQueue
-        items={[
-          row(),
-          row({
-            submissionId: "sub2",
-            status: "RETURNED",
-            student: { id: "u2", name: "Bob", image: null },
-            questionCount: 0,
-            attachmentCount: 0,
-          }),
-        ]}
-        total={5}
+      <QueueItemRow
+        row={row({
+          submissionId: "sub2",
+          status: "RETURNED",
+          student: { id: "u2", name: "Bob", image: null },
+          questionCount: 0,
+          attachmentCount: 0,
+        })}
       />,
       { locale: "en" },
     );
-
-    expect(screen.getByText(/Ann — Essay/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /grade|chấm/i }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=sub1");
-
     fireEvent.click(screen.getByRole("button", { name: /view|xem/i }));
     expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=sub2");
-  });
-
-  it("custom footer replaces the view-all strip", () => {
-    renderWithProviders(
-      <GradingQueue items={[row()]} total={9} footer={<div>custom-footer</div>} />,
-      { locale: "en" },
-    );
-    expect(screen.getByText("custom-footer")).toBeInTheDocument();
   });
 });
 

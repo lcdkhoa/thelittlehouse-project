@@ -93,4 +93,42 @@ describe("CourseTable", () => {
     expect(screen.queryByText("Co-teaching")).not.toBeInTheDocument();
     expect(screen.queryByText("Admin view")).not.toBeInTheDocument();
   });
+
+  describe("pager", () => {
+    const pager = {
+      page: 2,
+      pageSize: 8,
+      total: 20,
+      basePath: "/teach/classroom",
+      params: { course: "c1", inbox: "overdue", inboxPage: "3" },
+    };
+
+    it("header counts ALL courses, not the rows of this page", () => {
+      renderWithProviders(<CourseTable courses={[course()]} pager={pager} />, { locale: "en" });
+      expect(screen.getByText("20")).toBeInTheDocument();
+      expect(screen.getByText("9–16 / 20")).toBeInTheDocument();
+    });
+
+    it("page links keep the other table's state and use their own param names", () => {
+      renderWithProviders(<CourseTable courses={[course()]} pager={pager} />, { locale: "en" });
+      const href = screen.getByRole("link", { name: /page 3/i }).getAttribute("href") ?? "";
+      expect(href).toContain("coursePage=3");
+      expect(href).toContain("inbox=overdue");
+      expect(href).toContain("inboxPage=3");
+      expect(href).not.toContain("page=3&");
+    });
+
+    it("page 1 omits the param so the canonical URL stays clean", () => {
+      renderWithProviders(<CourseTable courses={[course()]} pager={{ ...pager, page: 1 }} />, {
+        locale: "en",
+      });
+      const href = screen.getByRole("link", { name: /page 1/i }).getAttribute("href") ?? "";
+      expect(href).not.toContain("coursePage");
+    });
+
+    it("renders no pager without one (single-page callers)", () => {
+      renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
+      expect(screen.queryByRole("navigation", { name: /pagination/i })).not.toBeInTheDocument();
+    });
+  });
 });

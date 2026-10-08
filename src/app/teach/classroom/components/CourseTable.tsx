@@ -6,8 +6,10 @@ import { useRouter } from "nextjs-toploader/app";
 import { BookIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { COURSE_PAGE_SIZES } from "@/lib/classroom-pagination";
 import { tokens } from "@/styles/color";
 
 export interface CourseCardRow {
@@ -24,6 +26,16 @@ export interface CourseCardRow {
   alerts: number;
 }
 
+export interface CoursePager {
+  page: number;
+  pageSize: number;
+  /** Tổng số khóa (không phải số dòng của trang này). */
+  total: number;
+  basePath: string;
+  /** Mọi tham số URL hiện có, TRỪ `coursePage` và `coursePageSize`. */
+  params: Record<string, string>;
+}
+
 const COLUMNS = { xs: "1fr", md: "minmax(0, 1fr) 90px 150px 260px" } as const;
 
 /**
@@ -33,14 +45,20 @@ const COLUMNS = { xs: "1fr", md: "minmax(0, 1fr) 90px 150px 260px" } as const;
  * khóa. Chip "chờ chấm" là một link riêng ⇒ phải chặn nổi bọt, nếu không bấm chip sẽ
  * điều hướng hai lần (vào khóa rồi mới sang tab Bài học).
  */
-export default function CourseTable({ courses }: { courses: CourseCardRow[] }) {
+export default function CourseTable({
+  courses,
+  pager,
+}: {
+  courses: CourseCardRow[];
+  pager?: CoursePager;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
 
   return (
     <ModernPanel
       title={t("teach.hub.courses.title")}
-      count={courses.length || undefined}
+      count={(pager?.total ?? courses.length) || undefined}
       bodyPadding={courses.length === 0}
     >
       {courses.length === 0 ? (
@@ -171,6 +189,28 @@ export default function CourseTable({ courses }: { courses: CourseCardRow[] }) {
               </Stack>
             </Box>
           ))}
+          {pager ? (
+            <Box
+              sx={{
+                px: { xs: 2, sm: 2.5 },
+                py: 1.25,
+                borderTop: "1px solid",
+                borderColor: "divider",
+              }}
+            >
+              <ModernPagination
+                page={pager.page}
+                pageSize={pager.pageSize}
+                total={pager.total}
+                basePath={pager.basePath}
+                params={pager.params}
+                pageParam="coursePage"
+                pageSizeParam="coursePageSize"
+                pageSizeOptions={COURSE_PAGE_SIZES}
+                defaultPageSize={COURSE_PAGE_SIZES[0]}
+              />
+            </Box>
+          ) : null}
         </>
       )}
     </ModernPanel>
