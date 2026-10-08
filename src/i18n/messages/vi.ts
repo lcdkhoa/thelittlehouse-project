@@ -2719,8 +2719,6 @@ export const vi = {
       eyebrow: "Khu quản lý",
       subtitle: "{courses} lớp đang dạy · {students} học viên",
       courseMeta: "{students} học viên toàn khóa · {modules} module · {lessons} bài",
-      filterByCourse: "Lọc theo khóa",
-      allCourses: "Tất cả các lớp",
       studentSearch: {
         placeholder: "Tìm học viên (tên hoặc email)…",
         resultsTitle: 'Học viên khớp "{query}"',
@@ -2758,9 +2756,7 @@ export const vi = {
         statusRETURNED: "Đã trả lại · chờ nộp lại",
       },
       attention: {
-        title: "Cần chú ý",
         notRequired: "Không phải việc bắt buộc",
-        empty: "Không có gì cần chú ý.",
         integrityTitle: "{count} bài thi có dấu hiệu bất thường",
         integrityBody: "Rời tab {away} lần · sao chép {copy} lần",
         overdueTitle: "{lesson} — {count}/{total} em chưa nộp",
@@ -2771,7 +2767,6 @@ export const vi = {
       courses: {
         title: "Các lớp đang dạy",
         students: "{count} học viên",
-        classProgress: "Tiến độ lớp {percent}%",
         pendingChip: "{count} bài chờ chấm",
         alertChip: "{count} cảnh báo",
         clear: "Không tồn đọng",
@@ -2885,7 +2880,6 @@ export const vi = {
       openClassLabel: "Học tự do",
       // Đ-7: Select chọn lớp đang xem — xem ghi chú ở en.ts.
       pickClass: "Lớp đang xem",
-      seatCount: "{count} ghế đang dùng",
       learnerCount: "{count} học sinh",
       addStudents: "Thêm học sinh",
       addStudentsTitle: "Thêm học sinh vào lớp",

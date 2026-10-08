@@ -2728,8 +2728,6 @@ export const en: Messages = {
       eyebrow: "Teaching hub",
       subtitle: "{courses} classes · {students} students",
       courseMeta: "{students} learners in course · {modules} modules · {lessons} lessons",
-      filterByCourse: "Filter by course",
-      allCourses: "All classes",
       studentSearch: {
         placeholder: "Find a student (name or email)…",
         resultsTitle: 'Students matching "{query}"',
@@ -2767,9 +2765,7 @@ export const en: Messages = {
         statusRETURNED: "Returned · awaiting resubmission",
       },
       attention: {
-        title: "Needs attention",
         notRequired: "Not required work",
-        empty: "Nothing needs your attention.",
         integrityTitle: "{count} attempts look irregular",
         integrityBody: "Left the tab {away} times · copied {copy} times",
         overdueTitle: "{lesson} — {count}/{total} have not submitted",
@@ -2780,7 +2776,6 @@ export const en: Messages = {
       courses: {
         title: "Classes you teach",
         students: "{count} students",
-        classProgress: "Class progress {percent}%",
         pendingChip: "{count} to grade",
         alertChip: "{count} alerts",
         clear: "Nothing pending",
@@ -2895,7 +2890,6 @@ export const en: Messages = {
       // Đ-7: Select chọn lớp đang xem. FormControl bọc nó KHÔNG có InputLabel
       // nên combobox vô danh — đo được.
       pickClass: "Class being viewed",
-      seatCount: "{count} seats in use",
       learnerCount: "{count} learners",
       addStudents: "Add learners",
       addStudentsTitle: "Add learners to this class",
