@@ -20,7 +20,14 @@ type InviteRow = {
   createdAt: string;
 };
 
-export default function PendingInvitesList({ classId }: { classId: string | null }) {
+export default function PendingInvitesList({
+  classId,
+  embedded = false,
+}: {
+  classId: string | null;
+  /** Trong dialog: bỏ vỏ ModernPanel. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [rows, setRows] = useState<InviteRow[] | null>(null);
@@ -65,8 +72,8 @@ export default function PendingInvitesList({ classId }: { classId: string | null
     }
   };
 
-  return (
-    <ModernPanel title={t("teach.class.pendingInvitesTitle")} sx={{ mb: 3 }}>
+  const body = (
+    <>
       {formError ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
           {formError}
@@ -107,6 +114,14 @@ export default function PendingInvitesList({ classId }: { classId: string | null
           ))}
         </Stack>
       )}
+    </>
+  );
+
+  return embedded ? (
+    body
+  ) : (
+    <ModernPanel title={t("teach.class.pendingInvitesTitle")} sx={{ mb: 3 }}>
+      {body}
     </ModernPanel>
   );
 }

@@ -28,6 +28,7 @@ import { UsersIcon, MoreVertIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
+import { isBehind } from "@/lib/classroom-filters";
 import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
@@ -52,6 +53,7 @@ const PROGRESS_PREDICATES: Record<string, (r: RosterRow) => boolean> = {
   // `total > 0` is required: a class with no lessons (0/0) is not "completed".
   completed: (r) => r.total > 0 && r.completed === r.total,
   hasMissing: (r) => r.missing > 0,
+  behind: (r) => isBehind(r.percent),
 };
 
 /**
@@ -66,6 +68,7 @@ export default function RosterTable({
   classId,
   classKind,
   classStatus,
+  initialProgressFilter,
 }: {
   courseId: string;
   courseTitle: string;
@@ -73,12 +76,16 @@ export default function RosterTable({
   classId: string | null;
   classKind: "OPEN" | "MANAGED";
   classStatus: "ACTIVE" | "ENDED";
+  /** Mở sẵn bộ lọc tiến độ từ link `?filter=` (Tổng quan → Học sinh). */
+  initialProgressFilter?: "behind" | "hasMissing";
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useState<FilterValues>(
+    initialProgressFilter ? { progress: [initialProgressFilter] } : {},
+  );
   const [menu, setMenu] = useState<{ anchor: HTMLElement; row: RosterRow } | null>(null);
   const [resetTarget, setResetTarget] = useState<RosterRow | null>(null);
   const [unenrollTarget, setUnenrollTarget] = useState<RosterRow | null>(null);
@@ -101,6 +108,7 @@ export default function RosterTable({
         { value: "notStarted", label: t("teach.hub.roster.progress.notStarted") },
         { value: "inProgress", label: t("teach.hub.roster.progress.inProgress") },
         { value: "completed", label: t("teach.hub.roster.progress.completed") },
+        { value: "behind", label: t("teach.hub.roster.progress.behind") },
         { value: "hasMissing", label: t("teach.hub.roster.progress.hasMissing") },
       ],
     },
@@ -175,7 +183,7 @@ export default function RosterTable({
           <LinearProgress
             variant="determinate"
             value={r.percent}
-            color={r.percent < 40 ? "warning" : "success"}
+            color={isBehind(r.percent) ? "warning" : "success"}
             sx={{ flex: 1, height: 6, borderRadius: 3 }}
           />
           <Typography

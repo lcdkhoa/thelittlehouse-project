@@ -35,17 +35,23 @@ function scoreColor(pct: number) {
 export default function LessonStatsTable({
   courseId,
   rows,
+  initialFilter,
 }: {
   courseId: string;
   rows: LessonStatRow[];
+  /** Mở sẵn bộ lọc từ link `?filter=need-grading`. Không truyền = hiện tất cả. */
+  initialFilter?: "needGrading";
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const [onlyPending, setOnlyPending] = useState(false);
+  const [onlyGrading, setOnlyGrading] = useState(initialFilter === "needGrading");
 
-  const data = onlyPending
-    ? rows.filter((r) => r.ungraded > 0 || (r.missing ?? 0) > 0 || r.highRisk > 0)
-    : rows;
+  const data = rows.filter(
+    (r) =>
+      (!onlyGrading || r.ungraded > 0) &&
+      (!onlyPending || r.ungraded > 0 || (r.missing ?? 0) > 0 || r.highRisk > 0),
+  );
 
   const columns: ModernTableColumn<LessonStatRow>[] = [
     {
@@ -203,6 +209,13 @@ export default function LessonStatsTable({
       count={rows.length || undefined}
       action={
         <Stack direction="row" sx={{ gap: 0.75 }}>
+          <ModernChip
+            size="small"
+            tone={onlyGrading ? "warning" : "neutral"}
+            label={t("teach.hub.lessons.onlyGrading")}
+            onClick={() => setOnlyGrading((v) => !v)}
+            sx={{ cursor: "pointer" }}
+          />
           <ModernChip
             size="small"
             tone={onlyPending ? "warning" : "neutral"}

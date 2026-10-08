@@ -1,22 +1,20 @@
 import { Box } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
+import { isBehind } from "@/lib/classroom-filters";
 import { buildGradebook } from "@/lib/gradebook";
 import { getGradingQueue, getGradingQueueCounts } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
-import StatStrip, { Stat } from "@/components/StatStrip";
-import { ChartBarIcon, ClipboardCheckIcon, GradeIcon, SproutIcon } from "@/components/icons";
 import GradingQueue from "../components/GradingQueue";
 import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
 import FallingBehindPanel, { type BehindRow } from "./components/FallingBehindPanel";
 import ModuleProgressPanel from "./components/ModuleProgressPanel";
+import TodayPanel, { ClassMetricsPanel } from "./components/TodayPanel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Dưới ngưỡng này thì coi là đang tụt lại so với lớp. */
-const BEHIND_PERCENT = 40;
 const BEHIND_LIST = 3;
 const CLASS_QUEUE_PREVIEW = 3;
 
@@ -83,7 +81,7 @@ export default async function ClassroomOverviewPage({
   const firstModuleTitle = progress.byModule[0]?.title ?? "";
 
   const behind = perUserPercent
-    .filter((u) => u.percent < BEHIND_PERCENT)
+    .filter((u) => isBehind(u.percent))
     .sort((a, b) => a.percent - b.percent);
 
   const behindUsers = behind.length
@@ -109,34 +107,21 @@ export default async function ClassroomOverviewPage({
     };
   });
 
+  const tabLink = (tab: "lessons" | "students", filter: string) => {
+    const p = new URLSearchParams({ filter });
+    if (activeClass) p.set("class", activeClass.id);
+    return `/teach/classroom/${courseId}/${tab}?${p.toString()}`;
+  };
+
   return (
     <>
-      <StatStrip>
-        <Stat
-          icon={<ChartBarIcon size={20} />}
-          value={`${avgProgress}%`}
-          label={t("teach.hub.overview.avgProgress")}
-          palette="primary"
-        />
-        <Stat
-          icon={<ClipboardCheckIcon size={20} />}
-          value={counts.total}
-          label={t("teach.hub.stats.toGrade")}
-          palette="error"
-        />
-        <Stat
-          icon={<GradeIcon size={20} />}
-          value={avgScore != null ? `${avgScore}%` : "—"}
-          label={t("teach.hub.overview.avgScore")}
-          palette="info"
-        />
-        <Stat
-          icon={<SproutIcon size={20} />}
-          value={behind.length}
-          label={t("teach.hub.overview.fallingBehind")}
-          palette="warning"
-        />
-      </StatStrip>
+      <TodayPanel
+        // Chữ là "N bài đang chờ chấm" ⇒ chỉ SUBMITTED; bài "trả lại" đang đợi học sinh.
+        toGrade={counts.submitted}
+        behind={behind.length}
+        gradeHref={tabLink("lessons", "need-grading")}
+        behindHref={tabLink("students", "behind")}
+      />
 
       <Box
         sx={{
@@ -157,6 +142,7 @@ export default async function ClassroomOverviewPage({
         />
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <ClassMetricsPanel avgProgress={avgProgress} avgScore={avgScore} />
           <GradingQueue
             title={t("teach.hub.overview.classWork")}
             total={counts.total}

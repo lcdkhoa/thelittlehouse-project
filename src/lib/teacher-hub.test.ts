@@ -105,6 +105,22 @@ describe("getGradingQueue", () => {
     });
   });
 
+  it("restricts to one status when asked, and keeps SUBMITTED+RETURNED by default", async () => {
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    await getGradingQueue(teacher, { status: "RETURNED" });
+    expect(prismaMock.submission.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: "RETURNED" }) }),
+    );
+
+    await getGradingQueue(teacher);
+    expect(prismaMock.submission.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ["SUBMITTED", "RETURNED"] } }),
+      }),
+    );
+  });
+
   it("orders oldest submissions first and scopes by teacher course filter", async () => {
     prismaMock.submission.findMany.mockResolvedValue([]);
 
@@ -368,6 +384,22 @@ describe("getPendingCountByCourse", () => {
 
     expect(out.size).toBe(0);
     expect(prismaMock.assignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("counts only one status when asked, both by default", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+
+    await getPendingCountByCourse(teacher, { status: "SUBMITTED" });
+    expect(prismaMock.submission.groupBy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: "SUBMITTED" }) }),
+    );
+
+    await getPendingCountByCourse(teacher);
+    expect(prismaMock.submission.groupBy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ["SUBMITTED", "RETURNED"] } }),
+      }),
+    );
   });
 
   it("sums pending submissions per course and skips orphan assignmentIds", async () => {

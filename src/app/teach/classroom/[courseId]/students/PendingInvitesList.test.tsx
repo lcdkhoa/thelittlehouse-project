@@ -170,3 +170,24 @@ describe("PendingInvitesList", () => {
     );
   });
 });
+
+describe("PendingInvitesList embedded", () => {
+  const renderList = (embedded?: boolean) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ success: true, data: [] })));
+    return renderWithProviders(
+      <SnackbarProvider>
+        <PendingInvitesList classId="cls-m" embedded={embedded} />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+  };
+
+  it("embedded drops the panel title; default keeps it", async () => {
+    const first = renderList(true);
+    expect(await screen.findByText("No pending invites.")).toBeInTheDocument();
+    expect(screen.queryByText("Pending invites")).not.toBeInTheDocument();
+    first.unmount();
+    renderList();
+    expect(await screen.findByText("Pending invites")).toBeInTheDocument();
+  });
+});
