@@ -25,6 +25,8 @@ export default async function ClassroomLessonsPage({
 
   return (
     <LessonStatsTable
+      // `initialFilter` chỉ được đọc lúc mount: key theo nó (xem students/page.tsx).
+      key={lessonFilterFromQuery(filter) ?? "all"}
       courseId={courseId}
       initialFilter={lessonFilterFromQuery(filter)}
       rows={stats.map((s) => ({

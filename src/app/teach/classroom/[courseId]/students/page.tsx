@@ -153,6 +153,9 @@ export default async function ClassroomStudentsPage({
         </Box>
       ) : null}
       <RosterTable
+        // `initialProgressFilter` chỉ được đọc lúc mount: key theo nó để đổi `?filter=`
+        // (cùng route) dựng lại bảng thay vì giữ bộ lọc cũ.
+        key={rosterFilterFromQuery(filter) ?? "all"}
         courseId={courseId}
         courseTitle={course.title}
         rows={rows}
