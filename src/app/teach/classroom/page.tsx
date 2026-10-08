@@ -55,7 +55,13 @@ export default async function ClassroomHubPage({
   const courses = await prisma.course.findMany({
     where: teacherCourseScope(user),
     orderBy: { updatedAt: "desc" },
-    select: { id: true, title: true, ownerId: true },
+    select: {
+      id: true,
+      title: true,
+      ownerId: true,
+      // Chỉ hàng co-teacher CỦA người xem: rỗng ⇒ không phải co-teacher (admin bypass).
+      teachers: { where: { userId: user.id, status: "ACCEPTED" }, select: { userId: true } },
+    },
   });
   const courseIds = courses.map((c) => c.id);
 
@@ -118,7 +124,8 @@ export default async function ClassroomHubPage({
           courses={courses.map((c) => ({
             id: c.id,
             title: c.title,
-            isOwner: c.ownerId === user.id,
+            relation:
+              c.ownerId === user.id ? "owner" : c.teachers.length > 0 ? "coTeacher" : "admin",
             students: progress.get(c.id)?.students ?? 0,
             avgPercent: progress.get(c.id)?.avgPercent ?? 0,
             pending: pendingByCourse.get(c.id) ?? 0,

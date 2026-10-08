@@ -2771,6 +2771,7 @@ export const vi = {
         alertChip: "{count} cảnh báo",
         clear: "Không tồn đọng",
         coTeacher: "Đồng giảng",
+        adminView: "Xem với quyền admin",
         colCourse: "Lớp",
         colStudents: "Học sinh",
         colProgress: "Tiến độ TB",

@@ -10,7 +10,7 @@ beforeEach(() => push.mockClear());
 const course = (over: Partial<CourseCardRow> = {}): CourseCardRow => ({
   id: "c1",
   title: "English A2",
-  isOwner: true,
+  relation: "owner",
   students: 28,
   avgPercent: 64,
   pending: 0,
@@ -72,16 +72,25 @@ describe("CourseTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("marks a class I only co-teach, and owner rows carry no such badge", () => {
-    const { unmount } = renderWithProviders(
-      <CourseTable courses={[course({ isOwner: false })]} />,
-      {
-        locale: "en",
-      },
-    );
-    expect(screen.getByText(/Co-teaching/i)).toBeInTheDocument();
-    unmount();
+  it("marks a class I co-teach — and only that one", () => {
+    renderWithProviders(<CourseTable courses={[course({ relation: "coTeacher" })]} />, {
+      locale: "en",
+    });
+    expect(screen.getByText("Co-teaching")).toBeInTheDocument();
+    expect(screen.queryByText("Admin view")).not.toBeInTheDocument();
+  });
+
+  it("an admin on someone else's course sees 'Admin view', never 'Co-teaching'", () => {
+    renderWithProviders(<CourseTable courses={[course({ relation: "admin" })]} />, {
+      locale: "en",
+    });
+    expect(screen.getByText("Admin view")).toBeInTheDocument();
+    expect(screen.queryByText("Co-teaching")).not.toBeInTheDocument();
+  });
+
+  it("the owner sees no relation badge at all", () => {
     renderWithProviders(<CourseTable courses={[course()]} />, { locale: "en" });
-    expect(screen.queryByText(/Co-teaching/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Co-teaching")).not.toBeInTheDocument();
+    expect(screen.queryByText("Admin view")).not.toBeInTheDocument();
   });
 });

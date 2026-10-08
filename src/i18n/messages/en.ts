@@ -2780,6 +2780,7 @@ export const en: Messages = {
         alertChip: "{count} alerts",
         clear: "Nothing pending",
         coTeacher: "Co-teaching",
+        adminView: "Admin view",
         colCourse: "Class",
         colStudents: "Students",
         colProgress: "Avg progress",

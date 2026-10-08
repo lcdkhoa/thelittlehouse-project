@@ -13,8 +13,11 @@ import { tokens } from "@/styles/color";
 export interface CourseCardRow {
   id: string;
   title: string;
-  /** false = tôi là co-teacher chứ không phải chủ khóa. */
-  isOwner: boolean;
+  /**
+   * Quan hệ của người xem với khóa. `admin` = admin thấy khóa của người khác qua quyền
+   * bypass (không chủ, không co-teacher) — KHÔNG được gắn nhãn "Đồng giảng".
+   */
+  relation: "owner" | "coTeacher" | "admin";
   students: number;
   avgPercent: number;
   pending: number;
@@ -151,11 +154,18 @@ export default function CourseTable({ courses }: { courses: CourseCardRow[] }) {
                 {c.pending === 0 && c.alerts === 0 ? (
                   <ModernChip size="small" tone="success" label={t("teach.hub.courses.clear")} />
                 ) : null}
-                {!c.isOwner ? (
+                {c.relation === "coTeacher" ? (
                   <ModernChip
                     size="small"
                     tone="neutral"
                     label={t("teach.hub.courses.coTeacher")}
+                  />
+                ) : null}
+                {c.relation === "admin" ? (
+                  <ModernChip
+                    size="small"
+                    tone="neutral"
+                    label={t("teach.hub.courses.adminView")}
                   />
                 ) : null}
               </Stack>
