@@ -94,6 +94,25 @@ const textDoc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
 };
 
+/** A CHOICE question (D-420): single pick, "other" off, explanation box on. */
+const choiceQ = {
+  id: "q1",
+  prompt: "Hà nên chọn cách nào?",
+  inputKind: "CHOICE",
+  maxPoints: 10,
+  sample: "Cách 2",
+  explanation: "Tăng dần an toàn hơn.",
+  choice: {
+    multiple: false,
+    options: [
+      { id: "o1", text: "Cách 1" },
+      { id: "o2", text: "Cách 2" },
+    ],
+    allowOther: false,
+    explainLabel: "Vì sao?",
+  },
+};
+
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
@@ -263,6 +282,40 @@ describe("GET /api/lessons/[id]/submissions", () => {
     expect(res.status).toBe(200);
     expect(body.data.submission).toBeNull();
     expect(mockedRead).not.toHaveBeenCalled();
+  });
+
+  it("T-12: a student gets the CHOICE config, context and hint — never the answer key", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ questions: [{ ...choiceQ, context: "Tình huống", hint: "Gợi ý" }] }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    const q = (await res.json()).data.assignment.questions[0];
+    expect(q.choice.options.map((o: { text: string }) => o.text)).toEqual(["Cách 1", "Cách 2"]);
+    expect(q.context).toBe("Tình huống");
+    expect(q.hint).toBe("Gợi ý");
+    expect(q).not.toHaveProperty("sample");
+    expect(q).not.toHaveProperty("explanation");
+  });
+
+  it.each([
+    ["teacher-owner / co-teacher", { id: "u-teacher", role: "teacher" }],
+    ["admin", { id: "u-admin", role: "admin" }],
+  ])("T-12: the teaching team (%s) gets the full row, answer key included", async (_l, who) => {
+    mockedRequireAuth.mockResolvedValue(who as never);
+    // isOwnerOrAdmin is true for owner, ACCEPTED co-teacher and admin alike
+    // (getCourseViewAccess in src/lib/course-access.ts).
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment({ questions: [choiceQ] }));
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const res = await GET(makeReq(), params);
+    const q = (await res.json()).data.assignment.questions[0];
+    expect(q.sample).toBe("Cách 2");
+    expect(q.choice.options).toHaveLength(2);
   });
 });
 
@@ -635,5 +688,81 @@ describe("POST /api/lessons/[id]/submissions", () => {
     );
     expect(res.status).toBe(201);
     expect(mockedNotify).toHaveBeenCalled();
+  });
+
+  describe("CHOICE questions (D-420)", () => {
+    function arm(over: Record<string, unknown> = {}) {
+      mockedRequireAuth.mockResolvedValue(student as never);
+      mockedGate.mockResolvedValue(gate() as never);
+      prismaMock.assignment.findUnique.mockResolvedValue(
+        assignment({ submissionTypes: ["TEXT"], questions: [choiceQ], ...over }),
+      );
+      prismaMock.submission.findUnique.mockResolvedValue(null);
+      prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+      prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    }
+
+    it("T-14: a pick with no written reason is accepted and stored as-is", async () => {
+      arm();
+      const res = await POST(makeReq({ answers: { q1: { selected: ["o2"] } } }), params);
+      expect(res.status).toBe(201);
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "a1", "u-student", {
+        answers: { q1: { selected: ["o2"] } },
+      });
+    });
+
+    it("T-15: two picks on a single-choice question ⇒ 400, nothing written", async () => {
+      arm();
+      const res = await POST(makeReq({ answers: { q1: { selected: ["o1", "o2"] } } }), params);
+      expect(res.status).toBe(400);
+      expect(mockedWrite).not.toHaveBeenCalled();
+    });
+
+    it("T-15: `selected` that is not an array ⇒ 400", async () => {
+      arm();
+      const res = await POST(makeReq({ answers: { q1: { selected: "o1" } } }), params);
+      expect(res.status).toBe(400);
+    });
+
+    it("T-15: unknown ids and disallowed parts are dropped before writing", async () => {
+      arm();
+      const res = await POST(
+        makeReq({
+          answers: { q1: { selected: ["ghost", "o1"], other: "not allowed", text: "Vì an toàn" } },
+        }),
+        params,
+      );
+      expect(res.status).toBe(201);
+      expect(mockedWrite).toHaveBeenCalledWith("c1", "a1", "u-student", {
+        answers: { q1: { selected: ["o1"], text: "Vì an toàn" } },
+      });
+    });
+
+    it("T-15: an answer that cleans down to nothing counts as an empty submission (400)", async () => {
+      arm();
+      const res = await POST(makeReq({ answers: { q1: { selected: ["ghost"] } } }), params);
+      expect(res.status).toBe(400);
+      expect(mockedWrite).not.toHaveBeenCalled();
+    });
+
+    it("T-16: a free learner (no MANAGED class) can submit a CHOICE answer", async () => {
+      arm();
+      mockedHasMembership.mockResolvedValue(false);
+      const res = await POST(makeReq({ answers: { q1: { selected: ["o2"] } } }), params);
+      const body = await res.json();
+      expect(res.status).toBe(201);
+      expect(body.data.selfCheckOnly).toBe(true);
+    });
+
+    it("T-17: a teacher is still refused by assertLearner", async () => {
+      mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+      mockedAssertLearner.mockImplementationOnce(() => {
+        throw new AuthError(403, "Teachers cannot participate in courses as learners");
+      });
+      const res = await POST(makeReq({ answers: { q1: { selected: ["o2"] } } }), params);
+      expect(res.status).toBe(403);
+      expect(mockedWrite).not.toHaveBeenCalled();
+    });
   });
 });

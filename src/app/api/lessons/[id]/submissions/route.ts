@@ -7,6 +7,7 @@ import {
   orphanAnswerIds,
   parseQuestions,
   readAnswers,
+  sanitizeAnswer,
   stripQuestionHints,
 } from "@/lib/assignment-questions";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
@@ -147,15 +148,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     const questions = parseQuestions(assignment.questions);
     // With questions, "has text" means at least ONE question was answered (D-256).
-    // Only ids that currently exist are kept, so a client cannot stuff arbitrary
-    // keys into the R2 body.
+    // Only ids that currently exist are kept (so a client cannot stuff arbitrary
+    // keys into the R2 body), and every value is cleaned by sanitizeAnswer (D-420).
     let body: unknown = null;
     let hasText = false;
     if (questions) {
       const incoming = data.answers ?? {};
       const kept: Record<string, unknown> = {};
       for (const q of questions) {
-        if (incoming[q.id] !== undefined) kept[q.id] = incoming[q.id];
+        // CHOICE answers are cleaned against the CURRENT config (D-420): unknown
+        // option ids drop, a second pick on a single-choice question is refused.
+        // SHORT/LONG pass through exactly as before.
+        const r = sanitizeAnswer(q, incoming[q.id]);
+        if (!r.ok) return jsonError(400, "Invalid answer");
+        if (r.value !== undefined) kept[q.id] = r.value;
       }
       hasText = allowsText && questions.some((q) => answerHasContent(kept[q.id]));
       body = buildAnswersPayload(kept);
