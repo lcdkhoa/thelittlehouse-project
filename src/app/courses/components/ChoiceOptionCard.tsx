@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Checkbox, Radio } from "@mui/material";
+import { Box, Checkbox, Radio, Typography } from "@mui/material";
 import MathText from "@/components/BlockEditor/render/MathText";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
@@ -20,6 +20,7 @@ import { radius } from "@/styles/brand.config";
  */
 export default function ChoiceOptionCard({
   text,
+  description,
   mediaUrl,
   mediaKind,
   checked,
@@ -29,6 +30,8 @@ export default function ChoiceOptionCard({
   onToggle,
 }: {
   text: string;
+  /** Second line under `text` — used by assignment CHOICE options (D-420). Absent ⇒ DOM unchanged. */
+  description?: string;
   mediaUrl?: string | null;
   mediaKind?: string | null;
   checked: boolean;
@@ -101,6 +104,16 @@ export default function ChoiceOptionCard({
         }}
       >
         <MathText text={text} />
+        {description ? (
+          <Typography
+            component="span"
+            variant="body2"
+            data-choice-description=""
+            sx={{ display: "block", mt: 0.25, color: "text.secondary", whiteSpace: "pre-wrap" }}
+          >
+            {description}
+          </Typography>
+        ) : null}
         <QuizFieldMedia media={{ mediaUrl, mediaKind }} maxHeight={160} />
       </Box>
       {state === "correct" ? (
