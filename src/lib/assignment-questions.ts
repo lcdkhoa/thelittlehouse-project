@@ -204,15 +204,96 @@ export function docToPlainText(doc: unknown): string {
   return parts.join("");
 }
 
-/** Word count of one answer — accepts a string (SHORT) or a doc (LONG). */
+/** A CHOICE question's answer (D-420). `text` is plain text, not a Tiptap doc. */
+export interface ChoiceAnswer {
+  /** Picked option ids, in OPTION order (not click order). */
+  selected: string[];
+  other?: string;
+  text?: string;
+}
+
+/** Shape check only — `sanitizeAnswer` validates the contents. */
+export function isChoiceAnswer(v: unknown): v is ChoiceAnswer {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    Array.isArray((v as { selected?: unknown }).selected)
+  );
+}
+
+const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** Word count of one answer — a string (SHORT), a doc (LONG) or a ChoiceAnswer's explanation. */
 export function answerWordCount(value: unknown): number {
   if (value == null) return 0;
   if (typeof value === "string") return countWords(value);
+  if (isChoiceAnswer(value)) return countWords(typeof value.text === "string" ? value.text : "");
   return countWords(docToPlainText(value));
 }
 
+/**
+ * Character count of one answer, after collapsing whitespace. Display only —
+ * like the word count, it never blocks a submission (D-420).
+ */
+export function answerCharCount(value: unknown): number {
+  if (value == null) return 0;
+  if (typeof value === "string") return collapse(value).length;
+  if (isChoiceAnswer(value))
+    return typeof value.text === "string" ? collapse(value.text).length : 0;
+  if (typeof value === "object") return collapse(docToPlainText(value)).length;
+  return 0;
+}
+
 export function answerHasContent(value: unknown): boolean {
+  if (isChoiceAnswer(value)) {
+    // A pick with no written reason is still work the teacher must see.
+    return (
+      value.selected.length > 0 ||
+      (typeof value.other === "string" && value.other.trim().length > 0) ||
+      answerWordCount(value) > 0
+    );
+  }
   return answerWordCount(value) > 0;
+}
+
+export type SanitizeResult = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * Clean one incoming answer against its question (spec §4.4). SHORT/LONG pass
+ * through exactly as before D-420. A CHOICE answer keeps only ids that exist,
+ * in option order, and only the parts the teacher's config asks for.
+ * `{ ok: false }` means the client sent something it never could have built.
+ */
+export function sanitizeAnswer(q: AssignmentQuestion, raw: unknown): SanitizeResult {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (q.inputKind !== "CHOICE") return { ok: true, value: raw };
+  if (!isChoiceAnswer(raw)) return { ok: false };
+  const r = raw as { selected: unknown[]; other?: unknown; text?: unknown };
+  if (r.selected.some((id) => typeof id !== "string")) return { ok: false };
+
+  const choice = q.choice ?? { multiple: false, options: [], allowOther: false };
+  const picked = new Set(r.selected as string[]);
+  const selected = choice.options.filter((o) => picked.has(o.id)).map((o) => o.id);
+  if (!choice.multiple && selected.length > 1) return { ok: false };
+
+  const out: ChoiceAnswer = { selected };
+  if (choice.allowOther && r.other !== undefined) {
+    if (typeof r.other !== "string") return { ok: false };
+    const other = r.other.trim();
+    if (other.length > MAX_CHOICE_OTHER_CHARS) return { ok: false };
+    if (other) out.other = other;
+  }
+  if (choice.explainLabel?.trim() && r.text !== undefined) {
+    if (typeof r.text !== "string") return { ok: false };
+    if (r.text.length > MAX_CHOICE_TEXT_CHARS) return { ok: false };
+    // Kept verbatim: the learner's line breaks are part of the answer.
+    if (r.text.trim()) out.text = r.text;
+  }
+  if (!out.selected.length && out.other === undefined && out.text === undefined) {
+    return { ok: true, value: undefined };
+  }
+  return { ok: true, value: out };
 }
 
 export interface SubmissionAnswers {

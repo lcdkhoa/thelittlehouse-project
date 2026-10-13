@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  answerCharCount,
   answerHasContent,
   answerWordCount,
   buildAnswersPayload,
   countWords,
   docToPlainText,
   hintsUnlocked,
+  isChoiceAnswer,
   orphanAnswerIds,
   parseChoice,
   parseQuestions,
   questionPointsSum,
   readAnswers,
+  sanitizeAnswer,
   stripQuestionHints,
   type AssignmentQuestion,
 } from "./assignment-questions";
@@ -381,5 +384,129 @@ describe("stripQuestionHints — CHOICE (D-420)", () => {
     const [pub] = stripQuestionHints(parseQuestions([raw]))!;
     expect(pub.choice).not.toHaveProperty("secret");
     expect(pub.choice?.options[0]).not.toHaveProperty("isCorrect");
+  });
+});
+
+const single: AssignmentQuestion = {
+  id: "q1",
+  prompt: "Chọn một",
+  inputKind: "CHOICE",
+  maxPoints: 5,
+  choice: {
+    multiple: false,
+    options: [
+      { id: "o1", text: "A" },
+      { id: "o2", text: "B" },
+      { id: "o3", text: "C" },
+    ],
+    allowOther: true,
+    explainLabel: "Vì sao?",
+  },
+};
+const multi: AssignmentQuestion = {
+  ...single,
+  id: "q2",
+  choice: { ...single.choice!, multiple: true, allowOther: false, explainLabel: undefined },
+};
+
+describe("ChoiceAnswer helpers (D-420)", () => {
+  it("T-04: isChoiceAnswer recognises the shape only", () => {
+    expect(isChoiceAnswer({ selected: [] })).toBe(true);
+    expect(isChoiceAnswer({ selected: "o1" })).toBe(false);
+    expect(isChoiceAnswer([{ selected: [] }])).toBe(false);
+    expect(isChoiceAnswer("o1")).toBe(false);
+    expect(isChoiceAnswer(null)).toBe(false);
+  });
+
+  it("T-04: a pick alone, an 'other' alone, or a written reason alone counts as content", () => {
+    expect(answerHasContent({ selected: ["o1"] })).toBe(true);
+    expect(answerHasContent({ selected: [], other: " đi bộ " })).toBe(true);
+    expect(answerHasContent({ selected: [], text: "Vì an toàn" })).toBe(true);
+    expect(answerHasContent({ selected: [], other: "   ", text: " " })).toBe(false);
+  });
+
+  it("T-04: word count of a ChoiceAnswer is the word count of its explanation", () => {
+    expect(answerWordCount({ selected: ["o1"], text: "Vì tập tăng dần" })).toBe(4);
+    expect(answerWordCount({ selected: ["o1"] })).toBe(0);
+  });
+
+  it("T-05: answerCharCount collapses whitespace and trims, for every shape", () => {
+    expect(answerCharCount("  ab   cd \n")).toBe(5);
+    expect(answerCharCount(doc("ab", "cd"))).toBe(5);
+    expect(answerCharCount({ selected: ["o1"], text: " a\n\nb " })).toBe(3);
+    expect(answerCharCount({ selected: ["o1"] })).toBe(0);
+    expect(answerCharCount(null)).toBe(0);
+    expect(answerCharCount(42)).toBe(0);
+  });
+
+  it("T-07: orphanAnswerIds sees a choice-only answer as real work", () => {
+    expect(orphanAnswerIds([single], { gone: { selected: ["o1"] } })).toEqual(["gone"]);
+  });
+});
+
+describe("sanitizeAnswer (D-420, spec §4.4)", () => {
+  it("T-06 rule 0: undefined stays undefined", () => {
+    expect(sanitizeAnswer(single, undefined)).toEqual({ ok: true, value: undefined });
+  });
+
+  it("T-06 rule 1: SHORT/LONG values pass through untouched", () => {
+    const raw = { anything: 1 };
+    expect(sanitizeAnswer({ ...single, inputKind: "LONG", choice: undefined }, raw)).toEqual({
+      ok: true,
+      value: raw,
+    });
+  });
+
+  it("T-06 rules 1-2: a CHOICE value of the wrong shape is rejected", () => {
+    expect(sanitizeAnswer(single, "o1")).toEqual({ ok: false });
+    expect(sanitizeAnswer(single, { selected: [1] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rules 3-4: unknown ids drop, duplicates collapse, order follows the options", () => {
+    expect(sanitizeAnswer(multi, { selected: ["o3", "ghost", "o1", "o3"] })).toEqual({
+      ok: true,
+      value: { selected: ["o1", "o3"] },
+    });
+  });
+
+  it("T-06 rule 5: two picks on a single-choice question are rejected", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1", "o2"] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 6: 'other' is trimmed when allowed, dropped when not, rejected when too long or not a string", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: "  đi bộ  " })).toEqual({
+      ok: true,
+      value: { selected: ["o1"], other: "đi bộ" },
+    });
+    expect(sanitizeAnswer(multi, { selected: ["o1"], other: "x" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"] },
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: "x".repeat(501) })).toEqual({
+      ok: false,
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: 5 })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 7: the explanation keeps its line breaks, is dropped without a box, rejected when too long", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: "Dòng 1\nDòng 2\n" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"], text: "Dòng 1\nDòng 2\n" },
+    });
+    expect(sanitizeAnswer(multi, { selected: ["o1"], text: "x" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"] },
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: "x".repeat(10001) })).toEqual({
+      ok: false,
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: [] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 8: nothing left after cleaning ⇒ no answer at all", () => {
+    expect(sanitizeAnswer(single, { selected: ["ghost"], other: "  ", text: " " })).toEqual({
+      ok: true,
+      value: undefined,
+    });
   });
 });
