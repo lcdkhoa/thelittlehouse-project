@@ -300,5 +300,53 @@ describe("AssignmentConfigPanel", () => {
       ).toBeInTheDocument();
       expect(lastPut()).toBeNull();
     });
+
+    it("T-22: toggles multiple, sets option description, otherLabel, context, hint, min/max chars and removes 3rd option", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "Câu 1");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.type(screen.getByLabelText(req("Option 1")), "A");
+      await u.type(screen.getAllByLabelText(/Description/i)[0], "Mô tả A");
+      await u.type(screen.getByLabelText(req("Option 2")), "B");
+
+      // Multiple toggle
+      await u.click(screen.getByLabelText("Allow multiple selections"));
+
+      // Add 3rd option and remove it
+      await u.click(screen.getByRole("button", { name: "Add option" }));
+      expect(screen.getByLabelText(req("Option 3"))).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Remove option 3" }));
+      expect(screen.queryByLabelText(req("Option 3"))).not.toBeInTheDocument();
+
+      // Context and hint
+      await u.type(screen.getByLabelText(/Scenario/i), "Bối cảnh");
+      await u.type(screen.getByLabelText(/Hint/i), "Gợi ý");
+
+      // Other toggle and label
+      await u.click(screen.getByLabelText('Allow an "other" answer'));
+      await u.type(screen.getByLabelText(req('"Other" field label')), "Nhãn khác");
+
+      // Explanation box and min/max chars
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      await u.type(screen.getByLabelText(req("Min characters")), "5");
+      await u.type(screen.getByLabelText(req("Max characters")), "50");
+
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      const q = lastPut().questions[0];
+      expect(q.choice.multiple).toBe(true);
+      expect(q.choice.options[0].description).toBe("Mô tả A");
+      expect(q.choice.allowOther).toBe(true);
+      expect(q.choice.otherLabel).toBe("Nhãn khác");
+      expect(q.context).toBe("Bối cảnh");
+      expect(q.hint).toBe("Gợi ý");
+      expect(q.minChars).toBe(5);
+      expect(q.maxChars).toBe(50);
+    });
   });
 });
