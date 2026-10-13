@@ -190,4 +190,115 @@ describe("AssignmentConfigPanel", () => {
     fireEvent.click(screen.getByRole("switch", { name: /allow late submissions/i }));
     await waitFor(() => expect(save).toBeEnabled());
   });
+
+  describe("CHOICE questions (D-420)", () => {
+    function capturePut() {
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          return { ok: true, json: async () => ({ success: true, data: { ...body } }) };
+        }
+        return { ok: true, json: async () => noAssignmentYet };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return () => {
+        const call = fetchMock.mock.calls.find((c) => c[1]?.method === "PUT");
+        return call ? JSON.parse(String(call[1]!.body)) : null;
+      };
+    }
+
+    // A required ModernTextField renders "Label*" (the asterisk is a span inside
+    // the <label>), so an exact string never matches — same reason the existing
+    // owner-gate test queries /^Max points/. The `$` keeps "Option 1" off "Option 10".
+    const req = (name: string) => new RegExp(`^${name}[ *]*$`);
+
+    async function addChoiceQuestion(u: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText("Assignment settings");
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      await u.click(screen.getByRole("button", { name: "Choice" }));
+    }
+
+    it("T-22: switching to Choice creates two options whose remove buttons are locked", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      expect(screen.getByLabelText(req("Option 1"))).toBeInTheDocument();
+      expect(screen.getByLabelText(req("Option 2"))).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove option 1" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Remove option 2" })).toBeDisabled();
+    });
+
+    it("T-22: 'Add option' stops at 12", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      const add = screen.getByRole("button", { name: "Add option" });
+      for (let i = 0; i < 10; i++) await u.click(add);
+      expect(screen.getByLabelText(req("Option 12"))).toBeInTheDocument();
+      expect(add).toBeDisabled();
+    });
+
+    it("T-22: saves the options; a blank option blocks the save without a request", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "Hà nên chọn cách nào?");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.type(screen.getByLabelText(req("Option 1")), "Cách 1");
+
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText(
+          "Question 1: needs at least 2 options, and every option needs text.",
+        ),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+
+      await u.type(screen.getByLabelText(req("Option 2")), "Cách 2");
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      const q = lastPut().questions[0];
+      expect(q.inputKind).toBe("CHOICE");
+      expect(q.choice.options.map((o: { text: string }) => o.text)).toEqual(["Cách 1", "Cách 2"]);
+      expect(q.choice.multiple).toBe(false);
+    });
+
+    it("T-22: switching back to Long writing sends no `choice` (the server would 400)", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "Viết");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.click(screen.getByRole("button", { name: "Long writing" }));
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      expect(lastPut().questions[0]).not.toHaveProperty("choice");
+    });
+
+    it("T-22: an explanation box with a blank prompt blocks the save", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "P");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.type(screen.getByLabelText(req("Option 1")), "A");
+      await u.type(screen.getByLabelText(req("Option 2")), "B");
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      await u.clear(screen.getByLabelText(req("Explanation prompt")));
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText("Question 1: the explanation box needs a prompt."),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+  });
 });
