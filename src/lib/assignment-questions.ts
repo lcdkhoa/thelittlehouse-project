@@ -14,11 +14,38 @@
  * both import it.
  */
 
-export const ASSIGNMENT_INPUT_KINDS = ["SHORT", "LONG"] as const;
+export const ASSIGNMENT_INPUT_KINDS = ["SHORT", "LONG", "CHOICE"] as const;
 export type AssignmentQuestionInputKind = (typeof ASSIGNMENT_INPUT_KINDS)[number];
 
 /** Ceiling on questions per assignment — mirrors the zod `.max()` in validation.ts. */
 export const MAX_ASSIGNMENT_QUESTIONS = 20;
+
+/** Option count bounds of a CHOICE question — mirror the zod `.min()`/`.max()` (D-420). */
+export const MIN_CHOICE_OPTIONS = 2;
+export const MAX_CHOICE_OPTIONS = 12;
+
+/** Hard server caps on what a learner writes inside a CHOICE answer (abuse guard, D-420). */
+export const MAX_CHOICE_OTHER_CHARS = 500;
+export const MAX_CHOICE_TEXT_CHARS = 10000;
+
+export interface AssignmentChoiceOption {
+  /** Stable for the option's whole life: a submission stores this id. */
+  id: string;
+  text: string;
+  description?: string;
+}
+
+export interface AssignmentChoiceConfig {
+  /** true = checkboxes; false = radios. */
+  multiple: boolean;
+  options: AssignmentChoiceOption[];
+  /** Adds a one-line "other" box. */
+  allowOther: boolean;
+  /** Label of the "other" box. Empty/undefined ⇒ the i18n default. */
+  otherLabel?: string;
+  /** Present ⇒ an explanation box with this label. Absent ⇒ no box. */
+  explainLabel?: string;
+}
 
 export interface AssignmentQuestion {
   /** Stable for the question's whole life: it keys the R2 answer body AND the score. */
@@ -27,7 +54,16 @@ export interface AssignmentQuestion {
   inputKind: AssignmentQuestionInputKind;
   minWords?: number;
   maxWords?: number;
+  /** Character limits — warning only, like the word limits (D-420). */
+  minChars?: number;
+  maxChars?: number;
   maxPoints: number;
+  /** Scenario shown above the prompt. Public. */
+  context?: string;
+  /** Hint shown BEFORE submitting. Public — unlike `sample`/`explanation`. */
+  hint?: string;
+  /** Required when inputKind is CHOICE, forbidden otherwise (enforced by zod). */
+  choice?: AssignmentChoiceConfig;
   /** Sample answer. NEVER send to a learner before the hints unlock. */
   sample?: string;
   /** Explanation. Same secrecy rule as `sample`. */
@@ -37,24 +73,59 @@ export interface AssignmentQuestion {
 /** What a learner is allowed to see — answer key removed. */
 export type PublicAssignmentQuestion = Omit<AssignmentQuestion, "sample" | "explanation">;
 
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
+
+/** Read a CHOICE config defensively. Anything malformed degrades to "no options". */
+export function parseChoice(raw: unknown): AssignmentChoiceConfig {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { multiple: false, options: [], allowOther: false };
+  }
+  const c = raw as Record<string, unknown>;
+  const options: AssignmentChoiceOption[] = [];
+  if (Array.isArray(c.options)) {
+    for (const item of c.options) {
+      if (!item || typeof item !== "object") continue;
+      const o = item as Record<string, unknown>;
+      if (typeof o.id !== "string" || !o.id || typeof o.text !== "string") continue;
+      options.push({ id: o.id, text: o.text, description: str(o.description) });
+    }
+  }
+  return {
+    multiple: c.multiple === true,
+    options,
+    allowOther: c.allowOther === true,
+    otherLabel: str(c.otherLabel),
+    explainLabel: str(c.explainLabel),
+  };
+}
+
 /** Read the `Assignment.questions` Json column defensively. */
 export function parseQuestions(raw: unknown): AssignmentQuestion[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const out: AssignmentQuestion[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const q = item as Partial<AssignmentQuestion>;
+    const q = item as Record<string, unknown>;
     if (typeof q.id !== "string" || !q.id) continue;
     if (typeof q.prompt !== "string") continue;
+    // An unknown kind stays SHORT — the pre-D-420 behaviour for old/odd rows.
+    const inputKind: AssignmentQuestionInputKind =
+      q.inputKind === "LONG" ? "LONG" : q.inputKind === "CHOICE" ? "CHOICE" : "SHORT";
     out.push({
       id: q.id,
       prompt: q.prompt,
-      inputKind: q.inputKind === "LONG" ? "LONG" : "SHORT",
-      minWords: typeof q.minWords === "number" ? q.minWords : undefined,
-      maxWords: typeof q.maxWords === "number" ? q.maxWords : undefined,
-      maxPoints: typeof q.maxPoints === "number" ? q.maxPoints : 0,
-      sample: typeof q.sample === "string" ? q.sample : undefined,
-      explanation: typeof q.explanation === "string" ? q.explanation : undefined,
+      inputKind,
+      minWords: num(q.minWords),
+      maxWords: num(q.maxWords),
+      minChars: num(q.minChars),
+      maxChars: num(q.maxChars),
+      maxPoints: num(q.maxPoints) ?? 0,
+      context: str(q.context),
+      hint: str(q.hint),
+      choice: inputKind === "CHOICE" ? parseChoice(q.choice) : undefined,
+      sample: str(q.sample),
+      explanation: str(q.explanation),
     });
   }
   return out.length > 0 ? out : null;
@@ -65,7 +136,8 @@ export function parseQuestions(raw: unknown): AssignmentQuestion[] | null {
  * questions (the legacy single-box path).
  *
  * Fields are listed explicitly rather than destructure-rest on purpose: a future
- * secret field then does NOT leak to the client by default.
+ * secret field then does NOT leak to the client by default. `choice` is copied
+ * field by field for the same reason (D-420).
  */
 export function stripQuestionHints(
   qs: AssignmentQuestion[] | null,
@@ -77,7 +149,24 @@ export function stripQuestionHints(
     inputKind: q.inputKind,
     minWords: q.minWords,
     maxWords: q.maxWords,
+    minChars: q.minChars,
+    maxChars: q.maxChars,
     maxPoints: q.maxPoints,
+    context: q.context,
+    hint: q.hint,
+    choice: q.choice
+      ? {
+          multiple: q.choice.multiple,
+          options: q.choice.options.map((o) => ({
+            id: o.id,
+            text: o.text,
+            description: o.description,
+          })),
+          allowOther: q.choice.allowOther,
+          otherLabel: q.choice.otherLabel,
+          explainLabel: q.choice.explainLabel,
+        }
+      : undefined,
   }));
 }
 

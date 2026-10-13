@@ -7,6 +7,7 @@ import {
   docToPlainText,
   hintsUnlocked,
   orphanAnswerIds,
+  parseChoice,
   parseQuestions,
   questionPointsSum,
   readAnswers,
@@ -286,5 +287,99 @@ describe("hintsUnlocked", () => {
     expect(
       hintsUnlocked({ isTeacher: false, hasSubmission: false, dueAt: past, allowLate: true, now }),
     ).toBe(false);
+  });
+});
+
+const choiceRaw = {
+  id: "q9",
+  prompt: "Hà nên chọn cách nào?",
+  inputKind: "CHOICE",
+  maxPoints: 10,
+  context: "Hà thường mệt khi leo cầu thang.",
+  hint: "Nghĩ tới nhịp tim.",
+  minChars: 20,
+  maxChars: 400,
+  sample: "Cách 2",
+  explanation: "Tăng dần an toàn hơn.",
+  choice: {
+    multiple: false,
+    options: [
+      { id: "o1", text: "Cách 1", description: "Leo liên tục" },
+      { id: "o2", text: "Cách 2" },
+    ],
+    allowOther: false,
+    explainLabel: "Vì sao em chọn cách này?",
+  },
+};
+
+describe("parseQuestions — CHOICE (D-420)", () => {
+  it("T-01: keeps a CHOICE question with its whole choice config and the new fields", () => {
+    const [p] = parseQuestions([choiceRaw])!;
+    expect(p.inputKind).toBe("CHOICE");
+    expect(p.context).toBe("Hà thường mệt khi leo cầu thang.");
+    expect(p.hint).toBe("Nghĩ tới nhịp tim.");
+    expect(p.minChars).toBe(20);
+    expect(p.maxChars).toBe(400);
+    expect(p.choice).toEqual({
+      multiple: false,
+      options: [
+        { id: "o1", text: "Cách 1", description: "Leo liên tục" },
+        { id: "o2", text: "Cách 2" },
+      ],
+      allowOther: false,
+      explainLabel: "Vì sao em chọn cách này?",
+    });
+  });
+
+  it("T-01: an unknown inputKind still falls back to SHORT and never carries a choice", () => {
+    const [p] = parseQuestions([{ ...choiceRaw, inputKind: "ESSAY" }])!;
+    expect(p.inputKind).toBe("SHORT");
+    expect(p.choice).toBeUndefined();
+  });
+});
+
+describe("parseChoice (D-420)", () => {
+  it("T-02: drops options without an id or text and only accepts literal true flags", () => {
+    expect(
+      parseChoice({
+        multiple: "yes",
+        allowOther: 1,
+        options: [{ id: "", text: "x" }, { id: "a" }, { id: "b", text: "B" }, null],
+      }),
+    ).toEqual({ multiple: false, options: [{ id: "b", text: "B" }], allowOther: false });
+  });
+
+  it("T-02: a non-object yields an empty config", () => {
+    expect(parseChoice(null)).toEqual({ multiple: false, options: [], allowOther: false });
+    expect(parseChoice([1, 2])).toEqual({ multiple: false, options: [], allowOther: false });
+  });
+});
+
+describe("stripQuestionHints — CHOICE (D-420)", () => {
+  it("T-03: keeps the public fields and drops the answer key", () => {
+    const [pub] = stripQuestionHints(parseQuestions([choiceRaw]))!;
+    expect(pub.choice?.options.map((o) => o.text)).toEqual(["Cách 1", "Cách 2"]);
+    expect(pub.context).toBe("Hà thường mệt khi leo cầu thang.");
+    expect(pub.hint).toBe("Nghĩ tới nhịp tim.");
+    expect(pub.maxChars).toBe(400);
+    expect(pub).not.toHaveProperty("sample");
+    expect(pub).not.toHaveProperty("explanation");
+  });
+
+  it("T-03: a stray field inside the raw choice never reaches the learner", () => {
+    const raw = {
+      ...choiceRaw,
+      choice: {
+        ...choiceRaw.choice,
+        secret: "leak",
+        options: [
+          { id: "o1", text: "Cách 1", isCorrect: true },
+          { id: "o2", text: "Cách 2" },
+        ],
+      },
+    };
+    const [pub] = stripQuestionHints(parseQuestions([raw]))!;
+    expect(pub.choice).not.toHaveProperty("secret");
+    expect(pub.choice?.options[0]).not.toHaveProperty("isCorrect");
   });
 });
