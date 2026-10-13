@@ -34,6 +34,7 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import { answerHasContent, type PublicAssignmentQuestion } from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import AssignmentAnswerView from "./AssignmentAnswerView";
 import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
 
@@ -589,7 +590,11 @@ function StatusCard({
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
                   {i + 1}. {q.prompt}
                 </Typography>
-                <SubmittedAnswer value={submission.answers?.[q.id]} t={t} />
+                <AssignmentAnswerView
+                  value={submission.answers?.[q.id]}
+                  question={q}
+                  emptyLabel={t("courses.assignment.noAnswer")}
+                />
               </Box>
             ))}
             {/* The teacher deleted these questions after the student answered.
@@ -601,7 +606,10 @@ function StatusCard({
                 </Typography>
                 {submission.orphanAnswers.map((id) => (
                   <Box key={id} sx={{ mt: 0.5 }}>
-                    <SubmittedAnswer value={submission.answers?.[id]} t={t} />
+                    <AssignmentAnswerView
+                      value={submission.answers?.[id]}
+                      emptyLabel={t("courses.assignment.noAnswer")}
+                    />
                   </Box>
                 ))}
               </Box>
@@ -636,29 +644,6 @@ function StatusCard({
         </Box>
       ) : null}
     </Paper>
-  );
-}
-
-/** One submitted answer, read-only — a plain string (SHORT) or a doc (LONG). */
-function SubmittedAnswer({ value, t }: { value: unknown; t: TFn }) {
-  if (typeof value === "string") {
-    return value.trim() ? (
-      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-        {value}
-      </Typography>
-    ) : (
-      <Typography variant="body2" color="text.secondary">
-        {t("courses.assignment.noAnswer")}
-      </Typography>
-    );
-  }
-  if (value != null && !isEmptyDoc(value)) {
-    return <Box sx={{ display: "flow-root" }}>{renderDoc(value)}</Box>;
-  }
-  return (
-    <Typography variant="body2" color="text.secondary">
-      {t("courses.assignment.noAnswer")}
-    </Typography>
   );
 }
 

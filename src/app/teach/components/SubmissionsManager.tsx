@@ -20,6 +20,7 @@ import {
   readAnswers,
   type AssignmentQuestion,
 } from "@/lib/assignment-questions";
+import AssignmentAnswerView from "@/app/courses/components/AssignmentAnswerView";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
@@ -62,29 +63,6 @@ interface Detail extends Row {
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
-/** One submitted answer, read-only — a plain string (SHORT) or a doc (LONG). */
-function AnswerBody({ value, t }: { value: unknown; t: TFn }) {
-  if (typeof value === "string") {
-    return value.trim() ? (
-      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-        {value}
-      </Typography>
-    ) : (
-      <Typography variant="body2" color="text.secondary">
-        {t("teach.submissions.noText")}
-      </Typography>
-    );
-  }
-  if (value != null && !isEmptyDoc(value)) {
-    return <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>{renderDoc(value)}</Box>;
-  }
-  return (
-    <Typography variant="body2" color="text.secondary">
-      {t("teach.submissions.noText")}
-    </Typography>
-  );
-}
-
 /**
  * A multi-question submission laid out question by question, each with the
  * teacher's own sample answer beside it for reference (D-256).
@@ -111,7 +89,11 @@ function GradedAnswers({
           <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
             {i + 1}. {q.prompt} ({q.maxPoints})
           </Typography>
-          <AnswerBody value={answers[q.id]} t={t} />
+          <AssignmentAnswerView
+            value={answers[q.id]}
+            question={q}
+            emptyLabel={t("teach.submissions.noText")}
+          />
           {q.sample || q.explanation ? (
             <GroupCard label={t("teach.submissions.sampleForGrading")} sx={{ mt: 1 }}>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
@@ -126,7 +108,7 @@ function GradedAnswers({
           <Typography variant="caption" sx={{ fontWeight: 700, color: "warning.main" }}>
             {t("teach.submissions.orphanAnswer")}
           </Typography>
-          <AnswerBody value={answers[id]} t={t} />
+          <AssignmentAnswerView value={answers[id]} emptyLabel={t("teach.submissions.noText")} />
         </Box>
       ))}
     </>
