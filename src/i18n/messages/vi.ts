@@ -1337,7 +1337,7 @@ export const vi = {
       type: {
         video: "Video",
         audio: "Âm thanh",
-        quiz: "Trắc nghiệm",
+        quiz: "Bài kiểm tra",
         discussion: "Thảo luận",
         reading: "Bài đọc",
         assignment: "Bài tập",
@@ -1363,11 +1363,11 @@ export const vi = {
       },
     },
     quiz: {
-      loadError: "Không thể tải bài trắc nghiệm.",
+      loadError: "Không thể tải bài kiểm tra.",
       loadErrorShort: "Lỗi tải.",
       submitError: "Nộp bài thất bại.",
       submitErrorShort: "Lỗi nộp bài.",
-      noQuestions: "Bài trắc nghiệm này chưa có câu hỏi.",
+      noQuestions: "Bài kiểm tra này chưa có câu hỏi.",
       signInToTake: "Đăng nhập để làm bài và lưu lại kết quả.",
       yourScore: "Điểm của bạn:",
       passed: "Đạt",
@@ -1391,10 +1391,10 @@ export const vi = {
       // Coursera-style quiz hero (start gate + completed card) — D-225.
       readyTitle: "Sẵn sàng làm bài?",
       readyBody:
-        "Vượt qua bài trắc nghiệm để hoàn thành bài học này. Bạn có thể làm lại — điểm cao nhất sẽ được ghi nhận.",
+        "Vượt qua bài kiểm tra để hoàn thành bài học này. Bạn có thể làm lại — điểm cao nhất sẽ được ghi nhận.",
       statusDone: "Đã hoàn thành",
       statusNotPassed: "Chưa đạt",
-      passedBody: "Xuất sắc! Bạn đã vượt bài trắc nghiệm và hoàn thành bài học này.",
+      passedBody: "Xuất sắc! Bạn đã vượt bài kiểm tra và hoàn thành bài học này.",
       failedBody:
         "Gần rồi! Bạn cần đạt từ {score}% để hoàn thành. Xem lại các câu sai rồi thử lại nhé.",
       facts: {
@@ -1526,7 +1526,7 @@ export const vi = {
       completed: "Đã hoàn thành",
       saving: "Đang lưu…",
       markComplete: "Đánh dấu hoàn thành",
-      autoQuizHint: "Vượt qua bài trắc nghiệm để hoàn thành bài học này.",
+      autoQuizHint: "Vượt qua bài kiểm tra để hoàn thành bài học này.",
       criteriaPending: "Chỉ còn một bước nhỏ nữa để hoàn thành bài học.",
       criteriaWatch: "Xem ít nhất {pct}% thời lượng video để hoàn thành bài.",
       criteriaWatchFull: "Xem hết toàn bộ video để hoàn thành bài học.",
@@ -2017,7 +2017,10 @@ export const vi = {
         label: "Âm thanh",
         desc: "Tải file audio lên hoặc chèn liên kết trực tiếp; hỗ trợ câu hỏi giữa bài.",
       },
-      quiz: { label: "Trắc nghiệm", desc: "Câu hỏi tính điểm giúp đánh giá mức độ hiểu bài." },
+      quiz: {
+        label: "Bài kiểm tra",
+        desc: "Nhiều dạng câu hỏi (trắc nghiệm, điền từ, nối cặp, sắp xếp…); hệ thống tự chấm điểm ngay.",
+      },
       discussion: { label: "Thảo luận", desc: "Không gian mở để học sinh cùng trao đổi." },
       assignment: {
         label: "Bài tập",
@@ -2442,7 +2445,7 @@ export const vi = {
         lockedHint: "Tính năng tự động lưu thuộc gói trả phí — nâng cấp để sử dụng",
       },
       readingContent: "Nội dung bài học",
-      quizContent: "Bộ câu hỏi trắc nghiệm",
+      quizContent: "Bộ câu hỏi kiểm tra",
       instructionsTitle: "Đề bài / Hướng dẫn thực hiện",
       instructionsHint:
         "Tùy chọn. Mô tả học sinh cần làm gì với nội dung này — phần hướng dẫn hiển thị phía trên trình phát.",
@@ -2466,10 +2469,10 @@ export const vi = {
         rule: "Cách thức hoàn thành",
         quizNote: "Bài học được tính là hoàn thành khi học sinh đạt số điểm tối thiểu yêu cầu.",
         quizScoreHint: "Ngưỡng điểm học sinh cần đạt.",
-        quizScoreSavedWithQuiz: "Được lưu cùng bài trắc nghiệm bên dưới.",
+        quizScoreSavedWithQuiz: "Được lưu cùng bài kiểm tra bên dưới.",
         maxAttempts: "Số lần làm lại tối đa",
         maxAttemptsHint:
-          "Giới hạn số lần một học sinh được nộp bài trắc nghiệm này. Chọn 'Không giới hạn' để cho phép làm lại thoải mái. Chọn 'Khác' để tùy chỉnh số lần làm lại.",
+          "Giới hạn số lần một học sinh được nộp bài kiểm tra này. Chọn 'Không giới hạn' để cho phép làm lại thoải mái. Chọn 'Khác' để tùy chỉnh số lần làm lại.",
         maxAttemptsUnlimited: "Không giới hạn",
         maxAttemptsCustom: "Khác…",
         maxAttemptsCustomLabel: "Số lần tùy chỉnh",
@@ -2486,7 +2489,7 @@ export const vi = {
           SCROLL_END: "Cuộn xuống cuối bài",
           MIN_TIME: "Ở lại bài đủ thời gian",
           WATCH_END: "Xem video đến cuối",
-          PASS_QUIZ: "Vượt qua trắc nghiệm",
+          PASS_QUIZ: "Vượt qua bài kiểm tra",
           SUBMIT_ASSIGNMENT: "Nộp bài tập",
         },
       },
@@ -2605,7 +2608,7 @@ export const vi = {
       imported: "Đã nhập thành công {count} câu hỏi vào ngân hàng",
       importError: "Lỗi đọc file",
       complexTypeNote:
-        "Câu Điền khuyết / Nối cặp: Hãy tạo trong trình chỉnh sửa trắc nghiệm hoặc nhập từ Word — tại đây bạn chỉ có thể sửa văn bản và từ khóa.",
+        "Câu Điền khuyết / Nối cặp: Hãy tạo trong trình soạn bài kiểm tra hoặc nhập từ Word — tại đây bạn chỉ có thể sửa văn bản và từ khóa.",
     },
     submissions: {
       title: "Quản lý bài nộp",
@@ -2647,7 +2650,7 @@ export const vi = {
     gradebook: {
       eyebrow: "Sổ điểm",
       title: "Sổ điểm tổng hợp",
-      subtitle: "Bảng điểm chi tiết trắc nghiệm và bài tập của từng học sinh.",
+      subtitle: "Bảng điểm chi tiết bài kiểm tra và bài tập của từng học sinh.",
       link: "Sổ điểm học sinh",
       student: "Học sinh",
       average: "Trung bình",
@@ -2821,7 +2824,7 @@ export const vi = {
         colAvg: "Điểm TB",
         colDue: "Hạn nộp",
         typeAssignment: "Tự luận",
-        typeQuiz: "Trắc nghiệm",
+        typeQuiz: "Bài kiểm tra",
         autoGraded: "tự chấm",
         gradeN: "Chấm {count} bài",
         alertsN: "{count} cảnh báo",
@@ -2976,7 +2979,7 @@ export const vi = {
       resetWillDelete: "SẼ XOÁ",
       resetWillKeep: "SẼ GIỮ",
       resetDeleteLessonProgress: "Tiến độ bài học",
-      resetDeleteQuizAttempts: "Lượt làm trắc nghiệm",
+      resetDeleteQuizAttempts: "Lượt làm bài kiểm tra",
       resetDeleteModuleUnlocks: "Chương, nhóm và bài đã mở bằng mật khẩu",
       resetDeleteGraduation: "Dấu tốt nghiệp khóa",
       resetKeepSubmissions: "Bài đã nộp và điểm đã chấm",
@@ -3020,11 +3023,11 @@ export const vi = {
         rawLatex: "Mã LaTeX gốc:",
         exampleLabel: "VD:",
       },
-      loadError: "Không thể tải bài trắc nghiệm.",
+      loadError: "Không thể tải bài kiểm tra.",
       loadErrorShort: "Lỗi tải.",
       saveError: "Lưu dữ liệu thất bại.",
       saveErrorShort: "Lỗi lưu.",
-      saved: "Đã lưu bài trắc nghiệm.",
+      saved: "Đã lưu bài kiểm tra.",
       removed: "Đã gỡ các câu hỏi tương tác khỏi video.",
       useQuiz: "Bật chế độ câu hỏi tương tác video",
       useQuizHintOff:
@@ -3287,7 +3290,7 @@ export const vi = {
         shuffleQuestions: "Đảo vị trí câu hỏi",
         shuffleOptions: "Đảo vị trí các phương án",
         locked: "Nâng cấp lên gói trả phí để sử dụng Trộn & Rút đề ngẫu nhiên",
-        savedWithQuiz: "Được lưu cùng bài trắc nghiệm bên dưới.",
+        savedWithQuiz: "Được lưu cùng bài kiểm tra bên dưới.",
       },
       fromBank: {
         button: "Thêm từ Ngân hàng câu hỏi",
@@ -3892,7 +3895,7 @@ export const vi = {
   help: {
     title: "Trung tâm Hướng dẫn Giáo viên",
     subtitle:
-      "Cẩm nang toàn diện giúp bạn mở lớp, sáng tạo bài giảng, xây dựng bộ đề trắc nghiệm và đồng hành cùng học sinh trên Ngôi Nhà Nhỏ — mọi thứ được phân bổ rõ ràng theo từng chủ đề.",
+      "Cẩm nang toàn diện giúp bạn mở lớp, sáng tạo bài giảng, xây dựng bộ đề kiểm tra và đồng hành cùng học sinh trên Ngôi Nhà Nhỏ — mọi thứ được phân bổ rõ ràng theo từng chủ đề.",
     tierBadge: {
       premium: "Gói Premium+",
       ultra: "Gói Ultra",
