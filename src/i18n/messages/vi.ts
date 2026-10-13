@@ -2823,7 +2823,7 @@ export const vi = {
         colMissing: "Chưa nộp",
         colAvg: "Điểm TB",
         colDue: "Hạn nộp",
-        typeAssignment: "Tự luận",
+        typeAssignment: "Bài tập",
         typeQuiz: "Bài kiểm tra",
         autoGraded: "tự chấm",
         gradeN: "Chấm {count} bài",
