@@ -4270,6 +4270,15 @@
         "**Quy trình mới:** lần đầu giao implement cho **Antigravity** (agent không phải Claude), review sau bằng Claude Opus đủ 4 vai (D-409). Lập sổ tay `docs/agent-handbook/ANTIGRAVITY.md` + `PROJECT_MEMORY.md` theo khuôn repo `360f-design-system`, chỉnh cho repo này: agent chỉ là implementer, không subagent, không merge/push/tag, trạng thái cuối `READY FOR EXTERNAL AUDIT`. **Bẫy đã đọc trong code (spec §9):** `parseQuestions` đổi mọi `inputKind` lạ thành `SHORT` (`assignment-questions.ts:52`) — quên nhánh CHOICE là mất hết phương án im lặng; `stripQuestionHints` liệt kê field tường minh — quên `choice` là học sinh không thấy phương án; `answerHasContent` chỉ đếm từ — bài chỉ chọn không viết bị server từ chối; zod `z.object` xoá key lạ — quên khai `choice` là PUT 200 nhưng cấu hình biến mất. **Cố ý KHÔNG làm:** chấm tự động, media trên phương án, `minSelect`/`maxSelect`, bắt buộc trả lời từng câu, key `FEATURE_REGISTRY` mới. Gộp `SubmittedAnswer` (học sinh) và `AnswerBody` (giáo viên) thành một `AssignmentAnswerView`, nhận dạng theo hình dạng giá trị chứ không theo loại câu hiện tại (giáo viên đổi loại câu sau khi học sinh nộp, bài cũ vẫn phải hiện). **Còn chờ owner:** Q-1 — mở rộng component dùng chung `ChoiceOptionCard` bằng prop `description`.",
       tags: ["Assignment", "Spec", "Teacher", "Learner", "Process"],
     },
+    {
+      id: "D-421",
+      date: "2026-10-14",
+      decision:
+        "**Câu CHOICE trong Bài tập đã cài xong, chờ review ngoài (spec D-420).** Bổ sung loại câu CHOICE vào Bài tập (ASSIGNMENT) hỗ trợ chọn đơn/chọn nhiều phương án có mô tả tuỳ chọn, phương án khác, ô giải thích, bối cảnh tình huống, gợi ý xem trước khi nộp, và giới hạn ký tự; chấm tay toàn bộ.",
+      notes:
+        "Cổng: lint (exit 0), typecheck (exit 0), test:i18n (exit 0), test:input-labels (exit 0), test:new-files (exit 0), test:layout-guard (exit 0), test (731 files passed, 8863 passed, exit 0), build (exit 0). Coverage code mới (v8 branch): assignment-questions.ts 98.01%, AssignmentAnswerView.tsx 97.29%, AssignmentQuestionField.tsx 94.02%, AssignmentConfigPanel.tsx 71.71%. Ruling trong lúc làm: Q-1 duyệt. Rủi ro còn mở: không có. Trạng thái: READY FOR EXTERNAL AUDIT.",
+      tags: ["Assignment", "Teacher", "Learner"],
+    },
   ];
 
   // <</DECISIONS>>

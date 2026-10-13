@@ -1,7 +1,7 @@
 # Bài tập: câu hỏi "Chọn phương án + giải thích" — thiết kế (D-420)
 
 - **Ngày:** 2026-10-13
-- **Trạng thái:** CHỜ OWNER DUYỆT
+- **Trạng thái:** ĐÃ CÀI — READY FOR EXTERNAL AUDIT (2026-10-14)
 - **Nhánh việc:** `feat/assignment-choice-questions` (tách từ `master` @ `72091015`)
 - **Plan thi hành:** `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`
 - **Người thi hành:** Antigravity, theo `docs/agent-handbook/ANTIGRAVITY.md`
