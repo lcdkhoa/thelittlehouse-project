@@ -1544,6 +1544,23 @@ export const en: Messages = {
       criteriaSubmit: "Submit the assignment to complete this lesson.",
     },
     assignment: {
+      facts: {
+        totalPoints: "Total points",
+        points: "{count} points",
+        due: "Due",
+        noDue: "No due date",
+        questions: "Questions",
+        questionCount: "{count} questions",
+        status: "Status",
+      },
+      statusKind: {
+        notSubmitted: "Not submitted",
+        overdue: "Overdue",
+        closed: "Closed",
+        submitted: "Submitted",
+        graded: "Graded",
+        returned: "Needs changes",
+      },
       signInToSubmit: "Sign in to submit the assignment.",
       previewNote:
         "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",

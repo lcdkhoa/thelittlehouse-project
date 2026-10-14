@@ -1540,6 +1540,23 @@ export const vi = {
       criteriaSubmit: "Nộp bài tập để hoàn thành bài học.",
     },
     assignment: {
+      facts: {
+        totalPoints: "Tổng điểm",
+        points: "{count} điểm",
+        due: "Hạn nộp",
+        noDue: "Không có hạn",
+        questions: "Số câu",
+        questionCount: "{count} câu",
+        status: "Trạng thái",
+      },
+      statusKind: {
+        notSubmitted: "Chưa nộp",
+        overdue: "Quá hạn",
+        closed: "Đã đóng",
+        submitted: "Đã nộp",
+        graded: "Đã chấm",
+        returned: "Cần sửa",
+      },
       signInToSubmit: "Đăng nhập để nộp bài tập.",
       previewNote:
         "Chế độ xem trước — đây đúng là những gì học sinh thấy. Các ô đã bị khoá, bạn không nộp bài từ đây được.",
