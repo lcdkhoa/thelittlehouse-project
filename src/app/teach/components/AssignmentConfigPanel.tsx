@@ -160,7 +160,7 @@ export default function AssignmentConfigPanel({
   const selected = selectedIndex >= 0 ? cfg.questions[selectedIndex] : null;
 
   const save = async () => {
-    if (cfg.rubric && !rubricValid) {
+    if (!hasQuestions && cfg.rubric && !rubricValid) {
       setError(t("teach.assignment.rubricSumError", { max: cfg.maxPoints }));
       return;
     }
@@ -229,6 +229,9 @@ export default function AssignmentConfigPanel({
         body: JSON.stringify({
           ...cfg,
           maxPoints: effectiveMaxPoints,
+          // A question-graded assignment has no rubric — the route rejects both
+          // together, and the panel already told the teacher the rubric is unused.
+          rubric: hasQuestions ? null : cfg.rubric,
           dueAt: cfg.dueAt ? new Date(cfg.dueAt).toISOString() : null,
           // null (not []) clears the questions server-side. `choice` only travels
           // on CHOICE questions — zod rejects it anywhere else (D-420).

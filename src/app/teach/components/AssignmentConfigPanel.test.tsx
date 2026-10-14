@@ -282,6 +282,43 @@ describe("AssignmentConfigPanel", () => {
       );
     });
 
+    it("bài có rubric cũ, thêm câu hỏi rồi Lưu ⇒ payload rubric: null (server cấm có cả hai)", async () => {
+      let put: Record<string, unknown> | null = null;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === "PUT") {
+            put = JSON.parse(String(init.body));
+            return { ok: true, json: async () => ({ success: true, data: { ...put } }) };
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                maxPoints: 100,
+                dueAt: null,
+                allowLate: true,
+                submissionTypes: ["TEXT"],
+                maxFileSizeMB: 10,
+                maxFiles: 3,
+                rubric: { criteria: [{ title: "Nội dung", maxPoints: 100 }] },
+                questions: null,
+              },
+            }),
+          };
+        }),
+      );
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await addQuestion(u, 15);
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(put).not.toBeNull());
+      expect(put!.rubric).toBeNull();
+      expect(put!.maxPoints).toBe(15);
+    });
+
     it("Review Focus #5: lỗi ở câu 2 khi đang mở câu 1 ⇒ khung soạn chuyển sang câu 2", async () => {
       const u = userEvent.setup();
       renderPanel();
