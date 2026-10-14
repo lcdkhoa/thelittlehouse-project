@@ -405,6 +405,7 @@ export default function AssignmentConfigPanel({
             {hasQuestions ? (
               <ModernField
                 id="assignment-total-points"
+                sx={{ gap: 0.75 }} // same label→box gap as ModernTextField "above"
                 label={t("teach.assignment.totalPoints")}
                 helperText={t("teach.assignment.totalPointsAuto", { count: cfg.questions.length })}
               >
@@ -452,7 +453,11 @@ export default function AssignmentConfigPanel({
           </Grid>
           {/* Cột 3: Nộp muộn */}
           <Grid size={{ xs: 1, md: 1 }}>
-            <ModernField id="assignment-allow-late-field" label={t("teach.assignment.lateTitle")}>
+            <ModernField
+              id="assignment-allow-late-field"
+              label={t("teach.assignment.lateTitle")}
+              sx={{ gap: 0.75 }}
+            >
               <Box sx={{ minHeight: 40, display: "flex", alignItems: "center" }}>
                 <ModernToggle
                   id="assignment-allow-late"
