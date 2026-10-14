@@ -114,7 +114,9 @@ describe.each(CASES)("handleUnlock — $scope", (c) => {
     arm();
     const res = await call({ password: "nope" });
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("Incorrect password");
+    const body = await res.json();
+    expect(body.error).toBe("UNLOCK_PASSWORD_INCORRECT");
+    expect(body.field).toBe("password");
     expect(prismaMock[c.unlock].upsert).not.toHaveBeenCalled();
   });
 

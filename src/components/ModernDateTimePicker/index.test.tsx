@@ -546,4 +546,20 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" id="opens-at" />);
     expect(screen.getAllByRole("button", { name: "Ngày mở" })).toHaveLength(1);
   });
+
+  it("labelPlacement='above': nhãn nằm NGOÀI trigger, phía trên, và vẫn đặt tên cho trigger", () => {
+    renderWithProviders(
+      <ModernDateTimePicker mode="datetime" id="due" label="Due date" labelPlacement="above" />,
+    );
+    const trigger = screen.getByRole("button", { name: "Due date" });
+    const label = document.getElementById("due-label")!;
+    expect(trigger.contains(label)).toBe(false);
+    expect(label.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("mặc định vẫn là nhãn nổi trong trigger", () => {
+    renderWithProviders(<ModernDateTimePicker mode="datetime" id="due" label="Due date" />);
+    const trigger = screen.getByRole("button", { name: "Due date" });
+    expect(trigger.contains(document.getElementById("due-label"))).toBe(true);
+  });
 });

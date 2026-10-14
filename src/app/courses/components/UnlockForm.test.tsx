@@ -68,6 +68,38 @@ describe("UnlockForm", () => {
     expect(await screen.findByText("Wrong password")).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it("BUG: sai mật khẩu hiện lỗi ĐÚNG NGÔN NGỮ dưới ô Mật khẩu, không phải câu tiếng Anh của server", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          success: false,
+          error: "UNLOCK_PASSWORD_INCORRECT",
+          field: "password",
+        }),
+      })),
+    );
+    renderWithProviders(withSnackbar(<UnlockForm scope="section" targetId="s1" />), {
+      locale: "vi",
+    });
+    fireEvent.change(document.querySelector('input[type="password"]') as HTMLInputElement, {
+      target: { value: "sai" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mở khóa" }));
+
+    const input = document.querySelector('input[type="password"]') as HTMLInputElement;
+    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+    const helperId = input.getAttribute("aria-describedby");
+    expect(helperId).toBeTruthy();
+    expect(document.getElementById(helperId!)).toHaveTextContent(
+      "Mật khẩu chưa đúng. Hãy kiểm tra lại với giáo viên.",
+    );
+    expect(screen.queryByText(/Incorrect password|UNLOCK_PASSWORD_INCORRECT/)).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+  });
   it.each([
     ["module", "/api/modules/t1/unlock", "Protected module"],
     ["section", "/api/sections/t1/unlock", "Locked lesson group"],

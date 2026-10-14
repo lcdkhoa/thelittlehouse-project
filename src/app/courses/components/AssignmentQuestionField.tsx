@@ -1,7 +1,9 @@
 "use client";
 
-import { Box, Stack, Typography } from "@mui/material";
-import ModernAlert from "@/components/ModernAlert";
+import { Box, Collapse, Paper, Stack, Typography } from "@mui/material";
+import { useState } from "react";
+import { LightbulbIcon, UserCircleIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
 import {
   answerCharCount,
@@ -9,6 +11,7 @@ import {
   isChoiceAnswer,
   MAX_CHOICE_OTHER_CHARS,
   MAX_CHOICE_TEXT_CHARS,
+  splitPrompt,
   type ChoiceAnswer,
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
@@ -40,34 +43,99 @@ export default function AssignmentQuestionField({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const [hintOpen, setHintOpen] = useState(false);
+  const { title, rest } = splitPrompt(question.prompt);
+  const headingId = `assignment-q${index}-title`;
   const isChoice = question.inputKind === "CHOICE";
   // Limits count what the learner WRITES. A CHOICE question without an
   // explanation box has nothing to count.
   const counted = !isChoice || !!question.choice?.explainLabel?.trim();
 
   return (
-    <Box sx={{ mb: 3 }}>
-      {question.context ? (
+    <Paper
+      variant="outlined"
+      component="section"
+      aria-labelledby={headingId}
+      sx={{ p: { xs: 2, md: 3 }, mb: 2, borderRadius: `${tokens.radius.lg}px` }}
+    >
+      <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start", mb: 2 }}>
         <Box
+          aria-hidden
           sx={{
-            mb: 1.5,
-            px: 2,
-            py: 1.5,
-            borderLeft: "4px solid",
-            borderColor: "primary.main",
-            bgcolor: "primary.50",
+            flexShrink: 0,
+            width: 36,
+            height: 36,
             borderRadius: `${tokens.radius.sm}px`,
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            display: "grid",
+            placeItems: "center",
+            fontFamily: "var(--font-display)",
+            fontWeight: 700,
           }}
         >
-          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-            {question.context}
-          </Typography>
+          {index + 1}
         </Box>
-      ) : null}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography id={headingId} component="h3" variant="h6" sx={{ lineHeight: 1.3 }}>
+            {title}
+          </Typography>
+          {rest ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ whiteSpace: "pre-wrap", mt: 0.25 }}
+            >
+              {rest}
+            </Typography>
+          ) : null}
+        </Box>
+        {question.maxPoints > 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0, pt: 0.75 }}>
+            {t("courses.assignment.questionPoints", { count: question.maxPoints })}
+          </Typography>
+        ) : null}
+      </Stack>
 
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-        {index + 1}. {question.prompt}
-      </Typography>
+      {question.context ? (
+        <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start", mb: 2 }}>
+          <Box
+            aria-hidden
+            sx={{
+              flexShrink: 0,
+              width: 40,
+              height: 40,
+              borderRadius: "50%",
+              bgcolor: "warning.100",
+              color: "warning.dark",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <UserCircleIcon size={22} />
+          </Box>
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              bgcolor: "warning.50",
+              px: 2,
+              py: 1.5,
+              borderRadius: `4px ${tokens.radius.lg}px ${tokens.radius.lg}px ${tokens.radius.lg}px`,
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{ fontWeight: 700, color: "warning.dark", display: "block" }}
+            >
+              {t("courses.assignment.scenarioLabel")}
+            </Typography>
+            <Typography variant="body1" sx={{ whiteSpace: "pre-wrap" }}>
+              {question.context}
+            </Typography>
+          </Box>
+        </Stack>
+      ) : null}
 
       {isChoice ? (
         <ChoiceInput
@@ -99,11 +167,28 @@ export default function AssignmentQuestionField({
       {counted ? <LimitCounter question={question} value={value} /> : null}
 
       {question.hint ? (
-        <ModernAlert severity="info" sx={{ mt: 1 }}>
-          {question.hint}
-        </ModernAlert>
+        <Box sx={{ mt: 2, pt: 1, borderTop: 1, borderColor: "divider", borderTopStyle: "dashed" }}>
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<LightbulbIcon size={18} />}
+            aria-expanded={hintOpen}
+            onClick={() => setHintOpen((v) => !v)}
+          >
+            {hintOpen ? t("courses.assignment.hideHint") : t("courses.assignment.showHint")}
+          </ModernButton>
+          <Collapse in={hintOpen} unmountOnExit>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: 1, whiteSpace: "pre-wrap" }}
+            >
+              {question.hint}
+            </Typography>
+          </Collapse>
+        </Box>
       ) : null}
-    </Box>
+    </Paper>
   );
 }
 
@@ -144,7 +229,7 @@ function ChoiceInput({
     <>
       <Box
         role={choice.multiple ? "group" : "radiogroup"}
-        aria-label={question.prompt}
+        aria-label={splitPrompt(question.prompt).title}
         sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}
       >
         {choice.options.map((o) => (

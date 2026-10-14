@@ -23,6 +23,7 @@ export default function LessonInstructions({
   children,
   bodyRef,
   sx,
+  title,
 }: {
   children: React.ReactNode;
   /** Highlight-anchoring target, attached to the rendered body (see D-145). */
@@ -30,10 +31,12 @@ export default function LessonInstructions({
   /** Merged onto the panel — callers whose next block brings its own top margin
    *  use this to drop the default bottom gap. */
   sx?: SxProps<Theme>;
+  /** Overrides the shared heading — ASSIGNMENT passes its own */
+  title?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
-  const title = t("courses.player.instructionsTitle");
+  const heading = title ?? t("courses.player.instructionsTitle");
 
   return (
     <Box
@@ -82,7 +85,7 @@ export default function LessonInstructions({
               here would only be announced twice. */}
           <InfoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
           <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
-            {title}
+            {heading}
           </Typography>
           {/* ChevronIcon points down at rest, so collapsed = down, open = up. */}
           <ChevronIcon

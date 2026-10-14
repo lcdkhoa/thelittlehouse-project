@@ -5,6 +5,7 @@ import {
   CircularProgress,
   Divider,
   IconButton,
+  LinearProgress,
   Link as MuiLink,
   Paper,
   Stack,
@@ -19,10 +20,8 @@ import ModernChip from "@/components/ModernChip";
 import ModernDropzone from "@/components/ModernDropzone";
 import ModernField from "@/components/ModernField";
 import {
-  CalendarIcon,
   CheckCircleIcon,
   DownloadIcon,
-  GradeIcon,
   PaperclipIcon,
   RestoreIcon,
   TrashIcon,
@@ -34,13 +33,18 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import {
   answerHasContent,
   editableAnswers,
+  questionHasAnswerKey,
+  splitPrompt,
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import AssignmentAnswerKey from "./AssignmentAnswerKey";
 import AssignmentAnswerView from "./AssignmentAnswerView";
+import AssignmentFacts, { assignmentStatusKind } from "./AssignmentFacts";
 import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
+import { useAssignmentAnswerKey, type AnswerKeyMap } from "@/hooks/useAssignmentAnswerKey";
 
 interface Attachment {
   key: string;
@@ -139,6 +143,17 @@ export default function AssignmentSubmit({
     },
   });
 
+  // Reference answers under each question once submitted (owner, 2026-10-14).
+  // Only asks when some question HAS a key, so a key-less assignment costs no
+  // request. One path for every role: the hints route decides what unlocks.
+  const answerKeyEnabled =
+    !!submission && !editing && (assignment?.questions ?? []).some(questionHasAnswerKey);
+  const answerKeys = useAssignmentAnswerKey(
+    lessonId,
+    answerKeyEnabled,
+    submission?.submittedAt ?? null,
+  );
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/lessons/${lessonId}/submissions`);
@@ -232,6 +247,8 @@ export default function AssignmentSubmit({
   const hasQuestions = questions.length > 0;
   const graded = submission?.status === "GRADED";
   const canEdit = !graded && !closed;
+
+  const answeredCount = questions.filter((q) => answerHasContent(answers[q.id])).length;
 
   /**
    * Mirrors the server's rule exactly — at least one answer OR one file — by
@@ -351,29 +368,22 @@ export default function AssignmentSubmit({
 
   return (
     <Box sx={{ mt: 3 }}>
-      <Divider sx={{ mb: 3 }} />
-
       {readOnly ? (
         <ModernAlert severity="info" sx={{ mb: 2 }}>
           {t("courses.assignment.previewNote")}
         </ModernAlert>
       ) : null}
 
-      {/* Due date + status header */}
-      <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 2 }}>
-        <ModernChip
-          tone="neutral"
-          icon={<GradeIcon size={15} />}
-          label={`${assignment.maxPoints} ${t("courses.player.type.assignment").toLowerCase()}`}
-        />
-        {due ? (
-          <ModernChip
-            tone={closed ? "error" : overdue ? "warning" : "neutral"}
-            icon={<CalendarIcon size={15} />}
-            label={t("courses.assignment.dueAt", { date: format(due, "HH:mm dd/MM/yyyy") })}
-          />
-        ) : null}
-      </Stack>
+      <AssignmentFacts
+        maxPoints={assignment.maxPoints}
+        due={due}
+        questionCount={questions.length}
+        status={assignmentStatusKind({
+          submissionStatus: submission?.status ?? null,
+          overdue,
+          closed,
+        })}
+      />
 
       {formError ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>
@@ -393,6 +403,7 @@ export default function AssignmentSubmit({
           canEdit={canEdit}
           selfCheckOnly={selfCheckOnly}
           onEdit={() => setEditing(true)}
+          answerKeys={answerKeys}
           t={t}
         />
       ) : null}
@@ -404,7 +415,7 @@ export default function AssignmentSubmit({
           `!submission` keeps an admin who somehow *does* have a submission here
           from seeing the status card and a blank locked form stacked together. */}
       {(readOnly ? !submission : editing && (canEdit || !submission) && !closed) ? (
-        <GroupCard label={t("courses.assignment.yourWork")} sx={{ gap: 2 }}>
+        <Stack sx={{ gap: 2 }}>
           {/* One tier-1 target for the whole work area: the server's rule is
               "one answer OR one file", so no single question owns the error. */}
           <ModernField {...fieldProps("work")}>
@@ -466,9 +477,40 @@ export default function AssignmentSubmit({
           {/* Hidden, not merely disabled: there is nothing for a read-only
               viewer to submit, and a greyed button invites a pointless click. */}
           {readOnly ? null : (
-            <Box sx={{ textAlign: "right" }}>
-              {/* Spinner BESIDE the verb (D-347/D5): "Submitting…" is more
-                  informative than a bare spinner, and this upload is slow. */}
+            <Box
+              sx={{
+                position: "sticky",
+                bottom: 0,
+                zIndex: 1,
+                mt: 1,
+                py: 1.5,
+                bgcolor: "background.paper",
+                borderTop: 1,
+                borderColor: "divider",
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+                flexWrap: "wrap",
+              }}
+            >
+              {hasQuestions ? (
+                <Box sx={{ flex: "1 1 200px", minWidth: 0 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                    {t("courses.assignment.answeredProgress", {
+                      answered: answeredCount,
+                      total: questions.length,
+                    })}
+                  </Typography>
+                  <LinearProgress
+                    variant="determinate"
+                    value={(answeredCount / questions.length) * 100}
+                    aria-hidden
+                    sx={{ height: 6, borderRadius: 3 }}
+                  />
+                </Box>
+              ) : (
+                <Box sx={{ flex: 1 }} />
+              )}
               <ModernButton
                 onClick={handleSubmit}
                 disabled={uploading}
@@ -483,7 +525,7 @@ export default function AssignmentSubmit({
               </ModernButton>
             </Box>
           )}
-        </GroupCard>
+        </Stack>
       ) : null}
     </Box>
   );
@@ -497,6 +539,7 @@ function StatusCard({
   canEdit,
   selfCheckOnly,
   onEdit,
+  answerKeys,
   t,
 }: {
   submission: Submission;
@@ -506,6 +549,7 @@ function StatusCard({
    *  "awaiting grading" would be a promise nobody keeps (D-424). */
   selfCheckOnly: boolean;
   onEdit: () => void;
+  answerKeys: AnswerKeyMap;
   t: TFn;
 }) {
   const graded = submission.status === "GRADED";
@@ -608,13 +652,14 @@ function StatusCard({
             {assignment.questions.map((q, i) => (
               <Box key={q.id} sx={{ mb: 2 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                  {i + 1}. {q.prompt}
+                  {i + 1}. {splitPrompt(q.prompt).title}
                 </Typography>
                 <AssignmentAnswerView
                   value={submission.answers?.[q.id]}
                   question={q}
                   emptyLabel={t("courses.assignment.noAnswer")}
                 />
+                <AssignmentAnswerKey entry={answerKeys[q.id]} />
               </Box>
             ))}
             {/* The teacher deleted these questions after the student answered.

@@ -44,6 +44,34 @@ afterEach(() => {
 });
 
 describe("AssignmentConfigPanel", () => {
+  function capturePut() {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        return { ok: true, json: async () => ({ success: true, data: { ...body } }) };
+      }
+      return { ok: true, json: async () => noAssignmentYet };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return () => {
+      const call = fetchMock.mock.calls.find((c) => c[1]?.method === "PUT");
+      return call ? JSON.parse(String(call[1]!.body)) : null;
+    };
+  }
+
+  const req = (name: string) => new RegExp(`^${name}[ *]*$`);
+
+  async function addQuestion(
+    u: ReturnType<typeof userEvent.setup>,
+    points = 10,
+    prompt = "Question prompt",
+  ) {
+    await u.click(screen.getByRole("button", { name: "Add question" }));
+    const prompts = screen.getAllByLabelText(req("Question prompt"));
+    fireEvent.change(prompts[prompts.length - 1], { target: { value: prompt } });
+    const pointInputs = screen.getAllByLabelText(req("Points"));
+    fireEvent.change(pointInputs[pointInputs.length - 1], { target: { value: String(points) } });
+  }
   it("loads defaults and renders the config form", async () => {
     renderPanel();
     expect(await screen.findByText("Assignment settings")).toBeInTheDocument();
@@ -187,31 +215,69 @@ describe("AssignmentConfigPanel", () => {
     await screen.findByText("Assignment settings");
     const save = screen.getByRole("button", { name: "Save settings" });
     expect(save).toBeDisabled();
-    fireEvent.click(screen.getByRole("switch", { name: /allow late submissions/i }));
+    fireEvent.click(screen.getByRole("switch", { name: /accept work after the due date/i }));
     await waitFor(() => expect(save).toBeEnabled());
   });
 
+  describe("Layout and auto-sum maxPoints (D-425)", () => {
+    it("renders 3-column grid for Max points / Due date / Late work when no questions", async () => {
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      expect(screen.getByText("Max points")).toBeInTheDocument();
+      expect(screen.getByText("Due date & time")).toBeInTheDocument();
+      expect(screen.getByText("Late work")).toBeInTheDocument();
+    });
+
+    it("auto-sums maxPoints from question points on save", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      // Thêm 2 câu hỏi, mỗi câu 15 điểm
+      await addQuestion(u, 15);
+      await addQuestion(u, 15);
+      // Input "Max points" biến mất, thay bằng read-only / helper text
+      expect(screen.queryByLabelText("Max points")).not.toBeInTheDocument();
+      expect(screen.getByText(/Sum of the points of 2 questions/i)).toBeInTheDocument();
+      // Bấm Lưu -> payload PUT có maxPoints: 30
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      expect(lastPut().maxPoints).toBe(30);
+    });
+
+    it("blocks save when questions have total 0 points", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await addQuestion(u, 0);
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText("The questions' points must add up to more than 0."),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    it("Review Focus #5: lỗi ở câu 2 khi đang mở câu 1 ⇒ khung soạn chuyển sang câu 2", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "Một" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "50" } });
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      await u.click(screen.getByRole("button", { name: "Choice" }));
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "Hai" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "50" } });
+      await u.click(screen.getByRole("button", { name: /Một/ })); // mở lại câu 1
+      expect(screen.getByRole("group", { name: "Question 1" })).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(await screen.findByText(/^Question 2:/)).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Question 2" })).toBeInTheDocument();
+    });
+  });
+
   describe("CHOICE questions (D-420)", () => {
-    function capturePut() {
-      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.method === "PUT") {
-          const body = JSON.parse(String(init.body));
-          return { ok: true, json: async () => ({ success: true, data: { ...body } }) };
-        }
-        return { ok: true, json: async () => noAssignmentYet };
-      });
-      vi.stubGlobal("fetch", fetchMock);
-      return () => {
-        const call = fetchMock.mock.calls.find((c) => c[1]?.method === "PUT");
-        return call ? JSON.parse(String(call[1]!.body)) : null;
-      };
-    }
-
-    // A required ModernTextField renders "Label*" (the asterisk is a span inside
-    // the <label>), so an exact string never matches — same reason the existing
-    // owner-gate test queries /^Max points/. The `$` keeps "Option 1" off "Option 10".
-    const req = (name: string) => new RegExp(`^${name}[ *]*$`);
-
     async function addChoiceQuestion(u: ReturnType<typeof userEvent.setup>) {
       await screen.findByText("Assignment settings");
       await u.click(screen.getByRole("button", { name: "Add question" }));

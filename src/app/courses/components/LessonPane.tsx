@@ -933,12 +933,13 @@ function LessonBody({
   // duplicate key among siblings — React warns and reconciliation is undefined.
   // `flush`: the block underneath already brings its own top margin, so drop the
   // panel's bottom gap rather than stacking the two.
-  const instructionsPanel = (flush = false) =>
+  const instructionsPanel = (flush = false, panelTitle?: string) =>
     !isEmptyDoc(content) ? (
       <LessonInstructions
         key={`instructions-${lessonId}`}
         bodyRef={bodyRef}
         sx={flush ? { mb: 0 } : undefined}
+        title={panelTitle}
       >
         {renderDoc(content)}
       </LessonInstructions>
@@ -1047,7 +1048,7 @@ function LessonBody({
     // opens with its own `mt` + divider — the two gaps would otherwise stack.
     return (
       <>
-        {instructionsPanel(true)}
+        {instructionsPanel(true, t("courses.player.assignmentInstructionsTitle"))}
         <AssignmentSubmit
           lessonId={lessonId}
           isAuthenticated={isAuthenticated}

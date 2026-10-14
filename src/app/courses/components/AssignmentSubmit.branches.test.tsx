@@ -120,7 +120,7 @@ describe("AssignmentSubmit — branch coverage", () => {
     const user = userEvent.setup();
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await user.click(await screen.findByRole("button", { name: "Edit & resubmit" }));
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     // No leftover attachment chip and the dropzone starts empty.
     expect(screen.getByRole("button", { name: /add files/i })).toBeInTheDocument();
   });
@@ -135,7 +135,7 @@ describe("AssignmentSubmit — branch coverage", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [] } });
     // Only the initial load call happened — no upload was attempted.
@@ -169,7 +169,7 @@ describe("AssignmentSubmit — branch coverage", () => {
         }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const files = ["a.pdf", "b.pdf", "c.pdf", "d.pdf"].map(
       (name) => new File(["x"], name, { type: "application/pdf" }),
     );
@@ -192,7 +192,7 @@ describe("AssignmentSubmit — branch coverage", () => {
       )
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "Too large" }, false));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "big.pdf", { type: "application/pdf" }));
     expect(await screen.findByText("Too large")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("AssignmentSubmit — branch coverage", () => {
       )
       .mockResolvedValueOnce(jsonResponse({ success: false }, true));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "big.pdf", { type: "application/pdf" }));
     // D-323: a body carrying no `error` at all is not a business answer we can
@@ -228,7 +228,7 @@ describe("AssignmentSubmit — branch coverage", () => {
       )
       .mockRejectedValueOnce("offline");
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["x"], "big.pdf", { type: "application/pdf" }));
     await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("Could not upload the file."));
@@ -249,7 +249,7 @@ describe("AssignmentSubmit — branch coverage", () => {
         }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File(["hello"], "notes.pdf", { type: "application/pdf" }));
     await screen.findByText("notes.pdf");
@@ -303,7 +303,7 @@ describe("AssignmentSubmit — branch coverage", () => {
         }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     expect(document.querySelector(".ProseMirror")).not.toBeInTheDocument();
 
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -321,7 +321,7 @@ describe("AssignmentSubmit — branch coverage", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Submitted")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
   });
 
   /**
@@ -375,7 +375,7 @@ describe("AssignmentSubmit — branch coverage", () => {
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await userEvent.click(await screen.findByRole("button", { name: /edit & resubmit/i }));
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     expect(document.querySelector('input[type="file"]')).not.toBeInTheDocument();
     expect(document.querySelector(".ProseMirror")).toBeInTheDocument();
 
@@ -394,7 +394,7 @@ describe("AssignmentSubmit — branch coverage", () => {
 
   /** Fill the one SHORT question so the client-side empty check lets us through. */
   async function answerAndSubmit() {
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await userEvent.type(screen.getByRole("textbox"), "An answer");
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
   }
@@ -464,9 +464,9 @@ describe("AssignmentSubmit — branch coverage", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    expect(await screen.findByText("Your work")).toBeInTheDocument();
+    expect(await screen.findByText("Total points")).toBeInTheDocument();
     expect(screen.queryByText(/submissions are closed/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/^Due:/)).toBeInTheDocument();
+    expect(screen.getByText("Due")).toBeInTheDocument();
   });
 
   it("shows a neutral due-date chip when the deadline hasn't passed", async () => {
@@ -481,8 +481,8 @@ describe("AssignmentSubmit — branch coverage", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    expect(await screen.findByText("Your work")).toBeInTheDocument();
-    expect(screen.getByText(/^Due:/)).toBeInTheDocument();
+    expect(await screen.findByText("Total points")).toBeInTheDocument();
+    expect(screen.getByText("Due")).toBeInTheDocument();
   });
 
   // ── StatusCard read-only content/attachments ────────────────────────────
