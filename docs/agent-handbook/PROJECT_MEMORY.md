@@ -16,14 +16,15 @@
 - **Stack:** Next.js 16 App Router, React 19, MUI 9 + Emotion, Prisma 7 / PostgreSQL (Supabase,
   schema `littlehouse`, DB **dùng chung** với app khác), Better Auth, Tiptap, Cloudflare R2.
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
-  `prod-v1.10.6-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
+  `prod-v1.10.7-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
 - **Decision Log mới nhất:** D-424 (2026-10-14). Câu CHOICE của bài tập: spec **D-420**, Antigravity
   cài **D-421**, review + sửa **D-422**, đo app thật **D-423**, sửa finding thấp + `selfCheckOnly` **D-424**.
 - **Việc đang làm:** nhánh `feat/assignment-choice-questions` — câu "chọn phương án + giải thích"
   trong Bài tập. Spec `docs/superpowers/specs/2026-10-13-assignment-choice-questions-design.md`,
   plan `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`. Antigravity đã cài;
-  Claude Opus đã review 4 vai, sửa mọi finding (D-422, D-424) và đo trên app thật. Chờ owner merge.
+  Claude Opus đã review 4 vai, sửa mọi finding (D-422, D-424) và đo trên app thật. **Đã merge và lên
+  production ở tag `prod-v1.10.7-2026` (2026-10-14).**
   **Không rollback về tag trước D-420** sau khi giáo viên đã tạo câu CHOICE: bản cũ xoá `choice` khi
   giáo viên lưu lại cấu hình (D-424). Q-1 (prop `description`
   của `ChoiceOptionCard`) owner đã duyệt.
