@@ -30,6 +30,14 @@ describe("AssignmentQuestionEditor", () => {
     expect(screen.getByText("Learners see this only after they submit.")).toBeInTheDocument();
   });
 
+  it("icon Lên chỉ lên, icon Xuống chỉ xuống (ChevronIcon gốc chỉ xuống)", () => {
+    setup();
+    const up = screen.getByRole("button", { name: "Move up" }).querySelector("svg")!;
+    const down = screen.getByRole("button", { name: "Move down" }).querySelector("svg")!;
+    expect(getComputedStyle(up).transform).toBe("rotate(180deg)");
+    expect(["", "none"]).toContain(getComputedStyle(down).transform);
+  });
+
   it("sửa đề, đổi kiểu, lên/xuống/xoá gọi đúng callback", () => {
     const p = setup();
     fireEvent.change(screen.getByLabelText(/^Question prompt/), { target: { value: "New" } });

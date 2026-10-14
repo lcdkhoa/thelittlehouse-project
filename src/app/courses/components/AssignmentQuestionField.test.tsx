@@ -220,6 +220,18 @@ const multiQ: PublicAssignmentQuestion = {
 };
 
 describe("AssignmentQuestionField — CHOICE (D-420)", () => {
+  it("nút gợi ý trỏ aria-controls vào vùng gợi ý khi đang mở", () => {
+    renderWithProviders(
+      <AssignmentQuestionField question={choiceQ} index={0} value={undefined} onChange={vi.fn()} />,
+      { locale: "en" },
+    );
+    expect(screen.getByRole("button", { name: "Show hint" })).not.toHaveAttribute("aria-controls");
+    fireEvent.click(screen.getByRole("button", { name: "Show hint" }));
+    const id = screen.getByRole("button", { name: "Hide hint" }).getAttribute("aria-controls");
+    expect(id).toBe("assignment-q0-hint-body");
+    expect(document.getElementById(id!)).toHaveTextContent("Nghĩ tới nhịp tim.");
+  });
+
   it("T-18: single choice renders radios, the scenario and the hint", () => {
     renderWithProviders(
       <AssignmentQuestionField question={choiceQ} index={0} value={undefined} onChange={vi.fn()} />,

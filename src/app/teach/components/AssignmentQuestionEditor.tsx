@@ -86,7 +86,7 @@ export default function AssignmentQuestionEditor({
             disabled={index === 0}
             onClick={() => onMove(-1)}
           >
-            <ChevronIcon size={18} sx={{ transform: "rotate(90deg)" }} />
+            <ChevronIcon size={18} sx={{ transform: "rotate(180deg)" }} />
           </IconButton>
           <IconButton
             size="small"
@@ -94,7 +94,7 @@ export default function AssignmentQuestionEditor({
             disabled={index === total - 1}
             onClick={() => onMove(1)}
           >
-            <ChevronIcon size={18} sx={{ transform: "rotate(-90deg)" }} />
+            <ChevronIcon size={18} />
           </IconButton>
           <IconButton
             size="small"

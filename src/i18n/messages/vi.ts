@@ -2539,7 +2539,7 @@ export const vi = {
       questionSumZero: "Điểm các câu hỏi cộng lại phải lớn hơn 0.",
       dueAt: "Hạn nộp",
       noDueDate: "Không giới hạn thời gian nộp",
-      lateTitle: "Nộp muộn",
+      lateTitle: "Nộp trễ",
       lateAccept: "Chấp nhận bài nộp sau hạn",
       questionsSummary: "{count} câu hỏi · {points} điểm",
       submissionTypes: "Hình thức nộp",
