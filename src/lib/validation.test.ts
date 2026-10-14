@@ -540,6 +540,124 @@ describe("assignmentSchema", () => {
   it("requires at least one submission type", () => {
     expect(ok(assignmentSchema, { submissionTypes: [] })).toBe(false);
   });
+
+  const choiceQuestion = {
+    id: "q1",
+    prompt: "Hà nên chọn cách nào?",
+    inputKind: "CHOICE",
+    maxPoints: 100,
+    context: "Tình huống",
+    hint: "Gợi ý",
+    minChars: 10,
+    maxChars: 400,
+    choice: {
+      multiple: false,
+      options: [
+        { id: "o1", text: "Cách 1", description: "Leo liên tục" },
+        { id: "o2", text: "Cách 2" },
+      ],
+      allowOther: true,
+      otherLabel: "",
+      explainLabel: "Vì sao?",
+    },
+  };
+  const withQ = (q: Record<string, unknown>) => ({
+    submissionTypes: ["TEXT"],
+    questions: [q],
+  });
+
+  it("T-08: keeps every new field of a CHOICE question after parse (zod strips unknown keys)", () => {
+    const p = assignmentSchema.parse(withQ(choiceQuestion));
+    expect(p.questions?.[0]).toEqual(choiceQuestion);
+  });
+
+  it("T-09: rejects malformed CHOICE questions", () => {
+    const { choice, ...noChoice } = choiceQuestion;
+    expect(ok(assignmentSchema, withQ(noChoice))).toBe(false);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, inputKind: "SHORT" }))).toBe(false);
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({ ...choiceQuestion, choice: { ...choice, options: [choice.options[0]] } }),
+      ),
+    ).toBe(false);
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({
+          ...choiceQuestion,
+          choice: {
+            ...choice,
+            options: Array.from({ length: 13 }, (_, i) => ({ id: `o${i}`, text: `T${i}` })),
+          },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({
+          ...choiceQuestion,
+          choice: { ...choice, options: [{ id: "o1", text: " " }, choice.options[1]] },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({
+          ...choiceQuestion,
+          choice: { ...choice, options: [choice.options[0], { id: "o1", text: "X" }] },
+        }),
+      ),
+    ).toBe(false);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, minChars: 50, maxChars: 10 }))).toBe(
+      false,
+    );
+    expect(
+      ok(assignmentSchema, withQ({ ...choiceQuestion, choice: { ...choice, explainLabel: "  " } })),
+    ).toBe(false);
+  });
+
+  it("review #4: a CHOICE explanation limit cannot exceed what the server accepts", () => {
+    // sanitizeAnswer refuses an explanation over MAX_CHOICE_TEXT_CHARS (10000),
+    // so a higher teacher limit would promise room the submit route then 400s.
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, maxChars: 10001 }))).toBe(false);
+    expect(
+      ok(assignmentSchema, withQ({ ...choiceQuestion, minChars: 10001, maxChars: undefined })),
+    ).toBe(false);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, maxChars: 10000 }))).toBe(true);
+  });
+
+  it("review #4: the cap applies only where it bites — SHORT/LONG and box-less CHOICE keep 20000", () => {
+    const { choice } = choiceQuestion;
+    const { explainLabel: _off, ...noBox } = choice;
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 1, maxChars: 15000 }),
+      ),
+    ).toBe(true);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, choice: noBox, maxChars: 15000 }))).toBe(
+      true,
+    );
+  });
+
+  it("T-09: the old minWords > maxWords rule still fires", () => {
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({
+          id: "q1",
+          prompt: "P",
+          inputKind: "SHORT",
+          maxPoints: 1,
+          minWords: 9,
+          maxWords: 2,
+        }),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("submissionCreateSchema / gradebookQuerySchema / submissionGradeSchema", () => {

@@ -117,6 +117,36 @@ describe("GET /api/lessons/[id]/assignment", () => {
     expect(body.data.questions[0]).not.toHaveProperty("sample");
     expect(body.data.questions[0]).not.toHaveProperty("explanation");
   });
+
+  it("T-13: a student gets the CHOICE options but not the answer key", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false }));
+    prismaMock.assignment.findUnique.mockResolvedValue({
+      id: "a1",
+      maxPoints: 5,
+      questions: [
+        {
+          id: "q1",
+          prompt: "P",
+          inputKind: "CHOICE",
+          maxPoints: 5,
+          sample: "secret",
+          choice: {
+            multiple: true,
+            options: [
+              { id: "o1", text: "A" },
+              { id: "o2", text: "B" },
+            ],
+            allowOther: true,
+          },
+        },
+      ],
+    });
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data.questions[0].choice.multiple).toBe(true);
+    expect(body.data.questions[0].choice.allowOther).toBe(true);
+    expect(body.data.questions[0]).not.toHaveProperty("sample");
+  });
 });
 
 describe("PUT /api/lessons/[id]/assignment", () => {
@@ -200,6 +230,105 @@ describe("PUT /api/lessons/[id]/assignment", () => {
 
     const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }), params);
     expect(res.status).toBe(403);
+  });
+
+  const choiceQuestion = {
+    id: "q1",
+    prompt: "Chọn",
+    inputKind: "CHOICE",
+    maxPoints: 5,
+    choice: {
+      multiple: false,
+      options: [
+        { id: "o1", text: "A" },
+        { id: "o2", text: "B" },
+      ],
+      allowOther: false,
+      explainLabel: "Vì sao?",
+    },
+  };
+
+  // requirePermission is the role chokepoint: it resolves for the owner, an
+  // ACCEPTED co-teacher and an admin, and throws 403 for anyone else.
+  it("T-11: the teaching team saves a CHOICE question and its config reaches the DB intact", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    const saved = prismaMock.assignment.upsert.mock.calls[0][0].update
+      .questions as unknown as unknown[];
+    expect(saved[0]).toEqual(choiceQuestion);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  // Review #7: one case per role. The route has no role branch of its own —
+  // requirePermission decides (team-aware, ACCEPTED only; covered in auth.test)
+  // — so these pin the CONTRACT: every role the chokepoint admits saves the
+  // same CHOICE config, ungated, on the OWNER's free tier.
+  it.each([
+    ["teacher-owner", { id: "u-owner", role: "teacher", tier: "free" }],
+    [
+      "co-teacher ACCEPTED (own tier ultra, owner free)",
+      { id: "u-co", role: "teacher", tier: "ultra" },
+    ],
+    ["admin", { id: "u-admin", role: "admin", tier: "free" }],
+  ])("review #7: %s saves the CHOICE config intact, with no feature gate", async (_label, user) => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({ user } as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    const saved = prismaMock.assignment.upsert.mock.calls[0][0].update
+      .questions as unknown as unknown[];
+    expect(saved[0]).toEqual(choiceQuestion);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("review #7: a co-teacher whose invite is still PENDING is refused (403), nothing saved", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    // courseTeamRole only counts status === "ACCEPTED" (D-139).
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(403);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("T-11: a CHOICE question without its config ⇒ 400, nothing saved", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    const { choice: _drop, ...bare } = choiceQuestion;
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [bare] }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("T-11: a student is refused by requirePermission (403)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(403);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
   });
 });
 

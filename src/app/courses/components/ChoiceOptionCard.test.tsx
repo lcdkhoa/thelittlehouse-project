@@ -166,3 +166,35 @@ describe("ChoiceOptionCard — tên khả truy cập của ô tích (Đ-7)", () 
     expect(screen.getByRole("radio", { name: "Huế" })).toBeInTheDocument();
   });
 });
+
+describe("ChoiceOptionCard — description (D-420)", () => {
+  it("T-24: renders the description under the text, inside the same label", () => {
+    renderWithProviders(
+      <ChoiceOptionCard
+        text="Cách 1"
+        description="Leo cầu thang liên tục"
+        checked={false}
+        multiple={false}
+        disabled={false}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Leo cầu thang liên tục")).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /Cách 1.*Leo cầu thang liên tục/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("T-24: without a description the card renders no extra node", () => {
+    const { container } = renderWithProviders(
+      <ChoiceOptionCard
+        text="A"
+        checked={false}
+        multiple={false}
+        disabled={false}
+        onToggle={vi.fn()}
+      />,
+    );
+    expect(container.querySelector("[data-choice-description]")).toBeNull();
+  });
+});

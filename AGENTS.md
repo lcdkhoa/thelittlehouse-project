@@ -39,6 +39,7 @@ This file provides guidance to Codex and other coding agents when working with c
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.agents/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
+> - `docs/agent-handbook/` — sổ tay cho agent **không phải Claude** (Antigravity…): `ANTIGRAVITY.md` (vai implementer, vòng lặp task, cổng, khi nào dừng hỏi) + `PROJECT_MEMORY.md` (bản chụp memory ngoài repo). Agent đó đọc hai file này trước Task 0 của mọi plan (D-420).
 
 ## Overview
 

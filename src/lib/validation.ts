@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import { THEME_IDS } from "@/themes/registry";
-import { ASSIGNMENT_INPUT_KINDS, MAX_ASSIGNMENT_QUESTIONS } from "@/lib/assignment-questions";
+import {
+  ASSIGNMENT_INPUT_KINDS,
+  MAX_ASSIGNMENT_QUESTIONS,
+  MAX_CHOICE_OPTIONS,
+  MAX_CHOICE_TEXT_CHARS,
+  MIN_CHOICE_OPTIONS,
+} from "@/lib/assignment-questions";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
@@ -1082,8 +1088,28 @@ const rubricSchema = z.object({
     .max(20),
 });
 
-// One writing question inside an assignment (D-256). `id` is client-generated and
-// must stay stable: it keys the answer body in R2 AND the per-question score.
+// One option of a CHOICE question (D-420). `id` is client-generated and must
+// stay stable: a submission stores it.
+const assignmentChoiceOptionSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  text: z.string().trim().min(1, "option text is required").max(500),
+  description: z.string().trim().max(1000).optional(),
+});
+
+const assignmentChoiceSchema = z.object({
+  multiple: z.boolean(),
+  options: z.array(assignmentChoiceOptionSchema).min(MIN_CHOICE_OPTIONS).max(MAX_CHOICE_OPTIONS),
+  allowOther: z.boolean(),
+  // Empty = use the i18n default label.
+  otherLabel: z.string().trim().max(200).optional(),
+  // Present = an explanation box. Turning the box off means omitting the field,
+  // so an empty string is an error, not a silent "off".
+  explainLabel: z.string().trim().min(1).max(200).optional(),
+});
+
+// One question inside an assignment (D-256, CHOICE since D-420). `id` is
+// client-generated and must stay stable: it keys the answer body in R2 AND the
+// per-question score.
 const assignmentQuestionSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
@@ -1091,13 +1117,66 @@ const assignmentQuestionSchema = z
     inputKind: z.enum(ASSIGNMENT_INPUT_KINDS),
     minWords: z.number().int().min(0).max(10000).optional(),
     maxWords: z.number().int().min(1).max(10000).optional(),
+    minChars: z.number().int().min(0).max(20000).optional(),
+    maxChars: z.number().int().min(1).max(20000).optional(),
     maxPoints: z.number().int().min(0).max(100000),
+    context: z.string().trim().max(2000).optional(),
+    hint: z.string().trim().max(1000).optional(),
+    choice: assignmentChoiceSchema.optional(),
     sample: z.string().trim().max(5000).optional(),
     explanation: z.string().trim().max(5000).optional(),
   })
-  .refine((q) => q.minWords == null || q.maxWords == null || q.minWords <= q.maxWords, {
-    message: "minWords must not exceed maxWords",
-    path: ["minWords"],
+  // Cross-field rules live on the QUESTION, never on `assignmentSchema` itself:
+  // course-backup-schema.ts calls assignmentSchema.extend().
+  .superRefine((q, ctx) => {
+    if (q.minWords != null && q.maxWords != null && q.minWords > q.maxWords) {
+      ctx.addIssue({
+        code: "custom",
+        message: "minWords must not exceed maxWords",
+        path: ["minWords"],
+      });
+    }
+    if (q.minChars != null && q.maxChars != null && q.minChars > q.maxChars) {
+      ctx.addIssue({
+        code: "custom",
+        message: "minChars must not exceed maxChars",
+        path: ["minChars"],
+      });
+    }
+    // The submit route refuses a CHOICE explanation over MAX_CHOICE_TEXT_CHARS,
+    // so a higher limit would promise room that ends in a 400 (D-422). Only
+    // where an explanation box exists — without one the limits count nothing.
+    if (q.inputKind === "CHOICE" && q.choice?.explainLabel) {
+      for (const key of ["minChars", "maxChars"] as const) {
+        if ((q[key] ?? 0) > MAX_CHOICE_TEXT_CHARS) {
+          ctx.addIssue({
+            code: "custom",
+            message: `${key} must not exceed ${MAX_CHOICE_TEXT_CHARS} on a CHOICE explanation`,
+            path: [key],
+          });
+        }
+      }
+    }
+    if (q.inputKind === "CHOICE" && !q.choice) {
+      ctx.addIssue({ code: "custom", message: "choice config is required", path: ["choice"] });
+    }
+    if (q.inputKind !== "CHOICE" && q.choice) {
+      ctx.addIssue({
+        code: "custom",
+        message: "choice config is only allowed on CHOICE questions",
+        path: ["choice"],
+      });
+    }
+    if (q.choice) {
+      const ids = q.choice.options.map((o) => o.id);
+      if (new Set(ids).size !== ids.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: "option ids must be unique",
+          path: ["choice", "options"],
+        });
+      }
+    }
   });
 
 // PUT /api/lessons/[id]/assignment — teacher creates/updates the config. rubric
