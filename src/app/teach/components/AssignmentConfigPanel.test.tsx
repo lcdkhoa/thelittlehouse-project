@@ -72,6 +72,17 @@ describe("AssignmentConfigPanel", () => {
     const pointInputs = screen.getAllByLabelText(req("Points"));
     fireEvent.change(pointInputs[pointInputs.length - 1], { target: { value: String(points) } });
   }
+  it("đang tải ⇒ chỉ có vòng xoay, không có form mặc định", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    renderPanel();
+    expect(screen.getByRole("progressbar", { name: "Loading…" })).toBeInTheDocument();
+    expect(screen.queryByText("Max points")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+  });
+
   it("loads defaults and renders the config form", async () => {
     renderPanel();
     expect(await screen.findByText("Assignment settings")).toBeInTheDocument();
@@ -256,6 +267,67 @@ describe("AssignmentConfigPanel", () => {
         await screen.findByText("The questions' points must add up to more than 0."),
       ).toBeInTheDocument();
       expect(lastPut()).toBeNull();
+    });
+
+    it("có câu hỏi ⇒ Tổng điểm là hộp chỉ-đọc cao 40px ghi 'N points'; picker cỡ small", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await addQuestion(u, 15);
+      await addQuestion(u, 15);
+      const box = screen.getByTestId("assignment-total-points-box");
+      expect(box).toHaveTextContent("30 points");
+      expect(getComputedStyle(box).height).toBe("40px");
+      expect(getComputedStyle(document.getElementById("assignment-due-at")!).minHeight).toBe(
+        "40px",
+      );
+    });
+
+    it("không câu hỏi ⇒ ô Điểm tối đa cỡ small, picker cỡ small", async () => {
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const input = screen.getByLabelText(req("Max points"));
+      expect(input.closest(".MuiInputBase-root")).toHaveClass("MuiInputBase-sizeSmall");
+      expect(getComputedStyle(document.getElementById("assignment-due-at")!).minHeight).toBe(
+        "40px",
+      );
+    });
+
+    it("bài có rubric cũ, thêm câu hỏi rồi Lưu ⇒ payload rubric: null (server cấm có cả hai)", async () => {
+      let put: Record<string, unknown> | null = null;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === "PUT") {
+            put = JSON.parse(String(init.body));
+            return { ok: true, json: async () => ({ success: true, data: { ...put } }) };
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                maxPoints: 100,
+                dueAt: null,
+                allowLate: true,
+                submissionTypes: ["TEXT"],
+                maxFileSizeMB: 10,
+                maxFiles: 3,
+                rubric: { criteria: [{ title: "Nội dung", maxPoints: 100 }] },
+                questions: null,
+              },
+            }),
+          };
+        }),
+      );
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await addQuestion(u, 15);
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(put).not.toBeNull());
+      expect(put!.rubric).toBeNull();
+      expect(put!.maxPoints).toBe(15);
     });
 
     it("Review Focus #5: lỗi ở câu 2 khi đang mở câu 1 ⇒ khung soạn chuyển sang câu 2", async () => {

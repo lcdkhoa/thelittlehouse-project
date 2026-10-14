@@ -404,3 +404,18 @@ export function hintsUnlocked(opts: {
   if (opts.hasSubmission) return true;
   return opts.dueAt != null && !opts.allowLate && opts.now > opts.dueAt;
 }
+
+/**
+ * Whether the player shows the answer key UNDER each question (D-427). Only once
+ * the learner can no longer change the work — graded, or closed (past due, no late
+ * work) — so the key cannot feed a resubmission. A self-check learner (D-424) is
+ * never graded, so for them it shows right after submitting. This is display only:
+ * `hintsUnlocked` still decides what the /hints route releases (the rail tab).
+ */
+export function answerKeyUnderQuestions(opts: {
+  graded: boolean;
+  closed: boolean;
+  selfCheckOnly: boolean;
+}): boolean {
+  return opts.graded || opts.closed || opts.selfCheckOnly;
+}

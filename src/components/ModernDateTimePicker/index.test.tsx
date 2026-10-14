@@ -557,6 +557,20 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     expect(label.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("size='small': hộp chữ bên trong gọn hơn để trigger cao 40px (medium giữ nguyên)", () => {
+    const padTop = (size?: "small") => {
+      const { unmount } = renderWithProviders(
+        <ModernDateTimePicker mode="date" id="d" placeholder="Pick" size={size} />,
+      );
+      const inner = screen.getByText("Pick");
+      const v = getComputedStyle(inner).paddingTop;
+      unmount();
+      return v;
+    };
+    expect(padTop("small")).toBe("4px");
+    expect(padTop()).not.toBe("4px"); // medium = py 1 (theme spacing)
+  });
+
   it("mặc định vẫn là nhãn nổi trong trigger", () => {
     renderWithProviders(<ModernDateTimePicker mode="datetime" id="due" label="Due date" />);
     const trigger = screen.getByRole("button", { name: "Due date" });

@@ -32,6 +32,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import {
   answerHasContent,
+  answerKeyUnderQuestions,
   editableAnswers,
   questionHasAnswerKey,
   splitPrompt,
@@ -143,11 +144,25 @@ export default function AssignmentSubmit({
     },
   });
 
-  // Reference answers under each question once submitted (owner, 2026-10-14).
-  // Only asks when some question HAS a key, so a key-less assignment costs no
-  // request. One path for every role: the hints route decides what unlocks.
-  const answerKeyEnabled =
-    !!submission && !editing && (assignment?.questions ?? []).some(questionHasAnswerKey);
+  // Deadline state, computed BEFORE the early returns below because the answer-key
+  // hook needs `closed` (a hook cannot follow a conditional return).
+  const now = new Date();
+  const due = assignment?.dueAt ? new Date(assignment.dueAt) : null;
+  const overdue = due ? now > due : false;
+  const closed = overdue && !assignment?.allowLate;
+
+  // Reference answers under each question (D-427): only once the learner can no
+  // longer change the work, so the key never feeds a resubmission. Only asks when
+  // some question HAS a key. The hints route still decides what unlocks.
+  const hasAnswerKeys = (assignment?.questions ?? []).some(questionHasAnswerKey);
+  const answerKeyShown = answerKeyUnderQuestions({
+    graded: submission?.status === "GRADED",
+    closed,
+    selfCheckOnly,
+  });
+  const answerKeyEnabled = !!submission && !editing && hasAnswerKeys && answerKeyShown;
+  /** A key exists but is held back until grading — say so, or it looks forgotten. */
+  const answerKeyPending = !!submission && !editing && hasAnswerKeys && !answerKeyShown;
   const answerKeys = useAssignmentAnswerKey(
     lessonId,
     answerKeyEnabled,
@@ -237,10 +252,6 @@ export default function AssignmentSubmit({
   // chỉ tin `role` — một lượt xem thử LỎNG không bao giờ được POST bài nộp thật.
   const readOnly = (preview && !simulate) || (role === "teacher" && !simulate);
 
-  const now = new Date();
-  const due = assignment.dueAt ? new Date(assignment.dueAt) : null;
-  const overdue = due ? now > due : false;
-  const closed = overdue && !assignment.allowLate;
   const allowsText = assignment.submissionTypes.includes("TEXT");
   const allowsFile = assignment.submissionTypes.includes("FILE");
   const questions = assignment.questions ?? [];
@@ -404,6 +415,7 @@ export default function AssignmentSubmit({
           selfCheckOnly={selfCheckOnly}
           onEdit={() => setEditing(true)}
           answerKeys={answerKeys}
+          answerKeyPending={answerKeyPending}
           t={t}
         />
       ) : null}
@@ -540,6 +552,7 @@ function StatusCard({
   selfCheckOnly,
   onEdit,
   answerKeys,
+  answerKeyPending,
   t,
 }: {
   submission: Submission;
@@ -550,6 +563,7 @@ function StatusCard({
   selfCheckOnly: boolean;
   onEdit: () => void;
   answerKeys: AnswerKeyMap;
+  answerKeyPending: boolean;
   t: TFn;
 }) {
   const graded = submission.status === "GRADED";
@@ -662,6 +676,11 @@ function StatusCard({
                 <AssignmentAnswerKey entry={answerKeys[q.id]} />
               </Box>
             ))}
+            {answerKeyPending ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+                {t("courses.assignment.answerKeyAfterGrading")}
+              </Typography>
+            ) : null}
             {/* The teacher deleted these questions after the student answered.
                 Showing them is the whole point — never silently drop work. */}
             {submission.orphanAnswers?.length ? (

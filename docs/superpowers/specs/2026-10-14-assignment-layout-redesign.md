@@ -35,7 +35,9 @@
 
 1. **Tổng điểm tự cộng.** Bài có câu hỏi ⇒ Tổng điểm = tổng điểm các câu, **chỉ đọc**. Bài không có
    câu hỏi ⇒ vẫn gõ tay như cũ (rubric so với số này).
-2. **Đáp án tham khảo hiện ngay dưới từng câu** sau khi nộp. Tab "Gợi ý" ở rail bên phải
+2. **Đáp án tham khảo hiện dưới từng câu** — **sửa bởi D-427:** chỉ khi bài đã chấm hoặc đã đóng (học
+   sinh hết sửa được); học viên tự do (`selfCheckOnly`) thấy ngay sau khi nộp; khi ẩn có dòng báo
+   `courses.assignment.answerKeyAfterGrading`. Tab "Gợi ý" ở rail bên phải
    (`LessonSideRail.tsx`) **giữ nguyên, không sửa**.
 3. **Tiêu đề câu = dòng đầu của đề bài**; các dòng sau hiện nhỏ bên dưới. **Không đổi schema.**
 4. **Màn hẹp:** hàng thông tin tự xuống dòng.
@@ -152,6 +154,9 @@ dùng để quyết định "có bài làm" (`AssignmentSubmit.tsx:35` đã impo
 
 ### 6.3 Lấy đáp án sau khi nộp — một đường cho mọi vai
 
+> **D-427:** `enabled` còn thêm điều kiện `answerKeyUnderQuestions({ graded, closed, selfCheckOnly })`
+> (`src/lib/assignment-questions.ts`). Đây chỉ là luật HIỂN THỊ; route `/hints` và `hintsUnlocked` không đổi.
+
 Hook `useAssignmentAnswerKey(lessonId, enabled, reloadKey)` gọi `GET /api/lessons/<id>/assignment/hints`.
 `enabled = !!submission && !editing && questions.some(questionHasAnswerKey)`; `reloadKey =
 submission.submittedAt` (nộp lại ⇒ tải lại). Route `locked`, lỗi mạng, `success:false` ⇒ map rỗng,
@@ -198,6 +203,7 @@ trên, `mb: 0.75` (khớp `ModernTextField` "above", `ModernTextField/index.tsx:
 | `courses.assignment.scenarioLabel`           | Tình huống                                                 | Scenario                                                                 |
 | `courses.assignment.showHint` / `hideHint`   | Xem gợi ý / Ẩn gợi ý                                       | Show hint / Hide hint                                                    |
 | `courses.assignment.answerKeyTitle`          | Đáp án tham khảo của giáo viên                             | Teacher's reference answer                                               |
+| `courses.assignment.answerKeyAfterGrading`   | Đáp án tham khảo sẽ hiện dưới từng câu sau khi giáo viên chấm bài. | The reference answers appear under each question once your teacher grades this work. |
 | `courses.assignment.answerKeyNote`           | Đây là bài mẫu để em tự đối chiếu. Điểm do giáo viên chấm. | Use it to check your own work. Your teacher gives the grade.             |
 | `courses.assignment.answeredProgress`        | {answered}/{total} câu đã trả lời                          | {answered}/{total} questions answered                                    |
 | `teach.assignment.totalPoints`               | Tổng điểm                                                  | Total points                                                             |

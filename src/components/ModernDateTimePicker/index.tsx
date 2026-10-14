@@ -821,7 +821,9 @@ export default function ModernDateTimePicker({
         <Box
           sx={{
             flex: 1,
-            py: 1,
+            // small: py 1 + 15px line + 1.5px borders measured 44px, over the 40px minHeight
+            // that `size="small"` promises — 4px lands the trigger on 40.
+            py: size === "small" ? "4px" : 1,
             fontSize: 15,
             fontFamily: "var(--font-body)",
             fontVariantNumeric: "tabular-nums",
