@@ -257,6 +257,24 @@ describe("AssignmentConfigPanel", () => {
       ).toBeInTheDocument();
       expect(lastPut()).toBeNull();
     });
+
+    it("Review Focus #5: lỗi ở câu 2 khi đang mở câu 1 ⇒ khung soạn chuyển sang câu 2", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "Một" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "50" } });
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      await u.click(screen.getByRole("button", { name: "Choice" }));
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "Hai" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "50" } });
+      await u.click(screen.getByRole("button", { name: /Một/ })); // mở lại câu 1
+      expect(screen.getByRole("group", { name: "Question 1" })).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(await screen.findByText(/^Question 2:/)).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Question 2" })).toBeInTheDocument();
+    });
   });
 
   describe("CHOICE questions (D-420)", () => {
