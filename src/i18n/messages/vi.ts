@@ -1578,8 +1578,7 @@ export const vi = {
       submitted: "Đã nộp",
       submittedAt: "Nộp lúc {date}",
       awaitingGrade: "Đã nộp — đang chờ chấm điểm.",
-      selfCheckNote:
-        "Đã nộp. Em đang học tự do nên bài này để em tự kiểm tra — giáo viên chỉ chấm bài của học sinh trong lớp.",
+      selfCheckNote: "Đã nộp. Bạn đã hoàn thành phần tự đánh giá của mình.",
       editResubmit: "Chỉnh sửa & Nộp lại",
       gradedTitle: "Đã chấm điểm",
       gradeLabel: "{grade}/{max} điểm",

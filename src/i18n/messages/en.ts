@@ -1582,8 +1582,7 @@ export const en: Messages = {
       submitted: "Submitted",
       submittedAt: "Submitted {date}",
       awaitingGrade: "Submitted — awaiting grading.",
-      selfCheckNote:
-        "Submitted. You are studying on your own, so this is for self-check — your teacher grades only students in a class.",
+      selfCheckNote: "Submitted. You have finished your assignment",
       editResubmit: "Edit & resubmit",
       gradedTitle: "Graded",
       gradeLabel: "{grade}/{max} points",
