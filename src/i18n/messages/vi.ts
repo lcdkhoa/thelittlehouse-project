@@ -1587,6 +1587,7 @@ export const vi = {
       lateClosed: "Cổng nộp bài đã đóng (không nhận bài trễ hạn).",
       answerKeyTitle: "Đáp án tham khảo của giáo viên",
       answerKeyNote: "Đây là bài mẫu để em tự đối chiếu. Điểm do giáo viên chấm.",
+      answerKeyAfterGrading: "Đáp án tham khảo sẽ hiện dưới từng câu sau khi giáo viên chấm bài.",
       answeredProgress: "{answered}/{total} câu đã trả lời",
       textPlaceholder: "Nhập nội dung bài làm của bạn vào đây…",
       addFiles: "Thêm tệp đính kèm",

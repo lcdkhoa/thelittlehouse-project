@@ -705,55 +705,107 @@ describe("AssignmentSubmit", () => {
       expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
     });
 
-    it("đã nộp + câu có đáp án ⇒ hiện đáp án tham khảo NGAY dưới câu đó", async () => {
+    const KEYED_Q = {
+      id: "q1",
+      prompt: "Explain your reasoning",
+      inputKind: "SHORT",
+      maxPoints: 10,
+      hasAnswerKey: true,
+    };
+    function keyedLoad(
+      over: {
+        status?: "SUBMITTED" | "GRADED" | "RETURNED";
+        selfCheckOnly?: boolean;
+        assignment?: Record<string, unknown>;
+      } = {},
+    ) {
+      const status = over.status ?? "SUBMITTED";
+      return jsonResponse({
+        success: true,
+        data: {
+          role: "student",
+          selfCheckOnly: over.selfCheckOnly ?? false,
+          assignment: { ...ASSIGNMENT, questions: [KEYED_Q], ...over.assignment },
+          submission: {
+            status,
+            grade: status === "GRADED" ? 8 : null,
+            feedback: null,
+            rubricScores: null,
+            content: null,
+            answers: { q1: "Because." },
+            attachments: null,
+            submittedAt: "2026-10-14T10:00:00.000Z",
+          },
+        },
+      });
+    }
+    const hintsOk = () =>
+      jsonResponse({
+        success: true,
+        data: {
+          available: true,
+          locked: false,
+          hints: [{ questionId: "q1", prompt: "x", sample: "Model answer.", explanation: null }],
+        },
+      });
+    const PENDING =
+      "The reference answers appear under each question once your teacher grades this work.";
+
+    it("D-427: đã nộp, lớp có người chấm, còn sửa được ⇒ ẩn đáp án, có dòng báo, KHÔNG gọi /hints", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(keyedLoad());
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText(PENDING)).toBeInTheDocument();
+      expect(screen.queryByText("Teacher's reference answer")).toBeNull();
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("D-427: bài bị trả lại (RETURNED, sửa được) ⇒ ẩn đáp án", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(keyedLoad({ status: "RETURNED" }));
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText(PENDING)).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("D-427: đã chấm ⇒ hiện đáp án dưới câu, không còn dòng báo", async () => {
       (fetch as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce(
-          jsonResponse({
-            success: true,
-            data: {
-              role: "student",
-              assignment: {
-                ...ASSIGNMENT,
-                questions: [
-                  {
-                    id: "q1",
-                    prompt: "Explain your reasoning",
-                    inputKind: "SHORT",
-                    maxPoints: 10,
-                    hasAnswerKey: true,
-                  },
-                ],
-              },
-              submission: {
-                status: "SUBMITTED",
-                grade: null,
-                feedback: null,
-                rubricScores: null,
-                content: null,
-                answers: { q1: "Because." },
-                attachments: null,
-                submittedAt: "2026-10-14T10:00:00.000Z",
-              },
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          jsonResponse({
-            success: true,
-            data: {
-              available: true,
-              locked: false,
-              hints: [
-                { questionId: "q1", prompt: "x", sample: "Model answer.", explanation: null },
-              ],
-            },
-          }),
-        );
+        .mockResolvedValueOnce(keyedLoad({ status: "GRADED" }))
+        .mockResolvedValueOnce(hintsOk());
       renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
         locale: "en",
       });
       expect(await screen.findByText("Model answer.")).toBeInTheDocument();
       expect(fetch).toHaveBeenCalledWith("/api/lessons/l1/assignment/hints");
+      expect(screen.queryByText(PENDING)).toBeNull();
+    });
+
+    it("D-427: hết hạn và không nhận trễ (đã đóng) ⇒ hiện đáp án", async () => {
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          keyedLoad({ assignment: { dueAt: "2020-01-01T00:00:00.000Z", allowLate: false } }),
+        )
+        .mockResolvedValueOnce(hintsOk());
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText("Model answer.")).toBeInTheDocument();
+    });
+
+    it("D-427/R1: học viên tự do thấy đáp án ngay; bấm Chỉnh sửa ⇒ khung đáp án biến mất", async () => {
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(keyedLoad({ selfCheckOnly: true }))
+        .mockResolvedValueOnce(hintsOk());
+      const user = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText("Model answer.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Edit & resubmit" }));
+      expect(screen.queryByText("Model answer.")).toBeNull();
+      expect(screen.queryByText("Teacher's reference answer")).toBeNull();
     });
 
     it("đã nộp nhưng KHÔNG câu nào có đáp án ⇒ không gọi route hints", async () => {
