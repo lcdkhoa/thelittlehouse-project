@@ -137,6 +137,7 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      UNLOCK_PASSWORD_INCORRECT: "Mật khẩu chưa đúng. Hãy kiểm tra lại với giáo viên.",
       EMBED_SOURCE_NOT_ALLOWED:
         "Bài học có nội dung nhúng từ nguồn chưa được hỗ trợ. Vui lòng xoá hoặc thay bằng nguồn trong danh sách cho phép.",
       CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",

@@ -137,6 +137,7 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      UNLOCK_PASSWORD_INCORRECT: "Incorrect password. Check it with your teacher.",
       EMBED_SOURCE_NOT_ALLOWED:
         "This lesson embeds content from an unsupported source. Remove it or use one of the allowed sources.",
       CLASS_FULL: "This class is full. Please contact your teacher.",

@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import type { LockScope } from "@/lib/module-gating";
@@ -113,7 +113,9 @@ export async function handleUnlock(
 
     const { password } = moduleUnlockSchema.parse(await req.json());
     if (!verifyModulePassword(password, target.passwordHash)) {
-      return jsonError(403, "Incorrect password");
+      // Mã, không phải câu tiếng Anh: client dịch qua `errors.domain.<CODE>` và
+      // `field` đưa lỗi về đúng ô Mật khẩu (tầng 1). handleApiError ở catch dưới.
+      throw new DomainError("UNLOCK_PASSWORD_INCORRECT", 403, "password");
     }
 
     if (simulate) {

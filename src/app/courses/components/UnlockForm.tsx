@@ -9,8 +9,8 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useFormErrors } from "@/hooks/useFormErrors";
 import type { LockScope } from "@/lib/module-gating";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 const BASE: Record<LockScope, string> = {
   module: "/api/modules",
@@ -47,50 +47,54 @@ export default function UnlockForm({
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { fieldProps, formError, formErrorProps, submit, clearField } = useFormErrors({
+    t,
+    onSystemError: (message) => snackbar.error(message),
+    idPrefix: "unlock",
+    fallbacks: { form: t("courses.unlock.failed"), system: t("courses.unlock.error") },
+  });
 
-  const submit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setPending(true);
-    try {
-      const res = await fetch(`${BASE[scope]}/${targetId}/unlock${simulate ? "?simulate=1" : ""}`, {
+    const result = await submit(() =>
+      fetch(`${BASE[scope]}/${targetId}/unlock${simulate ? "?simulate=1" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.unlock.failed"));
-      snackbar.success(t(`${COPY[scope]}.success`));
-      router.refresh();
-    } catch (err) {
-      setError(serverErrorMessage(t, err, t("courses.unlock.error")));
-    } finally {
-      setPending(false);
-    }
+      }),
+    );
+    setPending(false);
+    if (!result.ok) return;
+    snackbar.success(t(`${COPY[scope]}.success`));
+    router.refresh();
   };
 
   return (
-    <Box component="form" onSubmit={submit} sx={{ maxWidth: 360 }}>
+    <Box component="form" onSubmit={onSubmit} sx={{ maxWidth: 360 }}>
       <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
         <LockIcon size={40} sx={{ color: "text.secondary" }} />
         <Typography variant="h5">{t(`${COPY[scope]}.title`)}</Typography>
         <Typography variant="body2" color="text.secondary">
           {t(`${COPY[scope]}.description`)}
         </Typography>
-        {error ? (
-          <ModernAlert severity="error" sx={{ width: "100%" }}>
-            {error}
+        {formError ? (
+          <ModernAlert severity="error" sx={{ width: "100%" }} {...formErrorProps}>
+            {formError}
           </ModernAlert>
         ) : null}
         <ModernTextField
           label={t("courses.unlock.passwordLabel")}
           kind="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            clearField("password");
+          }}
           required
           fullWidth
           autoComplete="off"
+          {...fieldProps("password")}
         />
         <ModernButton type="submit" loading={pending} loadingPosition="start">
           {pending ? t("courses.unlock.submitting") : t("courses.unlock.submit")}
