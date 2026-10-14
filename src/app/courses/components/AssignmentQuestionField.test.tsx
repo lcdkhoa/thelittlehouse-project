@@ -39,7 +39,8 @@ describe("AssignmentQuestionField", () => {
       <AssignmentQuestionField question={shortQ} index={0} value="hi" onChange={onChange} />,
       { locale: "en" },
     );
-    expect(screen.getByText("1. Define entropy")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Define entropy" })).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "hello world" } });
     expect(onChange).toHaveBeenCalledWith("hello world");
   });
@@ -54,7 +55,8 @@ describe("AssignmentQuestionField", () => {
       />,
       { locale: "en" },
     );
-    expect(screen.getByText("3. Define entropy")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Define entropy" })).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
@@ -70,7 +72,8 @@ describe("AssignmentQuestionField", () => {
       />,
       { locale: "en" },
     );
-    expect(screen.getByText("2. Write an essay")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Write an essay" })).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByTestId("submission-editor")).toHaveAttribute("data-disabled", "1");
     fireEvent.click(screen.getByText("edit-long"));
     expect(onChange).toHaveBeenCalled();
@@ -147,6 +150,39 @@ describe("AssignmentQuestionField — tên khả truy cập (Đ-7)", () => {
     // ĐƯỢC bằng nhãn, không phải nó là thẻ gì.
     expect(screen.getByLabelText("Write your submission here…")).toBeInstanceOf(HTMLInputElement);
   });
+
+  it("đề bài nhiều dòng: dòng đầu là heading, phần sau là phụ đề; hiện điểm của câu", () => {
+    renderWithProviders(
+      <AssignmentQuestionField
+        question={{
+          id: "q1",
+          prompt: "Hà nên chọn cách nào?\nLựa chọn phương án và nêu lí do.",
+          inputKind: "SHORT",
+          maxPoints: 40,
+        }}
+        index={0}
+        value=""
+        onChange={() => {}}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByRole("heading", { name: "Hà nên chọn cách nào?" })).toBeInTheDocument();
+    expect(screen.getByText("Lựa chọn phương án và nêu lí do.")).toBeInTheDocument();
+    expect(screen.getByText("40 points")).toBeInTheDocument();
+  });
+
+  it("câu 0 điểm không hiện nhãn điểm", () => {
+    renderWithProviders(
+      <AssignmentQuestionField
+        question={{ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 0 }}
+        index={0}
+        value=""
+        onChange={() => {}}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.queryByText("0 points")).toBeNull();
+  });
 });
 
 const choiceQ: PublicAssignmentQuestion = {
@@ -190,7 +226,13 @@ describe("AssignmentQuestionField — CHOICE (D-420)", () => {
       { locale: "en" },
     );
     expect(screen.getByText("Hà thường mệt khi lên tầng 4.")).toBeInTheDocument();
+    expect(screen.queryByText("Nghĩ tới nhịp tim.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show hint" }));
     expect(screen.getByText("Nghĩ tới nhịp tim.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide hint" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Vì sao em chọn cách này?")).toBeInTheDocument();

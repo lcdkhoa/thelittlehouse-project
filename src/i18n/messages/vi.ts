@@ -1557,6 +1557,10 @@ export const vi = {
         graded: "Đã chấm",
         returned: "Cần sửa",
       },
+      questionPoints: "{count} điểm",
+      scenarioLabel: "Tình huống",
+      showHint: "Xem gợi ý",
+      hideHint: "Ẩn gợi ý",
       signInToSubmit: "Đăng nhập để nộp bài tập.",
       previewNote:
         "Chế độ xem trước — đây đúng là những gì học sinh thấy. Các ô đã bị khoá, bạn không nộp bài từ đây được.",

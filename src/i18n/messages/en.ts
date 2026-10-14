@@ -1561,6 +1561,10 @@ export const en: Messages = {
         graded: "Graded",
         returned: "Needs changes",
       },
+      questionPoints: "{count} points",
+      scenarioLabel: "Scenario",
+      showHint: "Show hint",
+      hideHint: "Hide hint",
       signInToSubmit: "Sign in to submit the assignment.",
       previewNote:
         "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
