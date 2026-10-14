@@ -384,7 +384,6 @@ export default function AssignmentConfigPanel({
               <ModernField
                 id="assignment-total-points"
                 label={t("teach.assignment.totalPoints")}
-                labelPlacement="above"
                 helperText={t("teach.assignment.totalPointsAuto", { count: cfg.questions.length })}
               >
                 <Typography variant="h5" sx={{ fontWeight: 700, py: 0.5 }}>
@@ -418,11 +417,7 @@ export default function AssignmentConfigPanel({
           </Grid>
           {/* Cột 3: Nộp muộn */}
           <Grid size={{ xs: 1, md: 1 }}>
-            <ModernField
-              id="assignment-allow-late-field"
-              label={t("teach.assignment.lateTitle")}
-              labelPlacement="above"
-            >
+            <ModernField id="assignment-allow-late-field" label={t("teach.assignment.lateTitle")}>
               <Box sx={{ minHeight: 40, display: "flex", alignItems: "center" }}>
                 <ModernToggle
                   id="assignment-allow-late"

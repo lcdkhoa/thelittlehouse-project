@@ -56,7 +56,8 @@ export default function AssignmentQuestionEditor({
 }: AssignmentQuestionEditorProps) {
   const { t } = useTranslation();
 
-  const showLimits = question.inputKind !== "CHOICE" || question.choice?.explainLabel !== undefined;
+  const choice = question.choice;
+  const showLimits = question.inputKind !== "CHOICE" || choice?.explainLabel !== undefined;
 
   return (
     <Paper
@@ -239,17 +240,17 @@ export default function AssignmentQuestionEditor({
         ) : null}
       </Stack>
 
-      {question.inputKind === "CHOICE" && question.choice ? (
+      {question.inputKind === "CHOICE" && choice ? (
         <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
           <ModernToggle
             id={`assignment-q${index}-choice-multiple`}
-            checked={question.choice.multiple}
+            checked={choice.multiple}
             onChange={(e) => onPatchChoice((ch) => ({ ...ch, multiple: e.target.checked }))}
             label={t("teach.assignment.choiceMultiple")}
           />
 
           <Stack spacing={1}>
-            {question.choice.options.map((opt, j) => (
+            {choice.options.map((opt, j) => (
               <Stack key={opt.id} direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <ModernTextField
                   id={`assignment-q${index}-opt${j}-text`}
@@ -272,7 +273,7 @@ export default function AssignmentQuestionEditor({
                   size="small"
                   color="error"
                   aria-label={t("teach.assignment.removeOption", { index: j + 1 })}
-                  disabled={question.choice.options.length <= MIN_CHOICE_OPTIONS}
+                  disabled={choice.options.length <= MIN_CHOICE_OPTIONS}
                   onClick={() =>
                     onPatchChoice((ch) => ({
                       ...ch,
@@ -292,7 +293,7 @@ export default function AssignmentQuestionEditor({
               size="small"
               buttonVariant="ghost"
               startIcon={<PlusIcon size={16} />}
-              disabled={question.choice.options.length >= MAX_CHOICE_OPTIONS}
+              disabled={choice.options.length >= MAX_CHOICE_OPTIONS}
               onClick={() =>
                 onPatchChoice((ch) => ({
                   ...ch,
@@ -307,7 +308,7 @@ export default function AssignmentQuestionEditor({
           <Box sx={{ mt: 0.5 }}>
             <ModernToggle
               id={`assignment-q${index}-choice-allow-other`}
-              checked={question.choice.allowOther}
+              checked={choice.allowOther}
               onChange={(e) =>
                 onPatchChoice((ch) => ({
                   ...ch,
@@ -317,14 +318,14 @@ export default function AssignmentQuestionEditor({
               }
               label={t("teach.assignment.choiceAllowOther")}
             />
-            {question.choice.allowOther ? (
+            {choice.allowOther ? (
               <ModernTextField
                 id={`assignment-q${index}-choice-other-label`}
                 label={t("teach.assignment.choiceOtherLabel")}
                 labelPlacement="above"
                 required
                 fullWidth
-                value={question.choice.otherLabel ?? ""}
+                value={choice.otherLabel ?? ""}
                 onChange={(e) => onPatchChoice((ch) => ({ ...ch, otherLabel: e.target.value }))}
               />
             ) : null}
@@ -333,7 +334,7 @@ export default function AssignmentQuestionEditor({
           <Box sx={{ mt: 0.5 }}>
             <ModernToggle
               id={`assignment-q${index}-choice-explain`}
-              checked={question.choice.explainLabel !== undefined}
+              checked={choice.explainLabel !== undefined}
               onChange={(e) =>
                 onPatchChoice((ch) => ({
                   ...ch,
@@ -344,14 +345,14 @@ export default function AssignmentQuestionEditor({
               }
               label={t("teach.assignment.choiceExplain")}
             />
-            {question.choice.explainLabel !== undefined ? (
+            {choice.explainLabel !== undefined ? (
               <ModernTextField
                 id={`assignment-q${index}-explain-label`}
                 label={t("teach.assignment.choiceExplainLabel")}
                 labelPlacement="above"
                 required
                 fullWidth
-                value={question.choice.explainLabel}
+                value={choice.explainLabel}
                 onChange={(e) => onPatchChoice((ch) => ({ ...ch, explainLabel: e.target.value }))}
               />
             ) : null}
