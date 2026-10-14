@@ -125,6 +125,48 @@ describe("AssignmentSubmit", () => {
       expect((await screen.findAllByText(/Submitted/i)).length).toBeGreaterThan(0);
     });
 
+    it("D-427/M1: owner mô phỏng = học sinh lớp có người chấm — nộp thử ⇒ dòng 'chờ chấm', không đáp án, không gọi /hints", async () => {
+      // The teacher branch of GET /submissions returns the FULL row (sample in it)
+      // and no `selfCheckOnly`, so a simulated submission behaves like a MANAGED
+      // learner's: the answer key stays hidden until grading (owner chose this).
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "teacher",
+            assignment: {
+              ...ASSIGNMENT,
+              submissionTypes: ["TEXT"],
+              questions: [
+                {
+                  id: "q1",
+                  prompt: "Explain your reasoning",
+                  inputKind: "SHORT",
+                  maxPoints: 10,
+                  sample: "Model answer.",
+                },
+              ],
+            },
+            submission: null,
+          },
+        }),
+      );
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate />,
+        { locale: "en" },
+      );
+      await userEvent.type(await screen.findByRole("textbox"), "bài làm thử");
+      await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+      expect(
+        await screen.findByText(
+          "The reference answers appear under each question once your teacher grades this work.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Model answer.")).toBeNull();
+      expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
+    });
+
     it("vẫn chặn nộp rỗng như học sinh (validate tầng 1 không bị bỏ qua)", async () => {
       armStudentSurface();
       renderWithProviders(
