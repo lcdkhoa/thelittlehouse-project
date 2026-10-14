@@ -26,6 +26,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
     const questions = parseQuestions(assignment?.questions);
+    // "Hints" here = the SECRET answer key. The question's own `hint` (D-420) is
+    // public and travels with the config — never add it to this filter/payload.
     const withHints = (questions ?? []).filter((q) => q.sample || q.explanation);
     if (!assignment || withHints.length === 0) {
       return jsonOk({ available: false, locked: true, hints: [] });

@@ -286,6 +286,33 @@ describe("courseBackupSchema — assignment", () => {
     };
     expect(ok(b)).toBe(false);
   });
+
+  it("T-10: a CHOICE question survives the backup schema with its config intact", () => {
+    const b = clone(validBackup);
+    const question = {
+      id: "q1",
+      prompt: "Chọn",
+      inputKind: "CHOICE",
+      maxPoints: 100,
+      choice: {
+        multiple: true,
+        options: [
+          { id: "o1", text: "A" },
+          { id: "o2", text: "B" },
+        ],
+        allowOther: false,
+      },
+    };
+    (b.modules[0].lessons[0] as Record<string, unknown>).assignment = {
+      id: "a1",
+      maxPoints: 100,
+      submissionTypes: ["TEXT"],
+      questions: [question],
+    };
+    const parsed = courseBackupSchema.parse(b);
+    const lesson = parsed.modules[0].lessons[0] as { assignment?: { questions?: unknown[] } };
+    expect(lesson.assignment?.questions?.[0]).toEqual(question);
+  });
 });
 
 describe("courseBackupSchema — khoá nhóm / bài (D-410)", () => {

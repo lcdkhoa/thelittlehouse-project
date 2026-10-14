@@ -105,6 +105,34 @@ describe("GET /api/lessons/[id]/assignment/hints", () => {
     });
   });
 
+  // Review #8: `hint` (D-420) is PUBLIC and shown before submitting; this route
+  // serves the SECRET answer key (`sample`/`explanation`). Same word, opposite
+  // secrecy — these pin that the two never mix.
+  it("review #8: a question with only a public `hint` does not make the answer key available", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({
+        questions: [{ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5, hint: "Gợi ý" }],
+      }),
+    );
+
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data).toEqual({ available: false, locked: true, hints: [] });
+  });
+
+  it("review #8: an unlocked answer key carries sample/explanation only, never the public `hint`", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ questions: [{ ...sampleQuestions[0], hint: "Gợi ý" }] }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue({ id: "s1" });
+
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data.hints).toEqual([
+      { questionId: "q1", prompt: "P", sample: "secret", explanation: "why" },
+    ]);
+  });
+
   it("unlocks for teacher/owner without a submission lookup", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-teacher" } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));

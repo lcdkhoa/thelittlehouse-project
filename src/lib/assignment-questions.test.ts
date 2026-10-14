@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  answerCharCount,
   answerHasContent,
   answerWordCount,
   buildAnswersPayload,
   countWords,
   docToPlainText,
+  editableAnswers,
   hintsUnlocked,
+  isChoiceAnswer,
   orphanAnswerIds,
+  parseChoice,
   parseQuestions,
   questionPointsSum,
   readAnswers,
+  sanitizeAnswer,
   stripQuestionHints,
   type AssignmentQuestion,
 } from "./assignment-questions";
@@ -286,5 +291,279 @@ describe("hintsUnlocked", () => {
     expect(
       hintsUnlocked({ isTeacher: false, hasSubmission: false, dueAt: past, allowLate: true, now }),
     ).toBe(false);
+  });
+});
+
+const choiceRaw = {
+  id: "q9",
+  prompt: "Hà nên chọn cách nào?",
+  inputKind: "CHOICE",
+  maxPoints: 10,
+  context: "Hà thường mệt khi leo cầu thang.",
+  hint: "Nghĩ tới nhịp tim.",
+  minChars: 20,
+  maxChars: 400,
+  sample: "Cách 2",
+  explanation: "Tăng dần an toàn hơn.",
+  choice: {
+    multiple: false,
+    options: [
+      { id: "o1", text: "Cách 1", description: "Leo liên tục" },
+      { id: "o2", text: "Cách 2" },
+    ],
+    allowOther: false,
+    explainLabel: "Vì sao em chọn cách này?",
+  },
+};
+
+describe("parseQuestions — CHOICE (D-420)", () => {
+  it("T-01: keeps a CHOICE question with its whole choice config and the new fields", () => {
+    const [p] = parseQuestions([choiceRaw])!;
+    expect(p.inputKind).toBe("CHOICE");
+    expect(p.context).toBe("Hà thường mệt khi leo cầu thang.");
+    expect(p.hint).toBe("Nghĩ tới nhịp tim.");
+    expect(p.minChars).toBe(20);
+    expect(p.maxChars).toBe(400);
+    expect(p.choice).toEqual({
+      multiple: false,
+      options: [
+        { id: "o1", text: "Cách 1", description: "Leo liên tục" },
+        { id: "o2", text: "Cách 2" },
+      ],
+      allowOther: false,
+      explainLabel: "Vì sao em chọn cách này?",
+    });
+  });
+
+  it("T-01: an unknown inputKind still falls back to SHORT and never carries a choice", () => {
+    const [p] = parseQuestions([{ ...choiceRaw, inputKind: "ESSAY" }])!;
+    expect(p.inputKind).toBe("SHORT");
+    expect(p.choice).toBeUndefined();
+  });
+});
+
+describe("parseChoice (D-420)", () => {
+  it("T-02: drops options without an id or text and only accepts literal true flags", () => {
+    expect(
+      parseChoice({
+        multiple: "yes",
+        allowOther: 1,
+        options: [{ id: "", text: "x" }, { id: "a" }, { id: "b", text: "B" }, null],
+      }),
+    ).toEqual({ multiple: false, options: [{ id: "b", text: "B" }], allowOther: false });
+  });
+
+  it("T-02: a non-object yields an empty config", () => {
+    expect(parseChoice(null)).toEqual({ multiple: false, options: [], allowOther: false });
+    expect(parseChoice([1, 2])).toEqual({ multiple: false, options: [], allowOther: false });
+  });
+});
+
+describe("stripQuestionHints — CHOICE (D-420)", () => {
+  it("T-03: keeps the public fields and drops the answer key", () => {
+    const [pub] = stripQuestionHints(parseQuestions([choiceRaw]))!;
+    expect(pub.choice?.options.map((o) => o.text)).toEqual(["Cách 1", "Cách 2"]);
+    expect(pub.context).toBe("Hà thường mệt khi leo cầu thang.");
+    expect(pub.hint).toBe("Nghĩ tới nhịp tim.");
+    expect(pub.maxChars).toBe(400);
+    expect(pub).not.toHaveProperty("sample");
+    expect(pub).not.toHaveProperty("explanation");
+  });
+
+  it("T-03: a stray field inside the raw choice never reaches the learner", () => {
+    const raw = {
+      ...choiceRaw,
+      choice: {
+        ...choiceRaw.choice,
+        secret: "leak",
+        options: [
+          { id: "o1", text: "Cách 1", isCorrect: true },
+          { id: "o2", text: "Cách 2" },
+        ],
+      },
+    };
+    const [pub] = stripQuestionHints(parseQuestions([raw]))!;
+    expect(pub.choice).not.toHaveProperty("secret");
+    expect(pub.choice?.options[0]).not.toHaveProperty("isCorrect");
+  });
+});
+
+const single: AssignmentQuestion = {
+  id: "q1",
+  prompt: "Chọn một",
+  inputKind: "CHOICE",
+  maxPoints: 5,
+  choice: {
+    multiple: false,
+    options: [
+      { id: "o1", text: "A" },
+      { id: "o2", text: "B" },
+      { id: "o3", text: "C" },
+    ],
+    allowOther: true,
+    explainLabel: "Vì sao?",
+  },
+};
+const multi: AssignmentQuestion = {
+  ...single,
+  id: "q2",
+  choice: { ...single.choice!, multiple: true, allowOther: false, explainLabel: undefined },
+};
+
+describe("ChoiceAnswer helpers (D-420)", () => {
+  it("T-04: isChoiceAnswer recognises the shape only", () => {
+    expect(isChoiceAnswer({ selected: [] })).toBe(true);
+    expect(isChoiceAnswer({ selected: "o1" })).toBe(false);
+    expect(isChoiceAnswer([{ selected: [] }])).toBe(false);
+    expect(isChoiceAnswer("o1")).toBe(false);
+    expect(isChoiceAnswer(null)).toBe(false);
+  });
+
+  it("T-04: a pick alone, an 'other' alone, or a written reason alone counts as content", () => {
+    expect(answerHasContent({ selected: ["o1"] })).toBe(true);
+    expect(answerHasContent({ selected: [], other: " đi bộ " })).toBe(true);
+    expect(answerHasContent({ selected: [], text: "Vì an toàn" })).toBe(true);
+    expect(answerHasContent({ selected: [], other: "   ", text: " " })).toBe(false);
+  });
+
+  it("T-04: word count of a ChoiceAnswer is the word count of its explanation", () => {
+    expect(answerWordCount({ selected: ["o1"], text: "Vì tập tăng dần" })).toBe(4);
+    expect(answerWordCount({ selected: ["o1"] })).toBe(0);
+  });
+
+  it("T-05: answerCharCount collapses whitespace and trims, for every shape", () => {
+    expect(answerCharCount("  ab   cd \n")).toBe(5);
+    expect(answerCharCount(doc("ab", "cd"))).toBe(5);
+    expect(answerCharCount({ selected: ["o1"], text: " a\n\nb " })).toBe(3);
+    expect(answerCharCount({ selected: ["o1"] })).toBe(0);
+    expect(answerCharCount(null)).toBe(0);
+    expect(answerCharCount(42)).toBe(0);
+  });
+
+  it("T-07: orphanAnswerIds sees a choice-only answer as real work", () => {
+    expect(orphanAnswerIds([single], { gone: { selected: ["o1"] } })).toEqual(["gone"]);
+  });
+});
+
+describe("sanitizeAnswer (D-420, spec §4.4)", () => {
+  it("T-06 rule 0: undefined stays undefined", () => {
+    expect(sanitizeAnswer(single, undefined)).toEqual({ ok: true, value: undefined });
+  });
+
+  it("T-06 rule 1: SHORT/LONG values pass through untouched", () => {
+    const raw = { anything: 1 };
+    expect(sanitizeAnswer({ ...single, inputKind: "LONG", choice: undefined }, raw)).toEqual({
+      ok: true,
+      value: raw,
+    });
+  });
+
+  it("T-06 rules 1-2: a CHOICE value of the wrong shape is rejected", () => {
+    expect(sanitizeAnswer(single, "o1")).toEqual({ ok: false });
+    expect(sanitizeAnswer(single, { selected: [1] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rules 3-4: unknown ids drop, duplicates collapse, order follows the options", () => {
+    expect(sanitizeAnswer(multi, { selected: ["o3", "ghost", "o1", "o3"] })).toEqual({
+      ok: true,
+      value: { selected: ["o1", "o3"] },
+    });
+  });
+
+  it("T-06 rule 5: two picks on a single-choice question are rejected", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1", "o2"] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 6: 'other' is trimmed when allowed, dropped when not, rejected when too long or not a string", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: "  đi bộ  " })).toEqual({
+      ok: true,
+      value: { selected: ["o1"], other: "đi bộ" },
+    });
+    expect(sanitizeAnswer(multi, { selected: ["o1"], other: "x" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"] },
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: "x".repeat(501) })).toEqual({
+      ok: false,
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], other: 5 })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 7: the explanation keeps its line breaks, is dropped without a box, rejected when too long", () => {
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: "Dòng 1\nDòng 2\n" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"], text: "Dòng 1\nDòng 2\n" },
+    });
+    expect(sanitizeAnswer(multi, { selected: ["o1"], text: "x" })).toEqual({
+      ok: true,
+      value: { selected: ["o1"] },
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: "x".repeat(10001) })).toEqual({
+      ok: false,
+    });
+    expect(sanitizeAnswer(single, { selected: ["o1"], text: [] })).toEqual({ ok: false });
+  });
+
+  it("T-06 rule 8: nothing left after cleaning ⇒ no answer at all", () => {
+    expect(sanitizeAnswer(single, { selected: ["ghost"], other: "  ", text: " " })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+  });
+});
+
+describe("editableAnswers (review #1 of D-420)", () => {
+  // The teacher may change a question's kind after a student answered. The edit
+  // form must hold only what each CURRENT field can show — otherwise a hidden
+  // stale value is re-posted (and a CHOICE question refuses it with 400).
+  const qs = parseQuestions([
+    {
+      id: "c",
+      prompt: "p",
+      inputKind: "CHOICE",
+      maxPoints: 1,
+      choice: {
+        multiple: false,
+        allowOther: false,
+        options: [
+          { id: "a", text: "A" },
+          { id: "b", text: "B" },
+        ],
+      },
+    },
+    { id: "s", prompt: "p", inputKind: "SHORT", maxPoints: 1 },
+    { id: "l", prompt: "p", inputKind: "LONG", maxPoints: 1 },
+  ]);
+  const doc = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }],
+  };
+
+  it("keeps every answer whose shape the current field shows", () => {
+    const answers = { c: { selected: ["a"] }, s: "ngắn", l: doc };
+    expect(editableAnswers(qs, answers)).toEqual(answers);
+  });
+
+  it("drops a string or doc left under a question that is now CHOICE", () => {
+    expect(editableAnswers(qs, { c: "câu cũ" })).toEqual({});
+    expect(editableAnswers(qs, { c: doc })).toEqual({});
+  });
+
+  it("drops a ChoiceAnswer left under a question that is now SHORT or LONG", () => {
+    expect(editableAnswers(qs, { s: { selected: ["a"] }, l: { selected: ["b"] } })).toEqual({});
+  });
+
+  it("drops a doc left under a question that is now SHORT", () => {
+    expect(editableAnswers(qs, { s: doc })).toEqual({});
+  });
+
+  it("keeps a string under LONG — the editor shows it as text", () => {
+    expect(editableAnswers(qs, { l: "cũ" })).toEqual({ l: "cũ" });
+  });
+
+  it("drops answers of deleted questions and handles no questions / no answers", () => {
+    expect(editableAnswers(qs, { gone: "x" })).toEqual({});
+    expect(editableAnswers(null, { s: "x" })).toEqual({});
+    expect(editableAnswers(qs, undefined)).toEqual({});
   });
 });

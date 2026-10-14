@@ -31,9 +31,14 @@ import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
-import { answerHasContent, type PublicAssignmentQuestion } from "@/lib/assignment-questions";
+import {
+  answerHasContent,
+  editableAnswers,
+  type PublicAssignmentQuestion,
+} from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import AssignmentAnswerView from "./AssignmentAnswerView";
 import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
 
@@ -108,6 +113,8 @@ export default function AssignmentSubmit({
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<unknown>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  /** Free learner (no MANAGED class): the teacher's queue never shows this work. */
+  const [selfCheckOnly, setSelfCheckOnly] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -141,11 +148,14 @@ export default function AssignmentSubmit({
       setAssignment(json.data.assignment ?? null);
       const sub: Submission | null = json.data.submission ?? null;
       setSubmission(sub);
+      setSelfCheckOnly(json.data.selfCheckOnly === true);
       if (!sub) {
         setEditing(true);
       } else {
         setContent(sub.content ?? null);
-        setAnswers(sub.answers ?? {});
+        // Only what the current fields can show — a question whose kind the
+        // teacher changed must not re-post a hidden old answer (D-422).
+        setAnswers(editableAnswers(json.data.assignment?.questions, sub.answers));
         setFiles(sub.attachments ?? []);
         setEditing(false);
       }
@@ -381,6 +391,7 @@ export default function AssignmentSubmit({
           submission={submission}
           assignment={assignment}
           canEdit={canEdit}
+          selfCheckOnly={selfCheckOnly}
           onEdit={() => setEditing(true)}
           t={t}
         />
@@ -399,17 +410,21 @@ export default function AssignmentSubmit({
           <ModernField {...fieldProps("work")}>
             {allowsText && hasQuestions ? (
               questions.map((q, i) => (
-                <AssignmentQuestionField
-                  key={q.id}
-                  question={q}
-                  index={i}
-                  value={answers[q.id]}
-                  onChange={(v) => {
-                    setAnswers((a) => ({ ...a, [q.id]: v }));
-                    clearField("work");
-                  }}
-                  disabled={readOnly}
-                />
+                // Its own tier-1 target: the server names the refused answer's
+                // question (`answers.<id>`, D-424).
+                <ModernField key={q.id} {...fieldProps(`answers.${q.id}`)}>
+                  <AssignmentQuestionField
+                    question={q}
+                    index={i}
+                    value={answers[q.id]}
+                    onChange={(v) => {
+                      setAnswers((a) => ({ ...a, [q.id]: v }));
+                      clearField("work");
+                      clearField(`answers.${q.id}`);
+                    }}
+                    disabled={readOnly}
+                  />
+                </ModernField>
               ))
             ) : allowsText ? (
               <SubmissionEditor
@@ -480,12 +495,16 @@ function StatusCard({
   submission,
   assignment,
   canEdit,
+  selfCheckOnly,
   onEdit,
   t,
 }: {
   submission: Submission;
   assignment: AssignmentConfig;
   canEdit: boolean;
+  /** The route keeps free-learner work out of the grading queue (Đ9/§5.9), so
+   *  "awaiting grading" would be a promise nobody keeps (D-424). */
+  selfCheckOnly: boolean;
   onEdit: () => void;
   t: TFn;
 }) {
@@ -546,7 +565,9 @@ function StatusCard({
             ? t("courses.assignment.submittedAt", {
                 date: format(new Date(submission.submittedAt), "HH:mm dd/MM/yyyy"),
               })
-            : t("courses.assignment.awaitingGrade")}
+            : selfCheckOnly
+              ? t("courses.assignment.selfCheckNote")
+              : t("courses.assignment.awaitingGrade")}
       </Typography>
 
       {/* Rubric breakdown */}
@@ -589,7 +610,11 @@ function StatusCard({
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
                   {i + 1}. {q.prompt}
                 </Typography>
-                <SubmittedAnswer value={submission.answers?.[q.id]} t={t} />
+                <AssignmentAnswerView
+                  value={submission.answers?.[q.id]}
+                  question={q}
+                  emptyLabel={t("courses.assignment.noAnswer")}
+                />
               </Box>
             ))}
             {/* The teacher deleted these questions after the student answered.
@@ -601,7 +626,10 @@ function StatusCard({
                 </Typography>
                 {submission.orphanAnswers.map((id) => (
                   <Box key={id} sx={{ mt: 0.5 }}>
-                    <SubmittedAnswer value={submission.answers?.[id]} t={t} />
+                    <AssignmentAnswerView
+                      value={submission.answers?.[id]}
+                      emptyLabel={t("courses.assignment.noAnswer")}
+                    />
                   </Box>
                 ))}
               </Box>
@@ -636,29 +664,6 @@ function StatusCard({
         </Box>
       ) : null}
     </Paper>
-  );
-}
-
-/** One submitted answer, read-only — a plain string (SHORT) or a doc (LONG). */
-function SubmittedAnswer({ value, t }: { value: unknown; t: TFn }) {
-  if (typeof value === "string") {
-    return value.trim() ? (
-      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-        {value}
-      </Typography>
-    ) : (
-      <Typography variant="body2" color="text.secondary">
-        {t("courses.assignment.noAnswer")}
-      </Typography>
-    );
-  }
-  if (value != null && !isEmptyDoc(value)) {
-    return <Box sx={{ display: "flow-root" }}>{renderDoc(value)}</Box>;
-  }
-  return (
-    <Typography variant="body2" color="text.secondary">
-      {t("courses.assignment.noAnswer")}
-    </Typography>
   );
 }
 

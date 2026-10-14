@@ -271,6 +271,59 @@ describe("SubmissionsManager — more branches", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save grade" }));
     expect(await screen.findByText("grade rejected")).toBeInTheDocument();
   });
+
+  it("T-23: the grading drawer shows the picked option, the 'other' answer and the reason", async () => {
+    const questions = [
+      {
+        id: "q1",
+        prompt: "Hà nên chọn cách nào?",
+        inputKind: "CHOICE" as const,
+        maxPoints: 100,
+        sample: "Cách 2",
+        choice: {
+          multiple: false,
+          options: [
+            { id: "o1", text: "Cách 1" },
+            { id: "o2", text: "Cách 2" },
+          ],
+          allowOther: true,
+          explainLabel: "Vì sao?",
+        },
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/submissions/")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                ...detail,
+                content: {
+                  answers: {
+                    q1: { selected: ["o2"], other: "Hỏi bác sĩ", text: "Tăng dần an toàn" },
+                    gone: { selected: ["x"], text: "Câu đã xoá" },
+                  },
+                },
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    const u = userEvent.setup();
+    renderManager({ questions });
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByText("Cách 2").length).toBeGreaterThan(0);
+    expect(within(dialog).getByText(/Hỏi bác sĩ/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Tăng dần an toàn")).toBeInTheDocument();
+    // The orphan answer (its question was deleted) is still on screen.
+    expect(within(dialog).getByText("Câu đã xoá")).toBeInTheDocument();
+  });
 });
 
 /**

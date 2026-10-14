@@ -190,4 +190,199 @@ describe("AssignmentConfigPanel", () => {
     fireEvent.click(screen.getByRole("switch", { name: /allow late submissions/i }));
     await waitFor(() => expect(save).toBeEnabled());
   });
+
+  describe("CHOICE questions (D-420)", () => {
+    function capturePut() {
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          return { ok: true, json: async () => ({ success: true, data: { ...body } }) };
+        }
+        return { ok: true, json: async () => noAssignmentYet };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return () => {
+        const call = fetchMock.mock.calls.find((c) => c[1]?.method === "PUT");
+        return call ? JSON.parse(String(call[1]!.body)) : null;
+      };
+    }
+
+    // A required ModernTextField renders "Label*" (the asterisk is a span inside
+    // the <label>), so an exact string never matches — same reason the existing
+    // owner-gate test queries /^Max points/. The `$` keeps "Option 1" off "Option 10".
+    const req = (name: string) => new RegExp(`^${name}[ *]*$`);
+
+    async function addChoiceQuestion(u: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText("Assignment settings");
+      await u.click(screen.getByRole("button", { name: "Add question" }));
+      await u.click(screen.getByRole("button", { name: "Choice" }));
+    }
+
+    it("T-22: switching to Choice creates two options whose remove buttons are locked", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      expect(screen.getByLabelText(req("Option 1"))).toBeInTheDocument();
+      expect(screen.getByLabelText(req("Option 2"))).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove option 1" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Remove option 2" })).toBeDisabled();
+    });
+
+    it("T-22: 'Add option' stops at 12", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      const add = screen.getByRole("button", { name: "Add option" });
+      for (let i = 0; i < 10; i++) await u.click(add);
+      expect(screen.getByLabelText(req("Option 12"))).toBeInTheDocument();
+      expect(add).toBeDisabled();
+    });
+
+    it("T-22: saves the options; a blank option blocks the save without a request", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "Hà nên chọn cách nào?");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.type(screen.getByLabelText(req("Option 1")), "Cách 1");
+
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText(
+          "Question 1: needs at least 2 options, and every option needs text.",
+        ),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+
+      await u.type(screen.getByLabelText(req("Option 2")), "Cách 2");
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      const q = lastPut().questions[0];
+      expect(q.inputKind).toBe("CHOICE");
+      expect(q.choice.options.map((o: { text: string }) => o.text)).toEqual(["Cách 1", "Cách 2"]);
+      expect(q.choice.multiple).toBe(false);
+    });
+
+    it("T-22: switching back to Long writing sends no `choice` (the server would 400)", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "Viết");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.click(screen.getByRole("button", { name: "Long writing" }));
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      expect(lastPut().questions[0]).not.toHaveProperty("choice");
+    });
+
+    it("T-22: an explanation box with a blank prompt blocks the save", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      await u.type(screen.getByLabelText(req("Question prompt")), "P");
+      const points = screen.getByLabelText(req("Points"));
+      await u.clear(points);
+      await u.type(points, "100");
+      await u.type(screen.getByLabelText(req("Option 1")), "A");
+      await u.type(screen.getByLabelText(req("Option 2")), "B");
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      await u.clear(screen.getByLabelText(req("Explanation prompt")));
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText("Question 1: the explanation box needs a prompt."),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    it("review #6: clearing the explanation prompt keeps the limit fields on screen", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      expect(screen.queryByLabelText(req("Max characters"))).not.toBeInTheDocument();
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      fireEvent.change(screen.getByLabelText(req("Explanation prompt")), { target: { value: "" } });
+      // The box is still on (the toggle says so); hiding its limits mid-edit
+      // made four fields vanish while the teacher was typing.
+      expect(screen.getByLabelText("Include an explanation box")).toBeChecked();
+      expect(screen.getByLabelText(req("Max characters"))).toBeInTheDocument();
+    });
+
+    it("review #4: an explanation limit above 10000 blocks the save without a request", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "P" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "100" } });
+      fireEvent.change(screen.getByLabelText(req("Option 1")), { target: { value: "A" } });
+      fireEvent.change(screen.getByLabelText(req("Option 2")), { target: { value: "B" } });
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      fireEvent.change(screen.getByLabelText(req("Max characters")), {
+        target: { value: "15000" },
+      });
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText(
+          "Question 1: the explanation box's character limits cannot exceed 10000.",
+        ),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    // fireEvent.change, not u.type: typing ~10 fields key by key took ~7s alone
+    // and passed the 20s timeout under the full suite (review #2 of D-420).
+    it("T-22: toggles multiple, sets option description, otherLabel, context, hint, min/max chars and removes 3rd option", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      const set = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+      renderPanel();
+      await addChoiceQuestion(u);
+      set(screen.getByLabelText(req("Question prompt")), "Câu 1");
+      set(screen.getByLabelText(req("Points")), "100");
+      set(screen.getByLabelText(req("Option 1")), "A");
+      set(screen.getAllByLabelText(/Description/i)[0], "Mô tả A");
+      set(screen.getByLabelText(req("Option 2")), "B");
+
+      // Multiple toggle
+      await u.click(screen.getByLabelText("Allow multiple selections"));
+
+      // Add 3rd option and remove it
+      await u.click(screen.getByRole("button", { name: "Add option" }));
+      expect(screen.getByLabelText(req("Option 3"))).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Remove option 3" }));
+      expect(screen.queryByLabelText(req("Option 3"))).not.toBeInTheDocument();
+
+      // Context and hint
+      set(screen.getByLabelText(/Scenario/i), "Bối cảnh");
+      set(screen.getByLabelText(/Hint/i), "Gợi ý");
+
+      // Other toggle and label
+      await u.click(screen.getByLabelText('Allow an "other" answer'));
+      set(screen.getByLabelText(req('"Other" field label')), "Nhãn khác");
+
+      // Explanation box and min/max chars
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      set(screen.getByLabelText(req("Min characters")), "5");
+      set(screen.getByLabelText(req("Max characters")), "50");
+
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      const q = lastPut().questions[0];
+      expect(q.choice.multiple).toBe(true);
+      expect(q.choice.options[0].description).toBe("Mô tả A");
+      expect(q.choice.allowOther).toBe(true);
+      expect(q.choice.otherLabel).toBe("Nhãn khác");
+      expect(q.context).toBe("Bối cảnh");
+      expect(q.hint).toBe("Gợi ý");
+      expect(q.minChars).toBe(5);
+      expect(q.maxChars).toBe(50);
+    });
+  });
 });

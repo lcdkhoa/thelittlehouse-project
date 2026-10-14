@@ -16,8 +16,13 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronIcon, ExternalLinkIcon, LockIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import {
   MAX_ASSIGNMENT_QUESTIONS,
+  MAX_CHOICE_OPTIONS,
+  MAX_CHOICE_TEXT_CHARS,
+  MIN_CHOICE_OPTIONS,
   parseQuestions,
   questionPointsSum,
+  type AssignmentChoiceConfig,
+  type AssignmentChoiceOption,
   type AssignmentQuestion,
 } from "@/lib/assignment-questions";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -179,6 +184,45 @@ export default function AssignmentConfigPanel({
       setError(t("teach.assignment.questionPromptRequired"));
       return;
     }
+    if (hasQuestions) {
+      const badChoice = cfg.questions.findIndex(
+        (q) =>
+          q.inputKind === "CHOICE" &&
+          (!q.choice ||
+            q.choice.options.length < MIN_CHOICE_OPTIONS ||
+            q.choice.options.some((o) => !o.text.trim())),
+      );
+      if (badChoice >= 0) {
+        setError(t("teach.assignment.choiceOptionsInvalid", { index: badChoice + 1 }));
+        return;
+      }
+      const badExplain = cfg.questions.findIndex(
+        (q) =>
+          q.inputKind === "CHOICE" &&
+          q.choice?.explainLabel !== undefined &&
+          !q.choice.explainLabel.trim(),
+      );
+      if (badExplain >= 0) {
+        setError(t("teach.assignment.choiceExplainLabelRequired", { index: badExplain + 1 }));
+        return;
+      }
+      // Mirrors the zod rule: the submit route caps a CHOICE explanation (D-422).
+      const badChars = cfg.questions.findIndex(
+        (q) =>
+          q.inputKind === "CHOICE" &&
+          !!q.choice?.explainLabel &&
+          ((q.minChars ?? 0) > MAX_CHOICE_TEXT_CHARS || (q.maxChars ?? 0) > MAX_CHOICE_TEXT_CHARS),
+      );
+      if (badChars >= 0) {
+        setError(
+          t("teach.assignment.choiceCharsTooHigh", {
+            index: badChars + 1,
+            max: MAX_CHOICE_TEXT_CHARS,
+          }),
+        );
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
@@ -188,8 +232,11 @@ export default function AssignmentConfigPanel({
         body: JSON.stringify({
           ...cfg,
           dueAt: cfg.dueAt ? new Date(cfg.dueAt).toISOString() : null,
-          // null (not []) clears the questions server-side.
-          questions: cfg.questions.length ? cfg.questions : null,
+          // null (not []) clears the questions server-side. `choice` only travels
+          // on CHOICE questions — zod rejects it anywhere else (D-420).
+          questions: cfg.questions.length
+            ? cfg.questions.map((q) => (q.inputKind === "CHOICE" ? q : { ...q, choice: undefined }))
+            : null,
         }),
       });
       const json = await res.json();
@@ -240,6 +287,41 @@ export default function AssignmentConfigPanel({
     setCfg((c) => ({
       ...c,
       questions: c.questions.map((q, idx) => (idx === i ? { ...q, ...p } : q)),
+    }));
+
+  const newOption = (): AssignmentChoiceOption => ({ id: crypto.randomUUID(), text: "" });
+
+  // Switching away from CHOICE keeps the options in state (a mis-click back
+  // and forth loses nothing); `save()` strips them from non-CHOICE questions.
+  const setInputKind = (i: number, kind: AssignmentQuestion["inputKind"]) =>
+    setCfg((c) => ({
+      ...c,
+      questions: c.questions.map((q, idx) =>
+        idx !== i
+          ? q
+          : {
+              ...q,
+              inputKind: kind,
+              choice:
+                kind === "CHOICE" && !q.choice
+                  ? { multiple: false, options: [newOption(), newOption()], allowOther: false }
+                  : q.choice,
+            },
+      ),
+    }));
+
+  const patchChoice = (i: number, fn: (choice: AssignmentChoiceConfig) => AssignmentChoiceConfig) =>
+    setCfg((c) => ({
+      ...c,
+      questions: c.questions.map((q, idx) =>
+        idx === i && q.choice ? { ...q, choice: fn(q.choice) } : q,
+      ),
+    }));
+
+  const patchOption = (i: number, j: number, p: Partial<AssignmentChoiceOption>) =>
+    patchChoice(i, (ch) => ({
+      ...ch,
+      options: ch.options.map((o, k) => (k === j ? { ...o, ...p } : o)),
     }));
 
   const removeQuestion = (i: number) =>
@@ -407,6 +489,10 @@ export default function AssignmentConfigPanel({
             {cfg.questions.map((q, i) => {
               const expanded = expandedQuestions.has(q.id);
               const preview = q.prompt.trim();
+              // CHOICE counts only its explanation box; no box ⇒ no limits to set.
+              // Same test as the toggle (`!== undefined`): a blank prompt while
+              // editing must not make the limit fields vanish (D-424).
+              const showLimits = q.inputKind !== "CHOICE" || q.choice?.explainLabel !== undefined;
               return (
                 <Paper
                   key={q.id}
@@ -520,7 +606,35 @@ export default function AssignmentConfigPanel({
                       onChange={(e) => patchQuestion(i, { prompt: e.target.value })}
                     />
 
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 1.5 }}>
+                    <Box sx={{ mt: 1.5 }}>
+                      <ModernTextField
+                        id={`assignment-q${i}-context`}
+                        label={t("teach.assignment.questionContext")}
+                        labelPlacement="above"
+                        fullWidth
+                        multiline
+                        minRows={2}
+                        value={q.context ?? ""}
+                        onChange={(e) => patchQuestion(i, { context: e.target.value || undefined })}
+                      />
+                    </Box>
+                    <Box sx={{ mt: 1.5 }}>
+                      <ModernTextField
+                        id={`assignment-q${i}-hint`}
+                        label={t("teach.assignment.questionHint")}
+                        labelPlacement="above"
+                        fullWidth
+                        multiline
+                        minRows={1}
+                        value={q.hint ?? ""}
+                        onChange={(e) => patchQuestion(i, { hint: e.target.value || undefined })}
+                      />
+                    </Box>
+
+                    <Stack
+                      direction={{ xs: "column", sm: "row" }}
+                      sx={{ mt: 1.5, flexWrap: "wrap", gap: 2 }}
+                    >
                       <ModernField
                         id={`assignment-q${i}-input-kind`}
                         label={t("teach.assignment.questionInputKind")}
@@ -531,7 +645,7 @@ export default function AssignmentConfigPanel({
                           color="primary"
                           value={q.inputKind}
                           onChange={(_, v: AssignmentQuestion["inputKind"] | null) =>
-                            v ? patchQuestion(i, { inputKind: v }) : undefined
+                            v ? setInputKind(i, v) : undefined
                           }
                         >
                           <ToggleButton value="SHORT">
@@ -540,34 +654,67 @@ export default function AssignmentConfigPanel({
                           <ToggleButton value="LONG">
                             {t("teach.assignment.inputKindLong")}
                           </ToggleButton>
+                          <ToggleButton value="CHOICE">
+                            {t("teach.assignment.inputKindChoice")}
+                          </ToggleButton>
                         </ToggleButtonGroup>
                       </ModernField>
-                      <Box sx={{ width: 110 }}>
-                        <ModernTextField
-                          id={`assignment-q${i}-min-words`}
-                          label={t("teach.assignment.minWords")}
-                          labelPlacement="above"
-                          type="number"
-                          fullWidth
-                          value={q.minWords ?? ""}
-                          onChange={(e) =>
-                            patchQuestion(i, { minWords: numOrUndefined(e.target.value) })
-                          }
-                        />
-                      </Box>
-                      <Box sx={{ width: 110 }}>
-                        <ModernTextField
-                          id={`assignment-q${i}-max-words`}
-                          label={t("teach.assignment.maxWords")}
-                          labelPlacement="above"
-                          type="number"
-                          fullWidth
-                          value={q.maxWords ?? ""}
-                          onChange={(e) =>
-                            patchQuestion(i, { maxWords: numOrUndefined(e.target.value) })
-                          }
-                        />
-                      </Box>
+                      {showLimits ? (
+                        <>
+                          <Box sx={{ width: 110 }}>
+                            <ModernTextField
+                              id={`assignment-q${i}-min-words`}
+                              label={t("teach.assignment.minWords")}
+                              labelPlacement="above"
+                              type="number"
+                              fullWidth
+                              value={q.minWords ?? ""}
+                              onChange={(e) =>
+                                patchQuestion(i, { minWords: numOrUndefined(e.target.value) })
+                              }
+                            />
+                          </Box>
+                          <Box sx={{ width: 110 }}>
+                            <ModernTextField
+                              id={`assignment-q${i}-max-words`}
+                              label={t("teach.assignment.maxWords")}
+                              labelPlacement="above"
+                              type="number"
+                              fullWidth
+                              value={q.maxWords ?? ""}
+                              onChange={(e) =>
+                                patchQuestion(i, { maxWords: numOrUndefined(e.target.value) })
+                              }
+                            />
+                          </Box>
+                          <Box sx={{ width: 110 }}>
+                            <ModernTextField
+                              id={`assignment-q${i}-min-chars`}
+                              label={t("teach.assignment.minChars")}
+                              labelPlacement="above"
+                              type="number"
+                              fullWidth
+                              value={q.minChars ?? ""}
+                              onChange={(e) =>
+                                patchQuestion(i, { minChars: numOrUndefined(e.target.value) })
+                              }
+                            />
+                          </Box>
+                          <Box sx={{ width: 110 }}>
+                            <ModernTextField
+                              id={`assignment-q${i}-max-chars`}
+                              label={t("teach.assignment.maxChars")}
+                              labelPlacement="above"
+                              type="number"
+                              fullWidth
+                              value={q.maxChars ?? ""}
+                              onChange={(e) =>
+                                patchQuestion(i, { maxChars: numOrUndefined(e.target.value) })
+                              }
+                            />
+                          </Box>
+                        </>
+                      ) : null}
                       <Box sx={{ width: 110 }}>
                         <ModernTextField
                           id={`assignment-q${i}-points`}
@@ -585,6 +732,134 @@ export default function AssignmentConfigPanel({
                         />
                       </Box>
                     </Stack>
+
+                    {q.inputKind === "CHOICE" && q.choice ? (
+                      <Box sx={{ mt: 2 }}>
+                        <ModernToggle
+                          checked={q.choice.multiple}
+                          onChange={(e) =>
+                            patchChoice(i, (ch) => ({ ...ch, multiple: e.target.checked }))
+                          }
+                          label={t("teach.assignment.choiceMultiple")}
+                        />
+                        <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+                          {q.choice.options.map((o, j) => (
+                            <Stack
+                              key={o.id}
+                              direction={{ xs: "column", sm: "row" }}
+                              sx={{ gap: 1, alignItems: { sm: "flex-end" } }}
+                            >
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <ModernTextField
+                                  id={`assignment-q${i}-opt${j}-text`}
+                                  label={t("teach.assignment.choiceOptionText", { index: j + 1 })}
+                                  labelPlacement="above"
+                                  required
+                                  fullWidth
+                                  value={o.text}
+                                  onChange={(e) => patchOption(i, j, { text: e.target.value })}
+                                />
+                              </Box>
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <ModernTextField
+                                  id={`assignment-q${i}-opt${j}-desc`}
+                                  label={t("teach.assignment.choiceOptionDescription")}
+                                  labelPlacement="above"
+                                  fullWidth
+                                  value={o.description ?? ""}
+                                  onChange={(e) =>
+                                    patchOption(i, j, { description: e.target.value || undefined })
+                                  }
+                                />
+                              </Box>
+                              <IconButton
+                                size="small"
+                                color="error"
+                                aria-label={t("teach.assignment.removeOption", { index: j + 1 })}
+                                disabled={q.choice!.options.length <= MIN_CHOICE_OPTIONS}
+                                onClick={() =>
+                                  patchChoice(i, (ch) => ({
+                                    ...ch,
+                                    options: ch.options.filter((_, k) => k !== j),
+                                  }))
+                                }
+                              >
+                                <TrashIcon size={18} />
+                              </IconButton>
+                            </Stack>
+                          ))}
+                        </Stack>
+                        <ModernButton
+                          size="small"
+                          buttonVariant="ghost"
+                          startIcon={<PlusIcon size={18} />}
+                          sx={{ mt: 1 }}
+                          disabled={q.choice.options.length >= MAX_CHOICE_OPTIONS}
+                          onClick={() =>
+                            patchChoice(i, (ch) => ({
+                              ...ch,
+                              options: [...ch.options, newOption()],
+                            }))
+                          }
+                        >
+                          {t("teach.assignment.addOption")}
+                        </ModernButton>
+
+                        <Box sx={{ mt: 1.5 }}>
+                          <ModernToggle
+                            checked={q.choice.allowOther}
+                            onChange={(e) =>
+                              patchChoice(i, (ch) => ({ ...ch, allowOther: e.target.checked }))
+                            }
+                            label={t("teach.assignment.choiceAllowOther")}
+                          />
+                          {q.choice.allowOther ? (
+                            <ModernTextField
+                              id={`assignment-q${i}-other-label`}
+                              label={t("teach.assignment.choiceOtherLabel")}
+                              labelPlacement="above"
+                              fullWidth
+                              placeholder={t("courses.assignment.otherDefault")}
+                              value={q.choice.otherLabel ?? ""}
+                              onChange={(e) =>
+                                patchChoice(i, (ch) => ({
+                                  ...ch,
+                                  otherLabel: e.target.value || undefined,
+                                }))
+                              }
+                            />
+                          ) : null}
+                        </Box>
+
+                        <Box sx={{ mt: 1.5 }}>
+                          <ModernToggle
+                            checked={q.choice.explainLabel !== undefined}
+                            onChange={(e) =>
+                              patchChoice(i, (ch) => ({
+                                ...ch,
+                                explainLabel: e.target.checked
+                                  ? t("teach.assignment.explainLabelDefault")
+                                  : undefined,
+                              }))
+                            }
+                            label={t("teach.assignment.choiceExplain")}
+                          />
+                          {q.choice.explainLabel !== undefined ? (
+                            <ModernTextField
+                              id={`assignment-q${i}-explain-label`}
+                              label={t("teach.assignment.choiceExplainLabel")}
+                              labelPlacement="above"
+                              required
+                              fullWidth
+                              value={q.choice.explainLabel}
+                              onChange={(e) =>
+                                patchChoice(i, (ch) => ({ ...ch, explainLabel: e.target.value }))
+                              }
+                            />
+                          ) : null}
+                        </Box>
+                      </Box>
+                    ) : null}
 
                     <Box sx={{ mt: 1.5 }}>
                       <ModernTextField

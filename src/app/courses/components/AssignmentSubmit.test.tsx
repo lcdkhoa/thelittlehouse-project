@@ -42,6 +42,29 @@ const ASSIGNMENT_WITH_QUESTION = {
   questions: [{ id: "q1", prompt: "Explain your reasoning", inputKind: "SHORT", maxPoints: 10 }],
 };
 
+/** One CHOICE question (D-420), as the student-side GET returns it (no answer key). */
+const ASSIGNMENT_WITH_CHOICE = {
+  ...ASSIGNMENT,
+  submissionTypes: ["TEXT"] as ("TEXT" | "FILE")[],
+  questions: [
+    {
+      id: "q1",
+      prompt: "Hà nên chọn cách nào?",
+      inputKind: "CHOICE",
+      maxPoints: 100,
+      choice: {
+        multiple: false,
+        options: [
+          { id: "o1", text: "Cách 1" },
+          { id: "o2", text: "Cách 2" },
+        ],
+        allowOther: false,
+        explainLabel: "Vì sao?",
+      },
+    },
+  ],
+};
+
 describe("AssignmentSubmit", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
@@ -456,5 +479,232 @@ describe("AssignmentSubmit", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() => expect(snackbar.error).toHaveBeenCalled());
+  });
+
+  describe("CHOICE questions (D-420)", () => {
+    it("T-20: a student picks, explains, submits — and the status card shows the option text", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: { role: "student", assignment: ASSIGNMENT_WITH_CHOICE, submission: null },
+          }),
+        )
+        .mockResolvedValueOnce(jsonResponse({ success: true, data: {} }))
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: {
+              role: "student",
+              assignment: ASSIGNMENT_WITH_CHOICE,
+              submission: {
+                status: "SUBMITTED",
+                grade: null,
+                feedback: null,
+                rubricScores: null,
+                content: null,
+                answers: { q1: { selected: ["o2"], text: "Vì an toàn" } },
+                attachments: [],
+                submittedAt: "2026-10-13T00:00:00.000Z",
+              },
+            },
+          }),
+        );
+
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await screen.findByText("Your work");
+      await user.click(screen.getByRole("radio", { name: /Cách 2/ }));
+      await user.type(screen.getByLabelText("Vì sao?"), "Vì an toàn");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+          "/api/lessons/lesson-1/submissions",
+          expect.objectContaining({ method: "POST" }),
+        ),
+      );
+      const post = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => (c[1] as RequestInit | undefined)?.method === "POST",
+      )!;
+      expect(JSON.parse(String((post[1] as RequestInit).body)).answers).toEqual({
+        q1: { selected: ["o2"], text: "Vì an toàn" },
+      });
+      expect(await screen.findByText("Submitted")).toBeInTheDocument();
+      expect(screen.getByText("Cách 2")).toBeInTheDocument();
+      expect(screen.getByText("Vì an toàn")).toBeInTheDocument();
+    });
+
+    it("T-21: a teacher opening their own course sees the options locked and no Submit", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "teacher", assignment: ASSIGNMENT_WITH_CHOICE, submission: null },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await screen.findByText("Your work");
+      for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
+    });
+
+    it("T-21: strict simulation submits a pick without any network write", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "teacher", assignment: ASSIGNMENT_WITH_CHOICE, submission: null },
+        }),
+      );
+      renderWithProviders(
+        <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate />,
+      );
+      await screen.findByText("Your work");
+      await user.click(screen.getByRole("radio", { name: /Cách 1/ }));
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      expect(await screen.findByText("Submitted")).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
+    });
+
+    // Review #1 of D-420: the teacher changed a question's kind after the student
+    // submitted. The stale answer is invisible in the new field, so it must not be
+    // re-posted (CHOICE would refuse it with 400) nor count as work.
+    const submitted = (answers: Record<string, unknown>) => ({
+      status: "SUBMITTED",
+      grade: null,
+      feedback: null,
+      rubricScores: null,
+      content: null,
+      answers,
+      attachments: [],
+      submittedAt: "2026-10-13T00:00:00.000Z",
+    });
+
+    it("a free learner (selfCheckOnly) is told nobody grades it — not 'awaiting grading'", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: ASSIGNMENT_WITH_CHOICE,
+            submission: submitted({ q1: { selected: ["o1"] } }),
+            selfCheckOnly: true,
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      expect(
+        await screen.findByText(
+          "Submitted. You are studying on your own, so this is for self-check — your teacher grades only students in a class.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Submitted — awaiting grading.")).not.toBeInTheDocument();
+    });
+
+    it("a class member (selfCheckOnly false) still reads 'awaiting grading'", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: ASSIGNMENT_WITH_CHOICE,
+            submission: submitted({ q1: { selected: ["o1"] } }),
+            selfCheckOnly: false,
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      expect(await screen.findByText("Submitted — awaiting grading.")).toBeInTheDocument();
+    });
+
+    it("review #5: a refused answer shows its message under THAT question, not a banner", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: { role: "student", assignment: ASSIGNMENT_WITH_CHOICE, submission: null },
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            { success: false, error: "ASSIGNMENT_ANSWER_INVALID", field: "answers.q1" },
+            false,
+          ),
+        );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await screen.findByText("Your work");
+      await user.click(screen.getByRole("radio", { name: /Cách 1/ }));
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      const msg = await screen.findByText(
+        "This answer no longer fits the question — your teacher may have just changed it. Answer it again, then resubmit.",
+      );
+      // The question's group is the one marked invalid and described by the message.
+      const group = document.getElementById("assignment-answers-q1")!;
+      expect(group).toHaveAttribute("aria-invalid", "true");
+      expect(group.getAttribute("aria-describedby")).toBe(msg.id);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("an old written answer under a question now CHOICE is not re-posted", async () => {
+      const user = userEvent.setup();
+      const assignment = {
+        ...ASSIGNMENT_WITH_CHOICE,
+        questions: [
+          ...ASSIGNMENT_WITH_CHOICE.questions,
+          { id: "q2", prompt: "Câu viết", inputKind: "SHORT", maxPoints: 0 },
+        ],
+      };
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: {
+              role: "student",
+              assignment,
+              submission: submitted({ q1: "câu trả lời cũ", q2: "đáp án 2" }),
+            },
+          }),
+        )
+        .mockResolvedValue(jsonResponse({ success: true, data: {} }));
+
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await user.click(await screen.findByRole("button", { name: "Edit & resubmit" }));
+      await user.click(await screen.findByRole("button", { name: "Resubmit" }));
+
+      await waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+          "/api/lessons/lesson-1/submissions",
+          expect.objectContaining({ method: "POST" }),
+        ),
+      );
+      const post = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => (c[1] as RequestInit | undefined)?.method === "POST",
+      )!;
+      expect(JSON.parse(String((post[1] as RequestInit).body)).answers).toEqual({ q2: "đáp án 2" });
+    });
+
+    it("an old pick under a question now SHORT is neither re-posted nor counted as work", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, submissionTypes: ["TEXT"] },
+            submission: submitted({ q1: { selected: ["o1"] } }),
+          },
+        }),
+      );
+
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await user.click(await screen.findByRole("button", { name: "Edit & resubmit" }));
+      await user.click(await screen.findByRole("button", { name: "Resubmit" }));
+
+      expect(
+        await screen.findByText("Write an answer or attach at least one file before submitting."),
+      ).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
+    });
   });
 });
