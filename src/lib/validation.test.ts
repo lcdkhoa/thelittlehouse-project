@@ -619,6 +619,30 @@ describe("assignmentSchema", () => {
     ).toBe(false);
   });
 
+  it("review #4: a CHOICE explanation limit cannot exceed what the server accepts", () => {
+    // sanitizeAnswer refuses an explanation over MAX_CHOICE_TEXT_CHARS (10000),
+    // so a higher teacher limit would promise room the submit route then 400s.
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, maxChars: 10001 }))).toBe(false);
+    expect(
+      ok(assignmentSchema, withQ({ ...choiceQuestion, minChars: 10001, maxChars: undefined })),
+    ).toBe(false);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, maxChars: 10000 }))).toBe(true);
+  });
+
+  it("review #4: the cap applies only where it bites — SHORT/LONG and box-less CHOICE keep 20000", () => {
+    const { choice } = choiceQuestion;
+    const { explainLabel: _off, ...noBox } = choice;
+    expect(
+      ok(
+        assignmentSchema,
+        withQ({ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 1, maxChars: 15000 }),
+      ),
+    ).toBe(true);
+    expect(ok(assignmentSchema, withQ({ ...choiceQuestion, choice: noBox, maxChars: 15000 }))).toBe(
+      true,
+    );
+  });
+
   it("T-09: the old minWords > maxWords rule still fires", () => {
     expect(
       ok(

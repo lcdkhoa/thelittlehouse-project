@@ -8,6 +8,7 @@ import {
   answerWordCount,
   isChoiceAnswer,
   MAX_CHOICE_OTHER_CHARS,
+  MAX_CHOICE_TEXT_CHARS,
   type ChoiceAnswer,
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
@@ -186,6 +187,8 @@ function ChoiceInput({
             disabled={disabled}
             value={typeof current.text === "string" ? current.text : ""}
             onChange={(e) => emit({ text: e.target.value })}
+            // The submit route refuses anything longer with a 400 (D-422).
+            slotProps={{ htmlInput: { maxLength: MAX_CHOICE_TEXT_CHARS } }}
           />
         </Box>
       ) : null}

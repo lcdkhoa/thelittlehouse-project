@@ -500,9 +500,9 @@ code để chứng minh nó đỏ được. Ngưỡng: ~70% coverage trên code 
 bắt buộc** vì đợt này không sửa file chịu lực layout — nhưng nếu `npm run test:layout-guard` báo
 có file chịu lực bị đụng thì bắt buộc (CLAUDE.md).
 
-## 11. Câu hỏi mở — CHỜ OWNER
+## 11. Câu hỏi mở — ĐÃ TRẢ LỜI
 
-- **Q-1** Mở rộng component dùng chung `ChoiceOptionCard` bằng prop tuỳ chọn `description` (CLAUDE.md
+- **Q-1 — owner DUYỆT (xác nhận lại 2026-10-14, D-422).** Mở rộng component dùng chung `ChoiceOptionCard` bằng prop tuỳ chọn `description` (CLAUDE.md
   yêu cầu hỏi owner trước khi mở rộng component dùng chung). Nếu **không** duyệt: bỏ field
   `description` khỏi toàn bộ spec; giáo viên viết mọi thứ trong `text`.
 

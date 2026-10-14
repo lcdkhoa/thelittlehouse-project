@@ -565,5 +565,80 @@ describe("AssignmentSubmit", () => {
       expect(await screen.findByText("Submitted")).toBeInTheDocument();
       expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
     });
+
+    // Review #1 of D-420: the teacher changed a question's kind after the student
+    // submitted. The stale answer is invisible in the new field, so it must not be
+    // re-posted (CHOICE would refuse it with 400) nor count as work.
+    const submitted = (answers: Record<string, unknown>) => ({
+      status: "SUBMITTED",
+      grade: null,
+      feedback: null,
+      rubricScores: null,
+      content: null,
+      answers,
+      attachments: [],
+      submittedAt: "2026-10-13T00:00:00.000Z",
+    });
+
+    it("an old written answer under a question now CHOICE is not re-posted", async () => {
+      const user = userEvent.setup();
+      const assignment = {
+        ...ASSIGNMENT_WITH_CHOICE,
+        questions: [
+          ...ASSIGNMENT_WITH_CHOICE.questions,
+          { id: "q2", prompt: "Câu viết", inputKind: "SHORT", maxPoints: 0 },
+        ],
+      };
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: {
+              role: "student",
+              assignment,
+              submission: submitted({ q1: "câu trả lời cũ", q2: "đáp án 2" }),
+            },
+          }),
+        )
+        .mockResolvedValue(jsonResponse({ success: true, data: {} }));
+
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await user.click(await screen.findByRole("button", { name: "Edit & resubmit" }));
+      await user.click(await screen.findByRole("button", { name: "Resubmit" }));
+
+      await waitFor(() =>
+        expect(fetch).toHaveBeenCalledWith(
+          "/api/lessons/lesson-1/submissions",
+          expect.objectContaining({ method: "POST" }),
+        ),
+      );
+      const post = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => (c[1] as RequestInit | undefined)?.method === "POST",
+      )!;
+      expect(JSON.parse(String((post[1] as RequestInit).body)).answers).toEqual({ q2: "đáp án 2" });
+    });
+
+    it("an old pick under a question now SHORT is neither re-posted nor counted as work", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, submissionTypes: ["TEXT"] },
+            submission: submitted({ q1: { selected: ["o1"] } }),
+          },
+        }),
+      );
+
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await user.click(await screen.findByRole("button", { name: "Edit & resubmit" }));
+      await user.click(await screen.findByRole("button", { name: "Resubmit" }));
+
+      expect(
+        await screen.findByText("Write an answer or attach at least one file before submitting."),
+      ).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
+    });
   });
 });

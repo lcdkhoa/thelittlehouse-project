@@ -17,6 +17,7 @@ import { ChevronIcon, ExternalLinkIcon, LockIcon, PlusIcon, TrashIcon } from "@/
 import {
   MAX_ASSIGNMENT_QUESTIONS,
   MAX_CHOICE_OPTIONS,
+  MAX_CHOICE_TEXT_CHARS,
   MIN_CHOICE_OPTIONS,
   parseQuestions,
   questionPointsSum,
@@ -203,6 +204,22 @@ export default function AssignmentConfigPanel({
       );
       if (badExplain >= 0) {
         setError(t("teach.assignment.choiceExplainLabelRequired", { index: badExplain + 1 }));
+        return;
+      }
+      // Mirrors the zod rule: the submit route caps a CHOICE explanation (D-422).
+      const badChars = cfg.questions.findIndex(
+        (q) =>
+          q.inputKind === "CHOICE" &&
+          !!q.choice?.explainLabel &&
+          ((q.minChars ?? 0) > MAX_CHOICE_TEXT_CHARS || (q.maxChars ?? 0) > MAX_CHOICE_TEXT_CHARS),
+      );
+      if (badChars >= 0) {
+        setError(
+          t("teach.assignment.choiceCharsTooHigh", {
+            index: badChars + 1,
+            max: MAX_CHOICE_TEXT_CHARS,
+          }),
+        );
         return;
       }
     }

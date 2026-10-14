@@ -4279,6 +4279,15 @@
         "Cổng: lint (exit 0), typecheck (exit 0), test:i18n (exit 0), test:input-labels (exit 0), test:new-files (exit 0), test:layout-guard (exit 0), test (731 files passed, 8863 passed, exit 0), build (exit 0). Coverage code mới (v8 branch): assignment-questions.ts 98.01%, AssignmentAnswerView.tsx 97.29%, AssignmentQuestionField.tsx 94.02%, AssignmentConfigPanel.tsx 71.71%. Ruling trong lúc làm: Q-1 duyệt. Rủi ro còn mở: không có. Trạng thái: READY FOR EXTERNAL AUDIT.",
       tags: ["Assignment", "Teacher", "Learner"],
     },
+    {
+      id: "D-422",
+      date: "2026-10-14",
+      decision:
+        "**Review 4 vai nhánh câu CHOICE (D-420/421) tìm 2 lỗi chặn + 1 lỗi trung bình; đã sửa theo TDD. Owner xác nhận Q-1 đã duyệt.** (1) Form \"Sửa & nộp lại\" chỉ nạp câu trả lời mà ô HIỆN TẠI hiển thị được (`editableAnswers` trong `assignment-questions.ts`, gọi khi `AssignmentSubmit` tải bài): giáo viên đổi loại câu sau khi học sinh nộp thì giá trị cũ không còn đi kèm lần nộp sau. (2) Test `T-22` của `AssignmentConfigPanel` dùng `fireEvent.change` thay `userEvent.type`. (3) Ô giải thích của câu CHOICE có `maxLength` = `MAX_CHOICE_TEXT_CHARS` (10000); zod và `save()` của panel từ chối `minChars`/`maxChars` > 10000 trên câu CHOICE **có** ô giải thích.",
+      notes:
+        "**Kịch bản lỗi (1):** câu SHORT/LONG đổi sang CHOICE ⇒ state giữ chuỗi/doc cũ, ô CHOICE hiện trống, nộp lại ⇒ `sanitizeAnswer` trả `{ok:false}` ⇒ 400 \"Invalid answer\" (tiếng Anh, không chỉ câu nào); học sinh chỉ thoát được bằng cách chọn một phương án. Chiều ngược (CHOICE ⇒ SHORT/LONG): `ChoiceAnswer` vô hình bị gửi lại và vẫn tính là có bài làm. Server KHÔNG đổi (vẫn 400 theo spec §4.4); sửa ở chỗ nạp state. LONG giữ chuỗi vì Tiptap đọc chuỗi như HTML (`@tiptap/core` `createDocument`). **(2):** chạy riêng ~7s, chạy cả bộ vượt `testTimeout` 20s, đỏ 2/2 lần ⇒ ledger \"8863 xanh\" của D-421 không tái hiện được. Sau sửa: ~3,4s; đột biến handler `description` làm test đỏ. **(3):** trước đó zod cho `maxChars` tới 20000 nhưng route từ chối lời giải thích > 10000 ⇒ học sinh viết 12000 ký tự trong giới hạn giáo viên đặt vẫn bị 400. Trần chỉ áp khi có ô giải thích (không có ô thì giới hạn không đếm gì). **Cổng:** vitest toàn bộ 731 file / 8876 test xanh; typecheck, lint, test:i18n, build xanh. **`/verify` CHƯA chạy:** máy không có `TEACHER_*`/`STUDENT_*`, và kịch bản (1) cần ghi bài nộp thật trên Supabase. **Finding còn mở, chưa sửa (mức thấp):** route trả câu tiếng Anh \"Invalid answer\" không có `field`; `showLimits` của panel dùng `!!explainLabel` còn công tắc dùng `!== undefined`; T-11 không có ca co-teacher riêng; tên `hint` (công khai) dễ nhầm với `/assignment/hints` (bí mật); rollback về bản trước D-420 sẽ làm mất `choice` nếu giáo viên lưu lại. D-421 ghi \"Rủi ro còn mở: không có\" là sai.",
+      tags: ["Assignment", "Testing", "Learner", "Teacher"],
+    },
   ];
 
   // <</DECISIONS>>

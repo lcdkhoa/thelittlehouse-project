@@ -2563,6 +2563,7 @@ export const vi = {
       choiceOptionsInvalid:
         "Câu {index}: cần ít nhất 2 phương án và phương án nào cũng phải có nội dung.",
       choiceExplainLabelRequired: "Câu {index}: ô giải thích cần có câu hỏi.",
+      choiceCharsTooHigh: "Câu {index}: giới hạn ký tự của ô giải thích không được vượt quá {max}.",
       minWords: "Từ tối thiểu",
       maxWords: "Từ tối đa",
       questionPoints: "Điểm",

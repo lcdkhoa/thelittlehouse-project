@@ -31,7 +31,11 @@ import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
-import { answerHasContent, type PublicAssignmentQuestion } from "@/lib/assignment-questions";
+import {
+  answerHasContent,
+  editableAnswers,
+  type PublicAssignmentQuestion,
+} from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentAnswerView from "./AssignmentAnswerView";
@@ -146,7 +150,9 @@ export default function AssignmentSubmit({
         setEditing(true);
       } else {
         setContent(sub.content ?? null);
-        setAnswers(sub.answers ?? {});
+        // Only what the current fields can show — a question whose kind the
+        // teacher changed must not re-post a hidden old answer (D-422).
+        setAnswers(editableAnswers(json.data.assignment?.questions, sub.answers));
         setFiles(sub.attachments ?? []);
         setEditing(false);
       }

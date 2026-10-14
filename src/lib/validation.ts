@@ -5,6 +5,7 @@ import {
   ASSIGNMENT_INPUT_KINDS,
   MAX_ASSIGNMENT_QUESTIONS,
   MAX_CHOICE_OPTIONS,
+  MAX_CHOICE_TEXT_CHARS,
   MIN_CHOICE_OPTIONS,
 } from "@/lib/assignment-questions";
 import { CHART_KINDS } from "@/lib/chart-question";
@@ -1141,6 +1142,20 @@ const assignmentQuestionSchema = z
         message: "minChars must not exceed maxChars",
         path: ["minChars"],
       });
+    }
+    // The submit route refuses a CHOICE explanation over MAX_CHOICE_TEXT_CHARS,
+    // so a higher limit would promise room that ends in a 400 (D-422). Only
+    // where an explanation box exists — without one the limits count nothing.
+    if (q.inputKind === "CHOICE" && q.choice?.explainLabel) {
+      for (const key of ["minChars", "maxChars"] as const) {
+        if ((q[key] ?? 0) > MAX_CHOICE_TEXT_CHARS) {
+          ctx.addIssue({
+            code: "custom",
+            message: `${key} must not exceed ${MAX_CHOICE_TEXT_CHARS} on a CHOICE explanation`,
+            path: [key],
+          });
+        }
+      }
     }
     if (q.inputKind === "CHOICE" && !q.choice) {
       ctx.addIssue({ code: "custom", message: "choice config is required", path: ["choice"] });

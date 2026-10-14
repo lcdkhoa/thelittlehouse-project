@@ -196,6 +196,14 @@ describe("AssignmentQuestionField — CHOICE (D-420)", () => {
     expect(screen.getByLabelText("Vì sao em chọn cách này?")).toBeInTheDocument();
   });
 
+  it("review #4: the explanation box stops at the server's cap instead of a 400 on submit", () => {
+    renderWithProviders(
+      <AssignmentQuestionField question={choiceQ} index={0} value={undefined} onChange={vi.fn()} />,
+      { locale: "en" },
+    );
+    expect(screen.getByLabelText("Vì sao em chọn cách này?")).toHaveAttribute("maxlength", "10000");
+  });
+
   it("T-18: picking a radio emits the whole ChoiceAnswer", () => {
     const onChange = vi.fn();
     renderWithProviders(

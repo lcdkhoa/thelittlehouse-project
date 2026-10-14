@@ -257,6 +257,34 @@ export function answerHasContent(value: unknown): boolean {
   return answerWordCount(value) > 0;
 }
 
+/**
+ * The answers the CURRENT question fields can show, for seeding an edit form.
+ * A teacher may change a question's kind after a student answered; the old
+ * value is then invisible in the new field, so it must not ride along on the
+ * next submit (a CHOICE question refuses a string/doc with 400, and a stale
+ * pick under SHORT/LONG would count as work the student cannot see).
+ * LONG keeps strings: `SubmissionEditor` shows one as text.
+ */
+export function editableAnswers(
+  qs: Pick<AssignmentQuestion, "id" | "inputKind">[] | null | undefined,
+  answers: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!qs || !answers) return out;
+  for (const q of qs) {
+    const v = answers[q.id];
+    if (v === undefined) continue;
+    const fits =
+      q.inputKind === "CHOICE"
+        ? isChoiceAnswer(v)
+        : q.inputKind === "SHORT"
+          ? typeof v === "string"
+          : !isChoiceAnswer(v);
+    if (fits) out[q.id] = v;
+  }
+  return out;
+}
+
 export type SanitizeResult = { ok: true; value: unknown } | { ok: false };
 
 /**

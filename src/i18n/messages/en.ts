@@ -2566,6 +2566,8 @@ export const en: Messages = {
       choiceOptionsInvalid:
         "Question {index}: needs at least 2 options, and every option needs text.",
       choiceExplainLabelRequired: "Question {index}: the explanation box needs a prompt.",
+      choiceCharsTooHigh:
+        "Question {index}: the explanation box's character limits cannot exceed {max}.",
       minWords: "Min words",
       maxWords: "Max words",
       questionPoints: "Points",

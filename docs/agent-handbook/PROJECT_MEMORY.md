@@ -18,12 +18,13 @@
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
   `prod-v1.10.6-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-419 (2026-10-13, đổi tên loại bài quiz thành "Bài kiểm tra"). Spec
-  câu CHOICE của bài tập là **D-420**.
+- **Decision Log mới nhất:** D-422 (2026-10-14, sửa 3 finding review câu CHOICE). Spec câu CHOICE
+  của bài tập là **D-420**, Antigravity cài xong ở **D-421**.
 - **Việc đang làm:** nhánh `feat/assignment-choice-questions` — câu "chọn phương án + giải thích"
   trong Bài tập. Spec `docs/superpowers/specs/2026-10-13-assignment-choice-questions-design.md`,
-  plan `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`. Người làm: Antigravity.
-  Review sau: Claude Opus, 4 vai.
+  plan `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`. Antigravity đã cài;
+  Claude Opus đã review 4 vai và sửa 3 finding (D-422). Chờ owner merge. Q-1 (prop `description`
+  của `ChoiceOptionCard`) owner đã duyệt.
 
 ## 2. Quyết định của owner (không suy ra được từ code)
 

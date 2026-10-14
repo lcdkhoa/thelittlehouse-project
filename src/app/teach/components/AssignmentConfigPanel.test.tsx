@@ -301,18 +301,41 @@ describe("AssignmentConfigPanel", () => {
       expect(lastPut()).toBeNull();
     });
 
-    it("T-22: toggles multiple, sets option description, otherLabel, context, hint, min/max chars and removes 3rd option", async () => {
+    it("review #4: an explanation limit above 10000 blocks the save without a request", async () => {
       const lastPut = capturePut();
       const u = userEvent.setup();
       renderPanel();
       await addChoiceQuestion(u);
-      await u.type(screen.getByLabelText(req("Question prompt")), "Câu 1");
-      const points = screen.getByLabelText(req("Points"));
-      await u.clear(points);
-      await u.type(points, "100");
-      await u.type(screen.getByLabelText(req("Option 1")), "A");
-      await u.type(screen.getAllByLabelText(/Description/i)[0], "Mô tả A");
-      await u.type(screen.getByLabelText(req("Option 2")), "B");
+      fireEvent.change(screen.getByLabelText(req("Question prompt")), { target: { value: "P" } });
+      fireEvent.change(screen.getByLabelText(req("Points")), { target: { value: "100" } });
+      fireEvent.change(screen.getByLabelText(req("Option 1")), { target: { value: "A" } });
+      fireEvent.change(screen.getByLabelText(req("Option 2")), { target: { value: "B" } });
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      fireEvent.change(screen.getByLabelText(req("Max characters")), {
+        target: { value: "15000" },
+      });
+      await u.click(screen.getByRole("button", { name: "Save settings" }));
+      expect(
+        await screen.findByText(
+          "Question 1: the explanation box's character limits cannot exceed 10000.",
+        ),
+      ).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    // fireEvent.change, not u.type: typing ~10 fields key by key took ~7s alone
+    // and passed the 20s timeout under the full suite (review #2 of D-420).
+    it("T-22: toggles multiple, sets option description, otherLabel, context, hint, min/max chars and removes 3rd option", async () => {
+      const lastPut = capturePut();
+      const u = userEvent.setup();
+      const set = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+      renderPanel();
+      await addChoiceQuestion(u);
+      set(screen.getByLabelText(req("Question prompt")), "Câu 1");
+      set(screen.getByLabelText(req("Points")), "100");
+      set(screen.getByLabelText(req("Option 1")), "A");
+      set(screen.getAllByLabelText(/Description/i)[0], "Mô tả A");
+      set(screen.getByLabelText(req("Option 2")), "B");
 
       // Multiple toggle
       await u.click(screen.getByLabelText("Allow multiple selections"));
@@ -324,17 +347,17 @@ describe("AssignmentConfigPanel", () => {
       expect(screen.queryByLabelText(req("Option 3"))).not.toBeInTheDocument();
 
       // Context and hint
-      await u.type(screen.getByLabelText(/Scenario/i), "Bối cảnh");
-      await u.type(screen.getByLabelText(/Hint/i), "Gợi ý");
+      set(screen.getByLabelText(/Scenario/i), "Bối cảnh");
+      set(screen.getByLabelText(/Hint/i), "Gợi ý");
 
       // Other toggle and label
       await u.click(screen.getByLabelText('Allow an "other" answer'));
-      await u.type(screen.getByLabelText(req('"Other" field label')), "Nhãn khác");
+      set(screen.getByLabelText(req('"Other" field label')), "Nhãn khác");
 
       // Explanation box and min/max chars
       await u.click(screen.getByLabelText("Include an explanation box"));
-      await u.type(screen.getByLabelText(req("Min characters")), "5");
-      await u.type(screen.getByLabelText(req("Max characters")), "50");
+      set(screen.getByLabelText(req("Min characters")), "5");
+      set(screen.getByLabelText(req("Max characters")), "50");
 
       await u.click(screen.getByRole("button", { name: "Save settings" }));
       await waitFor(() => expect(lastPut()).not.toBeNull());

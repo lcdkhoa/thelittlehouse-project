@@ -6,6 +6,7 @@ import {
   buildAnswersPayload,
   countWords,
   docToPlainText,
+  editableAnswers,
   hintsUnlocked,
   isChoiceAnswer,
   orphanAnswerIds,
@@ -508,5 +509,61 @@ describe("sanitizeAnswer (D-420, spec §4.4)", () => {
       ok: true,
       value: undefined,
     });
+  });
+});
+
+describe("editableAnswers (review #1 of D-420)", () => {
+  // The teacher may change a question's kind after a student answered. The edit
+  // form must hold only what each CURRENT field can show — otherwise a hidden
+  // stale value is re-posted (and a CHOICE question refuses it with 400).
+  const qs = parseQuestions([
+    {
+      id: "c",
+      prompt: "p",
+      inputKind: "CHOICE",
+      maxPoints: 1,
+      choice: {
+        multiple: false,
+        allowOther: false,
+        options: [
+          { id: "a", text: "A" },
+          { id: "b", text: "B" },
+        ],
+      },
+    },
+    { id: "s", prompt: "p", inputKind: "SHORT", maxPoints: 1 },
+    { id: "l", prompt: "p", inputKind: "LONG", maxPoints: 1 },
+  ]);
+  const doc = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }],
+  };
+
+  it("keeps every answer whose shape the current field shows", () => {
+    const answers = { c: { selected: ["a"] }, s: "ngắn", l: doc };
+    expect(editableAnswers(qs, answers)).toEqual(answers);
+  });
+
+  it("drops a string or doc left under a question that is now CHOICE", () => {
+    expect(editableAnswers(qs, { c: "câu cũ" })).toEqual({});
+    expect(editableAnswers(qs, { c: doc })).toEqual({});
+  });
+
+  it("drops a ChoiceAnswer left under a question that is now SHORT or LONG", () => {
+    expect(editableAnswers(qs, { s: { selected: ["a"] }, l: { selected: ["b"] } })).toEqual({});
+  });
+
+  it("drops a doc left under a question that is now SHORT", () => {
+    expect(editableAnswers(qs, { s: doc })).toEqual({});
+  });
+
+  it("keeps a string under LONG — the editor shows it as text", () => {
+    expect(editableAnswers(qs, { l: "cũ" })).toEqual({ l: "cũ" });
+  });
+
+  it("drops answers of deleted questions and handles no questions / no answers", () => {
+    expect(editableAnswers(qs, { gone: "x" })).toEqual({});
+    expect(editableAnswers(null, { s: "x" })).toEqual({});
+    expect(editableAnswers(qs, undefined)).toEqual({});
   });
 });
