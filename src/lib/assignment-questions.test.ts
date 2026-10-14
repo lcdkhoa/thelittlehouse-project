@@ -12,9 +12,11 @@ import {
   orphanAnswerIds,
   parseChoice,
   parseQuestions,
+  questionHasAnswerKey,
   questionPointsSum,
   readAnswers,
   sanitizeAnswer,
+  splitPrompt,
   stripQuestionHints,
   type AssignmentQuestion,
 } from "./assignment-questions";
@@ -179,6 +181,7 @@ describe("stripQuestionHints", () => {
         minWords: undefined,
         maxWords: undefined,
         maxPoints: 5,
+        hasAnswerKey: true,
       },
     ]);
     // Belt and braces: the serialized payload must not carry the answer at all.
@@ -186,9 +189,39 @@ describe("stripQuestionHints", () => {
     expect(JSON.stringify(stripped)).not.toContain("why");
   });
 
+  it("câu không có đáp án ⇒ hasAnswerKey false", () => {
+    expect(stripQuestionHints([q()])![0].hasAnswerKey).toBe(false);
+  });
+
   it("returns null when there are no questions", () => {
     expect(stripQuestionHints(null)).toBeNull();
     expect(stripQuestionHints([])).toBeNull();
+  });
+});
+
+describe("splitPrompt", () => {
+  it("dòng đầu là tiêu đề, phần còn lại là phụ đề", () => {
+    expect(splitPrompt("Hà nên chọn cách nào?\nLựa chọn phương án và nêu lí do.")).toEqual({
+      title: "Hà nên chọn cách nào?",
+      rest: "Lựa chọn phương án và nêu lí do.",
+    });
+  });
+  it("một dòng ⇒ rest null; CRLF và khoảng trắng thừa bị cắt", () => {
+    expect(splitPrompt("  Define entropy  ")).toEqual({ title: "Define entropy", rest: null });
+    expect(splitPrompt("A\r\n\r\n")).toEqual({ title: "A", rest: null });
+    expect(splitPrompt("A\r\nB\nC")).toEqual({ title: "A", rest: "B\nC" });
+  });
+});
+
+describe("questionHasAnswerKey", () => {
+  it("đọc cờ public của học sinh", () => {
+    expect(questionHasAnswerKey({ ...q(), hasAnswerKey: true })).toBe(true);
+    expect(questionHasAnswerKey({ ...q(), hasAnswerKey: false })).toBe(false);
+  });
+  it("đọc thẳng sample/explanation trong payload đầy đủ của giáo viên", () => {
+    expect(questionHasAnswerKey(q({ sample: "s" }))).toBe(true);
+    expect(questionHasAnswerKey(q({ explanation: "e" }))).toBe(true);
+    expect(questionHasAnswerKey(q())).toBe(false);
   });
 });
 
