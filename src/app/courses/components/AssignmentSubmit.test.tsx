@@ -136,7 +136,7 @@ describe("AssignmentSubmit", () => {
       await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
       expect((fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBefore);
-      expect(screen.queryAllByText(/Submitted/i)).toHaveLength(0);
+      expect(screen.queryByRole("heading", { name: "Submitted" })).toBeNull();
     });
 
     it("XEM THỬ LỎNG vẫn chỉ đọc, không có nút nộp (D-276 không hồi quy)", async () => {
@@ -187,7 +187,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    expect(await screen.findByText("Your work")).toBeInTheDocument();
+    expect(await screen.findByText("Total points")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe("AssignmentSubmit", () => {
       );
 
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.type(screen.getByRole("textbox"), "Because of the chain rule");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -247,7 +247,7 @@ describe("AssignmentSubmit", () => {
         expect.objectContaining({ method: "POST" }),
       ),
     );
-    expect(await screen.findByText("Submitted")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
   });
 
   // D-347/D5: submitting an assignment uploads files and is genuinely slow. The
@@ -271,7 +271,7 @@ describe("AssignmentSubmit", () => {
       );
 
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.type(screen.getByRole("textbox"), "Because of the chain rule");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -302,7 +302,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    expect(await screen.findByText("Graded")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Graded" })).toBeInTheDocument();
     expect(screen.getByText("90/100 points")).toBeInTheDocument();
     expect(screen.getByText("Great work!")).toBeInTheDocument();
     // Graded submissions can't be edited/resubmitted.
@@ -332,7 +332,7 @@ describe("AssignmentSubmit", () => {
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(await screen.findByText("Needs revision")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit & resubmit" }));
-    expect(await screen.findByText("Your work")).toBeInTheDocument();
+    expect(await screen.findByText("Total points")).toBeInTheDocument();
   });
 
   it("shows the late-closed alert when overdue and late submissions aren't allowed", async () => {
@@ -350,7 +350,7 @@ describe("AssignmentSubmit", () => {
     expect(
       await screen.findByText("Submissions are closed (past due, late submissions not allowed)."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Your work")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
   });
 
   it("uploads a file via the dropzone and shows it in the file list", async () => {
@@ -368,7 +368,7 @@ describe("AssignmentSubmit", () => {
         }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     const file = new File(["hello"], "notes.pdf", { type: "application/pdf" });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, file);
@@ -393,7 +393,7 @@ describe("AssignmentSubmit", () => {
       )
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "Server exploded" }, false));
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.type(screen.getByRole("textbox"), "An answer");
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Server exploded")).toBeInTheDocument();
@@ -414,7 +414,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     expect(await screen.findByText(/attach at least one file before submitting/i)).toBeVisible();
@@ -433,7 +433,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText(/attach at least one file before submitting/i);
 
@@ -457,7 +457,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
   });
 
@@ -474,7 +474,7 @@ describe("AssignmentSubmit", () => {
         Response.json({ success: false, error: "errors.generic" }, { status: 500 }),
       );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-    await screen.findByText("Your work");
+    await screen.findByText("Total points");
     await user.type(screen.getByRole("textbox"), "An answer");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -513,7 +513,7 @@ describe("AssignmentSubmit", () => {
         );
 
       renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-      await screen.findByText("Your work");
+      await screen.findByText("Total points");
       await user.click(screen.getByRole("radio", { name: /Cách 2/ }));
       await user.type(screen.getByLabelText("Vì sao?"), "Vì an toàn");
       await user.click(screen.getByRole("button", { name: "Submit" }));
@@ -530,7 +530,7 @@ describe("AssignmentSubmit", () => {
       expect(JSON.parse(String((post[1] as RequestInit).body)).answers).toEqual({
         q1: { selected: ["o2"], text: "Vì an toàn" },
       });
-      expect(await screen.findByText("Submitted")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
       expect(screen.getByText("Cách 2")).toBeInTheDocument();
       expect(screen.getByText("Vì an toàn")).toBeInTheDocument();
     });
@@ -543,7 +543,7 @@ describe("AssignmentSubmit", () => {
         }),
       );
       renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-      await screen.findByText("Your work");
+      await screen.findByText("Total points");
       for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
       expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
     });
@@ -559,10 +559,10 @@ describe("AssignmentSubmit", () => {
       renderWithProviders(
         <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview simulate />,
       );
-      await screen.findByText("Your work");
+      await screen.findByText("Total points");
       await user.click(screen.getByRole("radio", { name: /Cách 1/ }));
       await user.click(screen.getByRole("button", { name: "Submit" }));
-      expect(await screen.findByText("Submitted")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Submitted" })).toBeInTheDocument();
       expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
     });
 
@@ -594,9 +594,7 @@ describe("AssignmentSubmit", () => {
       );
       renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
       expect(
-        await screen.findByText(
-          "Submitted. You are studying on your own, so this is for self-check — your teacher grades only students in a class.",
-        ),
+        await screen.findByText("Submitted. You have finished your assignment"),
       ).toBeInTheDocument();
       expect(screen.queryByText("Submitted — awaiting grading.")).not.toBeInTheDocument();
     });
@@ -633,7 +631,7 @@ describe("AssignmentSubmit", () => {
           ),
         );
       renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
-      await screen.findByText("Your work");
+      await screen.findByText("Total points");
       await user.click(screen.getByRole("radio", { name: /Cách 1/ }));
       await user.click(screen.getByRole("button", { name: "Submit" }));
       const msg = await screen.findByText(
@@ -705,6 +703,116 @@ describe("AssignmentSubmit", () => {
         await screen.findByText("Write an answer or attach at least one file before submitting."),
       ).toBeInTheDocument();
       expect(fetch).toHaveBeenCalledTimes(1); // the initial GET only
+    });
+
+    it("đã nộp + câu có đáp án ⇒ hiện đáp án tham khảo NGAY dưới câu đó", async () => {
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: {
+              role: "student",
+              assignment: {
+                ...ASSIGNMENT,
+                questions: [
+                  {
+                    id: "q1",
+                    prompt: "Explain your reasoning",
+                    inputKind: "SHORT",
+                    maxPoints: 10,
+                    hasAnswerKey: true,
+                  },
+                ],
+              },
+              submission: {
+                status: "SUBMITTED",
+                grade: null,
+                feedback: null,
+                rubricScores: null,
+                content: null,
+                answers: { q1: "Because." },
+                attachments: null,
+                submittedAt: "2026-10-14T10:00:00.000Z",
+              },
+            },
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: {
+              available: true,
+              locked: false,
+              hints: [
+                { questionId: "q1", prompt: "x", sample: "Model answer.", explanation: null },
+              ],
+            },
+          }),
+        );
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText("Model answer.")).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledWith("/api/lessons/l1/assignment/hints");
+    });
+
+    it("đã nộp nhưng KHÔNG câu nào có đáp án ⇒ không gọi route hints", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: ASSIGNMENT_WITH_QUESTION,
+            submission: {
+              status: "SUBMITTED",
+              grade: null,
+              feedback: null,
+              rubricScores: null,
+              content: null,
+              answers: { q1: "Because." },
+              attachments: null,
+              submittedAt: "2026-10-14T10:00:00.000Z",
+            },
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("thanh nộp đếm câu đã trả lời; không còn nhãn 'Your work'", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "student", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+        }),
+      );
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      expect(await screen.findByText("0/1 questions answered")).toBeInTheDocument();
+      expect(screen.queryByText("Your work")).toBeNull();
+      await u.type(screen.getByRole("textbox"), "Hi");
+      expect(screen.getByText("1/1 questions answered")).toBeInTheDocument();
+    });
+
+    it("giáo viên xem trước (read-only) ⇒ không có thanh nộp", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { role: "teacher", assignment: ASSIGNMENT_WITH_QUESTION, submission: null },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      expect(screen.queryByText(/questions answered/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     });
   });
 });
