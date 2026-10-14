@@ -46,6 +46,8 @@ export default function AssignmentQuestionField({
   const [hintOpen, setHintOpen] = useState(false);
   const { title, rest } = splitPrompt(question.prompt);
   const headingId = `assignment-q${index}-title`;
+  // Not `assignment-q${index}-hint`: that id is the teacher's hint field on the edit screen.
+  const hintId = `assignment-q${index}-hint-body`;
   const isChoice = question.inputKind === "CHOICE";
   // Limits count what the learner WRITES. A CHOICE question without an
   // explanation box has nothing to count.
@@ -173,12 +175,14 @@ export default function AssignmentQuestionField({
             size="small"
             startIcon={<LightbulbIcon size={18} />}
             aria-expanded={hintOpen}
+            aria-controls={hintOpen ? hintId : undefined}
             onClick={() => setHintOpen((v) => !v)}
           >
             {hintOpen ? t("courses.assignment.hideHint") : t("courses.assignment.showHint")}
           </ModernButton>
           <Collapse in={hintOpen} unmountOnExit>
             <Typography
+              id={hintId}
               variant="body2"
               color="text.secondary"
               sx={{ mt: 1, whiteSpace: "pre-wrap" }}

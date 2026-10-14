@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerCharCount,
+  answerKeyUnderQuestions,
   answerHasContent,
   answerWordCount,
   buildAnswersPayload,
@@ -598,5 +599,16 @@ describe("editableAnswers (review #1 of D-420)", () => {
     expect(editableAnswers(qs, { gone: "x" })).toEqual({});
     expect(editableAnswers(null, { s: "x" })).toEqual({});
     expect(editableAnswers(qs, undefined)).toEqual({});
+  });
+});
+
+describe("answerKeyUnderQuestions (D-427)", () => {
+  it.each([
+    [{ graded: false, closed: false, selfCheckOnly: false }, false], // còn sửa được ⇒ ẩn
+    [{ graded: true, closed: false, selfCheckOnly: false }, true], // đã chấm
+    [{ graded: false, closed: true, selfCheckOnly: false }, true], // hết hạn, không nhận trễ
+    [{ graded: false, closed: false, selfCheckOnly: true }, true], // học viên tự do (R1)
+  ])("%o ⇒ %s", (opts, expected) => {
+    expect(answerKeyUnderQuestions(opts)).toBe(expected);
   });
 });

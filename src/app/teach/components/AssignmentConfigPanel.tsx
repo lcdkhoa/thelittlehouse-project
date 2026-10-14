@@ -2,6 +2,7 @@
 
 import {
   Box,
+  CircularProgress,
   Divider,
   Grid,
   IconButton,
@@ -160,7 +161,7 @@ export default function AssignmentConfigPanel({
   const selected = selectedIndex >= 0 ? cfg.questions[selectedIndex] : null;
 
   const save = async () => {
-    if (cfg.rubric && !rubricValid) {
+    if (!hasQuestions && cfg.rubric && !rubricValid) {
       setError(t("teach.assignment.rubricSumError", { max: cfg.maxPoints }));
       return;
     }
@@ -229,6 +230,9 @@ export default function AssignmentConfigPanel({
         body: JSON.stringify({
           ...cfg,
           maxPoints: effectiveMaxPoints,
+          // A question-graded assignment has no rubric — the route rejects both
+          // together, and the panel already told the teacher the rubric is unused.
+          rubric: hasQuestions ? null : cfg.rubric,
           dueAt: cfg.dueAt ? new Date(cfg.dueAt).toISOString() : null,
           // null (not []) clears the questions server-side. `choice` only travels
           // on CHOICE questions — zod rejects it anywhere else (D-420).
@@ -342,6 +346,24 @@ export default function AssignmentConfigPanel({
       return { ...c, questions };
     });
 
+  // Never show DEFAULT_CONFIG as if it were the saved one: it read "100 points"
+  // until the GET landed, and anything typed meanwhile was overwritten.
+  if (loading) {
+    return (
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, md: 3 },
+          borderRadius: `${tokens.radius.lg}px`,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <CircularProgress size={28} aria-label={t("common.loading")} />
+      </Paper>
+    );
+  }
+
   return (
     <Paper
       variant="outlined"
@@ -383,12 +405,24 @@ export default function AssignmentConfigPanel({
             {hasQuestions ? (
               <ModernField
                 id="assignment-total-points"
+                sx={{ gap: 0.75 }} // same label→box gap as ModernTextField "above"
                 label={t("teach.assignment.totalPoints")}
                 helperText={t("teach.assignment.totalPointsAuto", { count: cfg.questions.length })}
               >
-                <Typography variant="h5" sx={{ fontWeight: 700, py: 0.5 }}>
-                  {questionSum}
-                </Typography>
+                <Box
+                  data-testid="assignment-total-points-box"
+                  sx={{
+                    height: 40,
+                    px: 1.75,
+                    display: "flex",
+                    alignItems: "center",
+                    bgcolor: "action.hover",
+                    borderRadius: `${tokens.radius.sm}px`,
+                    fontWeight: 600,
+                  }}
+                >
+                  {t("courses.assignment.facts.points", { count: questionSum })}
+                </Box>
               </ModernField>
             ) : (
               <ModernTextField
@@ -397,6 +431,7 @@ export default function AssignmentConfigPanel({
                 labelPlacement="above"
                 required
                 type="number"
+                size="small"
                 fullWidth
                 value={cfg.maxPoints}
                 onChange={(e) => patch({ maxPoints: Math.max(1, Number(e.target.value)) })}
@@ -409,6 +444,7 @@ export default function AssignmentConfigPanel({
               id="assignment-due-at"
               label={t("teach.assignment.dueAt")}
               labelPlacement="above"
+              size="small"
               mode="datetime"
               fullWidth
               value={cfg.dueAt ? new Date(cfg.dueAt) : null}
@@ -417,7 +453,11 @@ export default function AssignmentConfigPanel({
           </Grid>
           {/* Cột 3: Nộp muộn */}
           <Grid size={{ xs: 1, md: 1 }}>
-            <ModernField id="assignment-allow-late-field" label={t("teach.assignment.lateTitle")}>
+            <ModernField
+              id="assignment-allow-late-field"
+              label={t("teach.assignment.lateTitle")}
+              sx={{ gap: 0.75 }}
+            >
               <Box sx={{ minHeight: 40, display: "flex", alignItems: "center" }}>
                 <ModernToggle
                   id="assignment-allow-late"

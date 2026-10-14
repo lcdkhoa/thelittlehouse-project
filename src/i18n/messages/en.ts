@@ -1591,6 +1591,8 @@ export const en: Messages = {
       lateClosed: "Submissions are closed (past due, late submissions not allowed).",
       answerKeyTitle: "Teacher's reference answer",
       answerKeyNote: "Use it to check your own work. Your teacher gives the grade.",
+      answerKeyAfterGrading:
+        "The reference answers appear under each question once your teacher grades this work.",
       answeredProgress: "{answered}/{total} questions answered",
       textPlaceholder: "Write your submission here…",
       addFiles: "Add files",
