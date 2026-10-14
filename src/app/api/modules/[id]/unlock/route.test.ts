@@ -101,7 +101,8 @@ describe("POST /api/modules/[id]/unlock", () => {
     const body = await res.json();
 
     expect(res.status).toBe(403);
-    expect(body.error).toBe("Incorrect password");
+    expect(body.error).toBe("UNLOCK_PASSWORD_INCORRECT");
+    expect(body.field).toBe("password");
     expect(prismaMock.moduleUnlock.upsert).not.toHaveBeenCalled();
   });
 

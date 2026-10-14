@@ -8,7 +8,7 @@
 > Cập nhật file này khi trạng thái dự án đổi (mục 1). Claude giữ memory gốc; khi owner mở phiên
 > Claude, phiên đó chép thay đổi quan trọng vào đây.
 
-## 1. Trạng thái dự án (2026-10-13)
+## 1. Trạng thái dự án (cập nhật 2026-10-14)
 
 - **Sản phẩm:** LMS cho giáo viên, mô hình **Moodle** (lớp, sổ điểm, bài tập, ngân hàng câu hỏi),
   vỏ học viên kiểu **Coursera**, bán **SaaS** theo gói (free/premium/ultra). Khi hai mô hình mâu
@@ -18,16 +18,17 @@
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
   `prod-v1.10.7-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-424 (2026-10-14). Câu CHOICE của bài tập: spec **D-420**, Antigravity
-  cài **D-421**, review + sửa **D-422**, đo app thật **D-423**, sửa finding thấp + `selfCheckOnly` **D-424**.
-- **Việc đang làm:** nhánh `feat/assignment-choice-questions` — câu "chọn phương án + giải thích"
-  trong Bài tập. Spec `docs/superpowers/specs/2026-10-13-assignment-choice-questions-design.md`,
-  plan `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`. Antigravity đã cài;
-  Claude Opus đã review 4 vai, sửa mọi finding (D-422, D-424) và đo trên app thật. **Đã merge và lên
-  production ở tag `prod-v1.10.7-2026` (2026-10-14).**
-  **Không rollback về tag trước D-420** sau khi giáo viên đã tạo câu CHOICE: bản cũ xoá `choice` khi
-  giáo viên lưu lại cấu hình (D-424). Q-1 (prop `description`
-  của `ChoiceOptionCard`) owner đã duyệt.
+- **Decision Log mới nhất:** D-425 (2026-10-14) — spec làm lại layout Bài tập.
+- **Việc đang làm:** nhánh `feat/assignment-layout-redesign` — layout mới cho màn làm Bài tập (học
+  sinh) và màn soạn (giáo viên), sửa 5 lỗi owner báo. Spec
+  `docs/superpowers/specs/2026-10-14-assignment-layout-redesign.md`, plan
+  `docs/superpowers/plans/2026-10-14-assignment-layout-redesign.md`. **Antigravity thi hành, Claude
+  Opus review 4 vai.** Owner đã duyệt: sửa `LessonPane.tsx` đúng một chỗ (kèm `npm run test:layout`)
+  và thêm prop `labelPlacement` cho `ModernDateTimePicker`.
+- **Đợt trước (đã xong):** câu CHOICE trong Bài tập — spec D-420, Antigravity cài D-421, review + sửa
+  D-422, đo app thật D-423, sửa finding thấp + `selfCheckOnly` D-424. Lên production ở tag
+  `prod-v1.10.7-2026` (2026-10-14). **Không rollback về tag trước D-420** sau khi giáo viên đã tạo
+  câu CHOICE: bản cũ xoá `choice` khi giáo viên lưu lại cấu hình (D-424).
 
 ## 2. Quyết định của owner (không suy ra được từ code)
 

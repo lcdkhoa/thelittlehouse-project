@@ -112,7 +112,7 @@ describe("GET /api/lessons/[id]/assignment", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.questions).toEqual([
-      { id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5 },
+      { id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5, hasAnswerKey: true },
     ]);
     expect(body.data.questions[0]).not.toHaveProperty("sample");
     expect(body.data.questions[0]).not.toHaveProperty("explanation");

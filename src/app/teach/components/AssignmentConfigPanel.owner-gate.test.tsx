@@ -98,7 +98,7 @@ describe("AssignmentConfigPanel — tên khả truy cập của các ô (Đ-7)",
     renderPanel({ actorHas: false, ownerHas: false });
     await screen.findByText("Assignment settings");
     expect(screen.getByLabelText(/^Max points/)).toBeInstanceOf(HTMLInputElement);
-    expect(screen.getByRole("button", { name: "Due date" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Due date/ })).toBeInTheDocument();
   });
 
   it("nhóm kiểu bài nộp là group CÓ TÊN", async () => {

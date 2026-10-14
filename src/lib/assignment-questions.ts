@@ -70,8 +70,12 @@ export interface AssignmentQuestion {
   explanation?: string;
 }
 
-/** What a learner is allowed to see — answer key removed. */
-export type PublicAssignmentQuestion = Omit<AssignmentQuestion, "sample" | "explanation">;
+/** What a learner is allowed to see — answer key removed. `hasAnswerKey` says
+ *  only THAT a key exists (the hints route already discloses `available`), so
+ *  the player can skip the hints request when there is nothing to fetch. */
+export type PublicAssignmentQuestion = Omit<AssignmentQuestion, "sample" | "explanation"> & {
+  hasAnswerKey?: boolean;
+};
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
@@ -154,6 +158,7 @@ export function stripQuestionHints(
     maxPoints: q.maxPoints,
     context: q.context,
     hint: q.hint,
+    hasAnswerKey: !!(q.sample || q.explanation),
     choice: q.choice
       ? {
           multiple: q.choice.multiple,
@@ -168,6 +173,21 @@ export function stripQuestionHints(
         }
       : undefined,
   }));
+}
+
+/** First line = the question's title, the rest = a smaller sub-line (owner, 2026-10-14). */
+export function splitPrompt(prompt: string): { title: string; rest: string | null } {
+  const text = prompt.replace(/\r\n/g, "\n").trim();
+  const nl = text.indexOf("\n");
+  if (nl < 0) return { title: text, rest: null };
+  const rest = text.slice(nl + 1).trim();
+  return { title: text.slice(0, nl).trim(), rest: rest || null };
+}
+
+/** Learner payload carries `hasAnswerKey`; the teacher's full payload carries the key itself. */
+export function questionHasAnswerKey(q: PublicAssignmentQuestion | AssignmentQuestion): boolean {
+  if ("hasAnswerKey" in q && q.hasAnswerKey === true) return true;
+  return ("sample" in q && !!q.sample) || ("explanation" in q && !!q.explanation);
 }
 
 export function questionPointsSum(qs: AssignmentQuestion[]): number {

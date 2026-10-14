@@ -252,7 +252,7 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
 
-    await u.click(screen.getByRole("button", { name: "Due date" }));
+    await u.click(screen.getByRole("button", { name: /^Due date/ }));
     await u.click(await screen.findByRole("button", { name: "Now" }));
     await u.click(screen.getByRole("button", { name: "Done" }));
     // The trigger now shows a concrete value instead of the placeholder.
@@ -276,7 +276,7 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     renderPanel();
     await screen.findByText("Assignment settings");
 
-    await u.click(screen.getByRole("button", { name: "Due date" }));
+    await u.click(screen.getByRole("button", { name: /^Due date/ }));
     await u.click(await screen.findByRole("button", { name: "Now" }));
     // Still the same popover session — click Clear directly (no re-open needed).
     await u.click(screen.getByRole("button", { name: "Clear" }));
