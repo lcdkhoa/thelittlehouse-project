@@ -1311,6 +1311,7 @@ export const en: Messages = {
       noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
       instructionsTitle: "Lesson information",
+      assignmentInstructionsTitle: "Teacher's instructions",
       prevItem: "Previous item",
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",

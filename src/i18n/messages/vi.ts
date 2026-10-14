@@ -1308,6 +1308,7 @@ export const vi = {
       noAudioSource: "Bài học âm thanh này chưa được liên kết nguồn phát.",
       readingComingSoon: "Nội dung bài đọc sẽ sớm được cập nhật.",
       instructionsTitle: "Thông tin bài học",
+      assignmentInstructionsTitle: "Hướng dẫn của giáo viên",
       prevItem: "Bài trước",
       nextItem: "Bài tiếp",
       progressCount: "{completed}/{total} nội dung",
