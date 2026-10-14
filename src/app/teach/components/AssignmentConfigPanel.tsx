@@ -4,6 +4,7 @@ import {
   Box,
   Collapse,
   Divider,
+  Grid,
   IconButton,
   Paper,
   Stack,
@@ -157,11 +158,11 @@ export default function AssignmentConfigPanel({
   const rubricValid = !cfg.rubric || rubricSum === cfg.maxPoints;
   const hasFile = cfg.submissionTypes.includes("FILE");
 
-  // Writing questions (D-256). They replace the rubric as the grading breakdown,
-  // so their points must add up to the assignment's max exactly the same way.
+  // Writing questions (D-256, D-425). When questions exist, totalPoints is
+  // auto-calculated from the sum of question points (no manual mismatch).
   const hasQuestions = cfg.questions.length > 0;
   const questionSum = questionPointsSum(cfg.questions);
-  const questionsValid = !hasQuestions || questionSum === cfg.maxPoints;
+  const effectiveMaxPoints = hasQuestions ? questionSum : cfg.maxPoints;
   const questionIds = cfg.questions.map((q) => q.id);
   const questionIdsUnique = new Set(questionIds).size === questionIds.length;
 
@@ -174,8 +175,8 @@ export default function AssignmentConfigPanel({
       setError(t("teach.assignment.pickAtLeastOne"));
       return;
     }
-    if (hasQuestions && !questionsValid) {
-      setError(t("teach.assignment.questionSumError", { max: cfg.maxPoints }));
+    if (hasQuestions && questionSum < 1) {
+      setError(t("teach.assignment.questionSumZero"));
       return;
     }
     if (hasQuestions && cfg.questions.some((q) => !q.prompt.trim())) {
@@ -231,6 +232,7 @@ export default function AssignmentConfigPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...cfg,
+          maxPoints: effectiveMaxPoints,
           dueAt: cfg.dueAt ? new Date(cfg.dueAt).toISOString() : null,
           // null (not []) clears the questions server-side. `choice` only travels
           // on CHOICE questions — zod rejects it anywhere else (D-420).
@@ -377,39 +379,63 @@ export default function AssignmentConfigPanel({
       ) : null}
 
       <Stack spacing={2.5}>
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <Box sx={{ flex: 1 }}>
-            <ModernTextField
-              id="assignment-max-points"
-              label={t("teach.assignment.maxPoints")}
-              labelPlacement="above"
-              required
-              type="number"
-              fullWidth
-              value={cfg.maxPoints}
-              onChange={(e) => patch({ maxPoints: Math.max(1, Number(e.target.value)) })}
-            />
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            {/* Nhãn đi qua prop `label` của chính picker — Task 5 đã làm nó nối
-                bằng aria-labelledby (span nhãn nằm TRONG trigger role="button"
-                nên name-from-content sẽ trộn giá trị vào tên). */}
+        <Grid container spacing={2} columns={{ xs: 1, md: 3 }}>
+          {/* Cột 1: Tổng điểm / Điểm tối đa */}
+          <Grid size={{ xs: 1, md: 1 }}>
+            {hasQuestions ? (
+              <ModernField
+                id="assignment-total-points"
+                label={t("teach.assignment.totalPoints")}
+                labelPlacement="above"
+                helperText={t("teach.assignment.totalPointsAuto", { count: cfg.questions.length })}
+              >
+                <Typography variant="h5" sx={{ fontWeight: 700, py: 0.5 }}>
+                  {questionSum}
+                </Typography>
+              </ModernField>
+            ) : (
+              <ModernTextField
+                id="assignment-max-points"
+                label={t("teach.assignment.maxPoints")}
+                labelPlacement="above"
+                required
+                type="number"
+                fullWidth
+                value={cfg.maxPoints}
+                onChange={(e) => patch({ maxPoints: Math.max(1, Number(e.target.value)) })}
+              />
+            )}
+          </Grid>
+          {/* Cột 2: Hạn nộp */}
+          <Grid size={{ xs: 1, md: 1 }}>
             <ModernDateTimePicker
               id="assignment-due-at"
               label={t("teach.assignment.dueAt")}
+              labelPlacement="above"
               mode="datetime"
               fullWidth
               value={cfg.dueAt ? new Date(cfg.dueAt) : null}
               onChange={(v) => patch({ dueAt: v ? (v as Date).toISOString() : null })}
             />
-          </Box>
-        </Stack>
-
-        <ModernToggle
-          checked={cfg.allowLate}
-          onChange={(e) => patch({ allowLate: e.target.checked })}
-          label={t("teach.assignment.allowLate")}
-        />
+          </Grid>
+          {/* Cột 3: Nộp muộn */}
+          <Grid size={{ xs: 1, md: 1 }}>
+            <ModernField
+              id="assignment-allow-late-field"
+              label={t("teach.assignment.lateTitle")}
+              labelPlacement="above"
+            >
+              <Box sx={{ minHeight: 40, display: "flex", alignItems: "center" }}>
+                <ModernToggle
+                  id="assignment-allow-late"
+                  checked={cfg.allowLate}
+                  onChange={(e) => patch({ allowLate: e.target.checked })}
+                  label={t("teach.assignment.lateAccept")}
+                />
+              </Box>
+            </ModernField>
+          </Grid>
+        </Grid>
 
         <ModernField
           id="assignment-submission-types"
@@ -907,14 +933,6 @@ export default function AssignmentConfigPanel({
             >
               {t("teach.assignment.addQuestion")}
             </ModernButton>
-            {hasQuestions ? (
-              <Typography
-                variant="caption"
-                sx={{ color: questionsValid ? "text.secondary" : "error.main", fontWeight: 600 }}
-              >
-                {t("teach.assignment.questionSum", { sum: questionSum, max: cfg.maxPoints })}
-              </Typography>
-            ) : null}
           </Stack>
 
           {!questionIdsUnique ? (
@@ -1064,7 +1082,7 @@ export default function AssignmentConfigPanel({
           <ModernButton
             buttonVariant="primary"
             onClick={save}
-            disabled={busy || loading || !dirty || !questionsValid || !questionIdsUnique}
+            disabled={busy || loading || !dirty || !questionIdsUnique}
           >
             {t("teach.assignment.save")}
           </ModernButton>
