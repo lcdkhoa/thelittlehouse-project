@@ -1,7 +1,7 @@
 # Bài tập: làm lại layout màn làm bài (học sinh) và màn soạn (giáo viên) — thiết kế (D-425)
 
 - **Ngày:** 2026-10-14
-- **Trạng thái:** ĐÃ DUYỆT — chờ thi hành
+- **Trạng thái:** ĐÃ CÀI — READY FOR EXTERNAL AUDIT (2026-10-14)
 - **Nhánh việc:** `feat/assignment-layout-redesign` (tách từ `master` @ `193a4fb2`)
 - **Plan thi hành:** `docs/superpowers/plans/2026-10-14-assignment-layout-redesign.md`
 - **Người thi hành:** Antigravity, theo `docs/agent-handbook/ANTIGRAVITY.md`

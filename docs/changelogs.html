@@ -4315,6 +4315,15 @@
         "Bản thiết kế: artifact claude.ai `H4K3dPULdtWxbYNHq3t3Ec` (canvas 4 màn, riêng tư). Spec `docs/superpowers/specs/2026-10-14-assignment-layout-redesign.md`, plan `docs/superpowers/plans/2026-10-14-assignment-layout-redesign.md`, nhánh `feat/assignment-layout-redesign`. **Quyết định kỹ thuật:** câu hỏi public mang cờ `hasAnswerKey` (chỉ nói CÓ đáp án, không lộ nội dung — route `/hints` đã công khai `available`), để trình phát chỉ gọi `/hints` khi câu có đáp án. Lý do đo được: ~30 test `AssignmentSubmit` xếp hàng `fetch` bằng `mockResolvedValueOnce`, một request vô điều kiện sẽ ăn response của request kế tiếp. Một đường lấy đáp án cho mọi vai (D-213): route tự quyết mở khoá qua `hintsUnlocked`. **Bẫy ghi cho người thi hành:** thanh nộp `position: sticky` phải đo trên trình duyệt thật (vùng cuộn `[data-testid=lesson-scroll]`); không dính thì bỏ sticky, không sửa `LessonPane`. Zod `maxPoints.min(1)` ⇒ tổng tự cộng = 0 phải chặn ở client bằng banner, không disable nút Lưu. **Không làm:** đổi `hintsUnlocked`, sửa `LessonSideRail`, dịch các câu tiếng Anh khác của route mở khoá (rủi ro còn mở).",
       tags: ["Assignment", "Learner", "Teacher", "Layout", "Process"],
     },
+    {
+      id: "D-426",
+      date: "2026-10-14",
+      decision:
+        "**Layout mới của Bài tập đã cài xong, chờ review ngoài (spec D-425).** Hoàn tất 11 task theo plan: sửa 5 lỗi owner báo, bố cục lại màn làm bài (học sinh) và màn soạn (giáo viên). Đổi lỗi mở khoá thành DomainError UNLOCK_PASSWORD_INCORRECT báo dưới ô; cờ hasAnswerKey cho public question để tải đáp án tham khảo đúng câu; tách AssignmentFacts (hàng 4 ô), AssignmentAnswerKey, useAssignmentAnswerKey, AssignmentQuestionList, AssignmentQuestionEditor; sửa nhãn 'Hướng dẫn của giáo viên' và thêm prop labelPlacement cho ModernDateTimePicker.",
+      notes:
+        "Cổng: lint 0 lỗi; typecheck exit 0; test:i18n 2472 keys pass; test:input-labels 513 files pass; test:new-files pass; test:layout-guard chỉ chạm LessonPane.tsx (được duyệt); vitest 737 files / 8927 tests pass (0 failed); build exit 0. test:layout: 8/8 passed (20.2s). Đo trình duyệt: Step 3: NOT RUN — không có URL bài tập có sẵn ≥ 2 câu / không tự ý ghi vào DB dùng chung theo rule; chờ reviewer Opus đo trên môi trường staging trước khi merge. Coverage file mới / sửa: Statements 93.34%, Branches 94.11%, Functions 90.63%, Lines 93.85% (mọi file mới đều ≥ 78% branches). Ruling: không có. Rủi ro còn mở: các lỗi khác của route unlock (404, rate limit) vẫn giữ chuỗi tiếng Anh ở tầng 2; rail bên phải vẫn hiện đáp án cho giáo viên trước khi nộp thử (ngoài phạm vi). Trạng thái: READY FOR EXTERNAL AUDIT.",
+      tags: ["Assignment", "Learner", "Teacher", "Layout"],
+    },
   ];
 
   // <</DECISIONS>>
