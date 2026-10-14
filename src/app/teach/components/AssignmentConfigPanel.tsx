@@ -490,7 +490,9 @@ export default function AssignmentConfigPanel({
               const expanded = expandedQuestions.has(q.id);
               const preview = q.prompt.trim();
               // CHOICE counts only its explanation box; no box ⇒ no limits to set.
-              const showLimits = q.inputKind !== "CHOICE" || !!q.choice?.explainLabel;
+              // Same test as the toggle (`!== undefined`): a blank prompt while
+              // editing must not make the limit fields vanish (D-424).
+              const showLimits = q.inputKind !== "CHOICE" || q.choice?.explainLabel !== undefined;
               return (
                 <Paper
                   key={q.id}

@@ -160,7 +160,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         // option ids drop, a second pick on a single-choice question is refused.
         // SHORT/LONG pass through exactly as before.
         const r = sanitizeAnswer(q, incoming[q.id]);
-        if (!r.ok) return jsonError(400, "Invalid answer");
+        // A translatable code + the question's field, so the learner sees the
+        // message under THAT question instead of an English banner (D-424).
+        if (!r.ok) throw new DomainError("ASSIGNMENT_ANSWER_INVALID", 400, `answers.${q.id}`);
         if (r.value !== undefined) kept[q.id] = r.value;
       }
       hasText = allowsText && questions.some((q) => answerHasContent(kept[q.id]));

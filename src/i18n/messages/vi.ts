@@ -140,6 +140,8 @@ export const vi = {
       EMBED_SOURCE_NOT_ALLOWED:
         "Bài học có nội dung nhúng từ nguồn chưa được hỗ trợ. Vui lòng xoá hoặc thay bằng nguồn trong danh sách cho phép.",
       CLASS_FULL: "Lớp này đã đủ số học viên. Vui lòng liên hệ giáo viên.",
+      ASSIGNMENT_ANSWER_INVALID:
+        "Câu trả lời này không còn khớp với câu hỏi — có thể giáo viên vừa sửa câu hỏi. Hãy trả lời lại rồi nộp.",
       CLASS_INVITE_NOT_FOUND: "Lời mời này không còn tồn tại.",
       CLASS_INVITE_NOT_YOURS: "Lời mời này không dành cho tài khoản của bạn.",
       CLASS_INVITE_ALREADY_ANSWERED: "Lời mời này đã được trả lời rồi.",
@@ -1576,6 +1578,8 @@ export const vi = {
       submitted: "Đã nộp",
       submittedAt: "Nộp lúc {date}",
       awaitingGrade: "Đã nộp — đang chờ chấm điểm.",
+      selfCheckNote:
+        "Đã nộp. Em đang học tự do nên bài này để em tự kiểm tra — giáo viên chỉ chấm bài của học sinh trong lớp.",
       editResubmit: "Chỉnh sửa & Nộp lại",
       gradedTitle: "Đã chấm điểm",
       gradeLabel: "{grade}/{max} điểm",

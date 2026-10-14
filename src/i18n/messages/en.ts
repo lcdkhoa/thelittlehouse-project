@@ -140,6 +140,8 @@ export const en: Messages = {
       EMBED_SOURCE_NOT_ALLOWED:
         "This lesson embeds content from an unsupported source. Remove it or use one of the allowed sources.",
       CLASS_FULL: "This class is full. Please contact your teacher.",
+      ASSIGNMENT_ANSWER_INVALID:
+        "This answer no longer fits the question — your teacher may have just changed it. Answer it again, then resubmit.",
       CLASS_INVITE_NOT_FOUND: "This invitation no longer exists.",
       CLASS_INVITE_NOT_YOURS: "This invitation was not sent to your account.",
       CLASS_INVITE_ALREADY_ANSWERED: "This invitation has already been answered.",
@@ -1580,6 +1582,8 @@ export const en: Messages = {
       submitted: "Submitted",
       submittedAt: "Submitted {date}",
       awaitingGrade: "Submitted — awaiting grading.",
+      selfCheckNote:
+        "Submitted. You are studying on your own, so this is for self-check — your teacher grades only students in a class.",
       editResubmit: "Edit & resubmit",
       gradedTitle: "Graded",
       gradeLabel: "{grade}/{max} points",

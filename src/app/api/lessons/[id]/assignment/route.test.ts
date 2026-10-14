@@ -266,6 +266,46 @@ describe("PUT /api/lessons/[id]/assignment", () => {
     expect(mockedRequireFeature).not.toHaveBeenCalled();
   });
 
+  // Review #7: one case per role. The route has no role branch of its own —
+  // requirePermission decides (team-aware, ACCEPTED only; covered in auth.test)
+  // — so these pin the CONTRACT: every role the chokepoint admits saves the
+  // same CHOICE config, ungated, on the OWNER's free tier.
+  it.each([
+    ["teacher-owner", { id: "u-owner", role: "teacher", tier: "free" }],
+    [
+      "co-teacher ACCEPTED (own tier ultra, owner free)",
+      { id: "u-co", role: "teacher", tier: "ultra" },
+    ],
+    ["admin", { id: "u-admin", role: "admin", tier: "free" }],
+  ])("review #7: %s saves the CHOICE config intact, with no feature gate", async (_label, user) => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({ user } as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    const saved = prismaMock.assignment.upsert.mock.calls[0][0].update
+      .questions as unknown as unknown[];
+    expect(saved[0]).toEqual(choiceQuestion);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("review #7: a co-teacher whose invite is still PENDING is refused (403), nothing saved", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    // courseTeamRole only counts status === "ACCEPTED" (D-139).
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await PUT(
+      makeReq({ maxPoints: 5, submissionTypes: ["TEXT"], questions: [choiceQuestion] }),
+      params,
+    );
+    expect(res.status).toBe(403);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
   it("T-11: a CHOICE question without its config ⇒ 400, nothing saved", async () => {
     mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);

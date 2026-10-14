@@ -301,6 +301,19 @@ describe("AssignmentConfigPanel", () => {
       expect(lastPut()).toBeNull();
     });
 
+    it("review #6: clearing the explanation prompt keeps the limit fields on screen", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await addChoiceQuestion(u);
+      expect(screen.queryByLabelText(req("Max characters"))).not.toBeInTheDocument();
+      await u.click(screen.getByLabelText("Include an explanation box"));
+      fireEvent.change(screen.getByLabelText(req("Explanation prompt")), { target: { value: "" } });
+      // The box is still on (the toggle says so); hiding its limits mid-edit
+      // made four fields vanish while the teacher was typing.
+      expect(screen.getByLabelText("Include an explanation box")).toBeChecked();
+      expect(screen.getByLabelText(req("Max characters"))).toBeInTheDocument();
+    });
+
     it("review #4: an explanation limit above 10000 blocks the save without a request", async () => {
       const lastPut = capturePut();
       const u = userEvent.setup();

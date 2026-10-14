@@ -113,6 +113,8 @@ export default function AssignmentSubmit({
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<unknown>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  /** Free learner (no MANAGED class): the teacher's queue never shows this work. */
+  const [selfCheckOnly, setSelfCheckOnly] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -146,6 +148,7 @@ export default function AssignmentSubmit({
       setAssignment(json.data.assignment ?? null);
       const sub: Submission | null = json.data.submission ?? null;
       setSubmission(sub);
+      setSelfCheckOnly(json.data.selfCheckOnly === true);
       if (!sub) {
         setEditing(true);
       } else {
@@ -388,6 +391,7 @@ export default function AssignmentSubmit({
           submission={submission}
           assignment={assignment}
           canEdit={canEdit}
+          selfCheckOnly={selfCheckOnly}
           onEdit={() => setEditing(true)}
           t={t}
         />
@@ -406,17 +410,21 @@ export default function AssignmentSubmit({
           <ModernField {...fieldProps("work")}>
             {allowsText && hasQuestions ? (
               questions.map((q, i) => (
-                <AssignmentQuestionField
-                  key={q.id}
-                  question={q}
-                  index={i}
-                  value={answers[q.id]}
-                  onChange={(v) => {
-                    setAnswers((a) => ({ ...a, [q.id]: v }));
-                    clearField("work");
-                  }}
-                  disabled={readOnly}
-                />
+                // Its own tier-1 target: the server names the refused answer's
+                // question (`answers.<id>`, D-424).
+                <ModernField key={q.id} {...fieldProps(`answers.${q.id}`)}>
+                  <AssignmentQuestionField
+                    question={q}
+                    index={i}
+                    value={answers[q.id]}
+                    onChange={(v) => {
+                      setAnswers((a) => ({ ...a, [q.id]: v }));
+                      clearField("work");
+                      clearField(`answers.${q.id}`);
+                    }}
+                    disabled={readOnly}
+                  />
+                </ModernField>
               ))
             ) : allowsText ? (
               <SubmissionEditor
@@ -487,12 +495,16 @@ function StatusCard({
   submission,
   assignment,
   canEdit,
+  selfCheckOnly,
   onEdit,
   t,
 }: {
   submission: Submission;
   assignment: AssignmentConfig;
   canEdit: boolean;
+  /** The route keeps free-learner work out of the grading queue (Đ9/§5.9), so
+   *  "awaiting grading" would be a promise nobody keeps (D-424). */
+  selfCheckOnly: boolean;
   onEdit: () => void;
   t: TFn;
 }) {
@@ -553,7 +565,9 @@ function StatusCard({
             ? t("courses.assignment.submittedAt", {
                 date: format(new Date(submission.submittedAt), "HH:mm dd/MM/yyyy"),
               })
-            : t("courses.assignment.awaitingGrade")}
+            : selfCheckOnly
+              ? t("courses.assignment.selfCheckNote")
+              : t("courses.assignment.awaitingGrade")}
       </Typography>
 
       {/* Rubric breakdown */}

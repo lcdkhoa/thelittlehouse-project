@@ -719,6 +719,17 @@ describe("POST /api/lessons/[id]/submissions", () => {
       expect(mockedWrite).not.toHaveBeenCalled();
     });
 
+    it("review #5: the refusal names the question (field) and carries a translatable code", async () => {
+      arm();
+      const res = await POST(makeReq({ answers: { q1: { selected: ["o1", "o2"] } } }), params);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        success: false,
+        error: "ASSIGNMENT_ANSWER_INVALID",
+        field: "answers.q1",
+      });
+    });
+
     it("T-15: `selected` that is not an array ⇒ 400", async () => {
       arm();
       const res = await POST(makeReq({ answers: { q1: { selected: "o1" } } }), params);

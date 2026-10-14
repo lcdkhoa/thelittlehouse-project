@@ -18,12 +18,14 @@
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
   `prod-v1.10.6-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-422 (2026-10-14, sửa 3 finding review câu CHOICE). Spec câu CHOICE
-  của bài tập là **D-420**, Antigravity cài xong ở **D-421**.
+- **Decision Log mới nhất:** D-424 (2026-10-14). Câu CHOICE của bài tập: spec **D-420**, Antigravity
+  cài **D-421**, review + sửa **D-422**, đo app thật **D-423**, sửa finding thấp + `selfCheckOnly` **D-424**.
 - **Việc đang làm:** nhánh `feat/assignment-choice-questions` — câu "chọn phương án + giải thích"
   trong Bài tập. Spec `docs/superpowers/specs/2026-10-13-assignment-choice-questions-design.md`,
   plan `docs/superpowers/plans/2026-10-13-assignment-choice-questions.md`. Antigravity đã cài;
-  Claude Opus đã review 4 vai và sửa 3 finding (D-422). Chờ owner merge. Q-1 (prop `description`
+  Claude Opus đã review 4 vai, sửa mọi finding (D-422, D-424) và đo trên app thật. Chờ owner merge.
+  **Không rollback về tag trước D-420** sau khi giáo viên đã tạo câu CHOICE: bản cũ xoá `choice` khi
+  giáo viên lưu lại cấu hình (D-424). Q-1 (prop `description`
   của `ChoiceOptionCard`) owner đã duyệt.
 
 ## 2. Quyết định của owner (không suy ra được từ code)
@@ -41,7 +43,10 @@
 6. **Ngưỡng test:** code mới ~70% coverage là đủ merge. **Không bao giờ** hạ `coverage-baseline.json`
    hay floor 90% trong `vitest.config.ts`.
 7. **i18n:** mọi chữ người dùng thấy có cả `vi` và `en`, không hardcode.
-8. **Admin vượt mọi phạm vi** (thấy mọi khoá, kể cả khoá riêng tư dùng để đo layout `qa-layout`).
+8. **Không chèn khối `nextjs-agent-rules` vào `AGENTS.md`/`CLAUDE.md` (D-424).** `next dev` tự thêm
+   khối đó vào `AGENTS.md`; hai file này chỉ mang tính chỉ dẫn. Thấy nó trong `git status` thì
+   `git checkout -- AGENTS.md` (sau khi chắc diff chỉ có khối đó), không commit.
+9. **Admin vượt mọi phạm vi** (thấy mọi khoá, kể cả khoá riêng tư dùng để đo layout `qa-layout`).
 
 ## 3. Bẫy môi trường & công cụ (đã gặp thật)
 
@@ -55,6 +60,7 @@
 | File test không khớp project                     | `npx vitest run <file>` in "No test files found", full suite bỏ qua im lặng                 | `vitest.config.ts` chia `unit` (`src/lib/**/*.test.ts`…, chỉ `.ts`) và `dom` (`src/components/**`, `src/hooks/**`, `src/contexts/**`, `src/app/**/*.test.tsx`…). Chạy riêng file mới và **nhìn số test**. |
 | `npx vitest --reporter=basic`                    | Lỗi ERR_LOAD_URL ở vitest 4                                                                 | Chạy không cờ reporter.                                                                                                                                                                                   |
 | Stop hook `test:new-files` / `test:layout-guard` | Chỉ soi file **chưa commit**                                                                | Xanh sau khi commit không chứng minh gì. Chạy tay trước commit.                                                                                                                                           |
+| Dev server mồ côi                                | `next dev` bị dừng nhưng cổng 3000 vẫn nghe; sau `build` nó sập (đăng nhập 500)             | Dừng theo PID của tiến trình đang nghe cổng 3000 (`Get-NetTCPConnection -LocalPort 3000`), không chỉ dừng `npm`.                                                                                          |
 | Message commit nhiều dòng                        | Subject sai khi dùng cú pháp PowerShell trong Bash                                          | Viết ra file, `git commit -F <file>`.                                                                                                                                                                     |
 | Môi trường đổi nhánh giữa phiên                  | Commit nhầm lên `master`                                                                    | `git branch --show-current` **trước mỗi commit**.                                                                                                                                                         |
 

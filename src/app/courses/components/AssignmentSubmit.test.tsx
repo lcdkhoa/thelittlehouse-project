@@ -580,6 +580,72 @@ describe("AssignmentSubmit", () => {
       submittedAt: "2026-10-13T00:00:00.000Z",
     });
 
+    it("a free learner (selfCheckOnly) is told nobody grades it — not 'awaiting grading'", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: ASSIGNMENT_WITH_CHOICE,
+            submission: submitted({ q1: { selected: ["o1"] } }),
+            selfCheckOnly: true,
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      expect(
+        await screen.findByText(
+          "Submitted. You are studying on your own, so this is for self-check — your teacher grades only students in a class.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Submitted — awaiting grading.")).not.toBeInTheDocument();
+    });
+
+    it("a class member (selfCheckOnly false) still reads 'awaiting grading'", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: ASSIGNMENT_WITH_CHOICE,
+            submission: submitted({ q1: { selected: ["o1"] } }),
+            selfCheckOnly: false,
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      expect(await screen.findByText("Submitted — awaiting grading.")).toBeInTheDocument();
+    });
+
+    it("review #5: a refused answer shows its message under THAT question, not a banner", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(
+          jsonResponse({
+            success: true,
+            data: { role: "student", assignment: ASSIGNMENT_WITH_CHOICE, submission: null },
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            { success: false, error: "ASSIGNMENT_ANSWER_INVALID", field: "answers.q1" },
+            false,
+          ),
+        );
+      renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+      await screen.findByText("Your work");
+      await user.click(screen.getByRole("radio", { name: /Cách 1/ }));
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      const msg = await screen.findByText(
+        "This answer no longer fits the question — your teacher may have just changed it. Answer it again, then resubmit.",
+      );
+      // The question's group is the one marked invalid and described by the message.
+      const group = document.getElementById("assignment-answers-q1")!;
+      expect(group).toHaveAttribute("aria-invalid", "true");
+      expect(group.getAttribute("aria-describedby")).toBe(msg.id);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     it("an old written answer under a question now CHOICE is not re-posted", async () => {
       const user = userEvent.setup();
       const assignment = {
