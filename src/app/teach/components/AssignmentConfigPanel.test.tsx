@@ -258,6 +258,30 @@ describe("AssignmentConfigPanel", () => {
       expect(lastPut()).toBeNull();
     });
 
+    it("có câu hỏi ⇒ Tổng điểm là hộp chỉ-đọc cao 40px ghi 'N points'; picker cỡ small", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      await addQuestion(u, 15);
+      await addQuestion(u, 15);
+      const box = screen.getByTestId("assignment-total-points-box");
+      expect(box).toHaveTextContent("30 points");
+      expect(getComputedStyle(box).height).toBe("40px");
+      expect(getComputedStyle(document.getElementById("assignment-due-at")!).minHeight).toBe(
+        "40px",
+      );
+    });
+
+    it("không câu hỏi ⇒ ô Điểm tối đa cỡ small, picker cỡ small", async () => {
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const input = screen.getByLabelText(req("Max points"));
+      expect(input.closest(".MuiInputBase-root")).toHaveClass("MuiInputBase-sizeSmall");
+      expect(getComputedStyle(document.getElementById("assignment-due-at")!).minHeight).toBe(
+        "40px",
+      );
+    });
+
     it("Review Focus #5: lỗi ở câu 2 khi đang mở câu 1 ⇒ khung soạn chuyển sang câu 2", async () => {
       const u = userEvent.setup();
       renderPanel();

@@ -386,9 +386,20 @@ export default function AssignmentConfigPanel({
                 label={t("teach.assignment.totalPoints")}
                 helperText={t("teach.assignment.totalPointsAuto", { count: cfg.questions.length })}
               >
-                <Typography variant="h5" sx={{ fontWeight: 700, py: 0.5 }}>
-                  {questionSum}
-                </Typography>
+                <Box
+                  data-testid="assignment-total-points-box"
+                  sx={{
+                    height: 40,
+                    px: 1.75,
+                    display: "flex",
+                    alignItems: "center",
+                    bgcolor: "action.hover",
+                    borderRadius: `${tokens.radius.sm}px`,
+                    fontWeight: 600,
+                  }}
+                >
+                  {t("courses.assignment.facts.points", { count: questionSum })}
+                </Box>
               </ModernField>
             ) : (
               <ModernTextField
@@ -397,6 +408,7 @@ export default function AssignmentConfigPanel({
                 labelPlacement="above"
                 required
                 type="number"
+                size="small"
                 fullWidth
                 value={cfg.maxPoints}
                 onChange={(e) => patch({ maxPoints: Math.max(1, Number(e.target.value)) })}
@@ -409,6 +421,7 @@ export default function AssignmentConfigPanel({
               id="assignment-due-at"
               label={t("teach.assignment.dueAt")}
               labelPlacement="above"
+              size="small"
               mode="datetime"
               fullWidth
               value={cfg.dueAt ? new Date(cfg.dueAt) : null}
