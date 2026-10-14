@@ -72,6 +72,17 @@ describe("AssignmentConfigPanel", () => {
     const pointInputs = screen.getAllByLabelText(req("Points"));
     fireEvent.change(pointInputs[pointInputs.length - 1], { target: { value: String(points) } });
   }
+  it("đang tải ⇒ chỉ có vòng xoay, không có form mặc định", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    renderPanel();
+    expect(screen.getByRole("progressbar", { name: "Loading…" })).toBeInTheDocument();
+    expect(screen.queryByText("Max points")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+  });
+
   it("loads defaults and renders the config form", async () => {
     renderPanel();
     expect(await screen.findByText("Assignment settings")).toBeInTheDocument();

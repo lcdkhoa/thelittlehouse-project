@@ -2,6 +2,7 @@
 
 import {
   Box,
+  CircularProgress,
   Divider,
   Grid,
   IconButton,
@@ -344,6 +345,24 @@ export default function AssignmentConfigPanel({
       [questions[i], questions[j]] = [questions[j], questions[i]];
       return { ...c, questions };
     });
+
+  // Never show DEFAULT_CONFIG as if it were the saved one: it read "100 points"
+  // until the GET landed, and anything typed meanwhile was overwritten.
+  if (loading) {
+    return (
+      <Paper
+        variant="outlined"
+        sx={{
+          p: { xs: 2, md: 3 },
+          borderRadius: `${tokens.radius.lg}px`,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <CircularProgress size={28} aria-label={t("common.loading")} />
+      </Paper>
+    );
+  }
 
   return (
     <Paper
