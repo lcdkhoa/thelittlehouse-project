@@ -51,6 +51,8 @@ export interface ModernDateTimePickerProps {
   value?: DateTimePickerValue;
   onChange?: (value: DateTimePickerValue) => void;
   label?: React.ReactNode;
+  /** "notched" (default) floats the label on the border; "above" puts it over the box like ModernTextField's labelPlacement="above", so the two line up in one row. */
+  labelPlacement?: "notched" | "above";
   // Đ-7 CỐ Ý KHÔNG thêm prop `hint` ở đây, khác với ModernTextField/ModernField.
   // Đo được: trong 49 chỗ `FieldLabel` bị thay, đúng MỘT chỗ đứng trên một
   // ModernDateTimePicker (AssignmentConfigPanel:302) và chỗ đó KHÔNG dùng `hint`
@@ -323,6 +325,7 @@ export default function ModernDateTimePicker({
   value,
   onChange,
   label,
+  labelPlacement = "notched",
   id,
   helperText,
   error,
@@ -767,8 +770,20 @@ export default function ModernDateTimePicker({
     </Typography>
   );
 
+  const above = labelPlacement === "above" && !!label;
+
   return (
     <Box sx={{ width: fullWidth ? "100%" : "auto" }}>
+      {above ? (
+        <Typography
+          component="span"
+          id={labelId}
+          variant="subtitle2"
+          sx={{ display: "block", mb: 0.75, color: error ? "error.main" : "text.primary" }}
+        >
+          {label}
+        </Typography>
+      ) : null}
       {/* Trigger */}
       <Box
         onClick={openPop}
@@ -820,7 +835,7 @@ export default function ModernDateTimePicker({
         ) : (
           <CalendarIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
         )}
-        {label && (
+        {label && !above && (
           <Typography
             component="span"
             id={labelId}
