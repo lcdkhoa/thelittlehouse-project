@@ -344,7 +344,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 - Modify: [prisma/schema.prisma](file:///d:/personal_repo/littlehouse-project/prisma/schema.prisma)
 - Create: `prisma/migrations/20261019100000_perf_security_indexes/migration.sql`
 
-- [ ] **Step 1: Cập nhật `prisma/schema.prisma`**
+- [x] **Step 1: Cập nhật `prisma/schema.prisma`**
   1. Thêm vào model `ClassMembership` ([line 1334](file:///d:/personal_repo/littlehouse-project/prisma/schema.prisma#L1334)):
      ```prisma
      @@index([courseId, userId])
@@ -358,7 +358,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
      @@index([expiresAt])
      ```
 
-- [ ] **Step 2: Viết migration SQL thủ công theo quy định repo**
+- [x] **Step 2: Viết migration SQL thủ công theo quy định repo**
   Tạo `prisma/migrations/20261019100000_perf_security_indexes/migration.sql`:
   ```sql
   -- Performance and housekeeping indexes
@@ -367,15 +367,15 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   CREATE INDEX IF NOT EXISTS "device_login_requests_expiresAt_idx" ON "littlehouse"."device_login_requests"("expiresAt");
   ```
 
-- [ ] **Step 3: Chạy `npm run db:generate`**
+- [x] **Step 3: Chạy `npm run db:generate`**
   Cập nhật Prisma Client types để nhận diện schema mới.
 
-- [ ] **Step 4: Chạy test regression cho các module liên quan**
+- [x] **Step 4: Chạy test regression cho các module liên quan**
   `npx vitest run src/app/api/courses/[id]/enroll/route.test.ts`
   `npx vitest run src/lib/class-roster.test.ts`
   Kỳ vọng: PASS.
 
-- [ ] **Step 5: Prettier & Git commit Task 5**
+- [x] **Step 5: Prettier & Git commit Task 5**
   `npx prettier --write prisma/schema.prisma`
   `git commit -m "perf(db): add composite indexes for class_memberships, audit logs, and device link"`
 
