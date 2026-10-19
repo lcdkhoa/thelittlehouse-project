@@ -276,10 +276,10 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 **Interfaces:**
 - Produces: `evictUserSessions(userId: string): Promise<void>` trong `src/lib/session-cache.ts`
 
-- [ ] **Step 1: Viết failing test cho `evictUserSessions` trong `session-cache.test.ts`**
+- [x] **Step 1: Viết failing test cho `evictUserSessions` trong `session-cache.test.ts`**
   Kiểm tra rằng hàm xóa sessions qua internal adapter và gọi `prisma.session.deleteMany({ where: { userId } })`.
 
-- [ ] **Step 2: Implement `evictUserSessions` trong `src/lib/session-cache.ts`**
+- [x] **Step 2: Implement `evictUserSessions` trong `src/lib/session-cache.ts`**
   ```typescript
   export async function evictUserSessions(userId: string): Promise<void> {
     try {
@@ -299,7 +299,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   }
   ```
 
-- [ ] **Step 3: Bổ sung kiểm tra cờ `banned` trong `src/lib/auth.ts`**
+- [x] **Step 3: Bổ sung kiểm tra cờ `banned` trong `src/lib/auth.ts`**
   Trong `getAuthContext(req: NextRequest)`:
   ```typescript
   export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
@@ -309,7 +309,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
     // ...
   ```
 
-- [ ] **Step 4: Cập nhật Cron Job trong `src/app/api/cron/demo-accounts/route.ts`**
+- [x] **Step 4: Cập nhật Cron Job trong `src/app/api/cron/demo-accounts/route.ts`**
   ```typescript
   import { evictUserSessions } from "@/lib/session-cache";
   // ...
@@ -326,13 +326,13 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   }
   ```
 
-- [ ] **Step 5: Chạy test xác nhận XANH**
+- [x] **Step 5: Chạy test xác nhận XANH**
   `npx vitest run src/lib/session-cache.test.ts`
   `npx vitest run src/lib/auth.test.ts`
   `npx vitest run src/app/api/cron/demo-accounts/route.test.ts`
   Kỳ vọng: Toàn bộ PASS.
 
-- [ ] **Step 6: Prettier & Git commit Task 4**
+- [x] **Step 6: Prettier & Git commit Task 4**
   `npx prettier --write src/lib/session-cache.ts src/lib/auth.ts src/app/api/cron/demo-accounts/route.ts`
   `git commit -m "fix(auth): evict active sessions and enforce banned check on expired demo accounts"`
 
