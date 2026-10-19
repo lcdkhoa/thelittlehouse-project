@@ -32,11 +32,15 @@ vi.mock("@/lib/class-roster", () => ({
   getManagedMemberIds: vi.fn(),
 }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
-vi.mock("@/utils/submission-content", () => ({
-  readSubmissionContent: vi.fn(),
-  writeSubmissionContent: vi.fn(),
-  getSubmissionFileUrl: vi.fn(),
-}));
+vi.mock("@/utils/submission-content", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/submission-content")>();
+  return {
+    ...actual,
+    readSubmissionContent: vi.fn(),
+    writeSubmissionContent: vi.fn(),
+    getSubmissionFileUrl: vi.fn(),
+  };
+});
 
 import { GET, POST } from "./route";
 import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
@@ -242,7 +246,14 @@ describe("GET /api/lessons/[id]/submissions", () => {
     prismaMock.submission.findUnique.mockResolvedValue({
       id: "s1",
       status: "SUBMITTED",
-      attachments: [{ key: "k1", name: "essay.pdf", size: 10, mime: "application/pdf" }],
+      attachments: [
+        {
+          key: "courses/c1/submissions/a1/u-student/files/1-essay.pdf",
+          name: "essay.pdf",
+          size: 10,
+          mime: "application/pdf",
+        },
+      ],
     });
     mockedRead.mockResolvedValue(textDoc as never);
     mockedFileUrl.mockResolvedValue("https://r2/signed" as never);
@@ -425,16 +436,18 @@ describe("POST /api/lessons/[id]/submissions", () => {
   it("accepts a file-only submission when text is not allowed", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGate.mockResolvedValue(gate() as never);
+    mockedHasMembership.mockResolvedValue(true);
     prismaMock.assignment.findUnique.mockResolvedValue(assignment({ submissionTypes: ["FILE"] }));
     prismaMock.submission.findUnique.mockResolvedValue(null);
     prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
     prismaMock.lessonProgress.upsert.mockResolvedValue({});
 
+    const validKey = `courses/c1/submissions/a1/${student.id}/files/1-a.pdf`;
     const res = await POST(
       makeReq({
         content: textDoc, // ignored — TEXT not allowed
-        attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }],
+        attachments: [{ key: validKey, name: "a.pdf", size: 1, mime: "application/pdf" }],
       }),
       params,
     );
@@ -679,15 +692,41 @@ describe("POST /api/lessons/[id]/submissions", () => {
     prismaMock.courseTeacher.findMany.mockResolvedValue([]);
     mockedHasMembership.mockResolvedValue(true);
 
+    const validKey = `courses/c1/submissions/a1/${student.id}/files/1-a.pdf`;
     const res = await POST(
       makeReq({
         content: textDoc,
-        attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }],
+        attachments: [{ key: validKey, name: "a.pdf", size: 1, mime: "application/pdf" }],
       }),
       params,
     );
     expect(res.status).toBe(201);
     expect(mockedNotify).toHaveBeenCalled();
+  });
+
+  it("rejects an attachment with an invalid R2 key (arbitrary path / cross-course)", async () => {
+    mockedRequireAuth.mockResolvedValue({ ...student, email: "s@x.com" } as never);
+    mockedGate.mockResolvedValue(gate({ ownerId: "own1" }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedHasMembership.mockResolvedValue(true);
+
+    const res = await POST(
+      makeReq({
+        content: textDoc,
+        attachments: [
+          {
+            key: "courses/c2/lessons/leak.json",
+            name: "leak.json",
+            size: 1,
+            mime: "application/json",
+          },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("Invalid attachment key");
   });
 
   describe("CHOICE questions (D-420)", () => {

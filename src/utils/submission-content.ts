@@ -70,6 +70,18 @@ export function submissionFileKey(
   return `courses/${courseId}/submissions/${assignmentId}/${userId}/files/${Date.now()}-${safe}`;
 }
 
+/** Validate whether an R2 object key matches the expected submission attachment prefix. */
+export function isSubmissionFileKey(
+  key: string,
+  courseId: string,
+  assignmentId: string,
+  userId: string,
+): boolean {
+  if (typeof key !== "string" || key.includes("..")) return false;
+  const prefix = `courses/${courseId}/submissions/${assignmentId}/${userId}/files/`;
+  return key.startsWith(prefix) && key.length > prefix.length;
+}
+
 /** Upload a submission file attachment to R2. */
 export async function uploadSubmissionFile(
   key: string,

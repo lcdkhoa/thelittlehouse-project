@@ -19,6 +19,7 @@ import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   getSubmissionFileUrl,
+  isSubmissionFileKey,
   readSubmissionContent,
   writeSubmissionContent,
 } from "@/utils/submission-content";
@@ -79,7 +80,12 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
     const { legacyDoc, answers } = readAnswers(content);
-    const attachments = await withAttachmentUrls(submission.attachments);
+    const attachments = await withAttachmentUrls(
+      submission.attachments,
+      gate.courseId,
+      assignment.id,
+      user.id,
+    );
     return jsonOk({
       role: "student",
       assignment: publicAssignment,
@@ -141,6 +147,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     const isMember = await hasManagedMembership(user.id, gate.courseId);
     if (!isMember && (attachments?.length ?? 0) > 0) {
       throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);
+    }
+
+    for (const a of attachments) {
+      if (!isSubmissionFileKey(a.key, gate.courseId, assignment.id, user.id)) {
+        return jsonError(400, "Invalid attachment key");
+      }
     }
 
     if (attachments.length > assignment.maxFiles) {
@@ -280,9 +292,18 @@ function isEmptyContent(content: unknown): boolean {
 /** Resolve presigned download URLs for a submission's attachment descriptors. */
 async function withAttachmentUrls(
   raw: Prisma.JsonValue | null,
+  courseId: string,
+  assignmentId: string,
+  userId: string,
 ): Promise<(Attachment & { url: string | null })[]> {
   const list = (Array.isArray(raw) ? raw : []) as unknown as Attachment[];
   return Promise.all(
-    list.map(async (a) => ({ ...a, url: await getSubmissionFileUrl(a.key, a.name) })),
+    list.map(async (a) => {
+      const valid = isSubmissionFileKey(a.key, courseId, assignmentId, userId);
+      return {
+        ...a,
+        url: valid ? await getSubmissionFileUrl(a.key, a.name) : null,
+      };
+    }),
   );
 }
