@@ -83,7 +83,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 - Consumes: `submissionFileKey(courseId, assignmentId, userId, fileName)`
 - Produces: `isSubmissionFileKey(key: string, courseId: string, assignmentId: string, userId: string): boolean`
 
-- [ ] **Step 1: Viết failing test cho `isSubmissionFileKey` trong `submission-content.test.ts`**
+- [x] **Step 1: Viết failing test cho `isSubmissionFileKey` trong `submission-content.test.ts`**
   ```typescript
   describe("isSubmissionFileKey", () => {
     it("returns true for a valid key matching the exact course, assignment, and user prefix", () => {
@@ -101,11 +101,11 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   });
   ```
 
-- [ ] **Step 2: Chạy test để xác nhận test ĐỎ**
+- [x] **Step 2: Chạy test để xác nhận test ĐỎ**
   `npx vitest run src/utils/submission-content.test.ts`
   Kỳ vọng: Lỗi "isSubmissionFileKey is not defined".
 
-- [ ] **Step 3: Implement `isSubmissionFileKey` trong `src/utils/submission-content.ts`**
+- [x] **Step 3: Implement `isSubmissionFileKey` trong `src/utils/submission-content.ts`**
   ```typescript
   export function isSubmissionFileKey(
     key: string,
@@ -119,15 +119,15 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   }
   ```
 
-- [ ] **Step 4: Chạy test xác nhận `submission-content.test.ts` XANH**
+- [x] **Step 4: Chạy test xác nhận `submission-content.test.ts` XANH**
   `npx vitest run src/utils/submission-content.test.ts`
   Kỳ vọng: PASS.
 
-- [ ] **Step 5: Viết failing test trong `route.test.ts` từ chối attachment key giả mạo**
+- [x] **Step 5: Viết failing test trong `route.test.ts` từ chối attachment key giả mạo**
   Trong `src/app/api/lessons/[id]/submissions/route.test.ts`:
   Thêm test case gửi bài nộp với attachment có `key: "courses/other/lessons/secret.json"`, kỳ vọng server trả về HTTP 400 "Invalid attachment key".
 
-- [ ] **Step 6: Áp dụng validation vào `submissions/route.ts` và `submissions/[id]/route.ts`**
+- [x] **Step 6: Áp dụng validation vào `submissions/route.ts` và `submissions/[id]/route.ts`**
   Trong `POST /api/lessons/[id]/submissions`:
   ```typescript
   for (const a of attachments) {
@@ -139,12 +139,12 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   Trong các hàm map `getSubmissionFileUrl` khi trả kết quả:
   Kiểm tra `isSubmissionFileKey(a.key, courseId, assignmentId, userId)`. Nếu không hợp lệ, trả về `url: null` thay vì ký presigned URL.
 
-- [ ] **Step 7: Chạy kiểm thử endpoint submissions**
+- [x] **Step 7: Chạy kiểm thử endpoint submissions**
   `npx vitest run src/app/api/lessons/[id]/submissions/route.test.ts`
   `npx vitest run src/app/api/submissions/[id]/route.test.ts`
   Kỳ vọng: Toàn bộ PASS.
 
-- [ ] **Step 8: Prettier & Git commit Task 1**
+- [x] **Step 8: Prettier & Git commit Task 1**
   `npx prettier --write src/utils/submission-content.ts src/utils/submission-content.test.ts src/app/api/lessons/[id]/submissions/route.ts src/app/api/submissions/[id]/route.ts`
   `git commit -m "fix(security): prevent arbitrary R2 object read via submission attachments oracle"`
 
@@ -161,15 +161,15 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 **Interfaces:**
 - Consumes: `isCourseTeacher(userId: string, courseId: string): Promise<boolean>` từ `src/lib/auth.ts`
 
-- [ ] **Step 1: Viết failing test trong `audio-upload-url/route.test.ts`**
+- [x] **Step 1: Viết failing test trong `audio-upload-url/route.test.ts`**
   Thêm test case: Teacher A (không phải owner, không phải co-teacher của course C1) gọi `POST /api/media/audio-upload-url` với `{ courseId: "c1", ... }`.
   Kỳ vọng: Nhận HTTP 403 "You do not have permission for this course".
 
-- [ ] **Step 2: Chạy test để xác nhận test ĐỎ**
+- [x] **Step 2: Chạy test để xác nhận test ĐỎ**
   `npx vitest run src/app/api/media/audio-upload-url/route.test.ts`
   Kỳ vọng: FAIL (hiện tại đang trả 200 vì chỉ tìm owner và trừ quota).
 
-- [ ] **Step 3: Bổ sung kiểm tra quyền sở hữu trong `src/app/api/media/audio-upload-url/route.ts`**
+- [x] **Step 3: Bổ sung kiểm tra quyền sở hữu trong `src/app/api/media/audio-upload-url/route.ts`**
   ```typescript
   import { isCourseTeacher, requireAuth } from "@/lib/auth";
   // ...
@@ -182,15 +182,15 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   }
   ```
 
-- [ ] **Step 4: Chạy lại test `audio-upload-url/route.test.ts` xác nhận XANH**
+- [x] **Step 4: Chạy lại test `audio-upload-url/route.test.ts` xác nhận XANH**
   `npx vitest run src/app/api/media/audio-upload-url/route.test.ts`
   Kỳ vọng: PASS.
 
-- [ ] **Step 5: Viết failing test trong `video/create/route.test.ts`**
+- [x] **Step 5: Viết failing test trong `video/create/route.test.ts`**
   Tương tự: Teacher A truyền `courseId` của giáo viên khác để tạo Bunny video.
   Kỳ vọng: Nhận HTTP 403 "You do not have permission for this course".
 
-- [ ] **Step 6: Bổ sung kiểm tra quyền sở hữu trong `src/app/api/media/video/create/route.ts`**
+- [x] **Step 6: Bổ sung kiểm tra quyền sở hữu trong `src/app/api/media/video/create/route.ts`**
   Áp dụng cùng cơ chế:
   ```typescript
   if (courseId) {
@@ -201,11 +201,11 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   }
   ```
 
-- [ ] **Step 7: Chạy lại test `video/create/route.test.ts` xác nhận XANH**
+- [x] **Step 7: Chạy lại test `video/create/route.test.ts` xác nhận XANH**
   `npx vitest run src/app/api/media/video/create/route.test.ts`
   Kỳ vọng: PASS.
 
-- [ ] **Step 8: Prettier & Git commit Task 2**
+- [x] **Step 8: Prettier & Git commit Task 2**
   `npx prettier --write src/app/api/media/audio-upload-url/route.ts src/app/api/media/video/create/route.ts`
   `git commit -m "fix(security): prevent course storage quota theft in media upload routes"`
 
@@ -387,10 +387,10 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 - Modify: [src/app/api/device-link/route.ts](file:///d:/personal_repo/littlehouse-project/src/app/api/device-link/route.ts)
 - Test: [src/app/api/device-link/route.test.ts](file:///d:/personal_repo/littlehouse-project/src/app/api/device-link/route.test.ts)
 
-- [ ] **Step 1: Viết test cho rate limiting và cleanup trong `device-link/route.test.ts`**
+- [x] **Step 1: Viết test cho rate limiting và cleanup trong `device-link/route.test.ts`**
   Kiểm tra rằng endpoint gọi `enforceRateLimit` theo IP và thực hiện xóa các bản ghi `DeviceLoginRequest` có `expiresAt < now`.
 
-- [ ] **Step 2: Implement trong `src/app/api/device-link/route.ts`**
+- [x] **Step 2: Implement trong `src/app/api/device-link/route.ts`**
   ```typescript
   import { enforceRateLimit } from "@/lib/rate-limit";
   // ...
@@ -408,11 +408,11 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
       // Tiếp tục luồng tạo request
   ```
 
-- [ ] **Step 3: Chạy test xác nhận XANH**
+- [x] **Step 3: Chạy test xác nhận XANH**
   `npx vitest run src/app/api/device-link/route.test.ts`
   Kỳ vọng: PASS.
 
-- [ ] **Step 4: Prettier & Git commit Task 6**
+- [x] **Step 4: Prettier & Git commit Task 6**
   `npx prettier --write src/app/api/device-link/route.ts`
   `git commit -m "fix(security): enforce rate limiting and purge expired device login requests"`
 
@@ -421,7 +421,7 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 ## Nghiệm Thu & Kiểm Thử Toàn Diện (Verification)
 
 Sau khi hoàn tất cả 6 Task:
-- [ ] Chạy toàn bộ test suites của các module bị ảnh hưởng:
+- [x] Chạy toàn bộ test suites của các module bị ảnh hưởng:
   `npx vitest run src/utils/submission-content.test.ts src/app/api/lessons/[id]/submissions/route.test.ts src/app/api/media/audio-upload-url/route.test.ts src/app/api/media/video/create/route.test.ts src/app/api/lessons/[id]/content/route.test.ts src/lib/session-cache.test.ts src/lib/auth.test.ts src/app/api/device-link/route.test.ts`
-- [ ] Kiểm tra type check: `npx tsc --noEmit`
-- [ ] Báo cáo tóm tắt kết quả cho người dùng.
+- [x] Kiểm tra type check: `npx tsc --noEmit`
+- [x] Báo cáo tóm tắt kết quả cho người dùng.
