@@ -224,15 +224,15 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
 **Interfaces:**
 - Consumes: `verifyShareToken(courseId: string, token: string | null): Promise<boolean>` từ `src/lib/share-access.ts`
 
-- [ ] **Step 1: Viết failing test trong `content/route.test.ts`**
+- [x] **Step 1: Viết failing test trong `content/route.test.ts`**
   Thêm test case: User đã đăng nhập (`ctx.user` là học viên), khóa học là `PRIVATE`, học viên **chưa ghi danh** (`canView = false`), request gửi kèm `?share=valid_token`.
   Kỳ vọng: HTTP 200 OK trả về nội dung bài học.
 
-- [ ] **Step 2: Chạy test để xác nhận test ĐỎ**
+- [x] **Step 2: Chạy test để xác nhận test ĐỎ**
   `npx vitest run src/app/api/lessons/[id]/content/route.test.ts`
   Kỳ vọng: FAIL (nhận 404 vì `!ctx.user` là false khiến `guest = false`).
 
-- [ ] **Step 3: Cập nhật logic kiểm tra share token trong 4 routes**
+- [x] **Step 3: Cập nhật logic kiểm tra share token trong 4 routes**
   Tại:
   - `src/app/api/lessons/[id]/content/route.ts:36-37`
   - `src/app/api/lessons/[id]/quiz/route.ts:69-70`
@@ -250,14 +250,14 @@ Các biên kiểm thử và trường hợp biên (edge cases) trọng yếu:
   if (!gate.canView && !hasShareAccess) return jsonError(404, "Lesson not found");
   ```
 
-- [ ] **Step 4: Chạy test xác nhận tất cả XANH**
+- [x] **Step 4: Chạy test xác nhận tất cả XANH**
   `npx vitest run src/app/api/lessons/[id]/content/route.test.ts`
   `npx vitest run src/app/api/lessons/[id]/quiz/route.test.ts`
   `npx vitest run src/app/api/lessons/[id]/quiz/start/route.test.ts`
   `npx vitest run src/app/api/lessons/[id]/quiz/submit/route.test.ts`
   Kỳ vọng: Toàn bộ PASS.
 
-- [ ] **Step 5: Prettier & Git commit Task 3**
+- [x] **Step 5: Prettier & Git commit Task 3**
   `npx prettier --write src/app/api/lessons/[id]/content/route.ts src/app/api/lessons/[id]/quiz/route.ts src/app/api/lessons/[id]/quiz/start/route.ts src/app/api/lessons/[id]/quiz/submit/route.ts`
   `git commit -m "fix(auth): allow logged-in students to access private lessons via valid share token"`
 
