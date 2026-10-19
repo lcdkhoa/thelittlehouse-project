@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isCourseTeacher: vi.fn(async () => true),
 }));
 vi.mock("@/lib/entitlements", () => ({
   getLimit: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock("@/lib/media-assets", () => ({
 vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
-import { requireAuth } from "@/lib/auth";
+import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 
@@ -101,5 +102,21 @@ describe("POST /api/media/audio-upload-url", () => {
       req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 1000, courseId: "missing" }),
     );
     expect(res.status).toBe(404);
+  });
+
+  it("rejects a teacher who is not owner or co-teacher of the course (403)", async () => {
+    asMock(isCourseTeacher).mockResolvedValue(false);
+    asMock(prisma.course.findUnique).mockResolvedValue({ owner: { tier: "premium" } });
+    const res = await POST(
+      req({
+        fileName: "a.mp3",
+        contentType: "audio/mpeg",
+        size: 1000,
+        courseId: "c-other",
+      }),
+    );
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe("You do not have permission for this course");
   });
 });

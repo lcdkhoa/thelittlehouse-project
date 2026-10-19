@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { pollCookieName } from "@/lib/device-link";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,16 @@ const TTL_MS = 3 * 60 * 1000; // 3 minutes
 // the minted login token (see SEC-H3 / docs/auth.md §7).
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous";
+    await enforceRateLimit(ip, { name: "device-link", limit: 20, windowSec: 60 });
+
+    // Opportunistic cleanup: dọn dẹp các yêu cầu QR đã hết hạn trước đó
+    await prisma.deviceLoginRequest
+      .deleteMany({
+        where: { expiresAt: { lt: new Date() } },
+      })
+      .catch(() => {});
+
     const requestId = randomBytes(24).toString("base64url");
     const pollSecret = randomBytes(24).toString("base64url");
     const expiresAt = new Date(Date.now() + TTL_MS);

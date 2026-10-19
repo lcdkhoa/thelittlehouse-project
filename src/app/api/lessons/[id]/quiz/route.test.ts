@@ -237,17 +237,18 @@ describe("GET /api/lessons/[id]/quiz", () => {
       expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
     });
 
-    it("người ĐÃ ĐĂNG NHẬP không dùng token ở route này (cổng ghi danh lo việc đó)", async () => {
-      // Luật L1/L2/L3 (plan 2026-08-16) nằm ở `learn/page.tsx`: người có phiên
-      // mà chưa có quyền thì phải đi cổng ghi danh, không được xem chay — nếu
-      // không thì `getLessonGate` chặn mọi API GHI và họ học xong mất sạch.
+    it("người ĐÃ ĐĂNG NHẬP có token hợp lệ vẫn đọc được đề (đã lược đáp án) khi canView = false", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
       mockedGetLessonGate.mockResolvedValue(sharedGate as never);
       mockedVerifyShareToken.mockResolvedValue(true);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
 
       const res = await GET(makeReq(undefined, SHARE_URL), params);
-      expect(res.status).toBe(404);
-      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+      const body = await res.json();
+      expect(res.status).toBe(200);
+      expect(body.data.questions).toHaveLength(1);
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "tok");
     });
 
     it("người xem hợp lệ không kích hoạt phép kiểm token", async () => {

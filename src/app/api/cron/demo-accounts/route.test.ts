@@ -4,6 +4,9 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const { mockEvictUserSessions } = vi.hoisted(() => ({ mockEvictUserSessions: vi.fn() }));
+vi.mock("@/lib/session-cache", () => ({ evictUserSessions: mockEvictUserSessions }));
+
 import { GET } from "./route";
 
 function makeReq(auth?: string): NextRequest {
@@ -42,6 +45,9 @@ describe("GET /api/cron/demo-accounts", () => {
       where: { id: "u1" },
       data: expect.objectContaining({ banned: true }),
     });
+    expect(mockEvictUserSessions).toHaveBeenCalledTimes(2);
+    expect(mockEvictUserSessions).toHaveBeenCalledWith("u1");
+    expect(mockEvictUserSessions).toHaveBeenCalledWith("u2");
   });
 
   it("does nothing when no demo account has crossed 14 days", async () => {
@@ -52,6 +58,7 @@ describe("GET /api/cron/demo-accounts", () => {
 
     expect(body.expiredCount).toBe(0);
     expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(mockEvictUserSessions).not.toHaveBeenCalled();
   });
 
   it("rejects a wrong secret (401)", async () => {

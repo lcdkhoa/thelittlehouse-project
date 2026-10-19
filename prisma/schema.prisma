@@ -658,6 +658,7 @@ model AdminAuditLog {
   @@index([actorId])
   @@index([resource])
   @@index([action])
+  @@index([createdAt])
   @@map("admin_audit_logs")
   @@schema("littlehouse")
 }
@@ -1332,6 +1333,7 @@ model ClassMembership {
 
   @@index([classId, userId])
   @@index([ownerId, joinedAt])
+  @@index([courseId, userId])
   @@map("class_memberships")
   @@schema("littlehouse")
 }
@@ -1807,6 +1809,7 @@ model DeviceLoginRequest {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  @@index([expiresAt])
   @@map("device_login_requests")
   @@schema("littlehouse")
 }

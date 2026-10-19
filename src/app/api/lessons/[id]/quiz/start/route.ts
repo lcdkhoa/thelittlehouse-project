@@ -46,13 +46,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     const gate = await getLessonGate(id, user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Guest via share token (D-233): an anonymous visitor whose token matches the
-    // lesson's course walks the exact student exam draw but persists NOTHING —
-    // just like preview. The token grants access in place of canView.
+    // Share token access (D-233): a visitor (guest or logged-in non-enrolled user)
+    // whose token matches the lesson's course walks the exact student exam draw
+    // but persists NOTHING — just like preview. The token grants access in place of canView.
     const shareToken = req.nextUrl.searchParams.get("share");
-    const guest = !user && (await verifyShareToken(gate.courseId, shareToken));
-    if (!user && !guest) return jsonError(401, "Authentication required");
-    if (!guest && !gate.canView) return jsonError(404, "Lesson not found");
+    const needsToken = !user || !gate.canView;
+    const validShareToken =
+      needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
+    if (!user && !validShareToken) return jsonError(401, "Authentication required");
+    if (!gate.canView && !validShareToken) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
@@ -63,11 +65,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     // requirement, no cap). Honored only for owner/admin so students can't dodge
     // attempt tracking with ?preview=1.
     const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
-    // Ephemeral = draw without persisting: owner/admin preview OR anonymous guest.
-    const ephemeral = preview || guest;
+    // Ephemeral = draw without persisting: owner/admin preview OR non-enrolled viewer OR anonymous guest.
+    const ephemeral = preview || !gate.canView || !user;
     // Teachers author, they don't learn (D-150) — but preview is an authoring
-    // affordance, and a guest has no user to block, so the learner guard is skipped
-    // for ephemeral draws.
+    // affordance, and ephemeral share draws have no persisted attempt, so the learner guard is skipped.
     if (!ephemeral) assertLearner(user!);
 
     const quiz = await prisma.quiz.findUnique({

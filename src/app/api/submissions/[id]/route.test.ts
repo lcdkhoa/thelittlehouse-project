@@ -22,10 +22,14 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth: vi.fn(), requirePermission: vi.fn(), isCourseTeacher: vi.fn() };
 });
 
-vi.mock("@/utils/submission-content", () => ({
-  readSubmissionContent: vi.fn(),
-  getSubmissionFileUrl: vi.fn(),
-}));
+vi.mock("@/utils/submission-content", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/submission-content")>();
+  return {
+    ...actual,
+    readSubmissionContent: vi.fn(),
+    getSubmissionFileUrl: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 
@@ -122,10 +126,17 @@ describe("GET /api/submissions/[id]", () => {
     expect(res.status).toBe(200);
   });
 
-  it("resolves presigned URLs for each attachment", async () => {
+  it("resolves presigned URLs for valid attachments and null for invalid keys", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    const validKey = "courses/c1/submissions/a1/u-student/files/1-a.pdf";
+    const invalidKey = "courses/other/lessons/secret.json";
     prismaMock.submission.findUnique.mockResolvedValue(
-      submission({ attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }] }),
+      submission({
+        attachments: [
+          { key: validKey, name: "a.pdf", size: 1, mime: "application/pdf" },
+          { key: invalidKey, name: "secret.json", size: 1, mime: "application/json" },
+        ],
+      }),
     );
     mockedFileUrl.mockResolvedValue("https://r2/signed" as never);
 
@@ -134,6 +145,9 @@ describe("GET /api/submissions/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.attachments[0].url).toBe("https://r2/signed");
+    expect(body.data.attachments[1].url).toBeNull();
+    expect(mockedFileUrl).toHaveBeenCalledTimes(1);
+    expect(mockedFileUrl).toHaveBeenCalledWith(validKey, "a.pdf");
   });
 
   it("maps an AuthError from requireAuth to its HTTP status", async () => {

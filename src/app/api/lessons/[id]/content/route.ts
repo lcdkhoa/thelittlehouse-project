@@ -30,11 +30,12 @@ export async function GET(req: NextRequest, { params }: Params) {
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
     const gate = await getLessonGate(id, ctx.user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
-    // Guest via share token (D-233): a valid token grants read access to a
-    // shared (e.g. PRIVATE) course's bodies in place of canView.
+    // Access via share token (D-233): a valid token grants read access to a
+    // shared (e.g. PRIVATE) course's bodies in place of canView, regardless of login state.
     const shareToken = req.nextUrl.searchParams.get("share");
-    const guest = !ctx.user && (await verifyShareToken(gate.courseId, shareToken));
-    if (!gate.canView && !guest) return jsonError(404, "Lesson not found");
+    const hasShareAccess =
+      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
+    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked) return jsonError(403, "This module is locked");
 
     const content = await readLessonContent(gate.courseId, id);

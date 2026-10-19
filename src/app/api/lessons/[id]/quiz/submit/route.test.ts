@@ -720,6 +720,22 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
   });
 
+  it("allows a logged-in user with a valid share token to grade ephemerally without persisting", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
   it("exam guest grades only the echoed servedQuestionIds without persisting", async () => {
     const twoQExam = {
       ...legacyQuiz,

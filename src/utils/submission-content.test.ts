@@ -14,6 +14,7 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
 import {
   deleteSubmissionContent,
   getSubmissionFileUrl,
+  isSubmissionFileKey,
   readSubmissionContent,
   submissionContentKey,
   submissionFileKey,
@@ -130,5 +131,32 @@ describe("getSubmissionFileUrl", () => {
   it("rethrows other errors", async () => {
     getSignedUrl.mockRejectedValue(new Error("boom"));
     await expect(getSubmissionFileUrl("k", "f.pdf")).rejects.toThrow("boom");
+  });
+});
+
+describe("isSubmissionFileKey", () => {
+  it("returns true for a valid key matching the exact course, assignment, and user prefix", () => {
+    const validKey = "courses/c1/submissions/a1/u1/files/1729000000-doc.pdf";
+    expect(isSubmissionFileKey(validKey, "c1", "a1", "u1")).toBe(true);
+  });
+
+  it("returns false for keys with path traversal or belonging to different course/assignment/user", () => {
+    expect(
+      isSubmissionFileKey("courses/c2/submissions/a1/u1/files/1-doc.pdf", "c1", "a1", "u1"),
+    ).toBe(false);
+    expect(
+      isSubmissionFileKey("courses/c1/submissions/a2/u1/files/1-doc.pdf", "c1", "a1", "u1"),
+    ).toBe(false);
+    expect(
+      isSubmissionFileKey("courses/c1/submissions/a1/u2/files/1-doc.pdf", "c1", "a1", "u1"),
+    ).toBe(false);
+    expect(isSubmissionFileKey("courses/c1/lessons/l1.json", "c1", "a1", "u1")).toBe(false);
+    expect(
+      isSubmissionFileKey("courses/c1/submissions/a1/u1/files/../l1.json", "c1", "a1", "u1"),
+    ).toBe(false);
+    expect(isSubmissionFileKey("courses/c1/submissions/a1/u1/files/", "c1", "a1", "u1")).toBe(
+      false,
+    );
+    expect(isSubmissionFileKey(123 as unknown as string, "c1", "a1", "u1")).toBe(false);
   });
 });

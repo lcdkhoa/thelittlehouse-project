@@ -5,7 +5,11 @@ import { parseQuestions } from "@/lib/assignment-questions";
 import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { getSubmissionFileUrl, readSubmissionContent } from "@/utils/submission-content";
+import {
+  getSubmissionFileUrl,
+  isSubmissionFileKey,
+  readSubmissionContent,
+} from "@/utils/submission-content";
 import { submissionGradeSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -62,7 +66,13 @@ export async function GET(req: NextRequest, { params }: Params) {
     const content = await readSubmissionContent(courseId, sub.assignment.id, sub.userId);
     const list = (Array.isArray(sub.attachments) ? sub.attachments : []) as unknown as Attachment[];
     const attachments = await Promise.all(
-      list.map(async (a) => ({ ...a, url: await getSubmissionFileUrl(a.key, a.name) })),
+      list.map(async (a) => {
+        const valid = isSubmissionFileKey(a.key, courseId, sub.assignment.id, sub.userId);
+        return {
+          ...a,
+          url: valid ? await getSubmissionFileUrl(a.key, a.name) : null,
+        };
+      }),
     );
     return jsonOk({ ...sub, content, attachments });
   } catch (error) {
