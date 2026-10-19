@@ -82,6 +82,11 @@ describe("getAuthContext", () => {
     expect(await getAuthContext(makeReq())).toEqual({ user: null });
   });
 
+  it("returns a null user when the user is banned", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ banned: true }) });
+    expect(await getAuthContext(makeReq())).toEqual({ user: null });
+  });
+
   it("maps a session, defaulting tier to free and parsing tierExpiresAt", async () => {
     mockGetSession.mockResolvedValue({ user: sessionUser({ tier: undefined }) });
     const ctx = await getAuthContext(makeReq());
@@ -298,6 +303,11 @@ describe("getCurrentUser (Server Component / server action, no NextRequest)", ()
 
   it("returns null when the session carries no user", async () => {
     mockGetSession.mockResolvedValue({ user: null });
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("returns null when the user is banned", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ banned: true }) });
     expect(await getCurrentUser()).toBeNull();
   });
 

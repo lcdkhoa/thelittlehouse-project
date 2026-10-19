@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { evictUserSessions } from "@/lib/session-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,8 +14,8 @@ const DEMO_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 // bằng CRON_SECRET, không có session. Vẫn có hiệu lực đầy đủ với LƯỢT ĐĂNG
 // NHẬP TIẾP THEO: cờ `banned` được chính admin plugin đọc thẳng từ DB ở hook
 // session.create.before (node_modules/better-auth/dist/plugins/admin/
-// admin.mjs:33-49), không quan tâm ai/bằng cách nào set nó. Không tự huỷ một
-// session ĐANG SỐNG sẵn có — xem spec §"Tự khoá sau 14 ngày" cho giới hạn này.
+// admin.mjs:33-49), không quan tâm ai/bằng cách nào set nó. Đồng thời huỷ mọi
+// session ĐANG SỐNG (Redis + Postgres) qua evictUserSessions để ngăn zombie session.
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest) {
           updatedAt: new Date(),
         },
       });
+      await evictUserSessions(u.id);
     }
 
     return NextResponse.json({ success: true, expiredCount: expired.length });

@@ -103,6 +103,7 @@ function readRoleChosenAt(user: unknown): Date | null {
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session?.user) return { user: null };
+  if ((session.user as { banned?: boolean | null }).banned) return { user: null };
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
   return {
     user: {
@@ -263,6 +264,7 @@ export async function requireAdmin(req: NextRequest): Promise<AuthUser> {
 export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
+  if ((session.user as { banned?: boolean | null }).banned) return null;
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
   return {
     id: session.user.id,
