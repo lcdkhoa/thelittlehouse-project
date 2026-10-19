@@ -14,6 +14,7 @@ vi.mock("@/lib/auth", () => {
   return {
     AuthError,
     requireAuth: vi.fn(async () => ({ id: "u1", role: "teacher" })),
+    isCourseTeacher: vi.fn(async () => true),
   };
 });
 vi.mock("@/lib/prisma", () => ({
@@ -37,7 +38,7 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin } from "@/lib/media-storage";
 
@@ -157,5 +158,15 @@ describe("POST /api/media/video/create", () => {
   it("maps a validation failure (missing title) to 400 via handleApiError", async () => {
     const res = await POST(req({ size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
     expect(res.status).toBe(400);
+  });
+
+  it("rejects a teacher who is not owner or co-teacher of the course (403)", async () => {
+    vi.mocked(isCourseTeacher).mockResolvedValueOnce(false);
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c-other" }),
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toBe("You do not have permission for this course");
   });
 });

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -67,6 +67,11 @@ export async function POST(req: NextRequest) {
         select: { owner: { select: { tier: true, tierExpiresAt: true } } },
       });
       if (!course) return jsonError(404, "Course not found");
+
+      const isTeacher = await isCourseTeacher(user.id, courseId);
+      if (!isTeacher) {
+        return jsonError(403, "You do not have permission for this course");
+      }
       // Effective tier: a paid tier that has expired (before the daily cron
       // flips the column) reads as free, so it can't grant a larger cap.
       ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
