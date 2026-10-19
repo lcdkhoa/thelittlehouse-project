@@ -62,12 +62,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     // nhân sự: `staffBypass` dưới đây vẫn tắt với khách, nên họ đi tiếp xuống
     // đường học sinh và nhận payload ĐÃ lược đáp án.
     //
-    // `!ctx.user &&` là CỐ Ý: người đã đăng nhập mà chưa có quyền phải đi cổng
-    // ghi danh ở `learn/page.tsx` (luật L1/L2/L3), không được xem chay — nếu
-    // không thì `getLessonGate` chặn mọi API GHI và họ học xong mất sạch.
     const shareToken = req.nextUrl.searchParams.get("share");
-    const guest = !ctx.user && (await verifyShareToken(gate.courseId, shareToken));
-    if (!gate.canView && !guest) return jsonError(404, "Lesson not found");
+    const hasShareAccess =
+      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
+    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     const staffBypass = gate.isOwnerOrAdmin && !simulate;
     if (gate.lock.locked && !staffBypass) return jsonError(403, "This module is locked");
 

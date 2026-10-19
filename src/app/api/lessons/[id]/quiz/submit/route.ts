@@ -36,12 +36,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     const gate = await getLessonGate(id, user, { simulate });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Guest via share token (D-233): grades through the same path but persists
+    // Share token access (D-233): grades through the same path but persists
     // nothing (mirrors preview). The token grants access in place of canView.
     const shareToken = req.nextUrl.searchParams.get("share");
-    const guest = !user && (await verifyShareToken(gate.courseId, shareToken));
-    if (!user && !guest) return jsonError(401, "Authentication required");
-    if (!guest && !gate.canView) return jsonError(404, "Lesson not found");
+    const needsToken = !user || !gate.canView;
+    const validShareToken =
+      needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
+    if (!user && !validShareToken) return jsonError(401, "Authentication required");
+    if (!gate.canView && !validShareToken) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
@@ -62,11 +64,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     // learner started with — never the live question list. Load the pending
     // attempt and restrict grading to its served question set.
     const exam = isExamQuiz(quiz);
-    // Ephemeral grading (no persistence): owner/admin preview (D-227) OR an
-    // anonymous guest (D-233). Both grade the served subset and return before any
-    // DB write. `preview0` drives the served-ids branch + the no-persist return.
+    // Ephemeral grading (no persistence): owner/admin preview (D-227) OR
+    // share token access without direct canView (D-233) OR anonymous guest.
+    // All grade the served subset and return before any DB write.
     const preview0 =
-      (req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin) || guest;
+      (req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin) ||
+      !gate.canView ||
+      !user;
     let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
       null;
     let gradableQuestions = quiz.questions;

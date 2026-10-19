@@ -171,6 +171,19 @@ describe("GET /api/lessons/[id]/content", () => {
     expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
   });
 
+  it("serves the body to a logged-in user with a valid share token when course is not directly viewable", async () => {
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u-student", role: "student", email: "student@example.com" },
+    } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=tok"), params);
+    expect(res.status).toBe(200);
+    expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
+  });
+
   it("404s a guest whose token does not match", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));

@@ -765,6 +765,22 @@ describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
     expect(mockedAssertLearner).not.toHaveBeenCalled();
   });
 
+  it("allows a logged-in user with a valid share token to start quiz ephemerally without enrollment", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+
+    const res = await POST(makeReq({}, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.attemptId).toBeNull();
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
+  });
+
   it("anonymous with no valid token is unauthorized", async () => {
     asUser(null);
     mockedVerifyShareToken.mockResolvedValue(false);
