@@ -1397,6 +1397,8 @@ export const liveSessionSchema = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
   startsAt: z.coerce.date(),
   durationMinutes: z.coerce.number().int().min(5).max(600).optional().default(60),
+  // Class receiving the session; null/absent = the whole course (P3-5).
+  classId: z.string().min(1).nullable().optional(),
 });
 
 // `durationMinutes` defaults to 60 on create; see `withoutDefaults` for why a

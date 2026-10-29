@@ -26,12 +26,16 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ upsertLiveSessionReminder: vi.fn() }));
+vi.mock("@/lib/live-session-class", () => ({
+  resolveSessionClassId: vi.fn(async (_courseId: string, id: string | null) => id ?? null),
+}));
 
 import { GET, POST } from "./route";
 import { AuthError, requireAuth, requirePermission } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { getCourseOwner } from "@/lib/course-access";
 import { upsertLiveSessionReminder } from "@/lib/notifications";
+import { resolveSessionClassId } from "@/lib/live-session-class";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -237,5 +241,131 @@ describe("POST /api/courses/[id]/sessions", () => {
     mockedGetCourseOwner.mockResolvedValue(null as never);
     const res = await POST(makeReq(validBody), params);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("Buổi live theo lớp (P3-5) — đủ vai", () => {
+  const sessions = () => [
+    {
+      id: "s-all",
+      classId: null,
+      url: "https://m/a",
+      startsAt: new Date(future),
+      durationMinutes: 60,
+    },
+    {
+      id: "s-A",
+      classId: "clsA",
+      url: "https://m/b",
+      startsAt: new Date(future),
+      durationMinutes: 60,
+    },
+    {
+      id: "s-B",
+      classId: "clsB",
+      url: "https://m/c",
+      startsAt: new Date(future),
+      durationMinutes: 60,
+    },
+  ];
+  const ids = (body: { data: { id: string }[] }) => body.data.map((s) => s.id);
+
+  it("HỌC SINH lớp A thấy buổi cả khoá + buổi lớp A, KHÔNG thấy buổi lớp B", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "s1", role: "student" } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "t1",
+      teachers: [],
+      enrollments: [{ id: "e1", classId: "clsA" }],
+    });
+    prismaMock.liveSession.findMany.mockResolvedValue(sessions());
+    expect(ids(await (await GET(makeReq(), params)).json())).toEqual(["s-all", "s-A"]);
+  });
+
+  it("HỌC SINH tự do (lớp OPEN) chỉ thấy buổi cả khoá", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "s2", role: "student" } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "t1",
+      teachers: [],
+      enrollments: [{ id: "e2", classId: "cls-open" }],
+    });
+    prismaMock.liveSession.findMany.mockResolvedValue(sessions());
+    expect(ids(await (await GET(makeReq(), params)).json())).toEqual(["s-all"]);
+  });
+
+  it("GET yêu cầu cột classId từ DB", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "t1",
+      teachers: [],
+      enrollments: [],
+    });
+    prismaMock.liveSession.findMany.mockResolvedValue([]);
+    await GET(makeReq(), params);
+    expect(prismaMock.liveSession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ classId: true }) }),
+    );
+  });
+
+  it.each([
+    ["CHỦ KHOÁ", { id: "t1", role: "teacher" }, { ownerId: "t1", teachers: [] }],
+    [
+      "TRỢ GIẢNG ACCEPTED",
+      { id: "co1", role: "teacher" },
+      { ownerId: "t1", teachers: [{ id: "ct1" }] },
+    ],
+    ["ADMIN", { id: "a1", role: "admin" }, { ownerId: "t1", teachers: [] }],
+    [
+      "CHỦ KHOÁ đang ở vai student (D-373)",
+      { id: "t1", role: "student" },
+      { ownerId: "t1", teachers: [] },
+    ],
+  ])("%s thấy buổi của MỌI lớp", async (_label, user, course) => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+    prismaMock.course.findUnique.mockResolvedValue({ ...course, enrollments: [] });
+    prismaMock.liveSession.findMany.mockResolvedValue(sessions());
+    expect(ids(await (await GET(makeReq(), params)).json())).toEqual(["s-all", "s-A", "s-B"]);
+  });
+
+  it("POST với classId ⇒ kiểm lớp, lưu classId, nhắc mang classId", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "t1" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "t1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "Toán",
+      slug: "toan",
+      owner: { tier: "premium", tierExpiresAt: null },
+    });
+    mockedRequireFeatureForTier.mockResolvedValue(undefined as never);
+    prismaMock.liveSession.create.mockResolvedValue({ id: "s-new" });
+
+    const res = await POST(
+      makeReq({ title: "Buổi 1", url: "https://meet/x", startsAt: future, classId: "clsA" }),
+      params,
+    );
+
+    expect(res.status).toBe(201);
+    expect(resolveSessionClassId).toHaveBeenCalledWith("c1", "clsA");
+    expect(prismaMock.liveSession.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ classId: "clsA" }),
+    });
+    expect(mockedReminder).toHaveBeenCalledWith(expect.objectContaining({ classId: "clsA" }));
+  });
+
+  it("POST không gửi classId ⇒ buổi cả khoá (classId null)", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "t1" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "t1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "Toán",
+      slug: "toan",
+      owner: { tier: "premium", tierExpiresAt: null },
+    });
+    mockedRequireFeatureForTier.mockResolvedValue(undefined as never);
+    prismaMock.liveSession.create.mockResolvedValue({ id: "s-new" });
+
+    await POST(makeReq({ title: "Buổi 1", url: "https://meet/x", startsAt: future }), params);
+
+    expect(prismaMock.liveSession.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ classId: null }),
+    });
+    expect(mockedReminder).toHaveBeenCalledWith(expect.objectContaining({ classId: null }));
   });
 });
