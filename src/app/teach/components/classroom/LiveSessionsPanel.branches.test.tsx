@@ -9,12 +9,10 @@ import LiveSessionsPanel from "./LiveSessionsPanel";
 // join-button visibility by role/status/url, PATCH (edit) save, error-message
 // fallbacks, duration/note field edge cases, and delete failure.
 
+// The panel gates live_sessions on the course OWNER's tier (D-219).
 const flags = vi.hoisted(() => ({ canCreate: true }));
-vi.mock("@/contexts/EntitlementContext", () => ({
-  useFeature: (key: string) => ({
-    allowed: key === "live_sessions" ? flags.canCreate : true,
-    requiredPlan: null,
-  }),
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: (key: string) => (key === "live_sessions" ? flags.canCreate : false),
 }));
 
 const apiClientMock = vi.hoisted(() => vi.fn());

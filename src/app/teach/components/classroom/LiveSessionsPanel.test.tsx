@@ -5,12 +5,24 @@ import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import LiveSessionsPanel from "./LiveSessionsPanel";
 
-const flags = vi.hoisted(() => ({ canCreate: true }));
+// actorLive = the signed-in user's own plan; ownerLive = the course owner's plan.
+// The server gates live_sessions on the OWNER's tier and skips the gate for admin.
+const flags = vi.hoisted(() => ({
+  actorLive: true,
+  ownerLive: true,
+  role: "teacher" as string,
+}));
 vi.mock("@/contexts/EntitlementContext", () => ({
   useFeature: (key: string) => ({
-    allowed: key === "live_sessions" ? flags.canCreate : true,
+    allowed: key === "live_sessions" ? flags.actorLive : true,
     requiredPlan: null,
   }),
+}));
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: (key: string) => (key === "live_sessions" ? flags.ownerLive : false),
+}));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "u1", role: flags.role } }),
 }));
 
 const apiClientMock = vi.hoisted(() => vi.fn());
@@ -64,7 +76,9 @@ function renderPanel(props: Partial<Parameters<typeof LiveSessionsPanel>[0]> = {
 }
 
 beforeEach(() => {
-  flags.canCreate = true;
+  flags.actorLive = true;
+  flags.ownerLive = true;
+  flags.role = "teacher";
   apiClientMock.mockReset();
   apiClientMock.mockResolvedValue([SESSION]);
 });
@@ -93,11 +107,40 @@ describe("LiveSessionsPanel", () => {
   });
 
   it("disables the form fields when live_sessions is not entitled", async () => {
-    flags.canCreate = false;
+    flags.actorLive = false;
+    flags.ownerLive = false;
     renderPanel();
     await screen.findByText("Kickoff call");
     expect(screen.getByLabelText("Session title")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Schedule session" })).toBeDisabled();
+  });
+
+  describe("gate on the course OWNER's tier (D-219)", () => {
+    it("CO-TEACHER on a free plan, owner entitled ⇒ form enabled (server accepts)", async () => {
+      flags.actorLive = false;
+      flags.ownerLive = true;
+      renderPanel();
+      await screen.findByText("Kickoff call");
+      expect(screen.getByLabelText("Session title")).toBeEnabled();
+    });
+
+    it("CO-TEACHER on a paid plan, owner not entitled ⇒ form locked (server would 403)", async () => {
+      flags.actorLive = true;
+      flags.ownerLive = false;
+      renderPanel();
+      await screen.findByText("Kickoff call");
+      expect(screen.getByLabelText("Session title")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Schedule session" })).toBeDisabled();
+    });
+
+    it("ADMIN ⇒ form enabled even when the owner is not entitled (route skips the gate)", async () => {
+      flags.role = "admin";
+      flags.actorLive = false;
+      flags.ownerLive = false;
+      renderPanel();
+      await screen.findByText("Kickoff call");
+      expect(screen.getByLabelText("Session title")).toBeEnabled();
+    });
   });
 
   it("creates a session via POST /api/courses/[id]/sessions", async () => {

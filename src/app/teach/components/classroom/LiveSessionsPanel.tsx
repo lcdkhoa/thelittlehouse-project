@@ -19,8 +19,9 @@ import { VideoIcon, LockIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
-import { useFeature } from "@/contexts/EntitlementContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiClient } from "@/utils/api-client";
 
@@ -71,7 +72,11 @@ export default function LiveSessionsPanel({
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
-  const { allowed: canCreate } = useFeature(FEATURES.LIVE_SESSIONS);
+  // The route gates on the course OWNER's tier and skips the gate for admin (D-219):
+  // a co-teacher's own plan must not decide the padlock.
+  const { user } = useAuth();
+  const ownerCanCreate = useOwnerFeature(FEATURES.LIVE_SESSIONS);
+  const canCreate = user?.role === "admin" || ownerCanCreate;
 
   const [items, setItems] = useState<LiveSession[] | null>(null);
   const [title, setTitle] = useState("");
