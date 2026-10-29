@@ -195,6 +195,8 @@ export const classMembersSchema = z
   .object({
     userIds: z.array(z.string().min(1)).max(200).optional(),
     emails: z.array(z.string().trim().toLowerCase().email()).max(200).optional(),
+    // Explicit move from another ACTIVE MANAGED class of the same course (P3-8).
+    transfer: z.boolean().optional(),
   })
   .refine((v) => (v.userIds?.length ?? 0) + (v.emails?.length ?? 0) > 0, {
     message: "userIds or emails is required",

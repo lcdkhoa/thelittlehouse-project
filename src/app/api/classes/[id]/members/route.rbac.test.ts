@@ -49,7 +49,11 @@ beforeEach(() => {
   prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
   prismaMock.course.findUnique.mockResolvedValue({ title: "Toán", slug: "toan" });
   prismaMock.notification.createMany.mockResolvedValue({ count: 1 });
-  vi.mocked(admitToClass).mockResolvedValue({ admitted: ["u1"], skipped: [] });
+  vi.mocked(admitToClass).mockResolvedValue({
+    admitted: ["u1"],
+    skipped: [],
+    inOtherClass: [],
+  });
 });
 
 describe("POST /api/classes/[id]/members — RBAC thật (không mock requirePermission)", () => {
