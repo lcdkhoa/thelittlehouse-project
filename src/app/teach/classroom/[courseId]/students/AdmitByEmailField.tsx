@@ -10,7 +10,12 @@ import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
-type Reject = { email: string; userId?: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
+type Reject = {
+  email: string;
+  userId?: string;
+  reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" | "IN_OTHER_CLASS";
+  classTitle?: string | null;
+};
 
 type AdmitResult = {
   admitted: string[];
@@ -103,6 +108,9 @@ export default function AdmitByEmailField({
   const notEnrolled = (result?.rejected ?? [])
     .filter((r) => r.reason === "NOT_ENROLLED")
     .map((r) => r.email || t("teach.class.unknownAccount"));
+  const inOtherClass = (result?.rejected ?? [])
+    .filter((r) => r.reason === "IN_OTHER_CLASS")
+    .map((r) => `${r.email || t("teach.class.unknownAccount")} — ${r.classTitle ?? ""}`);
 
   const body = (
     <Stack spacing={1.5}>
@@ -162,6 +170,11 @@ export default function AdmitByEmailField({
           {notEnrolled.length > 0 ? (
             <ModernAlert severity="warning">
               {t("teach.class.resultNotEnrolled", { emails: notEnrolled.join(", ") })}
+            </ModernAlert>
+          ) : null}
+          {inOtherClass.length > 0 ? (
+            <ModernAlert severity="warning">
+              {t("teach.class.resultInOtherClass", { list: inOtherClass.join(", ") })}
             </ModernAlert>
           ) : null}
         </Stack>

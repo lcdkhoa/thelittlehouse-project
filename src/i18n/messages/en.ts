@@ -3030,6 +3030,8 @@ export const en: Messages = {
       resultInvited: "Invited {count} email(s)",
       resultTeacherAccount: "Teacher accounts cannot be admitted: {emails}",
       resultNotEnrolled: "Not enrolled / invalid: {emails}",
+      resultInOtherClass:
+        "Already in another class — use “Move to class…” on that learner's row: {list}",
       pendingInvitesTitle: "Pending invites",
       pendingInvitesEmpty: "No pending invites.",
       invitePending: "Pending",

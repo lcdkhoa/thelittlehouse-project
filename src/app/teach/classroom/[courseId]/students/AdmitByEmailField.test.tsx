@@ -100,6 +100,39 @@ describe("AdmitByEmailField", () => {
     });
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
+
+  it("P3-8: names learners already in another class together with that class's title", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            admitted: [],
+            skipped: [],
+            invited: [],
+            rejected: [
+              { email: "a@x.com", userId: "u1", reason: "IN_OTHER_CLASS", classTitle: "Morning" },
+            ],
+          },
+        }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <AdmitByEmailField classId="cls-m" />
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    await user.type(screen.getByLabelText(/email@example.com/i), "a@x.com");
+    await user.click(screen.getByRole("button", { name: /^Send$/i }));
+    expect(await screen.findByText(/Already in another class/i)).toHaveTextContent(
+      "a@x.com — Morning",
+    );
+  });
 });
 
 describe("AdmitByEmailField embedded", () => {
