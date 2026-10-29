@@ -2971,9 +2971,6 @@ export const vi = {
       fieldNote: "Ghi chú (tuỳ chọn)",
       fieldStartsAt: "Ngày bắt đầu",
       fieldEndsAt: "Ngày kết thúc",
-      fieldAnchor: "Mốc lịch module",
-      anchorClassStart: "Theo ngày bắt đầu lớp",
-      anchorEnrollment: "Theo ngày ghi danh từng em",
       endReview: "Cho xem lại bài",
       endReviewHelp:
         "Học viên vẫn xem lại được bài, nhưng bạn không còn chấm bài / xem roster của lớp này",
@@ -2991,8 +2988,6 @@ export const vi = {
       endSuccess: "Đã kết thúc lớp",
       deleteSuccess: "Đã xoá lớp",
       requestFailed: "Không thực hiện được. Thử lại.",
-      errorActiveExists:
-        "Khóa này đã có một lớp đang mở. Hãy kết thúc lớp đó trước khi mở lớp mới.",
       errorHasHistory:
         "Lớp đã có học viên từng tham gia nên không xoá được — bạn chỉ có thể kết thúc lớp.",
       errorOpenImmutable: "Lớp Học tự do không sửa, không kết thúc và không xoá được.",

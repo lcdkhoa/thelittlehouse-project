@@ -2980,9 +2980,6 @@ export const en: Messages = {
       fieldNote: "Note (optional)",
       fieldStartsAt: "Start date",
       fieldEndsAt: "End date",
-      fieldAnchor: "Module schedule anchor",
-      anchorClassStart: "From class start date",
-      anchorEnrollment: "From each learner's enrollment date",
       endReview: "Keep review access",
       endReviewHelp:
         "Learners can still review content, but you can no longer grade or see this class roster",
@@ -3000,7 +2997,6 @@ export const en: Messages = {
       endSuccess: "Class ended",
       deleteSuccess: "Class deleted",
       requestFailed: "That didn't work. Try again.",
-      errorActiveExists: "This course already has an open class. End it before creating a new one.",
       errorHasHistory:
         "This class already has member history and cannot be deleted — you can only end it.",
       errorOpenImmutable: "The self-paced class cannot be edited, ended, or deleted.",
