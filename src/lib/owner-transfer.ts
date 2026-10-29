@@ -169,13 +169,28 @@ export async function collectFacts(
     }),
     // `LessonAttachment` là bảng riêng (D-329) và cũng đổi chủ theo khoá học.
     db.lessonAttachment.aggregate({ where: { courseId }, _sum: { sizeBytes: true } }),
-    // Khoá ở MỌI tầng (D-410): người nhận thiếu gói phải được cảnh báo kể cả khi chỉ
-    // một nhóm hoặc một bài bị khoá.
+    // Khoá ở MỌI tầng (D-410) + khoá đặt riêng theo lớp (pha 3): người nhận thiếu gói
+    // phải được cảnh báo kể cả khi chỉ một lớp tự đặt lịch hoặc mật khẩu.
     Promise.all([
       db.module.count({ where: { courseId, OR: LOCK_OR } }),
       db.section.count({ where: { module: { courseId }, OR: LOCK_OR } }),
       db.lesson.count({ where: { module: { courseId }, OR: LOCK_OR } }),
-    ]).then(([modules, sections, lessons]) => modules + sections + lessons),
+      db.classScheduleOverride.count({
+        where: {
+          class: { courseId },
+          OR: [
+            {
+              windowSet: true,
+              OR: [{ availableFrom: { not: null } }, { availableUntil: { not: null } }],
+            },
+            { passwordSet: true, passwordHash: { not: null } },
+          ],
+        },
+      }),
+    ]).then(
+      ([modules, sections, lessons, classOverrides]) =>
+        modules + sections + lessons + classOverrides,
+    ),
     collectAdvancedContent(db, courseId),
     course.ownerId
       ? db.courseSetting.findUnique({

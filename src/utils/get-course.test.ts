@@ -228,6 +228,37 @@ describe("khoá nhóm/bài trong cây editor (D-410)", () => {
   });
 });
 
+describe("getCourseDetailById — lịch theo lớp (P3-2)", () => {
+  const clearedPassword = {
+    moduleId: "m1",
+    sectionId: null,
+    lessonId: null,
+    windowSet: false,
+    availableFrom: null,
+    availableUntil: null,
+    dueSet: false,
+    dueAt: null,
+    passwordSet: true,
+    passwordHash: null,
+  };
+
+  it("HỌC SINH: lớp bỏ mật khẩu chương ⇒ không khoá, hasPassword false", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([baseModule({ passwordHash: "h" })]));
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([clearedPassword]);
+    const result = await getCourseDetailById("c1", user);
+    expect(result!.modules[0].hasPassword).toBe(false);
+    expect(result!.modules[0].locked).toBe(false);
+  });
+
+  it("CHỦ KHOÁ ⇒ vẫn thấy mật khẩu khoá và không đọc ghi đè", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse([baseModule({ passwordHash: "h" })]));
+    const owner = { id: "owner-1", email: "o@x.com", role: "teacher" };
+    const result = await getCourseDetailById("c1", owner);
+    expect(result!.modules[0].hasPassword).toBe(true);
+    expect(prismaMock.classScheduleOverride.findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("getCourseDetailBySlug", () => {
   it("returns null when the course does not exist", async () => {
     prismaMock.course.findUnique.mockResolvedValue(null);

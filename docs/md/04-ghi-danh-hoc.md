@@ -120,6 +120,14 @@ Mật khẩu + lịch không chỉ ở `Module` mà cả `Section` (nhóm) và `
 
 Không làm: điều kiện "phải hoàn thành X trước" (owner bỏ hẳn, 2026-10-07).
 
+### 4.3c Lịch / mật khẩu theo lớp (D-432, pha 3 đợt 2)
+
+Mỗi lớp `MANAGED` có thể ghi đè cửa sổ mở/đóng, hạn nộp bài tập và mật khẩu của từng chương / nhóm / bài — model `ClassScheduleOverride` (`prisma/schema.prisma:1374`). Ba cờ `*Set` (`windowSet` / `dueSet` / `passwordSet`) phân biệt **kế thừa khoá** / **đặt riêng** / **bỏ cho lớp này** (Cách C; đảo offset S3 của spec gốc).
+
+- **Áp dụng lúc đọc**: `loadViewerOverrides()` (`src/lib/class-schedule.ts:24`) — staff / khách / học tự do (`OPEN`) nhận `NO_OVERRIDES`; học viên trong lớp `MANAGED` nhận map ghi đè của lớp đó. `lessonLockTiers(…, overrides)` (`src/lib/module-gating.ts:105`) bắt buộc tham số thứ hai; `getLessonGate()` (`src/lib/course-access.ts:324`) trả thêm `lessonOverride` để hạn nộp đi qua `resolveDueAt()` (`src/lib/class-schedule-core.ts:78`).
+- **Ghi**: `PUT /api/classes/[id]/schedule/[scope]/[targetId]` + `POST …/schedule/shift` (`src/app/api/classes/[id]/schedule/**`) — cùng RBAC `update`/`class` như roster; UI tab **Lịch lớp** (`src/app/teach/classroom/[courseId]/schedule/`).
+- **Cổng gói**: bật cửa sổ / mật khẩu riêng đo trên tier **chủ khoá** (`module_access_lock`, D-219); hạn nộp không bị gác; đường gỡ / kế thừa không bị gác.
+
 ### 4.4 Tính % tiến độ khoá học
 
 `getCoursePlayerData()` (`src/utils/get-course-player.ts:81`) — không có bảng "progress %" riêng, tính runtime mỗi lần load player:

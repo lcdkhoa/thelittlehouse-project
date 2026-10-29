@@ -733,3 +733,63 @@ describe("getCoursePlayerData — khoá hiệu lực 3 tầng (D-410)", () => {
     }
   });
 });
+
+describe("getCoursePlayerData — lịch theo lớp (P3-2)", () => {
+  const ov = (over: Record<string, unknown>) => ({
+    moduleId: null,
+    sectionId: null,
+    lessonId: null,
+    windowSet: false,
+    availableFrom: null,
+    availableUntil: null,
+    dueSet: false,
+    dueAt: null,
+    passwordSet: false,
+    passwordHash: null,
+    ...over,
+  });
+  const farFuture = new Date("2999-01-01");
+
+  beforeEach(() => {
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+  });
+
+  it("HỌC SINH trong lớp: lớp mở chương khoá còn hẹn ⇒ chương + bài mở, giữ nội dung", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({
+        enrollments: [{ lastLessonId: null }],
+        modules: [
+          moduleRow({ availableFrom: farFuture, lessons: [lesson({ videoUrl: "http://v" })] }),
+        ],
+      }),
+    );
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      ov({ moduleId: "m1", windowSet: true }),
+    ]);
+
+    const data = await getCoursePlayerData("course-1", student);
+
+    expect(data!.modules[0].lock.locked).toBe(false);
+    expect(data!.modules[0].lessons[0].lock.locked).toBe(false);
+    expect(data!.modules[0].lessons[0].videoUrl).toBe("http://v");
+  });
+
+  it("HỌC SINH không ở lớp nào (không có ghi đè) ⇒ lịch khoá vẫn khoá", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ modules: [moduleRow({ availableFrom: farFuture })] }),
+    );
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+    const data = await getCoursePlayerData("course-1", student);
+    expect(data!.modules[0].lock.locked).toBe(true);
+  });
+
+  it("CHỦ KHOÁ mô phỏng ⇒ không nạp ghi đè, thấy lịch khoá", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ modules: [moduleRow({ availableFrom: farFuture })] }),
+    );
+    const data = await getCoursePlayerData("course-1", owner, { simulate: true });
+    expect(prismaMock.classScheduleOverride.findMany).not.toHaveBeenCalled();
+    expect(data!.modules[0].lock.locked).toBe(true);
+  });
+});

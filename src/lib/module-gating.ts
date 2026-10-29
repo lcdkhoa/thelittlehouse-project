@@ -1,4 +1,5 @@
 import "server-only";
+import { applyLockOverride, type ClassOverrideMap } from "./class-schedule-core";
 
 /**
  * Gating engine (pure; module / section / lesson). Computes whether a module is locked for a viewer
@@ -96,16 +97,23 @@ function toTier(scope: LockScope, row: { id: string } & LockColumns): LockTier {
   };
 }
 
-/** Các tầng chứa một bài, theo thứ tự NGOÀI → TRONG. Bài không thuộc nhóm có hai tầng. */
-export function lessonLockTiers(input: {
-  module: { id: string } & LockColumns;
-  section: ({ id: string } & LockColumns) | null;
-  lesson: { id: string } & LockColumns;
-}): LockTier[] {
+/**
+ * Các tầng chứa một bài, theo thứ tự NGOÀI → TRONG. Bài không thuộc nhóm có hai tầng.
+ * `overrides` is REQUIRED on purpose: every caller must decide which class schedule
+ * applies (pass `NO_OVERRIDES` for staff, guests and self-paced learners).
+ */
+export function lessonLockTiers(
+  input: {
+    module: { id: string } & LockColumns;
+    section: ({ id: string } & LockColumns) | null;
+    lesson: { id: string } & LockColumns;
+  },
+  overrides: ClassOverrideMap,
+): LockTier[] {
   return [
-    toTier("module", input.module),
-    ...(input.section ? [toTier("section", input.section)] : []),
-    toTier("lesson", input.lesson),
+    toTier("module", applyLockOverride(input.module, overrides)),
+    ...(input.section ? [toTier("section", applyLockOverride(input.section, overrides))] : []),
+    toTier("lesson", applyLockOverride(input.lesson, overrides)),
   ];
 }
 

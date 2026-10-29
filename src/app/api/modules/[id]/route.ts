@@ -3,6 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
+import { loadViewerOverrides } from "@/lib/class-schedule";
+import { applyLockOverride } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
@@ -45,10 +47,14 @@ export async function GET(req: NextRequest, { params }: Params) {
     // locked for this non-privileged viewer. `access.isOwnerOrAdmin` is
     // team-aware (owner/admin/co-teacher — Phase 13b). Mirrors get-course.ts.
     const isOwnerOrAdmin = access.isOwnerOrAdmin;
+    const overrides = await loadViewerOverrides(ctx.user?.id ?? null, mod.courseId, {
+      isStaff: isOwnerOrAdmin,
+    });
+    const modEff = applyLockOverride(mod, overrides);
     const lock = computeModuleLock({
-      passwordHash: mod.passwordHash,
-      availableFrom: mod.availableFrom,
-      availableUntil: mod.availableUntil,
+      passwordHash: modEff.passwordHash,
+      availableFrom: modEff.availableFrom,
+      availableUntil: modEff.availableUntil,
       isUnlocked: mod.unlocks.length > 0,
       isOwnerOrAdmin,
     });
@@ -62,22 +68,25 @@ export async function GET(req: NextRequest, { params }: Params) {
     const sectionById = new Map(sections.map((s) => [s.id, s]));
     const safeLessons = lessons.map(({ unlocks: _lessonUnlocks, ...l }) => {
       const lessonLock = computeAccessLock({
-        tiers: lessonLockTiers({
-          module: flat,
-          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-          lesson: l,
-        }),
+        tiers: lessonLockTiers(
+          {
+            module: flat,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          },
+          overrides,
+        ),
         unlockedIds,
         isOwnerOrAdmin,
       });
-      const safe = serializeLockable(l);
+      const safe = serializeLockable(applyLockOverride(l, overrides));
       return lessonLock.locked
         ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
         : safe;
     });
 
     return jsonOk({
-      ...serializeModule(flat),
+      ...serializeModule(applyLockOverride(flat, overrides)),
       locked: lock.locked,
       lockReasons: lock.reasons,
       lessons: safeLessons,

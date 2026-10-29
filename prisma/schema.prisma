@@ -794,6 +794,7 @@ model Module {
   sections       Section[]
   lessons        Lesson[]
   unlocks        ModuleUnlock[]
+  classOverrides ClassScheduleOverride[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -863,6 +864,7 @@ model Lesson {
   availableFrom       DateTime?
   availableUntil      DateTime?
   unlocks             LessonUnlock[]
+  classOverrides      ClassScheduleOverride[]
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
@@ -1083,6 +1085,7 @@ model Section {
   availableFrom  DateTime?
   availableUntil DateTime?
   unlocks        SectionUnlock[]
+  classOverrides ClassScheduleOverride[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -1306,6 +1309,7 @@ model Class {
   invites       ClassInvite[]
   notifications Notification[]
   liveSessions  LiveSession[]
+  scheduleOverrides ClassScheduleOverride[]
   // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
   // "đúng một lớp OPEN mỗi khóa" ở mức DB.
   openForCourse Course?        @relation("CourseOpenClass")
@@ -1360,6 +1364,42 @@ model ClassInvite {
   @@unique([classId, email])
   @@index([email, status])
   @@map("class_invites")
+  @@schema("littlehouse")
+}
+
+/// Per-class schedule and password for ONE module, section, or lesson (phase 3, P3-2).
+/// Exactly one of moduleId / sectionId / lessonId is non-null (DB CHECK + app check).
+/// Each field group has a *Set flag: false = inherit the course value; true + a value =
+/// the class set its own; true + null = the class REMOVES that date or password.
+model ClassScheduleOverride {
+  id             String    @id @default(cuid())
+  classId        String
+  class          Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  moduleId       String?
+  module         Module?   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  sectionId      String?
+  section        Section?  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  lessonId       String?
+  lesson         Lesson?   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  windowSet      Boolean   @default(false)
+  availableFrom  DateTime?
+  availableUntil DateTime?
+  // Meaningful only on a lessonId row (Assignment is 1-1 with Lesson).
+  dueSet         Boolean   @default(false)
+  dueAt          DateTime?
+  passwordSet    Boolean   @default(false)
+  passwordHash   String?
+  updatedById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([classId, moduleId])
+  @@unique([classId, sectionId])
+  @@unique([classId, lessonId])
+  @@index([moduleId])
+  @@index([sectionId])
+  @@index([lessonId])
+  @@map("class_schedule_overrides")
   @@schema("littlehouse")
 }
 
