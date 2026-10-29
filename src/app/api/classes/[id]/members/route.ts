@@ -19,6 +19,8 @@ type Params = { params: Promise<{ id: string }> };
 //   đã có tài khoản (role student/admin) → nhận vào lớp ngay, TIÊU GHẾ
 //   là tài khoản giáo viên               → rejected (S7: assertLearner cấm họ học)
 //   chưa có tài khoản                    → ClassInvite PENDING, CHƯA tiêu ghế
+//   đang ở lớp MANAGED ACTIVE khác       → rejected IN_OTHER_CLASS, trừ khi body có
+//                                          `transfer: true` (P3-8, nút "Chuyển sang lớp…")
 //
 // Ghế chỉ bị tiêu khi CHẤP NHẬN, không phải khi MỜI — nếu không, giáo viên "giữ
 // chỗ" bằng 200 lời mời không ai nhận và trần thành vô nghĩa.
@@ -45,7 +47,12 @@ export async function POST(req: NextRequest, { params }: Params) {
         })
       : [];
 
-    type Reject = { email: string; userId?: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
+    type Reject = {
+      email: string;
+      userId?: string;
+      reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" | "IN_OTHER_CLASS";
+      classTitle?: string | null;
+    };
     const rejected: Reject[] = known
       .filter((u) => u.role === "teacher")
       .map((u) => ({ email: u.email, reason: "TEACHER_ACCOUNT" as const }));
@@ -98,7 +105,28 @@ export async function POST(req: NextRequest, { params }: Params) {
       classId,
       userIds: [...fromUserIds, ...fromEmails],
       actorId: ctx.user?.id as string,
+      allowTransfer: body.transfer === true,
     });
+
+    // P3-8: learners kept in their current class come back as rejections the UI can name.
+    if (result.inOtherClass.length > 0) {
+      const emailById = new Map(
+        (
+          await prisma.user.findMany({
+            where: { id: { in: result.inOtherClass.map((r) => r.userId) } },
+            select: { id: true, email: true },
+          })
+        ).map((u) => [u.id, u.email]),
+      );
+      for (const r of result.inOtherClass) {
+        rejected.push({
+          email: emailById.get(r.userId) ?? "",
+          userId: r.userId,
+          reason: "IN_OTHER_CLASS",
+          classTitle: r.classTitle,
+        });
+      }
+    }
 
     // ClassInvite for unknown emails — all-or-nothing (F3). Seats are NOT
     // re-checked here for invite-only batches (F2/b); see header comment.

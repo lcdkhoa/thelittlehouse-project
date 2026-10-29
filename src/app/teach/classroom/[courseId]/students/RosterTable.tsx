@@ -32,6 +32,7 @@ import { isBehind } from "@/lib/classroom-filters";
 import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
+import TransferClassDialog, { type TransferTarget } from "./TransferClassDialog";
 
 export interface RosterRow {
   userId: string;
@@ -69,6 +70,8 @@ export default function RosterTable({
   classKind,
   classStatus,
   initialProgressFilter,
+  transferTargets = [],
+  classTitle = null,
 }: {
   courseId: string;
   courseTitle: string;
@@ -78,6 +81,10 @@ export default function RosterTable({
   classStatus: "ACTIVE" | "ENDED";
   /** Mở sẵn bộ lọc tiến độ từ link `?filter=` (Tổng quan → Học sinh). */
   initialProgressFilter?: "behind" | "hasMissing";
+  /** Other ACTIVE MANAGED classes of this course; empty hides "Move to class…". */
+  transferTargets?: TransferTarget[];
+  /** Title of the class being viewed, for the move confirmation text. */
+  classTitle?: string | null;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -89,6 +96,7 @@ export default function RosterTable({
   const [menu, setMenu] = useState<{ anchor: HTMLElement; row: RosterRow } | null>(null);
   const [resetTarget, setResetTarget] = useState<RosterRow | null>(null);
   const [unenrollTarget, setUnenrollTarget] = useState<RosterRow | null>(null);
+  const [transferTarget, setTransferTarget] = useState<RosterRow | null>(null);
   const [removing, setRemoving] = useState(false);
   const { formError, formErrorProps, submit, reset } = useFormErrors({
     t,
@@ -342,6 +350,20 @@ export default function RosterTable({
             secondary={t("teach.class.removeFromClassHelp")}
           />
         </MenuItem>
+        {transferTargets.length > 0 ? (
+          <MenuItem
+            onClick={() => {
+              if (!menu) return;
+              setTransferTarget(menu.row);
+              setMenu(null);
+            }}
+          >
+            <ListItemText
+              primary={t("teach.class.transfer")}
+              secondary={t("teach.class.transferHelp")}
+            />
+          </MenuItem>
+        ) : null}
         <MenuItem
           onClick={() => {
             if (!menu) return;
@@ -387,6 +409,17 @@ export default function RosterTable({
           classId={classId}
           userId={resetTarget.userId}
           userName={resetTarget.name}
+        />
+      ) : null}
+
+      {transferTarget ? (
+        <TransferClassDialog
+          open
+          onClose={() => setTransferTarget(null)}
+          userId={transferTarget.userId}
+          userName={transferTarget.name}
+          fromTitle={classTitle ?? ""}
+          targets={transferTargets}
         />
       ) : null}
     </>

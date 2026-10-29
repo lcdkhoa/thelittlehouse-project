@@ -5,7 +5,6 @@ import {
   FormControl,
   FormControlLabel,
   IconButton,
-  InputLabel,
   Menu,
   MenuItem,
   Radio,
@@ -35,10 +34,8 @@ export type ClassBarClass = Omit<ClassSummary, "startsAt" | "endsAt"> & {
 
 type DialogMode = "create" | "edit" | "end" | "delete" | null;
 type EndMode = "review" | "remove";
-type Anchor = "CLASS_START" | "ENROLLMENT";
 
 const ERROR_KEYS: Record<string, string> = {
-  CLASS_ACTIVE_EXISTS: "teach.class.errorActiveExists",
   CLASS_HAS_HISTORY: "teach.class.errorHasHistory",
   CLASS_OPEN_IMMUTABLE: "teach.class.errorOpenImmutable",
   CLASS_ALREADY_ENDED: "teach.class.errorAlreadyEnded",
@@ -81,7 +78,6 @@ export default function ClassBar({
   const active =
     (requestedId ? classes.find((c) => c.id === requestedId) : null) ?? classes[0] ?? null;
 
-  const hasManagedActive = classes.some((c) => c.kind === "MANAGED" && c.status === "ACTIVE");
   const isManagedActive = active?.kind === "MANAGED" && active.status === "ACTIVE";
   const canDeleteEmpty =
     canManage && active?.kind === "MANAGED" && active.status === "ACTIVE" && active.seatCount === 0;
@@ -96,7 +92,6 @@ export default function ClassBar({
   const [note, setNote] = useState("");
   const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [endsAt, setEndsAt] = useState<Date | null>(null);
-  const [anchor, setAnchor] = useState<Anchor>("CLASS_START");
   const [endMode, setEndMode] = useState<EndMode>("review");
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -105,7 +100,6 @@ export default function ClassBar({
     setNote("");
     setStartsAt(null);
     setEndsAt(null);
-    setAnchor("CLASS_START");
     setFormError(null);
     setDialog("create");
   };
@@ -116,7 +110,6 @@ export default function ClassBar({
     setNote(active.note ?? "");
     setStartsAt(toDate(active.startsAt));
     setEndsAt(toDate(active.endsAt));
-    setAnchor(active.anchor);
     setFormError(null);
     setDialog("edit");
   };
@@ -152,7 +145,6 @@ export default function ClassBar({
         note: note.trim() || null,
         startsAt,
         endsAt,
-        anchor,
       });
       snackbar.success(t("teach.class.createSuccess"));
       setDialog(null);
@@ -180,7 +172,6 @@ export default function ClassBar({
         note: note.trim() || null,
         startsAt,
         endsAt,
-        anchor,
       });
       snackbar.success(t("teach.class.updateSuccess"));
       setDialog(null);
@@ -264,18 +255,6 @@ export default function ClassBar({
         onChange={(v) => setEndsAt(v instanceof Date || v == null ? v : null)}
         disabled={pending}
       />
-      <FormControl fullWidth size="small" disabled={pending}>
-        <InputLabel id="class-anchor-label">{t("teach.class.fieldAnchor")}</InputLabel>
-        <Select
-          labelId="class-anchor-label"
-          label={t("teach.class.fieldAnchor")}
-          value={anchor}
-          onChange={(e) => setAnchor(e.target.value as Anchor)}
-        >
-          <MenuItem value="CLASS_START">{t("teach.class.anchorClassStart")}</MenuItem>
-          <MenuItem value="ENROLLMENT">{t("teach.class.anchorEnrollment")}</MenuItem>
-        </Select>
-      </FormControl>
       {formError ? (
         <Typography variant="body2" color="error">
           {formError}
@@ -353,7 +332,7 @@ export default function ClassBar({
             <MoreVertIcon size={20} />
           </IconButton>
         ) : null}
-        {canManage && !hasManagedActive ? (
+        {canManage ? (
           <ModernButton size="small" onClick={openCreate}>
             {t("teach.class.create")}
           </ModernButton>

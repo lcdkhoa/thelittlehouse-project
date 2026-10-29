@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { resolveSessionClassId } from "@/lib/live-session-class";
 import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { liveSessionUpdateSchema } from "@/lib/validation";
@@ -17,6 +18,7 @@ async function getSessionContext(sessionId: string) {
     select: {
       id: true,
       courseId: true,
+      classId: true,
       title: true,
       url: true,
       note: true,
@@ -53,9 +55,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonError(400, "STARTS_AT_FUTURE");
     }
 
+    // classId: undefined = keep; null = whole course; string = that class.
+    // Re-validate only on a real change, so editing a session of an ENDED class
+    // (or re-sending its current classId) still works.
+    let nextClassId: string | null | undefined = undefined;
+    if (updates.classId !== undefined && updates.classId !== session.classId) {
+      nextClassId = await resolveSessionClassId(session.courseId, updates.classId);
+    }
+
     const updated = await prisma.liveSession.update({
       where: { id },
       data: {
+        ...(nextClassId !== undefined ? { classId: nextClassId } : {}),
         ...(updates.title !== undefined ? { title: updates.title } : {}),
         ...(updates.url !== undefined ? { url: updates.url } : {}),
         ...(updates.note !== undefined ? { note: updates.note ?? null } : {}),
@@ -74,6 +85,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await upsertLiveSessionReminder({
       liveSessionId: id,
       courseId: session.courseId,
+      classId: nextClassId !== undefined ? nextClassId : session.classId,
       title: "Buổi học trực tuyến sắp bắt đầu",
       body: `"${effectiveTitle}" của ${session.course.title} sắp bắt đầu.`,
       // The player resolves by slug, not id (see /courses/[slug]).
@@ -102,7 +114,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
 
     // Delete the linked reminder first, then the session.
-    await deleteLiveSessionReminder(session.courseId, id);
+    await deleteLiveSessionReminder(id);
     await prisma.liveSession.delete({ where: { id } });
 
     return jsonOk({ deleted: true });

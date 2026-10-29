@@ -93,9 +93,12 @@ export async function acceptClassInvite(
       async (tx) => {
         const existing = await tx.enrollment.findUnique({
           where: { userId_courseId: { userId: user.id, courseId: invite.courseId } },
-          select: { id: true, classId: true },
+          select: { id: true, classId: true, class: { select: { kind: true, status: true } } },
         });
         const already = existing?.classId === invite.classId;
+        // Moving from another ACTIVE MANAGED class keeps the account seat it already holds.
+        const holdsAccountSeat =
+          !already && existing?.class?.kind === "MANAGED" && existing.class.status === "ACTIVE";
 
         await assertSeatsAvailable({
           ownerId: invite.class.course.ownerId,
@@ -104,6 +107,7 @@ export async function acceptClassInvite(
           bonusExpiresAt: invite.class.course.owner?.bonusSeatsExpiresAt ?? null,
           classId: invite.classId,
           adding: already ? 0 : 1,
+          addingToAccount: already || holdsAccountSeat ? 0 : 1,
           asStudent: true,
           db: tx,
           now,

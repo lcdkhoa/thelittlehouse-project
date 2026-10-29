@@ -103,6 +103,48 @@ describe("acceptClassInvite", () => {
     expect(prismaMock.classInvite.update).toHaveBeenCalled();
   });
 
+  it("P3: đang ở lớp MANAGED ACTIVE khác ⇒ chuyển sang lớp mời; trần lớp +1, trần tài khoản +0", async () => {
+    prismaMock.enrollment.findUnique.mockResolvedValue({
+      id: "e1",
+      classId: "clsA",
+      class: { kind: "MANAGED", status: "ACTIVE" },
+    });
+    await acceptClassInvite("inv1", student);
+    expect(prismaMock.enrollment.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ class: { select: { kind: true, status: true } } }),
+      }),
+    );
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 0, asStudent: true }),
+    );
+    expect(prismaMock.enrollment.upsert).toHaveBeenCalled();
+  });
+
+  it("P3: đang ở lớp OPEN ⇒ tiêu đủ hai trần", async () => {
+    prismaMock.enrollment.findUnique.mockResolvedValue({
+      id: "e1",
+      classId: "cls-open",
+      class: { kind: "OPEN", status: "ACTIVE" },
+    });
+    await acceptClassInvite("inv1", student);
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 1 }),
+    );
+  });
+
+  it("P3: đang ở lớp ENDED ⇒ tiêu đủ hai trần (ghế kỳ cũ đã trả)", async () => {
+    prismaMock.enrollment.findUnique.mockResolvedValue({
+      id: "e1",
+      classId: "clsOld",
+      class: { kind: "MANAGED", status: "ENDED" },
+    });
+    await acceptClassInvite("inv1", student);
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 1 }),
+    );
+  });
+
   it("lời mời không tồn tại ⇒ 404", async () => {
     prismaMock.classInvite.findUnique.mockResolvedValue(null);
     expect((await acceptClassInvite("nope", student).catch((e) => e)).status).toBe(404);

@@ -59,31 +59,22 @@ export async function createManagedClass(input: {
   anchor?: "CLASS_START" | "ENROLLMENT";
   createdById: string;
 }): Promise<{ id: string }> {
-  return prisma.$transaction(
-    async (tx) => {
-      const active = await tx.class.count({
-        where: { courseId: input.courseId, kind: "MANAGED", status: "ACTIVE" },
-      });
-      if (active > 0) throw new DomainError("CLASS_ACTIVE_EXISTS", 409);
-
-      return tx.class.create({
-        data: {
-          courseId: input.courseId,
-          kind: "MANAGED",
-          status: "ACTIVE",
-          title: input.title,
-          note: input.note ?? null,
-          startsAt: input.startsAt ?? null,
-          endsAt: input.endsAt ?? null,
-          // Không truyền thì để Prisma dùng default của cột, đừng ghi null.
-          ...(input.anchor ? { anchor: input.anchor } : {}),
-          createdById: input.createdById,
-        },
-        select: { id: true },
-      });
+  // P3-1: no cap on ACTIVE MANAGED classes per course; a teacher may run many rosters.
+  return prisma.class.create({
+    data: {
+      courseId: input.courseId,
+      kind: "MANAGED",
+      status: "ACTIVE",
+      title: input.title,
+      note: input.note ?? null,
+      startsAt: input.startsAt ?? null,
+      endsAt: input.endsAt ?? null,
+      // Omit to let Prisma use the column default; do not write null.
+      ...(input.anchor ? { anchor: input.anchor } : {}),
+      createdById: input.createdById,
     },
-    { isolationLevel: "Serializable" },
-  );
+    select: { id: true },
+  });
 }
 
 /**
@@ -193,9 +184,14 @@ export interface AdmitResult {
   admitted: string[];
   /** Đã ở trong lớp rồi: bỏ qua, không tiêu ghế, không ghi membership trùng (S2). */
   skipped: string[];
+  /**
+   * Learners who sit in another ACTIVE MANAGED class of this course and were left where
+   * they are because the caller did not pass `allowTransfer` (P3-8).
+   */
+  inOtherClass: { userId: string; classId: string; classTitle: string | null }[];
 }
 
-const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [] };
+const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [], inOtherClass: [] };
 
 const CLASS_ADMIT_SELECT = {
   id: true,
@@ -241,11 +237,14 @@ interface ClassAdmitRow {
  * `Serializable`. Thiếu ghế ⇒ ném ⇒ rollback, không nhận ai: nhận nửa lô rồi báo lỗi
  * là trạng thái không ai giải thích được cho giáo viên.
  *
- * `classJoinedAt = now` cho MỌI người được nhận. §5.7 phân biệt "nhận vào lớp" (reset
- * mốc) với "chuyển lớp" (giữ mốc), nhưng ở pha 2 tối đa 1 lớp MANAGED ACTIVE nên
- * **không tồn tại đường lớp→lớp**: mọi lượt nhận đều là nhận mới, kể cả học viên
- * quay lại từ một lớp đã ENDED (học lại kỳ sau — mốc mới là đúng). Pha 3 mở nhiều
- * lớp thì phải nhận lại việc phân biệt này (§13.10).
+ * `classJoinedAt = now` cho MỌI người được nhận. Pha 3 chọn lịch theo lớp bằng
+ * ghi đè ngày cụ thể (P3-2), không tính lịch nào từ `classJoinedAt`, nên chuyển
+ * lớp đặt lại mốc này không đổi hành vi nào.
+ *
+ * P3-8: learners in another ACTIVE MANAGED class are NOT moved unless
+ * `allowTransfer` is true — the e-mail box must never pull a learner out of a
+ * colleague's class silently. A move takes a seat in the target class but no new
+ * account seat.
  *
  * Lớp OPEN không dùng `classJoinedAt` (nhánh 1 của resolver lịch, không khoá gì) nên
  * chuyển qua/về lớp OPEN không cần chạm mốc.
@@ -259,6 +258,7 @@ export async function admitToClass(input: {
   classId: string;
   userIds: string[];
   actorId: string;
+  allowTransfer?: boolean;
 }): Promise<AdmitResult> {
   const unique = [...new Set(input.userIds)];
 
@@ -283,16 +283,40 @@ export async function admitToClass(input: {
       async (tx) => {
         const existing = (await tx.enrollment.findMany({
           where: { courseId: row.courseId, userId: { in: unique } },
-          select: { id: true, userId: true, classId: true },
-        })) as { id: string; userId: string; classId: string }[];
+          select: {
+            id: true,
+            userId: true,
+            classId: true,
+            class: { select: { kind: true, status: true, title: true } },
+          },
+        })) as {
+          id: string;
+          userId: string;
+          classId: string;
+          class: { kind: string; status: string; title: string | null } | null;
+        }[];
 
         const byUser = new Map(existing.map((e) => [e.userId, e]));
-        const skipped = unique.filter((u) => byUser.get(u)?.classId === input.classId);
-        const toMove = unique.filter(
+        const inOtherActiveClass = (e: (typeof existing)[number]) =>
+          e.classId !== input.classId && e.class?.kind === "MANAGED" && e.class.status === "ACTIVE";
+
+        const inOtherClass = input.allowTransfer
+          ? []
+          : existing.filter(inOtherActiveClass).map((e) => ({
+              userId: e.userId,
+              classId: e.classId,
+              classTitle: e.class?.title ?? null,
+            }));
+        const blocked = new Set(inOtherClass.map((r) => r.userId));
+        const candidates = unique.filter((u) => !blocked.has(u));
+
+        const skipped = candidates.filter((u) => byUser.get(u)?.classId === input.classId);
+        const toMove = candidates.filter(
           (u) => byUser.has(u) && byUser.get(u)!.classId !== input.classId,
         );
-        const toCreate = unique.filter((u) => !byUser.has(u));
+        const toCreate = candidates.filter((u) => !byUser.has(u));
         const adding = toMove.length + toCreate.length;
+        const movingWithSeat = toMove.filter((u) => inOtherActiveClass(byUser.get(u)!)).length;
 
         // Trần LUÔN giải trên tier CHỦ KHÓA (S8) — admin bấm cũng không vượt được.
         // Đếm bằng client transaction (`tx`) để phép đếm và phép ghi cùng một snapshot.
@@ -303,12 +327,13 @@ export async function admitToClass(input: {
           bonusExpiresAt: row.course.owner?.bonusSeatsExpiresAt ?? null,
           classId: input.classId,
           adding,
+          addingToAccount: adding - movingWithSeat,
           asStudent: false,
           db: tx,
           now,
         });
 
-        if (adding === 0) return { ...EMPTY_ADMIT, skipped };
+        if (adding === 0) return { ...EMPTY_ADMIT, skipped, inOtherClass };
 
         if (toMove.length > 0) {
           await tx.enrollment.updateMany({
@@ -351,7 +376,7 @@ export async function admitToClass(input: {
           })),
         });
 
-        return { admitted, skipped };
+        return { admitted, skipped, inOtherClass };
       },
       { isolationLevel: "Serializable" },
     ),

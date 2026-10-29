@@ -26,10 +26,14 @@ vi.mock("@/lib/notifications", () => ({
   upsertLiveSessionReminder: vi.fn(),
   deleteLiveSessionReminder: vi.fn(),
 }));
+vi.mock("@/lib/live-session-class", () => ({
+  resolveSessionClassId: vi.fn(async (_courseId: string, id: string | null) => id ?? null),
+}));
 
 import { DELETE, PATCH } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
+import { resolveSessionClassId } from "@/lib/live-session-class";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedUpsertReminder = vi.mocked(upsertLiveSessionReminder);
@@ -181,6 +185,74 @@ describe("PATCH /api/sessions/[id]", () => {
   });
 });
 
+describe("PATCH classId (P3-5)", () => {
+  it("đổi sang lớp khác ⇒ kiểm lớp mới, lưu, nhắc chuyển theo", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue({ ...sessionRow(), classId: null });
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ classId: "clsA" }), params);
+
+    expect(res.status).toBe(200);
+    expect(resolveSessionClassId).toHaveBeenCalledWith("c1", "clsA");
+    expect(prismaMock.liveSession.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ classId: "clsA" }) }),
+    );
+    expect(mockedUpsertReminder).toHaveBeenCalledWith(expect.objectContaining({ classId: "clsA" }));
+  });
+
+  it("không gửi classId ⇒ giữ lớp cũ (kể cả lớp đã ENDED), không kiểm lại", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue({ ...sessionRow(), classId: "clsOld" });
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    await PATCH(makeReq({ title: "Đổi tên" }), params);
+
+    expect(resolveSessionClassId).not.toHaveBeenCalled();
+    expect(prismaMock.liveSession.update.mock.calls[0][0].data).not.toHaveProperty("classId");
+    expect(mockedUpsertReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ classId: "clsOld" }),
+    );
+  });
+
+  it("gửi lại đúng lớp hiện tại ⇒ không kiểm lại (sửa buổi của lớp đã ENDED vẫn được)", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue({ ...sessionRow(), classId: "clsOld" });
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ classId: "clsOld", title: "x" }), params);
+
+    expect(res.status).toBe(200);
+    expect(resolveSessionClassId).not.toHaveBeenCalled();
+  });
+
+  it("đổi về cả khoá (classId null) ⇒ lưu null và nhắc chuyển về cả khoá", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue({ ...sessionRow(), classId: "clsA" });
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    await PATCH(makeReq({ classId: null }), params);
+
+    expect(prismaMock.liveSession.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ classId: null }) }),
+    );
+    expect(mockedUpsertReminder).toHaveBeenCalledWith(expect.objectContaining({ classId: null }));
+  });
+
+  it("lớp mới không hợp lệ ⇒ lỗi của resolveSessionClassId, không ghi gì", async () => {
+    const { DomainError } = await import("@/lib/domain-error");
+    prismaMock.liveSession.findUnique.mockResolvedValue({ ...sessionRow(), classId: null });
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    vi.mocked(resolveSessionClassId).mockRejectedValueOnce(new DomainError("CLASS_NOT_FOUND", 404));
+
+    const res = await PATCH(makeReq({ classId: "other-course-class" }), params);
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+    expect(mockedUpsertReminder).not.toHaveBeenCalled();
+  });
+});
+
 describe("DELETE /api/sessions/[id]", () => {
   it("deletes the reminder then the session", async () => {
     prismaMock.liveSession.findUnique.mockResolvedValue(sessionRow());
@@ -192,7 +264,7 @@ describe("DELETE /api/sessions/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { deleted: true } });
-    expect(mockedDeleteReminder).toHaveBeenCalledWith("c1", "sess1");
+    expect(mockedDeleteReminder).toHaveBeenCalledWith("sess1");
     expect(prismaMock.liveSession.delete).toHaveBeenCalledWith({ where: { id: "sess1" } });
   });
 

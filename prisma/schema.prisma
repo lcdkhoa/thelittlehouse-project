@@ -1305,6 +1305,7 @@ model Class {
   enrollments   Enrollment[]
   invites       ClassInvite[]
   notifications Notification[]
+  liveSessions  LiveSession[]
   // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
   // "đúng một lớp OPEN mỗi khóa" ở mức DB.
   openForCourse Course?        @relation("CourseOpenClass")
@@ -1574,43 +1575,48 @@ enum NotificationAudience {
 }
 
 model Notification {
-  id        String                @id @default(cuid())
-  type      NotificationType
-  audience  NotificationAudience
+  id            String                @id @default(cuid())
+  type          NotificationType
+  audience      NotificationAudience
   // Recipient for USER notifications; null for ALL broadcasts.
-  userId    String?
-  user      User?                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   // Target course for COURSE-audience notifications (announcements, live-session
   // reminders); null otherwise. Visible to enrolled learners + owner/co-teachers.
-  courseId  String?
-  course    Course?               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId      String?
+  course        Course?               @relation(fields: [courseId], references: [id], onDelete: Cascade)
   // Lớp nhận thông báo. `null` = DỮ LIỆU CŨ (trước pha 2); thông báo mới BẮT BUỘC
   // có classId (chặn ở zod). Quyền xem đọc theo `ClassMembership`, KỂ CẢ hàng đã
   // `leftAt` — đọc theo `Enrollment.classId` thì lớp kết thúc là học viên mất sạch
   // lịch sử thông báo của kỳ vừa học. Nhóm giảng dạy (chủ khóa/trợ giảng) được
   // MIỄN phép lọc này, nếu không họ mất lịch sử thông báo của chính mình.
-  classId   String?
-  class     Class?                @relation(fields: [classId], references: [id], onDelete: Cascade)
-  title     String
-  body      String
+  classId       String?
+  class         Class?                @relation(fields: [classId], references: [id], onDelete: Cascade)
+  // Buổi live mà hàng này nhắc. Cột thật (không lọc theo JSON `data`) để luật
+  // "người đã rời lớp không thấy nhắc buổi live" dùng được `IS NULL` (P3-9).
+  liveSessionId String?
+  liveSession   LiveSession?          @relation(fields: [liveSessionId], references: [id], onDelete: Cascade)
+  title         String
+  body          String
   // Deep-link target. Internal path only (validated server-side) to avoid
   // open-redirects; rendered as plain text everywhere else (no HTML).
-  ctaUrl    String?
-  icon      String?
+  ctaUrl        String?
+  icon          String?
   // Structured payload for the client (e.g. { courseId, inviteId }).
-  data      Json?
+  data          Json?
   // Scheduling: a broadcast is visible only once publishAt has passed and before
   // expiresAt (null = never expires). Transactional defaults to now.
-  publishAt DateTime              @default(now())
-  expiresAt DateTime?
-  createdBy String?
-  receipts  NotificationReceipt[]
-  createdAt DateTime              @default(now())
+  publishAt     DateTime              @default(now())
+  expiresAt     DateTime?
+  createdBy     String?
+  receipts      NotificationReceipt[]
+  createdAt     DateTime              @default(now())
 
   @@index([userId, publishAt])
   @@index([audience, publishAt])
   @@index([courseId, publishAt])
   @@index([classId])
+  @@index([liveSessionId])
   @@map("notifications")
   @@schema("littlehouse")
 }
@@ -1769,20 +1775,25 @@ model CourseOwnerTransfer {
 // session upserts a COURSE-audience reminder Notification (publishAt =
 // startsAt − 30min); the external URL stays off the bell (internal-path rule).
 model LiveSession {
-  id              String   @id @default(cuid())
+  id              String         @id @default(cuid())
   courseId        String
-  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course          Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Lớp mà buổi live dành cho; null = cả khoá (mọi buổi trước pha 3). Pha 3, P3-5.
+  classId         String?
+  class           Class?         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  reminders       Notification[]
   title           String
   url             String // validated https join link
   note            String?
   startsAt        DateTime
-  durationMinutes Int      @default(60)
+  durationMinutes Int            @default(60)
   createdById     String?
-  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdBy       User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   @@index([courseId, startsAt])
+  @@index([classId])
   @@map("live_sessions")
   @@schema("littlehouse")
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
+import { listClasses } from "@/lib/class-roster";
 import { getCourseOwner } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
@@ -95,6 +96,10 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
     select: { shareToken: true },
   });
 
+  const liveSessionClasses = (await listClasses(course.id))
+    .filter((c) => c.kind === "MANAGED")
+    .map((c) => ({ id: c.id, title: c.title, status: c.status }));
+
   return (
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
       <CourseEditor
@@ -102,6 +107,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
         readiness={readiness}
         categories={categories}
         initialShareToken={shareRow?.shareToken ?? null}
+        liveSessionClasses={liveSessionClasses}
       />
     </OwnerEntitlementProvider>
   );

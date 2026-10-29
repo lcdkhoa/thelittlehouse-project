@@ -143,9 +143,9 @@ describe("ClassBar", () => {
     expect(screen.getByText("3 learners")).toBeInTheDocument();
   });
 
-  it("hides Create when a MANAGED ACTIVE class already exists", () => {
+  it("P3-1: shows Create even when a MANAGED ACTIVE class already exists", () => {
     renderBar([managedActive, open]);
-    expect(screen.queryByRole("button", { name: /Create class/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Create class/i })).toBeInTheDocument();
   });
 
   it("shows Create when there is no MANAGED ACTIVE class", () => {
@@ -176,7 +176,7 @@ describe("ClassBar", () => {
     expect(review).toBeChecked();
   });
 
-  it("edit dialog seeds note and anchor from the active class and PATCHes them unchanged", async () => {
+  it("edit dialog seeds note from the active class, has no anchor field, and PATCHes without anchor", async () => {
     const user = userEvent.setup();
     const withNote: ClassBarClass = {
       ...managedActive,
@@ -187,20 +187,18 @@ describe("ClassBar", () => {
     await pickFromMenu(user, /^Edit class$/i);
 
     expect(screen.getByDisplayValue("ghi chú cũ")).toBeInTheDocument();
-    // Anchor Select shows the ENROLLMENT option label.
-    expect(screen.getByText(/From each learner's enrollment date/i)).toBeInTheDocument();
+    expect(screen.queryByText(/From each learner's enrollment date/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Save$/i }));
     await waitFor(() => {
       expect(apiClientMock).toHaveBeenCalledWith(
         "/api/classes/cls-m",
         "PATCH",
-        expect.objectContaining({
-          note: "ghi chú cũ",
-          anchor: "ENROLLMENT",
-        }),
+        expect.objectContaining({ note: "ghi chú cũ" }),
       );
     });
+    const body = apiClientMock.mock.calls.find((c) => c[1] === "PATCH")![2];
+    expect(body).not.toHaveProperty("anchor");
   });
 
   it("maps CLASS_HAS_HISTORY to errorHasHistory, not the generic requestFailed", async () => {

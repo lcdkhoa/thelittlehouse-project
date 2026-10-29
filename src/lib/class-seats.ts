@@ -136,36 +136,45 @@ export async function assertSeatsAvailable(input: {
   bonusSeats: number;
   bonusExpiresAt: Date | null;
   classId: string;
+  /** Learners who newly join the target class — checked against the per-class cap. */
   adding: number;
+  /**
+   * Learners who newly take an account seat. Defaults to `adding`. A learner moving from
+   * another ACTIVE MANAGED class of the same owner already holds a seat, so a move adds 0.
+   */
+  addingToAccount?: number;
   asStudent: boolean;
   db?: Db;
   now?: Date;
 }): Promise<void> {
+  const addingToAccount = input.addingToAccount ?? input.adding;
   // Không nhận thêm ai thì không kiểm gì: một tài khoản ĐANG vượt trần vẫn phải
   // sửa được tên lớp, gỡ học viên, kết thúc lớp.
-  if (input.adding <= 0) return;
+  if (input.adding <= 0 && addingToAccount <= 0) return;
 
   const db = input.db ?? prisma;
   const now = input.now ?? new Date();
 
-  const perClassBase = await getLimitForTier(input.ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
-  const perClassLimit = effectiveSeatLimit(
-    perClassBase,
-    input.bonusSeats,
-    input.bonusExpiresAt,
-    now,
-  );
-  const classUsed = await countClassSeats(input.classId, db);
-  if (!fitsSeats(perClassLimit, classUsed, input.adding)) {
-    throw seatError(input.asStudent, FEATURES.MAX_STUDENTS_PER_COURSE, perClassLimit, classUsed);
+  if (input.adding > 0) {
+    const perClassBase = await getLimitForTier(input.ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
+    const perClassLimit = effectiveSeatLimit(
+      perClassBase,
+      input.bonusSeats,
+      input.bonusExpiresAt,
+      now,
+    );
+    const classUsed = await countClassSeats(input.classId, db);
+    if (!fitsSeats(perClassLimit, classUsed, input.adding)) {
+      throw seatError(input.asStudent, FEATURES.MAX_STUDENTS_PER_COURSE, perClassLimit, classUsed);
+    }
   }
 
-  if (!input.ownerId) return;
+  if (!input.ownerId || addingToAccount <= 0) return;
 
   const accountBase = await getLimitForTier(input.ownerTier, FEATURES.MAX_ACTIVE_STUDENTS);
   const accountLimit = effectiveSeatLimit(accountBase, input.bonusSeats, input.bonusExpiresAt, now);
   const accountUsed = await countOwnerSeats(input.ownerId, db);
-  if (!fitsSeats(accountLimit, accountUsed, input.adding)) {
+  if (!fitsSeats(accountLimit, accountUsed, addingToAccount)) {
     throw seatError(input.asStudent, FEATURES.MAX_ACTIVE_STUDENTS, accountLimit, accountUsed);
   }
 }

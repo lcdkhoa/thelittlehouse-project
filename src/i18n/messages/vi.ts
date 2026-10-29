@@ -2318,6 +2318,8 @@ export const vi = {
         titleLabel: "Tên buổi học",
         urlLabel: "Liên kết tham gia (https)",
         noteLabel: "Ghi chú thêm (tùy chọn)",
+        audienceLabel: "Dành cho",
+        wholeCourse: "Cả khoá",
         startsAtLabel: "Thời gian bắt đầu",
         durationLabel: "Thời lượng (phút)",
         add: "Lên lịch",
@@ -2971,9 +2973,6 @@ export const vi = {
       fieldNote: "Ghi chú (tuỳ chọn)",
       fieldStartsAt: "Ngày bắt đầu",
       fieldEndsAt: "Ngày kết thúc",
-      fieldAnchor: "Mốc lịch module",
-      anchorClassStart: "Theo ngày bắt đầu lớp",
-      anchorEnrollment: "Theo ngày ghi danh từng em",
       endReview: "Cho xem lại bài",
       endReviewHelp:
         "Học viên vẫn xem lại được bài, nhưng bạn không còn chấm bài / xem roster của lớp này",
@@ -2991,8 +2990,6 @@ export const vi = {
       endSuccess: "Đã kết thúc lớp",
       deleteSuccess: "Đã xoá lớp",
       requestFailed: "Không thực hiện được. Thử lại.",
-      errorActiveExists:
-        "Khóa này đã có một lớp đang mở. Hãy kết thúc lớp đó trước khi mở lớp mới.",
       errorHasHistory:
         "Lớp đã có học viên từng tham gia nên không xoá được — bạn chỉ có thể kết thúc lớp.",
       errorOpenImmutable: "Lớp Học tự do không sửa, không kết thúc và không xoá được.",
@@ -3022,6 +3019,8 @@ export const vi = {
       resultInvited: "Đã gửi lời mời tới {count} email",
       resultTeacherAccount: "Không thêm được tài khoản giáo viên: {emails}",
       resultNotEnrolled: "Chưa ghi danh khóa / không hợp lệ: {emails}",
+      resultInOtherClass:
+        "Đang học ở lớp khác: {list}. Muốn chuyển, mở danh sách học sinh của lớp đó rồi chọn «Chuyển sang lớp…» trên dòng của em.",
       pendingInvitesTitle: "Lời mời đang chờ",
       pendingInvitesEmpty: "Không có lời mời đang chờ.",
       invitePending: "Đang chờ",
@@ -3031,6 +3030,15 @@ export const vi = {
       removeFromClassHelp: "Học viên vẫn xem lại được bài",
       unenrollHelp: "Học viên mất quyền xem khóa",
       removedFromClass: "Đã gỡ khỏi lớp",
+      transfer: "Chuyển sang lớp…",
+      transferHelp: "Giữ nguyên tiến độ và bài đã nộp",
+      transferTitle: "Chuyển học sinh sang lớp khác",
+      transferTarget: "Lớp đích",
+      transferIntro:
+        "Chuyển {name} từ «{from}» sang lớp bạn chọn. Tiến độ, bài nộp và điểm đi theo học sinh; sổ điểm của «{from}» vẫn giữ dòng lịch sử.",
+      transferConfirm: "Chuyển lớp",
+      transferring: "Đang chuyển…",
+      transferSuccess: "Đã chuyển học sinh sang lớp mới",
       resetProgress: "Đặt lại tiến độ",
       resetTitle: "Đặt lại tiến độ học viên",
       resetIntro: "Gõ lại tên «{name}» để xác nhận. Thao tác này không thể hoàn tác.",

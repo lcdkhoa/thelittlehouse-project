@@ -104,6 +104,48 @@ describe("getInbox", () => {
     expect(classClause.classId.in).toEqual(["cls1"]);
   });
 
+  it("P3-9: lớp ĐANG ở ⇒ thấy mọi thông báo lớp; lớp ĐÃ rời ⇒ không thấy hàng nhắc buổi live", async () => {
+    prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
+    prismaMock.course.findMany.mockResolvedValue([]);
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([
+      { classId: "clsB", leftAt: null },
+      { classId: "clsA", leftAt: new Date("2026-10-01") },
+    ]);
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    prismaMock.notification.count.mockResolvedValue(0);
+
+    await getInbox("u1", { limit: 5 });
+
+    const or = prismaMock.notification.findMany.mock.calls[0][0].where.AND[0].OR;
+    expect(or).toContainEqual({ audience: "COURSE", classId: { in: ["clsB"] } });
+    expect(or).toContainEqual({
+      audience: "COURSE",
+      classId: { in: ["clsA"] },
+      liveSessionId: null,
+    });
+  });
+
+  it("P3-9: rời rồi được nhận lại cùng lớp ⇒ coi là đang ở (có một membership mở)", async () => {
+    prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
+    prismaMock.course.findMany.mockResolvedValue([]);
+    prismaMock.courseTeacher.findMany.mockResolvedValue([]);
+    prismaMock.classMembership.findMany.mockResolvedValue([
+      { classId: "clsA", leftAt: new Date("2026-09-01") },
+      { classId: "clsA", leftAt: null },
+    ]);
+    prismaMock.notification.findMany.mockResolvedValue([]);
+    prismaMock.notification.count.mockResolvedValue(0);
+
+    await getInbox("u1", { limit: 5 });
+
+    const or = prismaMock.notification.findMany.mock.calls[0][0].where.AND[0].OR;
+    expect(or).toContainEqual({ audience: "COURSE", classId: { in: ["clsA"] } });
+    expect(or.some((c: { liveSessionId?: unknown }) => "liveSessionId" in c)).toBe(false);
+  });
+
   it("HỌC VIÊN TỰ DO (chỉ ở lớp OPEN) KHÔNG nhận thông báo lớp", async () => {
     prismaMock.notificationPreference.findUnique.mockResolvedValue(null);
     prismaMock.enrollment.findMany.mockResolvedValue([{ courseId: "c1" }]);
@@ -336,45 +378,55 @@ describe("listCourseAnnouncements", () => {
 });
 
 describe("upsertLiveSessionReminder / deleteLiveSessionReminder", () => {
-  it("creates a new reminder when none exists for the liveSessionId", async () => {
+  it("creates a reminder carrying the session's classId and the liveSessionId column", async () => {
     prismaMock.notification.findFirst.mockResolvedValue(null);
     prismaMock.notification.create.mockResolvedValue({});
     await upsertLiveSessionReminder({
       liveSessionId: "ls1",
       courseId: "c1",
+      classId: "clsA",
       title: "t",
       body: "b",
       publishAt: new Date(),
     });
-    expect(prismaMock.notification.create).toHaveBeenCalledOnce();
+    expect(prismaMock.notification.findFirst).toHaveBeenCalledWith({
+      where: { liveSessionId: "ls1" },
+      select: { id: true },
+    });
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        audience: "COURSE",
+        courseId: "c1",
+        classId: "clsA",
+        liveSessionId: "ls1",
+      }),
+    });
     expect(prismaMock.notification.update).not.toHaveBeenCalled();
   });
 
-  it("updates the existing reminder row when one is found by liveSessionId", async () => {
+  it("updates the existing reminder row (moving it to another class)", async () => {
     prismaMock.notification.findFirst.mockResolvedValue({ id: "n1" });
     prismaMock.notification.update.mockResolvedValue({});
     await upsertLiveSessionReminder({
       liveSessionId: "ls1",
       courseId: "c1",
+      classId: null,
       title: "t",
       body: "b",
       publishAt: new Date(),
     });
-    expect(prismaMock.notification.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "n1" } }),
-    );
+    expect(prismaMock.notification.update).toHaveBeenCalledWith({
+      where: { id: "n1" },
+      data: expect.objectContaining({ classId: null, liveSessionId: "ls1" }),
+    });
     expect(prismaMock.notification.create).not.toHaveBeenCalled();
   });
 
-  it("deleteLiveSessionReminder removes rows matching courseId + liveSessionId in data", async () => {
+  it("deleteLiveSessionReminder removes rows by the liveSessionId column", async () => {
     prismaMock.notification.deleteMany.mockResolvedValue({ count: 1 });
-    await deleteLiveSessionReminder("c1", "ls1");
+    await deleteLiveSessionReminder("ls1");
     expect(prismaMock.notification.deleteMany).toHaveBeenCalledWith({
-      where: {
-        audience: "COURSE",
-        courseId: "c1",
-        data: { path: ["liveSessionId"], equals: "ls1" },
-      },
+      where: { liveSessionId: "ls1" },
     });
   });
 });
