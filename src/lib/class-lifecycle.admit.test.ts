@@ -180,7 +180,7 @@ describe("admitToClass", () => {
     // vẫn được tạo trên lớp ENDED. Validate lớp TRƯỚC early-return.
     const res = await admitToClass({ classId: "cls1", userIds: [], actorId: "t1" });
 
-    expect(res).toEqual({ admitted: [], skipped: [] });
+    expect(res).toEqual({ admitted: [], skipped: [], inOtherClass: [] });
     expect(prismaMock.class.findUnique).toHaveBeenCalled();
     expect(assertSeatsAvailable).not.toHaveBeenCalled();
   });
@@ -416,5 +416,105 @@ describe("resetLearnerProgress (§5.7 — phạm vi phải CHÍNH XÁC)", () => 
   it("chạy trong một transaction (4 phép ghi phải cùng thành hoặc cùng bại)", async () => {
     await resetLearnerProgress({ courseId: "c1", userId: "u1" });
     expect(prismaMock.$transaction).toHaveBeenCalled();
+  });
+});
+
+describe("admitToClass — nhiều lớp song song (pha 3, P3-8)", () => {
+  const inA = {
+    id: "e1",
+    userId: "u1",
+    classId: "clsA",
+    class: { kind: "MANAGED", status: "ACTIVE", title: "Lớp sáng" },
+  };
+
+  it("đọc kèm loại/trạng thái/tên lớp hiện tại của từng ghi danh", async () => {
+    await admitToClass({ classId: "cls1", userIds: ["u1"], actorId: "t1" });
+    expect(prismaMock.enrollment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          class: { select: { kind: true, status: true, title: true } },
+        }),
+      }),
+    );
+  });
+
+  it("em đang ở lớp MANAGED ACTIVE khác, KHÔNG có allowTransfer ⇒ không chuyển, báo inOtherClass", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([inA]);
+
+    const res = await admitToClass({ classId: "cls1", userIds: ["u1"], actorId: "t1" });
+
+    expect(res.admitted).toEqual([]);
+    expect(res.inOtherClass).toEqual([{ userId: "u1", classId: "clsA", classTitle: "Lớp sáng" }]);
+    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.classMembership.createMany).not.toHaveBeenCalled();
+  });
+
+  it("allowTransfer ⇒ chuyển; trần LỚP +1, trần TÀI KHOẢN +0", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([inA]);
+
+    const res = await admitToClass({
+      classId: "cls1",
+      userIds: ["u1"],
+      actorId: "t1",
+      allowTransfer: true,
+    });
+
+    expect(res.admitted).toEqual(["u1"]);
+    expect(res.inOtherClass).toEqual([]);
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 0 }),
+    );
+    expect(prismaMock.enrollment.updateMany).toHaveBeenCalledWith({
+      where: { userId: { in: ["u1"] }, courseId: "c1" },
+      data: { classId: "cls1", classJoinedAt: expect.any(Date) },
+    });
+  });
+
+  it("lô trộn: em ở lớp khác bị loại, em tự do vẫn được nhận và tiêu đủ hai trần", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      inA,
+      {
+        id: "e2",
+        userId: "u2",
+        classId: "cls-open",
+        class: { kind: "OPEN", status: "ACTIVE", title: null },
+      },
+    ]);
+
+    const res = await admitToClass({ classId: "cls1", userIds: ["u1", "u2"], actorId: "t1" });
+
+    expect(res.admitted).toEqual(["u2"]);
+    expect(res.inOtherClass.map((r) => r.userId)).toEqual(["u1"]);
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 1 }),
+    );
+  });
+
+  it("em ở lớp ENDED (kỳ cũ) ⇒ nhận được bình thường và tiêu ghế tài khoản", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      {
+        id: "e3",
+        userId: "u3",
+        classId: "clsEnded",
+        class: { kind: "MANAGED", status: "ENDED", title: "Kỳ 1" },
+      },
+    ]);
+
+    const res = await admitToClass({ classId: "cls1", userIds: ["u3"], actorId: "t1" });
+
+    expect(res.admitted).toEqual(["u3"]);
+    expect(res.inOtherClass).toEqual([]);
+    expect(assertSeatsAvailable).toHaveBeenCalledWith(
+      expect.objectContaining({ adding: 1, addingToAccount: 1 }),
+    );
+  });
+
+  it("đã ở chính lớp đích ⇒ skipped, KHÔNG bị coi là 'lớp khác'", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([{ ...inA, classId: "cls1" }]);
+
+    const res = await admitToClass({ classId: "cls1", userIds: ["u1"], actorId: "t1" });
+
+    expect(res.skipped).toEqual(["u1"]);
+    expect(res.inOtherClass).toEqual([]);
   });
 });
