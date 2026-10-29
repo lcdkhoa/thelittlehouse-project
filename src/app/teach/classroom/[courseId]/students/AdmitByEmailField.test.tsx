@@ -129,9 +129,10 @@ describe("AdmitByEmailField", () => {
     );
     await user.type(screen.getByLabelText(/email@example.com/i), "a@x.com");
     await user.click(screen.getByRole("button", { name: /^Send$/i }));
-    expect(await screen.findByText(/Already in another class/i)).toHaveTextContent(
-      "a@x.com — Morning",
-    );
+    const alert = await screen.findByText(/Already in another class/i);
+    expect(alert).toHaveTextContent("a@x.com — Morning");
+    // The learner's row lives in the OTHER class's roster, not the one being viewed.
+    expect(alert).toHaveTextContent("open that class's student list");
   });
 });
 

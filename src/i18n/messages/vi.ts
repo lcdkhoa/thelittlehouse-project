@@ -3020,7 +3020,7 @@ export const vi = {
       resultTeacherAccount: "Không thêm được tài khoản giáo viên: {emails}",
       resultNotEnrolled: "Chưa ghi danh khóa / không hợp lệ: {emails}",
       resultInOtherClass:
-        "Đang học ở lớp khác — dùng «Chuyển sang lớp…» trên dòng của học sinh đó: {list}",
+        "Đang học ở lớp khác: {list}. Muốn chuyển, mở danh sách học sinh của lớp đó rồi chọn «Chuyển sang lớp…» trên dòng của em.",
       pendingInvitesTitle: "Lời mời đang chờ",
       pendingInvitesEmpty: "Không có lời mời đang chờ.",
       invitePending: "Đang chờ",
