@@ -11,6 +11,7 @@ import {
   stripQuestionHints,
 } from "@/lib/assignment-questions";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
+import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { DomainError } from "@/lib/domain-error";
@@ -64,7 +65,11 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     // The learner-facing config must never carry the answer key (D-256).
     const questions = parseQuestions(assignment.questions);
-    const publicAssignment = { ...assignment, questions: stripQuestionHints(questions) };
+    const publicAssignment = {
+      ...assignment,
+      dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
+      questions: stripQuestionHints(questions),
+    };
     const selfCheckOnly = !(await hasManagedMembership(user.id, gate.courseId));
 
     const submission = await prisma.submission.findUnique({
@@ -127,8 +132,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const data = submissionCreateSchema.parse(await req.json());
 
-    // Due-date enforcement.
-    if (assignment.dueAt && !assignment.allowLate && new Date() > assignment.dueAt) {
+    // Due-date enforcement — the learner's class may move or drop the course due date.
+    const dueAt = resolveDueAt(assignment.dueAt, gate.lessonOverride);
+    if (dueAt && !assignment.allowLate && new Date() > dueAt) {
       return jsonError(403, "The due date has passed");
     }
 

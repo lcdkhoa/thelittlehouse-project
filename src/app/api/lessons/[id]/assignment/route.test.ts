@@ -79,6 +79,39 @@ describe("GET /api/lessons/[id]/assignment", () => {
     expect(body).toEqual({ success: true, data: { id: "a1", maxPoints: 100, questions: null } });
   });
 
+  it("P3-2: học sinh thấy hạn của lớp; giáo viên thấy hạn khoá", async () => {
+    const courseDue = new Date("2026-10-01T00:00:00.000Z");
+    const classDue = new Date("2026-12-01T00:00:00.000Z");
+    prismaMock.assignment.findUnique.mockResolvedValue({
+      id: "a1",
+      dueAt: courseDue,
+      questions: null,
+    });
+    const override = {
+      windowSet: false,
+      availableFrom: null,
+      availableUntil: null,
+      dueSet: true,
+      dueAt: classDue,
+      passwordSet: false,
+      passwordHash: null,
+    };
+
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({ isOwnerOrAdmin: false, lessonOverride: override }),
+    );
+    const studentBody = await (await GET(makeReq(), params)).json();
+    expect(studentBody.data.dueAt).toBe(classDue.toISOString());
+
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "t", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({ isOwnerOrAdmin: true, lessonOverride: override }),
+    );
+    const teacherBody = await (await GET(makeReq(), params)).json();
+    expect(teacherBody.data.dueAt).toBe(courseDue.toISOString());
+  });
+
   it("returns 403 when locked for a non-owner", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(
