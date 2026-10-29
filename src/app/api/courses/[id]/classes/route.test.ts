@@ -68,12 +68,13 @@ describe("POST /api/courses/[id]/classes — 4 vai (D-213)", () => {
     expect((await POST(req({ title: "  " }), params)).status).toBe(400);
   });
 
-  it("đã có lớp MANAGED ACTIVE ⇒ 409 CLASS_ACTIVE_EXISTS", async () => {
-    const { DomainError } = await import("@/lib/domain-error");
-    vi.mocked(createManagedClass).mockRejectedValue(new DomainError("CLASS_ACTIVE_EXISTS", 409));
-    const res = await POST(req({ title: "X" }), params);
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("CLASS_ACTIVE_EXISTS");
+  it("P3-1: tạo lớp thứ hai trên cùng khoá ⇒ 201 (không còn 409)", async () => {
+    vi.mocked(createManagedClass).mockResolvedValue({ id: "cls-2" });
+    const first = await POST(req({ title: "Lớp sáng" }), params);
+    const second = await POST(req({ title: "Lớp chiều" }), params);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(createManagedClass).toHaveBeenCalledTimes(2);
   });
 });
 

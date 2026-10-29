@@ -32,31 +32,13 @@ describe("createManagedClass", () => {
     );
   });
 
-  it("đã có 1 lớp MANAGED ACTIVE ⇒ 409 CLASS_ACTIVE_EXISTS, không tạo", async () => {
+  it("P3-1: khoá ĐÃ có lớp MANAGED ACTIVE vẫn tạo được lớp thứ hai", async () => {
     prismaMock.class.count.mockResolvedValue(1);
 
-    const err = await createManagedClass({ courseId: "c1", title: "X", createdById: "t1" }).catch(
-      (e) => e,
-    );
-    expect(err.status).toBe(409);
-    expect(err.message).toBe("CLASS_ACTIVE_EXISTS");
-    expect(prismaMock.class.create).not.toHaveBeenCalled();
-  });
-
-  it("CHỈ đếm ACTIVE — lớp ENDED KHÔNG chặn việc mở lớp kỳ sau", async () => {
-    await createManagedClass({ courseId: "c1", title: "Kỳ 2", createdById: "t1" });
-
-    expect(prismaMock.class.count).toHaveBeenCalledWith({
-      where: { courseId: "c1", kind: "MANAGED", status: "ACTIVE" },
-    });
-  });
-
-  it("đếm + tạo trong transaction Serializable (chống bấm hai lần)", async () => {
-    await createManagedClass({ courseId: "c1", title: "X", createdById: "t1" });
-
-    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: "Serializable",
-    });
+    expect(
+      await createManagedClass({ courseId: "c1", title: "Lớp chiều", createdById: "t1" }),
+    ).toEqual({ id: "cls-new" });
+    expect(prismaMock.class.create).toHaveBeenCalledTimes(1);
   });
 
   it("ghi createdById và các trường tuỳ chọn", async () => {

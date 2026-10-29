@@ -59,31 +59,22 @@ export async function createManagedClass(input: {
   anchor?: "CLASS_START" | "ENROLLMENT";
   createdById: string;
 }): Promise<{ id: string }> {
-  return prisma.$transaction(
-    async (tx) => {
-      const active = await tx.class.count({
-        where: { courseId: input.courseId, kind: "MANAGED", status: "ACTIVE" },
-      });
-      if (active > 0) throw new DomainError("CLASS_ACTIVE_EXISTS", 409);
-
-      return tx.class.create({
-        data: {
-          courseId: input.courseId,
-          kind: "MANAGED",
-          status: "ACTIVE",
-          title: input.title,
-          note: input.note ?? null,
-          startsAt: input.startsAt ?? null,
-          endsAt: input.endsAt ?? null,
-          // Không truyền thì để Prisma dùng default của cột, đừng ghi null.
-          ...(input.anchor ? { anchor: input.anchor } : {}),
-          createdById: input.createdById,
-        },
-        select: { id: true },
-      });
+  // P3-1: no cap on ACTIVE MANAGED classes per course; a teacher may run many rosters.
+  return prisma.class.create({
+    data: {
+      courseId: input.courseId,
+      kind: "MANAGED",
+      status: "ACTIVE",
+      title: input.title,
+      note: input.note ?? null,
+      startsAt: input.startsAt ?? null,
+      endsAt: input.endsAt ?? null,
+      // Omit to let Prisma use the column default; do not write null.
+      ...(input.anchor ? { anchor: input.anchor } : {}),
+      createdById: input.createdById,
     },
-    { isolationLevel: "Serializable" },
-  );
+    select: { id: true },
+  });
 }
 
 /**
