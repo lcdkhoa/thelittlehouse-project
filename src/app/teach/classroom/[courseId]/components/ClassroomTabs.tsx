@@ -7,7 +7,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 
 /**
- * Bốn tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `SectionNav`
+ * Năm tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `SectionNav`
  * (gạch chân 2px, chữ pine khi đang mở) — đây là nav cấp dưới nó, không phải một
  * kiểu tab thứ hai.
  *
@@ -36,6 +36,7 @@ export default function ClassroomTabs({
     { href: `${base}/lessons`, label: t("teach.hub.tabs.lessons"), badge: pendingCount },
     { href: `${base}/students`, label: t("teach.hub.tabs.students"), badge: 0 },
     { href: `${base}/gradebook`, label: t("teach.hub.tabs.gradebook"), badge: 0 },
+    { href: `${base}/schedule`, label: t("teach.hub.tabs.schedule"), badge: 0 },
   ];
 
   // Tiền tố dài nhất thắng, nếu không tab Tổng quan (`base`) sẽ luôn sáng trên

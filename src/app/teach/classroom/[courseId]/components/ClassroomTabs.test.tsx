@@ -77,4 +77,14 @@ describe("ClassroomTabs", () => {
       "/teach/classroom/c1/gradebook?class=cls-m",
     );
   });
+
+  it("links the class schedule tab and keeps ?class=", () => {
+    mockedPath.mockReturnValue("/teach/classroom/c1/schedule");
+    searchRef.current = new URLSearchParams("class=clsA");
+    renderWithProviders(<ClassroomTabs courseId="c1" pendingCount={0} />, { locale: "en" });
+    expect(screen.getByRole("link", { name: "Class schedule" })).toHaveAttribute(
+      "href",
+      "/teach/classroom/c1/schedule?class=clsA",
+    );
+  });
 });
