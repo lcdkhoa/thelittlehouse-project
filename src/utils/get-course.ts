@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import type { CourseViewer } from "@/lib/course-access";
+import { NO_OVERRIDES } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 
@@ -115,11 +116,14 @@ function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolea
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(({ unlocks: _unlocks, ...l }) => {
       const lessonLock = computeAccessLock({
-        tiers: lessonLockTiers({
-          module: flat,
-          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-          lesson: l,
-        }),
+        tiers: lessonLockTiers(
+          {
+            module: flat,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          },
+          NO_OVERRIDES,
+        ),
         unlockedIds,
         isOwnerOrAdmin,
         now,

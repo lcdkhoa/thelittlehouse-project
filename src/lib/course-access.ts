@@ -1,5 +1,6 @@
 import "server-only";
 import type { LessonType, Visibility } from "@prisma/client";
+import { NO_OVERRIDES } from "./class-schedule-core";
 import { computeAccessLock, lessonLockTiers, type AccessLock } from "./module-gating";
 import { prisma } from "./prisma";
 import { readSimUnlockedModuleIds } from "./sim-unlock";
@@ -405,11 +406,14 @@ export async function getLessonGate(
   if (lesson.section && lesson.section.unlocks.length > 0) unlockedIds.add(lesson.section.id);
   if (lesson.unlocks.length > 0) unlockedIds.add(lessonId);
   const lock = computeAccessLock({
-    tiers: lessonLockTiers({
-      module: mod,
-      section: lesson.section,
-      lesson: { ...lesson, id: lessonId },
-    }),
+    tiers: lessonLockTiers(
+      {
+        module: mod,
+        section: lesson.section,
+        lesson: { ...lesson, id: lessonId },
+      },
+      NO_OVERRIDES,
+    ),
     unlockedIds,
     // Mô phỏng học sinh chặt (D-349). `simulate` chỉ được phép chảy vào ĐÚNG
     // chỗ này — cổng gating. Nhét nó vào bất kỳ phép kiểm visibility nào ở trên

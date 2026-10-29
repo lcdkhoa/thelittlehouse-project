@@ -6,6 +6,7 @@ import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
+import { NO_OVERRIDES } from "@/lib/class-schedule-core";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -157,7 +158,10 @@ export async function GET(req: NextRequest, { params }: Params) {
               if (l.section && l.section.unlocks.length > 0) unlockedIds.add(l.section.id);
               if (l.unlocks.length > 0) unlockedIds.add(l.id);
               return computeAccessLock({
-                tiers: lessonLockTiers({ module: l.module, section: l.section, lesson: l }),
+                tiers: lessonLockTiers(
+                  { module: l.module, section: l.section, lesson: l },
+                  NO_OVERRIDES,
+                ),
                 unlockedIds,
                 isOwnerOrAdmin: false,
               }).locked;

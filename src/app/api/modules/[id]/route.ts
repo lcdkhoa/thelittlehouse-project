@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
+import { NO_OVERRIDES } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
@@ -62,11 +63,14 @@ export async function GET(req: NextRequest, { params }: Params) {
     const sectionById = new Map(sections.map((s) => [s.id, s]));
     const safeLessons = lessons.map(({ unlocks: _lessonUnlocks, ...l }) => {
       const lessonLock = computeAccessLock({
-        tiers: lessonLockTiers({
-          module: flat,
-          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-          lesson: l,
-        }),
+        tiers: lessonLockTiers(
+          {
+            module: flat,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          },
+          NO_OVERRIDES,
+        ),
         unlockedIds,
         isOwnerOrAdmin,
       });

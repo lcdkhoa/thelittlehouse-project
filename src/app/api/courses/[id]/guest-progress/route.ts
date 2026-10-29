@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { loadUnlockedIds } from "@/lib/course-access";
 import { normalizeGuestProgress } from "@/lib/guest-progress-claim";
+import { NO_OVERRIDES } from "@/lib/class-schedule-core";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { verifyShareToken } from "@/lib/share-access";
@@ -73,11 +74,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       const sectionById = new Map(m.sections.map((sec) => [sec.id, sec]));
       for (const l of m.lessons) {
         const lock = computeAccessLock({
-          tiers: lessonLockTiers({
-            module: m,
-            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-            lesson: l,
-          }),
+          tiers: lessonLockTiers(
+            {
+              module: m,
+              section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+              lesson: l,
+            },
+            NO_OVERRIDES,
+          ),
           unlockedIds,
           // CỐ Ý false: đây là người HỌC, không phải nhân sự. Truyền true ở đây là
           // mở toang mọi khoá cho một payload nắn tay.

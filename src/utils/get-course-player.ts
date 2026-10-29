@@ -10,6 +10,7 @@ import {
   type AccessLock,
   type ModuleLock,
 } from "@/lib/module-gating";
+import { NO_OVERRIDES } from "@/lib/class-schedule-core";
 import { prisma } from "@/lib/prisma";
 import { FEATURES } from "@/configs/features";
 import { isEligibleForCertificate } from "@/lib/cert-service";
@@ -290,11 +291,14 @@ export async function getCoursePlayerData(
       // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410). MỌI phép giữ lại nội dung
       // bên dưới đọc \`lessonLock\`, KHÔNG phải \`lock\` của chương.
       const lessonLock = computeAccessLock({
-        tiers: lessonLockTiers({
-          module: m,
-          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-          lesson: l,
-        }),
+        tiers: lessonLockTiers(
+          {
+            module: m,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          },
+          NO_OVERRIDES,
+        ),
         unlockedIds,
         isOwnerOrAdmin: staffBypass,
         now,
