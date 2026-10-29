@@ -253,6 +253,46 @@ describe("GET /api/modules/[id] — khoá nhóm/bài (D-410)", () => {
   });
 });
 
+describe("GET /api/modules/[id] — lịch theo lớp (P3-2)", () => {
+  it("HỌC SINH: lớp bỏ mật khẩu chương ⇒ locked false, hasPassword false", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
+    prismaMock.module.findUnique.mockResolvedValue({
+      id: "m1",
+      courseId: "c1",
+      title: "Mod 1",
+      passwordHash: "hash",
+      availableFrom: null,
+      availableUntil: null,
+      sortOrder: 0,
+      lessons: [{ id: "l1", videoUrl: "https://v/1", sortOrder: 0, unlocks: [] }],
+      sections: [],
+      course: { ownerId: "u-owner" },
+      unlocks: [],
+    });
+    mockedGetCourseViewAccess.mockResolvedValue({
+      isOwnerOrAdmin: false,
+      canViewContent: true,
+    } as never);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      {
+        moduleId: "m1",
+        sectionId: null,
+        lessonId: null,
+        windowSet: false,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: false,
+        dueAt: null,
+        passwordSet: true,
+        passwordHash: null,
+      },
+    ]);
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data.locked).toBe(false);
+    expect(body.data.hasPassword).toBe(false);
+  });
+});
+
 describe("PATCH /api/modules/[id]", () => {
   it("updates plain fields without invoking the module_access_lock gate", async () => {
     mockedGetModuleContext.mockResolvedValue(moduleCtx as never);

@@ -6,7 +6,7 @@ import { isAllowedAttachment } from "@/lib/attachment-mime";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
-import { NO_OVERRIDES } from "@/lib/class-schedule-core";
+import { loadViewerOverrides } from "@/lib/class-schedule";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -150,6 +150,7 @@ export async function GET(req: NextRequest, { params }: Params) {
             },
           },
         });
+        const overrides = await loadViewerOverrides(user?.id ?? null, courseId, { isStaff: false });
         const lockedLessonIds = new Set(
           lessons
             .filter((l) => {
@@ -160,7 +161,7 @@ export async function GET(req: NextRequest, { params }: Params) {
               return computeAccessLock({
                 tiers: lessonLockTiers(
                   { module: l.module, section: l.section, lesson: l },
-                  NO_OVERRIDES,
+                  overrides,
                 ),
                 unlockedIds,
                 isOwnerOrAdmin: false,

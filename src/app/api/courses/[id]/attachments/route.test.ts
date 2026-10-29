@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     course: { findUnique: vi.fn() },
     lesson: { findUnique: vi.fn(), findMany: vi.fn() },
+    classScheduleOverride: { findMany: vi.fn() },
     lessonAttachment: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
   },
 }));
@@ -66,6 +67,7 @@ beforeEach(() => {
     ownerId: "owner-1",
   });
   asMock(prisma.lessonAttachment.findMany).mockResolvedValue([ROW]);
+  asMock(prisma.classScheduleOverride.findMany).mockResolvedValue([]);
   asMock(requirePermission).mockResolvedValue({
     user: { id: "owner-1", role: "teacher", tier: "free" },
   });
@@ -208,6 +210,32 @@ describe("GET /api/courses/[id]/attachments", () => {
       expect(sel.section.select.unlocks.where.userId).toBe("s1");
       expect(sel.module.select.unlocks.where.userId).toBe("s1");
     });
+  });
+
+  it("học sinh thấy tệp của bài mà lớp đã mở dù khoá còn hẹn tương lai (P3-2)", async () => {
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { ...ROW, id: "a2", lessonId: "l1" },
+    ]);
+    asMock(prisma.lesson.findMany).mockResolvedValue([
+      lessonRow("l1", { module: modRow({ availableFrom: new Date("2999-01-01") }) }),
+    ]);
+    asMock(prisma.classScheduleOverride.findMany).mockResolvedValue([
+      {
+        moduleId: "m1",
+        sectionId: null,
+        lessonId: null,
+        windowSet: true,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: false,
+        dueAt: null,
+        passwordSet: false,
+        passwordHash: null,
+      },
+    ]);
+    const res = await GET(new Request("http://x/api/courses/c1/attachments") as never, params);
+    const json = await res.json();
+    expect(json.data.attachments.map((a: { id: string }) => a.id)).toEqual(["a2"]);
   });
 
   it("chủ khoá/admin/co-teacher (isOwnerOrAdmin) thấy MỌI tệp, không lọc theo khoá — và không truy vấn lock", async () => {

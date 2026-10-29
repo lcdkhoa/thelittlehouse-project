@@ -3,7 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { loadUnlockedIds } from "@/lib/course-access";
 import { normalizeGuestProgress } from "@/lib/guest-progress-claim";
-import { NO_OVERRIDES } from "@/lib/class-schedule-core";
+import { loadViewerOverrides } from "@/lib/class-schedule";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { verifyShareToken } from "@/lib/share-access";
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410); id đã mở gộp cả ba bảng.
     const lockCols = { passwordHash: true, availableFrom: true, availableUntil: true } as const;
-    const [course, unlockedIds] = await Promise.all([
+    const [course, unlockedIds, overrides] = await Promise.all([
       prisma.course.findUnique({
         where: { id: courseId },
         select: {
@@ -65,6 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         },
       }),
       loadUnlockedIds(user.id, courseId),
+      loadViewerOverrides(user.id, courseId, { isStaff: false }),
     ]);
     if (!course) return jsonError(404, "Course not found");
 
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest, { params }: Params) {
               section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
               lesson: l,
             },
-            NO_OVERRIDES,
+            overrides,
           ),
           unlockedIds,
           // CỐ Ý false: đây là người HỌC, không phải nhân sự. Truyền true ở đây là
