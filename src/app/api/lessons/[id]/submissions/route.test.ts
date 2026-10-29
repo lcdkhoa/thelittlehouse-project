@@ -174,6 +174,30 @@ describe("GET /api/lessons/[id]/submissions", () => {
     expect(body.data.selfCheckOnly).toBe(true);
   });
 
+  it("P3-2: học sinh thấy hạn của lớp, không phải hạn khoá", async () => {
+    const classDate = new Date("2026-12-01T00:00:00.000Z");
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student", email: "s@x.com" } as never);
+    mockedGate.mockResolvedValue(
+      gate({
+        lessonOverride: {
+          windowSet: false,
+          availableFrom: null,
+          availableUntil: null,
+          dueSet: true,
+          dueAt: classDate,
+          passwordSet: false,
+          passwordHash: null,
+        },
+      }) as never,
+    );
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: new Date("2026-10-01T00:00:00.000Z") }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data.assignment.dueAt).toBe(classDate.toISOString());
+  });
+
   it("returns 404 when the lesson is not viewable", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
     mockedGate.mockResolvedValue(gate({ canView: false }) as never);
@@ -372,6 +396,51 @@ describe("POST /api/lessons/[id]/submissions", () => {
     const res = await POST(makeReq({ content: null, attachments: [] }), params);
     expect(res.status).toBe(400);
     expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  const classDue = (dueAt: Date | null) => ({
+    windowSet: false,
+    availableFrom: null,
+    availableUntil: null,
+    dueSet: true,
+    dueAt,
+    passwordSet: false,
+    passwordHash: null,
+  });
+  const armSubmit = (dueAt: Date, lessonOverride: unknown) => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate({ lessonOverride }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment({ dueAt, allowLate: false }));
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+  };
+
+  it("P3-2: hạn theo khoá đã qua, không ghi đè ⇒ 403", async () => {
+    armSubmit(new Date("2000-01-01"), null);
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("The due date has passed");
+  });
+
+  it("P3-2: lớp gia hạn qua ngày mai ⇒ nộp được dù hạn khoá đã qua", async () => {
+    armSubmit(new Date("2000-01-01"), classDue(new Date("2999-01-01")));
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("P3-2: lớp bỏ hạn ⇒ nộp được dù hạn khoá đã qua", async () => {
+    armSubmit(new Date("2000-01-01"), classDue(null));
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("P3-2: lớp rút hạn về hôm qua ⇒ 403 dù hạn khoá còn mai", async () => {
+    armSubmit(new Date("2999-01-01"), classDue(new Date("2000-01-01")));
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("The due date has passed");
   });
 
   it("rejects a late submission when late is disallowed (403)", async () => {

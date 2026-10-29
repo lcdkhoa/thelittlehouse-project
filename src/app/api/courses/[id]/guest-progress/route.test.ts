@@ -132,6 +132,25 @@ describe("POST /api/courses/[id]/guest-progress", () => {
     expect(createdLessonIds()).toEqual(["l1", "l2"]);
   });
 
+  it("bài khoá theo lịch khoá nhưng lớp đã mở ⇒ migrated tính cả bài đó (P3-2)", async () => {
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      {
+        moduleId: "m2",
+        sectionId: null,
+        lessonId: null,
+        windowSet: true,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: false,
+        dueAt: null,
+        passwordSet: false,
+        passwordHash: null,
+      },
+    ]);
+    await POST(makeReq({ token: "tok", completedLessonIds: ["l9"], quizScores: {} }), params);
+    expect(createdLessonIds()).toEqual(["l9"]);
+  });
+
   it("bỏ bài thuộc module đang bị khoá", async () => {
     await POST(makeReq({ token: "tok", completedLessonIds: ["l1", "l9"], quizScores: {} }), params);
     expect(createdLessonIds()).toEqual(["l1"]);

@@ -31,8 +31,10 @@ vi.mock("@/lib/rate-limit", () => {
 
 const cookieStore = { get: vi.fn(), set: vi.fn() };
 vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+vi.mock("@/lib/class-schedule", () => ({ loadViewerTargetOverride: vi.fn(async () => null) }));
 
 import { handleUnlock } from "./access-unlock";
+import { loadViewerTargetOverride } from "@/lib/class-schedule";
 import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -235,5 +237,61 @@ describe.each(CASES)("handleUnlock — $scope", (c) => {
       expect(cookieStore.set).not.toHaveBeenCalled();
       expect(prismaMock[c.unlock].upsert).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("handleUnlock — mật khẩu của lớp (P3-5)", () => {
+  const classHash = hashModulePassword("lop-sang");
+  const classOverride = (passwordHash: string | null) => ({
+    windowSet: false,
+    availableFrom: null,
+    availableUntil: null,
+    dueSet: false,
+    dueAt: null,
+    passwordSet: true,
+    passwordHash,
+  });
+
+  beforeEach(() => {
+    mockedRequireAuth.mockResolvedValue(learner as never);
+    mockedGetCourseViewAccess.mockResolvedValue({
+      canViewContent: true,
+      isOwnerOrAdmin: false,
+    } as never);
+    prismaMock.module.findUnique.mockResolvedValue({ passwordHash: storedHash, courseId: "c1" });
+  });
+
+  it("lớp đặt mật khẩu riêng ⇒ mật khẩu LỚP mở được", async () => {
+    vi.mocked(loadViewerTargetOverride).mockResolvedValue(classOverride(classHash) as never);
+    const res = await handleUnlock(makeReq({ password: "lop-sang" }), "module", "m1");
+    expect(res.status).toBe(200);
+    expect(prismaMock.moduleUnlock.upsert).toHaveBeenCalled();
+  });
+
+  it("lớp đặt mật khẩu riêng ⇒ mật khẩu KHOÁ không còn mở được", async () => {
+    vi.mocked(loadViewerTargetOverride).mockResolvedValue(classOverride(classHash) as never);
+    const res = await handleUnlock(makeReq({ password: "correct-horse" }), "module", "m1");
+    expect(res.status).toBe(403);
+  });
+
+  it("lớp bỏ mật khẩu ⇒ 400 'not password protected'", async () => {
+    vi.mocked(loadViewerTargetOverride).mockResolvedValue(classOverride(null) as never);
+    const res = await handleUnlock(makeReq({ password: "x" }), "module", "m1");
+    expect(res.status).toBe(400);
+  });
+
+  it("CHỦ KHOÁ mô phỏng ⇒ dùng mật khẩu KHOÁ, không đọc ghi đè", async () => {
+    mockedRequireAuth.mockResolvedValue(teacher as never);
+    mockedGetCourseViewAccess.mockResolvedValue({
+      canViewContent: true,
+      isOwnerOrAdmin: true,
+    } as never);
+    const res = await handleUnlock(
+      makeReq({ password: "correct-horse" }, "http://localhost/api/x/t1/unlock?simulate=1"),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(200);
+    expect(loadViewerTargetOverride).not.toHaveBeenCalled();
   });
 });

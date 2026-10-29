@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { parseQuestions, questionPointsSum, stripQuestionHints } from "@/lib/assignment-questions";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (gate.isOwnerOrAdmin) return jsonOk(assignment);
     return jsonOk({
       ...assignment,
+      dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
       questions: stripQuestionHints(parseQuestions(assignment.questions)),
     });
   } catch (error) {

@@ -4372,6 +4372,16 @@
         "Review Opus 4 vai trước merge: không có finding chặn; đã vá lỗi cũ D-219 ở `LiveSessionsPanel` (khoá theo gói chủ khoá + ngoại lệ admin), chữ cảnh báo IN_OTHER_CLASS, và thêm test RBAC thật cho `transfer:true` (đột biến đỏ 3/10). Full suite 9017 xanh. Sau deploy đã chạy lại câu backfill `liveSessionId`: truy vấn chỉ đọc cho thấy **0 hàng nhắc buổi live** trong DB và **0 hàng trùng** ⇒ không có cửa sổ rủi ro. CHƯA làm: owner rà tay 4 kịch bản trên production. Để lại (Thấp): xoá lớp rỗng cascade mất buổi live không cảnh báo; lớp backfill pha 2 có thể `title` null. Đợt 2 (lịch/mật khẩu theo lớp) bắt đầu trên nhánh mới từ `master`.",
       tags: ["Class", "Ops"],
     },
+    {
+      id: "D-432",
+      date: "2026-10-29",
+      reverses: true,
+      decision:
+        "**Lớp học pha 3 đợt 2 (P3-2…P3-6) đã code xong trên nhánh `feat/class-phase3-schedule`: lịch / hạn nộp / mật khẩu theo lớp bằng `ClassScheduleOverride` (Cách C).** Mỗi lớp `MANAGED` ghi đè cửa sổ, hạn nộp và mật khẩu theo chương/nhóm/bài; chưa đặt thì kế thừa khoá; nút dời N ngày ghi đè = ngày khoá + N (lặp không cộng dồn). `lessonLockTiers(…, overrides)` bắt buộc tham số thứ hai; staff / khách / học tự do nhận `NO_OVERRIDES`. API `GET/PUT/POST …/schedule/**` + tab **Lịch lớp**. Đảo offset tương đối S3 của spec gốc (Đ6/§3.4/§4) — cùng hướng D-429.",
+      notes:
+        "Số đo cổng: lint ✅ · typecheck ✅ · `test:i18n` ✅ · `test:input-labels` ✅ · `test:new-files` ✅ · `test:layout-guard` ✅ (không đụng PlayerRail/LessonPane/…) · `npm test` **747 file / 9116 test** xanh · `npm run build` xanh (route `/teach/classroom/[courseId]/schedule` có trong output). Migration `20261029200000_class_schedule_override` ĐÃ ÁP DB dùng chung; `prisma migrate status` up to date. Soát cưỡng chế: mọi `lessonLockTiers` có overrides; `computeModuleLock` ngoài `module-gating.ts` đọc cột đã `applyLockOverride`; hạn nộp học sinh qua `resolveDueAt`. CHƯA làm: rà tay 5 kịch bản trên `npm run dev` (cần nhiều vai); `test:layout` (không có `LAYOUT_PLAYER_URL` trong phiên). Rủi ro biết (spec §6): nhân sự luôn thấy lịch khoá khi mô phỏng; lớp ENDED chỉ đọc. Chưa merge, chưa tag — chờ Opus review 4 vai (D-409).",
+      tags: ["Class", "Gating", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>

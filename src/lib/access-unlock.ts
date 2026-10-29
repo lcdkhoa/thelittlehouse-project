@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
+import { loadViewerTargetOverride } from "@/lib/class-schedule";
 import { getCourseViewAccess } from "@/lib/course-access";
 import type { LockScope } from "@/lib/module-gating";
 import { verifyModulePassword } from "@/lib/module-password";
@@ -107,12 +108,15 @@ export async function handleUnlock(
     const simulate = wantsSimulate && access.isOwnerOrAdmin;
     if (wantsSimulate && !simulate) assertLearner(user);
 
-    if (target.passwordHash == null) {
+    // A learner in a MANAGED class answers to that class's password when it set one.
+    const override = simulate ? null : await loadViewerTargetOverride(user.id, scope, targetId);
+    const passwordHash = override?.passwordSet ? override.passwordHash : target.passwordHash;
+    if (passwordHash == null) {
       return jsonError(400, `${LABEL[scope]} is not password protected`);
     }
 
     const { password } = moduleUnlockSchema.parse(await req.json());
-    if (!verifyModulePassword(password, target.passwordHash)) {
+    if (!verifyModulePassword(password, passwordHash)) {
       // Mã, không phải câu tiếng Anh: client dịch qua `errors.domain.<CODE>` và
       // `field` đưa lỗi về đúng ô Mật khẩu (tầng 1). handleApiError ở catch dưới.
       throw new DomainError("UNLOCK_PASSWORD_INCORRECT", 403, "password");

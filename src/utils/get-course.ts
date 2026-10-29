@@ -1,6 +1,8 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import type { CourseViewer } from "@/lib/course-access";
+import { loadViewerOverrides } from "@/lib/class-schedule";
+import { applyLockOverride, type ClassOverrideMap } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 
@@ -87,13 +89,26 @@ export function serializeLockable<T extends { passwordHash?: string | null }>(
 /** Giữ tên cũ cho các route chương đang dùng. */
 export const serializeModule = serializeLockable;
 
-function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolean) {
+function isStaffViewer(course: CourseTree, viewer: CourseViewer | null): boolean {
+  return (
+    !!viewer &&
+    (viewer.role === "admin" ||
+      (viewer.role === "teacher" && (viewer.id === course.ownerId || course.teachers.length > 0)))
+  );
+}
+
+function toSafeModule(
+  mod: CourseTree["modules"][number],
+  isOwnerOrAdmin: boolean,
+  overrides: ClassOverrideMap,
+) {
   const { lessons, sections, unlocks, ...flat } = mod;
+  const flatEff = applyLockOverride(flat, overrides);
   const now = new Date();
   const lock = computeModuleLock({
-    passwordHash: flat.passwordHash,
-    availableFrom: flat.availableFrom,
-    availableUntil: flat.availableUntil,
+    passwordHash: flatEff.passwordHash,
+    availableFrom: flatEff.availableFrom,
+    availableUntil: flatEff.availableUntil,
     isUnlocked: unlocks.length > 0,
     isOwnerOrAdmin,
     now,
@@ -115,47 +130,51 @@ function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolea
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map(({ unlocks: _unlocks, ...l }) => {
       const lessonLock = computeAccessLock({
-        tiers: lessonLockTiers({
-          module: flat,
-          section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
-          lesson: l,
-        }),
+        tiers: lessonLockTiers(
+          {
+            module: flat,
+            section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
+            lesson: l,
+          },
+          overrides,
+        ),
         unlockedIds,
         isOwnerOrAdmin,
         now,
       });
-      const safe = serializeLockable(l);
+      const safe = serializeLockable(applyLockOverride(l, overrides));
       return lessonLock.locked
         ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
         : safe;
     });
 
   return {
-    ...serializeLockable(flat),
+    ...serializeLockable(flatEff),
     locked: lock.locked,
     lockReasons: lock.reasons,
     lessons: safeLessons,
     sections: [...sections]
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map(({ unlocks: _unlocks, ...s }) => serializeLockable(s)),
+      .map(({ unlocks: _unlocks, ...s }) => serializeLockable(applyLockOverride(s, overrides))),
   };
 }
 
-function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
+function toSafeCourse(
+  course: CourseTree,
+  viewer: CourseViewer | null,
+  overrides: ClassOverrideMap,
+) {
   // `teachers` chỉ phục vụ phép kiểm nhân sự — không đưa ra output.
-  const { teachers, ...rest } = course;
+  const { teachers: _teachers, ...rest } = course;
   // Team-aware (owner / admin / co-teacher ACCEPTED), giống getCourseViewAccess
   // (course-access.ts). Trước D-411 thiếu co-teacher ⇒ co-teacher mở editor bị xoá
-  // videoUrl của bài trong chương khoá.
-  const isOwnerOrAdmin =
-    !!viewer &&
-    (viewer.role === "admin" ||
-      (viewer.role === "teacher" && (viewer.id === course.ownerId || teachers.length > 0)));
+  // videoUrl của bài trong chương khoá. Staff always see the course values.
+  const isOwnerOrAdmin = isStaffViewer(course, viewer);
   return {
     ...rest,
     modules: [...course.modules]
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((m) => toSafeModule(m, isOwnerOrAdmin)),
+      .map((m) => toSafeModule(m, isOwnerOrAdmin, overrides)),
   };
 }
 
@@ -193,7 +212,11 @@ export async function getCourseDetailById(
   viewer: CourseViewer | null = null,
 ): Promise<SafeCourseDetail | null> {
   const course = await fetchCourseTree({ id }, viewer?.id ?? null);
-  return course ? toSafeCourse(course, viewer) : null;
+  if (!course) return null;
+  const overrides = await loadViewerOverrides(viewer?.id ?? null, course.id, {
+    isStaff: isStaffViewer(course, viewer),
+  });
+  return toSafeCourse(course, viewer, overrides);
 }
 
 export async function getCourseDetailBySlug(
@@ -201,5 +224,9 @@ export async function getCourseDetailBySlug(
   viewer: CourseViewer | null = null,
 ): Promise<SafeCourseDetail | null> {
   const course = await fetchCourseTree({ slug }, viewer?.id ?? null);
-  return course ? toSafeCourse(course, viewer) : null;
+  if (!course) return null;
+  const overrides = await loadViewerOverrides(viewer?.id ?? null, course.id, {
+    isStaff: isStaffViewer(course, viewer),
+  });
+  return toSafeCourse(course, viewer, overrides);
 }

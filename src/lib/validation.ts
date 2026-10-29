@@ -210,6 +210,74 @@ export const classInviteCreateSchema = z.object({
   emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(200),
 });
 
+// Per-class schedule (phase 3, part 2). Messages are i18n keys.
+const OVERRIDE_MODES = ["inherit", "none", "set"] as const;
+const overrideDate = z.coerce.date().nullable().optional();
+
+const classOverrideWindowSchema = z
+  .object({
+    mode: z.enum(OVERRIDE_MODES),
+    availableFrom: overrideDate,
+    availableUntil: overrideDate,
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode !== "set") return;
+    if (v.availableFrom == null && v.availableUntil == null) {
+      ctx.addIssue({
+        code: "custom",
+        message: "teach.class.schedule.windowEmpty",
+        path: ["availableFrom"],
+      });
+    }
+    if (v.availableFrom != null && v.availableUntil != null && v.availableFrom > v.availableUntil) {
+      ctx.addIssue({
+        code: "custom",
+        message: "teach.module.scheduleWindowInvalid",
+        path: ["availableUntil"],
+      });
+    }
+  });
+
+const classOverrideDueSchema = z
+  .object({ mode: z.enum(OVERRIDE_MODES), dueAt: overrideDate })
+  .superRefine((v, ctx) => {
+    if (v.mode === "set" && v.dueAt == null) {
+      ctx.addIssue({ code: "custom", message: "teach.class.schedule.dueEmpty", path: ["dueAt"] });
+    }
+  });
+
+const classOverridePasswordSchema = z
+  .object({
+    mode: z.enum(OVERRIDE_MODES),
+    password: z.string().max(200).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.mode === "set" && !v.password) {
+      ctx.addIssue({
+        code: "custom",
+        message: "teach.class.schedule.passwordEmpty",
+        path: ["password"],
+      });
+    }
+  });
+
+export const classOverrideSchema = z
+  .object({
+    window: classOverrideWindowSchema.optional(),
+    due: classOverrideDueSchema.optional(),
+    password: classOverridePasswordSchema.optional(),
+  })
+  .refine((v) => v.window || v.due || v.password, { message: "errors.validation" });
+
+export const classScheduleShiftSchema = z.object({
+  days: z
+    .number()
+    .int("teach.class.schedule.shiftInvalid")
+    .min(-365, "teach.class.schedule.shiftInvalid")
+    .max(365, "teach.class.schedule.shiftInvalid")
+    .refine((d) => d !== 0, "teach.class.schedule.shiftInvalid"),
+});
+
 // Cấp thêm ghế (§3.6) — NGOẠI LỆ của admin, KHÔNG phải giá trị gói: không vào
 // FEATURE_REGISTRY, không vào Plan/PlanFeature, không lên /admin/plans.
 // `days` BẮT BUỘC: không có giá trị vĩnh viễn, đúng lý do D-184 tồn tại.

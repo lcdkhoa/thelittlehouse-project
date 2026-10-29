@@ -1,7 +1,9 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { parseQuestions } from "./assignment-questions";
-import { getManagedMemberIds } from "./class-roster";
+import { getClassMemberIds, getManagedMemberIds } from "./class-roster";
+import { loadClassOverrides } from "./class-schedule";
+import { applyLockOverride, NO_OVERRIDES, resolveDueAt } from "./class-schedule-core";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
@@ -286,12 +288,17 @@ export async function getAttentionItems(
     integrityByLesson.set(key, acc);
   }
 
-  // ── (e) Quá hạn chưa nộp ──────────────────────────────────────────────────
-  // §13.8 luật 2: `enrolled` và `submissions` PHẢI cùng phạm vi thành viên lớp
-  // MANAGED. Scope một vế thì hiệu số sai và Math.max(0,…) che mất dấu hiệu.
+  // ── (e) Quá hạn chưa nộp — per (assignment, MANAGED class) since phase 3 ─────
+  // §13.8 luật 2 vẫn giữ: `enrolled` và `submissions` cùng phạm vi thành viên LỚP.
   const now = new Date();
   const overdueAssignments = await prisma.assignment.findMany({
-    where: { dueAt: { lt: now }, lesson: { module: { course } } },
+    where: {
+      lesson: { module: { course } },
+      OR: [
+        { dueAt: { lt: now } },
+        { lesson: { classOverrides: { some: { dueSet: true, dueAt: { lt: now } } } } },
+      ],
+    },
     take: ATTENTION_SCAN_CAP,
     select: {
       id: true,
@@ -301,29 +308,51 @@ export async function getAttentionItems(
           id: true,
           title: true,
           module: { select: { course: { select: { id: true, title: true } } } },
+          classOverrides: { where: { dueSet: true }, select: { classId: true, dueAt: true } },
         },
       },
     },
   });
 
   const overdueCourseIds = [...new Set(overdueAssignments.map((a) => a.lesson.module.course.id))];
-  const membersByCourse = new Map<string, string[]>();
+  const managedClasses =
+    overdueCourseIds.length > 0
+      ? await prisma.class.findMany({
+          where: { courseId: { in: overdueCourseIds }, kind: "MANAGED" },
+          select: { id: true, courseId: true, status: true },
+        })
+      : [];
+  // ACTIVE first: a learner who moved on is counted in their current class.
+  managedClasses.sort((x, y) => (x.status === y.status ? 0 : x.status === "ACTIVE" ? -1 : 1));
+  const membersByClass = new Map<string, string[]>();
   await Promise.all(
-    overdueCourseIds.map(async (cid) => {
-      membersByCourse.set(cid, await getManagedMemberIds(cid));
+    managedClasses.map(async (c) => {
+      membersByClass.set(c.id, await getClassMemberIds(c.id));
     }),
   );
 
   const overdue: AttentionItem[] = [];
   for (const a of overdueAssignments) {
     const courseId = a.lesson.module.course.id;
-    const memberIds = membersByCourse.get(courseId) ?? [];
-    if (memberIds.length === 0) continue;
-    const enrolled = memberIds.length;
-    const submissionsInScope = await prisma.submission.count({
-      where: { assignmentId: a.id, userId: { in: memberIds } },
-    });
-    const missing = Math.max(0, enrolled - submissionsInScope);
+    const dueByClass = new Map(a.lesson.classOverrides.map((o) => [o.classId, o.dueAt]));
+    const counted = new Set<string>();
+    let missing = 0;
+    let total = 0;
+    let earliest: Date | null = null;
+    for (const c of managedClasses) {
+      if (c.courseId !== courseId) continue;
+      const due = dueByClass.has(c.id) ? (dueByClass.get(c.id) ?? null) : a.dueAt;
+      if (!due || due >= now) continue;
+      const members = (membersByClass.get(c.id) ?? []).filter((u) => !counted.has(u));
+      if (members.length === 0) continue;
+      members.forEach((u) => counted.add(u));
+      const submitted = await prisma.submission.count({
+        where: { assignmentId: a.id, userId: { in: members } },
+      });
+      missing += Math.max(0, members.length - submitted);
+      total += members.length;
+      if (!earliest || due < earliest) earliest = due;
+    }
     if (missing === 0) continue;
     overdue.push({
       kind: "OVERDUE",
@@ -332,8 +361,8 @@ export async function getAttentionItems(
       lessonId: a.lesson.id,
       lessonTitle: a.lesson.title,
       count: missing,
-      totalStudents: enrolled,
-      dueAt: a.dueAt,
+      totalStudents: total,
+      dueAt: earliest,
     });
   }
 
@@ -382,7 +411,7 @@ export async function getCourseLessonStats(
   courseId: string,
   opts?: { classId?: string },
 ): Promise<LessonStat[]> {
-  const [gb, meta] = await Promise.all([
+  const [gb, meta, overrides] = await Promise.all([
     buildGradebook(courseId, opts?.classId ? { classId: opts.classId } : {}),
     prisma.lesson.findMany({
       where: { module: { courseId }, type: { in: ["QUIZ", "ASSIGNMENT"] } },
@@ -392,6 +421,7 @@ export async function getCourseLessonStats(
         assignment: { select: { dueAt: true, questions: true } },
       },
     }),
+    opts?.classId ? loadClassOverrides(opts.classId) : Promise.resolve(NO_OVERRIDES),
   ]);
   const metaById = new Map(meta.map((m) => [m.id, m]));
   const now = Date.now();
@@ -408,7 +438,7 @@ export async function getCourseLessonStats(
     const scored = cells
       .map((c) => (c?.score != null && item.max > 0 ? (c.score / item.max) * 100 : null))
       .filter((v): v is number => v != null);
-    const dueAt = m?.assignment?.dueAt ?? null;
+    const dueAt = resolveDueAt(m?.assignment?.dueAt ?? null, overrides.get(item.lessonId));
 
     return {
       lessonId: item.lessonId,
@@ -483,10 +513,17 @@ export async function getStudentDetail(
     where: { courseId, userId },
     select: {
       enrolledAt: true,
+      classId: true,
+      class: { select: { kind: true } },
       user: { select: { id: true, name: true, email: true, image: true } },
     },
   });
   if (!enrollment) return null;
+  // The learner's own class decides their schedule; self-paced learners follow the course.
+  const classOverrides =
+    enrollment.class?.kind === "MANAGED"
+      ? await loadClassOverrides(enrollment.classId)
+      : NO_OVERRIDES;
 
   const [gb, stats, modules] = await Promise.all([
     buildGradebook(courseId, { userIds: [userId] }),
@@ -523,10 +560,11 @@ export async function getStudentDetail(
   const moduleRows: StudentModuleRow[] = modules.map((m) => {
     const total = m.lessons.length;
     const completedLessons = m.lessons.filter((l) => done.has(l.id)).length;
+    const mEff = applyLockOverride(m, classOverrides);
     const locked =
-      !!m.passwordHash ||
-      (!!m.availableFrom && m.availableFrom > now) ||
-      (!!m.availableUntil && m.availableUntil < now);
+      !!mEff.passwordHash ||
+      (!!mEff.availableFrom && mEff.availableFrom > now) ||
+      (!!mEff.availableUntil && mEff.availableUntil < now);
     let state: StudentModuleRow["state"];
     if (total > 0 && completedLessons === total) state = "DONE";
     else if (!currentSeen) {
@@ -538,7 +576,7 @@ export async function getStudentDetail(
 
   const items: StudentItemRow[] = gb.items.map((it) => {
     const cell = cells[it.lessonId];
-    const due = dueByLesson.get(it.lessonId) ?? null;
+    const due = resolveDueAt(dueByLesson.get(it.lessonId) ?? null, classOverrides.get(it.lessonId));
     let status: StudentItemRow["status"];
     if (cell?.status === "SUBMITTED") status = "SUBMITTED";
     else if (cell?.status === "RETURNED") status = "RETURNED";

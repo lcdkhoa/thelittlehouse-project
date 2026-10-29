@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { collectOverrides, NO_OVERRIDES } from "./class-schedule-core";
 import {
   computeAccessLock,
   computeModuleLock,
@@ -98,11 +99,14 @@ describe("computeAccessLock (D-410)", () => {
   const PAST = new Date("2000-01-01T00:00:00Z");
   const open = { passwordHash: null, availableFrom: null, availableUntil: null };
   const tiers = (over: { m?: object; s?: object | null; l?: object } = {}) =>
-    lessonLockTiers({
-      module: { id: "m1", ...open, ...over.m },
-      section: over.s === null ? null : { id: "s1", ...open, ...over.s },
-      lesson: { id: "l1", ...open, ...over.l },
-    });
+    lessonLockTiers(
+      {
+        module: { id: "m1", ...open, ...over.m },
+        section: over.s === null ? null : { id: "s1", ...open, ...over.s },
+        lesson: { id: "l1", ...open, ...over.l },
+      },
+      NO_OVERRIDES,
+    );
   const run = (t: ReturnType<typeof tiers>, unlocked: string[] = [], staff = false) =>
     computeAccessLock({
       tiers: t,
@@ -183,7 +187,10 @@ describe("computeAccessLock (D-410)", () => {
   });
 
   it("cột undefined (hàng select thiếu cột) được coi là null", () => {
-    const t = lessonLockTiers({ module: { id: "m1" }, section: null, lesson: { id: "l1" } });
+    const t = lessonLockTiers(
+      { module: { id: "m1" }, section: null, lesson: { id: "l1" } },
+      NO_OVERRIDES,
+    );
     expect(t[1]).toEqual({
       scope: "lesson",
       id: "l1",
@@ -191,5 +198,40 @@ describe("computeAccessLock (D-410)", () => {
       availableFrom: null,
       availableUntil: null,
     });
+  });
+});
+
+describe("lessonLockTiers + class overrides (P3-2)", () => {
+  it("applies a class override to every tier before the lock is computed", () => {
+    const overrides = collectOverrides([
+      {
+        moduleId: "m1",
+        sectionId: null,
+        lessonId: null,
+        windowSet: true,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: false,
+        dueAt: null,
+        passwordSet: true,
+        passwordHash: null,
+      },
+    ]);
+    const tiers = lessonLockTiers(
+      {
+        module: {
+          id: "m1",
+          passwordHash: "h",
+          availableFrom: new Date("2999-01-01"),
+          availableUntil: null,
+        },
+        section: null,
+        lesson: { id: "l1" },
+      },
+      overrides,
+    );
+    expect(computeAccessLock({ tiers, unlockedIds: new Set(), isOwnerOrAdmin: false }).locked).toBe(
+      false,
+    );
   });
 });

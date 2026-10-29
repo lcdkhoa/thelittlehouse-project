@@ -10,8 +10,12 @@ vi.mock("./class-roster", () => ({
   getManagedMemberIds: vi.fn(),
   getClassMemberIds: vi.fn(),
 }));
+vi.mock("./class-schedule", () => ({
+  loadClassOverrides: vi.fn(async () => new Map()),
+}));
 
-import { getManagedMemberIds } from "./class-roster";
+import { getClassMemberIds, getManagedMemberIds } from "./class-roster";
+import { loadClassOverrides } from "./class-schedule";
 import { buildGradebook } from "./gradebook";
 import {
   getAttentionItems,
@@ -25,6 +29,7 @@ import {
 
 const mockedBuildGradebook = vi.mocked(buildGradebook);
 const mockedGetManagedMemberIds = vi.mocked(getManagedMemberIds);
+const mockedGetClassMemberIds = vi.mocked(getClassMemberIds);
 
 const teacher = { id: "t1", role: "teacher" };
 const admin = { id: "a1", role: "admin" };
@@ -34,6 +39,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Default: one managed member so existing queue tests still hit submission queries.
   mockedGetManagedMemberIds.mockResolvedValue(["u1"]);
+  prismaMock.class.findMany.mockResolvedValue([{ id: "clsA", courseId: "c1", status: "ACTIVE" }]);
+  mockedGetClassMemberIds.mockResolvedValue(["u1"]);
   prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }]);
 });
 
@@ -266,11 +273,12 @@ describe("getAttentionItems", () => {
           id: "l2",
           title: "Homework",
           module: { course: { id: "c1", title: "Course 1" } },
+          classOverrides: [],
         },
       },
     ]);
     // 7 managed members, 2 submissions in scope ⇒ missing 5 (§13.8 luật 2)
-    mockedGetManagedMemberIds.mockResolvedValue(["u1", "u2", "u3", "u4", "u5", "u6", "u7"]);
+    mockedGetClassMemberIds.mockResolvedValue(["u1", "u2", "u3", "u4", "u5", "u6", "u7"]);
     prismaMock.submission.count.mockResolvedValue(2);
 
     const items = await getAttentionItems(teacher);
@@ -297,11 +305,12 @@ describe("getAttentionItems", () => {
           id: "l2",
           title: "Homework",
           module: { course: { id: "c1", title: "Course 1" } },
+          classOverrides: [],
         },
       },
     ]);
     // 3 managed members; submission.count is scoped (1 in-class + free learners excluded)
-    mockedGetManagedMemberIds.mockResolvedValue(["u1", "u2", "u3"]);
+    mockedGetClassMemberIds.mockResolvedValue(["u1", "u2", "u3"]);
     prismaMock.submission.count.mockResolvedValue(1);
 
     const items = await getAttentionItems(teacher);
@@ -333,6 +342,7 @@ describe("getAttentionItems", () => {
           id: "l-new",
           title: "New HW",
           module: { course: { id: "c1", title: "Course 1" } },
+          classOverrides: [],
         },
       },
       {
@@ -342,10 +352,11 @@ describe("getAttentionItems", () => {
           id: "l-old",
           title: "Old HW",
           module: { course: { id: "c1", title: "Course 1" } },
+          classOverrides: [],
         },
       },
     ]);
-    mockedGetManagedMemberIds.mockResolvedValue(["u1", "u2", "u3"]);
+    mockedGetClassMemberIds.mockResolvedValue(["u1", "u2", "u3"]);
     prismaMock.submission.count.mockResolvedValue(0);
 
     const items = await getAttentionItems(teacher);
@@ -365,11 +376,12 @@ describe("getAttentionItems", () => {
           id: "l1",
           title: "Done",
           module: { course: { id: "c1", title: "C" } },
+          classOverrides: [],
         },
       },
     ]);
     // More submissions than members (student left after submitting) → missing=0, skip.
-    mockedGetManagedMemberIds.mockResolvedValue(["u1", "u2", "u3", "u4", "u5"]);
+    mockedGetClassMemberIds.mockResolvedValue(["u1", "u2", "u3", "u4", "u5"]);
     prismaMock.submission.count.mockResolvedValue(10);
 
     expect(await getAttentionItems(teacher)).toEqual([]);
@@ -684,5 +696,170 @@ describe("getStudentDetail", () => {
     const detail = await getStudentDetail("c1", "u1");
     expect(detail?.avgPercent).toBeNull();
     expect(detail?.user.name).toBe("Ann");
+  });
+
+  it("P3-2: hạn và khoá của lớp quyết định MISSING và locked", async () => {
+    const past = new Date("2020-01-01");
+    const future = new Date("2099-01-01");
+    prismaMock.enrollment.findFirst.mockResolvedValue({
+      enrolledAt: new Date("2026-01-01"),
+      classId: "clsA",
+      class: { kind: "MANAGED" },
+      user: { id: "u1", name: "Ann", email: "a@x", image: null },
+    });
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "HW", type: "ASSIGNMENT", max: 10 }],
+      totalStudents: 1,
+      students: [{ user: { id: "u1", name: "Ann", email: "a@x", image: null }, cells: {} }],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l1", module: { title: "M" }, assignment: { dueAt: future, questions: null } },
+    ]);
+    prismaMock.module.findMany.mockResolvedValue([
+      {
+        id: "m1",
+        title: "M",
+        passwordHash: null,
+        availableFrom: future,
+        availableUntil: null,
+        lessons: [{ id: "l1" }],
+      },
+    ]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    vi.mocked(loadClassOverrides).mockResolvedValue(
+      new Map([
+        [
+          "l1",
+          {
+            windowSet: false,
+            availableFrom: null,
+            availableUntil: null,
+            dueSet: true,
+            dueAt: past,
+            passwordSet: false,
+            passwordHash: null,
+          },
+        ],
+        [
+          "m1",
+          {
+            windowSet: true,
+            availableFrom: null,
+            availableUntil: null,
+            dueSet: false,
+            dueAt: null,
+            passwordSet: false,
+            passwordHash: null,
+          },
+        ],
+      ]),
+    );
+    const detail = await getStudentDetail("c1", "u1");
+    expect(detail!.items[0].status).toBe("MISSING");
+    expect(detail!.modules[0].locked).toBe(false);
+  });
+});
+
+describe("getAttentionItems — quá hạn theo lớp (P3-5)", () => {
+  const assignment = (over: Record<string, unknown> = {}) => ({
+    id: "a1",
+    dueAt: new Date("2999-01-01"),
+    lesson: {
+      id: "l1",
+      title: "HW",
+      module: { course: { id: "c1", title: "C" } },
+      classOverrides: [] as { classId: string; dueAt: Date | null }[],
+    },
+    ...over,
+  });
+
+  beforeEach(() => {
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "clsA", courseId: "c1", status: "ACTIVE" },
+      { id: "clsB", courseId: "c1", status: "ACTIVE" },
+    ]);
+    mockedGetClassMemberIds.mockImplementation(async (id: string) =>
+      id === "clsA" ? ["u1", "u2"] : ["u3", "u4", "u5"],
+    );
+    prismaMock.submission.count.mockResolvedValue(0);
+  });
+
+  it("chỉ lớp có hạn ĐÃ qua mới bị tính (lớp A rút hạn, lớp B theo khoá còn hạn)", async () => {
+    const pastA = new Date("2020-01-01");
+    const base = assignment();
+    prismaMock.assignment.findMany.mockResolvedValue([
+      assignment({
+        lesson: { ...base.lesson, classOverrides: [{ classId: "clsA", dueAt: pastA }] },
+      }),
+    ]);
+    const items = await getAttentionItems(teacher);
+    expect(items).toEqual([
+      expect.objectContaining({ kind: "OVERDUE", count: 2, totalStudents: 2, dueAt: pastA }),
+    ]);
+  });
+
+  it("lớp bỏ hạn (dueAt null) không bao giờ quá hạn dù khoá đã quá", async () => {
+    const base = assignment();
+    prismaMock.assignment.findMany.mockResolvedValue([
+      assignment({
+        dueAt: new Date("2020-01-01"),
+        lesson: { ...base.lesson, classOverrides: [{ classId: "clsA", dueAt: null }] },
+      }),
+    ]);
+    const items = await getAttentionItems(teacher);
+    expect(items[0]).toMatchObject({ count: 3, totalStudents: 3 });
+  });
+
+  it("một học sinh có ở hai lớp (lớp cũ ENDED + lớp mới) chỉ bị đếm MỘT lần", async () => {
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "clsOld", courseId: "c1", status: "ENDED" },
+      { id: "clsA", courseId: "c1", status: "ACTIVE" },
+    ]);
+    mockedGetClassMemberIds.mockImplementation(async (id: string) =>
+      id === "clsA" ? ["u1"] : ["u1", "u9"],
+    );
+    prismaMock.assignment.findMany.mockResolvedValue([
+      assignment({ dueAt: new Date("2020-01-01") }),
+    ]);
+    const items = await getAttentionItems(teacher);
+    expect(items[0]).toMatchObject({ totalStudents: 2 });
+  });
+});
+
+describe("getCourseLessonStats — hạn của lớp đang xem", () => {
+  it("dùng hạn của lớp thay cho hạn khoá khi có classId", async () => {
+    const classDue = new Date("2020-01-01");
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "HW", type: "ASSIGNMENT", max: 10 }],
+      students: [],
+      totalStudents: 0,
+    } as never);
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        module: { title: "M" },
+        assignment: { dueAt: new Date("2999-01-01"), questions: null },
+      },
+    ]);
+    vi.mocked(loadClassOverrides).mockResolvedValue(
+      new Map([
+        [
+          "l1",
+          {
+            windowSet: false,
+            availableFrom: null,
+            availableUntil: null,
+            dueSet: true,
+            dueAt: classDue,
+            passwordSet: false,
+            passwordHash: null,
+          },
+        ],
+      ]),
+    );
+    const [stat] = await getCourseLessonStats("c1", { classId: "clsA" });
+    expect(stat.dueAt).toEqual(classDue);
+    expect(stat.missing).toBe(0);
   });
 });

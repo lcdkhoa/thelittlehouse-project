@@ -156,12 +156,18 @@ Each module (and optionally course/lesson) carries config:
 Gating is **server-enforced**: the API never returns gated bodies to an unauthorized/locked request; the client only renders the lock UI.
 
 > **Scope — settled 2026-08-01 (D-307, reverses Đ10).** Both gates apply to **every** learner,
-> whatever class they sit in. `computeModuleLock` (`src/lib/course-access.ts:317-323`) takes
+> whatever class they sit in. `computeModuleLock` (`src/lib/module-gating.ts`) takes
 > `passwordHash` / `availableFrom` / `availableUntil` / `isUnlocked` / `isOwnerOrAdmin` and **no
 > class kind** — which is the intended behaviour, not an oversight. Đ10 of the class spec ("khoá
 > module theo lịch chỉ áp dụng cho lớp MANAGED") was written but never implemented, and is now
 > withdrawn: **the teacher is sovereign inside their own course.** Only owner / admin / accepted
 > co-teacher bypass the lock.
+>
+> **Per-class schedule / password (D-432, phase 3 part 2).** A `MANAGED` class may override the
+> course window, due date and password per module/section/lesson via `ClassScheduleOverride`
+> (`prisma/schema.prisma`). Effective lock columns come from `applyLockOverride` →
+> `lessonLockTiers(…, overrides)` (`src/lib/module-gating.ts`); staff / guests / self-paced
+> (`OPEN`) learners see the course schedule (`NO_OVERRIDES`).
 
 ---
 

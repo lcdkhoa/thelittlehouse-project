@@ -200,4 +200,26 @@ describe("GET /api/lessons/[id]/assignment/hints", () => {
     expect(body.data.locked).toBe(false);
     expect(body.data.hints[0]).toMatchObject({ sample: "secret", explanation: "why" });
   });
+
+  it("P3-2: lớp gia hạn ⇒ đáp án mẫu vẫn khoá dù hạn khoá đã qua", async () => {
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({
+        lessonOverride: {
+          windowSet: false,
+          availableFrom: null,
+          availableUntil: null,
+          dueSet: true,
+          dueAt: new Date("2999-01-01T00:00:00.000Z"),
+          passwordSet: false,
+          passwordHash: null,
+        },
+      }),
+    );
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: new Date("2020-01-01T00:00:00.000Z"), allowLate: false }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    const body = await (await GET(makeReq(), params)).json();
+    expect(body.data.locked).toBe(true);
+  });
 });

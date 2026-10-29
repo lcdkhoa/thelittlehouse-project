@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { hintsUnlocked, parseQuestions } from "@/lib/assignment-questions";
 import { requireAuth } from "@/lib/auth";
+import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const unlocked = hintsUnlocked({
       isTeacher: gate.isOwnerOrAdmin,
       hasSubmission: !!submission,
-      dueAt: assignment.dueAt,
+      dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
       allowLate: assignment.allowLate,
       now: new Date(),
     });
