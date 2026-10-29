@@ -239,6 +239,26 @@ if (!enrollment) return jsonError(403, "This class has reached its capacity");</
         </p>
       </div>
       <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Lịch / mật khẩu có thể khác nhau theo lớp (D-432)</div>
+        <p>
+          Mỗi lớp <code>MANAGED</code> được đặt riêng cửa sổ mở/đóng, hạn nộp và mật khẩu cho từng
+          chương / nhóm / bài qua bảng <code>ClassScheduleOverride</code>
+          (<span class="file-ref">prisma/schema.prisma:1374</span>). Ba cờ
+          <code>windowSet</code> / <code>dueSet</code> / <code>passwordSet</code> phân biệt kế thừa
+          khoá, đặt riêng, hoặc bỏ cho lớp này (Cách C). Khi đọc,
+          <code>loadViewerOverrides()</code>
+          (<span class="file-ref">src/lib/class-schedule.ts:24</span> trả
+          <code>NO_OVERRIDES</code> cho staff / khách / học tự do; học viên lớp
+          <code>MANAGED</code> nhận map ghi đè. Mọi tầng khoá đi qua
+          <code>lessonLockTiers(…, overrides)</code>
+          (<span class="file-ref">src/lib/module-gating.ts:105</span>; hạn nộp qua
+          <code>resolveDueAt()</code>
+          (<span class="file-ref">src/lib/class-schedule-core.ts:78</span>. Giáo viên sửa ở tab
+          <strong>Lịch lớp</strong>
+          (<span class="file-ref">src/app/teach/classroom/[courseId]/schedule/</span>).
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
         <div class="callout-title">✅ Mọi thao tác ghi đều idempotent (dùng upsert)</div>
         <p>
           Ghi danh lại, mở lại bài học, nhập lại mật khẩu đúng — gọi API nhiều lần không tạo bản ghi
