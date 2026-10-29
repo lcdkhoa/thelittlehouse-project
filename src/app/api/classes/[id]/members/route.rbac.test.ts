@@ -97,3 +97,67 @@ describe("POST /api/classes/[id]/members — RBAC thật (không mock requirePer
     expect(admitToClass).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/classes/[id]/members — chuyển lớp `transfer: true` (P3-8), RBAC thật", () => {
+  const moveReq = () => req({ userIds: ["u1"], transfer: true });
+
+  it("HỌC SINH ⇒ 403, không ai bị chuyển", async () => {
+    mockGetSession.mockResolvedValue(session({ id: "stu1", role: "student" }));
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "owner1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+
+    const res = await POST(moveReq(), params);
+    expect(res.status).toBe(403);
+    expect(admitToClass).not.toHaveBeenCalled();
+  });
+
+  it("trợ giảng PENDING ⇒ 403, không ai bị chuyển", async () => {
+    mockGetSession.mockResolvedValue(session({ id: "co-pending" }));
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "owner1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "PENDING" });
+
+    const res = await POST(moveReq(), params);
+    expect(res.status).toBe(403);
+    expect(admitToClass).not.toHaveBeenCalled();
+  });
+
+  it("giáo viên khoá khác ⇒ 403 (IDOR S4)", async () => {
+    mockGetSession.mockResolvedValue(session({ id: "other-teacher" }));
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "owner1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+
+    const res = await POST(moveReq(), params);
+    expect(res.status).toBe(403);
+    expect(admitToClass).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["CHỦ KHOÁ", { id: "owner1" }, { ownerId: "owner1" }, null],
+    ["trợ giảng ACCEPTED", { id: "co-ok" }, { ownerId: "owner1" }, { status: "ACCEPTED" }],
+    ["ADMIN", { id: "admin1", role: "admin" }, { ownerId: "owner1" }, null],
+  ])("%s ⇒ 200, yêu cầu chuyển lớp tới được admitToClass", async (_label, user, course, team) => {
+    mockGetSession.mockResolvedValue(session(user));
+    prismaMock.course.findUnique
+      .mockResolvedValueOnce(course)
+      .mockResolvedValue({ title: "Toán", slug: "toan" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(team);
+
+    const res = await POST(moveReq(), params);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.admitted).toEqual(["u1"]);
+    expect(admitToClass).toHaveBeenCalledWith(
+      expect.objectContaining({ classId: "cls1", userIds: ["u1"], allowTransfer: true }),
+    );
+  });
+
+  it("không gửi `transfer` ⇒ admitToClass nhận allowTransfer=false (ô email không kéo em khỏi lớp khác)", async () => {
+    mockGetSession.mockResolvedValue(session({ id: "owner1" }));
+    prismaMock.course.findUnique
+      .mockResolvedValueOnce({ ownerId: "owner1" })
+      .mockResolvedValue({ title: "Toán", slug: "toan" });
+
+    const res = await POST(req({ userIds: ["u1"] }), params);
+    expect(res.status).toBe(200);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ allowTransfer: false }));
+  });
+});
