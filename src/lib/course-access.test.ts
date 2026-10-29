@@ -702,6 +702,93 @@ describe("getLessonGate", () => {
       expect(simulated?.isOwnerOrAdmin).toBe(plain?.isOwnerOrAdmin);
     });
   });
+
+  describe("ghi đè lịch / mật khẩu theo lớp (P3-2)", () => {
+    const future = () => new Date(Date.now() + 60 * 60 * 1000);
+    const ov = (over: Record<string, unknown>) => ({
+      moduleId: null,
+      sectionId: null,
+      lessonId: null,
+      windowSet: false,
+      availableFrom: null,
+      availableUntil: null,
+      dueSet: false,
+      dueAt: null,
+      passwordSet: false,
+      passwordHash: null,
+      ...over,
+    });
+
+    it("đọc ghi đè cùng truy vấn, lọc theo lớp MANAGED người xem đang ghi danh", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ id: "m1" }));
+      await getLessonGate("l1", stranger);
+      const select = prismaMock.lesson.findUnique.mock.calls[0][0].select;
+      const where = { class: { kind: "MANAGED", enrollments: { some: { userId: "s1" } } } };
+      expect(select.classOverrides.where).toEqual(where);
+      expect(select.section.select.classOverrides.where).toEqual(where);
+      expect(select.module.select.classOverrides.where).toEqual(where);
+    });
+
+    it("HỌC SINH: lớp mở sớm chương mà khoá còn hẹn ⇒ KHÔNG khoá", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({
+          id: "m1",
+          availableFrom: future(),
+          classOverrides: [ov({ moduleId: "m1", windowSet: true })],
+        }),
+      );
+      expect((await getLessonGate("l1", stranger))?.lock.locked).toBe(false);
+    });
+
+    it("HỌC SINH: lớp hẹn ngày cho bài mà khoá không hẹn ⇒ khoá schedule_before", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow(
+          { id: "m1" },
+          { classOverrides: [ov({ lessonId: "l1", windowSet: true, availableFrom: future() })] },
+        ),
+      );
+      const gate = await getLessonGate("l1", stranger);
+      expect(gate?.lock.reasons).toContain("schedule_before");
+    });
+
+    it("HỌC SINH: lớp bỏ mật khẩu chương ⇒ không khoá dù khoá có mật khẩu", async () => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({
+          id: "m1",
+          passwordHash: "salt:hash",
+          classOverrides: [ov({ moduleId: "m1", passwordSet: true, passwordHash: null })],
+        }),
+      );
+      expect((await getLessonGate("l1", stranger))?.lock.locked).toBe(false);
+    });
+
+    it("trả lessonOverride của bài cho route bài tập", async () => {
+      const due = new Date("2026-12-01");
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow(
+          { id: "m1" },
+          { classOverrides: [ov({ lessonId: "l1", dueSet: true, dueAt: due })] },
+        ),
+      );
+      expect((await getLessonGate("l1", stranger))?.lessonOverride?.dueAt).toEqual(due);
+    });
+
+    it.each([
+      ["CHỦ KHOÁ", owner],
+      ["ADMIN", admin],
+    ])("%s đang MÔ PHỎNG ⇒ lịch KHOÁ, bỏ qua ghi đè lớp", async (_l, who) => {
+      prismaMock.lesson.findUnique.mockResolvedValue(
+        lessonRow({
+          id: "m1",
+          availableFrom: future(),
+          classOverrides: [ov({ moduleId: "m1", windowSet: true })],
+        }),
+      );
+      const gate = await getLessonGate("l1", who, { simulate: true });
+      expect(gate?.lock.locked).toBe(true);
+      expect(gate?.lessonOverride).toBeNull();
+    });
+  });
 });
 
 describe("loadUnlockedIds (D-410)", () => {

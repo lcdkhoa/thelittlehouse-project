@@ -1,6 +1,12 @@
 import "server-only";
 import type { LessonType, Visibility } from "@prisma/client";
-import { NO_OVERRIDES } from "./class-schedule-core";
+import {
+  CLASS_OVERRIDE_SELECT,
+  collectOverrides,
+  NO_OVERRIDES,
+  type ClassOverride,
+} from "./class-schedule-core";
+import { viewerOverrideWhere } from "./class-schedule";
 import { computeAccessLock, lessonLockTiers, type AccessLock } from "./module-gating";
 import { prisma } from "./prisma";
 import { readSimUnlockedModuleIds } from "./sim-unlock";
@@ -326,9 +332,15 @@ export async function getLessonGate(
   isOwnerOrAdmin: boolean;
   /** Khoá hiệu lực 3 tầng (D-410); là siêu tập của `ModuleLock`. */
   lock: AccessLock;
+  /** The viewer's class override for THIS lesson, or null when they follow the course. */
+  lessonOverride: ClassOverride | null;
   type: LessonType;
   completionRule: string;
 } | null> {
+  const overrideSelect = {
+    where: viewerOverrideWhere(user?.id ?? null),
+    select: CLASS_OVERRIDE_SELECT,
+  };
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
     select: {
@@ -339,6 +351,7 @@ export async function getLessonGate(
       availableFrom: true,
       availableUntil: true,
       unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+      classOverrides: overrideSelect,
       section: {
         select: {
           id: true,
@@ -346,6 +359,7 @@ export async function getLessonGate(
           availableFrom: true,
           availableUntil: true,
           unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+          classOverrides: overrideSelect,
         },
       },
       module: {
@@ -370,6 +384,7 @@ export async function getLessonGate(
             },
           },
           unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
+          classOverrides: overrideSelect,
         },
       },
     },
@@ -405,6 +420,10 @@ export async function getLessonGate(
   if (mod.unlocks.length > 0) unlockedIds.add(mod.id);
   if (lesson.section && lesson.section.unlocks.length > 0) unlockedIds.add(lesson.section.id);
   if (lesson.unlocks.length > 0) unlockedIds.add(lessonId);
+  // Staff always see the course schedule — also while simulating a learner (spec §4.2).
+  const overrides = isOwnerOrAdmin
+    ? NO_OVERRIDES
+    : collectOverrides(mod.classOverrides, lesson.section?.classOverrides, lesson.classOverrides);
   const lock = computeAccessLock({
     tiers: lessonLockTiers(
       {
@@ -412,7 +431,7 @@ export async function getLessonGate(
         section: lesson.section,
         lesson: { ...lesson, id: lessonId },
       },
-      NO_OVERRIDES,
+      overrides,
     ),
     unlockedIds,
     // Mô phỏng học sinh chặt (D-349). `simulate` chỉ được phép chảy vào ĐÚNG
@@ -427,6 +446,7 @@ export async function getLessonGate(
     canView,
     isOwnerOrAdmin,
     lock,
+    lessonOverride: overrides.get(lessonId) ?? null,
     type: lesson.type,
     completionRule: lesson.completionRule,
   };
