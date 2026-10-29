@@ -23,12 +23,17 @@ export default async function ClassroomStudentsPage({
 }) {
   const { courseId } = await params;
   const { class: requestedClassId, filter } = await searchParams;
-  const { course, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
+  const { course, classes, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
 
   const classKind = activeClass?.kind ?? "OPEN";
   const classStatus = activeClass?.status ?? "ACTIVE";
   const managedActive =
     activeClass?.kind === "MANAGED" && activeClass.status === "ACTIVE" ? activeClass : null;
+  const transferTargets = managedActive
+    ? classes
+        .filter((c) => c.kind === "MANAGED" && c.status === "ACTIVE" && c.id !== managedActive.id)
+        .map((c) => ({ id: c.id, title: c.title ?? "" }))
+    : [];
   const classOpts = activeClass ? { classId: activeClass.id } : {};
 
   // Orphan courses (ownerId SetNull) have no seat account — treat as 0 remaining.
@@ -163,6 +168,8 @@ export default async function ClassroomStudentsPage({
         classKind={classKind}
         classStatus={classStatus}
         initialProgressFilter={rosterFilterFromQuery(filter)}
+        transferTargets={transferTargets}
+        classTitle={activeClass?.title ?? null}
       />
     </>
   );

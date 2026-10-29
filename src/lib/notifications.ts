@@ -41,7 +41,8 @@ function visibilityWhere(
   scope: {
     teamCourseIds: string[];
     enrolledCourseIds: string[];
-    memberClassIds: string[];
+    activeClassIds: string[];
+    formerClassIds: string[];
   },
   now: Date,
 ): Prisma.NotificationWhereInput {
@@ -60,8 +61,13 @@ function visibilityWhere(
       classId: null,
     });
   }
-  if (scope.memberClassIds.length > 0) {
-    or.push({ audience: "COURSE", classId: { in: scope.memberClassIds } });
+  if (scope.activeClassIds.length > 0) {
+    or.push({ audience: "COURSE", classId: { in: scope.activeClassIds } });
+  }
+  // A learner who left a class keeps its announcement history, but a live-session
+  // reminder for that class is no longer theirs (P3-9).
+  if (scope.formerClassIds.length > 0) {
+    or.push({ audience: "COURSE", classId: { in: scope.formerClassIds }, liveSessionId: null });
   }
   return {
     publishAt: { lte: now },
@@ -82,12 +88,14 @@ async function getOptIn(userId: string): Promise<boolean> {
  * Nguồn hiển thị cho nhánh COURSE của chuông. Trả BA nhóm vì luật khác nhau (S6b):
  *   `teamCourseIds` — khóa mình sở hữu / phụ giảng: thấy MỌI thông báo của khóa.
  *   `enrolledCourseIds` — khóa mình học: chỉ thấy thông báo KHÔNG có classId (cũ).
- *   `memberClassIds` — lớp mình đang/đã ở (kể cả leftAt): thấy thông báo classId đó.
+ *   `activeClassIds` — lớp mình đang ở (leftAt null): thấy mọi thông báo classId đó.
+ *   `formerClassIds` — lớp mình đã rời: thấy lịch sử thông báo, KHÔNG thấy nhắc buổi live.
  */
 async function getNotificationScope(userId: string): Promise<{
   teamCourseIds: string[];
   enrolledCourseIds: string[];
-  memberClassIds: string[];
+  activeClassIds: string[];
+  formerClassIds: string[];
 }> {
   const [enrollments, owned, coTaught, memberships] = await Promise.all([
     prisma.enrollment.findMany({ where: { userId }, select: { courseId: true } }),
@@ -96,12 +104,16 @@ async function getNotificationScope(userId: string): Promise<{
       where: { userId, status: "ACCEPTED" },
       select: { courseId: true },
     }),
-    prisma.classMembership.findMany({ where: { userId }, select: { classId: true } }),
+    prisma.classMembership.findMany({ where: { userId }, select: { classId: true, leftAt: true } }),
   ]);
+  // Rejoining a class leaves an old closed row next to an open one: any open row wins.
+  const active = new Set(memberships.filter((m) => m.leftAt == null).map((m) => m.classId));
+  const former = new Set(memberships.map((m) => m.classId).filter((id) => !active.has(id)));
   return {
     teamCourseIds: [...new Set([...owned.map((c) => c.id), ...coTaught.map((t) => t.courseId)])],
     enrolledCourseIds: [...new Set(enrollments.map((e) => e.courseId))],
-    memberClassIds: [...new Set(memberships.map((m) => m.classId))],
+    activeClassIds: [...active],
+    formerClassIds: [...former],
   };
 }
 
@@ -323,13 +335,14 @@ export async function listCourseAnnouncements(
 
 /**
  * Upsert the COURSE reminder tied to a live session (Phase 13c). Looked up by
- * `data.liveSessionId` so reschedules update the same row. `publishAt` is when it
- * appears on the bell (startsAt − lead time). No new cron — the existing
- * publishAt visibility gating surfaces it on time.
+ * `liveSessionId` column so reschedules update the same row. `classId` scopes the
+ * reminder to one class (null = whole course). `publishAt` is when it appears on the
+ * bell (startsAt − lead time). No new cron — publishAt gating surfaces it on time.
  */
 export async function upsertLiveSessionReminder(input: {
   liveSessionId: string;
   courseId: string;
+  classId: string | null;
   title: string;
   body: string;
   ctaUrl?: string | null;
@@ -337,17 +350,15 @@ export async function upsertLiveSessionReminder(input: {
   createdBy?: string | null;
 }): Promise<void> {
   const existing = await prisma.notification.findFirst({
-    where: {
-      audience: "COURSE",
-      courseId: input.courseId,
-      data: { path: ["liveSessionId"], equals: input.liveSessionId },
-    },
+    where: { liveSessionId: input.liveSessionId },
     select: { id: true },
   });
   const data = {
     type: "TRANSACTIONAL" as const,
     audience: "COURSE" as const,
     courseId: input.courseId,
+    classId: input.classId,
+    liveSessionId: input.liveSessionId,
     title: input.title,
     body: input.body,
     ctaUrl: input.ctaUrl ?? null,
@@ -363,17 +374,8 @@ export async function upsertLiveSessionReminder(input: {
 }
 
 /** Delete the reminder tied to a live session (on session delete). */
-export async function deleteLiveSessionReminder(
-  courseId: string,
-  liveSessionId: string,
-): Promise<void> {
-  await prisma.notification.deleteMany({
-    where: {
-      audience: "COURSE",
-      courseId,
-      data: { path: ["liveSessionId"], equals: liveSessionId },
-    },
-  });
+export async function deleteLiveSessionReminder(liveSessionId: string): Promise<void> {
+  await prisma.notification.deleteMany({ where: { liveSessionId } });
 }
 
 /** Read the user's consent preference, defaulting to opt-out. */

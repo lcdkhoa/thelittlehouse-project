@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.mocked(admitToClass).mockResolvedValue({
     admitted: [],
     skipped: [],
+    inOtherClass: [],
   });
   prismaMock.course.findUnique.mockResolvedValue({ title: "Toán", slug: "toan" });
 });
@@ -45,6 +46,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     vi.mocked(admitToClass).mockResolvedValue({
       admitted: ["u1"],
       skipped: [],
+      inOtherClass: [],
     });
     prismaMock.notification.createMany.mockResolvedValue({ count: 1 });
     const res = await POST(req({ userIds: ["u1"] }), params);
@@ -54,6 +56,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
       classId: "cls1",
       userIds: ["u1"],
       actorId: "t1",
+      allowTransfer: false,
     });
     expect(prismaMock.notification.createMany).toHaveBeenCalled();
   });
@@ -136,6 +139,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     vi.mocked(admitToClass).mockResolvedValue({
       admitted: ["u1"],
       skipped: [],
+      inOtherClass: [],
     });
     prismaMock.notification.createMany.mockResolvedValue({ count: 1 });
     const res = await POST(req({ userIds: ["u1"] }), params);
@@ -147,6 +151,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
       classId: "cls1",
       userIds: ["u1"],
       actorId: "t1",
+      allowTransfer: false,
     });
   });
 
@@ -231,6 +236,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     vi.mocked(admitToClass).mockResolvedValue({
       admitted: ["u1"],
       skipped: [],
+      inOtherClass: [],
     });
     // After F3 notifications use createMany — cover failure path.
     prismaMock.notification.createMany.mockRejectedValue(new Error("push down"));
@@ -242,7 +248,11 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
   it("course null ⇒ ctaUrl /my-learning", async () => {
     prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
     prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
-    vi.mocked(admitToClass).mockResolvedValue({ admitted: ["u1"], skipped: [] });
+    vi.mocked(admitToClass).mockResolvedValue({
+      admitted: ["u1"],
+      skipped: [],
+      inOtherClass: [],
+    });
     prismaMock.course.findUnique.mockResolvedValue(null);
     prismaMock.notification.createMany.mockResolvedValue({ count: 1 });
     const res = await POST(req({ userIds: ["u1"] }), params);
@@ -257,5 +267,44 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
         ],
       }),
     );
+  });
+});
+
+describe("POST /api/classes/[id]/members — nhiều lớp (P3-8)", () => {
+  it("không gửi transfer ⇒ em ở lớp khác thành rejected IN_OTHER_CLASS kèm tên lớp", async () => {
+    prismaMock.user.findMany
+      .mockResolvedValueOnce([{ id: "u1", email: "a@x.com", role: "student" }])
+      .mockResolvedValueOnce([{ id: "u1", email: "a@x.com" }]);
+    vi.mocked(admitToClass).mockResolvedValue({
+      admitted: [],
+      skipped: [],
+      inOtherClass: [{ userId: "u1", classId: "clsA", classTitle: "Lớp sáng" }],
+    });
+
+    const res = await POST(req({ emails: ["a@x.com"] }), params);
+
+    expect(res.status).toBe(200);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ allowTransfer: false }));
+    expect((await res.json()).data.rejected).toContainEqual({
+      email: "a@x.com",
+      userId: "u1",
+      reason: "IN_OTHER_CLASS",
+      classTitle: "Lớp sáng",
+    });
+  });
+
+  it("transfer:true ⇒ admitToClass nhận allowTransfer:true", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "a@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
+    vi.mocked(admitToClass).mockResolvedValue({ admitted: ["u1"], skipped: [], inOtherClass: [] });
+
+    const res = await POST(req({ userIds: ["u1"], transfer: true }), params);
+
+    expect(res.status).toBe(200);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ allowTransfer: true }));
+  });
+
+  it("transfer không phải boolean ⇒ 400", async () => {
+    expect((await POST(req({ userIds: ["u1"], transfer: "yes" }), params)).status).toBe(400);
   });
 });

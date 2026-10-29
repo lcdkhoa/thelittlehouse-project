@@ -4,6 +4,8 @@
 **Trạng thái:** Thiết kế đã chốt, chưa triển khai
 **Thay thế:** trục tính phí `max_active_students` theo cửa sổ 30 ngày (D-269 → D-272)
 
+**Pha 3 (2026-10-29):** xem `2026-10-29-class-phase3-multi-class-schedule-design.md` — thay Đ6/§3.4/§4 (lịch tương đối) bằng ghi đè theo lớp; Đ10 đã bị D-307 rút lại.
+
 ---
 
 ## 1. Vấn đề

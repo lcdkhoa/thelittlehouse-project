@@ -195,6 +195,8 @@ export const classMembersSchema = z
   .object({
     userIds: z.array(z.string().min(1)).max(200).optional(),
     emails: z.array(z.string().trim().toLowerCase().email()).max(200).optional(),
+    // Explicit move from another ACTIVE MANAGED class of the same course (P3-8).
+    transfer: z.boolean().optional(),
   })
   .refine((v) => (v.userIds?.length ?? 0) + (v.emails?.length ?? 0) > 0, {
     message: "userIds or emails is required",
@@ -1395,6 +1397,8 @@ export const liveSessionSchema = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
   startsAt: z.coerce.date(),
   durationMinutes: z.coerce.number().int().min(5).max(600).optional().default(60),
+  // Class receiving the session; null/absent = the whole course (P3-5).
+  classId: z.string().min(1).nullable().optional(),
 });
 
 // `durationMinutes` defaults to 60 on create; see `withoutDefaults` for why a

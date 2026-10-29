@@ -4,6 +4,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
+import { resolveSessionClassId } from "@/lib/live-session-class";
 import { upsertLiveSessionReminder } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         },
         enrollments: {
           where: { userId: user.id },
-          select: { id: true },
+          select: { id: true, classId: true },
         },
       },
     });
@@ -67,16 +68,25 @@ export async function GET(req: NextRequest, { params }: Params) {
         note: true,
         startsAt: true,
         durationMinutes: true,
+        classId: true,
         createdAt: true,
       },
     });
+
+    // A session with a classId is for that class only (P3-5). The teaching team
+    // sees every session; a learner sees whole-course sessions plus those of
+    // the class they currently belong to.
+    const myClassId = course.enrollments[0]?.classId ?? null;
+    const visible = isTeamMember
+      ? sessions
+      : sessions.filter((s) => s.classId == null || s.classId === myClassId);
 
     // The teaching team (with an ACTIVE teacher role) + admins always see the
     // external join URL. Everyone else — including a team member who switched
     // their own role to `student` (D-373) — sees it only within the join window:
     // from `duration` before start until `duration` after start (otherwise
     // `url` is nulled out).
-    const result = sessions.map((s) => {
+    const result = visible.map((s) => {
       if (isPrivilegedTeacher) return s;
       const startMs = new Date(s.startsAt).getTime();
       const endMs = startMs + s.durationMinutes * 60_000;
@@ -125,9 +135,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(400, "STARTS_AT_FUTURE");
     }
 
+    // Validates the class belongs to this course, is MANAGED and not ENDED.
+    const classId = await resolveSessionClassId(id, data.classId ?? null);
+
     const session = await prisma.liveSession.create({
       data: {
         courseId: id,
+        classId,
         title: data.title,
         url: data.url,
         note: data.note ?? null,
@@ -142,6 +156,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     await upsertLiveSessionReminder({
       liveSessionId: session.id,
       courseId: id,
+      classId,
       title: "Buổi học trực tuyến sắp bắt đầu",
       body: `"${data.title}" của ${course?.title ?? ""} sắp bắt đầu.`,
       // The player resolves by slug, not id (see /courses/[slug]).

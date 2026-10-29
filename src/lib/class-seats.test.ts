@@ -160,6 +160,27 @@ describe("assertSeatsAvailable", () => {
     expect(tx.enrollment.count).toHaveBeenCalledTimes(2); // lớp + tài khoản
     expect(prismaMock.enrollment.count).not.toHaveBeenCalled();
   });
+
+  it("P3-8: chuyển giữa hai lớp ACTIVE của cùng chủ (addingToAccount 0) ⇒ tài khoản ĐẦY vẫn đi qua", async () => {
+    // First count = class seats (5/60), second would be account seats (60/60).
+    prismaMock.enrollment.count.mockResolvedValueOnce(5).mockResolvedValueOnce(60);
+    await expect(
+      assertSeatsAvailable({ ...base, adding: 1, addingToAccount: 0 }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("P3-8: addingToAccount mặc định bằng adding ⇒ tài khoản ĐẦY thì chặn", async () => {
+    prismaMock.enrollment.count.mockResolvedValueOnce(5).mockResolvedValueOnce(60);
+    await expect(assertSeatsAvailable({ ...base, adding: 1 })).rejects.toBeInstanceOf(FeatureError);
+  });
+
+  it("P3-8: trần LỚP vẫn chặn khi chuyển lớp (lớp đích đầy)", async () => {
+    prismaMock.enrollment.count.mockResolvedValueOnce(60);
+    const err = await assertSeatsAvailable({ ...base, adding: 1, addingToAccount: 0 }).catch(
+      (e) => e,
+    );
+    expect(err).toBeInstanceOf(FeatureError);
+  });
 });
 
 describe("getSeatStatus", () => {

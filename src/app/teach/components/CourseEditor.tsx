@@ -116,7 +116,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AnnouncementsManager from "./classroom/AnnouncementsManager";
 import CoTeachersManager from "./classroom/CoTeachersManager";
-import LiveSessionsPanel from "./classroom/LiveSessionsPanel";
+import LiveSessionsPanel, { type LiveSessionClassOption } from "./classroom/LiveSessionsPanel";
 import OwnerTransferPanel from "./classroom/OwnerTransferPanel";
 
 async function api(path: string, method: string, body?: unknown) {
@@ -238,12 +238,15 @@ export default function CourseEditor({
   readiness,
   categories,
   initialShareToken = null,
+  liveSessionClasses = [],
 }: {
   course: SafeCourseDetail;
   readiness: LessonReadiness | null;
   categories: CategoryOption[];
   /** The course's guest-mode share token (owner-only, D-233). */
   initialShareToken?: string | null;
+  /** MANAGED classes a live session can be assigned to (P3-5). */
+  liveSessionClasses?: LiveSessionClassOption[];
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -1461,7 +1464,9 @@ export default function CourseEditor({
         <Box sx={{ mt: 2 }}>
           {classroomTab === 0 && <AnnouncementsManager courseId={course.id} />}
           {classroomTab === 1 && <CoTeachersManager courseId={course.id} isOwner={isOwner} />}
-          {classroomTab === 2 && <LiveSessionsPanel courseId={course.id} isTeacher={true} />}
+          {classroomTab === 2 && (
+            <LiveSessionsPanel courseId={course.id} isTeacher={true} classes={liveSessionClasses} />
+          )}
         </Box>
       </ModernFormDrawer>
 
