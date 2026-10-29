@@ -10,7 +10,8 @@ import {
   type AccessLock,
   type ModuleLock,
 } from "@/lib/module-gating";
-import { NO_OVERRIDES } from "@/lib/class-schedule-core";
+import { loadViewerOverrides } from "@/lib/class-schedule";
+import { applyLockOverride } from "@/lib/class-schedule-core";
 import { prisma } from "@/lib/prisma";
 import { FEATURES } from "@/configs/features";
 import { isEligibleForCertificate } from "@/lib/cert-service";
@@ -248,7 +249,7 @@ export async function getCoursePlayerData(
   // Viewer-specific state. Id đã mở bằng mật khẩu gộp cả ba tầng chương / nhóm / bài
   // (D-410); khi mô phỏng nó nằm ở cookie phiên, KHÔNG ở bảng unlock (D-349).
   const progressByLesson = new Map<string, LessonStatus>();
-  const [unlockedIds, progress] = await Promise.all([
+  const [unlockedIds, progress, overrides] = await Promise.all([
     // Cookie mô phỏng chỉ có nghĩa với nhân sự; không ký nên học sinh giả được.
     loadUnlockedIds(user?.id ?? null, course.id, { simulate: opts.simulate && isOwnerOrAdmin }),
     user
@@ -257,6 +258,9 @@ export async function getCoursePlayerData(
           select: { lessonId: true, status: true },
         })
       : Promise.resolve([]),
+    loadViewerOverrides(isGuest ? null : (user?.id ?? null), course.id, {
+      isStaff: isOwnerOrAdmin,
+    }),
   ]);
   progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
 
@@ -277,10 +281,11 @@ export async function getCoursePlayerData(
   const staffBypass = isOwnerOrAdmin && !opts.simulate;
 
   const modules: PlayerModule[] = course.modules.map((m) => {
+    const mEff = applyLockOverride(m, overrides);
     const lock = computeModuleLock({
-      passwordHash: m.passwordHash,
-      availableFrom: m.availableFrom,
-      availableUntil: m.availableUntil,
+      passwordHash: mEff.passwordHash,
+      availableFrom: mEff.availableFrom,
+      availableUntil: mEff.availableUntil,
       isUnlocked: unlockedIds.has(m.id),
       isOwnerOrAdmin: staffBypass,
       now,
@@ -297,7 +302,7 @@ export async function getCoursePlayerData(
             section: l.sectionId ? (sectionById.get(l.sectionId) ?? null) : null,
             lesson: l,
           },
-          NO_OVERRIDES,
+          overrides,
         ),
         unlockedIds,
         isOwnerOrAdmin: staffBypass,
@@ -353,14 +358,15 @@ export async function getCoursePlayerData(
     if (ungrouped.length > 0)
       groups.push({ id: null, title: null, lock: null, lessons: ungrouped });
     for (const s of m.sections) {
+      const sEff = applyLockOverride(s, overrides);
       groups.push({
         id: s.id,
         title: s.title,
         // Khoá của riêng tầng NHÓM (D-410).
         lock: computeModuleLock({
-          passwordHash: s.passwordHash,
-          availableFrom: s.availableFrom,
-          availableUntil: s.availableUntil,
+          passwordHash: sEff.passwordHash,
+          availableFrom: sEff.availableFrom,
+          availableUntil: sEff.availableUntil,
           isUnlocked: unlockedIds.has(s.id),
           isOwnerOrAdmin: staffBypass,
           now,
