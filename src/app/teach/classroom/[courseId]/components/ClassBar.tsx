@@ -5,7 +5,6 @@ import {
   FormControl,
   FormControlLabel,
   IconButton,
-  InputLabel,
   Menu,
   MenuItem,
   Radio,
