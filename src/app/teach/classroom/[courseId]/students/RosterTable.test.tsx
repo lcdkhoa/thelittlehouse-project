@@ -374,3 +374,56 @@ describe("RosterTable initial progress filter (deep links from the overview)", (
     expect(screen.queryByText("An")).not.toBeInTheDocument();
   });
 });
+
+describe("RosterTable — chuyển lớp (P3-8)", () => {
+  it("offers “Move to class…” when another ACTIVE MANAGED class exists", async () => {
+    const user = userEvent.setup();
+    renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Course"
+        rows={[row()]}
+        classId="clsA"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
+        classTitle="Morning"
+        transferTargets={[{ id: "clsB", title: "Afternoon" }]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Learner actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /Move to class/i }));
+    expect(await screen.findByText(/Move Ann Lee from “Morning”/)).toBeInTheDocument();
+  });
+
+  it("hides “Move to class…” when there is no other class to move to", async () => {
+    const user = userEvent.setup();
+    renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Course"
+        rows={[row()]}
+        classId="clsA"
+        classKind="MANAGED"
+        classStatus="ACTIVE"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Learner actions/i }));
+    await screen.findByRole("menuitem", { name: /Remove from class/i });
+    expect(screen.queryByRole("menuitem", { name: /Move to class/i })).not.toBeInTheDocument();
+  });
+
+  it("an ENDED class has no row actions at all, even with targets", () => {
+    renderRoster(
+      <RosterTable
+        courseId="c1"
+        courseTitle="Course"
+        rows={[row()]}
+        classId="clsA"
+        classKind="MANAGED"
+        classStatus="ENDED"
+        transferTargets={[{ id: "clsB", title: "Afternoon" }]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Learner actions/i })).not.toBeInTheDocument();
+  });
+});
