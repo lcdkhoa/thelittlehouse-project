@@ -6,6 +6,7 @@ import {
   Button,
   CircularProgress,
   IconButton,
+  MenuItem,
   Stack,
   Tooltip,
   Typography,
@@ -28,10 +29,21 @@ interface LiveSession {
   title: string;
   url: string | null;
   note: string | null;
+  classId?: string | null;
   startsAt: string;
   durationMinutes: number;
   createdAt: string;
 }
+
+export interface LiveSessionClassOption {
+  id: string;
+  title: string | null;
+  status: "ACTIVE" | "ENDED";
+}
+
+// MUI Select shows no label for an empty-string value without `displayEmpty`, so the
+// whole-course choice uses its own sentinel instead of an empty string.
+const WHOLE_COURSE = "__whole_course__";
 
 type SessionStatus = "joinable" | "upcoming" | "past";
 
@@ -51,9 +63,11 @@ function getStatus(s: LiveSession, now: number): SessionStatus {
 export default function LiveSessionsPanel({
   courseId,
   isTeacher,
+  classes = [],
 }: {
   courseId: string;
   isTeacher: boolean;
+  classes?: LiveSessionClassOption[];
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -63,6 +77,7 @@ export default function LiveSessionsPanel({
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
+  const [audience, setAudience] = useState(WHOLE_COURSE);
   const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [duration, setDuration] = useState("60");
   const [busy, setBusy] = useState(false);
@@ -87,6 +102,7 @@ export default function LiveSessionsPanel({
     setTitle("");
     setUrl("");
     setNote("");
+    setAudience(WHOLE_COURSE);
     setStartsAt(null);
     setDuration("60");
     setEditingId(null);
@@ -101,6 +117,7 @@ export default function LiveSessionsPanel({
         title: title.trim(),
         url: url.trim(),
         note: note.trim() || null,
+        classId: audience === WHOLE_COURSE ? null : audience,
         startsAt: startsAt.toISOString(),
         durationMinutes: parseInt(duration, 10) || 60,
       };
@@ -148,9 +165,15 @@ export default function LiveSessionsPanel({
     setTitle(s.title);
     setUrl(s.url ?? "");
     setNote(s.note ?? "");
+    setAudience(s.classId ?? WHOLE_COURSE);
     setStartsAt(new Date(s.startsAt));
     setDuration(String(s.durationMinutes));
   };
+
+  // A session may only be (re)assigned to a running class; the class it already
+  // belongs to stays selectable while editing, even if that class has ended.
+  const audienceOptions = classes.filter((c) => c.status === "ACTIVE" || c.id === audience);
+  const classTitle = (id: string) => classes.find((c) => c.id === id)?.title ?? "—";
 
   const now = Date.now();
   const statusChip = (status: SessionStatus) => {
@@ -212,6 +235,28 @@ export default function LiveSessionsPanel({
             size="small"
             disabled={!canCreate}
           />
+
+          {classes.length > 0 ? (
+            <ModernTextField
+              select
+              id="live-session-audience"
+              label={t("teach.classroom.liveSessions.audienceLabel")}
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              fullWidth
+              size="small"
+              disabled={!canCreate}
+            >
+              <MenuItem value={WHOLE_COURSE}>
+                {t("teach.classroom.liveSessions.wholeCourse")}
+              </MenuItem>
+              {audienceOptions.map((c) => (
+                <MenuItem key={c.id} value={c.id}>
+                  {c.title ?? "—"}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+          ) : null}
 
           {err ? (
             <ModernAlert severity="error" onClose={() => setErr(null)}>
@@ -277,6 +322,9 @@ export default function LiveSessionsPanel({
                         {s.title}
                       </Typography>
                       {statusChip(status)}
+                      {s.classId ? (
+                        <ModernChip label={classTitle(s.classId)} tone="neutral" size="small" />
+                      ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {new Date(s.startsAt).toLocaleString()} · {s.durationMinutes}{" "}

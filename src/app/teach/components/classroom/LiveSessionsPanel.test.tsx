@@ -226,3 +226,75 @@ describe("LiveSessionsPanel", () => {
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
   });
 });
+
+describe("LiveSessionsPanel — class audience (P3-5)", () => {
+  const classes = [
+    { id: "clsA", title: "Morning", status: "ACTIVE" as const },
+    { id: "clsOld", title: "Spring", status: "ENDED" as const },
+  ];
+
+  const fillForm = (title: string, link: string) => {
+    fireEvent.change(screen.getByLabelText("Session title"), { target: { value: title } });
+    fireEvent.change(screen.getByLabelText("Join link (https)"), { target: { value: link } });
+    fireEvent.change(screen.getByLabelText("Starts at"), { target: { value: "2026-08-01T10:00" } });
+  };
+
+  it("hides the audience picker when the course has no MANAGED class", async () => {
+    renderPanel();
+    await screen.findByText("Kickoff call");
+    expect(screen.queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
+  });
+
+  it("offers Whole course + ACTIVE classes only, and POSTs the picked classId", async () => {
+    const user = userEvent.setup();
+    renderPanel({ classes });
+    await screen.findByText("Kickoff call");
+
+    await user.click(screen.getByRole("combobox", { name: "For" }));
+    expect(await screen.findByRole("option", { name: "Whole course" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Spring" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Morning" }));
+
+    fillForm("Class call", "https://meet.example/y");
+    await user.click(screen.getByRole("button", { name: "Schedule session" }));
+
+    await waitFor(() =>
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/courses/c1/sessions",
+        "POST",
+        expect.objectContaining({ classId: "clsA" }),
+      ),
+    );
+  });
+
+  it("labels a session that belongs to a class", async () => {
+    apiClientMock.mockResolvedValue([{ ...SESSION, classId: "clsA" }]);
+    renderPanel({ classes });
+    expect(await screen.findByText("Morning")).toBeInTheDocument();
+  });
+
+  it("Whole course sends classId null", async () => {
+    const user = userEvent.setup();
+    renderPanel({ classes });
+    await screen.findByText("Kickoff call");
+    fillForm("All", "https://meet.example/z");
+    await user.click(screen.getByRole("button", { name: "Schedule session" }));
+    await waitFor(() =>
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/courses/c1/sessions",
+        "POST",
+        expect.objectContaining({ classId: null }),
+      ),
+    );
+  });
+
+  it("editing a session of an ENDED class keeps that class selectable", async () => {
+    const user = userEvent.setup();
+    apiClientMock.mockResolvedValue([{ ...SESSION, classId: "clsOld" }]);
+    renderPanel({ classes });
+    await screen.findByText("Kickoff call");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("combobox", { name: "For" }));
+    expect(await screen.findByRole("option", { name: "Spring" })).toBeInTheDocument();
+  });
+});

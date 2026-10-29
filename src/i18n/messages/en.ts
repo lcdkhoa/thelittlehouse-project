@@ -2323,6 +2323,8 @@ export const en: Messages = {
         titleLabel: "Session title",
         urlLabel: "Join link (https)",
         noteLabel: "Note (optional)",
+        audienceLabel: "For",
+        wholeCourse: "Whole course",
         startsAtLabel: "Starts at",
         durationLabel: "Duration (minutes)",
         add: "Schedule session",

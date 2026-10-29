@@ -2318,6 +2318,8 @@ export const vi = {
         titleLabel: "Tên buổi học",
         urlLabel: "Liên kết tham gia (https)",
         noteLabel: "Ghi chú thêm (tùy chọn)",
+        audienceLabel: "Dành cho",
+        wholeCourse: "Cả khoá",
         startsAtLabel: "Thời gian bắt đầu",
         durationLabel: "Thời lượng (phút)",
         add: "Lên lịch",
