@@ -762,6 +762,52 @@ describe("env-driven optional providers (Upstash + social)", () => {
     expect(redisDel).toHaveBeenCalledWith("k");
   });
 
+  // Better Auth ≥1.7 requires both methods: secondary-storage rate limiting
+  // throws without `increment`, and verification tokens are consumed via
+  // `getAndDelete`.
+  it("exposes the atomic getAndDelete + increment that Better Auth 1.7 requires", async () => {
+    vi.resetModules();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok");
+    const store = new Map<string, unknown>([["verification:t1", { value: "u1" }]]);
+    const counters = new Map<string, number>();
+    const ttls = new Map<string, number>();
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class {
+        get = vi.fn();
+        set = vi.fn();
+        del = vi.fn();
+        getdel = vi.fn(async (key: string) => {
+          const value = store.get(key) ?? null;
+          store.delete(key);
+          return value;
+        });
+        // Emulates the Lua script: INCR, and EXPIRE only when the key is new.
+        eval = vi.fn(async (_script: string, keys: string[], args: [number]) => {
+          const next = (counters.get(keys[0]) ?? 0) + 1;
+          counters.set(keys[0], next);
+          if (next === 1) ttls.set(keys[0], args[0]);
+          return next;
+        });
+      },
+    }));
+
+    const mod = await import("./auth-server");
+    const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
+    const ss = options.secondaryStorage as {
+      getAndDelete: (k: string) => Promise<unknown>;
+      increment: (k: string, ttl: number) => Promise<number>;
+    };
+
+    expect(await ss.getAndDelete("verification:t1")).toEqual({ value: "u1" });
+    // Single use: the second consume finds nothing.
+    expect(await ss.getAndDelete("verification:t1")).toBeNull();
+
+    expect(await ss.increment("rl:/sign-in/email", 60)).toBe(1);
+    expect(await ss.increment("rl:/sign-in/email", 60)).toBe(2);
+    expect(ttls.get("rl:/sign-in/email")).toBe(60);
+  });
+
   it("returns null from secondary get when redis has no value", async () => {
     vi.resetModules();
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");

@@ -370,6 +370,23 @@ export const auth = betterAuth({
           const value = await redis.get<string>(key);
           return value ?? null;
         },
+        // Single-use verification values must be read and removed in one
+        // round-trip, or two concurrent requests can both consume the token.
+        getAndDelete: async (key) => {
+          const value = await redis.getdel<string>(key);
+          return value ?? null;
+        },
+        // INCR + EXPIRE must be atomic: a crash between two separate calls
+        // would leave a counter without TTL and lock the key out forever.
+        // The TTL is set only when the counter is created, so later hits
+        // never extend the window (the contract Better Auth's limiter expects).
+        increment: async (key, ttl) => {
+          return redis.eval<[number], number>(
+            "local v = redis.call('INCR', KEYS[1]) if v == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return v",
+            [key],
+            [ttl],
+          );
+        },
         set: async (key, value, ttl) => {
           if (ttl) await redis.set(key, value, { ex: ttl });
           else await redis.set(key, value);
