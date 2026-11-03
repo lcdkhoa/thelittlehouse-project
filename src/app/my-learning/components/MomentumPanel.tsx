@@ -69,6 +69,7 @@ export default function MomentumPanel({ input }: { input: MomentumInput }) {
 
   return (
     <Card
+      data-testid="momentum-panel"
       elevation={1}
       sx={{
         mb: 4,

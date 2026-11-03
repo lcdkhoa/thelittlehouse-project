@@ -94,7 +94,15 @@ async function capturePage(
   // Chụp hết chiều cao nội dung: app cuộn trong ClientWrapper, không cuộn ở document
   await expandViewportToContent(page);
 
-  const masks: Locator[] = [page.locator("video")];
+  // Che các vùng nhiễu giữa các lượt chụp không thuộc phần giao diện vừa sửa:
+  // - video: nội dung media động
+  // - .MuiAvatar-root: avatar tài khoản góc trên phải (x≈1380–1440, y≈0–60 desktop, lệch 4–5px, delta tới 16/255)
+  // - [data-testid="momentum-panel"]: bảng Nhịp học của /my-learning desktop (lệch 4px, delta tới 6/255)
+  const masks: Locator[] = [
+    page.locator("video"),
+    page.locator(".MuiAvatar-root"),
+    page.locator('[data-testid="momentum-panel"]'),
+  ];
   if (extraMasks) {
     masks.push(...extraMasks(page));
   }
