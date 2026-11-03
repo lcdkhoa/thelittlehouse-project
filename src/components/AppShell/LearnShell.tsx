@@ -35,6 +35,17 @@ const LEARN_HEADER_ITEMS = [
   { href: "/courses", labelKey: "myLearning.tabs.library", icon: BookIcon },
 ];
 
+const LEARN_SUBNAV_ITEMS = [
+  { href: "/my-learning", labelKey: "myLearning.tabs.inProgress", icon: BookOpenIcon },
+  { href: "/my-learning/completed", labelKey: "myLearning.tabs.completed", icon: CheckCircleIcon },
+  { href: "/my-learning/notes", labelKey: "myLearning.tabs.notes", icon: StickyNoteIcon },
+  {
+    href: "/my-learning/certificates",
+    labelKey: "myLearning.tabs.certificates",
+    icon: MedalIcon,
+  },
+];
+
 const LEARN_TABBAR_ITEMS = [
   { href: "/my-learning", labelKey: "myLearning.tabs.inProgress", icon: BookOpenIcon },
   { href: "/courses", labelKey: "myLearning.tabs.library", icon: BookIcon },
@@ -55,6 +66,7 @@ export default function LearnShell({ children }: LearnShellProps) {
   const { t } = useTranslation();
 
   const headerActiveHref = getActiveHref(LEARN_HEADER_ITEMS, pathname);
+  const subnavActiveHref = getActiveHref(LEARN_SUBNAV_ITEMS, pathname);
   const tabbarActiveHref = getActiveHref(LEARN_TABBAR_ITEMS, pathname);
 
   return (
@@ -186,6 +198,70 @@ export default function LearnShell({ children }: LearnShellProps) {
           minWidth: 0,
         }}
       >
+        {/* Dải chip điều hướng ngang trên mobile (< sm) cho 4 mục góc học tập (F1, D-433) */}
+        <Box
+          component="nav"
+          data-testid="learn-mobile-chips"
+          aria-label={t("myLearning.navAria")}
+          sx={{
+            display: { xs: "flex", sm: "none" },
+            alignItems: "center",
+            gap: 1,
+            px: { xs: 2, md: 3 },
+            py: 1.25,
+            overflowX: "auto",
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            scrollbarWidth: "none",
+            "&::-webkit-scrollbar": { display: "none" },
+          }}
+        >
+          {LEARN_SUBNAV_ITEMS.map((it) => {
+            const active = it.href === subnavActiveHref;
+            const Icon = it.icon;
+            return (
+              <Box
+                key={it.href}
+                component={Link}
+                href={it.href}
+                aria-current={active ? "page" : undefined}
+                sx={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  height: 32,
+                  px: 1.5,
+                  borderRadius: "var(--lh-radius-sm)",
+                  textDecoration: "none",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                  fontSize: "var(--lh-text-sm)",
+                  fontWeight: active ? 700 : 500,
+                  color: active ? "primary.main" : "text.secondary",
+                  bgcolor: active ? "action.selected" : "transparent",
+                  border: "1px solid",
+                  borderColor: active ? "primary.main" : "divider",
+                  transition: (theme) =>
+                    theme.transitions.create(["background-color", "color", "border-color"], {
+                      duration: theme.transitions.duration.shorter,
+                    }),
+                  "& svg": { flexShrink: 0 },
+                  "&:hover": {
+                    bgcolor: active ? "action.selected" : "action.hover",
+                    color: active ? "primary.main" : "text.primary",
+                  },
+                }}
+              >
+                <Icon size={16} />
+                <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
+                  {t(it.labelKey)}
+                </Typography>
+              </Box>
+            );
+          })}
+        </Box>
+
         {children}
       </Box>
 
@@ -210,7 +286,10 @@ export default function LearnShell({ children }: LearnShellProps) {
         }}
       >
         {LEARN_TABBAR_ITEMS.map((it) => {
-          const active = it.href === tabbarActiveHref;
+          const active =
+            it.href === "/my-learning"
+              ? pathname === "/my-learning"
+              : it.href === tabbarActiveHref;
           const Icon = it.icon;
           return (
             <Box

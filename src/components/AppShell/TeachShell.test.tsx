@@ -135,4 +135,33 @@ describe("TeachShell", () => {
     );
     expect(container.querySelectorAll("main")).toHaveLength(1);
   });
+
+  it("mục Thư viện tới /courses luôn hiện ở đáy rail kể cả khi flags.billing bật hay tắt (F2)", () => {
+    brandStore.billing = false;
+    const { unmount } = renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    const libraryLink = within(aside).getByRole("link", { name: /^thư viện$/i });
+    expect(libraryLink).toHaveAttribute("href", "/courses");
+    unmount();
+
+    brandStore.billing = true;
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside2 = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    expect(within(aside2).getByRole("link", { name: /^thư viện$/i })).toHaveAttribute("href", "/courses");
+    expect(within(aside2).getByRole("link", { name: /bảng giá/i })).toBeInTheDocument();
+  });
 });

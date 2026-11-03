@@ -51,7 +51,8 @@ controller chụp mốc mới.
 - Khung `TeachShell` gồm:
   - **Rail trái** rộng cố định, cao bằng vùng cuộn, đứng yên khi cuộn nội dung. Có logo về `/`, các mục của
     `TeachNav` hiện tại (Khoá học, Lớp học, Ngân hàng câu hỏi, Thư viện media, Mức sử dụng), mục đang ở được tô,
-    và link Bảng giá ở đáy rail (ẩn khi brand `flags.billing: false`, theo luật của `HeaderPricingLink`).
+    và ở đáy rail: link Thư viện tới `/courses` (owner chốt sau review, vì logo về `/` lại chuyển giáo viên
+    về `/teach`) và link Bảng giá (ẩn khi brand `flags.billing: false`, theo luật của `HeaderPricingLink`).
   - **Thanh tiện ích** đầu vùng nội dung: ô tìm kiếm (`HeaderSearchBar`) và `UtilityControls` với
     help, language, notifications, account.
   - Đồng hồ và menu Khám phá **không** có trong khu giáo viên.
@@ -69,6 +70,11 @@ controller chụp mốc mới.
 - Màn hẹp hơn 600px: các mục chuyển xuống **thanh tab đáy** cố định 4 mục: Đang học (`/my-learning`),
   Thư viện (`/courses`), Ghi chú (`/my-learning/notes`), Tài khoản (`/account`). Nội dung có khoảng đệm đáy
   bằng chiều cao thanh tab để không bị che, kể cả footer.
+- Màn hẹp hơn 600px: đầu vùng nội dung có **dải chip ngang** 4 mục của khu học sinh, để "Đã hoàn thành" và
+  "Chứng chỉ" vẫn có lối vào (owner chốt sau review).
+- **Trạng thái tạm (owner chấp nhận):** bấm tab "Thư viện" hoặc "Tài khoản" sẽ rời khỏi khung học sinh, vì
+  `/courses` và `/account` chưa dùng khung này. Thanh tab biến mất ở hai trang đó cho tới đợt 3 (`/courses`)
+  và đợt 5 (`/account`).
 - `MyLearningNav` bị thay bởi khung này.
 - Gốc khung mang `data-mode="learn"`.
 - Admin vào `/my-learning` (AuthGuard cho phép) thấy cùng khung học sinh.
@@ -111,7 +117,9 @@ controller chụp mốc mới.
 ## 11. Rủi ro
 
 - Ẩn header trên `/teach` cũng ẩn chỗ đặt `HeaderMobileNav` và menu Khám phá. Giáo viên muốn duyệt thư viện đi
-  qua logo về `/` hoặc link Thư viện. Đây là chủ ý của quyết định 1.
+  qua link Thư viện ở đáy rail. Đây là chủ ý của quyết định 1.
+- Job `layout-smoke` sau deploy cần secrets `LAYOUT_TEACHER_EMAIL` / `LAYOUT_TEACHER_PASSWORD` (một tài khoản
+  giáo viên production có ngân hàng câu hỏi dài hơn màn hình). Thiếu secrets thì test rail đỏ, có chủ đích.
 - Rail dùng `position: sticky` trong `app-scroll`. Memory ghi `sticky` chết im lặng nếu tổ tiên có `overflow`
   khác `visible`/`clip`; phải đo bằng trình duyệt.
 - Font mới đổi độ rộng chữ, nên tiêu đề dài có thể xuống dòng ở chỗ trước đây vừa một dòng.

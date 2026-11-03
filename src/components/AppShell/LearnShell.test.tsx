@@ -124,4 +124,52 @@ describe("LearnShell", () => {
     expect(container.querySelector("nav[data-tabbar]")).toBeInTheDocument();
     expect(container.querySelector('[data-testid="tabbar-spacer"]')).toBeNull();
   });
+
+  it("dưới breakpoint sm có dải chip ngang 4 mục điều hướng góc học tập với longest-prefix", () => {
+    vi.mocked(usePathname).mockReturnValue("/my-learning/completed");
+    const { container } = renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const chipNav = container.querySelector('[data-testid="learn-mobile-chips"]');
+    expect(chipNav).toBeInTheDocument();
+    const links = within(chipNav as HTMLElement).getAllByRole("link");
+    expect(links).toHaveLength(4);
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/my-learning",
+      "/my-learning/completed",
+      "/my-learning/notes",
+      "/my-learning/certificates",
+    ]);
+    const completedLink = within(chipNav as HTMLElement).getByRole("link", { name: /đã hoàn thành/i });
+    expect(completedLink).toHaveAttribute("aria-current", "page");
+  });
+
+  it("tab đáy 'Đang học' không sáng khi đang ở /my-learning/completed hoặc /my-learning/certificates", () => {
+    vi.mocked(usePathname).mockReturnValue("/my-learning/completed");
+    const { unmount } = renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
+    const inProgressLink = within(bottomNav).getByRole("link", { name: /đang học/i });
+    expect(inProgressLink).not.toHaveAttribute("aria-current");
+    unmount();
+
+    vi.mocked(usePathname).mockReturnValue("/my-learning/certificates");
+    renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const bottomNav2 = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
+    const inProgressLink2 = within(bottomNav2).getByRole("link", { name: /đang học/i });
+    expect(inProgressLink2).not.toHaveAttribute("aria-current");
+  });
 });

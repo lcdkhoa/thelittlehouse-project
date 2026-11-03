@@ -8,7 +8,7 @@ import { Suspense, type ReactNode } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import HeaderSearchBar from "@/components/Header/components/HeaderSearchBar";
 import UtilityControls from "@/components/Header/components/UtilityControls";
-import { CreditCardIcon } from "@/components/icons";
+import { BookIcon, CreditCardIcon } from "@/components/icons";
 import { HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -255,19 +255,61 @@ export default function TeachShell({ children }: TeachShellProps) {
           })}
         </Box>
 
-        {/* Link Bảng giá ở đáy rail */}
-        {showBilling ? (
-          <Box
-            sx={{
-              mt: { xs: 0, md: "auto" },
-              p: { xs: 1, md: 1.5 },
-              borderTop: { xs: "none", md: "1px solid" },
-              borderColor: "divider",
-            }}
-          >
+        {/* Đáy rail: Thư viện (luôn hiện, F2) + Bảng giá (khi billing bật) */}
+        <Box
+          sx={{
+            mt: { xs: 0, md: "auto" },
+            p: { xs: 1, md: 1.5 },
+            borderTop: { xs: "none", md: "1px solid" },
+            borderColor: "divider",
+            display: "flex",
+            flexDirection: { xs: "row", md: "column" },
+            gap: 0.5,
+          }}
+        >
+          {(() => {
+            const isCoursesActive = pathname === "/courses" || pathname.startsWith("/courses/");
+            return (
+              <Box
+                component={Link}
+                href="/courses"
+                aria-current={isCoursesActive ? "page" : undefined}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1.25,
+                  height: "var(--lh-row)",
+                  px: 1.5,
+                  borderRadius: "var(--lh-radius-sm)",
+                  textDecoration: "none",
+                  color: isCoursesActive ? "primary.main" : "text.secondary",
+                  bgcolor: isCoursesActive ? "action.selected" : "transparent",
+                  fontWeight: isCoursesActive ? 700 : 500,
+                  fontSize: "var(--lh-text-sm)",
+                  transition: (theme) =>
+                    theme.transitions.create(["background-color", "color"], {
+                      duration: theme.transitions.duration.shorter,
+                    }),
+                  "& svg": { flexShrink: 0 },
+                  "&:hover": {
+                    bgcolor: isCoursesActive ? "action.selected" : "action.hover",
+                    color: isCoursesActive ? "primary.main" : "text.primary",
+                  },
+                }}
+              >
+                <BookIcon size={18} />
+                <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
+                  {t("myLearning.tabs.library")}
+                </Typography>
+              </Box>
+            );
+          })()}
+
+          {showBilling ? (
             <Box
               component={Link}
               href="/pricing"
+              aria-current={pathname === "/pricing" ? "page" : undefined}
               sx={{
                 display: "flex",
                 alignItems: "center",
@@ -296,8 +338,8 @@ export default function TeachShell({ children }: TeachShellProps) {
                 {t("header.pricing")}
               </Typography>
             </Box>
-          </Box>
-        ) : null}
+          ) : null}
+        </Box>
       </Box>
 
       {/* ── Main content area ── */}
