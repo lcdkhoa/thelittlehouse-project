@@ -101,6 +101,7 @@ model User {
   quizAttempts           QuizAttempt[]
   quizAudioPlays         QuizAudioPlay[]
   submissions            Submission[]
+  commentTemplates       CommentTemplate[]
   bankQuestions          BankQuestion[]
   messages               DiscussionMessage[]
   unlocks                ModuleUnlock[]
@@ -1283,6 +1284,21 @@ model Submission {
   @@unique([assignmentId, userId])
   @@index([userId])
   @@map("submissions")
+  @@schema("littlehouse")
+}
+
+// ─── Comment templates (Phase 2b, D-433) ──────────────────────────────────────
+// A teacher's personal pool of reusable grading comments (max 50 per teacher).
+model CommentTemplate {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("comment_templates")
   @@schema("littlehouse")
 }
 

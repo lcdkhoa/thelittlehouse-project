@@ -129,6 +129,7 @@ export const vi = {
       attachmentUploadIncomplete: "Tệp chưa tải lên xong. Hãy thử lại.",
       attachmentNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
       attachmentFileNameRequired: "Tên tệp không hợp lệ (tối đa 300 ký tự).",
+      commentTemplateTooLong: "Lời phê mẫu không được vượt quá 500 ký tự.",
     },
     /**
      * `DomainError` codes (server trả CODE, client resolve — D-323). Chỉ ghi ở
@@ -137,6 +138,8 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      COMMENT_TEMPLATE_LIMIT_REACHED:
+        "Bạn đã có 50 lời phê mẫu. Vui lòng xoá bớt trước khi tạo mới.",
       UNLOCK_PASSWORD_INCORRECT: "Mật khẩu chưa đúng. Hãy kiểm tra lại với giáo viên.",
       EMBED_SOURCE_NOT_ALLOWED:
         "Bài học có nội dung nhúng từ nguồn chưa được hỗ trợ. Vui lòng xoá hoặc thay bằng nguồn trong danh sách cho phép.",

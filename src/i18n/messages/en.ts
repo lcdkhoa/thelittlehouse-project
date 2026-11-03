@@ -129,6 +129,7 @@ export const en: Messages = {
       attachmentUploadIncomplete: "The upload did not finish. Please try again.",
       attachmentNameRequired: "Enter a name for this file (300 characters or fewer).",
       attachmentFileNameRequired: "That file name is not valid (300 characters or fewer).",
+      commentTemplateTooLong: "Comment template must be 500 characters or fewer.",
     },
     /**
      * `DomainError` codes (server sends the CODE, client resolves — D-323).
@@ -137,6 +138,8 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      COMMENT_TEMPLATE_LIMIT_REACHED:
+        "You have reached the limit of 50 comment templates. Please delete some before adding new ones.",
       UNLOCK_PASSWORD_INCORRECT: "Incorrect password. Check it with your teacher.",
       EMBED_SOURCE_NOT_ALLOWED:
         "This lesson embeds content from an unsupported source. Remove it or use one of the allowed sources.",

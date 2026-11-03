@@ -1872,3 +1872,12 @@ export const audioPlaysQuerySchema = z.object({
   userId: z.string().min(1),
   lessonId: z.string().min(1),
 });
+
+// ─── Comment templates (Phase 2b, D-433) ──────────────────────────────────────
+export const commentTemplateCreateSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "errors.field.required")
+    .max(500, "errors.field.commentTemplateTooLong"),
+});
