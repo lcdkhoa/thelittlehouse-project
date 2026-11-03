@@ -2,7 +2,7 @@
 
 > **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
-Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Baloo 2** — nét tròn ấm, tối ưu dấu tiếng Việt: giọng "vui mà tự tin" cho nền tảng học tập tuổi teen (D-162, thay serif Lora cũ). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
+Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Bricolage Grotesque** (D-433, thay Baloo 2 — font tiêu đề gọn, hiện đại và chuẩn mực; Hộp màu vẫn giữ Baloo 2). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
 
 Token được implement tại (trạng thái đích — Phase 1 của D-125 sẽ dựng các file này):
 
@@ -33,13 +33,13 @@ Token được implement tại (trạng thái đích — Phase 1 của D-125 s�
 
 Ba vai trò — tất cả phủ **subset `vietnamese`** trên Google Fonts.
 
-| Vai trò                                | Typeface           | Vì sao                                                                                        | CSS var          |
-| -------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- | ---------------- |
-| **Display** (h1–h4, hero)              | **Baloo 2**        | Nét tròn, ấm, có sức nặng; dấu tiếng Việt đẹp — giọng "vui mà tự tin" của nền tảng tuổi teen. | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Be Vietnam Pro** | Humanist sinh ra cho tiếng Việt; dễ đọc, thân thiện; gánh toàn bộ chữ đọc và nhãn.            | `--font-body`    |
-| **Mono** (code, ID)                    | **IBM Plex Mono**  | Giữ cho code/ID; vai trò eyebrow đã chuyển sang Be Vietnam Pro (600, in hoa, giãn chữ).       | `--font-mono`    |
+| Vai trò                                | Typeface                | Vì sao                                                                                         | CSS var          |
+| -------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- | ---------------- |
+| **Display** (h1–h4, hero)              | **Bricolage Grotesque** | Tiêu đề hiện đại, gọn gàng, dấu tiếng Việt đẹp (D-433, thay Baloo 2; Hộp màu vẫn giữ Baloo 2). | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Be Vietnam Pro**      | Humanist sinh ra cho tiếng Việt; dễ đọc, thân thiện; gánh toàn bộ chữ đọc và nhãn.             | `--font-body`    |
+| **Mono** (code, ID)                    | **IBM Plex Mono**       | Giữ cho code/ID; vai trò eyebrow đã chuyển sang Be Vietnam Pro (600, in hoa, giãn chữ).        | `--font-mono`    |
 
-**Kỷ luật display:** Baloo 2 **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Be Vietnam Pro đậm — display ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
+**Kỷ luật display:** Bricolage Grotesque **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Be Vietnam Pro đậm — display ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
 
 ### Type scale
 

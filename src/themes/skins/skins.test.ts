@@ -137,6 +137,14 @@ describe("Theme Skin Font Stacks (D-181)", () => {
     }
   });
 
+  it("nha-nho uses bricolage display font (D-433)", () => {
+    expect(getThemeSkin("nha-nho").fonts.display).toContain("var(--font-bricolage)");
+  });
+
+  it("hop-mau retains baloo2 display font", () => {
+    expect(hopMau.fonts.display).toContain("var(--font-baloo2)");
+  });
+
   it("bang-xanh uses roboto-slab display font", () => {
     expect(bangXanh.fonts.display).toContain("var(--font-roboto-slab)");
   });

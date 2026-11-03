@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   Baloo_2,
   Be_Vietnam_Pro,
+  Bricolage_Grotesque,
   Comfortaa,
   IBM_Plex_Mono,
   Literata,
@@ -66,6 +67,12 @@ const fontLiterata = Literata({
   variable: "--font-literata",
   display: "swap",
 });
+const fontBricolage = Bricolage_Grotesque({
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "700"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
 // Mono is shared by all skins (code, IDs, data labels — has a vietnamese subset).
 const monoFont = IBM_Plex_Mono({
   subsets: ["latin", "vietnamese"],
@@ -74,7 +81,7 @@ const monoFont = IBM_Plex_Mono({
   display: "swap",
 });
 
-const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${monoFont.variable}`;
+const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable}`;
 
 // Title template + favicon follow the request's brand (host-resolved).
 export async function generateMetadata(): Promise<Metadata> {
