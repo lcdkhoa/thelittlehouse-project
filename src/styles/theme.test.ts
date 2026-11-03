@@ -100,3 +100,54 @@ describe("bậc nhãn trường của thang chữ (Đ-7 / D-384)", () => {
     }
   });
 });
+
+describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
+  const overrides = () =>
+    createThemeSkin("nha-nho").components?.MuiCssBaseline?.styleOverrides as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+  it('khai báo token kích thước và khoảng cách dưới [data-mode="teach"]', () => {
+    const teach = overrides()['[data-mode="teach"]'];
+    expect(teach).toBeDefined();
+    expect(teach["--lh-row"]).toBe("48px");
+    expect(teach["--lh-gap"]).toBe("16px");
+    expect(teach["--lh-gutter"]).toBe("32px");
+  });
+
+  it('khai báo token kích thước và khoảng cách dưới [data-mode="learn"]', () => {
+    const learn = overrides()['[data-mode="learn"]'];
+    expect(learn).toBeDefined();
+    expect(learn["--lh-row"]).toBe("64px");
+    expect(learn["--lh-gap"]).toBe("28px");
+    expect(learn["--lh-gutter"]).toBe("40px");
+  });
+
+  it("khai báo biến dải hoa văn mặc định và độ dịch rail cho khu giáo viên", () => {
+    const root = overrides()[":root"];
+    expect(root["--lh-pattern-band"]).toBe("1328px");
+    expect(root["--lh-pattern-shift"]).toBe("0px");
+
+    const teachBody = overrides()['body:has([data-mode="teach"])'];
+    expect(teachBody).toBeDefined();
+    expect(teachBody["--lh-pattern-shift"]).toBe("120px");
+  });
+
+  it("lớp body::before có mask-image (và WebkitMaskImage) chứa band và shift", () => {
+    const before = overrides().body["&::before"] as Record<string, string>;
+    expect(before.maskImage).toBeDefined();
+    expect(before.WebkitMaskImage).toBeDefined();
+    expect(before.maskImage).toContain("var(--lh-pattern-band)");
+    expect(before.maskImage).toContain("var(--lh-pattern-shift)");
+    expect(before.WebkitMaskImage).toBe(before.maskImage);
+  });
+
+  it("khối prefers-contrast: more vẫn còn nguyên để bảo toàn khả năng tiếp cận", () => {
+    const media = overrides()["@media (prefers-contrast: more)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media["body::before"].display).toBe("none");
+  });
+});

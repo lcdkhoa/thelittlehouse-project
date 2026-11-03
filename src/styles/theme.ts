@@ -265,6 +265,26 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             "--font-display": skin.fonts.display,
             "--font-body": skin.fonts.body,
             "--font-mono": skin.fonts.mono,
+            // ── Hoa văn chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433) ──
+            // Dải giữa trong suốt mặc định rộng layout.wide + 2 × layout.gutter (1328px).
+            // Lựa chọn của người dùng (D-354) và prefers-contrast: more vẫn giữ nguyên.
+            "--lh-pattern-band": "1328px",
+            "--lh-pattern-shift": "0px",
+          },
+          'body:has([data-mode="teach"])': {
+            // Nửa bề rộng rail giáo viên (240px / 2 = 120px) để tâm dải hoa văn trùng vùng nội dung
+            "--lh-pattern-shift": "120px",
+          },
+          // ── Token theo vai (đợt 1 "Lề vở" — spec mục 7, D-433) ──────────────
+          '[data-mode="teach"]': {
+            "--lh-row": "48px",
+            "--lh-gap": "16px",
+            "--lh-gutter": "32px",
+          },
+          '[data-mode="learn"]': {
+            "--lh-row": "64px",
+            "--lh-gap": "28px",
+            "--lh-gutter": "40px",
           },
           body: {
             // Smooth font rendering for the webfonts.
@@ -283,6 +303,8 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             //   `pointerEvents`  — không bao giờ nuốt chuột.
             // Độ đậm là biến của NGƯỜI DÙNG, in ra <html> ở root layout; giá
             // trị dự phòng 0.55 để khách chưa đăng nhập vẫn thấy đúng "Nhạt".
+            // Mask chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433): hiện ở hai lề
+            // (đen) và trong suốt ở dải giữa nội dung.
             "&::before": {
               content: '""',
               position: "fixed",
@@ -293,6 +315,10 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
               backgroundSize: "var(--lh-page-pattern-size)",
               backgroundRepeat: "repeat",
               opacity: "var(--lh-page-pattern-opacity, 0.55)",
+              maskImage:
+                "linear-gradient(to right, #000 0, #000 calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to right, #000 0, #000 calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 100%)",
             },
           },
           // Người bật "tăng tương phản" ở HĐH thì hoa văn TẮT HẲN, bất kể họ đã
