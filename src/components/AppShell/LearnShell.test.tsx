@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { usePathname } from "next/navigation";
+import { renderWithProviders, screen, within } from "../../../test/render";
+import LearnShell from "./LearnShell";
+
+vi.mock("nextjs-toploader/app", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
+vi.mock("@/contexts/EntitlementContext", () => ({
+  useEntitlements: () => ({
+    planKey: "free",
+    isAdmin: false,
+    has: () => true,
+    valueOf: () => true,
+    requiredPlanFor: () => null,
+    openUpgrade: vi.fn(),
+  }),
+}));
+
+const mockAuth = vi.fn();
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth() }));
+
+describe("LearnShell", () => {
+  beforeEach(() => {
+    mockAuth.mockReturnValue({ user: { role: "student" } });
+    vi.mocked(usePathname).mockReturnValue("/my-learning");
+  });
+
+  it("gốc khung có data-mode='learn'", () => {
+    const { container } = renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+    );
+    const root = container.querySelector('[data-mode="learn"]');
+    expect(root).toBeInTheDocument();
+  });
+
+  it("thanh trên (<header>) chứa 4 mục góc học tập, link Thư viện /courses, ô tìm kiếm, nút tài khoản", () => {
+    renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const header = screen.getByRole("banner");
+    expect(header).toBeInTheDocument();
+
+    const links = within(header).getAllByRole("link");
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/my-learning");
+    expect(hrefs).toContain("/my-learning/completed");
+    expect(hrefs).toContain("/my-learning/notes");
+    expect(hrefs).toContain("/my-learning/certificates");
+    expect(hrefs).toContain("/courses");
+
+    expect(within(header).getByRole("textbox", { name: /tìm kiếm/i })).toBeInTheDocument();
+  });
+
+  it("mục đang ở trên thanh trên có aria-current='page'", () => {
+    vi.mocked(usePathname).mockReturnValue("/my-learning/notes");
+    renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const header = screen.getByRole("banner");
+    const notesLink = within(header).getByRole("link", { name: /ghi chú/i });
+    const inProgressLink = within(header).getByRole("link", { name: /đang học/i });
+
+    expect(notesLink).toHaveAttribute("aria-current", "page");
+    expect(inProgressLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("thanh tab đáy (<nav> với aria-label riêng) có đúng 4 mục", () => {
+    renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
+    expect(bottomNav).toBeInTheDocument();
+
+    const links = within(bottomNav).getAllByRole("link");
+    expect(links).toHaveLength(4);
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toEqual(["/my-learning", "/courses", "/my-learning/notes", "/account"]);
+  });
+
+  it("mục đang ở trên thanh tab đáy có aria-current='page'", () => {
+    vi.mocked(usePathname).mockReturnValue("/courses");
+    renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
+    const libraryLink = within(bottomNav).getByRole("link", { name: /thư viện/i });
+    const inProgressLink = within(bottomNav).getByRole("link", { name: /đang học/i });
+
+    expect(libraryLink).toHaveAttribute("aria-current", "page");
+    expect(inProgressLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("có phần tử đệm đáy cao bằng thanh tab (--lh-tabbar-h) hiện cùng điều kiện", () => {
+    const { container } = renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+    );
+    const spacer = container.querySelector('[data-testid="tabbar-spacer"]');
+    expect(spacer).toBeInTheDocument();
+  });
+});

@@ -670,7 +670,11 @@ export const en: Messages = {
       completed: "Completed",
       notes: "Notes",
       certificates: "Certificates",
+      library: "Library",
+      account: "Account",
     },
+    navAria: "Learning navigation",
+    mobileNavAria: "Mobile navigation",
     notesSubtitle: "All your notes and highlights across your courses.",
     notesEmpty:
       "No notes or highlights yet. Start taking notes while learning to review them here.",
