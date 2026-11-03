@@ -74,8 +74,8 @@ describe("regressions", () => {
 });
 
 describe("live repo scan", () => {
-  it("quét repo thật và so với baseline (khi đã có mốc)", () => {
-    if (!existsSync(BASELINE_PATH)) return;
+  it("quét repo thật và so với baseline (phải có file mốc)", () => {
+    expect(existsSync(BASELINE_PATH), `Thiếu file mốc: ${BASELINE_PATH}`).toBe(true);
     const current = scanRepo();
     const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
     expect(regressions(current, baseline)).toEqual([]);
