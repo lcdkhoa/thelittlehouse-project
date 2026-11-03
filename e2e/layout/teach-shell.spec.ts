@@ -139,20 +139,19 @@ test.describe("khung giáo viên", () => {
       };
     });
 
-    // Kỳ vọng: 5 mục chính + Thư viện + (Bảng giá nếu brand bật billing)
+    // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
     const hasPricing = visibleHrefs.includes("/pricing");
-    const expectedCount = hasPricing ? 7 : 6;
-    expect(itemHeights.length).toBe(expectedCount);
-    expect(visibleHrefs).toEqual(
-      expect.arrayContaining([
-        "/teach",
-        "/teach/classroom",
-        "/teach/questions",
-        "/teach/assignments",
-        "/teach/courses",
-        "/courses",
-      ]),
-    );
+    const expectedHrefs = [
+      "/teach",
+      "/teach/classroom",
+      "/teach/questions",
+      "/teach/multimedia",
+      "/teach/usage",
+      "/courses",
+      ...(hasPricing ? ["/pricing"] : []),
+    ];
+    expect(visibleHrefs).toEqual(expectedHrefs);
+    expect(itemHeights.length).toBe(expectedHrefs.length);
     const firstHeight = itemHeights[0];
     expect(firstHeight).toBeGreaterThan(0);
     for (const h of itemHeights) {
@@ -193,20 +192,19 @@ test.describe("khung giáo viên", () => {
       };
     });
 
-    // Kỳ vọng: 5 mục chính + Thư viện + (Bảng giá nếu brand bật billing)
+    // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
     const hasPricing = visibleHrefs.includes("/pricing");
-    const expectedCount = hasPricing ? 7 : 6;
-    expect(itemHeights.length).toBe(expectedCount);
-    expect(visibleHrefs).toEqual(
-      expect.arrayContaining([
-        "/teach",
-        "/teach/classroom",
-        "/teach/questions",
-        "/teach/assignments",
-        "/teach/courses",
-        "/courses",
-      ]),
-    );
+    const expectedHrefs = [
+      "/teach",
+      "/teach/classroom",
+      "/teach/questions",
+      "/teach/multimedia",
+      "/teach/usage",
+      "/courses",
+      ...(hasPricing ? ["/pricing"] : []),
+    ];
+    expect(visibleHrefs).toEqual(expectedHrefs);
+    expect(itemHeights.length).toBe(expectedHrefs.length);
     const firstHeight = itemHeights[0];
     expect(firstHeight).toBeGreaterThan(0);
     for (const h of itemHeights) {
