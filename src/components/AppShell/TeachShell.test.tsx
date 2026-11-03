@@ -202,4 +202,22 @@ describe("TeachShell", () => {
       .join("\n");
     expect(styles).toMatch(/@media \(min-width:\s*900px\)[^{]*\{[^}]*overflow-y:\s*auto/);
   });
+
+  it("cụm đáy rail và các mục trong rail không co gập và không xuống dòng", () => {
+    const { container } = renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+    );
+    const rail = container.querySelector('[data-testid="teach-rail"]');
+    expect(rail).toBeInTheDocument();
+    const links = rail ? Array.from(rail.querySelectorAll("a")) : [];
+    expect(links.length).toBeGreaterThan(0);
+    // Emotion stylesheet check
+    const styles = Array.from(document.querySelectorAll("style"))
+      .map((s) => s.textContent || "")
+      .join("\n");
+    expect(styles).toMatch(/white-space:\s*nowrap/);
+    expect(styles).toMatch(/flex-shrink:\s*0/);
+  });
 });

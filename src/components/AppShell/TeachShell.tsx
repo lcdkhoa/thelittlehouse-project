@@ -52,14 +52,16 @@ export default function TeachShell({ children }: TeachShellProps) {
           `,
         },
         gridTemplateColumns: {
-          xs: "100%",
-          md: `${TEACH_RAIL_WIDTH}px 1fr`,
+          xs: "minmax(0, 1fr)",
+          md: `${TEACH_RAIL_WIDTH}px minmax(0, 1fr)`,
         },
         gridTemplateRows: {
           xs: "auto auto 1fr",
           md: "auto 1fr",
         },
         minHeight: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
       }}
     >
       {/* ── Top utility header ── */}
@@ -74,6 +76,8 @@ export default function TeachShell({ children }: TeachShellProps) {
           px: { xs: 2, md: 3 },
           py: 1.5,
           minHeight: 64,
+          minWidth: 0,
+          maxWidth: "100%",
           borderBottom: "1px solid",
           borderColor: "divider",
         }}
@@ -128,6 +132,8 @@ export default function TeachShell({ children }: TeachShellProps) {
         sx={{
           gridArea: "rail",
           width: { xs: "100%", md: TEACH_RAIL_WIDTH },
+          minWidth: 0,
+          maxWidth: "100%",
           position: { xs: "static", md: "sticky" },
           top: 0,
           height: { xs: "auto", md: "100dvh" },
@@ -237,6 +243,8 @@ export default function TeachShell({ children }: TeachShellProps) {
                   bgcolor: active ? "action.selected" : "transparent",
                   fontWeight: active ? 700 : 500,
                   fontSize: "var(--lh-text-sm)",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
                   transition: (theme) =>
                     theme.transitions.create(["background-color", "color"], {
                       duration: theme.transitions.duration.shorter,
@@ -267,6 +275,8 @@ export default function TeachShell({ children }: TeachShellProps) {
             display: "flex",
             flexDirection: { xs: "row", md: "column" },
             gap: 0.5,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
           }}
         >
           {(() => {
@@ -288,6 +298,8 @@ export default function TeachShell({ children }: TeachShellProps) {
                   bgcolor: isCoursesActive ? "action.selected" : "transparent",
                   fontWeight: isCoursesActive ? 700 : 500,
                   fontSize: "var(--lh-text-sm)",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
                   transition: (theme) =>
                     theme.transitions.create(["background-color", "color"], {
                       duration: theme.transitions.duration.shorter,
@@ -324,6 +336,8 @@ export default function TeachShell({ children }: TeachShellProps) {
                 bgcolor: pathname === "/pricing" ? "action.selected" : "transparent",
                 fontWeight: pathname === "/pricing" ? 700 : 500,
                 fontSize: "var(--lh-text-sm)",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
                 transition: (theme) =>
                   theme.transitions.create(["background-color", "color"], {
                     duration: theme.transitions.duration.shorter,
