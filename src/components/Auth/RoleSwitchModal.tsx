@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useRouter } from "nextjs-toploader/app";
+import { homeFor } from "@/lib/home-for";
 
 interface RoleSwitchModalProps {
   open: boolean;
@@ -112,7 +113,7 @@ export default function RoleSwitchModal({ open, onClose, targetRole }: RoleSwitc
             : t("account.roleSwitch.successStudent"),
         );
         onClose();
-        router.push(targetRole === "teacher" ? "/teach" : "/courses");
+        router.push(homeFor(targetRole));
         router.refresh();
       } else {
         snackbar.error(json.error || t("errors.generic"));

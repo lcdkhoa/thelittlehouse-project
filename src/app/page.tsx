@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Landing from "@/components/Landing";
 import type { HeroRailData } from "@/components/Landing/HeroChapterRail";
 import type { LandingFeaturedCourse, LandingPlan } from "@/components/Landing/MarketingSections";
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { homeFor } from "@/lib/home-for";
 import { FEATURES } from "@/configs/features";
 import { getCurrentUser } from "@/lib/auth";
 import { getLandingStats, LANDING_STATS_FALLBACK, planSeatCap } from "@/lib/landing-stats";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const user = await getCurrentUser();
-  if (user) redirect(DEFAULT_ROUTE);
+  if (user) redirect(homeFor(user.role));
 
   // NOTE (D-378): this used to branch per brand — the one white-label customer
   // shipped its own hero and skipped the marketing queries. That brand is gone,

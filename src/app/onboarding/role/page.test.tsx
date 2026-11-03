@@ -45,10 +45,10 @@ describe("OnboardingRolePage", () => {
     );
   });
 
-  it("chọn học sinh thì về trang khoá học", async () => {
+  it("chọn học sinh thì về trang học tập cá nhân (/my-learning) (D-433)", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/account/role",
       expect.objectContaining({ body: JSON.stringify({ role: "student" }) }),
@@ -74,7 +74,7 @@ describe("OnboardingRolePage", () => {
       json: async () => ({ success: true, data: { id: "u1", role: "student" } }),
     }) as never;
     fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
   });
 
   it("double-click chỉ gửi một lần — hai lần đóng dấu là hai lần ghi thừa", async () => {
@@ -133,7 +133,7 @@ describe("OnboardingRolePage", () => {
       withSearch("?next=https%3A%2F%2Fevil.com");
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
-      await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
     });
   });
 

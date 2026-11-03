@@ -86,11 +86,11 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     return user;
   }
 
-  it("mặc định gửi intendedRole=student — form ĐÃ hỏi, nên server đóng dấu ngay", async () => {
+  it("mặc định gửi intendedRole=student và callbackURL là HOME (/) để server chọn trang theo vai", async () => {
     await fillAndSubmit();
     await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
     expect(signUpEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ intendedRole: "student", email: "a@test.dev" }),
+      expect.objectContaining({ intendedRole: "student", email: "a@test.dev", callbackURL: "/" }),
     );
   });
 

@@ -29,7 +29,7 @@ const resendBtn = () => screen.getByRole("button", { name: "Resend verification 
 beforeEach(() => vi.clearAllMocks());
 
 describe("VerifyEmailPage", () => {
-  it("resends the verification email for the address in the query", async () => {
+  it("resends the verification email for the address in the query with callbackURL as HOME (/)", async () => {
     searchParams.value = new URLSearchParams("email=jane@example.com");
     sendVerificationEmail.mockResolvedValueOnce({ error: null });
     render();
@@ -37,7 +37,7 @@ describe("VerifyEmailPage", () => {
 
     await waitFor(() =>
       expect(sendVerificationEmail).toHaveBeenCalledWith(
-        expect.objectContaining({ email: "jane@example.com" }),
+        expect.objectContaining({ email: "jane@example.com", callbackURL: "/" }),
       ),
     );
   });

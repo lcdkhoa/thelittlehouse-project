@@ -194,7 +194,30 @@ describe("LoginForm", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
   });
 
-  it("falls back to the default route when ?next= is not a same-origin path", async () => {
+  it("next an toàn như link chia sẻ phải thắng và được ưu tiên (D-391)", async () => {
+    const shareLink = "/courses/he-tieu-hoa/learn?share=abc123";
+    window.history.pushState(null, "", `/login?next=${encodeURIComponent(shareLink)}`);
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "student@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(shareLink));
+  });
+
+  it("không có next thì fallback về HOME (/) để server chọn trang theo vai", async () => {
+    window.history.pushState(null, "", "/login");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+  });
+
+  it("falls back to HOME (/) when ?next= is not a same-origin path", async () => {
     window.history.pushState(null, "", "/login?next=evilhost.com");
     const u = userEvent.setup();
     renderForm();
@@ -202,10 +225,10 @@ describe("LoginForm", () => {
     await u.type(screen.getByLabelText(/^password/i), "secret123");
     await u.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
   });
 
-  it("falls back to the default route when ?next= is protocol-relative (//)", async () => {
+  it("falls back to HOME (/) when ?next= is protocol-relative (//)", async () => {
     window.history.pushState(null, "", "/login?next=%2F%2Fevil.com");
     const u = userEvent.setup();
     renderForm();
@@ -213,10 +236,10 @@ describe("LoginForm", () => {
     await u.type(screen.getByLabelText(/^password/i), "secret123");
     await u.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
   });
 
-  it("falls back to the default route when ?next= contains a backslash", async () => {
+  it("falls back to HOME (/) when ?next= contains a backslash", async () => {
     window.history.pushState(null, "", "/login?next=%2F%5Cevil.com");
     const u = userEvent.setup();
     renderForm();
@@ -224,7 +247,7 @@ describe("LoginForm", () => {
     await u.type(screen.getByLabelText(/^password/i), "secret123");
     await u.click(screen.getByRole("button", { name: /^sign in$/i }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
   });
 
   it("hiện banner tử tế khi Google trả account_not_linked", async () => {
