@@ -2,11 +2,29 @@ import { expect, test, type Page } from "@playwright/test";
 
 const FIXED_TIME = new Date("2026-11-03T09:00:00+07:00");
 
-async function capturePage(page: Page, path: string, screenshotName: string) {
+async function capturePage(
+  page: Page,
+  path: string,
+  screenshotName: string,
+  beforeScreenshot?: (page: Page) => Promise<void>,
+) {
   await page.clock.setFixedTime(FIXED_TIME);
   await page.goto(path);
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
+
+  const expectedPath = new URL(path, "http://localhost").pathname;
+  const actualPath = new URL(page.url()).pathname;
+  if (actualPath !== expectedPath) {
+    throw new Error(
+      `Bị chuyển hướng sai trang: mong đợi "${expectedPath}" nhưng thực tế là "${actualPath}"`,
+    );
+  }
+
+  if (beforeScreenshot) {
+    await beforeScreenshot(page);
+  }
+
   await expect(page).toHaveScreenshot(screenshotName, {
     mask: [page.locator("video")],
     fullPage: true,
@@ -24,6 +42,7 @@ async function login(page: Page, email?: string, password?: string) {
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("textbox", { name: /mật khẩu|password/i }).fill(password);
   await page.locator('button[type="submit"]').click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await page.waitForLoadState("networkidle");
 }
 
@@ -93,6 +112,38 @@ test.describe("trình học", () => {
     if (!playerUrl) {
       throw new Error("Thiếu biến môi trường LAYOUT_PLAYER_URL");
     }
-    await capturePage(page, playerUrl, "player.png");
+    await capturePage(page, playerUrl, "player.png", async (p) => {
+      const guestChoice = p
+        .getByRole("button", { name: /tư cách khách|as a guest/i })
+        .or(p.getByRole("link", { name: /tư cách khách|as a guest/i }))
+        .first();
+
+      try {
+        await guestChoice.waitFor({ state: "visible", timeout: 15_000 });
+        await guestChoice.click();
+        const nameInput = p.getByRole("textbox").first();
+        if (await nameInput.isVisible({ timeout: 3_000 }).catch(() => false)) {
+          await nameInput.fill("Visual Guest");
+          await nameInput.press("Enter");
+          const startBtn = p.getByRole("button", { name: /bắt đầu|start/i });
+          if (await startBtn.isVisible({ timeout: 1_000 }).catch(() => false)) {
+            await startBtn.click().catch(() => {});
+          }
+        }
+        await guestChoice.waitFor({ state: "hidden" });
+      } catch {
+        // Không có cổng khách (đã có phiên hoặc link không phải ?share=)
+      }
+
+      await p.waitForLoadState("networkidle");
+      await p.evaluate(() => document.fonts.ready);
+
+      const finalPath = new URL(p.url()).pathname;
+      if (!finalPath.endsWith("/learn")) {
+        throw new Error(
+          `Pathname cuối của trình học phải kết thúc bằng "/learn" nhưng thực tế là "${finalPath}"`,
+        );
+      }
+    });
   });
 });
