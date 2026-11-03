@@ -116,7 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           courseId: result.courseId,
           // Course-wide system notice: every enrolled learner (inbox classId=null branch).
           classId: null,
-          title: "Khoá học có giáo viên phụ trách mới",
+          title: "Khoá học có người phụ trách mới",
           body: `Từ nay khoá "${result.courseTitle}" do ${responderName} phụ trách.`,
           ctaUrl: null,
           data: { courseId: result.courseId, type: "owner_transfer_students" },

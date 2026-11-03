@@ -456,10 +456,10 @@ export function ownerTransferInviteEmail(
   const deadline = input.expiresAt.toLocaleDateString("vi-VN");
   return {
     to,
-    subject: `[${brand.email.name}] Lời mời nhận quyền sở hữu khóa học "${input.courseTitle}"`,
+    subject: `[${brand.email.name}] Lời mời nhận quyền sở hữu khoá học "${input.courseTitle}"`,
     html: layout({
-      heading: "Lời mời nhận quyền sở hữu khóa học",
-      intro: `<strong>${from}</strong> muốn chuyển quyền sở hữu khóa học <strong>${course}</strong> cho bạn. Hãy xem kỹ những thay đổi sẽ xảy ra trước khi đồng ý — sau khi nhận, khóa học thuộc về bạn và các tính năng của khóa sẽ được tính theo gói của bạn. Lời mời hết hạn ngày ${deadline}.`,
+      heading: "Lời mời nhận quyền sở hữu khoá học",
+      intro: `<strong>${from}</strong> muốn chuyển quyền sở hữu khoá học <strong>${course}</strong> cho bạn. Hãy xem kỹ những thay đổi sẽ xảy ra trước khi đồng ý — sau khi nhận, khoá học thuộc về bạn và các tính năng của khoá sẽ được tính theo gói của bạn. Lời mời hết hạn ngày ${deadline}.`,
       cta: { label: "Xem lời mời", url: input.url },
       outro: "Nếu bạn không mong đợi lời mời này, hãy bỏ qua email — lời mời sẽ tự hết hạn.",
       footnote: `© ${brand.email.name}`,
@@ -467,7 +467,7 @@ export function ownerTransferInviteEmail(
       brandName: brand.email.name,
       brandPrimary: brand.ramps.primary[600],
     }),
-    text: `${input.fromName} muốn chuyển quyền sở hữu khóa học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
+    text: `${input.fromName} muốn chuyển quyền sở hữu khoá học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
   };
 }
 
@@ -480,15 +480,15 @@ export function ownerTransferResultEmail(
   const course = escapeHtml(input.courseTitle);
   const who = escapeHtml(input.toName);
   const heading = input.accepted
-    ? "Khóa học đã được chuyển giao"
+    ? "Khoá học đã được chuyển giao"
     : "Lời mời chuyển giao bị từ chối";
   const intro = input.accepted
-    ? `<strong>${who}</strong> đã nhận quyền sở hữu khóa học <strong>${course}</strong>. ${
+    ? `<strong>${who}</strong> đã nhận quyền sở hữu khoá học <strong>${course}</strong>. ${
         input.keepAsCoTeacher
-          ? "Bạn vẫn ở lại khóa học với vai trò trợ giảng."
-          : "Bạn không còn quyền truy cập khóa học này."
+          ? "Bạn vẫn ở lại khoá học với vai trò giáo viên phụ."
+          : "Bạn không còn quyền truy cập khoá học này."
       }`
-    : `<strong>${who}</strong> đã từ chối nhận quyền sở hữu khóa học <strong>${course}</strong>. Khóa học vẫn thuộc về bạn.`;
+    : `<strong>${who}</strong> đã từ chối nhận quyền sở hữu khoá học <strong>${course}</strong>. Khoá học vẫn thuộc về bạn.`;
   return {
     to,
     subject: `[${brand.email.name}] ${heading}: "${input.courseTitle}"`,
@@ -496,7 +496,7 @@ export function ownerTransferResultEmail(
       heading,
       intro,
       outro: input.accepted
-        ? "Lưu ý: ảnh bạn đã tải lên vẫn nằm trong thư viện của bạn — nếu xoá, ảnh trong bài học của khóa sẽ hỏng."
+        ? "Lưu ý: ảnh bạn đã tải lên vẫn nằm trong thư viện của bạn — nếu xoá, ảnh trong bài học của khoá sẽ hỏng."
         : "Bạn có thể gửi lại lời mời cho một giáo viên khác bất cứ lúc nào.",
       footnote: `© ${brand.email.name}`,
       brandName: brand.email.name,

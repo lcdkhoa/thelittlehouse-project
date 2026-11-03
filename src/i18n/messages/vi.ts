@@ -2084,12 +2084,12 @@ export const vi = {
     },
     onboarding: {
       title: "Bắt đầu xây dựng khoá học của bạn",
-      body: "Một khoá học bao gồm các Chương; mỗi Chương chứa nhiều Bài học. Hãy tạo Chương đầu tiên để bắt đầu ngay.",
-      step1: "Thêm Chương",
+      body: "Một khoá học bao gồm các chương; mỗi chương chứa nhiều bài học. Hãy tạo chương đầu tiên để bắt đầu ngay.",
+      step1: "Thêm chương",
       step2: "Thêm Bài học",
       step3: "Soạn nội dung",
       step4: "Xuất bản",
-      cta: "Tạo Chương đầu tiên",
+      cta: "Tạo chương đầu tiên",
     },
     course: {
       metaSaved: "Đã lưu thông tin khoá học",
@@ -2211,7 +2211,7 @@ export const vi = {
         removeConfirm: "Bạn muốn gỡ quyền giáo viên phụ của {email}?",
         notTeacher: "Email này không thuộc tài khoản giáo viên.",
         alreadyOwner: "Người dùng này hiện đã là chủ khoá học.",
-        inviteNotifTitle: "Lời mời làm Giáo viên phụ",
+        inviteNotifTitle: "Lời mời làm giáo viên phụ",
         inviteNotifBody: 'Bạn vừa được mời làm giáo viên phụ cho khoá "{course}".',
         badge: "Giáo viên phụ",
         inviteTitle: "Lời mời hợp tác Giảng dạy",
@@ -2798,7 +2798,7 @@ export const vi = {
       },
       scope: {
         filtered: "Đang lọc theo: {course}",
-        clear: "Xem tất cả lớp",
+        clear: "Xem tất cả khoá",
       },
       inbox: {
         title: "Việc cần làm",
@@ -2833,11 +2833,11 @@ export const vi = {
         clear: "Không tồn đọng",
         coTeacher: "Giáo viên phụ",
         adminView: "Xem với quyền admin",
-        colCourse: "Lớp",
+        colCourse: "Khoá học",
         colStudents: "Học sinh",
         colProgress: "Tiến độ TB",
         colStatus: "Cần xử lý",
-        empty: "Bạn chưa dạy lớp nào.",
+        empty: "Bạn chưa dạy khoá nào.",
       },
       tabs: {
         overview: "Tổng quan",
@@ -2940,7 +2940,7 @@ export const vi = {
         moduleDone: "Xong",
         moduleHere: "Đang ở đây",
         moduleAhead: "Chưa tới",
-        moduleLocked: "Khoá",
+        moduleLocked: "Đã khoá",
         moduleSub: "{completed}/{total} bài",
         removeFromClass: "Gỡ khỏi lớp",
       },
@@ -4059,7 +4059,7 @@ export const vi = {
             "Nháp (chỉ mình bạn thấy) · Công khai (mọi học sinh đều đăng ký được) · Riêng tư (chỉ người được mời).",
           step4Title: "Lưu và bắt đầu soạn nội dung",
           step4Body:
-            "Khoá học được tạo thành công — bạn có thể thêm các Chương và Bài học ở bước tiếp theo.",
+            "Khoá học được tạo thành công — bạn có thể thêm các chương và bài học ở bước tiếp theo.",
         },
         inviteStudents: {
           heading: "Khoá học Riêng tư: Mời học sinh vào lớp",
@@ -4073,11 +4073,11 @@ export const vi = {
       },
       authoring: {
         title: "Soạn nội dung khoá học",
-        description: "Cây Chương, loại bài học và trình soạn thảo khối nội dung.",
+        description: "Cây chương, loại bài học và trình soạn thảo khối nội dung.",
         structure: {
           heading: "Cấu trúc nội dung khoá học",
           intro: "Khoá học được tổ chức theo chuẩn 3 cấp: Khoá học → Chương → Bài học (Lesson).",
-          step1Title: 'Bấm "Thêm Chương"',
+          step1Title: 'Bấm "Thêm chương"',
           step1Body: "Tạo chương mới để gom nhóm các bài học có cùng chủ đề.",
           step2Title: "Chọn loại bài học thích hợp",
           step2Body:
@@ -4087,15 +4087,15 @@ export const vi = {
             "Sử dụng trình soạn thảo Tiptap WYSIWYG hiện đại để thêm văn bản, hình ảnh, bảng biểu, hộp ghi chú và mã nguồn.",
           step4Title: "Quản lý cấu trúc khoá học trong bảng điều hướng",
           step4Body:
-            "Kéo thả để sắp xếp lại thứ tự các Chương và Bài học. Nhấn vào tên bài học để mở trình soạn thảo nội dung tương ứng.",
+            "Kéo thả để sắp xếp lại thứ tự các chương và bài học. Nhấn vào tên bài học để mở trình soạn thảo nội dung tương ứng.",
         },
         moduleLock: {
-          heading: "Khoá Chương theo lịch hoặc mật khẩu",
+          heading: "Khoá chương theo lịch hoặc mật khẩu",
           intro:
-            "Giáo viên có thể kiểm soát thứ tự học tập bằng cách hẹn giờ mở khoá Chương hoặc yêu cầu mật khẩu.",
-          step1Title: "Thiết lập ngày mở khoá Chương",
-          step1Body: "Trong cài đặt Chương, chọn ngày và giờ mà học sinh mới được phép truy cập.",
-          step2Title: "Thiết lập mật khẩu bảo vệ Chương",
+            "Giáo viên có thể kiểm soát thứ tự học tập bằng cách hẹn giờ mở khoá chương hoặc yêu cầu mật khẩu.",
+          step1Title: "Thiết lập ngày mở khoá chương",
+          step1Body: "Trong cài đặt chương, chọn ngày và giờ mà học sinh mới được phép truy cập.",
+          step2Title: "Thiết lập mật khẩu bảo vệ chương",
           step2Body: "Học sinh cần nhập mật khẩu do giáo viên cung cấp để mở khoá chương học.",
         },
       },
@@ -4319,9 +4319,9 @@ export const vi = {
         player: {
           heading: "Sử dụng Trình phát Bài học",
           intro: "Giao diện học bài thiết kế tối giản giúp bạn tập trung hoàn toàn vào nội dung.",
-          step1Title: "Điều hướng qua thanh Chương",
+          step1Title: "Điều hướng qua thanh chương",
           step1Body:
-            "Thanh rail bên trái hiển thị toàn bộ danh sách Chương và Bài học. Bấm vào tên bài học để chuyển trang.",
+            "Thanh rail bên trái hiển thị toàn bộ danh sách chương và bài học. Bấm vào tên bài học để chuyển trang.",
           step2Title: "Đánh dấu hoàn thành bài học",
           step2Body:
             "Cuối mỗi bài học, bấm nút Hoàn thành để cập nhật tiến độ và mở khoá bài học kế tiếp.",
