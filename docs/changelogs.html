@@ -4382,6 +4382,35 @@
         "Số đo cổng: lint ✅ · typecheck ✅ · `test:i18n` ✅ · `test:input-labels` ✅ · `test:new-files` ✅ · `test:layout-guard` ✅ (không đụng PlayerRail/LessonPane/…) · `npm test` **747 file / 9116 test** xanh · `npm run build` xanh (route `/teach/classroom/[courseId]/schedule` có trong output). Migration `20261029200000_class_schedule_override` ĐÃ ÁP DB dùng chung; `prisma migrate status` up to date. Soát cưỡng chế: mọi `lessonLockTiers` có overrides; `computeModuleLock` ngoài `module-gating.ts` đọc cột đã `applyLockOverride`; hạn nộp học sinh qua `resolveDueAt`. CHƯA làm: rà tay 5 kịch bản trên `npm run dev` (cần nhiều vai); `test:layout` (không có `LAYOUT_PLAYER_URL` trong phiên). Rủi ro biết (spec §6): nhân sự luôn thấy lịch khoá khi mô phỏng; lớp ENDED chỉ đọc. Chưa merge, chưa tag — chờ Opus review 4 vai (D-409).",
       tags: ["Class", "Gating", "Testing"],
     },
+    {
+      id: "D-433",
+      date: "2026-11-03",
+      reverses: true,
+      decision:
+        "**Owner chốt hướng revamp UI toàn app `Lề vở`.** Mỗi vai có trang đầu riêng: học sinh `/my-learning`, giáo viên `/teach`, admin `/admin`; link chia sẻ và `next` vẫn được ưu tiên. Thư viện `/courses` mở cho khách, chỉ bắt đăng nhập khi ghi danh. Landing giữ `/` và công tắc, thêm `/teaching` và `/learning`. Font tiêu đề mặc định đổi sang Bricolage Grotesque, Baloo 2 ở lại skin Hộp màu. Điểm và lời phê dùng nét chữ tay. Thuật ngữ chuẩn: giáo viên phụ, học sinh, khoá, chương, Bài tập, Bài kiểm tra, lớp. Hoa văn nền chỉ vẽ ở vùng trống. Chuỗi ngày, XP, huy hiệu hạ xuống ô nhỏ ở cột phụ. **Đảo một phần:** D-354 (vị trí hoa văn, phần lựa chọn của người dùng giữ nguyên) và câu `a re-brand swaps hues and voices, not geometry` của D-154 (skin được đổi hình khối).",
+      notes:
+        "Spec: `docs/superpowers/specs/2026-11-03-ui-revamp-le-vo-design.md`. Canvas riêng tư của owner: https://claude.ai/artifact/KNz3hZC6v9bLZFtvGdeQzF. **Chưa có dòng code sản phẩm nào đổi.** D-379 (giữ nguyên mọi bo góc) vẫn đúng với skin mặc định: đợt 0 thêm khả năng đổi hình khối cho skin nhưng không đổi một giá trị nào của Nhà Nhỏ. Bẫy cho phiên sau: `borderRadius: 1` trong `sx` là 18px; font mới phải khai ở `app/layout.tsx` là file chịu lực, nên font đi ở đợt 1 chứ không ở đợt 0; `nha-nho` chưa nằm trong danh sách `SKINS` của `src/themes/skins/skins.test.ts`, tức skin mặc định chưa được test AA ở đó; `/teach/courses` chưa có `page.tsx`.",
+      tags: ["Design", "Frontend", "Branding", "i18n"],
+    },
+    {
+      id: "D-434",
+      date: "2026-11-03",
+      decision:
+        "**Route là tiếng Anh không dấu.** Mọi đoạn tĩnh trong `src/app/**`, khoá query và hash viết bằng tiếng Anh, chữ thường, nối gạch ngang. Ví dụ `/learning`, không phải `/hoc-tap`. Tiếng Việt chỉ nằm ở nhãn hiển thị qua i18n. Hai đường dẫn landing đề xuất `/day-hoc` và `/hoc` đổi thành `/teaching` và `/learning`.",
+      notes:
+        "Đo ngày chốt: mọi đoạn tĩnh hiện có trong `src/app` đều khớp `^[a-z0-9-]+$` và đều là tiếng Anh hoặc tên riêng (`vietqr`), nên không phải đổi route cũ. `/teaching` không dính `/teach`: `Header/visibility.ts`, `Footer/visibility.ts`, `SectionNav`, `ClassroomTabs` đều so khớp có ranh giới `/`. Slug do người dùng đặt (`/courses/[slug]`) là dữ liệu, không thuộc quy tắc; `validation.ts:106` đã ép nó về ASCII. Regex chỉ kiểm được ASCII, chưa kiểm được có phải tiếng Anh, nên phần đó vẫn do người review.",
+      tags: ["Convention", "Frontend"],
+    },
+    {
+      id: "D-435",
+      date: "2026-11-03",
+      reverses: true,
+      decision:
+        "**Làm việc theo vai để giảm token Claude: agy là implementer; controller và reviewer 4 vai đều là Claude Opus effort `high`.** Thay D-409 và quy tắc Inline Execution. Agy nhận mọi việc implement và sửa lỗi sau review. Controller viết spec, plan và brief, gọi agy, kiểm kết quả, và không tự viết code sản phẩm. Reviewer là một subagent độc lập model `opus` effort `high`, chạy sau khi cả nhánh qua cổng, tối đa 3 vòng. Agy hết quota thì dừng và báo owner.",
+      notes:
+        "Nguồn: owner yêu cầu tham khảo `D:/local_repo/360f-port-control/AGENTS.md`, rule Implementer Selection và Multi-Role Consensus Gate (D-66 của repo đó). **Khác repo nguồn, có chủ đích:** review một lần mỗi nhánh thay vì mỗi task; thêm `--digest`; thêm luật cứng trong brief vì `.env.local` ở đây trỏ tới database thật dùng chung; `npm run test:layout` và mọi việc cần app chạy thật do controller làm. Đo ngày chốt: plugin 0.30.0, `agy-doctor` báo `All checks passed`, `agy models` có Gemini 3.8 Flash. **Rủi ro còn mở:** `--yolo` tự duyệt mọi lệnh, nên luật cấm ghi DB và đọc `.env*` chỉ là lời dặn trong brief, và chỉ phát hiện được sau khi chạy qua `agy-trace`. Cờ `--sandbox` có tồn tại nhưng chưa được đo trên Windows. Code gửi cho agy đi qua dịch vụ của Google.",
+      tags: ["Process", "Implementer", "Convention"],
+    },
   ];
 
   // <</DECISIONS>>

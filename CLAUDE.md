@@ -251,34 +251,49 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
   (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
   im lặng cho qua là vi phạm quy tắc này.
-- **LUÔN thi hành plan bằng Inline Execution — KHÔNG dùng subagent.** Khi một plan đã viết xong và
-  tới lúc làm, dùng `superpowers:executing-plans` (làm tuần tự trong phiên, dừng ở checkpoint để
-  owner xem). **Không** dùng `superpowers:subagent-driven-development`, và **đừng hỏi lại "chọn cách
-  nào"** — mặc định là Inline. Lý do: subagent bắt đầu từ ngữ cảnh trắng nên phải suy lại những thứ
-  phiên này đã **xác minh tận mắt**; nó không biết chứng cứ nào đã đọc, nên đúng cái nó dễ làm nhất
-  là **bịa code** và bỏ sót nhánh vai trò — hai thứ hai quy tắc trên tồn tại để chặn.
 - **Hai quy tắc trên áp cho TỪNG TASK khi thi hành, không phải chỉ khi viết plan.** Mỗi task xong,
   trước khi commit: tự soi hành vi **ẩn** + **edge case** + **đủ 4 vai** (student / teacher-owner /
   co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
   cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
   trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
-- **Model theo vai khi thi hành plan (owner chốt 2026-10-07, D-409).** Quy tắc Inline Execution ở
-  trên vẫn giữ; quy tắc này chỉ chọn **model** cho từng giai đoạn.
-  - **Implement = Sonnet mới nhất, effort `medium`.** Phiên thi hành plan
-    (`superpowers:executing-plans`) chạy trên model Sonnet mới nhất của họ Claude, mức effort
-    medium. Owner chuyển bằng `/model sonnet` + `/effort medium`. Agent bắt đầu thi hành mà thấy
-    mình **không** chạy đúng model và effort đó ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
-  - **Review = Opus mới nhất, đủ 4 vai.** Implement xong (trước merge), owner chuyển sang model Opus
-    mới nhất (`/model opus`) để review toàn nhánh (`git diff master...HEAD` + spec + plan) với 4 vai:
+- **Làm việc theo vai: agy viết code, mọi vai của Claude dùng Opus effort `high` (owner chốt
+  2026-11-03, D-435, thay D-409).** Mục đích là giảm token Claude: Claude không viết code sản phẩm.
+  - **Implementer = agy (Antigravity), vai Senior Developer.** Mọi việc implement và sửa lỗi sau
+    review đều giao cho agy, không cần hỏi owner trước. Không dùng Sonnet hay subagent Claude để
+    implement, và đừng hỏi lại "chọn cách nào". agy đọc `docs/agent-handbook/ANTIGRAVITY.md`.
+  - **Controller = phiên Claude Opus mới nhất, effort `high`.** Controller viết spec, plan và brief,
+    gọi agy, kiểm kết quả, ghi Decision Log và memory. Controller **không tự viết code sản phẩm**.
+    Owner chuyển bằng `/model opus` + `/effort high`. Phiên không chạy đúng model và effort đó mà
+    tới việc gọi agy ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
+  - **Reviewer = một subagent độc lập, model `opus`, effort `high`, đủ 4 vai.** Controller gọi nó
+    sau khi cả nhánh qua cổng, trước merge, để review `git diff master...HEAD` + spec + plan với 4 vai:
     **Tech Lead/SA** (kiến trúc, nhất quán với Decision Log, bảo mật, hiệu năng, migration);
     **PM** (đúng phạm vi đã chốt — không thiếu, không thừa; rủi ro release/deploy);
     **BA** (quy tắc nghiệp vụ + tiêu chí chấp nhận cho từng vai student / teacher-owner / co-teacher
     ACCEPTED / admin, khách `?share=`, chế độ mô phỏng); **QA** (edge case, test theo hành vi đủ vai,
     đột biến chứng minh test đỏ được, cổng layout nếu đụng file chịu lực). Mỗi finding ghi mức độ,
-    `file:line` và kịch bản lỗi. Sửa finding chặn rồi review lại tới khi sạch.
-  - Quy tắc không quy định effort của bước review. Agent không phải Claude: dùng model tầm trung
-    tương đương để implement và model mạnh nhất của nhà cung cấp để review, hoặc nói rõ là không áp
-    được.
+    `file:line` và kịch bản lỗi. Finding chặn quay lại agy. Tối đa **3 vòng** review; từ vòng 2 chỉ
+    review diff vừa sửa (`git diff FIX_BASE..HEAD`), gom finding theo nguyên nhân gốc, không báo lại
+    finding cũ. Hết vòng 3 mà chưa sạch ⇒ dừng, báo owner.
+  - **Chuẩn bị:** agy chạy trên nhánh việc tạo từ `master`, từ cây sạch, vì agy có thể ghi đè thay
+    đổi chưa commit. Commit spec và plan đã duyệt trước; commit đó là `FIX_BASE`.
+  - **Gọi agy:** dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
+    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`). `agy-doctor`
+    phải báo `All checks passed`. Luôn dùng `--dir <repo-root> --yolo --digest --timeout <theo cỡ
+    task>`, chạy nền. Mặc định `--tier flash`, và chỉ dùng tier hoặc model có trong `agy models`.
+    Brief trỏ tới file spec và plan, không chép nội dung. Ghi model, tier, conversation id vào ledger.
+  - **Luật cứng trong mọi brief, vì `--yolo` tự duyệt mọi lệnh:** không đọc hoặc in `.env*`; không
+    chạy lệnh ghi DB (`db:migrate:deploy`, `db:push`, seed, script ghi DB), vì `.env.local` trỏ tới
+    database thật dùng chung; không merge, push, tag; không đụng `deploy/*`; không `npm run format`;
+    không chạy `next dev`. Việc cần app chạy thật (`npm run test:layout`, Playwright, đọc dữ liệu
+    thật) do controller làm. Luật này là lời dặn, không phải cơ chế chặn, nên controller phải soát
+    lại bằng `agy-trace`.
+  - **Không tin digest của agy.** Controller kiểm bằng `agy-trace --audit <conversationId>`,
+    `git status`, `git diff FIX_BASE`, rồi tự chạy lại các cổng và đột biến cho test mới. Thay đổi
+    chỉ khác khoảng trắng hoặc xuống dòng ở file ngoài phạm vi thì hoàn tác. Cổng đỏ ⇒ gửi lỗi lại
+    cho agy (`--conversation <id>`), controller không tự sửa tay. Mục đích của bước này là chặn bịa
+    code: agy bắt đầu từ ngữ cảnh trắng, nên digest của nó không phải chứng cứ.
+  - agy hết quota (exit 10) hoặc không hoàn thành được ⇒ dừng, báo owner, không tự chuyển implementer.
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - **Báo lỗi form = 3 tầng, không bao giờ dồn hết vào toast** (thiết kế đầy đủ:
   `docs/superpowers/specs/2026-08-03-form-error-handling-design.md`). **Tầng 1 — field**: lỗi thuộc
@@ -294,6 +309,10 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   nút submit** để "chặn" lỗi (disable giấu mất ô nào sai) — submit rồi hiện lỗi + focus/`scrollIntoView`
   tới ô sai đầu tiên; validate lần đầu khi submit, sau đó re-validate khi gõ với ô đã đỏ. Client
   **không được** vứt body lỗi (`if (!res.ok) throw new Error("save failed")` là đúng cái bug này).
+- **Route là tiếng Anh không dấu (owner chốt 2026-11-03, D-434).** Mọi đoạn tĩnh trong `src/app/**`,
+  khoá query và hash viết bằng tiếng Anh, chữ thường, nối gạch ngang: `/learning`, không phải
+  `/hoc-tap`. Tiếng Việt chỉ nằm ở nhãn hiển thị qua i18n. Slug do người dùng đặt
+  (`/courses/[slug]`) là dữ liệu, không thuộc quy tắc này.
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.

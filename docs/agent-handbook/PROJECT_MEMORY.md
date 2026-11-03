@@ -8,7 +8,7 @@
 > Cập nhật file này khi trạng thái dự án đổi (mục 1). Claude giữ memory gốc; khi owner mở phiên
 > Claude, phiên đó chép thay đổi quan trọng vào đây.
 
-## 1. Trạng thái dự án (cập nhật 2026-10-14)
+## 1. Trạng thái dự án (cập nhật 2026-11-03)
 
 - **Sản phẩm:** LMS cho giáo viên, mô hình **Moodle** (lớp, sổ điểm, bài tập, ngân hàng câu hỏi),
   vỏ học viên kiểu **Coursera**, bán **SaaS** theo gói (free/premium/ultra). Khi hai mô hình mâu
@@ -18,14 +18,11 @@
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
   `prod-v1.10.7-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-425 (2026-10-14) — spec làm lại layout Bài tập.
-- **Việc đang làm:** nhánh `feat/assignment-layout-redesign` — layout mới cho màn làm Bài tập (học
-  sinh) và màn soạn (giáo viên), sửa 5 lỗi owner báo. Spec
-  `docs/superpowers/specs/2026-10-14-assignment-layout-redesign.md`, plan
-  `docs/superpowers/plans/2026-10-14-assignment-layout-redesign.md`. **Antigravity thi hành, Claude
-  Opus review 4 vai.** Owner đã duyệt: sửa `LessonPane.tsx` đúng một chỗ (kèm `npm run test:layout`)
-  và thêm prop `labelPlacement` cho `ModernDateTimePicker`.
-- **Đợt trước (đã xong):** câu CHOICE trong Bài tập — spec D-420, Antigravity cài D-421, review + sửa
+- **Decision Log mới nhất:** D-435 (2026-11-03) — agy là implementer, chỉ review 4 vai dùng Opus.
+- **Việc đang làm (2026-11-03):** revamp UI "Lề vở" (D-433, D-434), sáu đợt. Spec
+  `docs/superpowers/specs/2026-11-03-ui-revamp-le-vo-design.md`. Chưa có plan, chưa có code. Chỉ
+  bắt đầu khi controller đưa brief.
+- **Đợt trước (đã xong):** layout Bài tập D-425→427, tag `prod-v1.10.9-2026`. Câu CHOICE trong Bài tập — spec D-420, Antigravity cài D-421, review + sửa
   D-422, đo app thật D-423, sửa finding thấp + `selfCheckOnly` D-424. Lên production ở tag
   `prod-v1.10.7-2026` (2026-10-14). **Không rollback về tag trước D-420** sau khi giáo viên đã tạo
   câu CHOICE: bản cũ xoá `choice` khi giáo viên lưu lại cấu hình (D-424).
@@ -39,7 +36,8 @@
    báo. Gợi ý mẫu (`sample`/`explanation`) mở khi đã nộp **hoặc** đã đóng hạn. Miễn phí.
 3. **Câu CHOICE (D-420, 2026-10-13):** chấm tay toàn bộ, không chấm tự động; giới hạn hỗ trợ cả ký
    tự lẫn số từ và chỉ cảnh báo; **không** lưu nháp đợt này.
-4. **Model theo vai (D-409):** implement = model tầm trung; review = model mạnh nhất, 4 vai.
+4. **Vai (D-435, thay D-409):** agy implement; controller và reviewer 4 vai đều là Claude Opus
+   effort high.
 5. **Nhánh `deploy/*` bất khả xâm phạm.** Không xoá, không force-push, không commit thẳng — kể cả
    khi nó trông "đã merged".
 6. **Ngưỡng test:** code mới ~70% coverage là đủ merge. **Không bao giờ** hạ `coverage-baseline.json`
