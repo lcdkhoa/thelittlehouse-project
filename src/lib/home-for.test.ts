@@ -23,4 +23,11 @@ describe("homeFor — lối vào theo vai trò (D-433)", () => {
     expect(homeFor("hacker")).toBe(DEFAULT_ROUTE);
     expect(homeFor("unknown_role")).toBe(DEFAULT_ROUTE);
   });
+
+  it("an toàn trước prototype pollution, trả về DEFAULT_ROUTE cho các thuộc tính kế thừa (F9)", () => {
+    expect(homeFor("constructor")).toBe(DEFAULT_ROUTE);
+    expect(homeFor("__proto__")).toBe(DEFAULT_ROUTE);
+    expect(homeFor("toString")).toBe(DEFAULT_ROUTE);
+    expect(homeFor("valueOf")).toBe(DEFAULT_ROUTE);
+  });
 });

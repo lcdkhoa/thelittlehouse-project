@@ -1,4 +1,4 @@
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { HOME } from "@/configs/constants";
 
 /**
  * Lọc `?next=` dùng chung cho MỌI đường đăng nhập (D-147 review B1 mở rộng).
@@ -63,8 +63,8 @@ export function safeNextPath(raw: string | null | undefined): string | null {
  */
 export function authCallbackNext(raw: string | null | undefined): string {
   const safe = safeNextPath(raw);
-  if (!safe) return DEFAULT_ROUTE;
-  return BETTER_AUTH_RELATIVE.test(safe) ? safe : DEFAULT_ROUTE;
+  if (!safe) return HOME;
+  return BETTER_AUTH_RELATIVE.test(safe) ? safe : HOME;
 }
 
 /**

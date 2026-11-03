@@ -19,6 +19,6 @@ const ROLE_HOMES: Record<string, string> = {
  * Vai trò rỗng, null, undefined hoặc không hợp lệ rơi về `DEFAULT_ROUTE` (/courses).
  */
 export function homeFor(role: string | null | undefined): string {
-  if (!role) return DEFAULT_ROUTE;
-  return ROLE_HOMES[role] ?? DEFAULT_ROUTE;
+  if (!role || !Object.hasOwn(ROLE_HOMES, role)) return DEFAULT_ROUTE;
+  return ROLE_HOMES[role];
 }

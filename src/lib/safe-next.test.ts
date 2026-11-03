@@ -46,16 +46,16 @@ describe("authCallbackNext", () => {
 
   // better-auth/dist/auth/trusted-origins.mjs:15 — regex không cho "#".
   // Truyền thô sẽ bị ném INVALID_CALLBACK_URL và nút Google chết hẳn.
-  it("lùi về /courses khi đường dẫn có ký tự better-auth từ chối", () => {
-    expect(authCallbackNext("/courses/x#frag")).toBe("/courses");
+  it("lùi về / khi đường dẫn có ký tự better-auth từ chối (F3)", () => {
+    expect(authCallbackNext("/courses/x#frag")).toBe("/");
   });
 
-  it("lùi về /courses khi next không an toàn", () => {
-    expect(authCallbackNext("https://evil.com")).toBe("/courses");
+  it("lùi về / khi next không an toàn (F3)", () => {
+    expect(authCallbackNext("https://evil.com")).toBe("/");
   });
 
-  it("lùi về /courses khi không có next", () => {
-    expect(authCallbackNext(null)).toBe("/courses");
+  it("lùi về / khi không có next (F3)", () => {
+    expect(authCallbackNext(null)).toBe("/");
   });
 
   // `SocialButtons` dựng `newUserCallbackURL` = "/onboarding/role?next=<mã hoá>".

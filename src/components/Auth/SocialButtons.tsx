@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ONBOARDING_ROLE_PATH } from "@/components/AuthGuard/needsRoleChoice";
 import { GoogleIcon } from "@/components/icons/brands";
 import ModernButton from "@/components/ModernButton";
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { authCallbackNext, readNextParam } from "@/lib/safe-next";
@@ -78,7 +78,7 @@ export default function SocialButtons({
     // Người dùng MỚI phải qua cổng chọn vai trò trước, nên đích thật đi kèm để
     // trang cổng tự chuyển tiếp (xem /onboarding/role).
     const newUserTarget =
-      next === DEFAULT_ROUTE
+      next === HOME
         ? ONBOARDING_ROLE_PATH
         : `${ONBOARDING_ROLE_PATH}?next=${encodeURIComponent(next)}`;
     try {
