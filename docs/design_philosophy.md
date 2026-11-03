@@ -127,6 +127,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 - **Rơm** là **màu định danh tier premium/Ultra** (badge gói, lock icon, pricing highlight) — không dùng trang trí chung; ngoài ngữ cảnh tier thì Rơm = warning.
 - **Leaf** chỉ cho tiến bộ/đúng; **Crimson** chỉ cho lỗi/nguy hiểm.
 - Nền lớn luôn là linen/surface; màu thương hiệu xuất hiện trên chi tiết, không phủ kín.
+- **Chữ trên nền nhạt (ramp 50, 100):** dùng `.dark`, không dùng `.main` (D-433) — đảm bảo tỉ lệ tương phản đạt chuẩn WCAG AA (≥ 4.5:1) trên cả sáu skin.
 
 ---
 
@@ -138,6 +139,8 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 ## 5. Border radius (giữ nguyên v1)
 
 `xs 8` (chip) · `sm 12` (button, input) · `md 18` (card — theme default) · `lg 24` (modal) · `xl 34` (hero) · `pill 9999`. (D-162 tăng nhẹ để hợp nét tròn.)
+
+Skin giờ có cấu hình hình khối `shape` (`radius`, `text`, `shadowStrength`), với giá trị mặc định không đổi (D-379 vẫn giữ nguyên mọi bo góc của Nhà Nhỏ).
 
 ## 6. Elevation
 
