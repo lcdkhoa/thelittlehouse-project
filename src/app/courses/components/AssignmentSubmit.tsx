@@ -606,7 +606,8 @@ function StatusCard({
         {graded && submission.grade != null ? (
           <ModernChip
             tone="success"
-            sx={{ ml: "auto", fontWeight: 700 }}
+            data-hand="grade"
+            sx={{ ml: "auto", fontWeight: 700, fontFamily: "var(--lh-font-hand)" }}
             label={t("courses.assignment.gradeLabel", {
               grade: submission.grade,
               max: assignment.maxPoints,
@@ -651,7 +652,11 @@ function StatusCard({
       {/* Feedback */}
       {submission.feedback ? (
         <GroupCard label={t("courses.assignment.feedbackLabel")} sx={{ my: 1.5 }}>
-          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+          <Typography
+            variant="body2"
+            data-hand="feedback"
+            sx={{ whiteSpace: "pre-wrap", fontFamily: "var(--lh-font-hand)" }}
+          >
             {submission.feedback}
           </Typography>
         </GroupCard>

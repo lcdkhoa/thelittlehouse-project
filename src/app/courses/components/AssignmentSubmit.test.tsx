@@ -351,6 +351,34 @@ describe("AssignmentSubmit", () => {
     expect(screen.queryByText("Edit & resubmit")).not.toBeInTheDocument();
   });
 
+  it("D-433: render điểm và lời phê bằng chữ tay (data-hand)", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: {
+          role: "student",
+          assignment: ASSIGNMENT,
+          submission: {
+            status: "GRADED",
+            grade: 95,
+            feedback: "Cô khen con làm bài rất tốt!",
+            rubricScores: null,
+            content: null,
+            attachments: [],
+            submittedAt: "2026-11-03T10:00:00.000Z",
+          },
+        },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    const gradeChip = (await screen.findByText("95/100 points")).closest("[data-hand='grade']");
+    expect(gradeChip).not.toBeNull();
+    const feedbackText = (await screen.findByText("Cô khen con làm bài rất tốt!")).closest(
+      "[data-hand='feedback']",
+    );
+    expect(feedbackText).not.toBeNull();
+  });
+
   it("shows returned status with an edit & resubmit action", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({

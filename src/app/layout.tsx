@@ -7,6 +7,7 @@ import {
   IBM_Plex_Mono,
   Literata,
   Nunito,
+  Playpen_Sans,
   Roboto_Slab,
 } from "next/font/google";
 import { Suspense } from "react";
@@ -81,7 +82,14 @@ const monoFont = IBM_Plex_Mono({
   display: "swap",
 });
 
-const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable}`;
+const fontPlaypen = Playpen_Sans({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "600"],
+  variable: "--font-hand",
+  display: "swap",
+});
+
+const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable}`;
 
 // Title template + favicon follow the request's brand (host-resolved).
 export async function generateMetadata(): Promise<Metadata> {

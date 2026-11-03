@@ -265,6 +265,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             "--font-display": skin.fonts.display,
             "--font-body": skin.fonts.body,
             "--font-mono": skin.fonts.mono,
+            "--lh-font-hand": "var(--font-hand), cursive",
             // ── Hoa văn chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433) ──
             // Dải giữa trong suốt mặc định rộng layout.wide + 2 × layout.gutter (1328px).
             // Lựa chọn của người dùng (D-354) và prefers-contrast: more vẫn giữ nguyên.
