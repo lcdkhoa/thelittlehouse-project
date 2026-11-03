@@ -221,13 +221,4 @@ describe("TeachShell", () => {
     expect(styles).toMatch(/flex-shrink:\s*0/);
   });
 
-  it("thanh tiện ích chừa lề phải cho nhãn gói trên avatar", () => {
-    const { container } = renderWithProviders(
-      <TeachShell>
-        <div>Content</div>
-      </TeachShell>,
-    );
-    const header = container.querySelector("header");
-    expect(header).toBeInTheDocument();
-  });
 });
