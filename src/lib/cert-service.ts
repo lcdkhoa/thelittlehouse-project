@@ -94,8 +94,8 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
 
     // 5. Snapshot data.
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-    const studentName = user?.name?.trim() || "Học viên";
-    const courseTitle = course.title?.trim() || "Khóa học";
+    const studentName = user?.name?.trim() || "Học sinh";
+    const courseTitle = course.title?.trim() || "Khoá học";
     const language = config.language === "en" ? "en" : "vi";
 
     // 6. Unique code (retry on collision).

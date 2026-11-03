@@ -7,6 +7,7 @@ import {
   findBannedViViolations,
   findUnmappedKeys,
   resolveKey,
+  scanCodeText,
   scanHelpHtml,
   shouldScanFile,
 } from "./check-i18n";
@@ -189,12 +190,29 @@ description-vi: Mô tả chuẩn
   });
 });
 
+describe("scanCodeText fixtures (D-433 cert & code scan)", () => {
+  it("bắt từ cấm có dấu trong chuỗi mã nguồn", () => {
+    const code = `const a = "Khóa học chất lượng";\nconst b = "Học viên xuất sắc";`;
+    const res = scanCodeText(code, "sample.ts");
+    expect(res.violations.length).toBe(2);
+    expect(res.violations[0].terms).toContain("Khóa");
+    expect(res.violations[1].terms).toContain("Học viên");
+  });
+
+  it("bỏ qua comment dòng đơn, khối comment và comment cuối dòng", () => {
+    const code = `// Khóa học cũ\n/* Học viên lớp cũ */\nconst x = "Khoá học chuẩn"; // trợ giảng cũ`;
+    const res = scanCodeText(code, "sample.ts");
+    expect(res.violations).toEqual([]);
+  });
+});
+
 describe("findBannedViViolations cổng trực tiếp", () => {
-  it("quét đủ mọi nguồn, số section help vi >= 15 và 0 vi phạm", () => {
+  it("quét đủ mọi nguồn (kèm chứng chỉ), số section help vi >= 15 và 0 vi phạm", () => {
     const res = findBannedViViolations();
     expect(res.stats.helpViSections).toBeGreaterThanOrEqual(15);
     expect(res.stats.helpFiles).toBe(15);
     expect(res.stats.emailFiles).toBeGreaterThan(0);
+    expect(res.stats.certFiles).toBeGreaterThan(0);
     expect(res.stats.viCatalogStrings).toBeGreaterThan(1000);
     expect(res.violations).toEqual([]);
   });

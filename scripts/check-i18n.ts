@@ -184,6 +184,8 @@ export interface ScanStats {
   apiLines: number;
   emailFiles: number;
   emailLines: number;
+  certFiles: number;
+  certLines: number;
 }
 
 export interface HelpScanResult {
@@ -257,6 +259,38 @@ export function scanHelpHtml(content: string, sourceName = "help.html"): HelpSca
   return { violations, sectionCount, metaCount };
 }
 
+/**
+ * Quét các dòng mã nguồn TypeScript/JavaScript:
+ * - Bỏ qua các dòng comment (//, /*, *)
+ * - Bỏ qua comment inline cuối dòng (//...)
+ * - Chỉ quét các từ cấm có dấu (mặc định BANNED_ACCENTED_TERMS)
+ */
+export function scanCodeText(
+  content: string,
+  sourceName: string,
+  terms: readonly RegExp[] = BANNED_ACCENTED_TERMS,
+): { violations: BannedViolation[]; linesScanned: number } {
+  const violations: BannedViolation[] = [];
+  const lines = content.split("\n");
+  let linesScanned = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
+    linesScanned++;
+    const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
+    const found = bannedTerms(codeWithoutComment, terms);
+    if (found.length > 0) {
+      violations.push({
+        source: `${sourceName} (L${i + 1})`,
+        terms: found,
+        sample: trimmed,
+      });
+    }
+  }
+  return { violations, linesScanned };
+}
+
 export interface BannedScanResult {
   violations: BannedViolation[];
   stats: ScanStats;
@@ -274,6 +308,8 @@ export function findBannedViViolations(): BannedScanResult {
     apiLines: 0,
     emailFiles: 0,
     emailLines: 0,
+    certFiles: 0,
+    certLines: 0,
   };
 
   // 1. Quét catalog vi
@@ -322,22 +358,9 @@ export function findBannedViViolations(): BannedScanResult {
   const landingFile = join(SRC, "components", "Landing", "content.ts");
   if (existsSync(landingFile)) {
     const content = readFileSync(landingFile, "utf8");
-    const lines = content.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trimmed = line.trim();
-      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
-      stats.landingLines++;
-      const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
-      const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
-      if (found.length > 0) {
-        violations.push({
-          source: `src/components/Landing/content.ts (L${i + 1})`,
-          terms: found,
-          sample: trimmed,
-        });
-      }
-    }
+    const res = scanCodeText(content, "src/components/Landing/content.ts");
+    stats.landingLines += res.linesScanned;
+    violations.push(...res.violations);
   }
 
   // 4. Quét src/app/api/**/route.ts (bỏ comment, chỉ từ có dấu)
@@ -345,23 +368,10 @@ export function findBannedViViolations(): BannedScanResult {
   for (const file of walkFiles(apiDir, (n) => n === "route.ts")) {
     const rel = file.replace(SRC, "src");
     const content = readFileSync(file, "utf8");
-    const lines = content.split("\n");
     stats.apiFiles++;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trimmed = line.trim();
-      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
-      stats.apiLines++;
-      const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
-      const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
-      if (found.length > 0) {
-        violations.push({
-          source: `${rel} (L${i + 1})`,
-          terms: found,
-          sample: trimmed,
-        });
-      }
-    }
+    const res = scanCodeText(content, rel);
+    stats.apiLines += res.linesScanned;
+    violations.push(...res.violations);
   }
 
   // 5. Quét src/lib/email/** (bỏ comment, chỉ từ có dấu, bỏ file test)
@@ -372,23 +382,32 @@ export function findBannedViViolations(): BannedScanResult {
   )) {
     const rel = file.replace(SRC, "src");
     const content = readFileSync(file, "utf8");
-    const lines = content.split("\n");
     stats.emailFiles++;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trimmed = line.trim();
-      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
-      stats.emailLines++;
-      const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
-      const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
-      if (found.length > 0) {
-        violations.push({
-          source: `${rel} (L${i + 1})`,
-          terms: found,
-          sample: trimmed,
-        });
-      }
-    }
+    const res = scanCodeText(content, rel);
+    stats.emailLines += res.linesScanned;
+    violations.push(...res.violations);
+  }
+
+  // 6. Quét src/lib/cert-service.ts và src/lib/cert-templates/** (bỏ comment, chỉ từ có dấu, bỏ file test)
+  const certFilesToScan: string[] = [];
+  const certServiceFile = join(SRC, "lib", "cert-service.ts");
+  if (existsSync(certServiceFile)) certFilesToScan.push(certServiceFile);
+  const certTemplatesDir = join(SRC, "lib", "cert-templates");
+  if (existsSync(certTemplatesDir)) {
+    certFilesToScan.push(
+      ...walkFiles(
+        certTemplatesDir,
+        (n) => (n.endsWith(".ts") || n.endsWith(".tsx")) && !n.includes(".test."),
+      ),
+    );
+  }
+  for (const file of certFilesToScan) {
+    const rel = file.replace(SRC, "src");
+    const content = readFileSync(file, "utf8");
+    stats.certFiles++;
+    const res = scanCodeText(content, rel);
+    stats.certLines += res.linesScanned;
+    violations.push(...res.violations);
   }
 
   return { violations, stats };
@@ -409,6 +428,7 @@ function main(): void {
   console.log(`  - Landing content: ${stats.landingLines} dòng`);
   console.log(`  - API routes: ${stats.apiFiles} file, ${stats.apiLines} dòng`);
   console.log(`  - Email templates: ${stats.emailFiles} file, ${stats.emailLines} dòng`);
+  console.log(`  - Certificate files: ${stats.certFiles} file, ${stats.certLines} dòng`);
 
   if (stats.helpViSections < 15) {
     console.error(
