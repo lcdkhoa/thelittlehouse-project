@@ -48,7 +48,7 @@ const PENDING_STATUSES: Prisma.EnumSubmissionStatusFilter = {
  * Trả `[]` khi khóa không có lớp MANAGED nào ⇒ caller short-circuit (không
  * truy vấn submission).
  */
-async function managedUserIdsForHub(user: HubUser, courseId?: string): Promise<string[]> {
+export async function managedUserIdsForHub(user: HubUser, courseId?: string): Promise<string[]> {
   if (courseId) return getManagedMemberIds(courseId);
 
   const courses = await prisma.course.findMany({
@@ -144,9 +144,13 @@ export async function getGradingQueue(
 
 export async function getGradingQueueCounts(
   user: HubUser,
-  courseId?: string,
+  courseIdOrOpts?: string | { memberIds?: string[] },
+  opts?: { memberIds?: string[] },
 ): Promise<{ submitted: number; returned: number; total: number }> {
-  const memberIds = await managedUserIdsForHub(user, courseId);
+  const courseId = typeof courseIdOrOpts === "string" ? courseIdOrOpts : undefined;
+  const options =
+    typeof courseIdOrOpts === "object" && courseIdOrOpts !== null ? courseIdOrOpts : opts;
+  const memberIds = options?.memberIds ?? (await managedUserIdsForHub(user, courseId));
   if (memberIds.length === 0) return { submitted: 0, returned: 0, total: 0 };
 
   const groups = await prisma.submission.groupBy({
@@ -223,13 +227,14 @@ export interface SubmittedLessonQueueItem {
 
 /**
  * Danh sách bài học có bài nộp SUBMITTED, gom theo bài học, sắp xếp bài nộp cũ nhất lên đầu.
+ * Assignment.lessonId là @unique nên gom theo assignmentId = gom theo bài.
  * Tối đa `take` bài học (mặc định 5).
  */
 export async function getSubmittedLessonsQueue(
   user: HubUser,
-  opts: { take?: number } = {},
+  opts: { take?: number; memberIds?: string[] } = {},
 ): Promise<SubmittedLessonQueueItem[]> {
-  const memberIds = await managedUserIdsForHub(user);
+  const memberIds = opts.memberIds ?? (await managedUserIdsForHub(user));
   if (memberIds.length === 0) return [];
 
   const groups = await prisma.submission.groupBy({
@@ -322,8 +327,11 @@ const ATTENTION_SCAN_CAP = 500;
  */
 export async function getAttentionItems(
   user: HubUser,
-  opts: { courseId?: string } = {},
+  optsOrNow: { courseId?: string; now?: Date } | Date = {},
+  nowArg?: Date,
 ): Promise<AttentionItem[]> {
+  const opts = optsOrNow instanceof Date ? {} : optsOrNow;
+  const now = (optsOrNow instanceof Date ? optsOrNow : (nowArg ?? opts.now)) ?? new Date();
   const course = courseFilter(user, opts.courseId);
 
   // ── (d) Liêm chính ────────────────────────────────────────────────────────
@@ -377,7 +385,6 @@ export async function getAttentionItems(
 
   // ── (e) Quá hạn chưa nộp — per (assignment, MANAGED class) since phase 3 ─────
   // §13.8 luật 2 vẫn giữ: `enrolled` và `submissions` cùng phạm vi thành viên LỚP.
-  const now = new Date();
   const overdueAssignments = await prisma.assignment.findMany({
     where: {
       lesson: { module: { course } },

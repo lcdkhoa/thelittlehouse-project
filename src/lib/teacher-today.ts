@@ -5,10 +5,14 @@ import {
   getGradingQueueCounts,
   getSubmittedLessonsQueue,
   hasTeacherCourses,
+  managedUserIdsForHub,
   teacherCourseScope,
   type HubUser,
 } from "./teacher-hub";
 import type { LocalizedString } from "@/utils/resolve-locale";
+import { vnDayStart } from "@/utils/format";
+
+export { vnDayStart } from "@/utils/format";
 
 export interface TodayQueueLesson {
   lessonId: string;
@@ -41,9 +45,6 @@ export interface TeacherToday {
   live: TodayLiveSession[];
 }
 
-export { vnDayStart } from "@/utils/format";
-import { vnDayStart } from "@/utils/format";
-
 export async function getTeacherToday(user: HubUser, now: Date): Promise<TeacherToday> {
   const hasCourses = await hasTeacherCourses(user);
   if (!hasCourses) {
@@ -62,17 +63,20 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
   }
 
   const startOfToday = vnDayStart(now);
+  const queryStart = new Date(startOfToday.getTime() - 600 * 60_000);
   const endOfRange = new Date(startOfToday.getTime() + 8 * 24 * 60 * 60 * 1000);
 
+  const memberIds = await managedUserIdsForHub(user);
+
   const [counts, lessons, attention, sessions] = await Promise.all([
-    getGradingQueueCounts(user),
-    getSubmittedLessonsQueue(user, { take: 5 }),
-    getAttentionItems(user),
+    getGradingQueueCounts(user, undefined, { memberIds }),
+    getSubmittedLessonsQueue(user, { take: 5, memberIds }),
+    getAttentionItems(user, { now }),
     prisma.liveSession.findMany({
       where: {
         course: teacherCourseScope(user),
         startsAt: {
-          gte: startOfToday,
+          gte: queryStart,
           lt: endOfRange,
         },
       },
