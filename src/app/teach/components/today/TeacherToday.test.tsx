@@ -65,6 +65,8 @@ describe("TeacherToday Component", () => {
 
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent(/hôm nay chưa có việc/i);
     expect(screen.getByText(/chưa có khoá học nào/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /tạo khoá học/i })).toBeInTheDocument();
     expect(screen.queryByText(/chờ chấm/i)).not.toBeInTheDocument();
@@ -204,5 +206,79 @@ describe("TeacherToday Component", () => {
       "Quá hạn và liêm chính",
       "Đã trả, chờ học sinh sửa",
     ]);
+  });
+  it("ô số ở lề trái không phải là heading level 6", () => {
+    const data = makeData();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    expect(screen.queryAllByRole("heading", { level: 6 })).toHaveLength(0);
+  });
+
+  it("buổi học 23:30 giờ VN hôm nay hiện giờ không hiện ngày ở lề trái", () => {
+    // 2026-11-03T16:30:00Z = 23:30 VN ngày 3/11
+    const data = makeData({
+      live: [
+        {
+          id: "live-late",
+          title: "Buổi học khuya",
+          url: "https://meet.google.com/late",
+          courseTitle: "Khoá Toán 10",
+          startsAt: new Date("2026-11-03T16:30:00Z"),
+          durationMinutes: 45,
+        },
+      ],
+    });
+
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    // Lề trái là 23:30
+    expect(screen.getByText("23:30")).toBeInTheDocument();
+    // Không hiện ngày "03/11" ở lề trái
+    expect(screen.queryByText("03/11")).not.toBeInTheDocument();
+  });
+
+  it("buổi học ngày mai hiện ngày ở lề trái, dòng phụ bên phải có thứ + ngày + giờ và tên khoá", () => {
+    // 2026-11-04T11:00:00Z = 18:00 VN Thứ Tư ngày 4/11
+    const data = makeData({
+      live: [
+        {
+          id: "live-tomorrow",
+          title: "Buổi học ngày mai",
+          url: "https://meet.google.com/tomorrow",
+          courseTitle: "Khoá Toán 10",
+          startsAt: new Date("2026-11-04T11:00:00Z"),
+          durationMinutes: 60,
+        },
+      ],
+    });
+
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    // Lề trái hiện ngày "04/11"
+    expect(screen.getByText("04/11")).toBeInTheDocument();
+    // Dòng phụ bên phải có thứ + ngày + giờ và tên khoá: "Thứ Tư 04/11, 18:00 · Khoá Toán 10"
+    expect(screen.getByText(/Thứ Tư 04\/11, 18:00 · Khoá Toán 10/i)).toBeInTheDocument();
+  });
+
+  it("nút Vào buổi học có chữ ẩn cho trình đọc màn hình mở trong tab mới", () => {
+    const data = makeData();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    const joinBtn = screen.getByRole("link", { name: /vào buổi học.*mở trong tab mới/i });
+    expect(joinBtn).toBeInTheDocument();
+    expect(within(joinBtn).getByText(/(mở trong tab mới)/i)).toBeInTheDocument();
+  });
+
+  it("render đúng khi locale là tiếng Anh (en)", () => {
+    const data = makeData();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
+
+    // Headline và action trung tính số nhiều
+    expect(screen.getByText(/Submissions waiting for review today: 3./i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Review submissions \(3\)/i })).toBeInTheDocument();
+    // Overdue label en
+    expect(screen.getByText("Overdue submissions")).toBeInTheDocument();
+    // Button screen reader en
+    expect(screen.getByText(/(opens in a new tab)/i)).toBeInTheDocument();
   });
 });

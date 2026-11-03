@@ -115,23 +115,37 @@ describe("TeachShell", () => {
     expect(todayLink).not.toHaveAttribute("aria-current");
   });
 
-  it("does not activate any rail item for non-rail sub-routes like /teach/lessons/x or /teach/transfers/x", () => {
-    for (const subpath of ["/teach/lessons/x", "/teach/transfers/x"]) {
-      vi.mocked(usePathname).mockReturnValue(subpath);
-      const { unmount } = renderWithProviders(
-        <TeachShell>
-          <div>Content</div>
-        </TeachShell>,
-        { locale: "vi" },
-      );
-      const aside = screen.getByRole("complementary", {
-        name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
-      });
-      const links = within(aside).getAllByRole("link");
-      const active = links.filter((l) => l.getAttribute("aria-current") === "page");
-      expect(active).toHaveLength(0);
-      unmount();
-    }
+  it("activates Khoá học for /teach/lessons/x but leaves Hôm nay inactive", () => {
+    vi.mocked(usePathname).mockReturnValue("/teach/lessons/les-1");
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    const coursesLink = within(aside).getByRole("link", { name: /^khoá học$/i });
+    const todayLink = within(aside).getByRole("link", { name: /hôm nay/i });
+    expect(coursesLink).toHaveAttribute("aria-current", "page");
+    expect(todayLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("does not activate any rail item for /teach/transfers/x", () => {
+    vi.mocked(usePathname).mockReturnValue("/teach/transfers/x");
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    const links = within(aside).getAllByRole("link");
+    const active = links.filter((l) => l.getAttribute("aria-current") === "page");
+    expect(active).toHaveLength(0);
   });
 
   it("marks longest-prefix active item with aria-current='page'", () => {

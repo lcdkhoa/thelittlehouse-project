@@ -10,6 +10,7 @@ vi.mock("./teacher-hub", async (importOriginal) => {
     getGradingQueueCounts: vi.fn(),
     getAttentionItems: vi.fn(),
     getSubmittedLessonsQueue: vi.fn(),
+    managedUserIdsForHub: vi.fn(),
   };
 });
 
@@ -17,6 +18,7 @@ import {
   getAttentionItems,
   getGradingQueueCounts,
   getSubmittedLessonsQueue,
+  managedUserIdsForHub,
   teacherCourseScope,
 } from "./teacher-hub";
 import { getTeacherToday, vnDayStart } from "./teacher-today";
@@ -24,6 +26,7 @@ import { getTeacherToday, vnDayStart } from "./teacher-today";
 const mockedGetGradingQueueCounts = vi.mocked(getGradingQueueCounts);
 const mockedGetAttentionItems = vi.mocked(getAttentionItems);
 const mockedGetSubmittedLessonsQueue = vi.mocked(getSubmittedLessonsQueue);
+const mockedManagedUserIdsForHub = vi.mocked(managedUserIdsForHub);
 
 const owner = { id: "owner-1", role: "teacher" };
 const coTeacherAccepted = { id: "coteach-1", role: "teacher" };
@@ -38,6 +41,7 @@ beforeEach(() => {
 
   // Defaults: teacher has courses
   prismaMock.course.count.mockResolvedValue(2);
+  mockedManagedUserIdsForHub.mockResolvedValue(["u1"]);
   mockedGetGradingQueueCounts.mockResolvedValue({ submitted: 3, returned: 1, total: 4 });
   mockedGetSubmittedLessonsQueue.mockResolvedValue([
     {
@@ -214,12 +218,13 @@ describe("getTeacherToday", () => {
     });
 
     // Kiểm tra phạm vi thời gian truy vấn Prisma: từ startOfToday đến startOfToday + 8 ngày
+    const queryStart = new Date(startOfToday.getTime() - 600 * 60_000);
     const expectedEnd = new Date(startOfToday.getTime() + 8 * 24 * 60 * 60 * 1000);
     expect(prismaMock.liveSession.findMany).toHaveBeenCalledWith({
       where: {
         course: teacherCourseScope(owner),
         startsAt: {
-          gte: startOfToday,
+          gte: queryStart,
           lt: expectedEnd,
         },
       },
@@ -233,5 +238,40 @@ describe("getTeacherToday", () => {
         course: { select: { title: true } },
       },
     });
+  });
+  it("tính managedUserIdsForHub một lần và truyền vào getGradingQueueCounts, getSubmittedLessonsQueue, truyền now vào getAttentionItems", async () => {
+    mockedManagedUserIdsForHub.mockResolvedValue(["u1", "u2"]);
+
+    await getTeacherToday(owner, NOW);
+
+    expect(mockedManagedUserIdsForHub).toHaveBeenCalledTimes(1);
+    expect(mockedManagedUserIdsForHub).toHaveBeenCalledWith(owner);
+    expect(mockedGetGradingQueueCounts).toHaveBeenCalledWith(owner, undefined, {
+      memberIds: ["u1", "u2"],
+    });
+    expect(mockedGetSubmittedLessonsQueue).toHaveBeenCalledWith(owner, {
+      take: 5,
+      memberIds: ["u1", "u2"],
+    });
+    expect(mockedGetAttentionItems).toHaveBeenCalledWith(owner, { now: NOW });
+  });
+
+  it("buổi học bắt đầu trước nửa đêm nhưng kết thúc sau now vẫn được hiển thị", async () => {
+    const midnightNow = new Date("2026-11-02T17:30:00Z"); // 00:30 VN
+    const spanningSession = {
+      id: "live-spanning",
+      title: "Buổi học xuyên đêm",
+      url: "https://meet.google.com/midnight",
+      startsAt: new Date("2026-11-02T16:00:00Z"), // 23:00 VN Nov 2 (-60m)
+      durationMinutes: 120, // ends 01:00 VN Nov 3
+      course: { title: "Khoá 1" },
+    };
+
+    prismaMock.liveSession.findMany.mockResolvedValue([spanningSession]);
+
+    const result = await getTeacherToday(owner, midnightNow);
+
+    expect(result.live).toHaveLength(1);
+    expect(result.live[0].id).toBe("live-spanning");
   });
 });

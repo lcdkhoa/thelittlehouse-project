@@ -56,6 +56,39 @@ describe("teacherCourseScope", () => {
       OR: [{ ownerId: "t1" }, { teachers: { some: { userId: "t1", status: "ACCEPTED" } } }],
     });
   });
+
+  it("co-teacher PENDING không khớp scope (chỉ nhận ACCEPTED)", () => {
+    const scope = teacherCourseScope(teacher);
+    const matchesScope = (course: {
+      ownerId: string;
+      teachers: { userId: string; status: string }[];
+    }) => {
+      const or = (scope.OR ?? []) as Array<{
+        ownerId?: string;
+        teachers?: { some?: { userId?: string; status?: string } };
+      }>;
+      return or.some((clause) => {
+        if (clause.ownerId && clause.ownerId === course.ownerId) return true;
+        if (clause.teachers?.some) {
+          const cond = clause.teachers.some;
+          return course.teachers.some((t) => t.userId === cond.userId && t.status === cond.status);
+        }
+        return false;
+      });
+    };
+
+    const coursePendingOnly = {
+      ownerId: "other-user",
+      teachers: [{ userId: "t1", status: "PENDING" }],
+    };
+    const courseAccepted = {
+      ownerId: "other-user",
+      teachers: [{ userId: "t1", status: "ACCEPTED" }],
+    };
+
+    expect(matchesScope(coursePendingOnly)).toBe(false);
+    expect(matchesScope(courseAccepted)).toBe(true);
+  });
 });
 
 describe("getGradingQueue", () => {
@@ -215,9 +248,36 @@ describe("getGradingQueueCounts", () => {
       total: 0,
     });
   });
+
+  it("không gọi managedUserIdsForHub khi caller truyền sẵn memberIds", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+    await getGradingQueueCounts(teacher, undefined, { memberIds: ["u-custom"] });
+    expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: { in: ["u-custom"] } }),
+      }),
+    );
+    expect(mockedGetManagedMemberIds).not.toHaveBeenCalled();
+  });
 });
 
 describe("getAttentionItems", () => {
+  it("nhận tham số now tuỳ chọn để so sánh hạn nộp bài", async () => {
+    const fixedNow = new Date("2026-11-03T10:00:00Z");
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+    await getAttentionItems(teacher, { now: fixedNow });
+    expect(prismaMock.assignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { dueAt: { lt: fixedNow } },
+            { lesson: { classOverrides: { some: { dueSet: true, dueAt: { lt: fixedNow } } } } },
+          ],
+        }),
+      }),
+    );
+  });
   it("returns high-risk integrity warnings grouped per lesson", async () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
@@ -446,15 +506,32 @@ describe("hasTeacherCourses", () => {
   it("trả về true khi có ít nhất 1 khoá", async () => {
     prismaMock.course.count.mockResolvedValue(1);
     expect(await hasTeacherCourses(teacher)).toBe(true);
+    expect(prismaMock.course.count).toHaveBeenCalledWith({ where: teacherCourseScope(teacher) });
   });
 
   it("trả về false khi không có khoá nào", async () => {
     prismaMock.course.count.mockResolvedValue(0);
     expect(await hasTeacherCourses(teacher)).toBe(false);
+    expect(prismaMock.course.count).toHaveBeenCalledWith({ where: teacherCourseScope(teacher) });
   });
 });
 
 describe("getSubmittedLessonsQueue", () => {
+  it("không gọi managedUserIdsForHub khi caller truyền sẵn memberIds", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+    const res = await getSubmittedLessonsQueue(teacher, { memberIds: ["u-custom"] });
+    expect(res).toEqual([]);
+    expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: "SUBMITTED",
+          userId: { in: ["u-custom"] },
+          assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } },
+        }),
+      }),
+    );
+    expect(mockedGetManagedMemberIds).not.toHaveBeenCalled();
+  });
   it("trả về mảng rỗng khi không có học sinh managed", async () => {
     mockedGetManagedMemberIds.mockResolvedValueOnce([]);
     const res = await getSubmittedLessonsQueue(teacher);
@@ -491,6 +568,17 @@ describe("getSubmittedLessonsQueue", () => {
     ]);
 
     const res = await getSubmittedLessonsQueue(teacher, { take: 2 });
+
+    expect(prismaMock.submission.groupBy).toHaveBeenCalledWith({
+      by: ["assignmentId"],
+      where: {
+        status: "SUBMITTED",
+        userId: { in: ["u1"] },
+        assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } },
+      },
+      _count: { _all: true },
+      _min: { submittedAt: true },
+    });
 
     expect(res).toHaveLength(2);
     expect(res[0]).toEqual({

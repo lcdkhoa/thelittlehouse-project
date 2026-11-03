@@ -95,4 +95,20 @@ describe("TeachPage redirect", () => {
     const teacherTodayElement = res?.props?.children;
     expect(teacherTodayElement?.props?.now).toBe(passedNow);
   });
+  it("preserves repeating query parameters using params.append", async () => {
+    redirectMock.mockClear();
+    await TeachPage({
+      searchParams: Promise.resolve({
+        q: ["math", "algebra"] as unknown as string,
+        page: "2",
+      }),
+    });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?q=math&q=algebra&page=2");
+  });
+
+  it("generateMetadata resolves title with teach.nav.today key", async () => {
+    const { generateMetadata } = await import("./page");
+    const meta = await generateMetadata();
+    expect(meta.title).toBe("teach.nav.today");
+  });
 });
