@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { measure, scrollables, viewportHeight } from "./measure";
+import { gotoAndConfirm, measure, scrollables, viewportHeight } from "./measure";
 
 /**
  * Bất biến của KHUNG GIÁO VIÊN (TeachShell) — D-393, D-433.
@@ -32,9 +32,9 @@ test.describe("khung giáo viên", () => {
     await page.waitForLoadState("networkidle");
 
     // 2. Mở /teach/questions (trang danh sách câu hỏi dài hơn màn hình)
-    await page.goto("/teach/questions");
+    await gotoAndConfirm(page, "/teach/questions", /^\/teach\/questions/);
     await page.waitForLoadState("networkidle");
-    await page.locator("aside").waitFor({ state: "visible" });
+    await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
 
     // Chờ trang tải đủ nội dung để dài hơn màn hình và cuộn được
     await page
@@ -57,7 +57,7 @@ test.describe("khung giáo viên", () => {
     expect(scrollableIds).toEqual(["app-scroll"]);
 
     // 4. Đo aside trước khi cuộn
-    const asideBefore = await measure(page, "aside");
+    const asideBefore = await measure(page, '[data-testid="teach-rail"]');
     const vh = await viewportHeight(page);
 
     // 5. Cuộn app-scroll 800px
@@ -75,7 +75,7 @@ test.describe("khung giáo viên", () => {
     );
 
     // 6. Khẳng định rail đứng yên và không tràn quá chiều cao viewport
-    const asideAfter = await measure(page, "aside");
+    const asideAfter = await measure(page, '[data-testid="teach-rail"]');
     expect(asideAfter.top).toBe(asideBefore.top);
     expect(asideAfter.bottom).toBeLessThanOrEqual(vh);
   });

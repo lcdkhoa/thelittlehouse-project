@@ -123,6 +123,7 @@ export default function TeachShell({ children }: TeachShellProps) {
       {/* ── Teacher rail ── */}
       <Box
         component="aside"
+        data-testid="teach-rail"
         aria-label={t("teach.nav.ariaLabel")}
         sx={{
           gridArea: "rail",

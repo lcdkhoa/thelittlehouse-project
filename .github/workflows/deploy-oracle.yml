@@ -105,3 +105,5 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: ${{ vars.PROD_BASE_URL }}
           LAYOUT_PLAYER_URL: ${{ secrets.LAYOUT_PLAYER_URL }}
+          TEACHER_EMAIL: ${{ secrets.LAYOUT_TEACHER_EMAIL }}
+          TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}

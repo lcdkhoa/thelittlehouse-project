@@ -67,6 +67,7 @@ describe("TeachShell", () => {
       name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
     });
     expect(aside).toBeInTheDocument();
+    expect(screen.getByTestId("teach-rail")).toBe(aside);
 
     const links = within(aside).getAllByRole("link");
     const hrefs = links.map((l) => l.getAttribute("href"));
