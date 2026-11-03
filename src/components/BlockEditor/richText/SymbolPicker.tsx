@@ -68,7 +68,7 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
             onChange={setGroup}
             fullWidth
             ariaLabel={t("editor.toolbar.symbol")}
-            sx={{ "& .MuiToggleButton-root": { px: 0.5, fontSize: 12 } }}
+            sx={{ "& .MuiToggleButton-root": { px: 0.5, fontSize: "var(--lh-text-xs)" } }}
             items={SYMBOL_GROUP_ORDER.map((key) => ({
               value: key,
               label: t(`editor.symbolGroups.${key}`),

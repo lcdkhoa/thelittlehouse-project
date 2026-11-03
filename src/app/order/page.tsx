@@ -287,7 +287,7 @@ function OrderDetailInner() {
                     >
                       {t("payment.order.bank")}
                     </Typography>
-                    <Typography sx={{ fontWeight: 700, fontSize: "1rem" }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: "var(--lh-text-lg)" }}>
                       Vietcombank (VCB)
                     </Typography>
                   </Stack>
@@ -316,7 +316,11 @@ function OrderDetailInner() {
                       {t("payment.order.accountNumber")}
                     </Typography>
                     <Typography
-                      sx={{ fontWeight: 700, fontFamily: "var(--font-mono)", fontSize: "1rem" }}
+                      sx={{
+                        fontWeight: 700,
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "var(--lh-text-lg)",
+                      }}
                     >
                       1033229653
                     </Typography>

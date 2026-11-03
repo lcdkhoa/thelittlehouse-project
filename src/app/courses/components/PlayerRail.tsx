@@ -20,7 +20,6 @@ import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { hoverScrollbarSx, PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
-import { tokens } from "@/styles/color";
 import type { PlayerGroup, PlayerModule } from "@/utils/get-course-player";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -177,7 +176,7 @@ export default function PlayerRail({
               width: "100%",
               px: 1.5,
               py: 0.875,
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               border: "1px solid",
               borderColor: "divider",
               color: "text.secondary",
@@ -499,7 +498,7 @@ function RailIconTile({
         width: 32,
         height: 32,
         flexShrink: 0,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         display: "grid",
         placeItems: "center",
         bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,

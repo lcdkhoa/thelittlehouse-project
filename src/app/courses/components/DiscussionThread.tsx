@@ -212,7 +212,7 @@ const MessageItem = memo(function MessageItem({
           bgcolor: "primary.main",
           fontFamily: "var(--font-display)",
           fontWeight: 700,
-          fontSize: 16,
+          fontSize: "var(--lh-text-lg)",
         }}
       >
         {(m.author?.name ?? "?").charAt(0).toUpperCase()}

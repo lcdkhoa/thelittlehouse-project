@@ -137,7 +137,13 @@ export default function PlayerProgressBar({
         transformOrigin={{ vertical: "top", horizontal: "center" }}
         slotProps={{
           paper: {
-            sx: { mt: 1, p: 2.5, borderRadius: "18px", width: 360, maxWidth: "92vw" },
+            sx: {
+              mt: 1,
+              p: 2.5,
+              borderRadius: "var(--lh-radius-md)",
+              width: 360,
+              maxWidth: "92vw",
+            },
           },
         }}
       >

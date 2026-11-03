@@ -13,7 +13,6 @@ import {
   StackIcon,
 } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { radius } from "@/styles/brand.config";
 import {
   badgeEarned,
   BADGE_KEYS,
@@ -73,7 +72,7 @@ export default function MomentumPanel({ input }: { input: MomentumInput }) {
       elevation={1}
       sx={{
         mb: 4,
-        borderRadius: `${radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",
@@ -204,7 +203,7 @@ function StatTile({
         p: 1.75,
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: `${radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         bgcolor: "background.default",
       }}
     >

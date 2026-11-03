@@ -7,7 +7,6 @@ import ModernDialog from "@/components/ModernDialog";
 import { groupsForTypes } from "@/components/quiz/questionTypeGroups";
 import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 export type QuestionTypeDialogMode = "create" | "change";
 
@@ -156,7 +155,7 @@ export default function QuestionTypeDialog({
                           p: 1.5,
                           cursor: "pointer",
                           opacity: locked ? 0.78 : 1,
-                          borderRadius: `${tokens.radius.md}px`,
+                          borderRadius: "var(--lh-radius-md)",
                           border: "1.5px solid",
                           borderColor: active ? `${palette}.main` : "divider",
                           bgcolor: active

@@ -50,7 +50,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
             component="span"
             sx={{
               fontFamily: "var(--font-mono)",
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
@@ -79,7 +79,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
                   borderBottom: "2px solid",
                   borderColor: active ? "primary.main" : "transparent",
                   color: active ? "primary.main" : "text.secondary",
-                  fontSize: "0.875rem",
+                  fontSize: "var(--lh-text-md)",
                   fontWeight: active ? 700 : 500,
                   lineHeight: 1.2,
                   textDecoration: "none",
@@ -94,7 +94,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
                     outline: "2px solid",
                     outlineColor: "primary.main",
                     outlineOffset: "-2px",
-                    borderRadius: `${tokens.radius.xs}px`,
+                    borderRadius: "var(--lh-radius-xs)",
                   },
                 }}
               >

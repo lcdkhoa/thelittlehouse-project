@@ -1070,7 +1070,7 @@ function HeroEyebrow({
         mb: 0.75,
         color: `${tone}.dark`,
         fontWeight: 700,
-        fontSize: "0.75rem",
+        fontSize: "var(--lh-text-xs)",
         letterSpacing: "0.09em",
         textTransform: "uppercase",
       }}
@@ -1233,7 +1233,7 @@ function CompletedCard({
               sx={{
                 display: "inline-flex",
                 alignItems: "center",
-                fontSize: "0.8125rem",
+                fontSize: "var(--lh-text-sm)",
                 fontWeight: 700,
                 px: 1.25,
                 py: 0.5,

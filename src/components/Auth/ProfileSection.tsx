@@ -31,7 +31,6 @@ import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
-import { radius } from "@/styles/brand.config";
 
 /**
  * Editable profile section on the /account page.
@@ -281,7 +280,7 @@ export default function ProfileSection() {
     <Paper
       elevation={0}
       sx={{
-        borderRadius: `${radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",
@@ -415,7 +414,7 @@ export default function ProfileSection() {
                   size="small"
                   buttonVariant="ghost"
                   onClick={() => setRoleSwitchOpen(true)}
-                  sx={{ py: 0.25, px: 1, fontSize: "0.75rem", height: 24, minHeight: 24 }}
+                  sx={{ py: 0.25, px: 1, fontSize: "var(--lh-text-xs)", height: 24, minHeight: 24 }}
                 >
                   {t("account.roleSwitch.changeRole")}
                 </ModernButton>
@@ -490,7 +489,7 @@ export default function ProfileSection() {
           <Typography
             component="h3"
             sx={{
-              fontSize: "0.8125rem",
+              fontSize: "var(--lh-text-sm)",
               fontWeight: 700,
               letterSpacing: "0.04em",
               textTransform: "uppercase",
@@ -605,19 +604,19 @@ export default function ProfileSection() {
                 sx={{
                   p: 0.375,
                   gap: 0.25,
-                  borderRadius: `${radius.sm}px`,
+                  borderRadius: "var(--lh-radius-sm)",
                   border: "1px solid",
                   borderColor: "divider",
                   backgroundColor: "background.body",
                   "& .MuiToggleButtonGroup-grouped": {
                     m: 0,
                     border: 0,
-                    borderRadius: `${radius.xs}px !important`,
+                    borderRadius: "var(--lh-radius-xs) !important",
                   },
                   "& .MuiToggleButton-root": {
                     textTransform: "none",
                     fontWeight: 600,
-                    fontSize: "0.875rem",
+                    fontSize: "var(--lh-text-md)",
                     px: 2.25,
                     py: 0.875,
                     color: "text.secondary",

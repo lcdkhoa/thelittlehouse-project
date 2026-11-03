@@ -501,7 +501,7 @@ export default function ModernDateTimePicker({
             key={i}
             sx={{
               textAlign: "center",
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
               color: "text.disabled",
               pb: 0.75,
@@ -533,7 +533,7 @@ export default function ModernDateTimePicker({
                 cursor: dis ? "not-allowed" : "pointer",
                 display: "grid",
                 placeItems: "center",
-                fontSize: 13,
+                fontSize: "var(--lh-text-sm)",
                 fontWeight: s.dim ? 500 : 600,
                 fontVariantNumeric: "tabular-nums",
                 fontFamily: "var(--font-body)",
@@ -591,7 +591,9 @@ export default function ModernDateTimePicker({
   const timeBlock = (standalone: boolean) => (
     <Box sx={{ px: 1.75, py: 1, display: "flex", flexDirection: "column", position: "relative" }}>
       {standalone ? (
-        <Typography sx={{ textAlign: "center", fontWeight: 800, fontSize: 14, mb: 1 }}>
+        <Typography
+          sx={{ textAlign: "center", fontWeight: 800, fontSize: "var(--lh-text-md)", mb: 1 }}
+        >
           {t("datetimePicker.selectTime")}
         </Typography>
       ) : (
@@ -699,7 +701,12 @@ export default function ModernDateTimePicker({
       }}
     >
       <Typography
-        sx={{ flex: 1, fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+        sx={{
+          flex: 1,
+          fontSize: "var(--lh-text-xs)",
+          color: "text.secondary",
+          fontVariantNumeric: "tabular-nums",
+        }}
       >
         {displayText ? (
           <>
@@ -765,7 +772,9 @@ export default function ModernDateTimePicker({
   );
 
   const monthTitle = (m: Date) => (
-    <Typography sx={{ fontWeight: 800, fontSize: 14, textAlign: "center", flex: 1 }}>
+    <Typography
+      sx={{ fontWeight: 800, fontSize: "var(--lh-text-md)", textAlign: "center", flex: 1 }}
+    >
       {fmtDate(m, "LLLL yyyy", { locale: dfLocale })}
     </Typography>
   );
@@ -824,7 +833,7 @@ export default function ModernDateTimePicker({
             // small: py 1 + 15px line + 1.5px borders measured 44px, over the 40px minHeight
             // that `size="small"` promises — 4px lands the trigger on 40.
             py: size === "small" ? "4px" : 1,
-            fontSize: 15,
+            fontSize: "var(--lh-text-base)",
             fontFamily: "var(--font-body)",
             fontVariantNumeric: "tabular-nums",
             color: displayText ? "text.primary" : "text.disabled",
@@ -848,7 +857,7 @@ export default function ModernDateTimePicker({
               transform: "translateY(-50%)",
               px: 0.75,
               background: th.palette.background.paper,
-              fontSize: 12,
+              fontSize: "var(--lh-text-xs)",
               fontWeight: 700,
               color: error ? "error.main" : open ? "primary.main" : "text.secondary",
               pointerEvents: "none",
@@ -861,7 +870,12 @@ export default function ModernDateTimePicker({
       {helperText && (
         <Typography
           id={helperId}
-          sx={{ mt: 0.5, ml: 0.5, fontSize: 12, color: error ? "error.main" : "text.disabled" }}
+          sx={{
+            mt: 0.5,
+            ml: 0.5,
+            fontSize: "var(--lh-text-xs)",
+            color: error ? "error.main" : "text.disabled",
+          }}
         >
           {helperText}
         </Typography>
@@ -908,7 +922,7 @@ export default function ModernDateTimePicker({
                       flex: 1,
                       py: 1,
                       px: 1.25,
-                      fontSize: 13,
+                      fontSize: "var(--lh-text-sm)",
                       fontWeight: d ? 700 : 600,
                       fontVariantNumeric: "tabular-nums",
                       textAlign: "center",
@@ -1008,7 +1022,7 @@ export default function ModernDateTimePicker({
                         sx={{
                           justifyContent: "flex-start",
                           textTransform: "none",
-                          fontSize: 13,
+                          fontSize: "var(--lh-text-sm)",
                           fontWeight: 600,
                           color: "text.secondary",
                           px: 1.25,

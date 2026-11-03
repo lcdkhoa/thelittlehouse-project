@@ -16,7 +16,6 @@ import {
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 import SubmissionEditor from "./SubmissionEditor";
 
@@ -58,7 +57,7 @@ export default function AssignmentQuestionField({
       variant="outlined"
       component="section"
       aria-labelledby={headingId}
-      sx={{ p: { xs: 2, md: 3 }, mb: 2, borderRadius: `${tokens.radius.lg}px` }}
+      sx={{ p: { xs: 2, md: 3 }, mb: 2, borderRadius: "var(--lh-radius-lg)" }}
     >
       <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start", mb: 2 }}>
         <Box
@@ -67,7 +66,7 @@ export default function AssignmentQuestionField({
             flexShrink: 0,
             width: 36,
             height: 36,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "primary.main",
             color: "primary.contrastText",
             display: "grid",
@@ -123,7 +122,7 @@ export default function AssignmentQuestionField({
               bgcolor: "warning.50",
               px: 2,
               py: 1.5,
-              borderRadius: `4px ${tokens.radius.lg}px ${tokens.radius.lg}px ${tokens.radius.lg}px`,
+              borderRadius: "4px var(--lh-radius-lg) var(--lh-radius-lg) var(--lh-radius-lg)",
             }}
           >
             <Typography

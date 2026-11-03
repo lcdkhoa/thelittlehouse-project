@@ -13,7 +13,6 @@ import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import type { OverviewLesson, OverviewModule } from "./types";
 
 /**
@@ -77,7 +76,7 @@ export default function SyllabusAccordion({ modules }: { modules: OverviewModule
             sx={{
               border: "1px solid",
               borderColor: "divider",
-              borderRadius: `${tokens.radius.md}px !important`,
+              borderRadius: "var(--lh-radius-md) !important",
               mb: 1.5,
               "&:before": { display: "none" },
             }}
@@ -86,7 +85,7 @@ export default function SyllabusAccordion({ modules }: { modules: OverviewModule
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", pr: 2 }}>
                 <NumberBadge n={i + 1} />
                 <Box>
-                  <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                     {module.title}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">

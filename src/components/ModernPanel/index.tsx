@@ -2,7 +2,6 @@
 
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
 import type { ReactNode } from "react";
-import { radius } from "@/styles/brand.config";
 
 // ─── ModernPanel — the one framed content surface ────────────────────────────
 // Formalizes the "Card có header" pattern (design_philosophy §10) that pages
@@ -55,7 +54,7 @@ export default function ModernPanel({
           backgroundColor: "background.paper",
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: `${radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
         },
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -95,7 +94,7 @@ export default function ModernPanel({
                 <Typography
                   component="span"
                   sx={{
-                    fontSize: "0.8125rem",
+                    fontSize: "var(--lh-text-sm)",
                     color: "text.secondary",
                     fontVariantNumeric: "tabular-nums",
                     flexShrink: 0,

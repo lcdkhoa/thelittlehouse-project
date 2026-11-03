@@ -5,7 +5,6 @@ import { DownloadIcon, FileIcon, LockIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
 import type { AttachmentTone } from "@/lib/attachment-display";
-import { tokens } from "@/styles/color";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 
 const TONE_COLOR: Record<AttachmentTone, string> = {
@@ -145,7 +144,7 @@ function Row({
         gap: 1,
         px: 1.25,
         py: 0.85,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "action.hover",
         color: "text.primary",
         "&:hover": { bgcolor: "action.selected" },
@@ -159,7 +158,7 @@ function Row({
           flexShrink: 0,
           display: "grid",
           placeItems: "center",
-          borderRadius: `${tokens.radius.xs}px`,
+          borderRadius: "var(--lh-radius-xs)",
           bgcolor: "background.paper",
           color: TONE_COLOR[attachmentTone(file.mime)],
           fontSize: 8.5,

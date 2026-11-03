@@ -9,7 +9,6 @@
 // nó tự đặt `aria-pressed` + điều hướng bàn phím — thứ hai cái <button> rời sẽ
 // phải viết tay.
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
-import { tokens } from "@/styles/color";
 import { LANE_COLOR, LANES, type LandingLane, type LandingStrings } from "./content";
 
 export default function LaneSwitch({
@@ -35,7 +34,7 @@ export default function LaneSwitch({
         bgcolor: "background.body",
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: `${tokens.radius.pill}px`,
+        borderRadius: "var(--lh-radius-pill)",
         p: 0.375,
         gap: 0.25,
       }}
@@ -47,7 +46,7 @@ export default function LaneSwitch({
           disableRipple
           sx={{
             border: 0,
-            borderRadius: `${tokens.radius.pill}px !important`,
+            borderRadius: "var(--lh-radius-pill) !important",
             px: 2,
             py: 0.875,
             fontSize: "0.86rem",

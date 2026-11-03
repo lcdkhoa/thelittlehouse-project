@@ -15,7 +15,6 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { tokens } from "@/styles/color";
 
 import { effectiveTier } from "@/lib/subscription-core";
 import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
@@ -48,7 +47,7 @@ export default async function AccountSubscriptionPage() {
         />
         <Paper
           variant="outlined"
-          sx={{ p: 6, borderRadius: `${tokens.radius.md}px`, textAlign: "center" }}
+          sx={{ p: 6, borderRadius: "var(--lh-radius-md)", textAlign: "center" }}
         >
           <Stack spacing={2} sx={{ alignItems: "center" }}>
             <GraduationCapIcon size={48} sx={{ color: "text.secondary" }} />
@@ -61,7 +60,7 @@ export default async function AccountSubscriptionPage() {
             <ModernButton
               buttonVariant="primary"
               href="/courses"
-              sx={{ mt: 1, py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
+              sx={{ mt: 1, py: 1.2, px: 3, borderRadius: "var(--lh-radius-sm)" }}
             >
               {t("account.payment.browseCourses")}
             </ModernButton>

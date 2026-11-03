@@ -3,7 +3,6 @@
 import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
 import { CheckCircleIcon, XIcon, AlertIcon, InfoIcon, type IconProps } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 
 export type ModernAlertSeverity = "success" | "error" | "warning" | "info";
 
@@ -63,11 +62,11 @@ export default function ModernAlert({
             gap: 1,
             px: 1.5,
             py: 1,
-            borderRadius: `${radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             border: `1px solid rgba(${channel} / 0.3)`,
             backgroundColor: `rgba(${channel} / 0.1)`,
             color: `${severity}.dark`,
-            fontSize: "0.875rem",
+            fontSize: "var(--lh-text-md)",
             lineHeight: 1.5,
           };
         },

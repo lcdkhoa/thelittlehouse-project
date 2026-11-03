@@ -6,7 +6,6 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import PlanIcon from "@/components/PlanIcon";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { formatDate } from "@/utils/format";
 
 /** Days remaining at or below which we nudge the user to renew — the same
@@ -74,7 +73,7 @@ export default function SubscriptionStatusCard({
       : t("account.payment.statusActive");
 
   return (
-    <Card variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
+    <Card variant="outlined" sx={{ borderRadius: "var(--lh-radius-md)" }}>
       <CardContent sx={{ p: 4 }}>
         <Stack
           direction={{ xs: "column", sm: "row" }}
@@ -85,7 +84,7 @@ export default function SubscriptionStatusCard({
             <Box
               sx={{
                 p: 2,
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 bgcolor: isFree ? "neutral.50" : "warning.50",
                 display: "flex",
                 alignItems: "center",
@@ -130,7 +129,7 @@ export default function SubscriptionStatusCard({
               <ModernButton
                 buttonVariant="primary"
                 href="/pricing"
-                sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
+                sx={{ py: 1.2, px: 3, borderRadius: "var(--lh-radius-sm)" }}
               >
                 {t("account.payment.upgradeNow")}
               </ModernButton>
@@ -139,14 +138,14 @@ export default function SubscriptionStatusCard({
                 <ModernButton
                   buttonVariant="primary"
                   href={`/upgrade?plan=${tier}`}
-                  sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
+                  sx={{ py: 1.2, px: 3, borderRadius: "var(--lh-radius-sm)" }}
                 >
                   {expiringSoon ? t("account.payment.renewNow") : t("account.payment.renew")}
                 </ModernButton>
                 <ModernButton
                   buttonVariant="secondary"
                   href="/pricing"
-                  sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
+                  sx={{ py: 1.2, px: 3, borderRadius: "var(--lh-radius-sm)" }}
                 >
                   {t("account.payment.changePlan")}
                 </ModernButton>
@@ -160,7 +159,7 @@ export default function SubscriptionStatusCard({
             sx={{
               mt: 3,
               p: 2,
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               bgcolor: expiringSoon ? "error.50" : "neutral.50",
             }}
           >

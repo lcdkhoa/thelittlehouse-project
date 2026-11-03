@@ -26,10 +26,10 @@ function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
               size="small"
               value={type}
               onChange={(e) => updateAttributes({ type: e.target.value })}
-              sx={{ fontSize: 12, "& .MuiSelect-select": { py: 0.25, px: 1 } }}
+              sx={{ fontSize: "var(--lh-text-xs)", "& .MuiSelect-select": { py: 0.25, px: 1 } }}
             >
               {TYPES.map((t) => (
-                <MenuItem key={t} value={t} sx={{ fontSize: 12 }}>
+                <MenuItem key={t} value={t} sx={{ fontSize: "var(--lh-text-xs)" }}>
                   {t}
                 </MenuItem>
               ))}

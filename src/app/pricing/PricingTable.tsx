@@ -225,7 +225,7 @@ export default function PricingTable({
             onChange={(_e, v: BillingInterval | null) => v && setInterval(v)}
             aria-label={t("pricing.billingTerm")}
             sx={{
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               "& .MuiToggleButton-root": {
                 textTransform: "none",
                 fontWeight: 600,
@@ -287,7 +287,7 @@ export default function PricingTable({
               elevation={isHighlighted ? 2 : 0}
               sx={(theme) => ({
                 p: 3,
-                borderRadius: isHighlighted ? "10px" : `${tokens.radius.md}px`,
+                borderRadius: isHighlighted ? "10px" : "var(--lh-radius-md)",
                 border: isHighlighted
                   ? `2px solid ${theme.palette.primary.main}`
                   : `1px solid ${theme.palette.divider}`,
@@ -327,14 +327,14 @@ export default function PricingTable({
                         label={p.badge}
                         size="small"
                         color={isHighlighted ? "primary" : "default"}
-                        sx={{ mt: 0.5, fontWeight: 600, borderRadius: `${tokens.radius.xs}px` }}
+                        sx={{ mt: 0.5, fontWeight: 600, borderRadius: "var(--lh-radius-xs)" }}
                       />
                     )}
                   </Box>
                   <Box
                     sx={{
                       p: 1,
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       bgcolor: isHighlighted ? "primary.100" : "neutral.100",
                       display: "flex",
                       alignItems: "center",
@@ -440,7 +440,7 @@ export default function PricingTable({
                     fullWidth
                     onClick={() => router.push("/signup")}
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
@@ -454,7 +454,7 @@ export default function PricingTable({
                     fullWidth
                     disabled
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
@@ -468,7 +468,7 @@ export default function PricingTable({
                     fullWidth
                     onClick={() => router.push(`/upgrade?plan=${p.key}&interval=${interval}`)}
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
@@ -490,7 +490,7 @@ export default function PricingTable({
       <Paper
         elevation={0}
         sx={{
-          borderRadius: `${tokens.radius.lg}px`,
+          borderRadius: "var(--lh-radius-lg)",
           border: "1px solid",
           borderColor: "divider",
           // `clip`, NOT `hidden`: both clip the rounded corners, but `hidden`
@@ -676,7 +676,7 @@ export default function PricingTable({
                             sx={{
                               bgcolor: "neutral.100",
                               fontWeight: 700,
-                              fontSize: "0.75rem",
+                              fontSize: "var(--lh-text-xs)",
                               color: "text.secondary",
                               letterSpacing: "0.08em",
                               textTransform: "uppercase",

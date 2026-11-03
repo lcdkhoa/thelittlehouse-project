@@ -41,11 +41,17 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
             sx={{ alignItems: "center", gap: 0.5, color: "text.disabled", mb: 0.25 }}
           >
             <ArrowIcon size={14} sx={{ transform: "rotate(180deg)" }} />
-            <Typography sx={{ fontSize: 11, fontWeight: 700 }}>
+            <Typography sx={{ fontSize: "var(--lh-text-2xs)", fontWeight: 700 }}>
               {t("help.pager.previous")}
             </Typography>
           </Stack>
-          <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>
+          <Typography
+            sx={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 800,
+              fontSize: "var(--lh-text-base)",
+            }}
+          >
             {resolveLocale(previous.title, locale)}
           </Typography>
         </Paper>
@@ -70,10 +76,18 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
               mb: 0.25,
             }}
           >
-            <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{t("help.pager.next")}</Typography>
+            <Typography sx={{ fontSize: "var(--lh-text-2xs)", fontWeight: 700 }}>
+              {t("help.pager.next")}
+            </Typography>
             <ArrowIcon size={14} />
           </Stack>
-          <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>
+          <Typography
+            sx={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 800,
+              fontSize: "var(--lh-text-base)",
+            }}
+          >
             {resolveLocale(next.title, locale)}
           </Typography>
         </Paper>

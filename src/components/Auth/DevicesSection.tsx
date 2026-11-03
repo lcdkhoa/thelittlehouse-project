@@ -73,7 +73,11 @@ export default function DevicesSection() {
           {sessions.map((s) => {
             const isCurrent = s.token === currentToken;
             return (
-              <Paper key={s.id} variant="outlined" sx={{ p: 2, borderRadius: "12px" }}>
+              <Paper
+                key={s.id}
+                variant="outlined"
+                sx={{ p: 2, borderRadius: "var(--lh-radius-sm)" }}
+              >
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>

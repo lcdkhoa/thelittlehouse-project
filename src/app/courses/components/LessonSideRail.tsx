@@ -193,7 +193,7 @@ export default function LessonSideRail({
                   direction="row"
                   sx={{ alignItems: "center", justifyContent: "space-between" }}
                 >
-                  <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                     {t("courses.notes.fabLabel")}
                   </Typography>
                   <IconButton
@@ -255,7 +255,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.assignment.hintsTab")}
                 </Typography>
                 <IconButton
@@ -316,7 +316,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.notes.transcript")}
                 </Typography>
                 <IconButton
@@ -340,7 +340,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.notes.files")}
                 </Typography>
                 <IconButton
@@ -369,7 +369,10 @@ export default function LessonSideRail({
                   <XIcon size={16} />
                 </IconButton>
               </Stack>
-              <Typography variant="h6" sx={{ fontSize: "1rem", color: "text.primary", mb: 1 }}>
+              <Typography
+                variant="h6"
+                sx={{ fontSize: "var(--lh-text-lg)", color: "text.primary", mb: 1 }}
+              >
                 {tab === "transcript" ? t("courses.notes.transcript") : t("courses.notes.files")}
               </Typography>
               <Typography variant="body2">
@@ -419,7 +422,7 @@ export default function LessonSideRail({
                 background: selected ? "action.selected" : "transparent",
                 bgcolor: selected ? "primary.50" : "transparent",
                 color: selected ? "primary.main" : "text.secondary",
-                borderRadius: "12px",
+                borderRadius: "var(--lh-radius-sm)",
                 py: 1,
                 display: "flex",
                 flexDirection: "column",

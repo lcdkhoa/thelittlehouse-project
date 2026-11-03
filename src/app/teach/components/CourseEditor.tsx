@@ -162,7 +162,7 @@ function DragHandle({
           cursor: "grab",
           color: "text.disabled",
           touchAction: "none",
-          borderRadius: `${tokens.radius.xs}px`,
+          borderRadius: "var(--lh-radius-xs)",
           "&:hover": { color: "text.secondary" },
           "&:active": { cursor: "grabbing" },
           "&:focus-visible": {
@@ -377,7 +377,7 @@ export default function CourseEditor({
   const dirtyContainerSx = {
     border: "1.5px solid",
     borderColor: "warning.main",
-    borderRadius: `${tokens.radius.md}px`,
+    borderRadius: "var(--lh-radius-md)",
     p: 1.5,
   };
 
@@ -668,7 +668,7 @@ export default function CourseEditor({
             component="span"
             sx={{
               display: "block",
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.1em",
@@ -747,7 +747,7 @@ export default function CourseEditor({
         <Paper
           variant="outlined"
           sx={{
-            borderRadius: `${tokens.radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             p: 0.75,
             display: "flex",
             flexWrap: "wrap",
@@ -771,7 +771,7 @@ export default function CourseEditor({
                   minWidth: 16,
                   display: "inline-block",
                   textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
+                  borderRadius: "var(--lh-radius-pill)",
                   bgcolor: "warning.main",
                   color: "warning.contrastText",
                   fontSize: 10,
@@ -799,7 +799,7 @@ export default function CourseEditor({
                   minWidth: 16,
                   display: "inline-block",
                   textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
+                  borderRadius: "var(--lh-radius-pill)",
                   bgcolor: "action.selected",
                   color: "text.secondary",
                   fontSize: 10,
@@ -906,7 +906,7 @@ export default function CourseEditor({
                   sx={{
                     fontFamily: "var(--font-display)",
                     fontWeight: 700,
-                    fontSize: 14,
+                    fontSize: "var(--lh-text-md)",
                     lineHeight: 1.2,
                     color: completionPct === 100 ? "success.main" : "text.primary",
                   }}
@@ -918,7 +918,7 @@ export default function CourseEditor({
                 variant="determinate"
                 value={completionPct}
                 color={completionPct === 100 ? "success" : "primary"}
-                sx={{ height: 8, borderRadius: `${tokens.radius.pill}px` }}
+                sx={{ height: 8, borderRadius: "var(--lh-radius-pill)" }}
               />
             </Box>
           ) : null}
@@ -1777,7 +1777,7 @@ export default function CourseEditor({
                 py: 1.5,
                 border: "1px dashed",
                 borderColor: "divider",
-                borderRadius: `${tokens.radius.md}px`,
+                borderRadius: "var(--lh-radius-md)",
                 color: "primary.main",
                 "&:hover": {
                   borderColor: "primary.main",
@@ -1935,7 +1935,7 @@ function SortableModuleCard({
       variant="outlined"
       sx={{
         position: "relative",
-        borderRadius: `${tokens.radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         overflow: "hidden",
         transform: CSS.Transform.toString(transform),
         transition,
@@ -1960,7 +1960,7 @@ function SortableModuleCard({
             flexShrink: 0,
             width: 34,
             height: 34,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             display: "grid",
             placeItems: "center",
             color: "common.white",
@@ -1974,7 +1974,7 @@ function SortableModuleCard({
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            <Typography variant="h6" sx={{ fontSize: 16 }}>
+            <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
               {title}
             </Typography>
             {chips}
@@ -2044,7 +2044,7 @@ function SortableLessonRow({
         gap: 1,
         px: 1,
         py: 0.75,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.6 : 1,
@@ -2142,7 +2142,7 @@ function SortableSection({
       sx={{
         mt: 1,
         p: 1.25,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "action.hover",
         border: "1px solid",
         borderColor: "divider",
@@ -2165,7 +2165,7 @@ function SortableSection({
             fontWeight: 700,
             textTransform: "uppercase",
             letterSpacing: "0.06em",
-            fontSize: 12,
+            fontSize: "var(--lh-text-xs)",
           }}
           noWrap
         >
@@ -2237,7 +2237,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
                       },
                       color: (theme) =>
                         `${(theme.vars || theme).palette.primary.contrastText} !important`,
-                      fontSize: 12,
+                      fontSize: "var(--lh-text-xs)",
                       fontWeight: 800,
                       display: "inline-flex",
                       alignItems: "center",
@@ -2252,7 +2252,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
                 sx={{
                   height: 34,
                   px: 0.5,
-                  fontSize: 13,
+                  fontSize: "var(--lh-text-sm)",
                   fontWeight: 600,
                   color: "text.primary",
                   bgcolor: (theme) =>
@@ -2330,7 +2330,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
   }, [rows.length]);
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px`, p: 2 }}>
+    <Paper variant="outlined" sx={{ borderRadius: "var(--lh-radius-md)", p: 2 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 650, mb: 1 }}>
         {t("teach.builder.outlineTitle")}
       </Typography>
@@ -2462,7 +2462,7 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
           const p = (theme.vars || theme).palette;
           return {
             p: 2,
-            borderRadius: `${tokens.radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             bgcolor: `rgba(${p.primary.mainChannel} / 0.04)`,
             border: "1px solid",
             borderColor: `rgba(${p.primary.mainChannel} / 0.1)`,
@@ -2474,7 +2474,7 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
           sx={{
             display: "block",
             mb: 1.25,
-            fontSize: 11,
+            fontSize: "var(--lh-text-2xs)",
             fontWeight: 700,
             textTransform: "uppercase",
             letterSpacing: "0.1em",
@@ -2570,7 +2570,7 @@ function VisibilitySelector({
                 cursor: disabled ? "default" : "pointer",
                 pointerEvents: disabled ? "none" : "auto",
                 opacity: disabled ? 0.65 : 1,
-                borderRadius: `${tokens.radius.md}px`,
+                borderRadius: "var(--lh-radius-md)",
                 border: "1.5px solid",
                 borderColor: active ? `${m.palette}.main` : "divider",
                 bgcolor: active ? `rgba(${p[m.palette].mainChannel} / 0.08)` : "transparent",
@@ -2593,7 +2593,7 @@ function VisibilitySelector({
                 return {
                   width: 38,
                   height: 38,
-                  borderRadius: `${tokens.radius.sm}px`,
+                  borderRadius: "var(--lh-radius-sm)",
                   display: "grid",
                   placeItems: "center",
                   flexShrink: 0,
@@ -2668,7 +2668,7 @@ function CoverReposition({
       <Box
         sx={{
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           border: "1px dashed",
           borderColor: "divider",
           display: "flex",
@@ -2725,7 +2725,7 @@ function CoverReposition({
         sx={{
           position: "relative",
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",
@@ -2753,7 +2753,7 @@ function CoverReposition({
             opacity: 0,
             transition: "opacity .18s",
             pointerEvents: "none",
-            fontSize: 13,
+            fontSize: "var(--lh-text-sm)",
             fontWeight: 600,
           }}
         >
@@ -2975,7 +2975,7 @@ function LessonDialog({
                     alignItems: "flex-start",
                     p: 1.5,
                     cursor: "pointer",
-                    borderRadius: `${tokens.radius.md}px`,
+                    borderRadius: "var(--lh-radius-md)",
                     border: "1.5px solid",
                     // Màu theo LOẠI BÀI qua biến CSS (D-383). Alpha tự chọn từ bộ ba
                     // kênh `--lh-lesson-*-rgb` — biến CSS không có `mainChannel` của

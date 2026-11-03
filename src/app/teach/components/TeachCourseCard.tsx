@@ -11,7 +11,6 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import { BookOpenIcon, EyeIcon, StackIcon, TrashIcon, UsersIcon } from "@/components/icons";
-import { tokens } from "@/styles/color";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,7 +73,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
       <Card
         elevation={1}
         sx={{
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           transition: "transform .12s ease, box-shadow .12s ease",
           "@media (hover: hover)": {
             "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
@@ -91,7 +90,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 width: 96,
                 height: 54,
                 flexShrink: 0,
-                borderRadius: "8px",
+                borderRadius: "var(--lh-radius-xs)",
                 overflow: "hidden",
                 display: { xs: "none", sm: "block" },
                 ...(course.coverImage

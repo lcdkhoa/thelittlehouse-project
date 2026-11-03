@@ -137,7 +137,7 @@ export default function CourseNotes({
         <Typography
           component="p"
           sx={{
-            fontSize: 12,
+            fontSize: "var(--lh-text-xs)",
             fontWeight: 700,
             letterSpacing: "0.12em",
             textTransform: "uppercase",

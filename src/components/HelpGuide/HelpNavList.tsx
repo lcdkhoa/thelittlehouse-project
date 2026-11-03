@@ -42,7 +42,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
               sx={{
                 px: 1.5,
                 mb: 0.75,
-                fontSize: 11,
+                fontSize: "var(--lh-text-2xs)",
                 fontWeight: 800,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",

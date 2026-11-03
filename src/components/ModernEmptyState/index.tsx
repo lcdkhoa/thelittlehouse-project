@@ -1,7 +1,6 @@
 "use client";
 
 import { Box, Paper, Typography, type SxProps, type Theme } from "@mui/material";
-import { radius } from "@/styles/brand.config";
 
 interface ModernEmptyStateProps {
   /** Large leading icon, e.g. <SchoolOutlined />. Sized/tinted by the wrapper. */
@@ -32,7 +31,7 @@ export default function ModernEmptyState({
       sx={[
         {
           p: 3,
-          borderRadius: `${radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           border: "1px solid",
           borderColor: "divider",
           textAlign: "center",
@@ -48,7 +47,7 @@ export default function ModernEmptyState({
             width: 76,
             height: 76,
             mb: 2,
-            borderRadius: `${radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
             color: "primary.main",
             // KHÔNG sizing icon ở đây (D-383). `IconBase` ghi width/height làm

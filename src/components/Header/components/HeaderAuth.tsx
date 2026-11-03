@@ -167,7 +167,7 @@ export default function HeaderAuth() {
                 width: 32,
                 height: 32,
                 bgcolor: "primary.main",
-                fontSize: 14,
+                fontSize: "var(--lh-text-md)",
                 ...(ring
                   ? { border: `2px solid ${ring.border}`, boxShadow: `0 0 0 2px ${ring.glow}` }
                   : {}),
@@ -313,7 +313,7 @@ export default function HeaderAuth() {
         <Box
           onClick={handleVersionClick}
           sx={{
-            fontSize: "11px",
+            fontSize: "var(--lh-text-2xs)",
             color: "text.secondary",
             fontFamily: "var(--font-mono)",
             textAlign: "center",

@@ -30,7 +30,7 @@ export default function BroadcastList({ items }: { items: Item[] }) {
               key={n.id}
               sx={{
                 p: 2,
-                borderRadius: "12px",
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor: "divider",
                 display: "flex",

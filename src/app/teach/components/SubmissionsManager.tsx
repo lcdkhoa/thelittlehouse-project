@@ -521,7 +521,7 @@ export default function SubmissionsManager({
                           gap: 1,
                           px: 1.25,
                           py: 0.75,
-                          borderRadius: `${tokens.radius.sm}px`,
+                          borderRadius: "var(--lh-radius-sm)",
                           bgcolor: "action.hover",
                         }}
                       >

@@ -73,7 +73,7 @@ export default function AudienceFits({
                 sx={{
                   width: 42,
                   height: 42,
-                  borderRadius: "12px",
+                  borderRadius: "var(--lh-radius-sm)",
                   display: "grid",
                   placeItems: "center",
                   mb: 2,

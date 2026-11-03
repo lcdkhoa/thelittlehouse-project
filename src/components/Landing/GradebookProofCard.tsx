@@ -12,7 +12,6 @@
 // chúng bị thay bằng dữ liệu thật.
 import { Box, Paper, Typography } from "@mui/material";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
-import { tokens } from "@/styles/color";
 import type { LandingStrings } from "./content";
 
 /** Ba trạng thái một bài nộp có thể ở: đã chấm · chờ chấm · chưa nộp. */
@@ -117,7 +116,7 @@ export default function GradebookProofCard({
                 width: 28,
                 height: 28,
                 flexShrink: 0,
-                borderRadius: `${tokens.radius.pill}px`,
+                borderRadius: "var(--lh-radius-pill)",
                 display: "grid",
                 placeItems: "center",
                 fontSize: "0.7rem",

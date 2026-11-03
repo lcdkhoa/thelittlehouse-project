@@ -134,7 +134,7 @@ export default function CourseCommunicationsSection() {
                     <Avatar
                       variant="rounded"
                       src={course.coverImage}
-                      sx={{ width: 44, height: 44, borderRadius: "8px" }}
+                      sx={{ width: 44, height: 44, borderRadius: "var(--lh-radius-xs)" }}
                     />
                   ) : (
                     <Avatar
@@ -142,7 +142,7 @@ export default function CourseCommunicationsSection() {
                       sx={{
                         width: 44,
                         height: 44,
-                        borderRadius: "8px",
+                        borderRadius: "var(--lh-radius-xs)",
                         bgcolor: "background.body",
                         color: "text.secondary",
                       }}
@@ -180,7 +180,7 @@ export default function CourseCommunicationsSection() {
                   sx={{
                     minWidth: 160,
                     borderRadius: "10px",
-                    fontSize: "0.875rem",
+                    fontSize: "var(--lh-text-md)",
                     bgcolor: "background.body",
                     "& .MuiOutlinedInput-notchedOutline": {
                       borderColor: "transparent",

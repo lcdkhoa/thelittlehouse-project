@@ -5,7 +5,6 @@ import { CheckIcon } from "@/components/icons";
 import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 /** A number this large or larger reads as "unlimited" — the same convention
  *  /pricing uses (PricingTable), so the two surfaces never disagree. */
@@ -38,7 +37,7 @@ export default function PlanBenefits({ tier, benefits }: PlanBenefitsProps) {
   })).filter((g) => g.items.length > 0);
 
   return (
-    <Card variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
+    <Card variant="outlined" sx={{ borderRadius: "var(--lh-radius-md)" }}>
       <CardContent sx={{ p: 4 }}>
         <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
           {t("account.payment.benefitsTitle", { plan: tier.toUpperCase() })}

@@ -52,7 +52,7 @@ export default function EnrollCta({
   // is enough — no module/lesson query needed (D-224).
   const learnHref = `/courses/${courseSlug}/learn`;
 
-  const ctaSx = { px: 4, py: 1.25, fontSize: "1rem" } as const;
+  const ctaSx = { px: 4, py: 1.25, fontSize: "var(--lh-text-lg)" } as const;
 
   if (isOwnerOrAdmin) {
     return (

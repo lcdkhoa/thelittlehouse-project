@@ -4,7 +4,6 @@ import { Box, Stack, type SxProps, type Theme } from "@mui/material";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 /**
  * Năm tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `SectionNav`
@@ -80,7 +79,7 @@ export default function ClassroomTabs({
                   outline: "2px solid",
                   outlineColor: "primary.main",
                   outlineOffset: "-2px",
-                  borderRadius: `${tokens.radius.xs}px`,
+                  borderRadius: "var(--lh-radius-xs)",
                 },
               }}
             >
@@ -91,7 +90,7 @@ export default function ClassroomTabs({
                   sx={{
                     minWidth: 18,
                     px: 0.5,
-                    borderRadius: `${tokens.radius.pill}px`,
+                    borderRadius: "var(--lh-radius-pill)",
                     backgroundColor: "error.main",
                     color: "error.contrastText",
                     fontSize: 10,

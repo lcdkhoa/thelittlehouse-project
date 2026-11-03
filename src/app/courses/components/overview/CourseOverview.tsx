@@ -27,7 +27,6 @@ import { Stat } from "@/components/StatStrip";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { HEADER_HEIGHT } from "@/components/Header/visibility";
-import { tokens } from "@/styles/color";
 import { resolveLocale } from "@/utils/resolve-locale";
 import EnrollCta from "./EnrollCta";
 import ClassInviteBanner from "./ClassInviteBanner";
@@ -82,7 +81,7 @@ export default function CourseOverview({
         {/* ─── Hero ─── */}
         <Box
           sx={{
-            borderRadius: `${tokens.radius.xl}px`,
+            borderRadius: "var(--lh-radius-xl)",
             border: "1px solid",
             borderColor: "divider",
             background: "var(--lh-hero-gradient)",
@@ -158,7 +157,7 @@ export default function CourseOverview({
                 <Box
                   sx={{
                     aspectRatio: "16/10",
-                    borderRadius: `${tokens.radius.lg}px`,
+                    borderRadius: "var(--lh-radius-lg)",
                     backgroundImage: `url(${course.coverImage})`,
                     backgroundSize: "cover",
                     backgroundPosition: course.coverPosition ?? "center",
@@ -174,7 +173,7 @@ export default function CourseOverview({
         <Paper
           elevation={3}
           sx={{
-            borderRadius: `${tokens.radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             mt: -3,
             mx: { xs: 1, md: 4 },
             position: "relative",
@@ -228,7 +227,7 @@ export default function CourseOverview({
             <Paper
               elevation={0}
               sx={{
-                borderRadius: `${tokens.radius.md}px`,
+                borderRadius: "var(--lh-radius-md)",
                 overflow: "hidden",
               }}
             >
@@ -354,7 +353,7 @@ export default function CourseOverview({
                     <Avatar src={instructor.image ?? undefined} sx={{ width: 48, height: 48 }}>
                       {instructor.name.charAt(0).toUpperCase()}
                     </Avatar>
-                    <Typography variant="h6" sx={{ fontSize: "1rem", minWidth: 0 }}>
+                    <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)", minWidth: 0 }}>
                       {instructor.name}
                     </Typography>
                   </Stack>

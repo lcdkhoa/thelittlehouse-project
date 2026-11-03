@@ -293,7 +293,7 @@ export default function LessonEditor({
   const dirtySwitchSx = {
     border: "1.5px solid",
     borderColor: "warning.main",
-    borderRadius: `${tokens.radius.sm}px`,
+    borderRadius: "var(--lh-radius-sm)",
     px: 1.5,
     py: 0.5,
     display: "inline-flex",
@@ -913,7 +913,7 @@ export default function LessonEditor({
                   minWidth: 16,
                   display: "inline-block",
                   textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
+                  borderRadius: "var(--lh-radius-pill)",
                   bgcolor: "warning.main",
                   color: "warning.contrastText",
                   fontSize: 10,
@@ -1883,7 +1883,7 @@ function QuizBreakdown({ byType }: { byType: Record<string, number> }) {
         sx={{
           display: "flex",
           height: 8,
-          borderRadius: `${tokens.radius.pill}px`,
+          borderRadius: "var(--lh-radius-pill)",
           overflow: "hidden",
           bgcolor: "action.hover",
           gap: "2px",
@@ -1971,7 +1971,7 @@ function VideoPreview({
       <Box
         sx={{
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           border: "1px dashed",
           borderColor: "divider",
           display: "flex",
@@ -2003,7 +2003,7 @@ function VideoPreview({
         sx={{
           position: "relative",
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",

@@ -461,7 +461,7 @@ export default function UpgradeForm({
                         sx={{
                           border: "1px solid",
                           borderColor: provider === "VNPAY" ? "primary.main" : "divider",
-                          borderRadius: `${tokens.radius.sm}px`,
+                          borderRadius: "var(--lh-radius-sm)",
                           p: 2,
                           width: "100%",
                           m: 0,
@@ -488,7 +488,7 @@ export default function UpgradeForm({
                         sx={{
                           border: "1px solid",
                           borderColor: provider === "MOMO" ? "primary.main" : "divider",
-                          borderRadius: `${tokens.radius.sm}px`,
+                          borderRadius: "var(--lh-radius-sm)",
                           p: 2,
                           width: "100%",
                           m: 0,

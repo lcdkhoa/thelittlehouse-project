@@ -60,7 +60,7 @@ export default function GroupField({
         <Box
           sx={{
             p: 1.75,
-            borderRadius: "12px",
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "background.default",
             border: "1px solid",
             borderColor: "divider",

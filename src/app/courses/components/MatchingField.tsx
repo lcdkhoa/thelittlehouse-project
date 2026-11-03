@@ -343,7 +343,7 @@ export default function MatchingField({
                 p: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
-                borderRadius: "12px",
+                borderRadius: "var(--lh-radius-sm)",
                 bgcolor: "background.paper",
               }}
             >
@@ -411,7 +411,7 @@ export default function MatchingField({
         position: "relative",
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: "12px",
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "background.paper",
         p: 1.5,
         pr: col === "L" ? 3 : 1.5,

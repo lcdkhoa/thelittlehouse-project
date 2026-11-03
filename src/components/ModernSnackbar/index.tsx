@@ -11,7 +11,6 @@ import {
 } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
 import { CheckCircleIcon, XIcon, AlertIcon, HelpIcon, type IconProps } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 
 export type ModernSnackbarSeverity = "success" | "error" | "warning" | "info";
 
@@ -66,7 +65,7 @@ export default function ModernSnackbar({
         <SnackbarContent
           sx={{
             flexWrap: "nowrap",
-            borderRadius: `${radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             px: 2,
             backgroundColor: palette.main,
             color: palette.contrastText,

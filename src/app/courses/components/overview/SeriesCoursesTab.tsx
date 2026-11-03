@@ -6,7 +6,6 @@ import { GraduationCapIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import type { OverviewData, OverviewSeriesCourse } from "./types";
 
 /**
@@ -33,7 +32,7 @@ export default function SeriesCoursesTab({
         sx={{
           display: "flex",
           alignItems: "stretch",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
           transition: "border-color 0.2s ease, box-shadow 0.2s ease",
           ...(isCurrent
@@ -71,7 +70,7 @@ export default function SeriesCoursesTab({
               <ModernChip tone="brand" label={t("courses.overview.seriesCurrent")} />
             ) : null}
           </Stack>
-          <Typography variant="h6" sx={{ fontSize: "1rem", mt: 0.5 }}>
+          <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)", mt: 0.5 }}>
             {course.title}
           </Typography>
           <Typography

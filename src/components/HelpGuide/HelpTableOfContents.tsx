@@ -168,7 +168,7 @@ export default function HelpTableOfContents({
             letterSpacing: "0.08em",
             textTransform: "uppercase",
             color: "text.secondary",
-            fontSize: 11,
+            fontSize: "var(--lh-text-2xs)",
           }}
         >
           {t("help.onThisPage")}

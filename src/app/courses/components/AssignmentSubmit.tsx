@@ -38,7 +38,6 @@ import {
   splitPrompt,
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
-import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentAnswerKey from "./AssignmentAnswerKey";
 import AssignmentAnswerView from "./AssignmentAnswerView";
@@ -574,7 +573,7 @@ function StatusCard({
       sx={{
         p: { xs: 2, md: 3 },
         mb: 2,
-        borderRadius: `${tokens.radius.lg}px`,
+        borderRadius: "var(--lh-radius-lg)",
         borderColor: graded ? "success.light" : returned ? "warning.light" : "divider",
       }}
     >
@@ -584,7 +583,7 @@ function StatusCard({
             flexShrink: 0,
             width: 40,
             height: 40,
-            borderRadius: "12px",
+            borderRadius: "var(--lh-radius-sm)",
             display: "grid",
             placeItems: "center",
             bgcolor: graded ? "success.main" : returned ? "warning.main" : "info.50",
@@ -752,7 +751,7 @@ function FileList({
             gap: 1,
             px: 1.25,
             py: 0.75,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "action.hover",
           }}
         >

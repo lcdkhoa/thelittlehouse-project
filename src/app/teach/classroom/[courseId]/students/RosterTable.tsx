@@ -159,7 +159,10 @@ export default function RosterTable({
       title: t("teach.gradebook.student"),
       renderFn: (r) => (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1.25 }}>
-          <Avatar src={r.image ?? undefined} sx={{ width: 30, height: 30, fontSize: 13 }}>
+          <Avatar
+            src={r.image ?? undefined}
+            sx={{ width: 30, height: 30, fontSize: "var(--lh-text-sm)" }}
+          >
             {r.name[0]?.toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>

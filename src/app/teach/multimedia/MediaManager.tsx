@@ -871,7 +871,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                   sx={{
                     px: 0.75,
                     py: 0.125,
-                    fontSize: "0.75rem",
+                    fontSize: "var(--lh-text-xs)",
                     fontWeight: 600,
                     lineHeight: 1,
                     borderRadius: "10px",
@@ -1178,7 +1178,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                           py: 0.35,
                           px: 1.25,
                           minHeight: 28,
-                          fontSize: "0.8125rem",
+                          fontSize: "var(--lh-text-sm)",
                           fontWeight: 600,
                         }}
                       >

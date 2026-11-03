@@ -48,7 +48,10 @@ export default function HighlightEditPopover({
       placement="bottom"
       sx={{ zIndex: (theme) => theme.zIndex.tooltip }}
     >
-      <Paper elevation={4} sx={{ p: 1.5, borderRadius: "12px", width: 300, maxWidth: "90vw" }}>
+      <Paper
+        elevation={4}
+        sx={{ p: 1.5, borderRadius: "var(--lh-radius-sm)", width: 300, maxWidth: "90vw" }}
+      >
         <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
           {NOTE_COLOR_KEYS.map((key) => (
             <Tooltip key={key} title={t(`courses.notes.colors.${key}`)}>

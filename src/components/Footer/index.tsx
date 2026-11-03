@@ -153,7 +153,7 @@ export default function SiteFooter({
                 sx={{
                   fontFamily: "var(--font-display)",
                   fontWeight: 700,
-                  fontSize: "1rem",
+                  fontSize: "var(--lh-text-lg)",
                   letterSpacing: "-0.02em",
                 }}
               >

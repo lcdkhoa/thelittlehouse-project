@@ -10,7 +10,6 @@ import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartIn
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, ChevronIcon, XIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
 import { assembleBlankOptions, blankIsDropdown } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
@@ -422,7 +421,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           <Typography
             component="p"
             sx={{
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
@@ -726,7 +725,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                               justifyContent: "center",
                               border: "1.5px solid",
                               borderColor: edge,
-                              borderRadius: `${radius.sm}px`,
+                              borderRadius: "var(--lh-radius-sm)",
                               bgcolor: tint,
                               cursor: disabled ? "default" : "pointer",
                               transition: "border-color 0.15s ease, background-color 0.15s ease",
@@ -857,7 +856,7 @@ function AudioTranscriptBlock({
           borderRadius: "999px",
           px: 1.5,
           py: 0.25,
-          fontSize: 13,
+          fontSize: "var(--lh-text-sm)",
           color: "primary.main",
         }}
       >
@@ -868,10 +867,10 @@ function AudioTranscriptBlock({
           sx={{
             mt: 0.75,
             p: 1.5,
-            borderRadius: "12px",
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "action.hover",
             whiteSpace: "pre-wrap",
-            fontSize: 14,
+            fontSize: "var(--lh-text-md)",
             lineHeight: 1.7,
           }}
         >

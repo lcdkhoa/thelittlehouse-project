@@ -11,7 +11,6 @@ import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
-import { tokens } from "@/styles/color";
 import { BANK_TYPES } from "./bank-types";
 
 // Media attached to a bank question/answer (quiz_media, D-140; AUDIO added D-192).
@@ -198,7 +197,7 @@ export default function BankPickerDialog({
                 alignItems: "flex-start",
                 gap: 1,
                 p: 1.25,
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor: selected[row.id] ? "primary.main" : "divider",
                 cursor: "pointer",

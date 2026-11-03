@@ -13,7 +13,6 @@ import type { ReactNode } from "react";
 import { UserPlusIcon, UsersIcon } from "@/components/icons";
 import LessonTypeIcon from "@/components/LessonTypeIcon";
 import { useLocale } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { resolveLocale } from "@/utils/resolve-locale";
 import type { HeroRailData } from "./HeroChapterRail";
 import { LANE_COLOR, type LandingLane, type LandingStrings } from "./content";
@@ -188,7 +187,7 @@ export default function LinkSpine({
               textOverflow: "ellipsis",
               px: 1.5,
               py: 0.75,
-              borderRadius: `${tokens.radius.pill}px`,
+              borderRadius: "var(--lh-radius-pill)",
               border: "1px solid",
               borderColor: `${accent}.200`,
               bgcolor: "background.paper",

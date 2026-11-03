@@ -39,7 +39,6 @@ import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type SubmissionType = "TEXT" | "FILE";
@@ -354,7 +353,7 @@ export default function AssignmentConfigPanel({
         variant="outlined"
         sx={{
           p: { xs: 2, md: 3 },
-          borderRadius: `${tokens.radius.lg}px`,
+          borderRadius: "var(--lh-radius-lg)",
           display: "flex",
           justifyContent: "center",
         }}
@@ -367,7 +366,7 @@ export default function AssignmentConfigPanel({
   return (
     <Paper
       variant="outlined"
-      sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.lg}px`, position: "relative" }}
+      sx={{ p: { xs: 2, md: 3 }, borderRadius: "var(--lh-radius-lg)", position: "relative" }}
     >
       <LoadingOverlay open={busy} />
       <Stack
@@ -417,7 +416,7 @@ export default function AssignmentConfigPanel({
                     display: "flex",
                     alignItems: "center",
                     bgcolor: "action.hover",
-                    borderRadius: `${tokens.radius.sm}px`,
+                    borderRadius: "var(--lh-radius-sm)",
                     fontWeight: 600,
                   }}
                 >

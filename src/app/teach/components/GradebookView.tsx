@@ -54,7 +54,7 @@ function CellLink({ href, children }: { href: string; children: React.ReactNode 
         alignItems: "center",
         px: 0.75,
         py: 0.25,
-        borderRadius: `${tokens.radius.xs}px`,
+        borderRadius: "var(--lh-radius-xs)",
         color: "inherit",
         textDecoration: "none",
         "&:hover": { backgroundColor: "action.hover" },
@@ -330,7 +330,7 @@ export default function GradebookView({
                 component="span"
                 sx={{
                   display: "block",
-                  fontSize: 11,
+                  fontSize: "var(--lh-text-2xs)",
                   fontWeight: 700,
                   textTransform: "uppercase",
                   letterSpacing: "0.1em",

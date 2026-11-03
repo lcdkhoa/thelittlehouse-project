@@ -79,7 +79,7 @@ export default function HeaderClockWidget() {
           <Box
             component="span"
             sx={{
-              fontSize: "0.75rem",
+              fontSize: "var(--lh-text-xs)",
               fontWeight: 500,
               color: "text.secondary",
               opacity: 0.8,

@@ -231,7 +231,7 @@ export default function CourseFileHub({
             px: 1.5,
             py: 1,
             mb: 1.5,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "primary.main",
             color: "primary.contrastText",
           }}
@@ -292,7 +292,7 @@ export default function CourseFileHub({
               p: 2,
               border: "1.5px solid",
               borderColor: "primary.light",
-              borderRadius: `${tokens.radius.md}px`,
+              borderRadius: "var(--lh-radius-md)",
               bgcolor: "action.hover",
             }}
           >
@@ -326,7 +326,7 @@ export default function CourseFileHub({
                   mb: 1,
                   border: "1px solid",
                   borderColor: "divider",
-                  borderRadius: `${tokens.radius.md}px`,
+                  borderRadius: "var(--lh-radius-md)",
                   overflow: "hidden",
                   "&::before": {
                     content: '""',
@@ -429,7 +429,7 @@ export default function CourseFileHub({
                     textAlign: "left",
                     border: "1.5px solid",
                     borderColor: isSel ? "primary.main" : "divider",
-                    borderRadius: `${tokens.radius.md}px`,
+                    borderRadius: "var(--lh-radius-md)",
                     bgcolor: "background.paper",
                     cursor: "pointer",
                     font: "inherit",
@@ -448,7 +448,7 @@ export default function CourseFileHub({
                     variant="caption"
                     sx={{
                       px: 0.75,
-                      borderRadius: `${tokens.radius.xs}px`,
+                      borderRadius: "var(--lh-radius-xs)",
                       bgcolor: "action.hover",
                       color: f.lessonId ? "text.secondary" : "primary.main",
                       fontWeight: 700,
@@ -513,7 +513,7 @@ export default function CourseFileHub({
             alignItems: "flex-start",
             p: 1.25,
             border: "none",
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "transparent",
             cursor: "pointer",
             font: "inherit",
@@ -541,7 +541,7 @@ export default function CourseFileHub({
                 alignItems: "flex-start",
                 p: 1.25,
                 border: "none",
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 bgcolor: "transparent",
                 cursor: "pointer",
                 font: "inherit",
@@ -633,7 +633,7 @@ function FileChip({ file, t }: { file: Attachment; t: Translator }) {
         py: 0.5,
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: `${tokens.radius.xs}px`,
+        borderRadius: "var(--lh-radius-xs)",
         bgcolor: "background.paper",
       }}
     >
@@ -677,7 +677,7 @@ function TypeChip({
         flexShrink: 0,
         display: "grid",
         placeItems: "center",
-        borderRadius: `${tokens.radius.xs}px`,
+        borderRadius: "var(--lh-radius-xs)",
         bgcolor: "action.hover",
         color: TONE_COLOR[attachmentTone(mime)],
         fontSize: small ? 8 : 9.5,

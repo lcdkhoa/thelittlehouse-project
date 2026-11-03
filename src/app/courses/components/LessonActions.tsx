@@ -219,7 +219,7 @@ export default function LessonActions({
         sx={{
           position: "relative",
           overflow: "visible",
-          borderRadius: "12px",
+          borderRadius: "var(--lh-radius-sm)",
           textTransform: "none",
           fontWeight: 700,
           px: 3,

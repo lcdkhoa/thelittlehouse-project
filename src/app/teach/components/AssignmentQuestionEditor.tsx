@@ -22,7 +22,6 @@ import {
   type AssignmentChoiceOption,
   type AssignmentQuestion,
 } from "@/lib/assignment-questions";
-import { tokens } from "@/styles/color";
 
 export interface AssignmentQuestionEditorProps {
   question: AssignmentQuestion;
@@ -64,7 +63,7 @@ export default function AssignmentQuestionEditor({
       variant="outlined"
       role="group"
       aria-labelledby={`assignment-q${index}-heading`}
-      sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.md}px` }}
+      sx={{ p: { xs: 2, md: 3 }, borderRadius: "var(--lh-radius-md)" }}
     >
       <Stack
         direction="row"
@@ -382,7 +381,7 @@ export default function AssignmentQuestionEditor({
           p: 2,
           border: 1,
           borderColor: "divider",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           bgcolor: "action.hover",
         }}
       >

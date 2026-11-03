@@ -6,7 +6,6 @@ import { useMemo } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import ModernButton from "@/components/ModernButton";
-import { radius } from "@/styles/brand.config";
 import type { SerializedEnrollment } from "../data";
 
 /** "Continue learning" hero — the most recently touched in-progress course.
@@ -29,7 +28,7 @@ export default function ResumeHero({
       elevation={1}
       sx={{
         mb: 4,
-        borderRadius: `${radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",

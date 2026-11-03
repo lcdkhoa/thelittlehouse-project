@@ -498,7 +498,7 @@ export default function LessonPane({
                 sx={{
                   p: 2.5,
                   mb: 3,
-                  borderRadius: "18px",
+                  borderRadius: "var(--lh-radius-md)",
                   border: "1px solid",
                   borderColor: "warning.main",
                   background: (theme) => {
@@ -537,7 +537,11 @@ export default function LessonPane({
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
+                      sx={{
+                        color: "text.secondary",
+                        fontSize: "var(--lh-text-sm)",
+                        lineHeight: 1.4,
+                      }}
                     >
                       {hasCertificate
                         ? t("courses.player.congratsBody")
@@ -1087,7 +1091,7 @@ function GuestLockedPanel({
     <Box
       sx={{
         p: { xs: 3, md: 4 },
-        borderRadius: "18px",
+        borderRadius: "var(--lh-radius-md)",
         border: "1px dashed",
         borderColor: "divider",
         bgcolor: "background.paper",
@@ -1166,7 +1170,7 @@ function LockedView({
     <Box
       sx={{
         p: { xs: 3, md: 4 },
-        borderRadius: "18px",
+        borderRadius: "var(--lh-radius-md)",
         border: "1px dashed",
         borderColor: "divider",
         bgcolor: "background.paper",
