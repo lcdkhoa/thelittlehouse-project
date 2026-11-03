@@ -22,6 +22,7 @@ import {
   getCourseLessonStats,
   getGradingQueue,
   getGradingQueueCounts,
+  getOverdueStudentsForLesson,
   getPendingCountByCourse,
   getSubmittedLessonsQueue,
   hasTeacherCourses,
@@ -1021,5 +1022,59 @@ describe("getCourseLessonStats — hạn của lớp đang xem", () => {
     const [stat] = await getCourseLessonStats("c1", { classId: "clsA" });
     expect(stat.dueAt).toEqual(classDue);
     expect(stat.missing).toBe(0);
+  });
+});
+
+describe("getOverdueStudentsForLesson", () => {
+  const teacher = { id: "t1", role: "teacher" };
+  const now = new Date("2026-11-03T12:00:00Z");
+  const pastDue = new Date("2026-11-01T00:00:00Z");
+  const futureDue = new Date("2026-11-10T00:00:00Z");
+
+  it("chỉ thành viên MANAGED ACTIVE quá hạn theo resolveDueAt của lớp mình", async () => {
+    prismaMock.assignment.findFirst.mockResolvedValue({
+      id: "a1",
+      dueAt: pastDue,
+      lesson: {
+        id: "l1",
+        module: { courseId: "c1" },
+        classOverrides: [{ classId: "clsB", dueAt: futureDue }],
+      },
+    });
+
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "clsA", courseId: "c1", status: "ACTIVE" },
+      { id: "clsB", courseId: "c1", status: "ACTIVE" },
+    ]);
+
+    mockedGetClassMemberIds.mockImplementation(async (id: string) => {
+      if (id === "clsA") return ["u1", "u2"];
+      if (id === "clsB") return ["u3"];
+      return [];
+    });
+
+    // u1 đã nộp; u2 chưa nộp
+    prismaMock.submission.findMany.mockResolvedValue([{ userId: "u1" }]);
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u2", name: "Nguyễn Văn B" }]);
+
+    const res = await getOverdueStudentsForLesson(teacher, "l1", now);
+
+    expect(res).toEqual([{ userId: "u2", name: "Nguyễn Văn B", dueAt: pastDue }]);
+  });
+
+  it("học sinh lớp OPEN không có trong danh sách", async () => {
+    prismaMock.assignment.findFirst.mockResolvedValue({
+      id: "a1",
+      dueAt: pastDue,
+      lesson: {
+        id: "l1",
+        module: { courseId: "c1" },
+        classOverrides: [],
+      },
+    });
+    prismaMock.class.findMany.mockResolvedValue([]);
+
+    const res = await getOverdueStudentsForLesson(teacher, "l1", now);
+    expect(res).toEqual([]);
   });
 });

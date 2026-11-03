@@ -1881,3 +1881,7 @@ export const commentTemplateCreateSchema = z.object({
     .min(1, "errors.field.required")
     .max(500, "errors.field.commentTemplateTooLong"),
 });
+
+export const lessonReminderSchema = z.object({
+  userIds: z.array(z.string().min(1)).optional(),
+});

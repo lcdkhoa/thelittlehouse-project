@@ -319,6 +319,45 @@ export interface AttentionItem {
  */
 const ATTENTION_SCAN_CAP = 500;
 
+export interface OverdueClassBatch {
+  classId: string;
+  due: Date;
+  members: string[];
+}
+
+/**
+ * Tính các nhóm học sinh theo từng lớp MANAGED đã quá hạn nộp bài.
+ * Dùng CHUNG luật giữa `getAttentionItems` và `getOverdueStudentsForLesson` (D-433).
+ */
+export function resolveOverdueBatches(
+  assignment: {
+    dueAt: Date | null;
+    lesson: {
+      classOverrides: { classId: string; dueAt: Date | null }[];
+    };
+  },
+  managedClasses: { id: string; courseId: string; status: string }[],
+  courseId: string,
+  membersByClass: Map<string, string[]>,
+  now: Date,
+): OverdueClassBatch[] {
+  const dueByClass = new Map(assignment.lesson.classOverrides.map((o) => [o.classId, o.dueAt]));
+  const counted = new Set<string>();
+  const batches: OverdueClassBatch[] = [];
+
+  for (const c of managedClasses) {
+    if (c.courseId !== courseId) continue;
+    const due = dueByClass.has(c.id) ? (dueByClass.get(c.id) ?? null) : assignment.dueAt;
+    if (!due || due >= now) continue;
+    const members = (membersByClass.get(c.id) ?? []).filter((u) => !counted.has(u));
+    if (members.length === 0) continue;
+    members.forEach((u) => counted.add(u));
+    batches.push({ classId: c.id, due, members });
+  }
+
+  return batches;
+}
+
 /**
  * (d) cảnh báo liêm chính + (e) quá hạn chưa nộp.
  *
@@ -428,24 +467,17 @@ export async function getAttentionItems(
   const overdue: AttentionItem[] = [];
   for (const a of overdueAssignments) {
     const courseId = a.lesson.module.course.id;
-    const dueByClass = new Map(a.lesson.classOverrides.map((o) => [o.classId, o.dueAt]));
-    const counted = new Set<string>();
+    const batches = resolveOverdueBatches(a, managedClasses, courseId, membersByClass, now);
     let missing = 0;
     let total = 0;
     let earliest: Date | null = null;
-    for (const c of managedClasses) {
-      if (c.courseId !== courseId) continue;
-      const due = dueByClass.has(c.id) ? (dueByClass.get(c.id) ?? null) : a.dueAt;
-      if (!due || due >= now) continue;
-      const members = (membersByClass.get(c.id) ?? []).filter((u) => !counted.has(u));
-      if (members.length === 0) continue;
-      members.forEach((u) => counted.add(u));
+    for (const b of batches) {
       const submitted = await prisma.submission.count({
-        where: { assignmentId: a.id, userId: { in: members } },
+        where: { assignmentId: a.id, userId: { in: b.members } },
       });
-      missing += Math.max(0, members.length - submitted);
-      total += members.length;
-      if (!earliest || due < earliest) earliest = due;
+      missing += Math.max(0, b.members.length - submitted);
+      total += b.members.length;
+      if (!earliest || b.due < earliest) earliest = b.due;
     }
     if (missing === 0) continue;
     overdue.push({
@@ -466,6 +498,95 @@ export async function getAttentionItems(
   );
   overdue.sort((x, y) => (x.dueAt?.getTime() ?? 0) - (y.dueAt?.getTime() ?? 0));
   return [...integrity, ...overdue];
+}
+
+export interface OverdueStudent {
+  userId: string;
+  name: string | null;
+  dueAt: Date;
+}
+
+/**
+ * Danh sách học sinh của các lớp MANAGED đang ACTIVE quá hạn nộp một bài tập (D-433).
+ * Dùng CHUNG luật với `getAttentionItems` qua `resolveOverdueBatches`.
+ */
+export async function getOverdueStudentsForLesson(
+  user: HubUser,
+  lessonId: string,
+  now: Date,
+): Promise<OverdueStudent[]> {
+  const assignment = await prisma.assignment.findFirst({
+    where: {
+      lessonId,
+      lesson: {
+        module: {
+          course: courseFilter(user),
+        },
+      },
+    },
+    select: {
+      id: true,
+      dueAt: true,
+      lesson: {
+        select: {
+          id: true,
+          module: { select: { courseId: true } },
+          classOverrides: {
+            where: { dueSet: true },
+            select: { classId: true, dueAt: true },
+          },
+        },
+      },
+    },
+  });
+  if (!assignment) return [];
+
+  const courseId = assignment.lesson.module.courseId;
+  const managedClasses = await prisma.class.findMany({
+    where: { courseId, kind: "MANAGED" },
+    select: { id: true, courseId: true, status: true },
+  });
+  managedClasses.sort((x, y) => (x.status === y.status ? 0 : x.status === "ACTIVE" ? -1 : 1));
+
+  const membersByClass = new Map<string, string[]>();
+  await Promise.all(
+    managedClasses.map(async (c) => {
+      membersByClass.set(c.id, await getClassMemberIds(c.id));
+    }),
+  );
+
+  const batches = resolveOverdueBatches(assignment, managedClasses, courseId, membersByClass, now);
+  const userDueMap = new Map<string, Date>();
+  for (const b of batches) {
+    for (const u of b.members) {
+      userDueMap.set(u, b.due);
+    }
+  }
+  if (userDueMap.size === 0) return [];
+
+  const candidateIds = [...userDueMap.keys()];
+  const submissions = await prisma.submission.findMany({
+    where: {
+      assignmentId: assignment.id,
+      userId: { in: candidateIds },
+    },
+    select: { userId: true },
+  });
+  const submittedSet = new Set(submissions.map((s) => s.userId));
+  const missingUserIds = candidateIds.filter((u) => !submittedSet.has(u));
+  if (missingUserIds.length === 0) return [];
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: missingUserIds } },
+    select: { id: true, name: true },
+  });
+  const userMap = new Map(users.map((u) => [u.id, u.name]));
+
+  return missingUserIds.map((userId) => ({
+    userId,
+    name: userMap.get(userId) ?? null,
+    dueAt: userDueMap.get(userId)!,
+  }));
 }
 
 export interface LessonStat {

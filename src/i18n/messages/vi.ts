@@ -1315,6 +1315,11 @@ export const vi = {
       noAudioSource: "Bài học âm thanh này chưa được liên kết nguồn phát.",
       readingComingSoon: "Nội dung bài đọc sẽ sớm được cập nhật.",
       instructionsTitle: "Thông tin bài học",
+      reminderTitle: "Nhắc nộp bài tập",
+      reminderBody:
+        'Bài tập "{lessonTitle}" của khoá "{courseTitle}" đã qua hạn nộp. Hãy nộp bài nhé!',
+      reminderSent: "Đã nhắc {sent} em",
+      reminderSkipped: "({skipped} em đã được nhắc trong 24 giờ qua)",
       assignmentInstructionsTitle: "Hướng dẫn của giáo viên",
       prevItem: "Bài trước",
       nextItem: "Bài tiếp",

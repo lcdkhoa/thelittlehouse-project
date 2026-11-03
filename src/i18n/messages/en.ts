@@ -1318,6 +1318,11 @@ export const en: Messages = {
       noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
       instructionsTitle: "Lesson information",
+      reminderTitle: "Assignment submission reminder",
+      reminderBody:
+        'Assignment "{lessonTitle}" in course "{courseTitle}" is overdue. Please submit your work!',
+      reminderSent: "Reminded {sent} students",
+      reminderSkipped: "({skipped} students were already reminded in the last 24 hours)",
       assignmentInstructionsTitle: "Teacher's instructions",
       prevItem: "Previous item",
       nextItem: "Next item",
