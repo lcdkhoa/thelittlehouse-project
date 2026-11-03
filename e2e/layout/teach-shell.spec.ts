@@ -15,17 +15,23 @@ import { gotoAndConfirm, measure, scrollables, viewportHeight } from "./measure"
 async function loginTeacher(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(1000);
-  await page.getByRole("textbox", { name: "Email" }).fill(email);
-  await page.getByRole("textbox", { name: /mật khẩu|password/i }).fill(password);
-  await page.locator('button[type="submit"]').click();
+  const emailInput = page.getByRole("textbox", { name: "Email" });
+  await emailInput.waitFor({ state: "visible" });
+  await expect(emailInput).toBeEditable();
+  await emailInput.fill(email);
+
+  const passwordInput = page.getByRole("textbox", { name: /mật khẩu|password/i });
+  await expect(passwordInput).toBeEditable();
+  await passwordInput.fill(password);
+
+  const submitButton = page.locator('button[type="submit"]');
+  await expect(submitButton).toBeEnabled();
+  await submitButton.click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await page.waitForLoadState("networkidle");
 }
 
 test.describe("khung giáo viên", () => {
-  test.describe.configure({ mode: "serial" });
-
   let context: BrowserContext;
   let page: Page;
 
@@ -106,109 +112,79 @@ test.describe("khung giáo viên", () => {
     expect(asideAfter.bottom).toBeLessThanOrEqual(vh);
   });
 
-  test("dải rail ở 768px không làm trang tràn ngang", async () => {
-    // 1. Đặt viewport 768x900 và mở /teach
-    await page.setViewportSize({ width: 768, height: 900 });
-    await gotoAndConfirm(page, "/teach", /^\/teach$/);
-    await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
+  const VIEWPORTS = [
+    { width: 768, height: 900, name: "768px" },
+    { width: 390, height: 844, name: "390px" },
+  ] as const;
 
-    // 2. Khẳng định app-scroll không tràn ngang
-    const metrics = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="app-scroll"]') as HTMLElement | null;
-      if (!el) throw new Error("Không tìm thấy [data-testid='app-scroll']");
-      return {
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-      };
+  for (const vp of VIEWPORTS) {
+    test(`dải rail ở ${vp.name} không làm trang tràn ngang và không xuống dòng`, async () => {
+      // 1. Đặt viewport và mở /teach
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await gotoAndConfirm(page, "/teach", /^\/teach$/);
+      await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
+
+      // 2. T3: assert avatar trong header có nhãn gói (header .MuiBadge-badge hiển thị)
+      const badge = page.locator("header .MuiBadge-badge");
+      const isBadgeVisible = await badge.isVisible().catch(() => false);
+      if (!isBadgeVisible) {
+        throw new Error(
+          "LAYOUT_TEACHER_* phải là tài khoản có gói premium/ultra, nếu không phép kiểm tràn ngang không bắt được lỗi",
+        );
+      }
+
+      // 3. Khẳng định app-scroll không tràn ngang
+      const metrics = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="app-scroll"]') as HTMLElement | null;
+        if (!el) throw new Error("Không tìm thấy [data-testid='app-scroll']");
+        return {
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        };
+      });
+      expect(
+        metrics.scrollWidth,
+        `app-scroll tràn ngang: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
+      ).toBeLessThanOrEqual(metrics.clientWidth);
+
+      // 4. T2: Khẳng định mọi mục trong rail hiển thị đúng thứ tự và không mục nào xuống dòng
+      const { itemHeights, visibleHrefs, labelLines } = await page.evaluate(() => {
+        const links = Array.from(
+          document.querySelectorAll<HTMLAnchorElement>('[data-testid="teach-rail"] a'),
+        );
+        // Bỏ qua link logo bị ẩn (display: none ở xs/sm nên height = 0)
+        const visibleLinks = links.filter((a) => a.getBoundingClientRect().height > 0);
+        return {
+          itemHeights: visibleLinks.map((a) => Math.round(a.getBoundingClientRect().height)),
+          visibleHrefs: visibleLinks.map((a) => a.getAttribute("href")),
+          labelLines: visibleLinks.map((a) => {
+            const span = a.querySelector("span");
+            return span ? span.getClientRects().length : 0;
+          }),
+        };
+      });
+
+      // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
+      const hasPricing = visibleHrefs.includes("/pricing");
+      const expectedHrefs = [
+        "/teach",
+        "/teach/classroom",
+        "/teach/questions",
+        "/teach/multimedia",
+        "/teach/usage",
+        "/courses",
+        ...(hasPricing ? ["/pricing"] : []),
+      ];
+      expect(visibleHrefs).toEqual(expectedHrefs);
+      expect(itemHeights.length).toBe(expectedHrefs.length);
+      const firstHeight = itemHeights[0];
+      expect(firstHeight).toBeGreaterThan(0);
+      for (const h of itemHeights) {
+        expect(h).toBe(firstHeight);
+      }
+      for (const lines of labelLines) {
+        expect(lines).toBe(1);
+      }
     });
-    expect(
-      metrics.scrollWidth,
-      `app-scroll tràn ngang: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
-    ).toBeLessThanOrEqual(metrics.clientWidth);
-
-    // 3. Khẳng định mọi mục trong rail đang hiển thị cao bằng nhau (không mục nào xuống dòng)
-    const { itemHeights, visibleHrefs } = await page.evaluate(() => {
-      const links = Array.from(
-        document.querySelectorAll<HTMLAnchorElement>('[data-testid="teach-rail"] a'),
-      );
-      // Bỏ qua link logo bị ẩn (display: none ở xs/sm nên height = 0)
-      const visibleLinks = links.filter((a) => a.getBoundingClientRect().height > 0);
-      return {
-        itemHeights: visibleLinks.map((a) => Math.round(a.getBoundingClientRect().height)),
-        visibleHrefs: visibleLinks.map((a) => a.getAttribute("href")),
-      };
-    });
-
-    // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
-    const hasPricing = visibleHrefs.includes("/pricing");
-    const expectedHrefs = [
-      "/teach",
-      "/teach/classroom",
-      "/teach/questions",
-      "/teach/multimedia",
-      "/teach/usage",
-      "/courses",
-      ...(hasPricing ? ["/pricing"] : []),
-    ];
-    expect(visibleHrefs).toEqual(expectedHrefs);
-    expect(itemHeights.length).toBe(expectedHrefs.length);
-    const firstHeight = itemHeights[0];
-    expect(firstHeight).toBeGreaterThan(0);
-    for (const h of itemHeights) {
-      expect(h).toBe(firstHeight);
-    }
-  });
-
-  test("dải rail ở 390px không làm trang tràn ngang", async () => {
-    // 1. Đặt viewport 390x844 (mobile) và mở /teach
-    await page.setViewportSize({ width: 390, height: 844 });
-    await gotoAndConfirm(page, "/teach", /^\/teach$/);
-    await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
-
-    // 2. Khẳng định app-scroll không tràn ngang
-    const metrics = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="app-scroll"]') as HTMLElement | null;
-      if (!el) throw new Error("Không tìm thấy [data-testid='app-scroll']");
-      return {
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-      };
-    });
-    expect(
-      metrics.scrollWidth,
-      `app-scroll tràn ngang: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
-    ).toBeLessThanOrEqual(metrics.clientWidth);
-
-    // 3. Khẳng định mọi mục trong rail đang hiển thị cao bằng nhau (không mục nào xuống dòng)
-    const { itemHeights, visibleHrefs } = await page.evaluate(() => {
-      const links = Array.from(
-        document.querySelectorAll<HTMLAnchorElement>('[data-testid="teach-rail"] a'),
-      );
-      // Bỏ qua link logo bị ẩn (display: none ở xs/sm nên height = 0)
-      const visibleLinks = links.filter((a) => a.getBoundingClientRect().height > 0);
-      return {
-        itemHeights: visibleLinks.map((a) => Math.round(a.getBoundingClientRect().height)),
-        visibleHrefs: visibleLinks.map((a) => a.getAttribute("href")),
-      };
-    });
-
-    // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
-    const hasPricing = visibleHrefs.includes("/pricing");
-    const expectedHrefs = [
-      "/teach",
-      "/teach/classroom",
-      "/teach/questions",
-      "/teach/multimedia",
-      "/teach/usage",
-      "/courses",
-      ...(hasPricing ? ["/pricing"] : []),
-    ];
-    expect(visibleHrefs).toEqual(expectedHrefs);
-    expect(itemHeights.length).toBe(expectedHrefs.length);
-    const firstHeight = itemHeights[0];
-    expect(firstHeight).toBeGreaterThan(0);
-    for (const h of itemHeights) {
-      expect(h).toBe(firstHeight);
-    }
-  });
+  }
 });

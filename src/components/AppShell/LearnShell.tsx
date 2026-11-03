@@ -288,9 +288,7 @@ export default function LearnShell({ children }: LearnShellProps) {
       >
         {LEARN_TABBAR_ITEMS.map((it) => {
           const active =
-            it.href === "/my-learning"
-              ? pathname === "/my-learning"
-              : it.href === tabbarActiveHref;
+            it.href === "/my-learning" ? pathname === "/my-learning" : it.href === tabbarActiveHref;
           const Icon = it.icon;
           return (
             <Box

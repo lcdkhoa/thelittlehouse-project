@@ -167,9 +167,9 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     >;
     expect(media).toBeDefined();
     expect(media['body:has([data-tabbar]) [data-testid="app-scroll"]']).toBeDefined();
-    expect(
-      media['body:has([data-tabbar]) [data-testid="app-scroll"]'].paddingBottom,
-    ).toBe("var(--lh-tabbar-h)");
+    expect(media['body:has([data-tabbar]) [data-testid="app-scroll"]'].paddingBottom).toBe(
+      "var(--lh-tabbar-h)",
+    );
   });
 
   it("chuỗi test-id app-scroll dùng trong luật đệm đáy khớp data-testid thật trong ClientWrapper (F8)", () => {

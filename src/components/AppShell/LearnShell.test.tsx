@@ -144,7 +144,9 @@ describe("LearnShell", () => {
       "/my-learning/notes",
       "/my-learning/certificates",
     ]);
-    const completedLink = within(chipNav as HTMLElement).getByRole("link", { name: /đã hoàn thành/i });
+    const completedLink = within(chipNav as HTMLElement).getByRole("link", {
+      name: /đã hoàn thành/i,
+    });
     expect(completedLink).toHaveAttribute("aria-current", "page");
   });
 
@@ -172,5 +174,4 @@ describe("LearnShell", () => {
     const inProgressLink2 = within(bottomNav2).getByRole("link", { name: /đang học/i });
     expect(inProgressLink2).not.toHaveAttribute("aria-current");
   });
-
 });
