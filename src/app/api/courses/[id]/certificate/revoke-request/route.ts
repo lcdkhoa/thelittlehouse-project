@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         sendEmail({
           to: a.email,
           subject: `[Little House] Yêu cầu thu hồi chứng chỉ ${cert.code}`,
-          html: `<p>Giáo viên yêu cầu thu hồi chứng chỉ <b>${cert.code}</b> của học viên <b>${cert.studentName}</b>.</p><p>Lý do: ${reason}</p><p><a href="${APP_URL}/admin/certificates">Xử lý tại trang quản trị</a></p>`,
+          html: `<p>Giáo viên yêu cầu thu hồi chứng chỉ <b>${cert.code}</b> của học sinh <b>${cert.studentName}</b>.</p><p>Lý do: ${reason}</p><p><a href="${APP_URL}/admin/certificates">Xử lý tại trang quản trị</a></p>`,
           text: `Yêu cầu thu hồi chứng chỉ ${cert.code} (${cert.studentName}). Lý do: ${reason}`,
         }),
       ),

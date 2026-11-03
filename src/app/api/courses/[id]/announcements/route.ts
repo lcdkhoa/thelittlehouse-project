@@ -102,7 +102,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             select: { email: true },
           })
         : [];
-      const subject = `[${course?.title ?? "Khóa học"}] ${title}`;
+      const subject = `[${course?.title ?? "Khoá học"}] ${title}`;
       const html = `<p>${escapeHtml(body)}</p>`;
       await Promise.allSettled(
         students

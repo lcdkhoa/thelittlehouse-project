@@ -88,7 +88,7 @@ describe("UnlockForm", () => {
     fireEvent.change(document.querySelector('input[type="password"]') as HTMLInputElement, {
       target: { value: "sai" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Mở khóa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mở khoá" }));
 
     const input = document.querySelector('input[type="password"]') as HTMLInputElement;
     await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));

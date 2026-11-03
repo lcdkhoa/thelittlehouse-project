@@ -45,9 +45,9 @@ describe("OnboardingRolePage", () => {
     );
   });
 
-  it("chọn học viên thì về trang khoá học", async () => {
+  it("chọn học sinh thì về trang khoá học", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/account/role",
@@ -58,7 +58,7 @@ describe("OnboardingRolePage", () => {
   it("lỗi mạng thì hiện banner và KHÔNG điều hướng — nếu không người dùng bị đá về đây ngay", async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) as never;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
@@ -66,14 +66,14 @@ describe("OnboardingRolePage", () => {
   it("sau lỗi vẫn bấm lại được — không được kẹt ở trạng thái đang lưu", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("offline")) as never;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ success: true, data: { id: "u1", role: "student" } }),
     }) as never;
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
   });
 
@@ -114,10 +114,10 @@ describe("OnboardingRolePage", () => {
       vi.unstubAllGlobals();
     });
 
-    it("học viên đi tới next", async () => {
+    it("học sinh đi tới next", async () => {
       withSearch(`?next=${encodeURIComponent(SHARE)}`);
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
       await waitFor(() => expect(push).toHaveBeenCalledWith(SHARE));
     });
 
@@ -132,7 +132,7 @@ describe("OnboardingRolePage", () => {
     it("từ chối next trỏ ra ngoài (open redirect)", async () => {
       withSearch("?next=https%3A%2F%2Fevil.com");
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
       await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
     });
   });

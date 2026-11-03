@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         await createTransactionalNotification({
           userId: u.id,
           title: "Bạn được mời vào một lớp",
-          body: `Bạn được mời vào một lớp của khóa "${course?.title ?? ""}".`,
+          body: `Bạn được mời vào một lớp của khoá "${course?.title ?? ""}".`,
           ctaUrl: "/my-learning",
           icon: "GroupsOutlined",
           data: { courseId, classId },

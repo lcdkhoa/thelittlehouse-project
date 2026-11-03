@@ -113,8 +113,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Send a USER notification to the invitee.
     await createTransactionalNotification({
       userId: invitee.id,
-      title: "Lời mời làm trợ giảng",
-      body: `Bạn được mời làm trợ giảng cho khóa "${course?.title ?? ""}".`,
+      title: "Lời mời làm giáo viên phụ",
+      body: `Bạn được mời làm giáo viên phụ cho khoá "${course?.title ?? ""}".`,
       ctaUrl: `/teach/courses/${id}`,
       data: { courseId: id, type: "co_teacher_invite" },
       createdBy: ctx.user!.id,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  BANNED_VI_TERMS,
+  bannedTerms,
   collectUsages,
   extractKeys,
   findUnmappedKeys,
@@ -91,5 +93,27 @@ describe("findUnmappedKeys — chính cái CI chặn", () => {
       missing.map((m) => `${m.key} (${m.files.join(", ")})`),
       "khoá i18n mồ côi ⇒ người dùng thấy chuỗi thô",
     ).toEqual([]);
+  });
+});
+
+describe("bannedTerms (D-433)", () => {
+  it("BANNED_VI_TERMS chứa các biểu thức cho từ cấm", () => {
+    expect(BANNED_VI_TERMS.length).toBeGreaterThan(0);
+  });
+
+  it("bắt đúng các từ cấm độc lập", () => {
+    expect(bannedTerms("Khóa học")).toContain("Khóa");
+    expect(bannedTerms("Khoá học")).toEqual([]);
+    expect(bannedTerms("Trợ giảng")).toContain("Trợ giảng");
+    expect(bannedTerms("Học viên lớp")).toContain("Học viên");
+    expect(bannedTerms("đồng giảng khóa mới")).toEqual(
+      expect.arrayContaining(["đồng giảng", "khóa"]),
+    );
+    expect(bannedTerms("tinh thần Momentum")).toContain("Momentum");
+  });
+
+  it("bỏ qua biến chèn trong {...}", () => {
+    expect(bannedTerms("dừng ở {module}")).toEqual([]);
+    expect(bannedTerms("{modules} module")).toContain("module");
   });
 });

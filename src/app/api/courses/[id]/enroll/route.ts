@@ -126,7 +126,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
           await createTransactionalNotification({
             userId: targetUserId,
             title: "Bạn đã bị hủy ghi danh",
-            body: `Bạn đã được gỡ khỏi khóa học "${course.title}".`,
+            body: `Bạn đã được gỡ khỏi khoá học "${course.title}".`,
             ctaUrl: `/courses`,
             icon: "PersonRemoveOutlined",
             data: { courseId },
@@ -192,8 +192,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
           [...recipients].map((recipientId) =>
             createTransactionalNotification({
               userId: recipientId,
-              title: "Học viên hủy ghi danh",
-              body: `${who} đã hủy ghi danh khóa học "${course.title}".`,
+              title: "Học sinh hủy ghi danh",
+              body: `${who} đã hủy ghi danh khoá học "${course.title}".`,
               ctaUrl: `/teach/courses/${courseId}`,
               icon: "PersonRemoveOutlined",
               data: { courseId },

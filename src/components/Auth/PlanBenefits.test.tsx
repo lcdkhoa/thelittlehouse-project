@@ -43,7 +43,7 @@ describe("PlanBenefits", () => {
 
   it("localizes the unit into Vietnamese", () => {
     renderWithProviders(<PlanBenefits tier="ultra" benefits={benefits} />, { locale: "vi" });
-    expect(screen.getByText("1000 khóa")).toBeInTheDocument();
+    expect(screen.getByText("1000 khoá")).toBeInTheDocument();
   });
 
   it("marks a disabled boolean feature as not included", () => {

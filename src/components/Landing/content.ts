@@ -442,7 +442,7 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
             icon: "certificate",
             title: "Dạy kỹ năng cho người đi làm",
             points: [
-              "Khoá tự học — học viên vào bất cứ lúc nào, tiến độ tự lưu.",
+              "Khoá tự học — học sinh vào bất cứ lúc nào, tiến độ tự lưu.",
               "Học xong có chứng chỉ mã QR, ai cũng quét kiểm chứng được.",
             ],
           },
@@ -468,7 +468,7 @@ export const LANDING_COPY: Record<Locale, LandingStrings> = {
       ctaSecondary: "Tạo tài khoản miễn phí",
       facts: [
         { value: "0đ", label: "học sinh luôn luôn miễn phí" },
-        { value: "1", label: "một tài khoản dùng cho mọi khóa học" },
+        { value: "1", label: "một tài khoản dùng cho mọi khoá học" },
         { value: "2", label: "ngôn ngữ Việt – Anh, đổi bằng một chạm" },
       ],
       proofFoot: "Mở link là học được — chấm xong hiện luôn đáp án đúng.",

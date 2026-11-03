@@ -103,11 +103,11 @@ describe("/admin/audits — filter → query param", () => {
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.type(screen.getByPlaceholderText("Tìm trong nhóm…"), "Khóa người dùng");
+    await user.type(screen.getByPlaceholderText("Tìm trong nhóm…"), "Khoá người dùng");
 
     expect(screen.queryByRole("button", { name: "Tạo gói" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Khóa người dùng" }));
+    await user.click(screen.getByRole("button", { name: "Khoá người dùng" }));
     await apply(user);
 
     expect(lastFetchUrl()).toContain("action=user.ban");
