@@ -18,7 +18,7 @@
 - **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
   `prod-v1.10.7-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
   `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-435 (2026-11-03) — agy là implementer, chỉ review 4 vai dùng Opus.
+- **Decision Log mới nhất:** D-436 (2026-11-03) — đợt 0 "Lề vở" xong trên `feat/le-vo-phase0-tokens`, chưa merge.
 - **Việc đang làm (2026-11-03):** revamp UI "Lề vở" (D-433, D-434), sáu đợt. Spec
   `docs/superpowers/specs/2026-11-03-ui-revamp-le-vo-design.md`. Chưa có plan, chưa có code. Chỉ
   bắt đầu khi controller đưa brief.
