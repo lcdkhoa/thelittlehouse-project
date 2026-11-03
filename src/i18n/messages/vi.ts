@@ -1719,6 +1719,7 @@ export const vi = {
       },
     },
     nav: {
+      today: "Hôm nay",
       courses: "Khoá học",
       students: "Học sinh",
       media: "Thư viện media",

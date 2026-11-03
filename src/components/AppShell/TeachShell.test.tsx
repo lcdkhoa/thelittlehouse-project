@@ -56,7 +56,7 @@ describe("TeachShell", () => {
     expect(screen.getByText("Child content")).toBeInTheDocument();
   });
 
-  it("renders an aside with aria-label from i18n containing the 5 teach items", () => {
+  it("renders an aside with aria-label from i18n containing the 6 teach items", () => {
     renderWithProviders(
       <TeachShell>
         <div>Content</div>
@@ -72,10 +72,66 @@ describe("TeachShell", () => {
     const links = within(aside).getAllByRole("link");
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/teach");
+    expect(hrefs).toContain("/teach/courses");
     expect(hrefs).toContain("/teach/classroom");
     expect(hrefs).toContain("/teach/questions");
     expect(hrefs).toContain("/teach/multimedia");
     expect(hrefs).toContain("/teach/usage");
+  });
+
+  it("marks exact /teach as active for Hôm nay, not for Khoá học", () => {
+    vi.mocked(usePathname).mockReturnValue("/teach");
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    const todayLink = within(aside).getByRole("link", { name: /hôm nay/i });
+    const coursesLink = within(aside).getByRole("link", { name: /^khoá học$/i });
+
+    expect(todayLink).toHaveAttribute("aria-current", "page");
+    expect(coursesLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks /teach/courses/abc as active for Khoá học, not for Hôm nay", () => {
+    vi.mocked(usePathname).mockReturnValue("/teach/courses/abc");
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByRole("complementary", {
+      name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+    });
+    const todayLink = within(aside).getByRole("link", { name: /hôm nay/i });
+    const coursesLink = within(aside).getByRole("link", { name: /^khoá học$/i });
+
+    expect(coursesLink).toHaveAttribute("aria-current", "page");
+    expect(todayLink).not.toHaveAttribute("aria-current");
+  });
+
+  it("does not activate any rail item for non-rail sub-routes like /teach/lessons/x or /teach/transfers/x", () => {
+    for (const subpath of ["/teach/lessons/x", "/teach/transfers/x"]) {
+      vi.mocked(usePathname).mockReturnValue(subpath);
+      const { unmount } = renderWithProviders(
+        <TeachShell>
+          <div>Content</div>
+        </TeachShell>,
+        { locale: "vi" },
+      );
+      const aside = screen.getByRole("complementary", {
+        name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
+      });
+      const links = within(aside).getAllByRole("link");
+      const active = links.filter((l) => l.getAttribute("aria-current") === "page");
+      expect(active).toHaveLength(0);
+      unmount();
+    }
   });
 
   it("marks longest-prefix active item with aria-current='page'", () => {

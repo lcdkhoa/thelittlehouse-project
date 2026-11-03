@@ -2,6 +2,7 @@ import {
   BookOpenIcon,
   ChartBarIcon,
   ClipboardCheckIcon,
+  HomeIcon,
   ImageIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -14,7 +15,8 @@ export interface TeachNavItemDef {
 }
 
 export const TEACH_NAV_ITEMS: TeachNavItemDef[] = [
-  { href: "/teach", labelKey: "teach.nav.courses", icon: BookOpenIcon },
+  { href: "/teach", labelKey: "teach.nav.today", icon: HomeIcon },
+  { href: "/teach/courses", labelKey: "teach.nav.courses", icon: BookOpenIcon },
   { href: "/teach/classroom", labelKey: "teach.hub.navLabel", icon: UsersIcon },
   { href: "/teach/questions", labelKey: "teach.bank.link", icon: ClipboardCheckIcon },
   { href: "/teach/multimedia", labelKey: "teach.nav.media", icon: ImageIcon },

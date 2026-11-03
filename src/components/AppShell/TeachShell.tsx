@@ -27,9 +27,13 @@ export default function TeachShell({ children }: TeachShellProps) {
   const { user } = useAuth();
   const { t } = useTranslation();
 
-  // Longest-prefix match: /teach/classroom/abc activates /teach/classroom, not /teach
+  // So khớp mục rail: /teach là "Hôm nay" chỉ sáng khi pathname === "/teach";
+  // các mục khác so khớp tiền tố: /teach/classroom/abc sáng /teach/classroom.
   const activeHref = TEACH_NAV_ITEMS.reduce((best, it) => {
-    const matches = pathname === it.href || pathname.startsWith(`${it.href}/`);
+    const matches =
+      it.href === "/teach"
+        ? pathname === "/teach"
+        : pathname === it.href || pathname.startsWith(`${it.href}/`);
     return matches && it.href.length > best.length ? it.href : best;
   }, "");
 

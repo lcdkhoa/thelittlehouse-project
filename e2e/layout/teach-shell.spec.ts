@@ -162,10 +162,11 @@ test.describe("khung giáo viên", () => {
         };
       });
 
-      // Kỳ vọng: 5 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
+      // Kỳ vọng: 6 mục chính (teach-nav-items) + Thư viện + (Bảng giá nếu brand bật billing)
       const hasPricing = visibleHrefs.includes("/pricing");
       const expectedHrefs = [
         "/teach",
+        "/teach/courses",
         "/teach/classroom",
         "/teach/questions",
         "/teach/multimedia",

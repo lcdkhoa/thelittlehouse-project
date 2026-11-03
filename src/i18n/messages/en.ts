@@ -1725,6 +1725,7 @@ export const en: Messages = {
       },
     },
     nav: {
+      today: "Today",
       courses: "Courses",
       students: "Students",
       media: "Media library",
