@@ -164,4 +164,41 @@ describe("TeachShell", () => {
     expect(within(aside2).getByRole("link", { name: /^thư viện$/i })).toHaveAttribute("href", "/courses");
     expect(within(aside2).getByRole("link", { name: /bảng giá/i })).toBeInTheDocument();
   });
+
+  it("admin thấy Bảng giá khi billing bật, không thấy khi billing tắt (F12)", () => {
+    mockAuth.mockReturnValue({ user: { role: "admin" } });
+    brandStore.billing = true;
+    const { unmount } = renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("link", { name: /bảng giá/i })).toBeInTheDocument();
+    unmount();
+
+    brandStore.billing = false;
+    renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    expect(screen.queryByRole("link", { name: /bảng giá/i })).not.toBeInTheDocument();
+  });
+
+  it("rail giáo viên cho phép cuộn dọc trên desktop (overflowY: auto) khi màn thấp (F14)", () => {
+    const { container } = renderWithProviders(
+      <TeachShell>
+        <div>Content</div>
+      </TeachShell>,
+    );
+    const aside = container.querySelector("aside");
+    expect(aside).toBeTruthy();
+    // Emotion generates styles in document.head
+    const styles = Array.from(document.querySelectorAll("style"))
+      .map((s) => s.textContent || "")
+      .join("\n");
+    expect(styles).toMatch(/@media \(min-width:\s*900px\)[^{]*\{[^}]*overflow-y:\s*auto/);
+  });
 });

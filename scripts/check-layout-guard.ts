@@ -44,6 +44,10 @@ export const LOAD_BEARING = [
   "src/app/courses/components/LessonSideRail.tsx",
   // Khung chia đôi full-viewport.
   "src/components/Auth/AuthShell.tsx",
+  // Khung chuyên biệt và theme nền (đợt 1 "Lề vở", D-433).
+  "src/components/AppShell/TeachShell.tsx",
+  "src/components/AppShell/LearnShell.tsx",
+  "src/styles/theme.ts",
 ] as const;
 
 /** Chuẩn hoá đường dẫn Windows → POSIX để so khớp. */

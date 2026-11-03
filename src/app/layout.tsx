@@ -69,7 +69,7 @@ const fontLiterata = Literata({
 });
 const fontBricolage = Bricolage_Grotesque({
   subsets: ["latin", "vietnamese"],
-  weight: ["500", "700"],
+  weight: ["500", "600", "700", "800"],
   variable: "--font-bricolage",
   display: "swap",
 });

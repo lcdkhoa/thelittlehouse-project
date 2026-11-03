@@ -137,6 +137,7 @@ export default function TeachShell({ children }: TeachShellProps) {
           borderBottom: { xs: "1px solid", md: "none" },
           borderColor: "divider",
           overflowX: { xs: "auto", md: "visible" },
+          overflowY: { xs: "visible", md: "auto" },
           bgcolor: "background.paper",
           zIndex: 10,
         }}

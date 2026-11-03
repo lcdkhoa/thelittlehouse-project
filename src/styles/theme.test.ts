@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEACH_RAIL_WIDTH } from "@/components/AppShell/TeachShell";
 import { createBrandTheme, createThemeSkin } from "./theme";
@@ -168,5 +170,20 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     expect(
       media['body:has([data-tabbar]) [data-testid="app-scroll"]'].paddingBottom,
     ).toBe("var(--lh-tabbar-h)");
+  });
+
+  it("chuỗi test-id app-scroll dùng trong luật đệm đáy khớp data-testid thật trong ClientWrapper (F8)", () => {
+    const clientWrapperPath = path.resolve(process.cwd(), "src/components/ClientWrapper/index.tsx");
+    const clientWrapperSrc = fs.readFileSync(clientWrapperPath, "utf-8");
+    expect(clientWrapperSrc).toContain('data-testid="app-scroll"');
+
+    const media = overrides()["@media (max-width: 599.95px)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media).toBeDefined();
+    const selector = Object.keys(media).find((k) => k.includes("data-tabbar"));
+    expect(selector).toBeDefined();
+    expect(selector).toContain('[data-testid="app-scroll"]');
   });
 });
