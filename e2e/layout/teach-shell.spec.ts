@@ -124,14 +124,12 @@ test.describe("khung giáo viên", () => {
       await gotoAndConfirm(page, "/teach", /^\/teach$/);
       await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
 
-      // 2. T3: assert avatar trong header có nhãn gói (header .MuiBadge-badge hiển thị)
-      const badge = page.locator("header .MuiBadge-badge");
-      const isBadgeVisible = await badge.isVisible().catch(() => false);
-      if (!isBadgeVisible) {
-        throw new Error(
-          "LAYOUT_TEACHER_* phải là tài khoản có gói premium/ultra, nếu không phép kiểm tràn ngang không bắt được lỗi",
-        );
-      }
+      // 2. T3: assert avatar trong header có nhãn gói (PREM hoặc ULTRA hiển thị)
+      const badge = page.locator("header .MuiBadge-badge", { hasText: /^(PREM|ULTRA)$/ });
+      await expect(
+        badge,
+        "LAYOUT_TEACHER_* phải là tài khoản có gói premium/ultra, nếu không phép kiểm tràn ngang không bắt được lỗi",
+      ).toBeVisible();
 
       // 3. Khẳng định app-scroll không tràn ngang
       const metrics = await page.evaluate(() => {
