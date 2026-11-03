@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
+import { buildSkinTheme, createThemeSkin } from "@/styles/theme";
 import { getThemeSkin, isThemeId, resolveSkinId, THEME_IDS, THEMES } from "./registry";
 
 describe("theme registry", () => {
@@ -52,5 +54,35 @@ describe("theme registry", () => {
     expect(resolveSkinId({ themePreset: "garbage", canUse: true, hostBrandId: "nha-nho" })).toBe(
       "nha-nho",
     );
+  });
+
+  describe("skin shape (D-433)", () => {
+    it("every skin carries a shape", () => {
+      for (const id of THEME_IDS) {
+        expect(getThemeSkin(id).shape).toEqual(DEFAULT_SHAPE);
+      }
+    });
+
+    it("a skin can change geometry", () => {
+      const theme = buildSkinTheme({
+        ...getThemeSkin("nha-nho"),
+        shape: { ...DEFAULT_SHAPE, radius: { ...DEFAULT_SHAPE.radius, md: 4 } },
+      });
+      expect(theme.shape.borderRadius).toBe(4);
+    });
+
+    it("default shadows stay byte-identical", () => {
+      expect(createThemeSkin("nha-nho").shadows[1]).toBe(
+        "0px 1px 2.2px rgba(var(--lh-shadow-rgb),0.052), 0px 1px 1px rgba(var(--lh-shadow-rgb),0.036)",
+      );
+    });
+
+    it("shadowStrength scales opacity", () => {
+      const theme = buildSkinTheme({
+        ...getThemeSkin("nha-nho"),
+        shape: { ...DEFAULT_SHAPE, shadowStrength: 2 },
+      });
+      expect(theme.shadows[1]).toContain(",0.104)");
+    });
   });
 });

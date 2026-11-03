@@ -42,6 +42,13 @@ export interface SemanticColor {
   contrastText: string;
 }
 
+export interface SkinShape {
+  radius: { xs: number; sm: number; md: number; lg: number; xl: number; pill: number };
+  text: { "2xs": string; xs: string; sm: string; md: string; base: string; lg: string; xl: string };
+  /** Nhân với độ đậm của bóng. 1 = như hiện tại. */
+  shadowStrength: number;
+}
+
 /**
  * Tier-2 semantic scheme. Hand-tuned per brand — every main/contrastText pair
  * must be AA-verified (see docs/design_philosophy.md §3). The app is light-only.
@@ -98,6 +105,7 @@ export interface BrandConfig {
 
   ramps: BrandRamps;
   semantic: SemanticScheme;
+  shape: SkinShape;
   /** `r,g,b` triple tinting elevation shadows. */
   shadowRgbLight: string;
 

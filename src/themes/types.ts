@@ -11,7 +11,10 @@ import type { BrandConfig } from "@/brands/types";
 export type ThemeId = "nha-nho" | "hoc-vui" | "hop-mau" | "muc-tim" | "bang-xanh" | "tia-sang";
 
 /** Only the fields the MUI theme + CSS-var layer read — never identity fields. */
-export type ThemeSkin = Pick<BrandConfig, "ramps" | "semantic" | "shadowRgbLight" | "fonts">;
+export type ThemeSkin = Pick<
+  BrandConfig,
+  "ramps" | "semantic" | "shadowRgbLight" | "fonts" | "shape"
+>;
 
 export interface ThemeMeta {
   id: ThemeId;

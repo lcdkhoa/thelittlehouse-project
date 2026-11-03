@@ -7,7 +7,7 @@ import { richColorVars } from "@/components/BlockEditor/richText/palette";
 import { DEFAULT_BRAND_ID, getBrand } from "@/brands/registry";
 import { getThemeSkin } from "@/themes/registry";
 import type { ThemeSkin } from "@/themes/types";
-import { fonts, radius } from "./brand.config";
+import { fonts } from "./brand.config";
 import { semanticCssVars } from "./semantic";
 
 interface TypographyVariant extends Record<string, string | number | undefined> {
@@ -194,10 +194,10 @@ function buildTypography(skin: ThemeSkin): TypographyConfig {
 // ── Soft, brand-tinted elevation ─────────────────────────────────────────────
 // MUI requires exactly 25 entries (index 0 = "none"). The tint comes from the
 // `--lh-shadow-rgb` CSS variable (semantic.ts).
-function buildShadows(): Shadows {
+function buildShadows(strength = 1): Shadows {
   const base = (level: number) =>
-    `0px ${level}px ${level * 2.2}px rgba(var(--lh-shadow-rgb),${(0.04 + level * 0.012).toFixed(3)}), ` +
-    `0px ${Math.round(level / 2)}px ${level}px rgba(var(--lh-shadow-rgb),${(0.03 + level * 0.006).toFixed(3)})`;
+    `0px ${level}px ${level * 2.2}px rgba(var(--lh-shadow-rgb),${((0.04 + level * 0.012) * strength).toFixed(3)}), ` +
+    `0px ${Math.round(level / 2)}px ${level}px rgba(var(--lh-shadow-rgb),${((0.03 + level * 0.006) * strength).toFixed(3)})`;
 
   const shadows = ["none"];
   for (let i = 1; i < 25; i += 1) shadows.push(base(i));
@@ -239,7 +239,8 @@ function buildPalette(skin: ThemeSkin) {
 // only ever contains one brand's theme — no `[data-brand]` scoping needed for
 // MUI's own vars. Themes are memoized per brand id (module scope survives
 // across requests within a server instance).
-function buildSkinTheme(skin: ThemeSkin): Theme {
+export function buildSkinTheme(skin: ThemeSkin): Theme {
+  const shadows = buildShadows(skin.shape.shadowStrength);
   return createTheme({
     cssVariables: true,
     colorSchemes: {
@@ -247,9 +248,9 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
     },
     typography: buildTypography(skin),
     shape: {
-      borderRadius: radius.md, // 18px — soft, premium default
+      borderRadius: skin.shape.radius.md, // 18px — soft, premium default
     },
-    shadows: buildShadows(),
+    shadows,
     components: {
       MuiCssBaseline: {
         styleOverrides: {
@@ -315,7 +316,7 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
         styleOverrides: {
           root: {
             textTransform: "none",
-            borderRadius: radius.sm, // 12px
+            borderRadius: skin.shape.radius.sm, // 12px
             fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
           },
@@ -325,12 +326,12 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
       // (Playful-Editorial §6 forms). Global — no per-field edits.
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { borderRadius: radius.sm }, // 12px
+          root: { borderRadius: skin.shape.radius.sm }, // 12px
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: radius.xs, fontWeight: 600 }, // 8px
+          root: { borderRadius: skin.shape.radius.xs, fontWeight: 600 }, // 8px
         },
       },
       MuiFormLabel: {
@@ -342,7 +343,7 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
       },
       MuiPaper: {
         styleOverrides: {
-          rounded: { borderRadius: radius.md },
+          rounded: { borderRadius: skin.shape.radius.md },
         },
       },
       // Unified tooltip surface across the app: white panel with dark text,
@@ -354,14 +355,14 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             backgroundColor: "var(--lh-tooltip-bg)",
             color: "var(--lh-tooltip-text)",
             border: "1px solid var(--lh-tooltip-border)",
-            borderRadius: radius.sm,
+            borderRadius: skin.shape.radius.sm,
             fontSize: "0.78rem",
             fontWeight: 500,
             lineHeight: 1.5,
             paddingInline: 10,
             paddingBlock: 7,
             maxWidth: 300,
-            boxShadow: buildShadows()[3],
+            boxShadow: shadows[3],
             "& a": {
               color: "var(--mui-palette-info-main)",
               textDecoration: "underline",

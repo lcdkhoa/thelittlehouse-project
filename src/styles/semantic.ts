@@ -27,7 +27,7 @@ export type { SemanticScheme } from "@/brands/types";
 // semantic roles without importing the theme.
 
 export function semanticCssVars(
-  brand: Pick<BrandConfig, "semantic" | "ramps" | "shadowRgbLight">,
+  brand: Pick<BrandConfig, "semantic" | "ramps" | "shadowRgbLight" | "shape">,
 ): Record<string, string> {
   const s = brand.semantic;
   const { ramps } = brand;
@@ -94,5 +94,19 @@ export function semanticCssVars(
     // đây: nó là lựa chọn của người dùng, in ra `<html>` từ root layout.
     "--lh-page-pattern": pattern.image,
     "--lh-page-pattern-size": pattern.size,
+    // Hình khối và thang chữ theo skin (D-433)
+    "--lh-radius-xs": `${brand.shape.radius.xs}px`,
+    "--lh-radius-sm": `${brand.shape.radius.sm}px`,
+    "--lh-radius-md": `${brand.shape.radius.md}px`,
+    "--lh-radius-lg": `${brand.shape.radius.lg}px`,
+    "--lh-radius-xl": `${brand.shape.radius.xl}px`,
+    "--lh-radius-pill": `${brand.shape.radius.pill}px`,
+    "--lh-text-2xs": brand.shape.text["2xs"],
+    "--lh-text-xs": brand.shape.text.xs,
+    "--lh-text-sm": brand.shape.text.sm,
+    "--lh-text-md": brand.shape.text.md,
+    "--lh-text-base": brand.shape.text.base,
+    "--lh-text-lg": brand.shape.text.lg,
+    "--lh-text-xl": brand.shape.text.xl,
   };
 }

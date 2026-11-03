@@ -12,4 +12,8 @@ describe("skinCssVars", () => {
   it("default skin matches the host brand action color", () => {
     expect(skinCssVars("nha-nho")["--lh-action-primary"]).toBe("#1F5C43");
   });
+
+  it("emits shape radius vars into subtree overrides", () => {
+    expect(skinCssVars("hop-mau")["--lh-radius-md"]).toBe("18px");
+  });
 });

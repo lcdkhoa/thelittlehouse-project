@@ -5,6 +5,7 @@
 // linen paper (warmth) · son vermillion (rare celebration) · straw gold
 // (premium/Ultra). Full spec incl. AA contrast checks: docs/design_philosophy.md.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { BrandConfig } from "./types";
 
 // ── Color ramps (50 → 900/950) ───────────────────────────────────────────────
@@ -183,6 +184,8 @@ export const nhaNho: BrandConfig = {
       rowBg: neutral[0],
     },
   },
+
+  shape: DEFAULT_SHAPE,
 
   // Forest-tinted elevation in light mode.
   shadowRgbLight: "28,36,28",

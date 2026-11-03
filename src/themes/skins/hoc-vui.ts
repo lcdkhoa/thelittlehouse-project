@@ -18,6 +18,7 @@
 // ⚠ `error` (#D32F2F) is the tightest pair in the set at 4.98:1: only 0.48 above
 // the AA floor. Darken it, don't lighten it.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { ThemeSkin } from "../types";
 
 /** Primary — "Trời" (sky blue). The action color. */
@@ -189,6 +190,8 @@ export const hocVui: ThemeSkin = {
 
   // Cool navy-tinted elevation in light mode.
   shadowRgbLight: "20,30,50",
+
+  shape: DEFAULT_SHAPE,
 
   // Display: Comfortaa (round, playful — the kid-friendly voice, 100% Vietnamese).
   // Body: Nunito (rounded humanist, sustained reading). Mono shared with the host.

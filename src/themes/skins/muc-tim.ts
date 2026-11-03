@@ -6,6 +6,7 @@
 // this file is machine-checked against the colour by `skins.test.ts` (D-357) —
 // edit a hex and the test fails until you update its comment.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { ThemeSkin } from "../types";
 
 const primary = {
@@ -166,6 +167,7 @@ export const mucTim: ThemeSkin = {
     },
   },
   shadowRgbLight: "40,28,60",
+  shape: DEFAULT_SHAPE,
   fonts: {
     display: "var(--font-literata), 'Literata', serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
