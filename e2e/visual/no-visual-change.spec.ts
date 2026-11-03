@@ -176,6 +176,10 @@ test.describe("giáo viên", () => {
     await capturePage(page, "/teach", "teach.png");
   });
 
+  test("trang danh sách khoá /teach/courses", async () => {
+    await capturePage(page, "/teach/courses", "teach-courses.png");
+  });
+
   test("trang lớp học /teach/classroom", async () => {
     await capturePage(page, "/teach/classroom", "teach-classroom.png");
   });
