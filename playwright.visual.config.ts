@@ -19,6 +19,7 @@ export default defineConfig({
     timeout: 15_000,
     toHaveScreenshot: {
       maxDiffPixels: 0,
+      threshold: 0,
       animations: "disabled",
       caret: "hide",
     },

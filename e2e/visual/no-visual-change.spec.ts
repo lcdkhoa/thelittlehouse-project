@@ -1,6 +1,36 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 const FIXED_TIME = new Date("2026-11-03T09:00:00+07:00");
+
+test.beforeAll(async () => {
+  const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+  let res: Response;
+  try {
+    res = await fetch(new URL("/login", baseURL));
+  } catch (err) {
+    throw new Error(
+      `server không chạy bản build hiện tại (không thể kết nối tới ${baseURL}/login: ${err})`,
+    );
+  }
+  const html = await res.text();
+  const cssMatches = [
+    ...html.matchAll(/href=["'](\/_next\/static\/chunks\/[^"']+\.css)(?:\?[^"']*)?["']/g),
+  ];
+  if (cssMatches.length === 0) {
+    throw new Error(
+      "server không chạy bản build hiện tại (không tìm thấy file CSS chunk nào trong HTML của /login)",
+    );
+  }
+  const uniqueHrefs = new Set(cssMatches.map((m) => m[1]));
+  for (const href of uniqueHrefs) {
+    const diskPath = join(process.cwd(), href.replace(/^\/_next\//, ".next/"));
+    if (!existsSync(diskPath)) {
+      throw new Error(`server không chạy bản build hiện tại: thiếu ${href} trên đĩa (${diskPath})`);
+    }
+  }
+});
 
 /**
  * App cuộn trong phần tử con (`ClientWrapper` [data-testid="app-scroll"]) thay vì
