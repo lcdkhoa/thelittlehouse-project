@@ -47,10 +47,10 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 
 | Variant     | Font     | Size             | Weight | Line-height | Tracking | Dùng cho              |
 | ----------- | -------- | ---------------- | ------ | ----------- | -------- | --------------------- |
-| `h1`        | Baloo 2  | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title            |
-| `h2`        | Baloo 2  | 34px (2.125rem)  | 600    | 1.2         | -0.01em  | Tiêu đề trang         |
-| `h3`        | Baloo 2  | 27px (1.6875rem) | 600    | 1.25        | -0.005em | Section               |
-| `h4`        | Baloo 2  | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card      |
+| `h1`        | Display  | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title            |
+| `h2`        | Display  | 34px (2.125rem)  | 600    | 1.2         | -0.01em  | Tiêu đề trang         |
+| `h3`        | Display  | 27px (1.6875rem) | 600    | 1.25        | -0.005em | Section               |
+| `h4`        | Display  | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card      |
 | `h5`        | Body     | 18px (1.125rem)  | 700    | 1.4         | —        | Sub-section           |
 | `h6`        | Body     | 16px (1rem)      | 700    | 1.5         | —        | Nhãn mạnh             |
 | `subtitle1` | Body     | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả          |
@@ -63,7 +63,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 | `caption2`  | Body     | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ              |
 | `caption3`  | **Mono** | 10px             | 500    | 1.4         | 0.06em   | ID / số liệu (code)   |
 
-> Baloo 2 vốn có sức nặng và nét tròn → tiêu đề dùng 600 (hero 700) là đủ chắc; nhãn/nút Be Vietnam Pro dùng 600–700 (D-162 giảm 1 nấc so với 800 cũ) cho nhẹ mà vẫn rõ.
+> Bricolage Grotesque (Nhà Nhỏ, D-433; Hộp màu giữ Baloo 2) vốn có sức nặng và nét rõ → tiêu đề dùng 600 (hero 700) là đủ chắc; nhãn/nút Be Vietnam Pro dùng 600–700 (D-162 giảm 1 nấc so với 800 cũ) cho nhẹ mà vẫn rõ.
 
 ---
 
