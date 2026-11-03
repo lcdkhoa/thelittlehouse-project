@@ -28,6 +28,17 @@ vi.mock("@/i18n/server", () => ({
   getT: vi.fn(async () => (key: string) => key),
 }));
 
+vi.mock("@/lib/teacher-today", () => ({
+  getTeacherToday: vi.fn(async () => ({
+    hasCourses: false,
+    toGrade: { total: 0, lessons: [], firstTarget: null },
+    returned: 0,
+    overdue: 0,
+    integrity: 0,
+    live: [],
+  })),
+}));
+
 import TeachPage from "./page";
 
 describe("TeachPage redirect", () => {

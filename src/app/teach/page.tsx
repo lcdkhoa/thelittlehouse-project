@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import PageContainer from "@/components/PageContainer";
+import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { getTeacherToday } from "@/lib/teacher-today";
+import TeacherToday from "./components/today/TeacherToday";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,5 +39,14 @@ export default async function TeachPage({
     redirect(qs ? `/teach/courses?${qs}` : "/teach/courses");
   }
 
-  return null;
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const data = await getTeacherToday(user, new Date());
+
+  return (
+    <PageContainer tier="wide">
+      <TeacherToday data={data} />
+    </PageContainer>
+  );
 }

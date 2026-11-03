@@ -41,16 +41,8 @@ export interface TeacherToday {
   live: TodayLiveSession[];
 }
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-
-/** 00:00 Asia/Ho_Chi_Minh của ngày chứa `now`, trả về Date UTC. */
-export function vnDayStart(now: Date): Date {
-  const vnTime = new Date(now.getTime() + VN_OFFSET_MS);
-  const year = vnTime.getUTCFullYear();
-  const month = vnTime.getUTCMonth();
-  const day = vnTime.getUTCDate();
-  return new Date(Date.UTC(year, month, day) - VN_OFFSET_MS);
-}
+export { vnDayStart } from "@/utils/format";
+import { vnDayStart } from "@/utils/format";
 
 export async function getTeacherToday(user: HubUser, now: Date): Promise<TeacherToday> {
   const hasCourses = await hasTeacherCourses(user);
