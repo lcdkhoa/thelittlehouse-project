@@ -19,7 +19,9 @@ export default defineConfig({
     timeout: 15_000,
     toHaveScreenshot: {
       maxDiffPixels: 0,
-      threshold: 0,
+      // Ngưỡng 0.01: khử nhiễu răng cưa tối đa 1/255 ở mép bo tròn giữa hai lần build
+      // (đo 2026-11-03, đối chứng 521cc895). Không dùng mặc định 0.2 vì làm lọt thay đổi màu nhỏ.
+      threshold: 0.01,
       animations: "disabled",
       caret: "hide",
     },
