@@ -1,6 +1,41 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const FIXED_TIME = new Date("2026-11-03T09:00:00+07:00");
+
+/**
+ * App cuộn trong phần tử con (`ClientWrapper` [data-testid="app-scroll"]) thay vì
+ * `document.documentElement`. Lệnh `toHaveScreenshot({ fullPage: true })` của Playwright
+ * chỉ đo chiều cao của `document`, nên dừng ở đúng 900px và bỏ qua phần dưới nếp gấp.
+ *
+ * Để so sánh toàn bộ nội dung, ta tìm phần tử có `scrollHeight` lớn nhất (bao gồm cả
+ * các rãnh cuộn nội bộ), nới viewport của page theo chiều cao đó (tối đa 8000px), chờ
+ * layout ổn định rồi chụp.
+ */
+async function expandViewportToContent(page: Page) {
+  const currentViewport = page.viewportSize();
+  const width = currentViewport?.width ?? 1440;
+
+  const contentHeight = await page.evaluate(() => {
+    let maxHeight = document.documentElement.scrollHeight;
+    const elements = document.querySelectorAll("*");
+    for (const el of elements) {
+      const htmlEl = el as HTMLElement;
+      if (htmlEl.scrollHeight > htmlEl.clientHeight) {
+        const cs = window.getComputedStyle(htmlEl);
+        if (cs.overflowY === "auto" || cs.overflowY === "scroll") {
+          if (htmlEl.scrollHeight > maxHeight) {
+            maxHeight = htmlEl.scrollHeight;
+          }
+        }
+      }
+    }
+    return Math.min(8000, maxHeight);
+  });
+
+  await page.setViewportSize({ width, height: contentHeight });
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+}
 
 async function capturePage(
   page: Page,
@@ -25,9 +60,11 @@ async function capturePage(
     await beforeScreenshot(page);
   }
 
+  // Chụp hết chiều cao nội dung: app cuộn trong ClientWrapper, không cuộn ở document
+  await expandViewportToContent(page);
+
   await expect(page).toHaveScreenshot(screenshotName, {
     mask: [page.locator("video")],
-    fullPage: true,
   });
 }
 
@@ -61,47 +98,89 @@ test.describe("khách", () => {
 });
 
 test.describe("giáo viên", () => {
-  test.beforeEach(async ({ page }) => {
+  test.describe.configure({ mode: "serial" });
+
+  let context: BrowserContext;
+  let page: Page;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
     const email = process.env.TEACHER_EMAIL;
     const password = process.env.TEACHER_PASSWORD;
     if (!email || !password) {
       throw new Error("Thiếu biến môi trường TEACHER_EMAIL hoặc TEACHER_PASSWORD");
     }
-    await login(page, email, password);
+    const viewport = testInfo.project.use.viewport;
+    context = await browser.newContext({ viewport: viewport ?? undefined });
+    const loginPage = await context.newPage();
+    await login(loginPage, email, password);
+    await loginPage.close();
   });
 
-  test("trang tổng quan /teach", async ({ page }) => {
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test.beforeEach(async () => {
+    page = await context.newPage();
+  });
+
+  test.afterEach(async () => {
+    await page?.close();
+  });
+
+  test("trang tổng quan /teach", async () => {
     await capturePage(page, "/teach", "teach.png");
   });
 
-  test("trang lớp học /teach/classroom", async ({ page }) => {
+  test("trang lớp học /teach/classroom", async () => {
     await capturePage(page, "/teach/classroom", "teach-classroom.png");
   });
 
-  test("trang ngân hàng câu hỏi /teach/questions", async ({ page }) => {
+  test("trang ngân hàng câu hỏi /teach/questions", async () => {
     await capturePage(page, "/teach/questions", "teach-questions.png");
   });
 
-  test("trang tài khoản /account", async ({ page }) => {
+  test("trang tài khoản /account", async () => {
     await capturePage(page, "/account", "account.png");
   });
 });
 
 test.describe("học sinh", () => {
-  test.beforeEach(async ({ page }) => {
+  test.describe.configure({ mode: "serial" });
+
+  let context: BrowserContext;
+  let page: Page;
+
+  test.beforeAll(async ({ browser }, testInfo) => {
     const email = process.env.STUDENT_EMAIL;
     const password = process.env.STUDENT_PASSWORD;
     if (!email || !password) {
       throw new Error("Thiếu biến môi trường STUDENT_EMAIL hoặc STUDENT_PASSWORD");
     }
-    await login(page, email, password);
+    const viewport = testInfo.project.use.viewport;
+    context = await browser.newContext({ viewport: viewport ?? undefined });
+    const loginPage = await context.newPage();
+    await login(loginPage, email, password);
+    await loginPage.close();
   });
 
-  test("trang khoá học của tôi /my-learning", async ({ page }) => {
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test.beforeEach(async () => {
+    page = await context.newPage();
+  });
+
+  test.afterEach(async () => {
+    await page?.close();
+  });
+
+  test("trang khoá học của tôi /my-learning", async () => {
     await capturePage(page, "/my-learning", "my-learning.png");
   });
 
-  test("trang danh mục khoá học /courses", async ({ page }) => {
+  test("trang danh mục khoá học /courses", async () => {
     await capturePage(page, "/courses", "courses.png");
   });
 });
@@ -112,27 +191,32 @@ test.describe("trình học", () => {
     if (!playerUrl) {
       throw new Error("Thiếu biến môi trường LAYOUT_PLAYER_URL");
     }
+
     await capturePage(page, playerUrl, "player.png", async (p) => {
-      const guestChoice = p
-        .getByRole("button", { name: /tư cách khách|as a guest/i })
-        .or(p.getByRole("link", { name: /tư cách khách|as a guest/i }))
+      const guestButton = p
+        .getByRole("button", { name: /tư cách khách|as a guest|continue as guest/i })
+        .or(p.getByRole("link", { name: /tư cách khách|as a guest|continue as guest/i }))
         .first();
 
-      try {
-        await guestChoice.waitFor({ state: "visible", timeout: 15_000 });
-        await guestChoice.click();
+      const appeared = await guestButton
+        .waitFor({ state: "visible", timeout: 5000 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (appeared) {
+        await guestButton.click();
         const nameInput = p.getByRole("textbox").first();
-        if (await nameInput.isVisible({ timeout: 3_000 }).catch(() => false)) {
+        if (await nameInput.isVisible({ timeout: 3000 }).catch(() => false)) {
           await nameInput.fill("Visual Guest");
           await nameInput.press("Enter");
-          const startBtn = p.getByRole("button", { name: /bắt đầu|start/i });
-          if (await startBtn.isVisible({ timeout: 1_000 }).catch(() => false)) {
+          const startBtn = p.getByRole("button", { name: /bắt đầu|start/i }).first();
+          if (await startBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
             await startBtn.click().catch(() => {});
           }
         }
-        await guestChoice.waitFor({ state: "hidden" });
-      } catch {
-        // Không có cổng khách (đã có phiên hoặc link không phải ?share=)
+
+        const heading = p.getByText(/bạn muốn học thế nào|how would you like to learn/i).first();
+        await expect(heading).toBeHidden({ timeout: 10_000 });
       }
 
       await p.waitForLoadState("networkidle");
