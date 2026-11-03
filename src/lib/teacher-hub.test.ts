@@ -23,6 +23,8 @@ import {
   getGradingQueue,
   getGradingQueueCounts,
   getPendingCountByCourse,
+  getSubmittedLessonsQueue,
+  hasTeacherCourses,
   getStudentDetail,
   teacherCourseScope,
 } from "./teacher-hub";
@@ -437,6 +439,76 @@ describe("getPendingCountByCourse", () => {
         }),
       }),
     );
+  });
+});
+
+describe("hasTeacherCourses", () => {
+  it("trả về true khi có ít nhất 1 khoá", async () => {
+    prismaMock.course.count.mockResolvedValue(1);
+    expect(await hasTeacherCourses(teacher)).toBe(true);
+  });
+
+  it("trả về false khi không có khoá nào", async () => {
+    prismaMock.course.count.mockResolvedValue(0);
+    expect(await hasTeacherCourses(teacher)).toBe(false);
+  });
+});
+
+describe("getSubmittedLessonsQueue", () => {
+  it("trả về mảng rỗng khi không có học sinh managed", async () => {
+    mockedGetManagedMemberIds.mockResolvedValueOnce([]);
+    const res = await getSubmittedLessonsQueue(teacher);
+    expect(res).toEqual([]);
+  });
+
+  it("gom các bài nộp SUBMITTED theo bài học, sắp xếp cũ nhất lên đầu và giới hạn take", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([
+      {
+        assignmentId: "a1",
+        _count: { _all: 3 },
+        _min: { submittedAt: new Date("2026-11-02T10:00:00Z") },
+      },
+      {
+        assignmentId: "a2",
+        _count: { _all: 1 },
+        _min: { submittedAt: new Date("2026-11-01T08:00:00Z") },
+      },
+      {
+        assignmentId: "a3",
+        _count: { _all: 5 },
+        _min: { submittedAt: new Date("2026-11-03T12:00:00Z") },
+      },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      {
+        id: "a2",
+        lesson: { id: "l2", title: "Bài 2", module: { course: { id: "c1", title: "Khoá 1" } } },
+      },
+      {
+        id: "a1",
+        lesson: { id: "l1", title: "Bài 1", module: { course: { id: "c1", title: "Khoá 1" } } },
+      },
+    ]);
+
+    const res = await getSubmittedLessonsQueue(teacher, { take: 2 });
+
+    expect(res).toHaveLength(2);
+    expect(res[0]).toEqual({
+      lessonId: "l2",
+      lessonTitle: "Bài 2",
+      courseId: "c1",
+      courseTitle: "Khoá 1",
+      count: 1,
+      oldestSubmittedAt: new Date("2026-11-01T08:00:00Z"),
+    });
+    expect(res[1]).toEqual({
+      lessonId: "l1",
+      lessonTitle: "Bài 1",
+      courseId: "c1",
+      courseTitle: "Khoá 1",
+      count: 3,
+      oldestSubmittedAt: new Date("2026-11-02T10:00:00Z"),
+    });
   });
 });
 

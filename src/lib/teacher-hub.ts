@@ -204,6 +204,93 @@ export async function getPendingCountByCourse(
   return out;
 }
 
+/** Kiểm tra giáo viên có khoá học nào trong phạm vi quản lý không. */
+export async function hasTeacherCourses(user: HubUser): Promise<boolean> {
+  const count = await prisma.course.count({
+    where: teacherCourseScope(user),
+  });
+  return count > 0;
+}
+
+export interface SubmittedLessonQueueItem {
+  lessonId: string;
+  lessonTitle: string;
+  courseId: string;
+  courseTitle: string;
+  count: number;
+  oldestSubmittedAt: Date;
+}
+
+/**
+ * Danh sách bài học có bài nộp SUBMITTED, gom theo bài học, sắp xếp bài nộp cũ nhất lên đầu.
+ * Tối đa `take` bài học (mặc định 5).
+ */
+export async function getSubmittedLessonsQueue(
+  user: HubUser,
+  opts: { take?: number } = {},
+): Promise<SubmittedLessonQueueItem[]> {
+  const memberIds = await managedUserIdsForHub(user);
+  if (memberIds.length === 0) return [];
+
+  const groups = await prisma.submission.groupBy({
+    by: ["assignmentId"],
+    where: {
+      status: "SUBMITTED",
+      userId: { in: memberIds },
+      assignment: { lesson: { module: { course: teacherCourseScope(user) } } },
+    },
+    _count: { _all: true },
+    _min: { submittedAt: true },
+  });
+
+  if (!groups.length) return [];
+
+  const sorted = groups
+    .filter((g) => g._min.submittedAt !== null)
+    .sort((a, b) => a._min.submittedAt!.getTime() - b._min.submittedAt!.getTime())
+    .slice(0, opts.take ?? 5);
+
+  if (!sorted.length) return [];
+
+  const assignments = await prisma.assignment.findMany({
+    where: { id: { in: sorted.map((g) => g.assignmentId) } },
+    select: {
+      id: true,
+      lesson: {
+        select: {
+          id: true,
+          title: true,
+          module: {
+            select: {
+              course: {
+                select: { id: true, title: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const assignmentMap = new Map(assignments.map((a) => [a.id, a]));
+
+  const result: SubmittedLessonQueueItem[] = [];
+  for (const g of sorted) {
+    const a = assignmentMap.get(g.assignmentId);
+    if (!a) continue;
+    result.push({
+      lessonId: a.lesson.id,
+      lessonTitle: a.lesson.title,
+      courseId: a.lesson.module.course.id,
+      courseTitle: a.lesson.module.course.title,
+      count: g._count._all,
+      oldestSubmittedAt: g._min.submittedAt!,
+    });
+  }
+
+  return result;
+}
+
 export interface AttentionItem {
   kind: "INTEGRITY" | "OVERDUE";
   courseId: string;
