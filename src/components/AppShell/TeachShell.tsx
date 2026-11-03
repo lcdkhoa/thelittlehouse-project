@@ -30,10 +30,18 @@ export default function TeachShell({ children }: TeachShellProps) {
   // So khớp mục rail: /teach là "Hôm nay" chỉ sáng khi pathname === "/teach";
   // các mục khác so khớp tiền tố: /teach/classroom/abc sáng /teach/classroom.
   const activeHref = TEACH_NAV_ITEMS.reduce((best, it) => {
-    const matches =
-      it.href === "/teach"
-        ? pathname === "/teach"
-        : pathname === it.href || pathname.startsWith(`${it.href}/`);
+    let matches = false;
+    if (it.href === "/teach") {
+      matches = pathname === "/teach";
+    } else if (it.href === "/teach/courses") {
+      matches =
+        pathname === "/teach/courses" ||
+        pathname.startsWith("/teach/courses/") ||
+        pathname === "/teach/lessons" ||
+        pathname.startsWith("/teach/lessons/");
+    } else {
+      matches = pathname === it.href || pathname.startsWith(`${it.href}/`);
+    }
     return matches && it.href.length > best.length ? it.href : best;
   }, "");
 

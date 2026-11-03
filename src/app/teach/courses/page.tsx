@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Prisma } from "@prisma/client";
 import { Box, Stack, Typography } from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { teacherCourseScope } from "@/lib/teacher-hub";
 import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
@@ -47,17 +47,10 @@ export default async function TeachCoursesPage({
   const category = sp.category ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
+  if (!user) return null;
   // Layout guard guarantees a teacher/admin; admins see all courses.
   // Teachers see owned + ACCEPTED co-teach courses (D-139).
-  const ownerScope: Prisma.CourseWhereInput =
-    user?.role === "admin"
-      ? {}
-      : {
-          OR: [
-            { ownerId: user?.id },
-            { teachers: { some: { userId: user?.id, status: "ACCEPTED" } } },
-          ],
-        };
+  const ownerScope = teacherCourseScope(user);
   const where = buildTeachCoursesWhere({ ownerScope, q, visibility, level, category });
 
   const [courses, total, courseCount, studentCount, publicCount, categories] = await Promise.all([

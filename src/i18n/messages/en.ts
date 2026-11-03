@@ -1706,9 +1706,10 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     today: {
-      toGradeHeadline: "Today there are {count} submissions waiting for review.",
+      toGradeHeadline: "Submissions waiting for review today: {count}.",
       noToGradeHeadline: "No submissions waiting for review today.",
-      gradeAction: "Grade {count} submissions",
+      gradeAction: "Review submissions ({count})",
+      emptyHeadline: "No tasks for today",
       emptyState: "You don't have any courses yet.",
       sections: {
         toGrade: "To grade",
@@ -1717,8 +1718,9 @@ export const en: Messages = {
         live: "Live sessions",
         noLive: "No upcoming live sessions.",
         joinSession: "Join session",
+        openInNewTab: "(opens in a new tab)",
         overdueAndIntegrity: "Overdue & integrity",
-        overdue: "Students with overdue assignments",
+        overdue: "Overdue submissions",
         integrity: "Integrity alerts",
         returned: "Returned, awaiting student resubmission",
         returnedDesc: "Returned submissions",

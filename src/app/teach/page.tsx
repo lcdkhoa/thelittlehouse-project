@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return pageTitleFromKey("teach.dashboard.title");
+  return pageTitleFromKey("teach.nav.today");
 }
 
 export const LEGACY_FILTER_KEYS = ["q", "visibility", "level", "category", "page"] as const;
@@ -32,7 +32,13 @@ export default async function TeachPage({
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) {
       if (v !== undefined) {
-        params.set(k, v);
+        if (Array.isArray(v)) {
+          for (const item of v) {
+            params.append(k, item);
+          }
+        } else {
+          params.append(k, v);
+        }
       }
     }
     const qs = params.toString();
