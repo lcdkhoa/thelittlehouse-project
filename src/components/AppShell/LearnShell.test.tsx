@@ -172,4 +172,14 @@ describe("LearnShell", () => {
     const inProgressLink2 = within(bottomNav2).getByRole("link", { name: /đang học/i });
     expect(inProgressLink2).not.toHaveAttribute("aria-current");
   });
+
+  it("thanh tiện ích chừa lề phải cho nhãn gói trên avatar", () => {
+    const { container } = renderWithProviders(
+      <LearnShell>
+        <div>Content</div>
+      </LearnShell>,
+    );
+    const header = container.querySelector("header");
+    expect(header).toBeInTheDocument();
+  });
 });

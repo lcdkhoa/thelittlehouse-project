@@ -52,16 +52,14 @@ export default function TeachShell({ children }: TeachShellProps) {
           `,
         },
         gridTemplateColumns: {
-          xs: "minmax(0, 1fr)",
-          md: `${TEACH_RAIL_WIDTH}px minmax(0, 1fr)`,
+          xs: "100%",
+          md: `${TEACH_RAIL_WIDTH}px 1fr`,
         },
         gridTemplateRows: {
           xs: "auto auto 1fr",
           md: "auto 1fr",
         },
         minHeight: "100%",
-        minWidth: 0,
-        maxWidth: "100%",
       }}
     >
       {/* ── Top utility header ── */}
@@ -73,11 +71,10 @@ export default function TeachShell({ children }: TeachShellProps) {
           alignItems: "center",
           justifyContent: "space-between",
           gap: 2,
-          px: { xs: 2, md: 3 },
+          pl: { xs: 2, md: 3 },
+          pr: { xs: 4, md: 3 },
           py: 1.5,
           minHeight: 64,
-          minWidth: 0,
-          maxWidth: "100%",
           borderBottom: "1px solid",
           borderColor: "divider",
         }}
@@ -132,8 +129,6 @@ export default function TeachShell({ children }: TeachShellProps) {
         sx={{
           gridArea: "rail",
           width: { xs: "100%", md: TEACH_RAIL_WIDTH },
-          minWidth: 0,
-          maxWidth: "100%",
           position: { xs: "static", md: "sticky" },
           top: 0,
           height: { xs: "auto", md: "100dvh" },

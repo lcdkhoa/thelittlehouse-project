@@ -120,4 +120,41 @@ test.describe("khung giáo viên", () => {
       expect(h).toBe(firstHeight);
     }
   });
+
+  test("dải rail ở 390px không làm trang tràn ngang", async ({ page }) => {
+    // 1. Đăng nhập
+    await loginTeacher(page);
+
+    // 2. Đặt viewport 390x844 (mobile) và mở /teach
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoAndConfirm(page, "/teach", /^\/teach$/);
+    await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
+
+    // 3. Khẳng định app-scroll không tràn ngang
+    const metrics = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="app-scroll"]') as HTMLElement | null;
+      if (!el) throw new Error("Không tìm thấy [data-testid='app-scroll']");
+      return {
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      };
+    });
+    expect(
+      metrics.scrollWidth,
+      `app-scroll tràn ngang: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
+    ).toBeLessThanOrEqual(metrics.clientWidth);
+
+    // 4. Khẳng định mọi mục trong rail cao bằng nhau (không mục nào xuống dòng)
+    const itemHeights = await page.evaluate(() => {
+      const links = Array.from(
+        document.querySelectorAll('[data-testid="teach-rail"] a'),
+      ) as HTMLElement[];
+      return links.map((a) => Math.round(a.getBoundingClientRect().height));
+    });
+    expect(itemHeights.length).toBeGreaterThan(0);
+    const firstHeight = itemHeights[0];
+    for (const h of itemHeights) {
+      expect(h).toBe(firstHeight);
+    }
+  });
 });
