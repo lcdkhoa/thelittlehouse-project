@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 const FIXED_TIME = new Date("2026-11-03T09:00:00+07:00");
 
@@ -42,6 +42,7 @@ async function capturePage(
   path: string,
   screenshotName: string,
   beforeScreenshot?: (page: Page) => Promise<void>,
+  extraMasks?: (page: Page) => Locator[],
 ) {
   await page.clock.setFixedTime(FIXED_TIME);
   await page.goto(path);
@@ -63,8 +64,13 @@ async function capturePage(
   // Chụp hết chiều cao nội dung: app cuộn trong ClientWrapper, không cuộn ở document
   await expandViewportToContent(page);
 
+  const masks: Locator[] = [page.locator("video")];
+  if (extraMasks) {
+    masks.push(...extraMasks(page));
+  }
+
   await expect(page).toHaveScreenshot(screenshotName, {
-    mask: [page.locator("video")],
+    mask: masks,
   });
 }
 
@@ -141,7 +147,9 @@ test.describe("giáo viên", () => {
   });
 
   test("trang tài khoản /account", async () => {
-    await capturePage(page, "/account", "account.png");
+    await capturePage(page, "/account", "account.png", undefined, (p) => [
+      p.getByText(/(đang hoạt động|active)\s+\d{1,2}:\d{2}/i),
+    ]);
   });
 });
 
