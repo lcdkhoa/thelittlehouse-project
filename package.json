@@ -25,6 +25,7 @@
     "test:coverage:ratchet": "npm run test:coverage:summary && tsx scripts/coverage-ratchet.ts",
     "test:e2e": "playwright test",
     "test:layout": "playwright test --config playwright.layout.config.ts",
+    "test:visual": "playwright test --config playwright.visual.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "typecheck": "tsc --noEmit",
     "test:features": "tsx scripts/check-feature-sync.ts",
