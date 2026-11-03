@@ -270,6 +270,8 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             // Lựa chọn của người dùng (D-354) và prefers-contrast: more vẫn giữ nguyên.
             "--lh-pattern-band": "1328px",
             "--lh-pattern-shift": "0px",
+            // Chiều cao thanh tab cố định đáy điện thoại của học sinh (đợt 1 "Lề vở", D-433)
+            "--lh-tabbar-h": "56px",
           },
           'body:has([data-mode="teach"])': {
             // Nửa bề rộng rail giáo viên (240px / 2 = 120px) để tâm dải hoa văn trùng vùng nội dung
@@ -326,6 +328,12 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
           // `opacity:0` — một lớp fixed trong suốt vẫn là một lớp phải hợp thành.
           "@media (prefers-contrast: more)": {
             "body::before": { display: "none" },
+          },
+          // Đệm đáy app-scroll trên điện thoại để thanh tab đáy cố định không che footer (F2, D-433)
+          "@media (max-width: 599.95px)": {
+            'body:has([data-tabbar]) [data-testid="app-scroll"]': {
+              paddingBottom: "var(--lh-tabbar-h)",
+            },
           },
           // Visible, on-brand keyboard focus ring everywhere.
           "*:focus-visible": {

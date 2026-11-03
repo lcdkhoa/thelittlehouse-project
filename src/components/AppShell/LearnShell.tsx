@@ -61,7 +61,6 @@ export default function LearnShell({ children }: LearnShellProps) {
     <Box
       data-mode="learn"
       sx={{
-        "--lh-tabbar-h": "56px",
         display: "flex",
         flexDirection: "column",
         minHeight: "100%",
@@ -101,7 +100,7 @@ export default function LearnShell({ children }: LearnShellProps) {
                 justifyContent: "center",
                 width: 35,
                 height: 35,
-                borderRadius: "var(--lh-radius-sm, 10px)",
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor: "divider",
               }}
@@ -142,12 +141,12 @@ export default function LearnShell({ children }: LearnShellProps) {
                     gap: 0.75,
                     height: 36,
                     px: 1.5,
-                    borderRadius: "var(--lh-radius-sm, 10px)",
+                    borderRadius: "var(--lh-radius-sm)",
                     textDecoration: "none",
                     color: active ? "primary.main" : "text.secondary",
                     bgcolor: active ? "action.selected" : "transparent",
                     fontWeight: active ? 700 : 500,
-                    fontSize: "var(--lh-text-sm, 0.875rem)",
+                    fontSize: "var(--lh-text-sm)",
                     lineHeight: 1.2,
                     whiteSpace: "nowrap",
                     transition: (theme) =>
@@ -180,9 +179,8 @@ export default function LearnShell({ children }: LearnShellProps) {
         </Box>
       </Box>
 
-      {/* ── Main content ── */}
+      {/* ── Main content (div thường để tránh lồng landmark khi PageContainer bọc main) ── */}
       <Box
-        component="main"
         sx={{
           flex: "1 0 auto",
           minWidth: 0,
@@ -191,20 +189,10 @@ export default function LearnShell({ children }: LearnShellProps) {
         {children}
       </Box>
 
-      {/* ── Bottom spacer on mobile to prevent content from being covered by fixed bottom tab bar ── */}
-      <Box
-        data-testid="tabbar-spacer"
-        aria-hidden="true"
-        sx={{
-          display: { xs: "block", sm: "none" },
-          height: "var(--lh-tabbar-h, 56px)",
-          flexShrink: 0,
-        }}
-      />
-
       {/* ── Fixed mobile bottom tab bar (4 items, xs only) ── */}
       <Box
         component="nav"
+        data-tabbar
         aria-label={t("myLearning.mobileNavAria")}
         sx={{
           display: { xs: "grid", sm: "none" },
@@ -213,7 +201,7 @@ export default function LearnShell({ children }: LearnShellProps) {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "var(--lh-tabbar-h, 56px)",
+          height: "var(--lh-tabbar-h)",
           minHeight: 52,
           bgcolor: "background.paper",
           borderTop: "1px solid",
@@ -240,7 +228,7 @@ export default function LearnShell({ children }: LearnShellProps) {
                 minHeight: 52,
                 textDecoration: "none",
                 color: active ? "primary.main" : "text.secondary",
-                fontSize: "var(--lh-text-2xs, 0.6875rem)",
+                fontSize: "var(--lh-text-2xs)",
                 fontWeight: active ? 700 : 500,
                 transition: (theme) =>
                   theme.transitions.create("color", {

@@ -126,4 +126,13 @@ describe("TeachShell", () => {
     expect(screen.getByRole("textbox", { name: /tìm kiếm/i })).toBeInTheDocument();
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
+
+  it("không bọc nội dung bằng thẻ main để tránh lồng landmark khi con có main (F1)", () => {
+    const { container } = renderWithProviders(
+      <TeachShell>
+        <main>Child main</main>
+      </TeachShell>,
+    );
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+  });
 });

@@ -98,7 +98,7 @@ export default function TeachShell({ children }: TeachShellProps) {
                   justifyContent: "center",
                   width: 35,
                   height: 35,
-                  borderRadius: "var(--lh-radius-sm, 10px)",
+                  borderRadius: "var(--lh-radius-sm)",
                   border: "1px solid",
                   borderColor: "divider",
                 }}
@@ -171,7 +171,7 @@ export default function TeachShell({ children }: TeachShellProps) {
                 justifyContent: "center",
                 width: 35,
                 height: 35,
-                borderRadius: "var(--lh-radius-sm, 10px)",
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor: "divider",
                 flexShrink: 0,
@@ -190,7 +190,7 @@ export default function TeachShell({ children }: TeachShellProps) {
               sx={{
                 fontFamily: "var(--font-display)",
                 fontWeight: 700,
-                fontSize: "var(--lh-text-md, 1rem)",
+                fontSize: "var(--lh-text-md)",
                 color: "text.primary",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -229,12 +229,12 @@ export default function TeachShell({ children }: TeachShellProps) {
                   gap: 1.25,
                   height: "var(--lh-row)",
                   px: 1.5,
-                  borderRadius: "var(--lh-radius-sm, 10px)",
+                  borderRadius: "var(--lh-radius-sm)",
                   textDecoration: "none",
                   color: active ? "primary.main" : "text.secondary",
                   bgcolor: active ? "action.selected" : "transparent",
                   fontWeight: active ? 700 : 500,
-                  fontSize: "var(--lh-text-sm, 0.875rem)",
+                  fontSize: "var(--lh-text-sm)",
                   transition: (theme) =>
                     theme.transitions.create(["background-color", "color"], {
                       duration: theme.transitions.duration.shorter,
@@ -274,12 +274,12 @@ export default function TeachShell({ children }: TeachShellProps) {
                 gap: 1.25,
                 height: "var(--lh-row)",
                 px: 1.5,
-                borderRadius: "var(--lh-radius-sm, 10px)",
+                borderRadius: "var(--lh-radius-sm)",
                 textDecoration: "none",
                 color: pathname === "/pricing" ? "primary.main" : "text.secondary",
                 bgcolor: pathname === "/pricing" ? "action.selected" : "transparent",
                 fontWeight: pathname === "/pricing" ? 700 : 500,
-                fontSize: "var(--lh-text-sm, 0.875rem)",
+                fontSize: "var(--lh-text-sm)",
                 transition: (theme) =>
                   theme.transitions.create(["background-color", "color"], {
                     duration: theme.transitions.duration.shorter,
@@ -302,7 +302,6 @@ export default function TeachShell({ children }: TeachShellProps) {
 
       {/* ── Main content area ── */}
       <Box
-        component="main"
         sx={{
           gridArea: "main",
           flex: 1,

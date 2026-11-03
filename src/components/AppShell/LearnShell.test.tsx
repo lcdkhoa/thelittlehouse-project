@@ -106,13 +106,22 @@ describe("LearnShell", () => {
     expect(inProgressLink).not.toHaveAttribute("aria-current");
   });
 
-  it("có phần tử đệm đáy cao bằng thanh tab (--lh-tabbar-h) hiện cùng điều kiện", () => {
+  it("không bọc nội dung bằng thẻ main để tránh lồng landmark khi con có main (F1)", () => {
+    const { container } = renderWithProviders(
+      <LearnShell>
+        <main>Child main</main>
+      </LearnShell>,
+    );
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+  });
+
+  it("thanh tab đáy có data-tabbar và không còn phần tử tabbar-spacer (F2)", () => {
     const { container } = renderWithProviders(
       <LearnShell>
         <div>Content</div>
       </LearnShell>,
     );
-    const spacer = container.querySelector('[data-testid="tabbar-spacer"]');
-    expect(spacer).toBeInTheDocument();
+    expect(container.querySelector("nav[data-tabbar]")).toBeInTheDocument();
+    expect(container.querySelector('[data-testid="tabbar-spacer"]')).toBeNull();
   });
 });

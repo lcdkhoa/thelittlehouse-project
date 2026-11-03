@@ -154,4 +154,19 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     >;
     expect(media["body::before"].display).toBe("none");
   });
+
+  it("khai báo --lh-tabbar-h ở :root và đệm đáy app-scroll khi có [data-tabbar] trên mobile (F2)", () => {
+    const root = overrides()[":root"];
+    expect(root["--lh-tabbar-h"]).toBe("56px");
+
+    const media = overrides()["@media (max-width: 599.95px)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media).toBeDefined();
+    expect(media['body:has([data-tabbar]) [data-testid="app-scroll"]']).toBeDefined();
+    expect(
+      media['body:has([data-tabbar]) [data-testid="app-scroll"]'].paddingBottom,
+    ).toBe("var(--lh-tabbar-h)");
+  });
 });
