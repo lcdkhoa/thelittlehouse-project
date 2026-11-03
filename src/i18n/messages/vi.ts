@@ -1695,7 +1695,12 @@ export const vi = {
   },
   teach: {
     title: "Giảng dạy",
-    nav: { courses: "Khoá học", students: "Học sinh", media: "Thư viện media" },
+    nav: {
+      courses: "Khoá học",
+      students: "Học sinh",
+      media: "Thư viện media",
+      ariaLabel: "Bảng điều hướng giảng dạy",
+    },
     courseMenu: {
       trigger: "Quản lí khoá học",
       heading: "Cài đặt & vận hành khoá học",

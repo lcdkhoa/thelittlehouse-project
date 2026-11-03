@@ -47,9 +47,18 @@ describe("isFooterHidden", () => {
     expect(isFooterHidden("/verify/LH-7K3D-9QX2")).toBe(false);
   });
 
+  it("hides on the teacher area (/teach and sub-routes)", () => {
+    expect(isFooterHidden("/teach")).toBe(true);
+    expect(isFooterHidden("/teach/classroom")).toBe(true);
+  });
+
+  it("SHOWS on /teaching and /my-learning", () => {
+    expect(isFooterHidden("/teaching")).toBe(false);
+    expect(isFooterHidden("/my-learning")).toBe(false);
+    expect(isFooterHidden("/my-learning/notes")).toBe(false);
+  });
+
   it.each([
-    "/teach",
-    "/teach/courses/abc",
     "/account",
     "/account/subscription",
     "/pricing",

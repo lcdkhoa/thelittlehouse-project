@@ -1701,7 +1701,12 @@ export const en: Messages = {
   },
   teach: {
     title: "Teaching",
-    nav: { courses: "Courses", students: "Students", media: "Media library" },
+    nav: {
+      courses: "Courses",
+      students: "Students",
+      media: "Media library",
+      ariaLabel: "Teacher navigation",
+    },
     courseMenu: {
       trigger: "Manage course",
       heading: "Set up & run the course",

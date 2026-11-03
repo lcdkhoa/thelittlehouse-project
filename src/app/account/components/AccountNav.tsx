@@ -7,7 +7,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;
 
-/** Account area sub-nav. Mirrors AdminNav/TeachNav: binds the shared SectionNav
+/** Account area sub-nav. Mirrors AdminNav: binds the shared SectionNav
  *  to the /account sub-routes + their i18n labels. */
 export default function AccountNav() {
   const { t } = useTranslation();

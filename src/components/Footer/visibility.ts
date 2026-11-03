@@ -25,14 +25,24 @@ const AUTH_SHELL_ROUTES = [
 ];
 
 /**
+ * Khu vực giáo viên có khung rail riêng (TeachShell — đợt 1 "Lề vở", D-433).
+ * So khớp theo TIỀN TỐ có ranh giới `/` để `/teaching` không bị ẩn theo.
+ */
+const TEACH_SHELL_ROUTES = ["/teach"];
+
+/**
  * Chân trang hiện ở MỌI route trừ:
  *  - "/"                     → landing tự dựng chân trang của nó (không nhân đôi).
  *  - "/courses/<slug>/learn" → trang học bài, xem `PLAYER_ROUTE`.
  *  - các route AuthShell     → khung chia đôi full-viewport.
+ *  - "/teach/**"             → khung giáo viên TeachShell có rail riêng cao hết màn hình.
  */
 export function isFooterHidden(pathname: string): boolean {
   if (pathname === "/") return true;
   if (isPlayerRoute(pathname)) return true;
+  if (TEACH_SHELL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+    return true;
+  }
   // So khớp theo TIỀN TỐ có ranh giới, không phải `startsWith` trần: "/loginx"
   // là một route khác và phải giữ chân trang của nó.
   return AUTH_SHELL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));

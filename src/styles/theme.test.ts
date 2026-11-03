@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TEACH_RAIL_WIDTH } from "@/components/AppShell/TeachShell";
 import { createBrandTheme, createThemeSkin } from "./theme";
 
 describe("skin themes", () => {
@@ -132,6 +133,9 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     const teachBody = overrides()['body:has([data-mode="teach"])'];
     expect(teachBody).toBeDefined();
     expect(teachBody["--lh-pattern-shift"]).toBe("120px");
+    // TEACH_RAIL_WIDTH (240px) phải khớp với --lh-pattern-shift (120px = 240/2) trong theme
+    const shift = parseInt(teachBody["--lh-pattern-shift"] as string, 10);
+    expect(TEACH_RAIL_WIDTH).toBe(shift * 2);
   });
 
   it("lớp body::before có mask-image (và WebkitMaskImage) chứa band và shift", () => {
