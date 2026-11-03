@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Button, Divider, Stack, Typography } from "@mui/material";
+import { Box, Divider, Stack, Typography } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
 import Link from "next/link";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { TeacherToday as TeacherTodayData } from "@/lib/teacher-today";
@@ -10,7 +11,7 @@ import CreateCourseButton from "../CreateCourseButton";
 
 interface TeacherTodayProps {
   data: TeacherTodayData;
-  now?: Date;
+  now: Date;
 }
 
 export default function TeacherToday({ data, now }: TeacherTodayProps) {
@@ -27,25 +28,21 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
     );
   }
 
-  const currentNow = now ?? new Date();
-  const startOfToday = vnDayStart(currentNow);
+  const startOfToday = vnDayStart(now);
 
   const formattedDate = new Intl.DateTimeFormat(bcp47(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "Asia/Ho_Chi_Minh",
-  }).format(currentNow);
+  }).format(now);
 
   const headline =
     data.toGrade.total > 0
-      ? t("teach.today.toGradeHeadline").replace("{count}", String(data.toGrade.total))
+      ? t("teach.today.toGradeHeadline", { count: data.toGrade.total })
       : t("teach.today.noToGradeHeadline");
 
-  const gradeActionText = t("teach.today.gradeAction").replace(
-    "{count}",
-    String(data.toGrade.total),
-  );
+  const gradeActionText = t("teach.today.gradeAction", { count: data.toGrade.total });
 
   const displayedCount = data.toGrade.lessons.reduce((sum, l) => sum + l.count, 0);
 
@@ -76,26 +73,33 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
           >
             {formattedDate}
           </Typography>
-          <Typography variant="h5" sx={{ fontWeight: 700, color: "text.primary", mt: 0.5 }}>
+          <Typography
+            variant="h5"
+            component="h1"
+            sx={{ fontWeight: 700, color: "text.primary", mt: 0.5 }}
+          >
             {headline}
           </Typography>
         </Box>
         {data.toGrade.total > 0 && data.toGrade.firstTarget && (
-          <Button
+          <ModernButton
             component={Link}
             href={data.toGrade.firstTarget}
-            variant="contained"
-            color="primary"
+            buttonVariant="primary"
             sx={{ flexShrink: 0 }}
           >
             {gradeActionText}
-          </Button>
+          </ModernButton>
         )}
       </Box>
 
       {/* ── Khối 1: Chờ chấm ── */}
       <Box component="section">
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        >
           {t("teach.today.sections.toGrade")}
         </Typography>
         {data.toGrade.lessons.length === 0 ? (
@@ -168,7 +172,11 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
       {/* ── Khối 2: Buổi học trực tiếp ── */}
       <Box component="section">
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        >
           {t("teach.today.sections.live")}
         </Typography>
         {data.live.length === 0 ? (
@@ -229,17 +237,17 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                         {resolveLocale(session.courseTitle, locale)}
                       </Typography>
                     </Box>
-                    <Button
+                    <ModernButton
                       component="a"
                       href={session.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      variant="outlined"
+                      buttonVariant="secondary"
                       size="small"
                       sx={{ flexShrink: 0 }}
                     >
                       {t("teach.today.sections.joinSession")}
-                    </Button>
+                    </ModernButton>
                   </Box>
                 </Box>
               );
@@ -252,7 +260,11 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
       {/* ── Khối 3: Quá hạn và liêm chính ── */}
       <Box component="section">
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        >
           {t("teach.today.sections.overdueAndIntegrity")}
         </Typography>
         <Stack spacing={1}>
@@ -322,7 +334,11 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
       {/* ── Khối 4: Đã trả, chờ học sinh sửa ── */}
       <Box component="section">
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        >
           {t("teach.today.sections.returned")}
         </Typography>
         <Box

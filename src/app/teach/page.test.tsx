@@ -83,4 +83,16 @@ describe("TeachPage redirect", () => {
     await TeachPage({ searchParams: Promise.resolve({}) });
     expect(redirectMock).not.toHaveBeenCalled();
   });
+  it("passes consistent now to both getTeacherToday and TeacherToday", async () => {
+    const { getTeacherToday } = await import("@/lib/teacher-today");
+    vi.mocked(getTeacherToday).mockClear();
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    expect(getTeacherToday).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t1" }),
+      expect.any(Date),
+    );
+    const passedNow = vi.mocked(getTeacherToday).mock.calls[0][1];
+    const teacherTodayElement = res?.props?.children;
+    expect(teacherTodayElement?.props?.now).toBe(passedNow);
+  });
 });

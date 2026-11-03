@@ -42,11 +42,12 @@ export default async function TeachPage({
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const data = await getTeacherToday(user, new Date());
+  const now = new Date();
+  const data = await getTeacherToday(user, now);
 
   return (
     <PageContainer tier="wide">
-      <TeacherToday data={data} />
+      <TeacherToday data={data} now={now} />
     </PageContainer>
   );
 }

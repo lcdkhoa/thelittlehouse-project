@@ -189,4 +189,20 @@ describe("TeacherToday Component", () => {
     expect(returnedLink).toHaveAttribute("href", "/teach/classroom?inbox=returned");
     expect(within(returnedLink).getByText("5")).toBeInTheDocument();
   });
+  it("cấu trúc heading: đúng 1 heading level 1 chứa câu tiêu đề và 4 heading level 2", () => {
+    const data = makeData();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent(/hôm nay có 3 bài chờ chấm/i);
+
+    const h2s = screen.getAllByRole("heading", { level: 2 });
+    expect(h2s).toHaveLength(4);
+    expect(h2s.map((h) => h.textContent)).toEqual([
+      "Chờ chấm",
+      "Buổi học trực tiếp",
+      "Quá hạn và liêm chính",
+      "Đã trả, chờ học sinh sửa",
+    ]);
+  });
 });
