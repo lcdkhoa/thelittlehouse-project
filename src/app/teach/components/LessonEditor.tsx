@@ -859,7 +859,7 @@ export default function LessonEditor({
         items={[
           {
             label: t("teach.dashboard.title"),
-            onClick: () => requestLeave("/teach"),
+            onClick: () => requestLeave("/teach/courses"),
           },
           {
             label: lesson.moduleTitle,

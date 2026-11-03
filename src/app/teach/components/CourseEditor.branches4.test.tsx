@@ -713,7 +713,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
   it("navigates straight to /teach when there are no unsaved changes", () => {
     renderEditor(courseFixture({ ownerId: null }));
     fireEvent.click(myCoursesCrumb());
-    expect(routerMock.push).toHaveBeenCalledWith("/teach");
+    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses");
   });
 
   it("opens a confirm-leave dialog and shows the dirty badge when changes are unsaved", async () => {
@@ -735,7 +735,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     );
     await user.click(myCoursesCrumb());
     expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
-    expect(routerMock.push).not.toHaveBeenCalledWith("/teach");
+    expect(routerMock.push).not.toHaveBeenCalledWith("/teach/courses");
     // Dismiss the confirm dialog (background is aria-hidden while the modal is
     // open) so the badge on the Settings action — now visible since
     // hasAttemptedLeave flipped true — can be queried.
@@ -748,7 +748,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
 
     await user.click(myCoursesCrumb());
     await user.click(await screen.findByRole("button", { name: "Leave" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/teach");
+    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses");
   });
 });
 

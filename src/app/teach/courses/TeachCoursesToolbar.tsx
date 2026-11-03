@@ -17,9 +17,9 @@ const VISIBILITY_LABEL_KEY = {
 } as const;
 
 /**
- * Tìm kiếm + lọc danh sách khoá của giáo viên trên `/teach`.
+ * Tìm kiếm + lọc danh sách khoá của giáo viên trên `/teach/courses`.
  *
- * Thay `<form action="/teach" method="GET">` cũ: form thuần không gắn được
+ * Thay `<form action="/teach/courses" method="GET">` cũ: form thuần không gắn được
  * popup lọc (client state), nên toolbar đẩy URL param — trang vẫn là server
  * component và vẫn đọc param. Không có nhóm "Chủ sở hữu": server đã ràng buộc
  * khoá của chính giáo viên / co-teacher ACCEPTED.
@@ -47,8 +47,6 @@ export default function TeachCoursesToolbar({
       label: t("filter.groups.visibility"),
       type: "multiselect",
       closedSet: true,
-      // VISIBILITY / COURSE_LEVELS là nguồn duy nhất (khớp enum Prisma), và cũng
-      // chính là tập mà `build-where` lọc theo — hai bên phải không lệch nhau.
       options: VISIBILITY.map((v) => ({ value: v, label: t(VISIBILITY_LABEL_KEY[v]) })),
     },
     {
@@ -87,7 +85,7 @@ export default function TeachCoursesToolbar({
     }
     const qs = params.toString();
     // Do not carry `page` — changing filters must return to page 1.
-    router.push(qs ? `/teach?${qs}` : "/teach");
+    router.push(qs ? `/teach/courses?${qs}` : "/teach/courses");
   };
 
   return (

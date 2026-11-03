@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from "vitest";
+
+const redirectMock = vi.fn();
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => redirectMock(url),
+}));
+
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: vi.fn(async () => ({ id: "t1", role: "teacher" })),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    course: {
+      findMany: vi.fn(async () => []),
+      count: vi.fn(async () => 0),
+    },
+    enrollment: {
+      count: vi.fn(async () => 0),
+    },
+    category: {
+      findMany: vi.fn(async () => []),
+    },
+  },
+}));
+
+vi.mock("@/i18n/server", () => ({
+  getT: vi.fn(async () => (key: string) => key),
+}));
+
+import TeachPage from "./page";
+
+describe("TeachPage redirect", () => {
+  it("redirects to /teach/courses when searchParams contains 'q'", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ q: "math" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?q=math");
+  });
+
+  it("redirects to /teach/courses when searchParams contains 'visibility'", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ visibility: "PUBLIC" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?visibility=PUBLIC");
+  });
+
+  it("redirects to /teach/courses when searchParams contains 'level'", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ level: "BEGINNER" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?level=BEGINNER");
+  });
+
+  it("redirects to /teach/courses when searchParams contains 'category'", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ category: "cat1" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?category=cat1");
+  });
+
+  it("redirects to /teach/courses when searchParams contains 'page'", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ page: "3" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?page=3");
+  });
+
+  it("preserves multiple query parameters on redirect", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({ q: "math", level: "BEGINNER", page: "2" }) });
+    expect(redirectMock).toHaveBeenCalledWith("/teach/courses?q=math&level=BEGINNER&page=2");
+  });
+
+  it("does not redirect when searchParams has no legacy filter keys", async () => {
+    redirectMock.mockClear();
+    await TeachPage({ searchParams: Promise.resolve({}) });
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+});

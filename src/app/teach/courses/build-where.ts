@@ -16,7 +16,7 @@ const levelParam = csvEnum(COURSE_LEVELS);
 const idParam = csvString();
 
 /**
- * Dựng `where` cho danh sách khoá của giáo viên trên `/teach`.
+ * Dựng `where` cho danh sách khoá của giáo viên trên `/teach/courses`.
  *
  * `ownerScope` (khoá mình sở hữu / co-teach ACCEPTED, hoặc `{}` với admin) LUÔN
  * được gộp qua `AND` với điều kiện tìm/lọc. Đặt `OR` tìm kiếm cùng cấp với

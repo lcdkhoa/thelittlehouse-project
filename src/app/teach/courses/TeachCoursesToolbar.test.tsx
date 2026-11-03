@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import { renderWithProviders, userEvent } from "../../../test/render";
+import { renderWithProviders, userEvent } from "../../../../test/render";
 import TeachCoursesToolbar from "./TeachCoursesToolbar";
 
 const push = vi.hoisted(() => vi.fn());
@@ -36,14 +36,14 @@ describe("TeachCoursesToolbar", () => {
     await openFilter(user);
     await user.click(screen.getByRole("button", { name: /^draft$/i }));
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
-    expect(push).toHaveBeenCalledWith("/teach?visibility=DRAFT");
+    expect(push).toHaveBeenCalledWith("/teach/courses?visibility=DRAFT");
   });
 
   it("Enter trong ô tìm đẩy q lên URL", async () => {
     const user = userEvent.setup();
     renderToolbar();
     await user.type(search(), "algebra{Enter}");
-    expect(push).toHaveBeenCalledWith("/teach?q=algebra");
+    expect(push).toHaveBeenCalledWith("/teach/courses?q=algebra");
   });
 
   it("đổi filter giữ nguyên q", async () => {
@@ -58,11 +58,18 @@ describe("TeachCoursesToolbar", () => {
 
   it("đổi filter không mang page sang (về trang 1)", async () => {
     const user = userEvent.setup();
-    renderToolbar({ initialQuery: "x", initialVisibility: "PUBLIC" });
+    renderToolbar({ initialQuery: "an" });
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: /^private$/i }));
+    await user.click(screen.getByRole("button", { name: /^draft$/i }));
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
-    const url = String(push.mock.calls[0][0]);
-    expect(url).not.toMatch(/[?&]page=/);
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining("page="));
+  });
+
+  it("xóa ô tìm kiếm gọi navigate với q rỗng", async () => {
+    const user = userEvent.setup();
+    renderToolbar({ initialQuery: "algebra" });
+    const clearButton = screen.getByRole("button", { name: /clear|xóa/i });
+    await user.click(clearButton);
+    expect(push).toHaveBeenCalledWith("/teach/courses");
   });
 });

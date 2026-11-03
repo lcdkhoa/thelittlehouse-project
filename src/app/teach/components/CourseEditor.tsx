@@ -647,7 +647,7 @@ export default function CourseEditor({
                 setHasAttemptedLeave(true);
                 setLeaveDialogOpen(true);
               } else {
-                router.push("/teach");
+                router.push("/teach/courses");
               }
             },
           },
@@ -1534,7 +1534,7 @@ export default function CourseEditor({
               color="error"
               onClick={() => {
                 setLeaveDialogOpen(false);
-                router.push("/teach");
+                router.push("/teach/courses");
               }}
             >
               {t("teach.confirmLeave.leave")}

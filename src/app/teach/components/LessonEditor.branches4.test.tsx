@@ -207,7 +207,7 @@ describe("LessonEditor — content editor stats/dirty plumbing", () => {
     fireEvent.click(screen.getByRole("button", { name: "My courses" }));
     await screen.findByText("Unsaved changes");
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/teach");
+    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
