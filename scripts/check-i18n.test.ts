@@ -4,8 +4,10 @@ import {
   bannedTerms,
   collectUsages,
   extractKeys,
+  findBannedViViolations,
   findUnmappedKeys,
   resolveKey,
+  scanHelpHtml,
   shouldScanFile,
 } from "./check-i18n";
 import { vi as viCatalog } from "../src/i18n/messages/vi";
@@ -115,5 +117,85 @@ describe("bannedTerms (D-433)", () => {
   it("bỏ qua biến chèn trong {...}", () => {
     expect(bannedTerms("dừng ở {module}")).toEqual([]);
     expect(bannedTerms("{modules} module")).toContain("module");
+  });
+});
+
+describe("scanHelpHtml fixtures (D-433 review)", () => {
+  it("bắt từ cấm trong khối <!-- meta ... --> (title-vi, description-vi)", () => {
+    const html = `<!-- meta
+title-vi: Khóa học mới
+description-vi: Mô tả ngắn gọn
+-->
+<section data-locale="vi">
+  <p>Nội dung sạch</p>
+</section>`;
+    const res = scanHelpHtml(html, "test.html");
+    expect(res.violations.length).toBe(1);
+    expect(res.violations[0].terms).toContain("Khóa");
+    expect(res.violations[0].source).toContain("meta title-vi");
+  });
+
+  it("bắt từ cấm trong section data-locale='vi'", () => {
+    const html = `<!-- meta
+title-vi: Khoá học chuẩn
+description-vi: Mô tả chuẩn
+-->
+<section class="help-section" id="intro" data-locale="vi">
+  <p>Chào mừng Học viên mới tham gia.</p>
+</section>`;
+    const res = scanHelpHtml(html, "test.html");
+    expect(res.violations.length).toBe(1);
+    expect(res.violations[0].terms).toContain("Học viên");
+  });
+
+  it("bỏ qua từ cấm trong section data-locale='en'", () => {
+    const html = `<!-- meta
+title-vi: Khoá học chuẩn
+description-vi: Mô tả chuẩn
+-->
+<section data-locale="vi">
+  <p>Nội dung chuẩn không có từ cấm.</p>
+</section>
+<section data-locale="en">
+  <p>This is a module for all enrolled learners and assistants.</p>
+</section>`;
+    const res = scanHelpHtml(html, "test.html");
+    expect(res.violations).toEqual([]);
+  });
+
+  it("bỏ qua từ cấm nằm trong thuộc tính href, src, class, id", () => {
+    const html = `<!-- meta
+title-vi: Khoá học chuẩn
+description-vi: Mô tả chuẩn
+-->
+<section data-locale="vi">
+  <a href="/courses/khoa-hoc-1">Liên kết</a>
+  <img src="/images/tro-giang.png" alt="Ảnh chân dung" />
+  <div class="module-item" id="hoc-vien-card">Chữ hiển thị sạch.</div>
+</section>`;
+    const res = scanHelpHtml(html, "test.html");
+    expect(res.violations).toEqual([]);
+  });
+
+  it("báo lỗi khi 0 section data-locale='vi' tồn tại trong file", () => {
+    const html = `<!-- meta
+title-vi: Khoá học chuẩn
+description-vi: Mô tả chuẩn
+-->
+<section data-locale="en">
+  <p>Only English section.</p>
+</section>`;
+    expect(() => scanHelpHtml(html, "test.html")).toThrow(/section data-locale="vi"/);
+  });
+});
+
+describe("findBannedViViolations cổng trực tiếp", () => {
+  it("quét đủ mọi nguồn, số section help vi >= 15 và 0 vi phạm", () => {
+    const res = findBannedViViolations();
+    expect(res.stats.helpViSections).toBeGreaterThanOrEqual(15);
+    expect(res.stats.helpFiles).toBe(15);
+    expect(res.stats.emailFiles).toBeGreaterThan(0);
+    expect(res.stats.viCatalogStrings).toBeGreaterThan(1000);
+    expect(res.violations).toEqual([]);
   });
 });

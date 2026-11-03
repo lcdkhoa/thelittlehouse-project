@@ -174,11 +174,112 @@ function walkFiles(dir: string, filter: (name: string) => boolean): string[] {
   return out;
 }
 
-export function findBannedViViolations(): BannedViolation[] {
+export interface ScanStats {
+  viCatalogStrings: number;
+  helpFiles: number;
+  helpViSections: number;
+  helpMetaLines: number;
+  landingLines: number;
+  apiFiles: number;
+  apiLines: number;
+  emailFiles: number;
+  emailLines: number;
+}
+
+export interface HelpScanResult {
+  violations: BannedViolation[];
+  sectionCount: number;
+  metaCount: number;
+}
+
+/**
+ * Quét nội dung HTML của help:
+ * 1. Khối <!-- meta ... -->: kiểm tra các dòng title-vi và description-vi
+ * 2. Thẻ <section data-locale="vi">: kiểm tra nội dung text, loại bỏ các thuộc tính HTML kỹ thuật (href, src, class, id)
+ *
+ * Ném lỗi nếu không tìm thấy section data-locale="vi" nào.
+ */
+export function scanHelpHtml(content: string, sourceName = "help.html"): HelpScanResult {
   const violations: BannedViolation[] = [];
+  let metaCount = 0;
+
+  // 1. Quét <!-- meta ... -->
+  const metaMatch = content.match(/<!--\s*meta\b([\s\S]*?)-->/i);
+  if (metaMatch) {
+    const lines = metaMatch[1].split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const m = line.match(/^\s*(title-vi|description-vi):\s*(.*)$/i);
+      if (m) {
+        metaCount++;
+        const val = m[2];
+        const found = bannedTerms(val, BANNED_VI_TERMS);
+        if (found.length > 0) {
+          violations.push({
+            source: `${sourceName} (meta ${m[1]}, L${i + 1})`,
+            terms: found,
+            sample: line.trim(),
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Quét <section data-locale="vi"> (hỗ trợ thuộc tính khác trên thẻ section)
+  const secRegex = /<section\b[^>]*\bdata-locale=["']vi["'][^>]*>([\s\S]*?)<\/section>/gi;
+  const secMatches = [...content.matchAll(secRegex)];
+  const sectionCount = secMatches.length;
+
+  if (sectionCount === 0) {
+    throw new Error(`Không tìm thấy section data-locale="vi" nào trong ${sourceName}`);
+  }
+
+  for (const match of secMatches) {
+    const secContent = match[1];
+    const lines = secContent.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineTextOnly = line.replace(
+        /\b(?:src|href|class|id)=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+        "",
+      );
+      const found = bannedTerms(lineTextOnly, BANNED_VI_TERMS);
+      if (found.length > 0) {
+        violations.push({
+          source: `${sourceName} (section vi, L${i + 1})`,
+          terms: found,
+          sample: line.trim(),
+        });
+      }
+    }
+  }
+
+  return { violations, sectionCount, metaCount };
+}
+
+export interface BannedScanResult {
+  violations: BannedViolation[];
+  stats: ScanStats;
+}
+
+export function findBannedViViolations(): BannedScanResult {
+  const violations: BannedViolation[] = [];
+  const stats: ScanStats = {
+    viCatalogStrings: 0,
+    helpFiles: 0,
+    helpViSections: 0,
+    helpMetaLines: 0,
+    landingLines: 0,
+    apiFiles: 0,
+    apiLines: 0,
+    emailFiles: 0,
+    emailLines: 0,
+  };
 
   // 1. Quét catalog vi
-  for (const { key, value } of walkCatalogStrings(vi)) {
+  const catalogEntries = walkCatalogStrings(vi);
+  stats.viCatalogStrings = catalogEntries.length;
+  for (const { key, value } of catalogEntries) {
     const found = bannedTerms(value, BANNED_VI_TERMS);
     if (found.length > 0) {
       violations.push({
@@ -189,28 +290,32 @@ export function findBannedViViolations(): BannedViolation[] {
     }
   }
 
-  // 2. Quét help/content/**/*.html (chỉ phần trong <section data-locale="vi">)
+  // 2. Quét help/content/**/*.html (meta và section data-locale="vi")
   const helpDir = join(SRC, "app", "help", "content");
   for (const file of walkFiles(helpDir, (n) => n.endsWith(".html"))) {
     const rel = file.replace(SRC, "src");
     const content = readFileSync(file, "utf8");
-    const secMatch = content.match(/<section\s+data-locale=["']vi["']>([\s\S]*?)<\/section>/i);
-    if (secMatch) {
-      const secContent = secMatch[1];
-      const lines = secContent.split("\n");
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        const lineTextOnly = line.replace(/\b(?:src|href|class|id)=["'][^"']*["']/g, "");
-        const found = bannedTerms(lineTextOnly, BANNED_VI_TERMS);
-        if (found.length > 0) {
-          violations.push({
-            source: `${rel} (section vi, L${i + 1})`,
-            terms: found,
-            sample: line.trim(),
-          });
-        }
-      }
+    stats.helpFiles++;
+    try {
+      const res = scanHelpHtml(content, rel);
+      stats.helpViSections += res.sectionCount;
+      stats.helpMetaLines += res.metaCount;
+      violations.push(...res.violations);
+    } catch (err: unknown) {
+      violations.push({
+        source: rel,
+        terms: ["NO_VI_SECTION"],
+        sample: (err as Error).message,
+      });
     }
+  }
+
+  if (stats.helpViSections < 15) {
+    violations.push({
+      source: "src/app/help/content",
+      terms: ["HELP_VI_SECTIONS_BELOW_15"],
+      sample: `Số section help data-locale="vi" quét được là ${stats.helpViSections} (< 15)`,
+    });
   }
 
   // 3. Quét Landing/content.ts (bỏ comment, chỉ từ có dấu)
@@ -222,6 +327,7 @@ export function findBannedViViolations(): BannedViolation[] {
       const line = lines[i];
       const trimmed = line.trim();
       if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
+      stats.landingLines++;
       const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
       const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
       if (found.length > 0) {
@@ -240,10 +346,12 @@ export function findBannedViViolations(): BannedViolation[] {
     const rel = file.replace(SRC, "src");
     const content = readFileSync(file, "utf8");
     const lines = content.split("\n");
+    stats.apiFiles++;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const trimmed = line.trim();
       if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
+      stats.apiLines++;
       const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
       const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
       if (found.length > 0) {
@@ -256,7 +364,34 @@ export function findBannedViViolations(): BannedViolation[] {
     }
   }
 
-  return violations;
+  // 5. Quét src/lib/email/** (bỏ comment, chỉ từ có dấu, bỏ file test)
+  const emailDir = join(SRC, "lib", "email");
+  for (const file of walkFiles(
+    emailDir,
+    (n) => (n.endsWith(".ts") || n.endsWith(".tsx")) && !n.includes(".test."),
+  )) {
+    const rel = file.replace(SRC, "src");
+    const content = readFileSync(file, "utf8");
+    const lines = content.split("\n");
+    stats.emailFiles++;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) continue;
+      stats.emailLines++;
+      const codeWithoutComment = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
+      const found = bannedTerms(codeWithoutComment, BANNED_ACCENTED_TERMS);
+      if (found.length > 0) {
+        violations.push({
+          source: `${rel} (L${i + 1})`,
+          terms: found,
+          sample: trimmed,
+        });
+      }
+    }
+  }
+
+  return { violations, stats };
 }
 
 function main(): void {
@@ -264,7 +399,22 @@ function main(): void {
   // báo "✓ All keys resolve" — con số này là thứ duy nhất tố giác chuyện đó.
   console.log(`Scanned ${collectUsages().size} distinct t() keys across src/.`);
   const missing = findUnmappedKeys();
-  const banned = findBannedViViolations();
+  const { violations: banned, stats } = findBannedViViolations();
+
+  console.log(`Banned terms scan stats:`);
+  console.log(`  - vi.ts catalog: ${stats.viCatalogStrings} chuỗi`);
+  console.log(
+    `  - help content: ${stats.helpFiles} file, ${stats.helpViSections} section vi, ${stats.helpMetaLines} dòng meta`,
+  );
+  console.log(`  - Landing content: ${stats.landingLines} dòng`);
+  console.log(`  - API routes: ${stats.apiFiles} file, ${stats.apiLines} dòng`);
+  console.log(`  - Email templates: ${stats.emailFiles} file, ${stats.emailLines} dòng`);
+
+  if (stats.helpViSections < 15) {
+    console.error(
+      `\n✗ FAIL: Số section help data-locale="vi" quét được là ${stats.helpViSections} (< 15)`,
+    );
+  }
 
   if (missing.length === 0 && banned.length === 0) {
     console.log("✓ All keys resolve to a string in BOTH vi and en.");
