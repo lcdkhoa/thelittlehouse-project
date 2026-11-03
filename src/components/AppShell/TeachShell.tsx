@@ -8,7 +8,7 @@ import { Suspense, type ReactNode } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import HeaderSearchBar from "@/components/Header/components/HeaderSearchBar";
 import UtilityControls from "@/components/Header/components/UtilityControls";
-import { BookIcon, CreditCardIcon } from "@/components/icons";
+import { CreditCardIcon, StackIcon } from "@/components/icons";
 import { HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -138,7 +138,7 @@ export default function TeachShell({ children }: TeachShellProps) {
           borderRight: { xs: "none", md: "1px solid" },
           borderBottom: { xs: "1px solid", md: "none" },
           borderColor: "divider",
-          overflowX: { xs: "auto", md: "visible" },
+          overflowX: { xs: "auto", md: "hidden" },
           overflowY: { xs: "visible", md: "auto" },
           bgcolor: "background.paper",
           zIndex: 10,
@@ -306,9 +306,9 @@ export default function TeachShell({ children }: TeachShellProps) {
                   },
                 }}
               >
-                <BookIcon size={18} />
+                <StackIcon size={18} />
                 <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
-                  {t("myLearning.tabs.library")}
+                  {t("teach.nav.library")}
                 </Typography>
               </Box>
             );

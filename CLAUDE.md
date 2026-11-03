@@ -207,7 +207,8 @@ trong khi trang học bài hỏng hoàn toàn trên production.
 Danh sách máy đọc được nằm ở `scripts/check-layout-guard.ts`; hiện gồm `ClientWrapper/index.tsx`,
 `app/Providers.tsx`, `app/layout.tsx`, `styles/css/index.css`, `lib/player-route.ts`,
 `Header/visibility.ts`, `Footer/visibility.ts`, `Footer/index.tsx`, `PlayerShell.tsx`,
-`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`.
+`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`, `AppShell/TeachShell.tsx`,
+`AppShell/LearnShell.tsx`, `styles/theme.ts` (ba file cuối thêm ở đợt 1 "Lề vở", D-437).
 
 Đụng vào bất kỳ file nào trong đó ⇒ **bắt buộc** ba việc:
 
@@ -280,7 +281,7 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   - **Gọi agy:** dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
     (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`). `agy-doctor`
     phải báo `All checks passed`. Luôn dùng `--dir <repo-root> --yolo --digest --timeout <theo cỡ
-    task>`, chạy nền. Mặc định `--tier flash`, và chỉ dùng tier hoặc model có trong `agy models`.
+task>`, chạy nền. Mặc định `--tier flash`, và chỉ dùng tier hoặc model có trong `agy models`.
     Brief trỏ tới file spec và plan, không chép nội dung. Ghi model, tier, conversation id vào ledger.
   - **Luật cứng trong mọi brief, vì `--yolo` tự duyệt mọi lệnh:** không đọc hoặc in `.env*`; không
     chạy lệnh ghi DB (`db:migrate:deploy`, `db:push`, seed, script ghi DB), vì `.env.local` trỏ tới

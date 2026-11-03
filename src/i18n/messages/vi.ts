@@ -1704,6 +1704,7 @@ export const vi = {
       students: "Học sinh",
       media: "Thư viện media",
       ariaLabel: "Bảng điều hướng giảng dạy",
+      library: "Thư viện khoá học",
     },
     courseMenu: {
       trigger: "Quản lí khoá học",

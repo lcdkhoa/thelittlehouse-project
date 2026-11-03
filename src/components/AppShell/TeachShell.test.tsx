@@ -90,7 +90,7 @@ describe("TeachShell", () => {
       name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
     });
     const classroomLink = within(aside).getByRole("link", { name: /lớp học/i });
-    const coursesLink = within(aside).getByRole("link", { name: /khoá học/i });
+    const coursesLink = within(aside).getByRole("link", { name: /^khoá học$/i });
 
     expect(classroomLink).toHaveAttribute("aria-current", "page");
     expect(coursesLink).not.toHaveAttribute("aria-current");
@@ -137,7 +137,7 @@ describe("TeachShell", () => {
     expect(container.querySelectorAll("main")).toHaveLength(1);
   });
 
-  it("mục Thư viện tới /courses luôn hiện ở đáy rail kể cả khi flags.billing bật hay tắt (F2)", () => {
+  it("mục Thư viện khoá học tới /courses luôn hiện ở đáy rail kể cả khi flags.billing bật hay tắt (F2)", () => {
     brandStore.billing = false;
     const { unmount } = renderWithProviders(
       <TeachShell>
@@ -148,7 +148,7 @@ describe("TeachShell", () => {
     const aside = screen.getByRole("complementary", {
       name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
     });
-    const libraryLink = within(aside).getByRole("link", { name: /^thư viện$/i });
+    const libraryLink = within(aside).getByRole("link", { name: /thư viện khoá học/i });
     expect(libraryLink).toHaveAttribute("href", "/courses");
     unmount();
 
@@ -162,7 +162,10 @@ describe("TeachShell", () => {
     const aside2 = screen.getByRole("complementary", {
       name: /điều hướng giảng dạy|giảng dạy|teacher navigation/i,
     });
-    expect(within(aside2).getByRole("link", { name: /^thư viện$/i })).toHaveAttribute("href", "/courses");
+    expect(within(aside2).getByRole("link", { name: /thư viện khoá học/i })).toHaveAttribute(
+      "href",
+      "/courses",
+    );
     expect(within(aside2).getByRole("link", { name: /bảng giá/i })).toBeInTheDocument();
   });
 
@@ -220,5 +223,4 @@ describe("TeachShell", () => {
     expect(styles).toMatch(/white-space:\s*nowrap/);
     expect(styles).toMatch(/flex-shrink:\s*0/);
   });
-
 });

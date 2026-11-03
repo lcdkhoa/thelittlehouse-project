@@ -1710,6 +1710,7 @@ export const en: Messages = {
       students: "Students",
       media: "Media library",
       ariaLabel: "Teacher navigation",
+      library: "Course library",
     },
     courseMenu: {
       trigger: "Manage course",
