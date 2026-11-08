@@ -268,7 +268,7 @@ export async function POST(req: NextRequest, { params }: Params) {
               userId,
               title: "Có bài nộp mới cần chấm",
               body: `${user.email} vừa nộp bài "${lesson?.title ?? ""}".`,
-              ctaUrl: `/teach/classroom/${gate.courseId}/lessons/${id}`,
+              ctaUrl: `/teach/grading/${id}`,
               icon: "Assignment",
               data: { courseId: gate.courseId, lessonId: id, userId: user.id },
             }),

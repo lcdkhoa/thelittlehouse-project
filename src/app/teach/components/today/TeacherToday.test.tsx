@@ -33,7 +33,7 @@ function makeData(overrides: Partial<TeacherTodayData> = {}): TeacherTodayData {
           oldestSubmittedAt: new Date("2026-11-02T12:00:00Z"),
         },
       ],
-      firstTarget: "/teach/classroom/course-1/lessons/les-1",
+      firstTarget: "/teach/grading/les-1",
     },
     returned: 1,
     overdue: 4,
@@ -80,7 +80,7 @@ describe("TeacherToday Component", () => {
 
     const gradeButton = screen.getByRole("link", { name: /chấm 3 bài/i });
     expect(gradeButton).toBeInTheDocument();
-    expect(gradeButton).toHaveAttribute("href", "/teach/classroom/course-1/lessons/les-1");
+    expect(gradeButton).toHaveAttribute("href", "/teach/grading/les-1");
   });
 
   it("N = 0 bài chờ chấm: câu chưa có bài nào và KHÔNG có nút chính", () => {
@@ -115,7 +115,7 @@ describe("TeacherToday Component", () => {
             oldestSubmittedAt: new Date("2026-11-02T10:00:00Z"),
           },
         ],
-        firstTarget: "/teach/classroom/c-1/lessons/les-1",
+        firstTarget: "/teach/grading/les-1",
       },
     });
 
@@ -151,7 +151,7 @@ describe("TeacherToday Component", () => {
             oldestSubmittedAt: new Date("2026-11-02T10:00:00Z"),
           },
         ],
-        firstTarget: "/teach/classroom/c-1/lessons/les-1",
+        firstTarget: "/teach/grading/les-1",
       },
     });
 

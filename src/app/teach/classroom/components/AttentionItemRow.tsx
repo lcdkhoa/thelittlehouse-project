@@ -50,7 +50,7 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
   const days = row.dueAt ? differenceInCalendarDays(new Date(), new Date(row.dueAt)) : null;
   const href = integrity
     ? `/teach/classroom/${row.courseId}/gradebook`
-    : `/teach/classroom/${row.courseId}/lessons/${row.lessonId}`;
+    : `/teach/grading/${row.lessonId}`;
 
   return (
     <HubRow

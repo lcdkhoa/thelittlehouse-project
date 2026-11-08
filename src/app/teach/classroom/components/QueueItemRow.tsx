@@ -28,10 +28,7 @@ export default function QueueItemRow({ row }: { row: QueueRow }) {
   const router = useRouter();
   const { t, locale } = useTranslation();
 
-  const open = () =>
-    router.push(
-      `/teach/classroom/${row.courseId}/lessons/${row.lessonId}?submission=${row.submissionId}`,
-    );
+  const open = () => router.push(`/teach/grading/${row.lessonId}?submission=${row.submissionId}`);
 
   return (
     <HubRow

@@ -77,7 +77,7 @@ const DEFAULT_CONFIG: AssignmentConfig = {
  * reports its dirty state to the parent editor so the leave-guard fires.
  */
 export default function AssignmentConfigPanel({
-  courseId,
+  courseId: _courseId,
   lessonId,
   onDirtyChange,
 }: {
@@ -382,7 +382,7 @@ export default function AssignmentConfigPanel({
         <Typography variant="h6">{t("teach.assignment.configTitle")}</Typography>
         <ModernButton
           component={Link}
-          href={`/teach/classroom/${courseId}/lessons/${lessonId}`}
+          href={`/teach/grading/${lessonId}`}
           size="small"
           buttonVariant="secondary"
           endIcon={<ExternalLinkIcon size={18} />}

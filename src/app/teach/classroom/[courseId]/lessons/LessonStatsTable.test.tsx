@@ -53,7 +53,7 @@ describe("LessonStatsTable", () => {
     );
     expect(screen.getByText("4")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^(grade|chấm) \d+$/i }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l1");
   });
 
   it("onlyPending filter keeps rows with ungraded, missing, or highRisk", () => {

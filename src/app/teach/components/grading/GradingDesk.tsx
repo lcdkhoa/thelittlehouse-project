@@ -1,0 +1,997 @@
+"use client";
+
+import { Avatar, Box, Divider, Grid, IconButton, Stack, Typography } from "@mui/material";
+import Link from "next/link";
+import { format } from "date-fns";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
+import { ChevronIcon, TrashIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { serverErrorMessage } from "@/lib/resolve-field-error";
+import type { AssignmentQuestion } from "@/lib/assignment-questions";
+import type {
+  CommentTemplateItem,
+  OverdueStudent,
+  RubricCriterion,
+  SubmissionDetail,
+  SubmissionRow,
+} from "./types";
+import { buildPatchBody, checkPointsDrift, computeEffectiveGrade } from "./grading-logic";
+import SubmissionContentView from "./SubmissionContentView";
+
+const STATUS_TONE: Record<SubmissionRow["status"], "info" | "success" | "warning"> = {
+  SUBMITTED: "info",
+  GRADED: "success",
+  RETURNED: "warning",
+};
+
+export interface GradingDeskProps {
+  lessonId: string;
+  lessonTitle: string;
+  courseId: string;
+  courseTitle: string;
+  maxPoints: number;
+  dueAt: string | null;
+  rubric: { criteria: RubricCriterion[] } | null;
+  questions?: AssignmentQuestion[] | null;
+  overdueStudents: OverdueStudent[];
+  initialSubmissionId?: string | null;
+  initialStudentId?: string | null;
+}
+
+export default function GradingDesk({
+  lessonId,
+  lessonTitle,
+  courseId: _courseId,
+  courseTitle,
+  maxPoints,
+  dueAt,
+  rubric,
+  questions = null,
+  overdueStudents = [],
+  initialSubmissionId = null,
+  initialStudentId = null,
+}: GradingDeskProps) {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+
+  // ── Submissions state ──
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(true);
+
+  // ── Selected student state ──
+  // Key format: "sub:<id>" or "overdue:<userId>"
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [activeDetail, setActiveDetail] = useState<SubmissionDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // ── Grading form state ──
+  const [grade, setGrade] = useState<number>(0);
+  const [scores, setScores] = useState<number[]>([]);
+  const [feedback, setFeedback] = useState<string>("");
+  const [savingGrade, setSavingGrade] = useState(false);
+  const [returningGrade, setReturningGrade] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [allDoneMessage, setAllDoneMessage] = useState(false);
+
+  // ── Reminders state ──
+  const [remindingId, setRemindingId] = useState<string | "ALL" | null>(null);
+  const [reminderResult, setReminderResult] = useState<{
+    sent: number;
+    skipped: number;
+  } | null>(null);
+
+  // ── Comment templates state ──
+  const [templates, setTemplates] = useState<CommentTemplateItem[]>([]);
+  const [templatesError, setTemplatesError] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateFieldError, setTemplateFieldError] = useState<string | null>(null);
+  const [templateLimitBanner, setTemplateLimitBanner] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CommentTemplateItem | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = useState(false);
+
+  const autoOpened = useRef(false);
+
+  // ── Sorted submissions: SUBMITTED (oldest first) → RETURNED → GRADED ──
+  const sortedSubmissions = useMemo(() => {
+    const submitted = submissions
+      .filter((s) => s.status === "SUBMITTED")
+      .sort((a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime());
+    const returned = submissions.filter((s) => s.status === "RETURNED");
+    const graded = submissions.filter((s) => s.status === "GRADED");
+    return [...submitted, ...returned, ...graded];
+  }, [submissions]);
+
+  // ── Combined selectable items list ──
+  const selectableItems = useMemo(() => {
+    const items: {
+      key: string;
+      kind: "SUBMISSION" | "OVERDUE";
+      submission?: SubmissionRow;
+      overdue?: OverdueStudent;
+    }[] = [];
+    for (const sub of sortedSubmissions) {
+      items.push({ key: `sub:${sub.id}`, kind: "SUBMISSION", submission: sub });
+    }
+    for (const ov of overdueStudents) {
+      items.push({ key: `overdue:${ov.userId}`, kind: "OVERDUE", overdue: ov });
+    }
+    return items;
+  }, [sortedSubmissions, overdueStudents]);
+
+  // ── Load submissions list ──
+  const loadSubmissions = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/submissions`);
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "");
+      setSubmissions(json.data.submissions ?? []);
+    } catch {
+      snackbar.error(t("teach.common.genericError"));
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  }, [lessonId, t, snackbar]);
+
+  useEffect(() => {
+    void loadSubmissions();
+  }, [loadSubmissions]);
+
+  // ── Load comment templates ──
+  useEffect(() => {
+    fetch("/api/comment-templates")
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then((json) => {
+        if (json.success && Array.isArray(json.data)) {
+          setTemplates(json.data);
+        } else {
+          setTemplatesError(true);
+        }
+      })
+      .catch(() => {
+        setTemplatesError(true);
+      });
+  }, []);
+
+  // ── Load submission detail ──
+  const openSubmission = useCallback(
+    async (submissionId: string) => {
+      setLoadingDetail(true);
+      setBannerError(null);
+      setFieldError(null);
+      try {
+        const res = await fetch(`/api/submissions/${submissionId}`);
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error ?? "");
+        const detail: SubmissionDetail = json.data;
+        setActiveDetail(detail);
+        setGrade(detail.grade ?? 0);
+        setFeedback(detail.feedback ?? "");
+        if (questions?.length) {
+          const byId = new Map(
+            (detail.rubricScores ?? [])
+              .filter((r) => r.questionId)
+              .map((r) => [r.questionId, r.score]),
+          );
+          const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
+          setScores(questions.map((q) => byId.get(q.id) ?? byTitle.get(q.prompt) ?? 0));
+        } else if (rubric) {
+          const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
+          setScores(rubric.criteria.map((c) => byTitle.get(c.title) ?? 0));
+        } else {
+          setScores([]);
+        }
+      } catch (err) {
+        setBannerError(serverErrorMessage(t, err, t("teach.common.genericError")));
+      } finally {
+        setLoadingDetail(false);
+      }
+    },
+    [questions, rubric, t],
+  );
+
+  // ── Select a student by key ──
+  const selectStudentKey = useCallback(
+    (key: string) => {
+      setSelectedKey(key);
+      setReminderResult(null);
+      setBannerError(null);
+      setFieldError(null);
+      if (key.startsWith("sub:")) {
+        const subId = key.slice(4);
+        void openSubmission(subId);
+      } else {
+        setActiveDetail(null);
+      }
+    },
+    [openSubmission],
+  );
+
+  // ── Auto-open initial target or default to first student ──
+  useEffect(() => {
+    if (autoOpened.current || loadingSubmissions) return;
+    autoOpened.current = true;
+
+    if (initialSubmissionId) {
+      const target = sortedSubmissions.find((s) => s.id === initialSubmissionId);
+      if (target) {
+        selectStudentKey(`sub:${target.id}`);
+        return;
+      }
+    }
+    if (initialStudentId) {
+      const targetSub = sortedSubmissions.find((s) => s.user.id === initialStudentId);
+      if (targetSub) {
+        selectStudentKey(`sub:${targetSub.id}`);
+        return;
+      }
+      const targetOverdue = overdueStudents.find((s) => s.userId === initialStudentId);
+      if (targetOverdue) {
+        selectStudentKey(`overdue:${targetOverdue.userId}`);
+        return;
+      }
+    }
+
+    if (selectableItems.length > 0) {
+      selectStudentKey(selectableItems[0].key);
+    }
+  }, [
+    loadingSubmissions,
+    initialSubmissionId,
+    initialStudentId,
+    sortedSubmissions,
+    overdueStudents,
+    selectableItems,
+    selectStudentKey,
+  ]);
+
+  // ── J / K Keyboard Navigation ──
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = document.activeElement;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          (target as HTMLElement).isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "j" || e.key === "J") {
+        e.preventDefault();
+        const currentIndex = selectableItems.findIndex((it) => it.key === selectedKey);
+        if (currentIndex < selectableItems.length - 1) {
+          selectStudentKey(selectableItems[currentIndex + 1].key);
+        }
+      } else if (e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        const currentIndex = selectableItems.findIndex((it) => it.key === selectedKey);
+        if (currentIndex > 0) {
+          selectStudentKey(selectableItems[currentIndex - 1].key);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectableItems, selectedKey, selectStudentKey]);
+
+  // ── Effective grade calculations ──
+  const effectiveGrade = computeEffectiveGrade({
+    grade,
+    scores,
+    rubric,
+    questions,
+  });
+  const pointsDrift = checkPointsDrift(questions, maxPoints);
+
+  // ── Save Grade / Return Submission ──
+  const handleSaveGrade = async (status: "GRADED" | "RETURNED") => {
+    if (!activeDetail) return;
+    if (savingGrade || returningGrade) return;
+
+    if (status === "GRADED") setSavingGrade(true);
+    else setReturningGrade(true);
+
+    setBannerError(null);
+    setFieldError(null);
+
+    const body = buildPatchBody({
+      effectiveGrade,
+      feedback,
+      status,
+      questions,
+      rubric,
+      scores,
+    });
+
+    try {
+      const res = await fetch(`/api/submissions/${activeDetail.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        const errMsg = json.error ?? t("teach.common.genericError");
+        if (json.field) {
+          setFieldError(errMsg);
+        } else if (res.status === 400 || res.status === 403) {
+          setBannerError(errMsg);
+        } else {
+          snackbar.error(serverErrorMessage(t, errMsg, t("teach.common.genericError")));
+        }
+        return;
+      }
+
+      snackbar.success(
+        status === "GRADED" ? t("teach.grading.saveSuccess") : t("teach.grading.returnSuccess"),
+      );
+
+      // Update submissions list locally with new status
+      const updatedList = submissions.map((s) =>
+        s.id === activeDetail.id ? { ...s, status, grade: effectiveGrade } : s,
+      );
+      setSubmissions(updatedList);
+
+      if (status === "GRADED") {
+        // Find next SUBMITTED student in list order, wrapping from start if needed
+        const currentIndex = sortedSubmissions.findIndex((s) => s.id === activeDetail.id);
+        let nextSubmitted: SubmissionRow | undefined;
+
+        // Check forward
+        for (let i = currentIndex + 1; i < sortedSubmissions.length; i++) {
+          if (
+            sortedSubmissions[i].status === "SUBMITTED" &&
+            sortedSubmissions[i].id !== activeDetail.id
+          ) {
+            nextSubmitted = sortedSubmissions[i];
+            break;
+          }
+        }
+        // Wrap around from start
+        if (!nextSubmitted) {
+          for (let i = 0; i <= currentIndex; i++) {
+            if (
+              sortedSubmissions[i].status === "SUBMITTED" &&
+              sortedSubmissions[i].id !== activeDetail.id
+            ) {
+              nextSubmitted = sortedSubmissions[i];
+              break;
+            }
+          }
+        }
+
+        if (nextSubmitted) {
+          selectStudentKey(`sub:${nextSubmitted.id}`);
+        } else {
+          setAllDoneMessage(true);
+        }
+      }
+    } catch (err) {
+      snackbar.error(serverErrorMessage(t, err, t("teach.common.genericError")));
+    } finally {
+      setSavingGrade(false);
+      setReturningGrade(false);
+    }
+  };
+
+  // ── Send Reminders ──
+  const handleSendReminder = async (userIds?: string[]) => {
+    const isAll = !userIds || userIds.length === 0;
+    if (remindingId !== null) return;
+    setRemindingId(isAll ? "ALL" : userIds[0]);
+
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/reminders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userIds ? { userIds } : {}),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "");
+      setReminderResult(json.data);
+    } catch (err) {
+      snackbar.error(serverErrorMessage(t, err, t("teach.common.genericError")));
+    } finally {
+      setRemindingId(null);
+    }
+  };
+
+  // ── Comment template actions ──
+  const handleInsertTemplate = (tplText: string) => {
+    setFeedback((prev) => (prev.length > 0 ? `${prev} ${tplText}` : tplText));
+    setTemplateFieldError(null);
+  };
+
+  const handleSaveAsTemplate = async () => {
+    const trimmed = feedback.trim();
+    if (!trimmed) {
+      setTemplateFieldError(t("teach.grading.templateEmptyError"));
+      return;
+    }
+    setTemplateFieldError(null);
+    setTemplateLimitBanner(false);
+    setSavingTemplate(true);
+
+    try {
+      const res = await fetch("/api/comment-templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmed }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        if (json.error === "COMMENT_TEMPLATE_LIMIT_REACHED") {
+          setTemplateLimitBanner(true);
+        } else {
+          setTemplateFieldError(json.error ?? t("teach.common.genericError"));
+        }
+        return;
+      }
+      setTemplates((prev) => [json.data, ...prev]);
+    } catch {
+      setTemplateFieldError(t("teach.common.genericError"));
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleDeleteTemplate = async () => {
+    if (!deleteTarget) return;
+    setDeletingTemplate(true);
+    try {
+      const res = await fetch(`/api/comment-templates/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "");
+      setTemplates((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch {
+      snackbar.error(t("teach.common.genericError"));
+    } finally {
+      setDeletingTemplate(false);
+    }
+  };
+
+  // ── Progress statistics ──
+  const gradedCount = submissions.filter((s) => s.status === "GRADED").length;
+  const totalCount = submissions.length;
+
+  const activeOverdue = selectedKey?.startsWith("overdue:")
+    ? overdueStudents.find((o) => `overdue:${o.userId}` === selectedKey)
+    : null;
+
+  return (
+    <Box sx={{ maxWidth: 1400, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 } }}>
+      {/* ── Top Header ── */}
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{
+          justifyContent: "space-between",
+          alignItems: { xs: "flex-start", sm: "center" },
+          gap: 2,
+          pb: 2,
+          mb: 3,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+        }}
+      >
+        <Box>
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {courseTitle}
+          </Typography>
+          <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+            {lessonTitle}
+          </Typography>
+          <Stack direction="row" spacing={2} sx={{ mt: 0.5, alignItems: "center" }}>
+            <Typography variant="caption" color="text.secondary">
+              {dueAt
+                ? t("teach.grading.due", {
+                    date: format(new Date(dueAt), "HH:mm dd/MM/yyyy"),
+                  })
+                : t("teach.grading.noDueDate")}
+            </Typography>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: "primary.main" }}>
+              {t("teach.grading.gradedProgress", { graded: gradedCount, total: totalCount })}
+            </Typography>
+          </Stack>
+        </Box>
+        <ModernButton
+          component={Link}
+          href="/teach"
+          buttonVariant="ghost"
+          size="small"
+          startIcon={<ChevronIcon size={16} sx={{ transform: "rotate(90deg)" }} />}
+        >
+          {t("teach.grading.backToToday")}
+        </ModernButton>
+      </Stack>
+
+      {/* ── Three Columns (Desktop) / Vertical Stack (< 900px) ── */}
+      <Grid container spacing={3}>
+        {/* ── Left Column: Student List ── */}
+        <Grid size={{ xs: 12, md: 3.5, lg: 3 }}>
+          <Box
+            sx={{
+              p: 2,
+              borderRadius: "var(--lh-radius-lg)",
+              border: "1px solid",
+              borderColor: "divider",
+              backgroundColor: "background.paper",
+            }}
+          >
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
+              {t("teach.grading.submittedGroup")} ({sortedSubmissions.length})
+            </Typography>
+
+            <Stack
+              spacing={1}
+              sx={{
+                maxHeight: { xs: 240, md: 450 },
+                overflowY: "auto",
+                pr: 0.5,
+              }}
+            >
+              {sortedSubmissions.map((sub) => {
+                const isSelected = selectedKey === `sub:${sub.id}`;
+                return (
+                  <Box
+                    key={sub.id}
+                    onClick={() => selectStudentKey(`sub:${sub.id}`)}
+                    sx={{
+                      p: 1.25,
+                      borderRadius: "var(--lh-radius-md)",
+                      cursor: "pointer",
+                      border: "1px solid",
+                      borderColor: isSelected ? "primary.main" : "divider",
+                      backgroundColor: isSelected ? "action.selected" : "background.paper",
+                      transition: "all 0.15s ease",
+                      "&:hover": {
+                        backgroundColor: "action.hover",
+                      },
+                    }}
+                  >
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Avatar src={sub.user.image ?? undefined} sx={{ width: 28, height: 28 }}>
+                        {sub.user.name?.[0]?.toUpperCase() ?? "U"}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                          {sub.user.name || sub.user.email}
+                        </Typography>
+                        <Stack
+                          direction="row"
+                          spacing={0.5}
+                          sx={{ alignItems: "center", mt: 0.25 }}
+                        >
+                          <ModernChip
+                            size="small"
+                            tone={STATUS_TONE[sub.status]}
+                            label={t(`teach.grading.status${sub.status}`)}
+                          />
+                          {sub.grade != null && (
+                            <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                              {sub.grade}/{maxPoints}
+                            </Typography>
+                          )}
+                        </Stack>
+                      </Box>
+                    </Stack>
+                  </Box>
+                );
+              })}
+            </Stack>
+
+            {/* ── Unsubmitted (Overdue) Group ── */}
+            {overdueStudents.length > 0 && (
+              <Box sx={{ mt: 3, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
+                <Stack
+                  direction="row"
+                  sx={{ justifyContent: "space-between", alignItems: "center", mb: 1.5 }}
+                >
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "text.secondary" }}>
+                    {t("teach.grading.unsubmittedGroup")} ({overdueStudents.length})
+                  </Typography>
+                  <ModernButton
+                    size="small"
+                    buttonVariant="secondary"
+                    loading={remindingId === "ALL"}
+                    disabled={remindingId !== null}
+                    onClick={() => void handleSendReminder()}
+                  >
+                    {t("teach.grading.remindAll", { count: overdueStudents.length })}
+                  </ModernButton>
+                </Stack>
+
+                <Stack
+                  spacing={1}
+                  sx={{
+                    maxHeight: 240,
+                    overflowY: "auto",
+                    pr: 0.5,
+                  }}
+                >
+                  {overdueStudents.map((ov) => {
+                    const isSelected = selectedKey === `overdue:${ov.userId}`;
+                    return (
+                      <Box
+                        key={ov.userId}
+                        onClick={() => selectStudentKey(`overdue:${ov.userId}`)}
+                        sx={{
+                          p: 1.25,
+                          borderRadius: "var(--lh-radius-md)",
+                          cursor: "pointer",
+                          border: "1px solid",
+                          borderColor: isSelected ? "primary.main" : "divider",
+                          backgroundColor: isSelected ? "action.selected" : "background.paper",
+                          "&:hover": {
+                            backgroundColor: "action.hover",
+                          },
+                        }}
+                      >
+                        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                          {ov.name || ov.userId}
+                        </Typography>
+                        <ModernChip
+                          size="small"
+                          tone="warning"
+                          label={t("teach.grading.statusOVERDUE")}
+                        />
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </Box>
+            )}
+
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", mt: 2, textAlign: "center" }}
+            >
+              {t("teach.grading.shortcutHint")}
+            </Typography>
+          </Box>
+        </Grid>
+
+        {/* ── Middle Column: Submission Content / Unsubmitted State ── */}
+        <Grid size={{ xs: 12, md: 5, lg: 5.5 }}>
+          <Box
+            sx={{
+              p: 2.5,
+              borderRadius: "var(--lh-radius-lg)",
+              border: "1px solid",
+              borderColor: "divider",
+              backgroundColor: "background.paper",
+              minHeight: 450,
+            }}
+          >
+            {activeOverdue ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  py: 6,
+                  textAlign: "center",
+                }}
+              >
+                <Typography variant="body1" sx={{ fontWeight: 500, mb: 2 }}>
+                  {t("teach.grading.unsubmittedMessage")}
+                </Typography>
+                <ModernButton
+                  buttonVariant="secondary"
+                  loading={remindingId === activeOverdue.userId}
+                  disabled={remindingId !== null}
+                  onClick={() => void handleSendReminder([activeOverdue.userId])}
+                >
+                  {t("teach.grading.remindOne")}
+                </ModernButton>
+                {reminderResult && (
+                  <Typography
+                    variant="body2"
+                    sx={{ mt: 2, color: "success.main", fontWeight: 500 }}
+                  >
+                    {t("teach.grading.reminderSent", { sent: reminderResult.sent })}{" "}
+                    {reminderResult.skipped > 0
+                      ? t("teach.grading.reminderSkipped", { skipped: reminderResult.skipped })
+                      : ""}
+                  </Typography>
+                )}
+              </Box>
+            ) : (
+              <SubmissionContentView
+                detail={activeDetail}
+                questions={questions}
+                loading={loadingDetail}
+              />
+            )}
+          </Box>
+        </Grid>
+
+        {/* ── Right Column: Grading Controls ── */}
+        <Grid size={{ xs: 12, md: 3.5, lg: 3.5 }}>
+          {activeDetail ? (
+            <Box
+              sx={{
+                p: 2.5,
+                borderRadius: "var(--lh-radius-lg)",
+                border: "1px solid",
+                borderColor: "divider",
+                backgroundColor: "background.paper",
+              }}
+            >
+              {allDoneMessage && (
+                <ModernAlert severity="success" sx={{ mb: 2 }}>
+                  {t("teach.grading.allDone")}
+                </ModernAlert>
+              )}
+              {bannerError && (
+                <ModernAlert severity="error" sx={{ mb: 2 }}>
+                  {bannerError}
+                </ModernAlert>
+              )}
+              {templateLimitBanner && (
+                <ModernAlert severity="warning" sx={{ mb: 2 }}>
+                  {t("teach.grading.templateLimitReached")}
+                </ModernAlert>
+              )}
+
+              {/* ── Scoring section ── */}
+              {questions?.length ? (
+                <Box sx={{ mb: 2.5 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                    {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
+                  </Typography>
+                  <Stack spacing={1.5}>
+                    {questions.map((q, i) => (
+                      <ModernTextField
+                        key={q.id}
+                        id={`question-score-${q.id}`}
+                        label={`${i + 1}. ${q.prompt} (max ${q.maxPoints})`}
+                        type="number"
+                        size="small"
+                        value={scores[i] ?? 0}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setScores((prev) => {
+                            const next = [...prev];
+                            next[i] = val;
+                            return next;
+                          });
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              ) : rubric ? (
+                <Box sx={{ mb: 2.5 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                    {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
+                  </Typography>
+                  <Stack spacing={1.5}>
+                    {rubric.criteria.map((c, i) => (
+                      <ModernTextField
+                        key={c.title}
+                        id={`rubric-score-${i}`}
+                        label={t("teach.grading.criteriaScore", {
+                          title: c.title,
+                          max: c.maxPoints,
+                        })}
+                        type="number"
+                        size="small"
+                        value={scores[i] ?? 0}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value) || 0);
+                          setScores((prev) => {
+                            const next = [...prev];
+                            next[i] = val;
+                            return next;
+                          });
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              ) : (
+                <Box sx={{ mb: 2.5 }}>
+                  <ModernTextField
+                    id="submission-grade-input"
+                    label={t("teach.grading.gradeWithMax", { max: maxPoints })}
+                    type="number"
+                    size="small"
+                    value={grade}
+                    error={Boolean(fieldError)}
+                    helperText={fieldError}
+                    onChange={(e) => setGrade(Math.max(0, Number(e.target.value) || 0))}
+                  />
+                </Box>
+              )}
+
+              {pointsDrift && (
+                <ModernAlert severity="warning" sx={{ mb: 2 }}>
+                  {t("teach.grading.pointsDrift")}
+                </ModernAlert>
+              )}
+
+              <Divider sx={{ my: 2 }} />
+
+              {/* ── Feedback Textarea ── */}
+              <Box sx={{ mb: 2 }}>
+                <ModernTextField
+                  id="submission-feedback-input"
+                  label={t("teach.grading.feedback")}
+                  multiline
+                  rows={3}
+                  value={feedback}
+                  onChange={(e) => {
+                    setFeedback(e.target.value);
+                    if (templateFieldError) setTemplateFieldError(null);
+                  }}
+                  placeholder={t("teach.grading.feedbackPlaceholder")}
+                  error={Boolean(templateFieldError)}
+                  helperText={templateFieldError}
+                />
+              </Box>
+
+              {/* ── Comment templates ── */}
+              <Box sx={{ mb: 2 }}>
+                <Stack
+                  direction="row"
+                  sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}
+                >
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
+                    {t("teach.grading.templates")}
+                  </Typography>
+                  <ModernButton
+                    size="small"
+                    buttonVariant="ghost"
+                    loading={savingTemplate}
+                    onClick={() => void handleSaveAsTemplate()}
+                  >
+                    {t("teach.grading.saveAsTemplate")}
+                  </ModernButton>
+                </Stack>
+
+                {templatesError ? (
+                  <Typography variant="caption" color="text.secondary">
+                    {t("teach.grading.templatesLoadError")}
+                  </Typography>
+                ) : (
+                  <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                    {templates.map((tpl) => (
+                      <Box
+                        key={tpl.id}
+                        sx={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          px: 1,
+                          py: 0.5,
+                          borderRadius: "var(--lh-radius-md)",
+                          border: "1px solid",
+                          borderColor: "divider",
+                          backgroundColor: "background.paper",
+                          cursor: "pointer",
+                          maxWidth: 220,
+                          "&:hover": { backgroundColor: "action.hover" },
+                        }}
+                        onClick={() => handleInsertTemplate(tpl.text)}
+                      >
+                        <Typography variant="caption" noWrap sx={{ mr: 0.5 }}>
+                          {tpl.text}
+                        </Typography>
+                        <IconButton
+                          size="small"
+                          aria-label={t("teach.grading.deleteTemplate")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(tpl);
+                          }}
+                          sx={{ p: 0.25 }}
+                        >
+                          <TrashIcon size={12} />
+                        </IconButton>
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
+              </Box>
+
+              {/* ── Feedback Preview (Hand font) ── */}
+              <Box
+                data-hand="feedback-preview"
+                sx={{
+                  p: 1.5,
+                  borderRadius: "var(--lh-radius-md)",
+                  border: "1px dashed",
+                  borderColor: "divider",
+                  backgroundColor: "background.paper",
+                  minHeight: 50,
+                  fontFamily: "var(--lh-font-hand)",
+                  lineHeight: 1.4,
+                  whiteSpace: "pre-wrap",
+                  mb: 2.5,
+                }}
+              >
+                {feedback || (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontStyle: "italic", fontFamily: "inherit" }}
+                  >
+                    {t("teach.grading.feedbackPreview")}
+                  </Typography>
+                )}
+              </Box>
+
+              {/* ── Action Buttons ── */}
+              {/* "Trả bài, sang em tiếp theo" is the ONLY primary button on the screen */}
+              <Stack spacing={1}>
+                <ModernButton
+                  buttonVariant="primary"
+                  loading={savingGrade}
+                  disabled={savingGrade || returningGrade}
+                  onClick={() => void handleSaveGrade("GRADED")}
+                  fullWidth
+                >
+                  {t("teach.grading.returnAndNext")}
+                </ModernButton>
+
+                <ModernButton
+                  buttonVariant="secondary"
+                  loading={returningGrade}
+                  disabled={savingGrade || returningGrade}
+                  onClick={() => void handleSaveGrade("RETURNED")}
+                  fullWidth
+                >
+                  {t("teach.grading.returnForRevision")}
+                </ModernButton>
+              </Stack>
+            </Box>
+          ) : null}
+        </Grid>
+      </Grid>
+
+      {/* ── Delete Template Confirmation Dialog ── */}
+      <ModernDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={t("teach.grading.deleteTemplate")}
+        footer={
+          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deletingTemplate}
+            >
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="danger"
+              loading={deletingTemplate}
+              onClick={() => void handleDeleteTemplate()}
+            >
+              {t("common.delete")}
+            </ModernButton>
+          </Stack>
+        }
+      >
+        <Typography variant="body2">{t("teach.grading.deleteTemplateConfirm")}</Typography>
+      </ModernDialog>
+    </Box>
+  );
+}

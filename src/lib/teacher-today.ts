@@ -101,9 +101,7 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
     .reduce((sum, a) => sum + a.count, 0);
 
   const firstTarget =
-    counts.submitted > 0 && lessons.length > 0
-      ? `/teach/classroom/${lessons[0].courseId}/lessons/${lessons[0].lessonId}`
-      : null;
+    counts.submitted > 0 && lessons.length > 0 ? `/teach/grading/${lessons[0].lessonId}` : null;
 
   const live: TodayLiveSession[] = sessions
     .filter((s) => s.startsAt.getTime() + s.durationMinutes * 60_000 >= now.getTime())

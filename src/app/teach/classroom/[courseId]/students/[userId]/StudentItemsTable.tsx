@@ -30,7 +30,7 @@ const STATUS_TONE: Record<ItemStatus, "success" | "info" | "warning" | "neutral"
 
 /** Bảng "Bài chấm điểm được" của một học sinh, theo thứ tự khóa học. */
 export default function StudentItemsTable({
-  courseId,
+  courseId: _courseId,
   userId,
   items,
 }: {
@@ -42,7 +42,7 @@ export default function StudentItemsTable({
   const { t } = useTranslation();
 
   const openWork = (lessonId: string) =>
-    router.push(`/teach/classroom/${courseId}/lessons/${lessonId}?student=${userId}`);
+    router.push(`/teach/grading/${lessonId}?student=${userId}`);
 
   const columns: ModernTableColumn<StudentItem>[] = [
     {

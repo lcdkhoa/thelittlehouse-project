@@ -57,7 +57,7 @@ describe("QueueItemRow", () => {
     const { unmount } = renderWithProviders(<QueueItemRow row={row()} />, { locale: "en" });
     expect(screen.getByText(/Ann — Essay/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /grade|chấm/i }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=sub1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l1?submission=sub1");
     unmount();
 
     renderWithProviders(
@@ -73,7 +73,7 @@ describe("QueueItemRow", () => {
       { locale: "en" },
     );
     fireEvent.click(screen.getByRole("button", { name: /view|xem/i }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=sub2");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l1?submission=sub2");
   });
 });
 

@@ -118,7 +118,7 @@ describe("getTeacherToday", () => {
     expect(result.hasCourses).toBe(true);
     expect(result.toGrade.total).toBe(3);
     expect(result.toGrade.lessons).toHaveLength(2);
-    expect(result.toGrade.firstTarget).toBe("/teach/classroom/c-1/lessons/les-1");
+    expect(result.toGrade.firstTarget).toBe("/teach/grading/les-1");
     expect(result.returned).toBe(1);
     expect(result.overdue).toBe(4);
     expect(result.integrity).toBe(2);

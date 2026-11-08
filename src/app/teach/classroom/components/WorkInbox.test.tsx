@@ -203,7 +203,7 @@ describe("WorkInbox", () => {
       { locale: "en" },
     );
     fireEvent.click(screen.getByRole("button", { name: "Grade" }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=s1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l1?submission=s1");
     unmount();
 
     const second = renderWithProviders(
@@ -231,7 +231,7 @@ describe("WorkInbox", () => {
       { locale: "en" },
     );
     fireEvent.click(screen.getByRole("button", { name: /See who is missing/ }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c2/lessons/l3");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l3");
   });
 
   it("shows one calm empty state when there is nothing at all", () => {

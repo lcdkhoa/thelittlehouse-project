@@ -73,7 +73,7 @@ export default async function ClassroomGradebookPage({
         embedded
         basePath={basePath}
         paginationParams={activeClass ? { class: activeClass.id } : undefined}
-        cellLinkBase={`/teach/classroom/${courseId}/lessons`}
+        cellLinkBase="/teach/grading"
       />
     </OwnerEntitlementProvider>
   );

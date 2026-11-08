@@ -142,7 +142,7 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                 </Box>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Link
-                    href={`/teach/classroom/${lesson.courseId}/lessons/${lesson.lessonId}`}
+                    href={`/teach/grading/${lesson.lessonId}`}
                     style={{ textDecoration: "none" }}
                   >
                     <Typography
