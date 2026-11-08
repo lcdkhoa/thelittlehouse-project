@@ -1088,9 +1088,11 @@ describe("getOverdueStudentsForLesson", () => {
         classOverrides: [],
       },
     });
-    prismaMock.class.findMany.mockResolvedValue([
-      { id: "clsEnded", courseId: "c1", status: "ENDED" },
-    ]);
+    // Prisma query uses where: { status: "ACTIVE" } so clsEnded is not returned
+    prismaMock.class.findMany.mockImplementation(async (args) => {
+      if (args?.where?.status === "ACTIVE") return [];
+      return [{ id: "clsEnded", courseId: "c1", status: "ENDED" }];
+    });
     mockedGetClassMemberIds.mockImplementation(async (id: string) => {
       if (id === "clsEnded") return ["u-ended"];
       return [];
@@ -1100,6 +1102,11 @@ describe("getOverdueStudentsForLesson", () => {
 
     const res = await getOverdueStudentsForLesson(teacher, "l1", now);
     expect(res).toEqual([]);
+    expect(prismaMock.class.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ courseId: "c1", kind: "MANAGED", status: "ACTIVE" }),
+      }),
+    );
   });
 
   it("học sinh cùng lúc ở lớp ENDED và lớp ACTIVE ⇒ có, với hạn của lớp ACTIVE", async () => {
@@ -1118,10 +1125,15 @@ describe("getOverdueStudentsForLesson", () => {
         ],
       },
     });
-    prismaMock.class.findMany.mockResolvedValue([
-      { id: "clsEnded", courseId: "c1", status: "ENDED" },
-      { id: "clsActive", courseId: "c1", status: "ACTIVE" },
-    ]);
+    prismaMock.class.findMany.mockImplementation(async (args) => {
+      if (args?.where?.status === "ACTIVE") {
+        return [{ id: "clsActive", courseId: "c1", status: "ACTIVE" }];
+      }
+      return [
+        { id: "clsEnded", courseId: "c1", status: "ENDED" },
+        { id: "clsActive", courseId: "c1", status: "ACTIVE" },
+      ];
+    });
     mockedGetClassMemberIds.mockImplementation(async (id: string) => {
       if (id === "clsEnded") return ["u-both"];
       if (id === "clsActive") return ["u-both"];
@@ -1132,5 +1144,10 @@ describe("getOverdueStudentsForLesson", () => {
 
     const res = await getOverdueStudentsForLesson(teacher, "l1", now);
     expect(res).toEqual([{ userId: "u-both", name: "Học sinh cả hai lớp", dueAt: activeDue }]);
+    expect(prismaMock.class.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ courseId: "c1", kind: "MANAGED", status: "ACTIVE" }),
+      }),
+    );
   });
 });

@@ -39,6 +39,36 @@ const STATUS_TONE: Record<SubmissionRow["status"], "info" | "success" | "warning
   RETURNED: "warning",
 };
 
+function ReminderResultNotice({
+  result,
+  variant = "caption",
+}: {
+  result: { sent: number; skipped: number };
+  variant?: "caption" | "body2";
+}) {
+  const { t } = useTranslation();
+  if (result.sent === 0 && result.skipped === 0) {
+    return (
+      <Typography variant={variant} color="text.secondary">
+        {t("teach.grading.noRemindersNeeded")}
+      </Typography>
+    );
+  }
+  if (result.sent === 0 && result.skipped > 0) {
+    return (
+      <Typography variant={variant} color="text.secondary">
+        {t("teach.grading.allRemindedRecently")}
+      </Typography>
+    );
+  }
+  return (
+    <Typography variant={variant} sx={{ color: "success.main", fontWeight: 600 }}>
+      {t("teach.grading.reminderSent", { sent: result.sent })}
+      {result.skipped > 0 && ` ${t("teach.grading.reminderSkipped", { skipped: result.skipped })}`}
+    </Typography>
+  );
+}
+
 export interface GradingDeskProps {
   lessonId: string;
   lessonTitle: string;
@@ -91,9 +121,11 @@ export default function GradingDesk({
   const [allDoneMessage, setAllDoneMessage] = useState(false);
 
   // ── Unsaved changes tracking ──
-  const initialGradeRef = useRef<number>(0);
-  const initialFeedbackRef = useRef<string>("");
-  const initialScoresRef = useRef<number[]>([]);
+  const [savedBaseline, setSavedBaseline] = useState<{
+    grade: number;
+    feedback: string;
+    scores: number[];
+  }>({ grade: 0, feedback: "", scores: [] });
   const feedbackInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [pendingTargetKey, setPendingTargetKey] = useState<string | null>(null);
@@ -203,8 +235,6 @@ export default function GradingDesk({
         const initFeedback = detail.feedback ?? "";
         setGrade(initGrade);
         setFeedback(initFeedback);
-        initialGradeRef.current = initGrade;
-        initialFeedbackRef.current = initFeedback;
 
         let computedScores: number[] = [];
         if (questions?.length) {
@@ -220,7 +250,11 @@ export default function GradingDesk({
           computedScores = rubric.criteria.map((c) => byTitle.get(c.title) ?? 0);
         }
         setScores(computedScores);
-        initialScoresRef.current = computedScores;
+        setSavedBaseline({
+          grade: initGrade,
+          feedback: initFeedback,
+          scores: computedScores,
+        });
       } catch (err) {
         if (submissionReqCounter.current !== reqId) return;
         setBannerError(serverErrorMessage(t, err, t("teach.common.genericError")));
@@ -257,20 +291,21 @@ export default function GradingDesk({
   // ── Unsaved changes check ──
   const isDirty = useMemo(() => {
     if (!activeDetail || loadingDetail) return false;
-    if (feedback !== initialFeedbackRef.current) return true;
+    if (feedback !== savedBaseline.feedback) return true;
     if (questions?.length || rubric) {
-      if (scores.length !== initialScoresRef.current.length) return true;
+      if (scores.length !== savedBaseline.scores.length) return true;
       for (let i = 0; i < scores.length; i++) {
-        if (scores[i] !== initialScoresRef.current[i]) return true;
+        if (scores[i] !== savedBaseline.scores[i]) return true;
       }
     } else {
-      if (grade !== initialGradeRef.current) return true;
+      if (grade !== savedBaseline.grade) return true;
     }
     return false;
-  }, [activeDetail, loadingDetail, feedback, grade, scores, questions, rubric]);
+  }, [activeDetail, loadingDetail, feedback, grade, scores, questions, rubric, savedBaseline]);
 
   const requestSelectStudentKey = useCallback(
     (key: string) => {
+      if (savingGrade || returningGrade) return;
       if (key === selectedKey) return;
       if (isDirty) {
         setPendingTargetKey(key);
@@ -279,7 +314,7 @@ export default function GradingDesk({
       }
       selectStudentKey(key);
     },
-    [isDirty, selectedKey, selectStudentKey],
+    [savingGrade, returningGrade, selectedKey, isDirty, selectStudentKey],
   );
 
   // ── Auto-open initial target or default to first student ──
@@ -323,6 +358,7 @@ export default function GradingDesk({
   // ── J / K Keyboard Navigation ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (savingGrade || returningGrade) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('[role="dialog"]')) return;
       const target = document.activeElement;
@@ -352,7 +388,7 @@ export default function GradingDesk({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectableItems, selectedKey, requestSelectStudentKey]);
+  }, [savingGrade, returningGrade, selectableItems, selectedKey, requestSelectStudentKey]);
 
   // ── Effective grade calculations ──
   const effectiveGrade = computeEffectiveGrade({
@@ -415,9 +451,11 @@ export default function GradingDesk({
       );
 
       // Reset dirty values
-      initialGradeRef.current = effectiveGrade;
-      initialFeedbackRef.current = feedback;
-      initialScoresRef.current = [...scores];
+      setSavedBaseline({
+        grade: effectiveGrade,
+        feedback,
+        scores: [...scores],
+      });
 
       // Update submissions list locally with new status
       const updatedList = submissions.map((s) =>
@@ -510,6 +548,7 @@ export default function GradingDesk({
     }
     setFeedbackFieldError(null);
     setTemplateLimitBanner(false);
+    setBannerError(null);
     setSavingTemplate(true);
 
     try {
@@ -522,14 +561,18 @@ export default function GradingDesk({
       if (!res.ok || !json.success) {
         if (json.error === "COMMENT_TEMPLATE_LIMIT_REACHED") {
           setTemplateLimitBanner(true);
-        } else {
+        } else if (json.field) {
           setFeedbackFieldError(resolveFieldError(t, json.error));
+        } else if (res.status >= 500) {
+          snackbar.error(serverErrorText(t, json.error, t("teach.common.genericError")));
+        } else {
+          setBannerError(serverErrorText(t, json.error, t("teach.common.genericError")));
         }
         return;
       }
       setTemplates((prev) => [json.data, ...prev]);
-    } catch {
-      setFeedbackFieldError(t("teach.common.genericError"));
+    } catch (err) {
+      snackbar.error(serverErrorMessage(t, err, t("teach.common.genericError")));
     } finally {
       setSavingTemplate(false);
     }
@@ -643,14 +686,14 @@ export default function GradingDesk({
                     component="div"
                     role="button"
                     tabIndex={0}
-                    aria-selected={isSelected}
                     aria-current={isSelected ? "true" : undefined}
                     onClick={() => requestSelectStudentKey(`sub:${sub.id}`)}
                     sx={{
                       display: "block",
                       textAlign: "left",
-                      width: "100%",
-                      minWidth: { xs: 200, md: "auto" },
+                      width: { xs: "auto", md: "100%" },
+                      minWidth: { xs: 180, md: "auto" },
+                      maxWidth: { xs: 240, md: "none" },
                       flexShrink: { xs: 0, md: 1 },
                       p: 1.25,
                       borderRadius: "var(--lh-radius-md)",
@@ -718,21 +761,7 @@ export default function GradingDesk({
 
                 {remindAllResult && (
                   <Box sx={{ mb: 1.5 }}>
-                    {remindAllResult.sent === 0 && remindAllResult.skipped === 0 ? (
-                      <Typography variant="caption" color="text.secondary">
-                        {t("teach.grading.noRemindersNeeded")}
-                      </Typography>
-                    ) : remindAllResult.sent === 0 && remindAllResult.skipped > 0 ? (
-                      <Typography variant="caption" color="text.secondary">
-                        {t("teach.grading.allRemindedRecently")}
-                      </Typography>
-                    ) : (
-                      <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
-                        {t("teach.grading.reminderSent", { sent: remindAllResult.sent })}
-                        {remindAllResult.skipped > 0 &&
-                          ` ${t("teach.grading.reminderSkipped", { skipped: remindAllResult.skipped })}`}
-                      </Typography>
-                    )}
+                    <ReminderResultNotice result={remindAllResult} variant="caption" />
                   </Box>
                 )}
 
@@ -755,14 +784,14 @@ export default function GradingDesk({
                         component="div"
                         role="button"
                         tabIndex={0}
-                        aria-selected={isSelected}
                         aria-current={isSelected ? "true" : undefined}
                         onClick={() => requestSelectStudentKey(`overdue:${ov.userId}`)}
                         sx={{
                           display: "block",
                           textAlign: "left",
-                          width: "100%",
-                          minWidth: { xs: 180, md: "auto" },
+                          width: { xs: "auto", md: "100%" },
+                          minWidth: { xs: 160, md: "auto" },
+                          maxWidth: { xs: 220, md: "none" },
                           flexShrink: { xs: 0, md: 1 },
                           p: 1.25,
                           borderRadius: "var(--lh-radius-md)",
@@ -852,20 +881,9 @@ export default function GradingDesk({
                   {t("teach.grading.remindOne")}
                 </ModernButton>
                 {singleReminderResult && (
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      mt: 2,
-                      color: singleReminderResult.sent > 0 ? "success.main" : "text.secondary",
-                      fontWeight: 500,
-                    }}
-                  >
-                    {singleReminderResult.sent > 0
-                      ? t("teach.grading.reminderSent", { sent: singleReminderResult.sent })
-                      : t("teach.grading.allRemindedRecently")}
-                    {singleReminderResult.skipped > 0 &&
-                      ` ${t("teach.grading.reminderSkipped", { skipped: singleReminderResult.skipped })}`}
-                  </Typography>
+                  <Box sx={{ mt: 2 }}>
+                    <ReminderResultNotice result={singleReminderResult} variant="body2" />
+                  </Box>
                 )}
               </Box>
             ) : (
@@ -1206,7 +1224,7 @@ export default function GradingDesk({
               {t("teach.grading.confirmLeaveStay")}
             </ModernButton>
             <ModernButton
-              buttonVariant="primary"
+              buttonVariant="danger"
               onClick={() => {
                 setConfirmLeaveOpen(false);
                 if (pendingTargetKey) {

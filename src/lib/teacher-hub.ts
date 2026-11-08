@@ -542,12 +542,10 @@ export async function getOverdueStudentsForLesson(
   if (!assignment) return [];
 
   const courseId = assignment.lesson.module.courseId;
-  const managedClasses = (
-    await prisma.class.findMany({
-      where: { courseId, kind: "MANAGED", status: "ACTIVE" },
-      select: { id: true, courseId: true, status: true },
-    })
-  ).filter((c) => c.status === "ACTIVE");
+  const managedClasses = await prisma.class.findMany({
+    where: { courseId, kind: "MANAGED", status: "ACTIVE" },
+    select: { id: true, courseId: true, status: true },
+  });
 
   const membersByClass = new Map<string, string[]>();
   await Promise.all(
