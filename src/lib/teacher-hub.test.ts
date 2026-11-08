@@ -1077,4 +1077,60 @@ describe("getOverdueStudentsForLesson", () => {
     const res = await getOverdueStudentsForLesson(teacher, "l1", now);
     expect(res).toEqual([]);
   });
+
+  it("học sinh chỉ thuộc lớp ENDED, quá hạn, chưa nộp ⇒ không có trong danh sách", async () => {
+    prismaMock.assignment.findFirst.mockResolvedValue({
+      id: "a1",
+      dueAt: pastDue,
+      lesson: {
+        id: "l1",
+        module: { courseId: "c1" },
+        classOverrides: [],
+      },
+    });
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "clsEnded", courseId: "c1", status: "ENDED" },
+    ]);
+    mockedGetClassMemberIds.mockImplementation(async (id: string) => {
+      if (id === "clsEnded") return ["u-ended"];
+      return [];
+    });
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u-ended", name: "Học sinh lớp cũ" }]);
+
+    const res = await getOverdueStudentsForLesson(teacher, "l1", now);
+    expect(res).toEqual([]);
+  });
+
+  it("học sinh cùng lúc ở lớp ENDED và lớp ACTIVE ⇒ có, với hạn của lớp ACTIVE", async () => {
+    const activeDue = new Date("2026-11-02T00:00:00Z");
+    const endedDue = new Date("2026-10-20T00:00:00Z");
+
+    prismaMock.assignment.findFirst.mockResolvedValue({
+      id: "a1",
+      dueAt: pastDue,
+      lesson: {
+        id: "l1",
+        module: { courseId: "c1" },
+        classOverrides: [
+          { classId: "clsEnded", dueAt: endedDue },
+          { classId: "clsActive", dueAt: activeDue },
+        ],
+      },
+    });
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "clsEnded", courseId: "c1", status: "ENDED" },
+      { id: "clsActive", courseId: "c1", status: "ACTIVE" },
+    ]);
+    mockedGetClassMemberIds.mockImplementation(async (id: string) => {
+      if (id === "clsEnded") return ["u-both"];
+      if (id === "clsActive") return ["u-both"];
+      return [];
+    });
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u-both", name: "Học sinh cả hai lớp" }]);
+
+    const res = await getOverdueStudentsForLesson(teacher, "l1", now);
+    expect(res).toEqual([{ userId: "u-both", name: "Học sinh cả hai lớp", dueAt: activeDue }]);
+  });
 });

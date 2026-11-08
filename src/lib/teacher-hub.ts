@@ -555,7 +555,8 @@ export async function getOverdueStudentsForLesson(
     }),
   );
 
-  const batches = resolveOverdueBatches(assignment, managedClasses, courseId, membersByClass, now);
+  const activeClasses = managedClasses.filter((c) => c.status === "ACTIVE");
+  const batches = resolveOverdueBatches(assignment, activeClasses, courseId, membersByClass, now);
   const userDueMap = new Map<string, Date>();
   for (const b of batches) {
     for (const u of b.members) {

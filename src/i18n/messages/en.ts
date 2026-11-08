@@ -1318,11 +1318,6 @@ export const en: Messages = {
       noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
       instructionsTitle: "Lesson information",
-      reminderTitle: "Assignment submission reminder",
-      reminderBody:
-        'Assignment "{lessonTitle}" in course "{courseTitle}" is overdue. Please submit your work!',
-      reminderSent: "Reminded {sent} students",
-      reminderSkipped: "({skipped} students were already reminded in the last 24 hours)",
       assignmentInstructionsTitle: "Teacher's instructions",
       prevItem: "Previous item",
       nextItem: "Next item",
@@ -1713,6 +1708,10 @@ export const en: Messages = {
   },
   teach: {
     title: "Teaching",
+    grading: {
+      reminderSent: "Reminded {sent} students",
+      reminderSkipped: "({skipped} students were already reminded in the last 24 hours)",
+    },
     today: {
       toGradeHeadline: "Submissions waiting for review today: {count}.",
       noToGradeHeadline: "No submissions waiting for review today.",
