@@ -62,7 +62,6 @@ export default async function GradingPage({
     <GradingDesk
       lessonId={lesson.id}
       lessonTitle={lesson.title}
-      courseId={course.id}
       courseTitle={course.title}
       maxPoints={lesson.assignment.maxPoints}
       dueAt={lesson.assignment.dueAt ? lesson.assignment.dueAt.toISOString() : null}

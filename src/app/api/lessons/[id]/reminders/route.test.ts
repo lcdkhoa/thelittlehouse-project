@@ -100,6 +100,22 @@ describe("POST /api/lessons/[id]/reminders", () => {
     expect(res.status).toBe(403);
   });
 
+  it("giáo viên khoá khác ⇒ 403", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t-other", role: "teacher" } as never);
+    mockedRequirePermission.mockRejectedValue(
+      new AuthError(403, "You can only modify your own content"),
+    );
+
+    const res = await POST(makeReq(), params);
+    expect(res.status).toBe(403);
+    expect(mockedRequirePermission).toHaveBeenCalledWith(
+      expect.anything(),
+      "update",
+      "submission",
+      { courseId: "c1" },
+    );
+  });
+
   it("chủ khoá / co-teacher ACCEPTED / admin ⇒ gửi thông báo cho học sinh quá hạn", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
     mockedGetOverdue.mockResolvedValue([
@@ -113,6 +129,12 @@ describe("POST /api/lessons/[id]/reminders", () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.data).toEqual({ sent: 2, skipped: 0 });
+    expect(mockedRequirePermission).toHaveBeenCalledWith(
+      expect.anything(),
+      "update",
+      "submission",
+      { courseId: "c1" },
+    );
     expect(mockedNotify).toHaveBeenCalledTimes(2);
     expect(mockedNotify).toHaveBeenCalledWith(
       expect.objectContaining({

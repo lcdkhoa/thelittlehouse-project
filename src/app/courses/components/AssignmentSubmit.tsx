@@ -607,7 +607,7 @@ function StatusCard({
           <ModernChip
             tone="success"
             data-hand="grade"
-            sx={{ ml: "auto", fontWeight: 700, fontFamily: "var(--lh-font-hand)" }}
+            sx={{ ml: "auto", fontWeight: 600, fontFamily: "var(--lh-font-hand)" }}
             label={t("courses.assignment.gradeLabel", {
               grade: submission.grade,
               max: assignment.maxPoints,

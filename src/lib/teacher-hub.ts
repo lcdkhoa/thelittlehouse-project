@@ -542,11 +542,12 @@ export async function getOverdueStudentsForLesson(
   if (!assignment) return [];
 
   const courseId = assignment.lesson.module.courseId;
-  const managedClasses = await prisma.class.findMany({
-    where: { courseId, kind: "MANAGED" },
-    select: { id: true, courseId: true, status: true },
-  });
-  managedClasses.sort((x, y) => (x.status === y.status ? 0 : x.status === "ACTIVE" ? -1 : 1));
+  const managedClasses = (
+    await prisma.class.findMany({
+      where: { courseId, kind: "MANAGED", status: "ACTIVE" },
+      select: { id: true, courseId: true, status: true },
+    })
+  ).filter((c) => c.status === "ACTIVE");
 
   const membersByClass = new Map<string, string[]>();
   await Promise.all(
@@ -555,8 +556,7 @@ export async function getOverdueStudentsForLesson(
     }),
   );
 
-  const activeClasses = managedClasses.filter((c) => c.status === "ACTIVE");
-  const batches = resolveOverdueBatches(assignment, activeClasses, courseId, membersByClass, now);
+  const batches = resolveOverdueBatches(assignment, managedClasses, courseId, membersByClass, now);
   const userDueMap = new Map<string, Date>();
   for (const b of batches) {
     for (const u of b.members) {

@@ -1,8 +1,16 @@
 "use client";
 
-import { Avatar, Box, Divider, Grid, IconButton, Stack, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  ButtonBase,
+  Divider,
+  Grid,
+  IconButton,
+  Stack,
+  Typography,
+} from "@mui/material";
 import Link from "next/link";
-import { format } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -12,7 +20,8 @@ import ModernTextField from "@/components/ModernTextField";
 import { ChevronIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { resolveFieldError, serverErrorMessage, serverErrorText } from "@/lib/resolve-field-error";
+import { formatDate } from "@/utils/format";
 import type { AssignmentQuestion } from "@/lib/assignment-questions";
 import type {
   CommentTemplateItem,
@@ -33,7 +42,7 @@ const STATUS_TONE: Record<SubmissionRow["status"], "info" | "success" | "warning
 export interface GradingDeskProps {
   lessonId: string;
   lessonTitle: string;
-  courseId: string;
+  courseId?: string;
   courseTitle: string;
   maxPoints: number;
   dueAt: string | null;
@@ -47,7 +56,6 @@ export interface GradingDeskProps {
 export default function GradingDesk({
   lessonId,
   lessonTitle,
-  courseId: _courseId,
   courseTitle,
   maxPoints,
   dueAt,
@@ -57,7 +65,7 @@ export default function GradingDesk({
   initialSubmissionId = null,
   initialStudentId = null,
 }: GradingDeskProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
 
   // ── Submissions state ──
@@ -69,6 +77,7 @@ export default function GradingDesk({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [activeDetail, setActiveDetail] = useState<SubmissionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const submissionReqCounter = useRef(0);
 
   // ── Grading form state ──
   const [grade, setGrade] = useState<number>(0);
@@ -77,12 +86,25 @@ export default function GradingDesk({
   const [savingGrade, setSavingGrade] = useState(false);
   const [returningGrade, setReturningGrade] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [gradeFieldError, setGradeFieldError] = useState<string | null>(null);
+  const [feedbackFieldError, setFeedbackFieldError] = useState<string | null>(null);
   const [allDoneMessage, setAllDoneMessage] = useState(false);
+
+  // ── Unsaved changes tracking ──
+  const initialGradeRef = useRef<number>(0);
+  const initialFeedbackRef = useRef<string>("");
+  const initialScoresRef = useRef<number[]>([]);
+  const feedbackInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+  const [pendingTargetKey, setPendingTargetKey] = useState<string | null>(null);
 
   // ── Reminders state ──
   const [remindingId, setRemindingId] = useState<string | "ALL" | null>(null);
-  const [reminderResult, setReminderResult] = useState<{
+  const [remindAllResult, setRemindAllResult] = useState<{
+    sent: number;
+    skipped: number;
+  } | null>(null);
+  const [singleReminderResult, setSingleReminderResult] = useState<{
     sent: number;
     skipped: number;
   } | null>(null);
@@ -91,7 +113,6 @@ export default function GradingDesk({
   const [templates, setTemplates] = useState<CommentTemplateItem[]>([]);
   const [templatesError, setTemplatesError] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
-  const [templateFieldError, setTemplateFieldError] = useState<string | null>(null);
   const [templateLimitBanner, setTemplateLimitBanner] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CommentTemplateItem | null>(null);
   const [deletingTemplate, setDeletingTemplate] = useState(false);
@@ -165,17 +186,27 @@ export default function GradingDesk({
   // ── Load submission detail ──
   const openSubmission = useCallback(
     async (submissionId: string) => {
+      const reqId = ++submissionReqCounter.current;
+      setActiveDetail(null);
       setLoadingDetail(true);
       setBannerError(null);
-      setFieldError(null);
+      setGradeFieldError(null);
+      setFeedbackFieldError(null);
       try {
         const res = await fetch(`/api/submissions/${submissionId}`);
         const json = await res.json();
+        if (submissionReqCounter.current !== reqId) return;
         if (!res.ok || !json.success) throw new Error(json.error ?? "");
         const detail: SubmissionDetail = json.data;
         setActiveDetail(detail);
-        setGrade(detail.grade ?? 0);
-        setFeedback(detail.feedback ?? "");
+        const initGrade = detail.grade ?? 0;
+        const initFeedback = detail.feedback ?? "";
+        setGrade(initGrade);
+        setFeedback(initFeedback);
+        initialGradeRef.current = initGrade;
+        initialFeedbackRef.current = initFeedback;
+
+        let computedScores: number[] = [];
         if (questions?.length) {
           const byId = new Map(
             (detail.rubricScores ?? [])
@@ -183,17 +214,20 @@ export default function GradingDesk({
               .map((r) => [r.questionId, r.score]),
           );
           const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
-          setScores(questions.map((q) => byId.get(q.id) ?? byTitle.get(q.prompt) ?? 0));
+          computedScores = questions.map((q) => byId.get(q.id) ?? byTitle.get(q.prompt) ?? 0);
         } else if (rubric) {
           const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
-          setScores(rubric.criteria.map((c) => byTitle.get(c.title) ?? 0));
-        } else {
-          setScores([]);
+          computedScores = rubric.criteria.map((c) => byTitle.get(c.title) ?? 0);
         }
+        setScores(computedScores);
+        initialScoresRef.current = computedScores;
       } catch (err) {
+        if (submissionReqCounter.current !== reqId) return;
         setBannerError(serverErrorMessage(t, err, t("teach.common.genericError")));
       } finally {
-        setLoadingDetail(false);
+        if (submissionReqCounter.current === reqId) {
+          setLoadingDetail(false);
+        }
       }
     },
     [questions, rubric, t],
@@ -203,17 +237,49 @@ export default function GradingDesk({
   const selectStudentKey = useCallback(
     (key: string) => {
       setSelectedKey(key);
-      setReminderResult(null);
+      setSingleReminderResult(null);
       setBannerError(null);
-      setFieldError(null);
+      setGradeFieldError(null);
+      setFeedbackFieldError(null);
+      setAllDoneMessage(false);
       if (key.startsWith("sub:")) {
         const subId = key.slice(4);
         void openSubmission(subId);
       } else {
+        ++submissionReqCounter.current;
         setActiveDetail(null);
+        setLoadingDetail(false);
       }
     },
     [openSubmission],
+  );
+
+  // ── Unsaved changes check ──
+  const isDirty = useMemo(() => {
+    if (!activeDetail || loadingDetail) return false;
+    if (feedback !== initialFeedbackRef.current) return true;
+    if (questions?.length || rubric) {
+      if (scores.length !== initialScoresRef.current.length) return true;
+      for (let i = 0; i < scores.length; i++) {
+        if (scores[i] !== initialScoresRef.current[i]) return true;
+      }
+    } else {
+      if (grade !== initialGradeRef.current) return true;
+    }
+    return false;
+  }, [activeDetail, loadingDetail, feedback, grade, scores, questions, rubric]);
+
+  const requestSelectStudentKey = useCallback(
+    (key: string) => {
+      if (key === selectedKey) return;
+      if (isDirty) {
+        setPendingTargetKey(key);
+        setConfirmLeaveOpen(true);
+        return;
+      }
+      selectStudentKey(key);
+    },
+    [isDirty, selectedKey, selectStudentKey],
   );
 
   // ── Auto-open initial target or default to first student ──
@@ -258,6 +324,7 @@ export default function GradingDesk({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
       const target = document.activeElement;
       if (
         target &&
@@ -272,20 +339,20 @@ export default function GradingDesk({
         e.preventDefault();
         const currentIndex = selectableItems.findIndex((it) => it.key === selectedKey);
         if (currentIndex < selectableItems.length - 1) {
-          selectStudentKey(selectableItems[currentIndex + 1].key);
+          requestSelectStudentKey(selectableItems[currentIndex + 1].key);
         }
       } else if (e.key === "k" || e.key === "K") {
         e.preventDefault();
         const currentIndex = selectableItems.findIndex((it) => it.key === selectedKey);
         if (currentIndex > 0) {
-          selectStudentKey(selectableItems[currentIndex - 1].key);
+          requestSelectStudentKey(selectableItems[currentIndex - 1].key);
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectableItems, selectedKey, selectStudentKey]);
+  }, [selectableItems, selectedKey, requestSelectStudentKey]);
 
   // ── Effective grade calculations ──
   const effectiveGrade = computeEffectiveGrade({
@@ -296,16 +363,22 @@ export default function GradingDesk({
   });
   const pointsDrift = checkPointsDrift(questions, maxPoints);
 
+  const currentSubId = selectedKey?.startsWith("sub:") ? selectedKey.slice(4) : null;
+  const isCurrentDetailActive = Boolean(
+    activeDetail && selectedKey === `sub:${activeDetail.id}` && !loadingDetail,
+  );
+
   // ── Save Grade / Return Submission ──
   const handleSaveGrade = async (status: "GRADED" | "RETURNED") => {
-    if (!activeDetail) return;
+    if (!activeDetail || activeDetail.id !== currentSubId || loadingDetail) return;
     if (savingGrade || returningGrade) return;
 
     if (status === "GRADED") setSavingGrade(true);
     else setReturningGrade(true);
 
     setBannerError(null);
-    setFieldError(null);
+    setGradeFieldError(null);
+    setFeedbackFieldError(null);
 
     const body = buildPatchBody({
       effectiveGrade,
@@ -324,13 +397,15 @@ export default function GradingDesk({
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        const errMsg = json.error ?? t("teach.common.genericError");
-        if (json.field) {
-          setFieldError(errMsg);
-        } else if (res.status === 400 || res.status === 403) {
-          setBannerError(errMsg);
+        const rawErr = json.error;
+        if (json.field === "feedback") {
+          setFeedbackFieldError(resolveFieldError(t, rawErr));
+        } else if (json.field === "grade" && !questions?.length && !rubric) {
+          setGradeFieldError(resolveFieldError(t, rawErr));
+        } else if (res.status === 400 || res.status === 403 || json.field) {
+          setBannerError(serverErrorText(t, rawErr, t("teach.common.genericError")));
         } else {
-          snackbar.error(serverErrorMessage(t, errMsg, t("teach.common.genericError")));
+          snackbar.error(serverErrorMessage(t, rawErr, t("teach.common.genericError")));
         }
         return;
       }
@@ -338,6 +413,11 @@ export default function GradingDesk({
       snackbar.success(
         status === "GRADED" ? t("teach.grading.saveSuccess") : t("teach.grading.returnSuccess"),
       );
+
+      // Reset dirty values
+      initialGradeRef.current = effectiveGrade;
+      initialFeedbackRef.current = feedback;
+      initialScoresRef.current = [...scores];
 
       // Update submissions list locally with new status
       const updatedList = submissions.map((s) =>
@@ -401,7 +481,11 @@ export default function GradingDesk({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
-      setReminderResult(json.data);
+      if (isAll) {
+        setRemindAllResult(json.data);
+      } else {
+        setSingleReminderResult(json.data);
+      }
     } catch (err) {
       snackbar.error(serverErrorMessage(t, err, t("teach.common.genericError")));
     } finally {
@@ -412,16 +496,19 @@ export default function GradingDesk({
   // ── Comment template actions ──
   const handleInsertTemplate = (tplText: string) => {
     setFeedback((prev) => (prev.length > 0 ? `${prev} ${tplText}` : tplText));
-    setTemplateFieldError(null);
+    setFeedbackFieldError(null);
+    setTimeout(() => {
+      feedbackInputRef.current?.focus();
+    }, 0);
   };
 
   const handleSaveAsTemplate = async () => {
     const trimmed = feedback.trim();
     if (!trimmed) {
-      setTemplateFieldError(t("teach.grading.templateEmptyError"));
+      setFeedbackFieldError(t("teach.grading.templateEmptyError"));
       return;
     }
-    setTemplateFieldError(null);
+    setFeedbackFieldError(null);
     setTemplateLimitBanner(false);
     setSavingTemplate(true);
 
@@ -436,13 +523,13 @@ export default function GradingDesk({
         if (json.error === "COMMENT_TEMPLATE_LIMIT_REACHED") {
           setTemplateLimitBanner(true);
         } else {
-          setTemplateFieldError(json.error ?? t("teach.common.genericError"));
+          setFeedbackFieldError(resolveFieldError(t, json.error));
         }
         return;
       }
       setTemplates((prev) => [json.data, ...prev]);
     } catch {
-      setTemplateFieldError(t("teach.common.genericError"));
+      setFeedbackFieldError(t("teach.common.genericError"));
     } finally {
       setSavingTemplate(false);
     }
@@ -500,7 +587,7 @@ export default function GradingDesk({
             <Typography variant="caption" color="text.secondary">
               {dueAt
                 ? t("teach.grading.due", {
-                    date: format(new Date(dueAt), "HH:mm dd/MM/yyyy"),
+                    date: formatDate(dueAt, locale, { withTime: true }),
                   })
                 : t("teach.grading.noDueDate")}
             </Typography>
@@ -538,20 +625,33 @@ export default function GradingDesk({
             </Typography>
 
             <Stack
+              direction={{ xs: "row", md: "column" }}
               spacing={1}
               sx={{
-                maxHeight: { xs: 240, md: 450 },
-                overflowY: "auto",
-                pr: 0.5,
+                overflowX: { xs: "auto", md: "hidden" },
+                overflowY: { xs: "hidden", md: "auto" },
+                maxHeight: { xs: "none", md: 450 },
+                pb: { xs: 1, md: 0 },
+                pr: { xs: 0, md: 0.5 },
               }}
             >
               {sortedSubmissions.map((sub) => {
                 const isSelected = selectedKey === `sub:${sub.id}`;
                 return (
-                  <Box
+                  <ButtonBase
                     key={sub.id}
-                    onClick={() => selectStudentKey(`sub:${sub.id}`)}
+                    component="div"
+                    role="button"
+                    tabIndex={0}
+                    aria-selected={isSelected}
+                    aria-current={isSelected ? "true" : undefined}
+                    onClick={() => requestSelectStudentKey(`sub:${sub.id}`)}
                     sx={{
+                      display: "block",
+                      textAlign: "left",
+                      width: "100%",
+                      minWidth: { xs: 200, md: "auto" },
+                      flexShrink: { xs: 0, md: 1 },
                       p: 1.25,
                       borderRadius: "var(--lh-radius-md)",
                       cursor: "pointer",
@@ -570,7 +670,7 @@ export default function GradingDesk({
                       </Avatar>
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                          {sub.user.name || sub.user.email}
+                          {sub.user.name || sub.user.email || t("teach.grading.unnamedStudent")}
                         </Typography>
                         <Stack
                           direction="row"
@@ -590,7 +690,7 @@ export default function GradingDesk({
                         </Stack>
                       </Box>
                     </Stack>
-                  </Box>
+                  </ButtonBase>
                 );
               })}
             </Stack>
@@ -616,21 +716,54 @@ export default function GradingDesk({
                   </ModernButton>
                 </Stack>
 
+                {remindAllResult && (
+                  <Box sx={{ mb: 1.5 }}>
+                    {remindAllResult.sent === 0 && remindAllResult.skipped === 0 ? (
+                      <Typography variant="caption" color="text.secondary">
+                        {t("teach.grading.noRemindersNeeded")}
+                      </Typography>
+                    ) : remindAllResult.sent === 0 && remindAllResult.skipped > 0 ? (
+                      <Typography variant="caption" color="text.secondary">
+                        {t("teach.grading.allRemindedRecently")}
+                      </Typography>
+                    ) : (
+                      <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
+                        {t("teach.grading.reminderSent", { sent: remindAllResult.sent })}
+                        {remindAllResult.skipped > 0 &&
+                          ` ${t("teach.grading.reminderSkipped", { skipped: remindAllResult.skipped })}`}
+                      </Typography>
+                    )}
+                  </Box>
+                )}
+
                 <Stack
+                  direction={{ xs: "row", md: "column" }}
                   spacing={1}
                   sx={{
-                    maxHeight: 240,
-                    overflowY: "auto",
-                    pr: 0.5,
+                    overflowX: { xs: "auto", md: "hidden" },
+                    overflowY: { xs: "hidden", md: "auto" },
+                    maxHeight: { xs: "none", md: 240 },
+                    pb: { xs: 1, md: 0 },
+                    pr: { xs: 0, md: 0.5 },
                   }}
                 >
                   {overdueStudents.map((ov) => {
                     const isSelected = selectedKey === `overdue:${ov.userId}`;
                     return (
-                      <Box
+                      <ButtonBase
                         key={ov.userId}
-                        onClick={() => selectStudentKey(`overdue:${ov.userId}`)}
+                        component="div"
+                        role="button"
+                        tabIndex={0}
+                        aria-selected={isSelected}
+                        aria-current={isSelected ? "true" : undefined}
+                        onClick={() => requestSelectStudentKey(`overdue:${ov.userId}`)}
                         sx={{
+                          display: "block",
+                          textAlign: "left",
+                          width: "100%",
+                          minWidth: { xs: 180, md: "auto" },
+                          flexShrink: { xs: 0, md: 1 },
                           p: 1.25,
                           borderRadius: "var(--lh-radius-md)",
                           cursor: "pointer",
@@ -643,14 +776,14 @@ export default function GradingDesk({
                         }}
                       >
                         <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                          {ov.name || ov.userId}
+                          {ov.name || t("teach.grading.unnamedStudent")}
                         </Typography>
                         <ModernChip
                           size="small"
                           tone="warning"
                           label={t("teach.grading.statusOVERDUE")}
                         />
-                      </Box>
+                      </ButtonBase>
                     );
                   })}
                 </Stack>
@@ -679,7 +812,24 @@ export default function GradingDesk({
               minHeight: 450,
             }}
           >
-            {activeOverdue ? (
+            {!loadingSubmissions &&
+            sortedSubmissions.length === 0 &&
+            overdueStudents.length === 0 ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  py: 8,
+                  textAlign: "center",
+                }}
+              >
+                <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
+                  {t("teach.grading.emptyDesk")}
+                </Typography>
+              </Box>
+            ) : activeOverdue ? (
               <Box
                 sx={{
                   display: "flex",
@@ -701,15 +851,20 @@ export default function GradingDesk({
                 >
                   {t("teach.grading.remindOne")}
                 </ModernButton>
-                {reminderResult && (
+                {singleReminderResult && (
                   <Typography
                     variant="body2"
-                    sx={{ mt: 2, color: "success.main", fontWeight: 500 }}
+                    sx={{
+                      mt: 2,
+                      color: singleReminderResult.sent > 0 ? "success.main" : "text.secondary",
+                      fontWeight: 500,
+                    }}
                   >
-                    {t("teach.grading.reminderSent", { sent: reminderResult.sent })}{" "}
-                    {reminderResult.skipped > 0
-                      ? t("teach.grading.reminderSkipped", { skipped: reminderResult.skipped })
-                      : ""}
+                    {singleReminderResult.sent > 0
+                      ? t("teach.grading.reminderSent", { sent: singleReminderResult.sent })
+                      : t("teach.grading.allRemindedRecently")}
+                    {singleReminderResult.skipped > 0 &&
+                      ` ${t("teach.grading.reminderSkipped", { skipped: singleReminderResult.skipped })}`}
                   </Typography>
                 )}
               </Box>
@@ -725,11 +880,16 @@ export default function GradingDesk({
 
         {/* ── Right Column: Grading Controls ── */}
         <Grid size={{ xs: 12, md: 3.5, lg: 3.5 }}>
-          {activeDetail ? (
+          {bannerError && (
+            <ModernAlert severity="error" sx={{ mb: 2 }}>
+              {bannerError}
+            </ModernAlert>
+          )}
+          {isCurrentDetailActive && activeDetail ? (
             <Box
               sx={{
                 p: 2.5,
-                borderRadius: "var(--lh-radius-lg)",
+                borderRadius: "var(--lh-radius-md)",
                 border: "1px solid",
                 borderColor: "divider",
                 backgroundColor: "background.paper",
@@ -738,11 +898,6 @@ export default function GradingDesk({
               {allDoneMessage && (
                 <ModernAlert severity="success" sx={{ mb: 2 }}>
                   {t("teach.grading.allDone")}
-                </ModernAlert>
-              )}
-              {bannerError && (
-                <ModernAlert severity="error" sx={{ mb: 2 }}>
-                  {bannerError}
                 </ModernAlert>
               )}
               {templateLimitBanner && (
@@ -762,12 +917,19 @@ export default function GradingDesk({
                       <ModernTextField
                         key={q.id}
                         id={`question-score-${q.id}`}
-                        label={`${i + 1}. ${q.prompt} (max ${q.maxPoints})`}
+                        label={t("teach.grading.questionScore", {
+                          index: i + 1,
+                          prompt: q.prompt,
+                          max: q.maxPoints,
+                        })}
                         type="number"
                         size="small"
                         value={scores[i] ?? 0}
                         onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
+                          const val = Math.max(
+                            0,
+                            Math.min(q.maxPoints, Number(e.target.value) || 0),
+                          );
                           setScores((prev) => {
                             const next = [...prev];
                             next[i] = val;
@@ -796,7 +958,10 @@ export default function GradingDesk({
                         size="small"
                         value={scores[i] ?? 0}
                         onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
+                          const val = Math.max(
+                            0,
+                            Math.min(c.maxPoints, Number(e.target.value) || 0),
+                          );
                           setScores((prev) => {
                             const next = [...prev];
                             next[i] = val;
@@ -815,9 +980,13 @@ export default function GradingDesk({
                     type="number"
                     size="small"
                     value={grade}
-                    error={Boolean(fieldError)}
-                    helperText={fieldError}
-                    onChange={(e) => setGrade(Math.max(0, Number(e.target.value) || 0))}
+                    error={Boolean(gradeFieldError)}
+                    helperText={gradeFieldError}
+                    onChange={(e) => {
+                      const val = Math.max(0, Math.min(maxPoints, Number(e.target.value) || 0));
+                      setGrade(val);
+                      if (gradeFieldError) setGradeFieldError(null);
+                    }}
                   />
                 </Box>
               )}
@@ -837,14 +1006,15 @@ export default function GradingDesk({
                   label={t("teach.grading.feedback")}
                   multiline
                   rows={3}
+                  inputRef={feedbackInputRef}
                   value={feedback}
                   onChange={(e) => {
                     setFeedback(e.target.value);
-                    if (templateFieldError) setTemplateFieldError(null);
+                    if (feedbackFieldError) setFeedbackFieldError(null);
                   }}
                   placeholder={t("teach.grading.feedbackPlaceholder")}
-                  error={Boolean(templateFieldError)}
-                  helperText={templateFieldError}
+                  error={Boolean(feedbackFieldError)}
+                  helperText={feedbackFieldError}
                 />
               </Box>
 
@@ -879,21 +1049,32 @@ export default function GradingDesk({
                         sx={{
                           display: "inline-flex",
                           alignItems: "center",
-                          px: 1,
-                          py: 0.5,
                           borderRadius: "var(--lh-radius-md)",
                           border: "1px solid",
                           borderColor: "divider",
                           backgroundColor: "background.paper",
-                          cursor: "pointer",
                           maxWidth: 220,
-                          "&:hover": { backgroundColor: "action.hover" },
+                          overflow: "hidden",
                         }}
-                        onClick={() => handleInsertTemplate(tpl.text)}
                       >
-                        <Typography variant="caption" noWrap sx={{ mr: 0.5 }}>
-                          {tpl.text}
-                        </Typography>
+                        <ButtonBase
+                          component="button"
+                          type="button"
+                          tabIndex={0}
+                          onClick={() => handleInsertTemplate(tpl.text)}
+                          sx={{
+                            px: 1,
+                            py: 0.5,
+                            textAlign: "left",
+                            minWidth: 0,
+                            flex: 1,
+                            "&:hover": { backgroundColor: "action.hover" },
+                          }}
+                        >
+                          <Typography variant="caption" noWrap>
+                            {tpl.text}
+                          </Typography>
+                        </ButtonBase>
                         <IconButton
                           size="small"
                           aria-label={t("teach.grading.deleteTemplate")}
@@ -901,7 +1082,7 @@ export default function GradingDesk({
                             e.stopPropagation();
                             setDeleteTarget(tpl);
                           }}
-                          sx={{ p: 0.25 }}
+                          sx={{ p: 0.25, mr: 0.5 }}
                         >
                           <TrashIcon size={12} />
                         </IconButton>
@@ -944,7 +1125,13 @@ export default function GradingDesk({
                 <ModernButton
                   buttonVariant="primary"
                   loading={savingGrade}
-                  disabled={savingGrade || returningGrade}
+                  disabled={
+                    savingGrade ||
+                    returningGrade ||
+                    loadingDetail ||
+                    !activeDetail ||
+                    activeDetail.id !== currentSubId
+                  }
                   onClick={() => void handleSaveGrade("GRADED")}
                   fullWidth
                 >
@@ -954,7 +1141,13 @@ export default function GradingDesk({
                 <ModernButton
                   buttonVariant="secondary"
                   loading={returningGrade}
-                  disabled={savingGrade || returningGrade}
+                  disabled={
+                    savingGrade ||
+                    returningGrade ||
+                    loadingDetail ||
+                    !activeDetail ||
+                    activeDetail.id !== currentSubId
+                  }
                   onClick={() => void handleSaveGrade("RETURNED")}
                   fullWidth
                 >
@@ -991,6 +1184,43 @@ export default function GradingDesk({
         }
       >
         <Typography variant="body2">{t("teach.grading.deleteTemplateConfirm")}</Typography>
+      </ModernDialog>
+
+      {/* ── Unsaved Changes Confirmation Dialog ── */}
+      <ModernDialog
+        open={confirmLeaveOpen}
+        onClose={() => {
+          setConfirmLeaveOpen(false);
+          setPendingTargetKey(null);
+        }}
+        title={t("teach.grading.confirmLeaveTitle")}
+        footer={
+          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => {
+                setConfirmLeaveOpen(false);
+                setPendingTargetKey(null);
+              }}
+            >
+              {t("teach.grading.confirmLeaveStay")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="primary"
+              onClick={() => {
+                setConfirmLeaveOpen(false);
+                if (pendingTargetKey) {
+                  selectStudentKey(pendingTargetKey);
+                  setPendingTargetKey(null);
+                }
+              }}
+            >
+              {t("teach.grading.confirmLeaveAction")}
+            </ModernButton>
+          </Stack>
+        }
+      >
+        <Typography variant="body2">{t("teach.grading.confirmLeaveMessage")}</Typography>
       </ModernDialog>
     </Box>
   );

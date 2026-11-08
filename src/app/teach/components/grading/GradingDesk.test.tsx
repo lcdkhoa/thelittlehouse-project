@@ -69,12 +69,12 @@ const defaultProps: GradingDeskProps = {
   ],
 };
 
-function renderDesk(props: Partial<GradingDeskProps> = {}) {
+function renderDesk(props: Partial<GradingDeskProps> = {}, locale: "en" | "vi" = "en") {
   return renderWithProviders(
     <SnackbarProvider>
       <GradingDesk {...defaultProps} {...props} />
     </SnackbarProvider>,
-    { locale: "en" },
+    { locale },
   );
 }
 
@@ -308,7 +308,11 @@ describe("GradingDesk Component", () => {
           return {
             status: 400,
             ok: false,
-            json: async () => ({ success: false, error: "GRADE_INVALID", field: "grade" }),
+            json: async () => ({
+              success: false,
+              error: "errors.field.invalidNumber",
+              field: "grade",
+            }),
           };
         }
         if (u.includes("/api/submissions/")) {
@@ -337,7 +341,9 @@ describe("GradingDesk Component", () => {
     expect(feedbackInput).toHaveValue("Keep trying");
 
     // Shows field error
-    expect(await screen.findByText("GRADE_INVALID")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Enter a valid number, or leave blank for no limit."),
+    ).toBeInTheDocument();
   });
 
   it("Trả lại để sửa: gọi PATCH status RETURNED", async () => {
@@ -493,5 +499,565 @@ describe("GradingDesk Component", () => {
     expect(
       within(preview as HTMLElement).getByText("Handwritten preview test"),
     ).toBeInTheDocument();
+  });
+
+  it("B1: chọn em mới đang tải thì form em cũ biến mất và không thể trả bài nhầm em cũ", async () => {
+    let resolveB: (val: unknown) => void = () => {};
+    const promiseB = new Promise((resolve) => {
+      resolveB = resolve;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (u.includes("/api/submissions/sub-1-early")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        if (u.includes("/api/submissions/sub-2-late")) {
+          await promiseB;
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                ...mockDetail,
+                id: "sub-2-late",
+                user: { id: "u-2", name: "Bob Late", email: "bob@example.com", image: null },
+              },
+            }),
+          };
+        }
+        if (u.includes("/api/comment-templates")) {
+          return { ok: true, json: async () => ({ success: true, data: [] }) };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    // Click Bob Late while B is pending
+    await u.click(screen.getByText("Bob Late"));
+
+    // Form of A must not be visible / buttons must not be enabled
+    expect(screen.queryByRole("button", { name: "Grade and next student" })).toBeNull();
+
+    // Resolve B
+    resolveB(null);
+    expect(
+      await screen.findByRole("button", { name: "Grade and next student" }),
+    ).toBeInTheDocument();
+  });
+
+  it("B1: GET em mới lỗi ⇒ không còn form của em cũ và hiện banner lỗi", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (u.includes("/api/submissions/sub-1-early")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        if (u.includes("/api/submissions/sub-2-late")) {
+          return {
+            ok: false,
+            status: 500,
+            json: async () => ({ success: false, error: "FAILED" }),
+          };
+        }
+        if (u.includes("/api/comment-templates")) {
+          return { ok: true, json: async () => ({ success: true, data: [] }) };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    await u.click(screen.getByText("Bob Late"));
+
+    // Form of A is gone
+    expect(screen.queryByRole("button", { name: "Grade and next student" })).toBeNull();
+    // Banner error displayed
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("B1: hai GET trả về ngược thứ tự ⇒ hiển thị đúng em đang chọn (chống race)", async () => {
+    let resolveLate: (val: unknown) => void = () => {};
+    const promiseLate = new Promise((resolve) => {
+      resolveLate = resolve;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (u.includes("/api/submissions/sub-1-early")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        if (u.includes("/api/submissions/sub-2-late")) {
+          // Slow response
+          await promiseLate;
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                ...mockDetail,
+                id: "sub-2-late",
+                feedback: "Late feedback",
+                user: { id: "u-2", name: "Bob Late", email: "bob@example.com", image: null },
+              },
+            }),
+          };
+        }
+        if (u.includes("/api/submissions/sub-returned")) {
+          // Fast response
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                ...mockDetail,
+                id: "sub-returned",
+                feedback: "Returned feedback",
+                user: {
+                  id: "u-ret",
+                  name: "Charlie Returned",
+                  email: "ret@example.com",
+                  image: null,
+                },
+              },
+            }),
+          };
+        }
+        if (u.includes("/api/comment-templates")) {
+          return { ok: true, json: async () => ({ success: true, data: [] }) };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    // Click Bob Late (slow)
+    await u.click(screen.getByText("Bob Late"));
+    // Immediately click Charlie Returned (fast)
+    await u.click(screen.getByText("Charlie Returned"));
+
+    // Fast one resolves first
+    expect(await screen.findByDisplayValue("Returned feedback")).toBeInTheDocument();
+
+    // Now resolve Bob Late (slow one arrives later)
+    resolveLate(null);
+
+    // Charlie Returned's form must remain; Bob Late must be discarded
+    expect(screen.getByDisplayValue("Returned feedback")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Late feedback")).toBeNull();
+  });
+
+  it("B2: điểm nhập vào bị chặn trên theo maxPoints (plain grade, rubric, questions)", async () => {
+    const u = userEvent.setup();
+    // 1. Plain grade (maxPoints: 100)
+    const { unmount } = renderDesk();
+    const gradeInput = await screen.findByLabelText(/Grade \(100 max\)/i);
+    await u.clear(gradeInput);
+    await u.type(gradeInput, "150");
+    expect(gradeInput).toHaveValue(100);
+    unmount();
+
+    // 2. Questions (q1 max: 5)
+    const { unmount: unmountQ } = renderDesk({
+      questions: [
+        {
+          id: "q1",
+          prompt: "Câu hỏi tiểu luận",
+          maxPoints: 5,
+          type: "ESSAY",
+          gradingCriteria: "",
+          required: true,
+          order: 0,
+        },
+      ],
+    });
+    const qInput = await screen.findByLabelText(/1\. Câu hỏi tiểu luận \(5 max\)/i);
+    await u.clear(qInput);
+    await u.type(qInput, "9");
+    expect(qInput).toHaveValue(5);
+    unmountQ();
+
+    // 3. Rubric (criterion max: 10)
+    renderDesk({
+      rubric: {
+        criteria: [{ title: "Tiêu chí 1", description: "", maxPoints: 10, levels: [] }],
+      },
+    });
+    const rInput = await screen.findByLabelText(/Tiêu chí 1 \(10 max\)/i);
+    await u.clear(rInput);
+    await u.type(rInput, "25");
+    expect(rInput).toHaveValue(10);
+  });
+
+  it("Point 1: lỗi hiện câu tiếng Việt thay vì mã thô khi lưu mẫu (errors.field.commentTemplateTooLong)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        if (uStr.includes("/api/comment-templates") && opts?.method === "POST") {
+          return {
+            status: 400,
+            ok: false,
+            json: async () => ({ success: false, error: "errors.field.commentTemplateTooLong" }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk({}, "vi");
+    await screen.findByRole("button", { name: "Trả bài, sang em tiếp theo" });
+
+    const feedbackInput = screen.getByPlaceholderText("Nhập lời phê cho học sinh…");
+    await u.type(feedbackInput, "Lời phê mẫu dài");
+
+    await u.click(screen.getByRole("button", { name: "Lưu làm mẫu" }));
+
+    // Must show translated Vietnamese error, not the raw key
+    expect(
+      await screen.findByText("Lời phê mẫu không được vượt quá 500 ký tự."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("errors.field.commentTemplateTooLong")).toBeNull();
+  });
+
+  it("Point 2: định tuyến lỗi theo json.field (feedback dưới ô lời phê, grade ở banner khi rubric)", async () => {
+    // 1. Feedback field error
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/") && opts?.method === "PATCH") {
+          return {
+            status: 400,
+            ok: false,
+            json: async () => ({
+              success: false,
+              error: "errors.field.required",
+              field: "feedback",
+            }),
+          };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    const { unmount } = renderDesk();
+    const gradeBtn = await screen.findByRole("button", { name: "Grade and next student" });
+    await u.click(gradeBtn);
+
+    expect(await screen.findByText("This field is required.")).toBeInTheDocument();
+    unmount();
+
+    // 2. Grade field error in rubric mode -> must appear in banner (no plain grade field)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/") && opts?.method === "PATCH") {
+          return {
+            status: 400,
+            ok: false,
+            json: async () => ({
+              success: false,
+              error: "errors.field.invalidNumber",
+              field: "grade",
+            }),
+          };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    renderDesk({
+      rubric: { criteria: [{ title: "Tiêu chí 1", description: "", maxPoints: 100, levels: [] }] },
+    });
+    const gradeBtnRubric = await screen.findByRole("button", { name: "Grade and next student" });
+    await u.click(gradeBtnRubric);
+
+    // Appears in banner
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByText("Enter a valid number, or leave blank for no limit."),
+    ).toBeInTheDocument();
+  });
+
+  it("Point 3: allDoneMessage biến mất khi chọn em khác", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: [mockSubmissions[1]] } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/") && opts?.method === "PATCH") {
+          return { ok: true, json: async () => ({ success: true }) };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    const gradeBtn = await screen.findByRole("button", { name: "Grade and next student" });
+    await u.click(gradeBtn);
+
+    expect(await screen.findByText("All submissions have been graded.")).toBeInTheDocument();
+
+    // Select overdue student David
+    await u.click(screen.getByText("David Overdue"));
+    expect(screen.queryByText("All submissions have been graded.")).toBeNull();
+  });
+
+  it("Point 4: sang em tiếp theo phải nhảy qua các em GRADED và RETURNED tới em SUBMITTED kế tiếp", async () => {
+    const interleavedSubmissions: SubmissionRow[] = [
+      {
+        id: "sub-1",
+        status: "SUBMITTED",
+        grade: null,
+        submittedAt: "2026-11-01T08:00:00Z",
+        user: { id: "u-1", name: "Student 1", email: "s1@example.com", image: null },
+      },
+      {
+        id: "sub-ret",
+        status: "RETURNED",
+        grade: 40,
+        submittedAt: "2026-11-01T08:30:00Z",
+        user: { id: "u-ret", name: "Student Returned", email: "sret@example.com", image: null },
+      },
+      {
+        id: "sub-grd",
+        status: "GRADED",
+        grade: 90,
+        submittedAt: "2026-11-01T08:45:00Z",
+        user: { id: "u-grd", name: "Student Graded", email: "sgrd@example.com", image: null },
+      },
+      {
+        id: "sub-2",
+        status: "SUBMITTED",
+        grade: null,
+        submittedAt: "2026-11-01T09:00:00Z",
+        user: { id: "u-2", name: "Student 2", email: "s2@example.com", image: null },
+      },
+    ];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: interleavedSubmissions } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/") && opts?.method === "PATCH") {
+          return { ok: true, json: async () => ({ success: true }) };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          const id = uStr.split("/").pop();
+          return { ok: true, json: async () => ({ success: true, data: { ...mockDetail, id } }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    const gradeBtn = await screen.findByRole("button", { name: "Grade and next student" });
+
+    // Grade student 1
+    await u.click(gradeBtn);
+
+    // Must jump over sub-ret and sub-grd, landing on sub-2!
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/api/submissions/sub-2");
+    });
+  });
+
+  it("Point 5: M1 — kết quả Nhắc tất cả hiện ở cột trái độc lập với em đang chọn; sent 0 skipped 0 hiện câu trung tính", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (uStr.includes("/api/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: mockDetail }) };
+        }
+        if (uStr.includes("/api/lessons/l1/reminders")) {
+          return { ok: true, json: async () => ({ success: true, data: { sent: 0, skipped: 0 } }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    const remindAllBtn = screen.getByRole("button", { name: "Remind all (2)" });
+    await u.click(remindAllBtn);
+
+    // Renders neutral text in left column
+    expect(await screen.findByText("No students need reminding")).toBeInTheDocument();
+
+    // Selecting another student (e.g. Bob Late) does NOT clear remind all result
+    await u.click(screen.getByText("Bob Late"));
+    expect(screen.getByText("No students need reminding")).toBeInTheDocument();
+  });
+
+  it("Point 6: M2 — J/K và bấm dòng khác hiện xác nhận khi chưa lưu; focus lại ô sau khi chèn mẫu; J/K bỏ qua khi dialog mở", async () => {
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    // 1. Template chip insertion focuses feedback textarea
+    expect(await screen.findByText("Great work!")).toBeInTheDocument();
+    await u.click(screen.getByText("Great work!"));
+    const feedbackInput = screen.getByPlaceholderText("Write feedback for the student…");
+    expect(document.activeElement).toBe(feedbackInput);
+
+    // Now feedback is dirty! Blur from textarea to test J/K
+    feedbackInput.blur();
+
+    // 2. Press J -> must NOT switch directly; opens confirmLeave dialog
+    fireEvent.keyDown(window, { key: "j" });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Unsaved changes")).toBeInTheDocument();
+
+    // 3. J/K ignored while dialog is open
+    vi.mocked(fetch).mockClear();
+    fireEvent.keyDown(window, { key: "j" });
+    expect(fetch).not.toHaveBeenCalledWith("/api/submissions/sub-2-late");
+
+    // Click "Stay" -> stays on current student
+    await u.click(within(dialog).getByRole("button", { name: "Stay" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    // 4. Click Bob Late while dirty -> opens confirm dialog again
+    await u.click(screen.getByText("Bob Late"));
+    const dialog2 = await screen.findByRole("dialog");
+    expect(within(dialog2).getByText("Unsaved changes")).toBeInTheDocument();
+
+    // Click "Leave" -> switches to Bob Late
+    await u.click(within(dialog2).getByRole("button", { name: "Leave" }));
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/api/submissions/sub-2-late");
+    });
+  });
+
+  it("Point 7: hạn nộp hiển thị theo giờ Việt Nam", async () => {
+    renderDesk({ dueAt: "2026-11-05T00:00:00Z" });
+    // In VN time (+7), 00:00 UTC is 07:00 AM
+    expect(await screen.findByText(/11\/05\/2026, 07:00 AM/i)).toBeInTheDocument();
+  });
+
+  it("Point 8: học sinh chưa đặt tên hiển thị Unnamed student; 0 bài nộp và 0 quá hạn hiển thị emptyDesk", async () => {
+    // 1. Unnamed student in overdue list
+    const { unmount } = renderDesk({
+      overdueStudents: [{ userId: "cuid12345", name: null, dueAt: "2026-11-01T00:00:00Z" }],
+    });
+    expect(await screen.findByText("Unnamed student")).toBeInTheDocument();
+    expect(screen.queryByText("cuid12345")).toBeNull();
+    unmount();
+
+    // 2. Empty desk: 0 submissions and 0 overdue
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const uStr = String(url);
+        if (uStr.includes("/api/lessons/l1/submissions")) {
+          return { ok: true, json: async () => ({ success: true, data: { submissions: [] } }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }),
+    );
+
+    renderDesk({ overdueStudents: [] });
+    expect(await screen.findByText("No submissions or overdue students yet.")).toBeInTheDocument();
+  });
+
+  it("Point 9: a11y — dòng học sinh có role='button' và aria-selected", async () => {
+    renderDesk();
+    const aliceBtn = await screen.findByRole("button", { name: /Alice Early/i });
+    expect(aliceBtn).toHaveAttribute("aria-selected", "true");
+    expect(aliceBtn).toHaveAttribute("aria-current", "true");
+
+    const bobBtn = screen.getByRole("button", { name: /Bob Late/i });
+    expect(bobBtn).toHaveAttribute("aria-selected", "false");
   });
 });
