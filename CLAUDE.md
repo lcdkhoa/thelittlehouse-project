@@ -262,6 +262,14 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   - **Implementer = agy (Antigravity), vai Senior Developer.** Mọi việc implement và sửa lỗi sau
     review đều giao cho agy, không cần hỏi owner trước. Không dùng Sonnet hay subagent Claude để
     implement, và đừng hỏi lại "chọn cách nào". agy đọc `docs/agent-handbook/ANTIGRAVITY.md`.
+  - **OrcaRouter thay agy khi chạy được (owner 2026-11-09, D-440).** Đầu việc gọi thử model free
+    (`deepseek/deepseek-v4.1-flash-free`, dự phòng `z-ai/glm-5.3-flash-free`); trả lời được ⇒
+    OrcaRouter là implementer, không được ⇒ quay về agy. OrcaRouter chỉ nhận một tin nhắn, không đọc
+    repo, không chạy lệnh: controller gửi brief + toàn bộ file cần sửa, nhận unified diff, áp bằng
+    `git apply --check --recount` (diff hỏng khung ⇒ thêm dòng `diff --git`, lệch thụt lề ⇒
+    `--ignore-whitespace` rồi prettier), rồi tự chạy mọi cổng và đột biến. Controller không tự sửa
+    code; diff hoặc test hỏng thì gửi lỗi lại cho OrcaRouter. Không gửi `.env*`, khoá, dữ liệu học
+    sinh thật. Cách gọi bằng script đọc file từ đĩa: xem D-440.
   - **Controller = phiên Claude Opus mới nhất, effort `high`.** Controller viết spec, plan và brief,
     gọi agy, kiểm kết quả, ghi Decision Log và memory. Controller **không tự viết code sản phẩm**.
     Owner chuyển bằng `/model opus` + `/effort high`. Phiên không chạy đúng model và effort đó mà
