@@ -767,6 +767,7 @@ describe("getCourseLessonStats", () => {
 describe("getStudentDetail", () => {
   it("returns null when the student is not enrolled in the course", async () => {
     prismaMock.enrollment.findFirst.mockResolvedValue(null);
+    prismaMock.classMembership.findFirst.mockResolvedValue(null);
     expect(await getStudentDetail("c1", "u1")).toBeNull();
     expect(mockedBuildGradebook).not.toHaveBeenCalled();
   });
@@ -959,6 +960,53 @@ describe("getStudentDetail", () => {
     const detail = await getStudentDetail("c1", "u1");
     expect(detail!.items[0].status).toBe("MISSING");
     expect(detail!.modules[0].locked).toBe(false);
+  });
+
+  it("không còn ghi danh nhưng còn thành viên lớp ⇒ giữ hồ sơ", async () => {
+    prismaMock.enrollment.findFirst.mockResolvedValue(null);
+    prismaMock.classMembership.findFirst.mockResolvedValue({
+      classId: "k1",
+      joinedAt: new Date("2026-02-01"),
+    });
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u1",
+      name: "Hs",
+      email: "hs@x.com",
+      image: null,
+    });
+    prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED" });
+    mockedBuildGradebook.mockResolvedValue({ items: [], students: [], totalStudents: 0 });
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.module.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+
+    const detail = await getStudentDetail("c1", "u1");
+
+    expect(detail).not.toBeNull();
+    expect(detail!.leftCourse).toBe(true);
+    expect(detail!.enrolledAt).toEqual(new Date("2026-02-01"));
+    expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", {
+      classId: "k1",
+      userIds: ["u1"],
+    });
+    expect(loadClassOverrides).toHaveBeenCalledWith("k1");
+  });
+
+  it("còn ghi danh ⇒ leftCourse false", async () => {
+    prismaMock.enrollment.findFirst.mockResolvedValue({
+      enrolledAt: new Date("2026-01-01"),
+      classId: null,
+      class: null,
+      user: { id: "u1", name: "Ann", email: "a@x", image: null },
+    });
+    mockedBuildGradebook.mockResolvedValue({ items: [], students: [], totalStudents: 0 });
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.module.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+
+    const detail = await getStudentDetail("c1", "u1");
+
+    expect(detail?.leftCourse).toBe(false);
   });
 });
 

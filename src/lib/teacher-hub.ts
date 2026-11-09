@@ -739,6 +739,8 @@ export interface StudentModuleRow {
 export interface StudentDetail {
   user: { id: string; name: string; email: string; image: string | null };
   enrolledAt: Date;
+  /** true khi học sinh không còn ghi danh nhưng còn thuộc một lớp của khoá. */
+  leftCourse: boolean;
   completed: number;
   totalLessons: number;
   avgPercent: number | null;
@@ -754,7 +756,7 @@ export interface StudentDetail {
  * Riêng tư: mọi truy vấn đều khoá theo `courseId`, nên hoạt động của em đó ở lớp
  * của giáo viên khác không bao giờ lọt sang đây.
  *
- * Trả null khi em đó không ghi danh khóa này — trang gọi phải `notFound()`.
+ * Trả null khi em đó không ghi danh VÀ không thuộc lớp nào của khoá — trang gọi phải `notFound()`.
  */
 export async function getStudentDetail(
   courseId: string,
@@ -769,15 +771,57 @@ export async function getStudentDetail(
       user: { select: { id: true, name: true, email: true, image: true } },
     },
   });
-  if (!enrollment) return null;
+
+  let person:
+    | {
+        id: string;
+        name: string | null;
+        email: string;
+        image: string | null;
+      }
+    | null
+    | undefined = enrollment?.user;
+  let enrolledAt: Date;
+  let classId: string | null;
+  let classKind: string | null;
+  let leftCourse = false;
+
+  if (enrollment) {
+    enrolledAt = enrollment.enrolledAt;
+    classId = enrollment.classId;
+    classKind = enrollment.class?.kind ?? null;
+  } else {
+    // Không còn ghi danh nhưng còn ClassMembership ⇒ giữ em làm hồ sơ (D-440).
+    const membership = await prisma.classMembership.findFirst({
+      where: { courseId, userId },
+      orderBy: { joinedAt: "desc" },
+      select: { classId: true, joinedAt: true },
+    });
+    if (!membership) return null;
+    person = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, image: true },
+    });
+    if (!person) return null;
+    const cls = await prisma.class.findUnique({
+      where: { id: membership.classId },
+      select: { kind: true },
+    });
+    enrolledAt = membership.joinedAt;
+    classId = membership.classId;
+    classKind = cls?.kind ?? null;
+    leftCourse = true;
+  }
+  if (!person) return null;
+
   // The learner's own class decides their schedule; self-paced learners follow the course.
   const classOverrides =
-    enrollment.class?.kind === "MANAGED"
-      ? await loadClassOverrides(enrollment.classId)
-      : NO_OVERRIDES;
+    classKind === "MANAGED" && classId ? await loadClassOverrides(classId) : NO_OVERRIDES;
 
   const [gb, stats, modules] = await Promise.all([
-    buildGradebook(courseId, { userIds: [userId] }),
+    leftCourse
+      ? buildGradebook(courseId, { classId: classId!, userIds: [userId] })
+      : buildGradebook(courseId, { userIds: [userId] }),
     getCourseLessonStats(courseId),
     prisma.module.findMany({
       where: { courseId },
@@ -852,12 +896,13 @@ export async function getStudentDetail(
 
   return {
     user: {
-      id: enrollment.user.id,
-      name: enrollment.user.name?.trim() || enrollment.user.email,
-      email: enrollment.user.email,
-      image: enrollment.user.image,
+      id: person.id,
+      name: person.name?.trim() || person.email,
+      email: person.email,
+      image: person.image,
     },
-    enrolledAt: enrollment.enrolledAt,
+    enrolledAt,
+    leftCourse,
     completed: done.size,
     totalLessons: lessonIds.length,
     avgPercent: pcts.length ? Math.round(pcts.reduce((s, v) => s + v, 0) / pcts.length) : null,
