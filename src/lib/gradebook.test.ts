@@ -8,7 +8,13 @@ vi.mock("./class-roster", () => ({
 }));
 
 import { getClassMemberIds } from "./class-roster";
-import { buildGradebook, Gradebook, getGradebookItems, gradebookToCsv } from "./gradebook";
+import {
+  buildGradebook,
+  getClassPendingGrading,
+  Gradebook,
+  getGradebookItems,
+  gradebookToCsv,
+} from "./gradebook";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -551,5 +557,196 @@ describe("gradebookToCsv", () => {
       ],
     });
     expect(csv.split("\n")[1]).toContain('"Bob ""The"" Builder"');
+  });
+});
+
+// ── Cờ `missing` (2c-1) ──
+describe("buildGradebook — missing (2c-1)", () => {
+  const now = new Date("2026-11-09T00:00:00Z");
+
+  /** Một khóa chỉ có bài tập `l1` (assignment `a1`) và một thành viên lớp. */
+  function armAssignmentCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+    ]);
+  }
+
+  it("quá hạn, không có bài nộp, không override ⇒ missing = true", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBe(true);
+  });
+
+  it("đã có bài nộp (kể cả chưa chấm) ⇒ không có missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: null, status: "RETURNED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("override dời hạn về sau `now` ⇒ không missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      { lessonId: "l1", dueSet: true, dueAt: new Date("2026-11-20T00:00:00Z") },
+    ]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("override dueSet + dueAt null (lớp không có hạn) ⇒ không bao giờ missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      { lessonId: "l1", dueSet: true, dueAt: null },
+    ]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("không có classId ⇒ không xét missing và không đọc override", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "An", email: "a@x", image: null } },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+    expect(prismaMock.classScheduleOverride.findMany).not.toHaveBeenCalled();
+  });
+
+  it("ô QUIZ không bao giờ có missing", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([]);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.question.findMany.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBe(true);
+    expect("missing" in gb.students[0].cells.lq).toBe(false);
+  });
+
+  it("chỉ đọc override của đúng lớp đang xét", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    await buildGradebook("c1", { classId: "k1", now });
+
+    expect(prismaMock.classScheduleOverride.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ classId: "k1", lessonId: { in: ["l1"] } }),
+      }),
+    );
+  });
+});
+
+describe("getClassPendingGrading", () => {
+  it("đếm bài SUBMITTED của thành viên, lọc đúng khóa", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2"]);
+    prismaMock.submission.count.mockResolvedValue(3);
+    prismaMock.submission.findFirst.mockResolvedValue({ assignment: { lessonId: "l9" } });
+
+    const res = await getClassPendingGrading("c1", "k1");
+
+    expect(res).toEqual({ count: 3, firstLessonId: "l9" });
+    const arg = prismaMock.submission.count.mock.calls[0][0];
+    expect(arg.where.status).toBe("SUBMITTED");
+    expect(arg.where.assignment.lesson.module.courseId).toBe("c1");
+  });
+
+  it("không còn bài nào ⇒ firstLessonId null", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.submission.count.mockResolvedValue(0);
+    prismaMock.submission.findFirst.mockResolvedValue(null);
+
+    expect(await getClassPendingGrading("c1", "k1")).toEqual({
+      count: 0,
+      firstLessonId: null,
+    });
+  });
+
+  it("lớp rỗng ⇒ trả sớm, không gọi Prisma", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue([]);
+
+    expect(await getClassPendingGrading("c1", "k1")).toEqual({
+      count: 0,
+      firstLessonId: null,
+    });
+    expect(prismaMock.submission.count).not.toHaveBeenCalled();
   });
 });
