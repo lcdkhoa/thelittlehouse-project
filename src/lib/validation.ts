@@ -1292,6 +1292,12 @@ export const gradebookQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+// POST /api/lessons/[id]/integrity-review — mark integrity warnings as reviewed (D-441).
+// `userId` absent ⇒ every unreviewed warning of the lesson.
+export const integrityReviewSchema = z.object({
+  userId: z.string().trim().min(1).max(64).optional(),
+});
+
 // PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must
 // sum to `grade` and is validated against the assignment's rubric in the route.
 export const submissionGradeSchema = z.object({

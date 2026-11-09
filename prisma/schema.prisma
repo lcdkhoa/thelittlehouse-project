@@ -1495,6 +1495,9 @@ model QuizAttempt {
   // ProctorReport (src/lib/quiz-proctor.ts) — client-collected, server-validated,
   // with `risk` ALWAYS recomputed server-side. `questionTimes` is { questionId: ms }.
   integrity       Json?
+  // Giáo viên đã xem cảnh báo liêm chính của lượt này (D-441). null = chưa xem.
+  integrityReviewedAt   DateTime?
+  integrityReviewedById String?
   questionTimes   Json?
   // Wall-clock seconds the learner spent on this attempt (start → submit). For
   // exam attempts the server computes it from `startedAt`; for legacy single-shot
