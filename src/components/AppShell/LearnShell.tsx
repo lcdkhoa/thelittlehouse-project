@@ -11,7 +11,7 @@ import UtilityControls from "@/components/Header/components/UtilityControls";
 import {
   BookIcon,
   BookOpenIcon,
-  CheckCircleIcon,
+  CalendarIcon,
   MedalIcon,
   StickyNoteIcon,
   UserCircleIcon,
@@ -24,20 +24,20 @@ interface LearnShellProps {
 }
 
 const LEARN_HEADER_ITEMS = [
-  { href: "/my-learning", labelKey: "myLearning.tabs.inProgress", icon: BookOpenIcon },
-  { href: "/my-learning/completed", labelKey: "myLearning.tabs.completed", icon: CheckCircleIcon },
+  { href: "/my-learning", labelKey: "myLearning.tabs.today", icon: BookOpenIcon },
+  { href: "/courses", labelKey: "myLearning.tabs.courses", icon: BookIcon },
+  { href: "/my-learning/schedule", labelKey: "myLearning.tabs.schedule", icon: CalendarIcon },
   { href: "/my-learning/notes", labelKey: "myLearning.tabs.notes", icon: StickyNoteIcon },
   {
     href: "/my-learning/certificates",
     labelKey: "myLearning.tabs.certificates",
     icon: MedalIcon,
   },
-  { href: "/courses", labelKey: "myLearning.tabs.library", icon: BookIcon },
 ];
 
 const LEARN_SUBNAV_ITEMS = [
-  { href: "/my-learning", labelKey: "myLearning.tabs.inProgress", icon: BookOpenIcon },
-  { href: "/my-learning/completed", labelKey: "myLearning.tabs.completed", icon: CheckCircleIcon },
+  { href: "/my-learning", labelKey: "myLearning.tabs.today", icon: BookOpenIcon },
+  { href: "/my-learning/schedule", labelKey: "myLearning.tabs.schedule", icon: CalendarIcon },
   { href: "/my-learning/notes", labelKey: "myLearning.tabs.notes", icon: StickyNoteIcon },
   {
     href: "/my-learning/certificates",
@@ -47,9 +47,9 @@ const LEARN_SUBNAV_ITEMS = [
 ];
 
 const LEARN_TABBAR_ITEMS = [
-  { href: "/my-learning", labelKey: "myLearning.tabs.inProgress", icon: BookOpenIcon },
-  { href: "/courses", labelKey: "myLearning.tabs.library", icon: BookIcon },
-  { href: "/my-learning/notes", labelKey: "myLearning.tabs.notes", icon: StickyNoteIcon },
+  { href: "/my-learning", labelKey: "myLearning.tabs.today", icon: BookOpenIcon },
+  { href: "/courses", labelKey: "myLearning.tabs.courses", icon: BookIcon },
+  { href: "/my-learning/schedule", labelKey: "myLearning.tabs.schedule", icon: CalendarIcon },
   { href: "/account", labelKey: "myLearning.tabs.account", icon: UserCircleIcon },
 ];
 
