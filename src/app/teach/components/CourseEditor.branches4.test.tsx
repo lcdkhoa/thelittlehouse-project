@@ -246,7 +246,7 @@ describe("CourseEditor — error message fallback", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderEditor(courseFixture({ visibility: "DRAFT", ownerId: null }));
-    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(screen.getByRole("button", { name: "Publish course" }));
     expect(await screen.findByText("Request failed.")).toBeInTheDocument();
   });
 });
@@ -576,7 +576,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
   it("admin bypasses ownership: sees owner-only actions even on someone else's course", async () => {
     authState.user = { id: "admin-1", role: "admin" };
     renderEditor(courseFixture({ ownerId: "other-teacher", visibility: "DRAFT" }));
-    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Publish course" })).toBeInTheDocument();
     // D-330: cert/proctor/backup moved off the flat bar into the "Manage course" menu.
     fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
     expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
@@ -587,7 +587,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
   it("the true owner (matching user id) sees owner-only actions", async () => {
     authState.user = { id: "u1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "u1", visibility: "DRAFT" }));
-    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Publish course" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
     expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
   });
@@ -595,7 +595,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
   it("a co-teacher (different id, not the owner) does not see owner-only actions and CoTeachersManager gets isOwner=false", async () => {
     authState.user = { id: "co-1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "the-owner", visibility: "DRAFT" }));
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Publish course" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
     expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
     expect(screen.queryByText("Completion certificate")).not.toBeInTheDocument();
@@ -705,9 +705,7 @@ describe("CourseEditor — summary stats & readiness edge cases", () => {
 // ── Breadcrumb dirty-leave guard ─────────────────────────────────────────────
 describe("CourseEditor — breadcrumb leave guard", () => {
   function myCoursesCrumb() {
-    return within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("button", {
-      name: "My courses",
-    });
+    return screen.getByRole("link", { name: "Courses" });
   }
 
   it("navigates straight to /teach when there are no unsaved changes", () => {
@@ -743,7 +741,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     await waitFor(() => expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument());
     // Its accessible name becomes "Settings1" once the badge text is appended.
     expect(
-      within(screen.getByRole("button", { name: /settings/i })).getByText("1"),
+      within(screen.getByRole("button", { name: /^settings/i })).getByText("1"),
     ).toBeInTheDocument();
 
     await user.click(myCoursesCrumb());

@@ -113,7 +113,7 @@ describe("CourseEditor — publish", () => {
     const fetchMock = okFetch();
     const user = userEvent.setup();
     renderEditor(courseFixture({ visibility: "DRAFT", ownerId: null }));
-    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(screen.getByRole("button", { name: "Publish course" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/courses/c1",

@@ -37,6 +37,7 @@ import { CSS } from "@dnd-kit/utilities";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useMemo,
@@ -48,15 +49,12 @@ import {
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
-import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernButton from "@/components/ModernButton";
-import ModernChip, { type ChipTone } from "@/components/ModernChip";
+import ModernChip from "@/components/ModernChip";
+import CourseAuthorBar from "./author/CourseAuthorBar";
 import {
-  PublishIcon,
-  CheckCircleIcon,
   GearIcon,
   RestoreIcon,
-  ExternalLinkIcon,
   StackIcon,
   BookIcon,
   LockIcon,
@@ -239,6 +237,7 @@ export default function CourseEditor({
   categories,
   initialShareToken = null,
   liveSessionClasses = [],
+  activeClassCount = 0,
 }: {
   course: SafeCourseDetail;
   readiness: LessonReadiness | null;
@@ -247,8 +246,10 @@ export default function CourseEditor({
   initialShareToken?: string | null;
   /** MANAGED classes a live session can be assigned to (P3-5). */
   liveSessionClasses?: LiveSessionClassOption[];
+  activeClassCount?: number;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -287,6 +288,17 @@ export default function CourseEditor({
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [leaveHref, setLeaveHref] = useState("/teach/courses");
+
+  const requestLeave = (href: string) => {
+    if (metaDirty) {
+      setHasAttemptedLeave(true);
+      setLeaveHref(href);
+      setLeaveDialogOpen(true);
+    } else {
+      router.push(href);
+    }
+  };
 
   // Group the subject categories for the picker (already ordered group → sortOrder).
   const categoryGroups = useMemo(() => {
@@ -516,6 +528,25 @@ export default function CourseEditor({
       availableUntil?: string | Date | null;
     };
   }>(null);
+
+  // Đọc tham số ?add= khi mở trang để mở hộp thoại thêm chương/bài (D-442)
+  const addHandledRef = useRef(false);
+  useEffect(() => {
+    if (addHandledRef.current) return;
+    const add = searchParams?.get("add");
+    if (!add) return;
+    addHandledRef.current = true;
+
+    if (add === "module") {
+      setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } });
+    } else if (add === "lesson") {
+      const moduleId = searchParams?.get("module");
+      if (moduleId && course.modules.some((m) => m.id === moduleId)) {
+        setLessonDialog({ moduleId, sectionId: null });
+      }
+    }
+    router.replace(`/teach/courses/${course.id}`);
+  }, [searchParams, course.modules, course.id, router]);
   // Inline delete confirmation (replaces window.confirm).
   const [confirmState, setConfirmState] = useState<null | {
     message: string;
@@ -611,21 +642,9 @@ export default function CourseEditor({
 
   const lessonIds = (list: Lesson[]) => list.map((l) => l.id);
 
-  const visibilityTone: ChipTone =
-    course.visibility === "PUBLIC"
-      ? "success"
-      : course.visibility === "PRIVATE"
-        ? "info"
-        : "warning";
-  const visibilityChip = (
-    <ModernChip
-      tone={visibilityTone}
-      label={t(`teach.visibility.${course.visibility.toLowerCase()}`)}
-    />
-  );
-
   return (
     <Box
+      component="main"
       sx={{
         maxWidth: tokens.layout.wide,
         mx: "auto",
@@ -637,24 +656,26 @@ export default function CourseEditor({
           — all of them flow through run() which toggles `busy`. */}
       <LoadingOverlay open={busy} />
 
-      {/* ── Top bar: context + actions ── */}
-      <ModernBreadcrumb
-        items={[
-          {
-            label: t("teach.dashboard.title"),
-            onClick: () => {
-              if (metaDirty) {
-                setHasAttemptedLeave(true);
-                setLeaveDialogOpen(true);
-              } else {
-                router.push("/teach/courses");
-              }
-            },
-          },
-          { label: course.title },
-        ]}
-        sx={{ mb: 1.5 }}
+      {/* ── Top bar: author chrome ── */}
+      <CourseAuthorBar
+        courseTitle={course.title}
+        visibility={course.visibility}
+        activeClassCount={activeClassCount}
+        canPublish={isOwner && isDraft}
+        publishing={busy}
+        onPublish={publish}
+        onNavigate={requestLeave}
+        settings={{ onClick: () => setInfoOpen(true) }}
+        previewHref={`/courses/${course.slug}/learn?preview=1`}
       />
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ mt: 0.5, mb: 2, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
+      >
+        /courses/{course.slug}
+      </Typography>
+
       <Stack
         direction="column"
         sx={{
@@ -663,80 +684,6 @@ export default function CourseEditor({
           mb: 3,
         }}
       >
-        <Box sx={{ width: "100%" }}>
-          <Typography
-            component="span"
-            sx={{
-              display: "block",
-              fontSize: "var(--lh-text-2xs)",
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-              color: "secondary.dark",
-              mb: 0.75,
-            }}
-          >
-            {t("teach.builder.eyebrow")}
-          </Typography>
-          <Stack
-            direction="row"
-            sx={{
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              gap: 1.5,
-              flexWrap: "wrap",
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
-                <Typography
-                  variant="h3"
-                  sx={{
-                    fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
-                    lineHeight: 1.2,
-                    wordBreak: "break-word",
-                  }}
-                >
-                  {course.title}
-                </Typography>
-                {visibilityChip}
-              </Stack>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mt: 0.5, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
-              >
-                /courses/{course.slug}
-              </Typography>
-            </Box>
-            {isDraft ? (
-              <ModernButton
-                buttonVariant="primary"
-                withArrow
-                startIcon={<PublishIcon size={18} />}
-                disabled={!isOwner}
-                loading={busy}
-                onClick={isOwner ? publish : undefined}
-                sx={{ flexShrink: 0 }}
-              >
-                {t("teach.course.publish")}
-              </ModernButton>
-            ) : (
-              <ModernButton
-                buttonVariant="ghost"
-                disabled
-                startIcon={<CheckCircleIcon size={18} />}
-                sx={{
-                  flexShrink: 0,
-                  color: "success.dark",
-                  "&.Mui-disabled": { color: "success.dark" },
-                }}
-              >
-                {t("teach.course.published")}
-              </ModernButton>
-            )}
-          </Stack>
-        </Box>
         {/* ── Thanh quản lí khoá (D-330) ──
             Trước đây là 8 nút ngang hàng ngăn nhau bằng Divider, tự xuống dòng ở
             ~1230px. Nay còn 5: hai việc chạm khi SOẠN bài ở trái, hai lối rời
@@ -821,21 +768,6 @@ export default function CourseEditor({
             onOpenProctor={() => setProctorOpen(true)}
             onOpenBackup={() => setBackupOpen(true)}
           />
-
-          {/* Đẩy lối "rời khỏi trình soạn" sang phải. Trên máy hẹp thanh
-              wrap thì phần tử này co về 0 và nút xuống dòng bình thường. */}
-          <Box sx={{ flex: 1, minWidth: 8 }} />
-
-          <ModernButton
-            component={Link}
-            href={`/courses/${course.slug}/learn?preview=1`}
-            target="_blank"
-            buttonVariant="ghost"
-            size="small"
-            endIcon={<ExternalLinkIcon size={18} />}
-          >
-            {t("teach.common.preview")}
-          </ModernButton>
         </Paper>
       </Stack>
 
@@ -1534,7 +1466,7 @@ export default function CourseEditor({
               color="error"
               onClick={() => {
                 setLeaveDialogOpen(false);
-                router.push("/teach/courses");
+                router.push(leaveHref);
               }}
             >
               {t("teach.confirmLeave.leave")}

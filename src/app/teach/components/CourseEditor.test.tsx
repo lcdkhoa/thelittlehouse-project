@@ -86,24 +86,25 @@ function renderEditor(
 }
 
 describe("CourseEditor masthead (Batch B)", () => {
-  it("renders the course-builder eyebrow", () => {
+  it("renders the course title in the author bar without old eyebrow", () => {
     renderEditor(courseFixture());
-    expect(screen.getByText("Course builder")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Đại số 10");
+    expect(screen.queryByText("Course builder")).not.toBeInTheDocument();
   });
 
   it("enables Publish for a draft course owned by the viewer", () => {
     renderEditor(courseFixture({ visibility: "DRAFT", ownerId: null }));
-    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Publish course" })).toBeInTheDocument();
   });
 
-  it("shows a disabled Published state for an already-public course", () => {
+  it("shows no Publish button for an already-public course", () => {
     renderEditor(courseFixture({ visibility: "PUBLIC", ownerId: null }));
-    expect(screen.getByRole("button", { name: /published/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Publish course" })).not.toBeInTheDocument();
   });
 
-  it("disables Publish when the viewer does not own the draft", () => {
+  it("shows no Publish button when the viewer does not own the draft", () => {
     renderEditor(courseFixture({ visibility: "DRAFT", ownerId: "someone-else" }));
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Publish course" })).not.toBeInTheDocument();
   });
 });
 
@@ -113,7 +114,7 @@ describe("CourseEditor action bar (Batch B)", () => {
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View as student" })).toBeInTheDocument();
   });
 
   it("has NO gradebook entry — the gradebook lives in the classroom, not the course editor (D-406)", () => {
@@ -407,7 +408,7 @@ describe("course management menu (D-330)", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View as student" })).toBeInTheDocument();
   });
 
   it("opens the backup dialog from inside the menu", async () => {
