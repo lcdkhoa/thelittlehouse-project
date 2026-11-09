@@ -2815,6 +2815,8 @@ export const vi = {
         low: "Bình thường",
         medium: "Cần lưu ý",
         high: "Đáng ngờ",
+        markReviewed: "Đánh dấu đã xem",
+        reviewedAt: "Đã xem lúc {time}",
         title: "Báo cáo tính toàn vẹn",
         away: "{count} lần rời trang · tổng {duration}",
         copies: "{count} lần sao chép",
@@ -2915,6 +2917,7 @@ export const vi = {
       },
       attention: {
         notRequired: "Không phải việc bắt buộc",
+        markAllReviewed: "Đã xem hết",
         integrityTitle: "{count} bài thi có dấu hiệu bất thường",
         integrityBody: "Rời tab {away} lần · sao chép {copy} lần",
         overdueTitle: "{lesson} — {count}/{total} em chưa nộp",

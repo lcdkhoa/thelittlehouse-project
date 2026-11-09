@@ -2823,6 +2823,8 @@ export const en: Messages = {
         low: "Normal",
         medium: "Worth a look",
         high: "Unusual",
+        markReviewed: "Mark as reviewed",
+        reviewedAt: "Reviewed at {time}",
         title: "Integrity report",
         away: "{count} times away · {duration} total",
         copies: "{count} copies",
@@ -2923,6 +2925,7 @@ export const en: Messages = {
       },
       attention: {
         notRequired: "Not required work",
+        markAllReviewed: "Mark all reviewed",
         integrityTitle: "{count} attempts look irregular",
         integrityBody: "Left the tab {away} times · copied {copy} times",
         overdueTitle: "{lesson} — {count}/{total} have not submitted",

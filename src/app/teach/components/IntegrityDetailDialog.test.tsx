@@ -1,9 +1,16 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { appTheme } from "@/styles/theme";
 import type { GradebookCell } from "@/lib/gradebook";
 import IntegrityDetailDialog, { fmtDuration } from "./IntegrityDetailDialog";
+
+const apiFetch = vi.fn();
+vi.mock("@/lib/api-fetch", () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
+const snackbar = { error: vi.fn() };
+vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: () => snackbar }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({ t: (k: string) => k, locale: "en" }),
@@ -46,6 +53,20 @@ describe("IntegrityDetailDialog", () => {
     studentName: "An",
     quizTitle: "Kiểm tra 1",
   };
+
+  beforeEach(() => {
+    apiFetch.mockReset();
+    snackbar.error.mockReset();
+    refresh.mockReset();
+    // The audio timeline fetch is unrelated to reviewing; keep it quiet.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: { questions: [] } }),
+      }),
+    );
+  });
 
   it("renders nothing when there is no cell", () => {
     const { container } = renderT(<IntegrityDetailDialog {...baseProps} cell={null} />);
@@ -100,5 +121,77 @@ describe("IntegrityDetailDialog", () => {
     );
     expect(screen.getByText("teach.gradebook.integrity.noEvents")).toBeInTheDocument();
     expect(screen.queryByText("teach.gradebook.integrity.perQuestion")).not.toBeInTheDocument();
+  });
+
+  it("marks an unreviewed high-risk cell as reviewed", async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { reviewed: 1 } }),
+    });
+    renderT(<IntegrityDetailDialog {...baseProps} cell={cellWith()} userId="u1" lessonId="l1" />);
+    fireEvent.click(screen.getByRole("button", { name: "teach.gradebook.integrity.markReviewed" }));
+    // t() returns the key in this suite, so the caption is found by its key.
+    await waitFor(() =>
+      expect(screen.getByText("teach.gradebook.integrity.reviewedAt")).toBeInTheDocument(),
+    );
+    expect(apiFetch).toHaveBeenCalledWith("/api/lessons/l1/integrity-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: "u1" }),
+    });
+    expect(refresh).toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the reviewed timestamp instead of the button when already reviewed", () => {
+    renderT(
+      <IntegrityDetailDialog
+        {...baseProps}
+        cell={cellWith({ integrityReviewedAt: new Date("2026-11-09T03:00:00Z") })}
+        userId="u1"
+        lessonId="l1"
+      />,
+    );
+    expect(screen.getByText("teach.gradebook.integrity.reviewedAt")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).not.toBeInTheDocument();
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("shows an inline forbidden alert and keeps the button when the POST is refused", async () => {
+    apiFetch.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ success: false, error: "errors.forbidden" }),
+    });
+    renderT(<IntegrityDetailDialog {...baseProps} cell={cellWith()} userId="u1" lessonId="l1" />);
+    fireEvent.click(screen.getByRole("button", { name: "teach.gradebook.integrity.markReviewed" }));
+    const forbidden = await screen.findByText("errors.forbidden");
+    expect(forbidden.closest('[role="alert"]')).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).toBeInTheDocument();
+    expect(snackbar.error).not.toHaveBeenCalled();
+  });
+
+  it("offers no review button on an audio-only cell", () => {
+    renderT(
+      <IntegrityDetailDialog
+        {...baseProps}
+        cell={{ audio: { limited: 2, exhausted: 0, exceeded: false } } as unknown as GradebookCell}
+        courseId="c1"
+        userId="u1"
+        lessonId="l1"
+      />,
+    );
+    expect(screen.getByText("Kiểm tra 1")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).not.toBeInTheDocument();
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 });

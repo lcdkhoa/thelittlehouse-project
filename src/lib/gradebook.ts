@@ -36,6 +36,8 @@ export interface GradebookCell {
    * the report describes how an attempt was taken, so it must match a single sitting.
    */
   integrity?: ProctorReport | null;
+  /** Thời điểm giáo viên đánh dấu đã xem cảnh báo của chính lần thi này; null = chưa xem. */
+  integrityReviewedAt?: Date | null;
   questionTimes?: Record<string, number> | null;
   /**
    * Audio listening summary for a QUIZ cell (D-251). Cheap aggregate only — the
@@ -211,13 +213,23 @@ export async function buildGradebook(
           score: { not: null },
           integrity: { not: Prisma.DbNull },
         },
-        select: { userId: true, lessonId: true, integrity: true, questionTimes: true },
+        select: {
+          userId: true,
+          lessonId: true,
+          integrity: true,
+          questionTimes: true,
+          integrityReviewedAt: true,
+        },
         orderBy: { createdAt: "desc" },
       })
     : [];
   const reportByUserLesson = new Map<
     string,
-    { integrity: ProctorReport; questionTimes: Record<string, number> | null }
+    {
+      integrity: ProctorReport;
+      questionTimes: Record<string, number> | null;
+      integrityReviewedAt: Date | null;
+    }
   >();
   for (const a of proctoredAttempts) {
     const key = `${a.userId}:${a.lessonId}`;
@@ -226,6 +238,7 @@ export async function buildGradebook(
     reportByUserLesson.set(key, {
       integrity: a.integrity as unknown as ProctorReport,
       questionTimes: (a.questionTimes as unknown as Record<string, number> | null) ?? null,
+      integrityReviewedAt: a.integrityReviewedAt ?? null,
     });
   }
 
@@ -294,6 +307,7 @@ export async function buildGradebook(
           score: score ?? null,
           integrity: report?.integrity ?? null,
           questionTimes: report?.questionTimes ?? null,
+          integrityReviewedAt: report?.integrityReviewedAt ?? null,
           audio: {
             limited: limitedByLesson.get(item.lessonId) ?? 0,
             exhausted: audioAcc?.exhausted.size ?? 0,

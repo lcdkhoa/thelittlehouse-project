@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { differenceInCalendarDays } from "date-fns";
 import { useRouter } from "nextjs-toploader/app";
@@ -7,6 +8,8 @@ import { AlertIcon, ClockIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { apiFetch } from "@/lib/api-fetch";
 import HubRow, { MetaDot } from "./HubRow";
 
 export interface AttentionRow {
@@ -46,11 +49,33 @@ function KindBadge({ tone, children }: { tone: "error" | "warning"; children: Re
 export default function AttentionItemRow({ row }: { row: AttentionRow }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const [reviewPending, setReviewPending] = useState(false);
   const integrity = row.kind === "INTEGRITY";
   const days = row.dueAt ? differenceInCalendarDays(new Date(), new Date(row.dueAt)) : null;
   const href = integrity
     ? `/teach/classroom/${row.courseId}/gradebook`
     : `/teach/grading/${row.lessonId}`;
+
+  /** Đánh dấu đã xem cảnh báo của bài thi này — không mở dòng (stopPropagation). */
+  async function handleMarkReviewed(e: React.MouseEvent) {
+    e.stopPropagation();
+    setReviewPending(true);
+    try {
+      const res = await apiFetch(`/api/lessons/${row.lessonId}/integrity-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (res.ok) router.refresh();
+      else if (res.status === 403) snackbar.error(t("errors.forbidden"));
+      else snackbar.error(t("errors.network"));
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setReviewPending(false);
+    }
+  }
 
   return (
     <HubRow
@@ -97,6 +122,14 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
         integrity ? (
           <>
             <ModernChip size="small" tone="error" label={t("teach.hub.attention.riskHigh")} />
+            <ModernButton
+              size="small"
+              buttonVariant="ghost"
+              loading={reviewPending}
+              onClick={(e) => void handleMarkReviewed(e)}
+            >
+              {t("teach.hub.attention.markAllReviewed")}
+            </ModernButton>
             <ModernButton
               size="small"
               buttonVariant="secondary"

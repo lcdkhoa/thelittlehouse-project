@@ -136,6 +136,7 @@ describe("buildGradebook", () => {
       score: 80,
       integrity: null,
       questionTimes: null,
+      integrityReviewedAt: null,
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
     expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
@@ -266,6 +267,7 @@ describe("buildGradebook", () => {
       score: null,
       integrity: null,
       questionTimes: null,
+      integrityReviewedAt: null,
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
   });
@@ -328,6 +330,30 @@ describe("buildGradebook", () => {
     expect(cell.score).toBe(90);
     expect(cell.integrity).toBeNull();
     expect(cell.questionTimes).toBeNull();
+  });
+
+  it("carries the review timestamp of the latest proctored attempt", async () => {
+    armProctoredCourse();
+    const reviewedAt = new Date("2026-11-09T03:00:00Z");
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "lq",
+        integrity: { risk: "high", awayCount: 2, copyCount: 1 },
+        questionTimes: { q1: 3_000 },
+        integrityReviewedAt: reviewedAt,
+      },
+      {
+        userId: "u1",
+        lessonId: "lq",
+        integrity: { risk: "low", awayCount: 0, copyCount: 0 },
+        questionTimes: { q1: 90_000 },
+        integrityReviewedAt: null,
+      },
+    ]);
+    // The stamp must describe the SAME sitting that supplied `integrity`.
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells.lq.integrityReviewedAt).toEqual(reviewedAt);
   });
 });
 
