@@ -2051,6 +2051,19 @@ export const vi = {
       moveUp: "Di chuyển lên",
       moveDown: "Di chuyển xuống",
     },
+    author: {
+      backToCourses: "Khoá học",
+      courseSettings: "Cài đặt khoá",
+      viewAsStudent: "Xem như học sinh",
+      publishCourse: "Công khai khoá",
+      activeClasses: "{count} lớp đang học",
+      outline: "Chương trình",
+      addChapter: "Thêm chương",
+      addLesson: "Thêm bài",
+      chapterN: "Chương {n}",
+      lessonCount: "{count} bài",
+      noContent: "Chưa có nội dung",
+    },
     dashboard: {
       title: "Khoá học của tôi",
       subtitle: "Sáng tạo và quản lý khoá học, chương, cùng các bài học của bạn.",
@@ -3859,6 +3872,14 @@ export const vi = {
 
   // Chữ hiện ngay trong thân bài học (không thuộc editor lẫn player riêng).
   content: {
+    callout: {
+      tip: "Mẹo",
+      info: "Ghi chú",
+      warning: "Lưu ý",
+      note: "Ghi chú",
+      reminder: "Lời nhắc",
+      typeLabel: "Loại khối",
+    },
     imageUnavailable: "Hình ảnh này hiện không còn.",
     imageInTrash: "Ảnh đang ở thùng rác — học sinh không nhìn thấy.",
   },

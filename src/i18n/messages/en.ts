@@ -2051,6 +2051,19 @@ export const en: Messages = {
       moveUp: "Move up",
       moveDown: "Move down",
     },
+    author: {
+      backToCourses: "Courses",
+      courseSettings: "Course settings",
+      viewAsStudent: "View as student",
+      publishCourse: "Publish course",
+      activeClasses: "{count} active classes",
+      outline: "Curriculum",
+      addChapter: "Add chapter",
+      addLesson: "Add lesson",
+      chapterN: "Chapter {n}",
+      lessonCount: "{count} lessons",
+      noContent: "No content yet",
+    },
     dashboard: {
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
@@ -3867,6 +3880,14 @@ export const en: Messages = {
 
   // Text shown inside a lesson body (belongs to neither the editor nor player).
   content: {
+    callout: {
+      tip: "Tip",
+      info: "Note",
+      warning: "Warning",
+      note: "Note",
+      reminder: "Reminder",
+      typeLabel: "Block type",
+    },
     imageUnavailable: "This image is no longer available.",
     imageInTrash: "This image is in the trash — learners cannot see it.",
   },
