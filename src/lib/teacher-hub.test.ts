@@ -762,6 +762,38 @@ describe("getCourseLessonStats", () => {
     const [row] = await getCourseLessonStats("c1");
     expect(row).toMatchObject({ avgPercent: null, moduleTitle: "", highRisk: 0 });
   });
+
+  it("highRisk bỏ qua cảnh báo đã xem lại: 2 ô rủi ro cao, 1 ô đã xem ⇒ highRisk = 1", async () => {
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "lq", assignmentId: null, title: "Quiz", type: "QUIZ", max: 100 }],
+      totalStudents: 2,
+      students: [
+        {
+          user: { id: "u1", name: "A", email: "a@x", image: null },
+          cells: {
+            lq: {
+              score: 70,
+              integrity: { risk: "high", awayCount: 1, copyCount: 0 },
+              integrityReviewedAt: new Date("2026-01-02T00:00:00Z"),
+            },
+          },
+        },
+        {
+          user: { id: "u2", name: "B", email: "b@x", image: null },
+          cells: {
+            lq: { score: 50, integrity: { risk: "high", awayCount: 0, copyCount: 2 } },
+          },
+        },
+      ],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "lq", module: { title: "M" }, assignment: null },
+    ]);
+
+    const [stat] = await getCourseLessonStats("c1");
+
+    expect(stat.highRisk).toBe(1);
+  });
 });
 
 describe("getStudentDetail", () => {
@@ -988,6 +1020,7 @@ describe("getStudentDetail", () => {
     expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", {
       classId: "k1",
       userIds: ["u1"],
+      keepLeft: true,
     });
     expect(loadClassOverrides).toHaveBeenCalledWith("k1");
   });

@@ -37,6 +37,7 @@ import { GET, PATCH } from "./route";
 import { AuthError, isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { getSubmissionFileUrl, readSubmissionContent } from "@/utils/submission-content";
 import { createTransactionalNotification } from "@/lib/notifications";
+import { rubricSchema } from "@/lib/validation";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -348,6 +349,30 @@ describe("PATCH /api/submissions/[id] — rubric criterion validation (D-439)", 
     expect(prismaMock.submission.update).not.toHaveBeenCalled();
   });
 
+  it("rejects duplicate criterion titles in rubricScores (400)", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(
+      makeReq({
+        grade: 4,
+        status: "GRADED",
+        rubricScores: [
+          { title: "Ý", score: 2 },
+          { title: "Ý", score: 2 },
+        ],
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(body.error).toBe("errors.rubric.duplicateCriterion");
+    expect(body.field).toBe("rubricScores.1");
+    expect(prismaMock.submission.update).not.toHaveBeenCalled();
+  });
+
   it("trims criterion titles before matching", async () => {
     prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
     mockedRequirePermission.mockResolvedValue(ctx as never);
@@ -397,5 +422,22 @@ describe("PATCH /api/submissions/[id] — rubric criterion validation (D-439)", 
         }),
       }),
     );
+  });
+});
+
+describe("rubricSchema", () => {
+  it("rejects duplicate criterion titles after trim", () => {
+    const result = rubricSchema.safeParse({
+      criteria: [
+        { title: "Ý", maxPoints: 5 },
+        { title: " Ý ", maxPoints: 5 },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe("errors.rubric.duplicateCriterion");
+      expect(result.error.issues[0].path).toEqual(["criteria", 1, "title"]);
+    }
   });
 });

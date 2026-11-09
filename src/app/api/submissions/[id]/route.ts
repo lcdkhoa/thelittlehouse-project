@@ -120,6 +120,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         const byTitle = new Map<string, number>(
           criteria.map((c) => [c.title.trim(), c.maxPoints] as const),
         );
+        // Hai tiêu chí cùng tên (sau trim) sẽ làm điểm bị cộng dồn sai.
+        const seenCriterionTitles = new Set<string>();
+        for (let i = 0; i < data.rubricScores.length; i++) {
+          const criterionTitle = data.rubricScores[i].title.trim();
+          if (seenCriterionTitles.has(criterionTitle)) {
+            throw new DomainError("errors.rubric.duplicateCriterion", 400, `rubricScores.${i}`);
+          }
+          seenCriterionTitles.add(criterionTitle);
+        }
         for (let i = 0; i < data.rubricScores.length; i++) {
           const r = data.rubricScores[i];
           const max = byTitle.get(r.title.trim());

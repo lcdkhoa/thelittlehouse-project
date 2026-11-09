@@ -22,14 +22,20 @@ export async function POST(req: NextRequest, { params }: Params) {
       where: { id },
       select: { id: true, type: true, module: { select: { courseId: true } } },
     });
-    if (!lesson || lesson.type !== "QUIZ") {
+    if (!lesson) {
       return jsonError(404, "Lesson not found");
     }
 
+    // Kiểm tra quyền TRƯỚC khi lộ loại bài: học sinh luôn nhận 403, không phải 404.
     const courseId = lesson.module.courseId;
     await requirePermission(req, "update", "submission", { courseId });
 
-    const { userId } = integrityReviewSchema.parse(await req.json().catch(() => ({})));
+    // Sau khi xác thực quyền, bài không phải QUIZ mới bị coi là không tồn tại.
+    if (lesson.type !== "QUIZ") {
+      return jsonError(404, "Lesson not found");
+    }
+
+    const { userId, before } = integrityReviewSchema.parse(await req.json().catch(() => ({})));
 
     const res = await prisma.quizAttempt.updateMany({
       where: {
@@ -37,6 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         integrity: { not: Prisma.DbNull },
         integrityReviewedAt: null,
         ...(userId ? { userId } : {}),
+        ...(before ? { createdAt: { lte: new Date(before) } } : {}),
       },
       data: { integrityReviewedAt: new Date(), integrityReviewedById: user.id },
     });

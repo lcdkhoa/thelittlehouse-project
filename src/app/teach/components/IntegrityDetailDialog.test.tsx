@@ -138,8 +138,11 @@ describe("IntegrityDetailDialog", () => {
     expect(apiFetch).toHaveBeenCalledWith("/api/lessons/l1/integrity-review", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: "u1" }),
+      body: expect.any(String),
     });
+    const [, init] = (apiFetch.mock.calls as unknown as [string, { body: string }][])[0];
+    // `before` = mốc dialog được nạp, nên chỉ đánh dấu lượt đã có trước đó.
+    expect(JSON.parse(init.body)).toEqual({ userId: "u1", before: expect.any(String) });
     expect(refresh).toHaveBeenCalled();
     expect(
       screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),

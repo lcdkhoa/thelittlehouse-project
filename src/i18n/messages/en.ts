@@ -65,6 +65,7 @@ export const en: Messages = {
     rubric: {
       unknownCriterion: "This criterion is not in the rubric.",
       scoreTooHigh: "The score is above the criterion's maximum.",
+      duplicateCriterion: "Criterion names must be unique.",
     },
     validation: "Invalid data.",
     /** Gradebook export (D-407). The server returns KEYS only. */

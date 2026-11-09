@@ -708,7 +708,9 @@ export async function getCourseLessonStats(
         ? Math.round(scored.reduce((s, v) => s + v, 0) / scored.length)
         : null,
       dueAt,
-      highRisk: cells.filter((c) => c?.integrity?.risk === "high").length,
+      // Cảnh báo đã được xem lại thì không còn là rủi ro cao (khớp getAttentionItems).
+      highRisk: cells.filter((c) => c?.integrity?.risk === "high" && !c?.integrityReviewedAt)
+        .length,
     };
   });
 }
@@ -820,7 +822,8 @@ export async function getStudentDetail(
 
   const [gb, stats, modules] = await Promise.all([
     leftCourse
-      ? buildGradebook(courseId, { classId: classId!, userIds: [userId] })
+      ? // Học sinh đã rời lớp ACTIVE không còn là thành viên hiện tại ⇒ giữ nguyên userIds.
+        buildGradebook(courseId, { classId: classId!, userIds: [userId], keepLeft: true })
       : buildGradebook(courseId, { userIds: [userId] }),
     getCourseLessonStats(courseId),
     prisma.module.findMany({

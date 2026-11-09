@@ -1145,7 +1145,7 @@ export const SUBMISSION_STATUSES = ["SUBMITTED", "GRADED", "RETURNED"] as const;
 
 // A grading rubric: named criteria each worth some points. The criteria points
 // must sum to the assignment's maxPoints (checked in the route against maxPoints).
-const rubricSchema = z.object({
+export const rubricSchema = z.object({
   criteria: z
     .array(
       z.object({
@@ -1155,7 +1155,21 @@ const rubricSchema = z.object({
       }),
     )
     .min(1, "at least 1 criterion required")
-    .max(20),
+    .max(20)
+    .superRefine((criteria, ctx) => {
+      const seen = new Set<string>();
+      criteria.forEach((criterion, index) => {
+        const title = criterion.title.trim();
+        if (seen.has(title)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "errors.rubric.duplicateCriterion",
+            path: [index, "title"],
+          });
+        }
+        seen.add(title);
+      });
+    }),
 });
 
 // One option of a CHOICE question (D-420). `id` is client-generated and must
@@ -1296,6 +1310,7 @@ export const gradebookQuerySchema = z.object({
 // `userId` absent ⇒ every unreviewed warning of the lesson.
 export const integrityReviewSchema = z.object({
   userId: z.string().trim().min(1).max(64).optional(),
+  before: z.string().datetime().optional(),
 });
 
 // PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must

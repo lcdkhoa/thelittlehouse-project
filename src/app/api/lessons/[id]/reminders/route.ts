@@ -96,15 +96,18 @@ export async function POST(req: NextRequest, { params }: Params) {
           continue;
         }
 
-        await createTransactionalNotification({
-          userId: student.userId,
-          title: "Nhắc nộp bài tập",
-          body: `Bài tập "${lesson.title}" đã quá hạn nộp. Hãy hoàn thành và nộp bài nhé!`,
-          ctaUrl: `/courses/${lesson.module.course.slug}/learn?lesson=${lesson.id}`,
-          icon: "AssignmentOutlined",
-          data: { kind: "submission_reminder", lessonId: lesson.id },
-          createdBy: user.id,
-        });
+        await createTransactionalNotification(
+          {
+            userId: student.userId,
+            title: "Nhắc nộp bài tập",
+            body: `Bài tập "${lesson.title}" đã quá hạn nộp. Hãy hoàn thành và nộp bài nhé!`,
+            ctaUrl: `/courses/${lesson.module.course.slug}/learn?lesson=${lesson.id}`,
+            icon: "AssignmentOutlined",
+            data: { kind: "submission_reminder", lessonId: lesson.id },
+            createdBy: user.id,
+          },
+          tx,
+        );
         sent++;
       }
 

@@ -147,13 +147,14 @@ describe("POST /api/lessons/[id]/reminders", () => {
       { courseId: "c1" },
     );
     expect(mockedNotify).toHaveBeenCalledTimes(2);
-    expect(mockedNotify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "u1",
-        data: { kind: "submission_reminder", lessonId: "l1" },
-        ctaUrl: "/courses/khoa-hoc-1/learn?lesson=l1",
-      }),
-    );
+    const [firstNotifyCall] = mockedNotify.mock.calls;
+    expect(firstNotifyCall?.[0]).toMatchObject({
+      userId: "u1",
+      data: { kind: "submission_reminder", lessonId: "l1" },
+      ctaUrl: "/courses/khoa-hoc-1/learn?lesson=l1",
+    });
+    // tx của advisory lock (D-441) — so sánh danh tính, không deep-equal mock.
+    expect(firstNotifyCall?.[1]).toBe(prismaMock);
   });
 
   it("gửi nhắc thành công đi qua advisory lock theo bài học", async () => {
@@ -169,6 +170,10 @@ describe("POST /api/lessons/[id]/reminders", () => {
     expect(lockKeys).toContain("reminder:l1");
     expect(prismaMock.notification.findMany).toHaveBeenCalledTimes(1);
     expect(mockedNotify).toHaveBeenCalledTimes(1);
+    const [notifyCall] = mockedNotify.mock.calls;
+    expect(notifyCall?.[0]).toMatchObject({ userId: "u1" });
+    // tx của advisory lock (D-441) — so sánh danh tính, không deep-equal mock.
+    expect(notifyCall?.[1]).toBe(prismaMock);
   });
 
   it("gửi lần hai trong 24 giờ ⇒ skipped (chống nhắc lặp)", async () => {
@@ -206,7 +211,10 @@ describe("POST /api/lessons/[id]/reminders", () => {
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ sent: 1, skipped: 0 });
     expect(mockedNotify).toHaveBeenCalledTimes(1);
-    expect(mockedNotify).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }));
+    const [notifyCall] = mockedNotify.mock.calls;
+    expect(notifyCall?.[0]).toMatchObject({ userId: "u1" });
+    // tx của advisory lock (D-441) — so sánh danh tính, không deep-equal mock.
+    expect(notifyCall?.[1]).toBe(prismaMock);
   });
 
   it("bài không có assignment hoặc không tìm thấy ⇒ 404", async () => {

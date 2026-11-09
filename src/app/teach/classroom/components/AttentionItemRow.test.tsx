@@ -56,8 +56,10 @@ describe("AttentionItemRow — mark as reviewed", () => {
     expect(apiFetch).toHaveBeenCalledWith("/api/lessons/l2/integrity-review", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: expect.any(String),
     });
+    const [, init] = (apiFetch.mock.calls as unknown as [string, { body: string }][])[0];
+    expect(JSON.parse(init.body)).toEqual({ before: expect.any(String) });
     // stopPropagation: the row itself must NOT open the gradebook.
     expect(push).not.toHaveBeenCalled();
   });

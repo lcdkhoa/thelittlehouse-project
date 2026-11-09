@@ -230,16 +230,19 @@ export async function markAllRead(userId: string): Promise<void> {
  * Create a transactional notification for a single user. Called server-side by
  * app events (e.g. a course invite). No consent gate — transactional only.
  */
-export async function createTransactionalNotification(input: {
-  userId: string;
-  title: string;
-  body: string;
-  ctaUrl?: string | null;
-  icon?: string | null;
-  data?: Prisma.InputJsonValue;
-  createdBy?: string | null;
-}): Promise<void> {
-  await prisma.notification.create({
+export async function createTransactionalNotification(
+  input: {
+    userId: string;
+    title: string;
+    body: string;
+    ctaUrl?: string | null;
+    icon?: string | null;
+    data?: Prisma.InputJsonValue;
+    createdBy?: string | null;
+  },
+  client: Pick<Prisma.TransactionClient, "notification"> = prisma,
+): Promise<void> {
+  await client.notification.create({
     data: {
       type: "TRANSACTIONAL",
       audience: "USER",

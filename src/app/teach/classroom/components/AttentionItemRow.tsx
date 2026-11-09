@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { differenceInCalendarDays } from "date-fns";
 import { useRouter } from "nextjs-toploader/app";
@@ -51,6 +51,9 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [reviewPending, setReviewPending] = useState(false);
+  // Mốc trang được nạp: chỉ đánh dấu cảnh báo có trước thời điểm này, tránh
+  // "review" luôn một lượt học sinh nộp sau khi giáo viên mở trang.
+  const loadedAt = useRef(new Date().toISOString());
   const integrity = row.kind === "INTEGRITY";
   const days = row.dueAt ? differenceInCalendarDays(new Date(), new Date(row.dueAt)) : null;
   const href = integrity
@@ -65,7 +68,7 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
       const res = await apiFetch(`/api/lessons/${row.lessonId}/integrity-review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ before: loadedAt.current }),
       });
       if (res.ok) router.refresh();
       else if (res.status === 403) snackbar.error(t("errors.forbidden"));

@@ -65,6 +65,7 @@ export const vi = {
     rubric: {
       unknownCriterion: "Tiêu chí không có trong rubric.",
       scoreTooHigh: "Điểm vượt quá điểm tối đa của tiêu chí.",
+      duplicateCriterion: "Tên tiêu chí bị trùng.",
     },
     validation: "Dữ liệu không hợp lệ.",
     /** Xuất sổ điểm (D-407). Server chỉ trả KEY. */

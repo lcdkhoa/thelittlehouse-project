@@ -79,6 +79,12 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
     expect("userId" in args.where).toBe(false);
     expect(args.data.integrityReviewedById).toBe("teacher1");
     expect(args.data.integrityReviewedAt).toBeInstanceOf(Date);
+    expect(mockedRequirePermission).toHaveBeenCalledWith(
+      expect.anything(),
+      "update",
+      "submission",
+      { courseId: "c1" },
+    );
   });
 
   it("body có userId ⇒ chỉ đánh dấu lượt của học sinh đó", async () => {
@@ -190,6 +196,44 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
 
   it("body không hợp lệ ⇒ 400", async () => {
     const res = await POST(makeReq({ userId: "" }), params);
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("học sinh + bài không phải QUIZ ⇒ 403 (không phải 404) và không cập nhật gì", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      id: "l1",
+      type: "ASSIGNMENT",
+      module: { courseId: "c1" },
+    } as never);
+    mockedRequirePermission.mockRejectedValue(
+      new AuthError(403, "You do not have permission to perform this action"),
+    );
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(403);
+    expect(mockedRequirePermission).toHaveBeenCalledWith(
+      expect.anything(),
+      "update",
+      "submission",
+      { courseId: "c1" },
+    );
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("body có before ⇒ chỉ đánh dấu lượt được tạo trước mốc đó", async () => {
+    const res = await POST(makeReq({ before: "2026-11-09T03:00:00.000Z" }), params);
+
+    expect(res.status).toBe(200);
+    expect(lastUpdateManyArgs().where.createdAt).toEqual({
+      lte: new Date("2026-11-09T03:00:00.000Z"),
+    });
+  });
+
+  it("before không phải ISO datetime ⇒ 400", async () => {
+    const res = await POST(makeReq({ before: "nope" }), params);
 
     expect(res.status).toBe(400);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();

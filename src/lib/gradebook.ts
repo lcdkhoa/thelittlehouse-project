@@ -103,7 +103,15 @@ export async function getGradebookItems(courseId: string): Promise<GradebookItem
  */
 export async function buildGradebook(
   courseId: string,
-  opts: { classId?: string; userIds?: string[]; skip?: number; take?: number; now?: Date } = {},
+  opts: {
+    classId?: string;
+    userIds?: string[];
+    skip?: number;
+    take?: number;
+    now?: Date;
+    /** Dùng cho hồ sơ một học sinh đã rời lớp — lấy đúng `userIds` truyền vào, không lọc lại theo thành viên hiện tại của lớp. */
+    keepLeft?: boolean;
+  } = {},
 ): Promise<Gradebook> {
   const items = await getGradebookItems(courseId);
 
@@ -113,7 +121,11 @@ export async function buildGradebook(
 
   if (opts.classId) {
     const memberIds = await getClassMemberIds(opts.classId);
-    const scoped = opts.userIds ? memberIds.filter((id) => opts.userIds!.includes(id)) : memberIds;
+    const scoped = opts.userIds
+      ? opts.keepLeft
+        ? opts.userIds
+        : memberIds.filter((id) => opts.userIds!.includes(id))
+      : memberIds;
     totalStudents = memberIds.length;
     const rows = scoped.length
       ? await prisma.user.findMany({

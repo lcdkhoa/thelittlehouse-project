@@ -548,6 +548,58 @@ describe("buildGradebook — phạm vi lớp (ClassMembership)", () => {
     expect(prismaMock.enrollment.findMany).toHaveBeenCalled();
     expect(getClassMemberIds).not.toHaveBeenCalled();
   });
+
+  // F2a: hồ sơ một học sinh đã rời lớp vẫn phải thấy điểm của chính mình.
+  function armLeftStudentCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u9", name: "Cũ", email: "u9@x", image: null },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u9", assignmentId: "a1", grade: 7, status: "GRADED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+  }
+
+  it("keepLeft ⇒ giữ đúng userIds đã truyền, không lọc lại theo thành viên hiện tại", async () => {
+    armLeftStudentCourse();
+    const now = new Date("2026-11-09T00:00:00Z");
+
+    const gb = await buildGradebook("c1", {
+      classId: "k1",
+      userIds: ["u9"],
+      keepLeft: true,
+      now,
+    });
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["u9"] } } }),
+    );
+    expect(gb.students).toHaveLength(1);
+    expect(gb.students[0].user.id).toBe("u9");
+    expect(gb.students[0].cells.l1.score).toBe(7);
+  });
+
+  it("không có keepLeft ⇒ giữ hành vi cũ: giao với thành viên lớp ⇒ không có dòng nào", async () => {
+    armLeftStudentCourse();
+    const now = new Date("2026-11-09T00:00:00Z");
+
+    const gb = await buildGradebook("c1", { classId: "k1", userIds: ["u9"], now });
+
+    expect(gb.students).toEqual([]);
+  });
 });
 
 describe("gradebookToCsv", () => {
