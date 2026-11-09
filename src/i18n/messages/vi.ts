@@ -2800,9 +2800,6 @@ export const vi = {
       returnedNotifBody: 'Giáo viên yêu cầu bạn chỉnh sửa bài "{title}".',
     },
     gradebook: {
-      eyebrow: "Sổ điểm",
-      title: "Sổ điểm tổng hợp",
-      subtitle: "Bảng điểm chi tiết bài kiểm tra và bài tập của từng học sinh.",
       link: "Sổ điểm học sinh",
       student: "Học sinh",
       average: "Trung bình",

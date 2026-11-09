@@ -2807,9 +2807,6 @@ export const en: Messages = {
       returnedNotifBody: 'Your teacher returned the assignment "{title}" for revision.',
     },
     gradebook: {
-      eyebrow: "Gradebook",
-      title: "Gradebook",
-      subtitle: "A summary of each student's quiz and assignment scores.",
       link: "Gradebook",
       student: "Student",
       average: "Average",

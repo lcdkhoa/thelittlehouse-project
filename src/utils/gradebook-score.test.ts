@@ -14,6 +14,10 @@ describe("averageOnTen", () => {
     ).toBe(8.5);
   });
 
+  it("không để sai số dấu phẩy động làm tròn xuống (28,5/100 ⇒ 2,9)", () => {
+    expect(averageOnTen([{ lessonId: "a", max: 100 }], { a: { score: 28.5 } })).toBe(2.9);
+  });
+
   it("bỏ qua cột max = 0 dù ô đã có điểm", () => {
     expect(
       averageOnTen(

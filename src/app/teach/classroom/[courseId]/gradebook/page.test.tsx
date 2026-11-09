@@ -172,6 +172,8 @@ describe("ClassroomGradebookPage — progress and pending grading (Task 2)", () 
     expect(
       screen.getByText('grade-target:{"count":2,"href":"/teach/grading/l7"}'),
     ).toBeInTheDocument();
+    expect(getCourseProgress).toHaveBeenCalledWith("c1", { classId: "cls-MANAGED" });
+    expect(getClassPendingGrading).toHaveBeenCalledWith("c1", "cls-MANAGED");
   });
 
   it("no pending submissions ⇒ gradeTarget is null", async () => {

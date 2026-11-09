@@ -283,6 +283,23 @@ describe("GradebookView table (Task 2)", () => {
     expect(link).toHaveAttribute("href", "/teach/grading/l1?student=u1");
   });
 
+  it("renders RETURNED as a link to the student's submission", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "Essay", type: "ASSIGNMENT", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: { l1: { score: null, status: "RETURNED" } },
+        },
+      ],
+      cellLinkBase: "/teach/grading",
+      total: 1,
+    });
+
+    const link = screen.getByRole("link", { name: "Returned" });
+    expect(link).toHaveAttribute("href", "/teach/grading/l1?student=u1");
+  });
+
   it("shows missing work as text, not a link", () => {
     renderGradebook({
       items: [{ lessonId: "l1", assignmentId: "a1", title: "Essay", type: "ASSIGNMENT", max: 10 }],
@@ -320,6 +337,31 @@ describe("GradebookView table (Task 2)", () => {
     );
 
     expect(screen.getByText("8,5")).toBeInTheDocument();
+  });
+
+  it("explains what the average counts when the table has students", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {},
+        },
+      ],
+      total: 1,
+    });
+
+    expect(
+      screen.getByText("The average counts graded work only. Missing work is not counted."),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the average note when there are no students", () => {
+    renderGradebook({ items: [], students: [], total: 0 });
+
+    expect(
+      screen.queryByText("The average counts graded work only. Missing work is not counted."),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a dash in the average column when nothing is scored", () => {
@@ -375,6 +417,21 @@ describe("GradebookView table (Task 2)", () => {
     );
   });
 
+  it("falls back to the email when the name is only whitespace", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "   ", email: "x@y.z", image: null },
+          cells: {},
+        },
+      ],
+      total: 1,
+    });
+
+    expect(screen.getByRole("link", { name: "x@y.z" })).toBeInTheDocument();
+  });
+
   it("shows the grade-target button when a class and target are present", () => {
     renderGradebook({
       items: [],
@@ -385,12 +442,12 @@ describe("GradebookView table (Task 2)", () => {
 
     const link = screen
       .getAllByRole("link")
-      .find((el) => el.getAttribute("href") === "/teach/grading/l9?class=k1");
+      .find((el) => el.getAttribute("href") === "/teach/grading/l9");
     expect(link).toBeDefined();
     expect(link).toHaveTextContent("3");
   });
 
-  it("hides the grade-target button when there is no target", () => {
+  it("no grade target and no cell links ⇒ nothing points into the grading page", () => {
     renderGradebook({
       items: [],
       students: [],
@@ -398,7 +455,10 @@ describe("GradebookView table (Task 2)", () => {
       gradeTarget: null,
     });
 
-    expect(screen.queryByRole("link", { name: /3/ })).not.toBeInTheDocument();
+    const gradingLinks = screen
+      .queryAllByRole("link")
+      .filter((el) => el.getAttribute("href")?.startsWith("/teach/grading/"));
+    expect(gradingLinks).toHaveLength(0);
   });
 
   it("hides both the export button and the grade link without a class", () => {

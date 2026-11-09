@@ -19,8 +19,11 @@ export function averageOnTen(
     counted += 1;
   }
   if (counted === 0) return null;
-  // mean × 10 = thang 10, làm tròn 1 chữ số thập phân.
-  return Math.round((sum / counted) * 10 * 10) / 10;
+  // Quy về phần trăm TRƯỚC rồi mới làm tròn: (sum / counted) * 10 sinh sai số dấu
+  // phẩy động (0,285 × 10 = 2,8499…), nên 28,5/100 từng bị làm tròn thành 2,8
+  // thay vì 2,9.
+  const pct = Number(((sum / counted) * 100).toFixed(6));
+  return Math.round(pct) / 10;
 }
 
 /** Điểm thô: tối đa 2 chữ số thập phân, theo ngôn ngữ hiển thị. */
