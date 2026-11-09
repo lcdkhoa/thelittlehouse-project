@@ -79,6 +79,66 @@ describe("GET /api/courses/[id]/gradebook", () => {
     expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { userIds: ["u1"] });
   });
 
+  it("không trả dữ liệu giám sát cho học sinh", async () => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1" }],
+      students: [
+        {
+          user: { id: "u1" },
+          cells: {
+            l1: {
+              itemId: "l1",
+              score: 80,
+              status: "submitted",
+              missing: false,
+              audio: null,
+              integrity: { flags: ["tab-blur"] },
+              questionTimes: { q1: 12 },
+              integrityReviewedAt: new Date("2026-11-01T00:00:00.000Z"),
+              integrityAttemptIds: ["a1"],
+            },
+          },
+        },
+      ],
+      totalStudents: 1,
+    } as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    const cell = body.data.student.cells.l1;
+
+    expect(res.status).toBe(200);
+    expect(cell.score).toBe(80);
+    expect(cell).not.toHaveProperty("integrity");
+    expect(cell).not.toHaveProperty("questionTimes");
+    expect(cell).not.toHaveProperty("integrityReviewedAt");
+    expect(cell).not.toHaveProperty("integrityAttemptIds");
+  });
+
+  it("vẫn trả dữ liệu giám sát cho giáo viên", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1" }],
+      students: [
+        {
+          user: { id: "s1" },
+          cells: { l1: { score: 80, integrity: { flags: ["tab-blur"] } } },
+        },
+      ],
+      totalStudents: 1,
+    } as never);
+
+    const res = await GET(makeReq("?page=1&pageSize=20"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.role).toBe("teacher");
+    expect(body.data.students[0].cells.l1.integrity).toEqual({ flags: ["tab-blur"] });
+  });
+
   it("returns 404 when the viewer cannot see the course", async () => {
     mockedRequireAuth.mockResolvedValue(user as never);
     mockedGetAccess.mockResolvedValue(null as never);
