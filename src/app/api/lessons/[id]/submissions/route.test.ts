@@ -30,6 +30,7 @@ vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
 vi.mock("@/lib/class-roster", () => ({
   hasManagedMembership: vi.fn(),
   getManagedMemberIds: vi.fn(),
+  getClassMemberIds: vi.fn(),
 }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/utils/submission-content", async (importOriginal) => {
@@ -44,7 +45,7 @@ vi.mock("@/utils/submission-content", async (importOriginal) => {
 
 import { GET, POST } from "./route";
 import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
-import { getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
+import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
@@ -63,6 +64,7 @@ const mockedWrite = vi.mocked(writeSubmissionContent);
 const mockedFileUrl = vi.mocked(getSubmissionFileUrl);
 const mockedHasMembership = vi.mocked(hasManagedMembership);
 const mockedManagedIds = vi.mocked(getManagedMemberIds);
+const mockedClassMemberIds = vi.mocked(getClassMemberIds);
 const mockedNotify = vi.mocked(createTransactionalNotification);
 
 function makeReq(body?: unknown): NextRequest {
@@ -883,5 +885,86 @@ describe("POST /api/lessons/[id]/submissions", () => {
       expect(res.status).toBe(403);
       expect(mockedWrite).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("GET /api/lessons/[id]/submissions — lọc bài nộp theo lớp", () => {
+  /** Request có `nextUrl.searchParams` như NextRequest thật. */
+  function classReq(search: string): NextRequest {
+    return {
+      headers: new Headers(),
+      nextUrl: { searchParams: new URLSearchParams(search) },
+    } as unknown as NextRequest;
+  }
+
+  const teacher = { id: "u-teacher", role: "teacher" };
+
+  it("giáo viên lọc theo lớp ⇒ chỉ bài nộp của thành viên lớp", async () => {
+    mockedRequireAuth.mockResolvedValue(teacher as never);
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.class.findFirst.mockResolvedValue({ id: "k1" });
+    mockedManagedIds.mockResolvedValue(["u1", "u2"]);
+    mockedClassMemberIds.mockResolvedValue(["u2", "u3"]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const res = await GET(classReq("class=k1"), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.class.findFirst).toHaveBeenCalledWith({
+      where: { id: "k1", courseId: "c1" },
+      select: { id: true },
+    });
+    expect(prismaMock.submission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { assignmentId: "a1", userId: { in: ["u2"] } },
+      }),
+    );
+  });
+
+  it("lớp không thuộc khoá ⇒ 404 và không truy vấn bài nộp", async () => {
+    mockedRequireAuth.mockResolvedValue(teacher as never);
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.class.findFirst.mockResolvedValue(null);
+
+    const res = await GET(classReq("class=kX"), params);
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe("Class not found");
+    expect(prismaMock.submission.findMany).not.toHaveBeenCalled();
+  });
+
+  it("không có tham số class ⇒ giữ nguyên danh sách như trước", async () => {
+    mockedRequireAuth.mockResolvedValue(teacher as never);
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    mockedManagedIds.mockResolvedValue(["u1", "u2"]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const res = await GET(classReq(""), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.class.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.submission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { assignmentId: "a1", userId: { in: ["u1", "u2"] } },
+      }),
+    );
+  });
+
+  it("học viên gửi ?class=k1 ⇒ bỏ qua class, không tra lớp", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await GET(classReq("class=k1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.role).toBe("student");
+    expect(body.data.submission).toBeNull();
+    expect(prismaMock.class.findFirst).not.toHaveBeenCalled();
   });
 });

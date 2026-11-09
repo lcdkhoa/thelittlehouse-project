@@ -15,7 +15,7 @@ import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { DomainError } from "@/lib/domain-error";
-import { getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
+import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
@@ -52,7 +52,20 @@ export async function GET(req: NextRequest, { params }: Params) {
       // Đ9/§5.9 — free-learner submissions stay out of the grading queue. Without
       // this filter a teacher sees a row they cannot grade (no gradebook cell)
       // while the learner sees "submitted, awaiting grade" forever.
-      const memberIds = await getManagedMemberIds(gate.courseId);
+      // Lọc theo lớp: chỉ bài nộp của học viên thuộc lớp `?class=` trong khoá.
+      // Lớp của khoá khác ⇒ 404, không lộ thành viên lớp lạ.
+      // `?class=` rỗng ⇒ coi như không lọc.
+      const classId = req.nextUrl?.searchParams.get("class") || null;
+      let memberIds = await getManagedMemberIds(gate.courseId);
+      if (classId) {
+        const cls = await prisma.class.findFirst({
+          where: { id: classId, courseId: gate.courseId },
+          select: { id: true },
+        });
+        if (!cls) return jsonError(404, "Class not found");
+        const classMembers = new Set(await getClassMemberIds(classId));
+        memberIds = memberIds.filter((u) => classMembers.has(u));
+      }
       const submissions = memberIds.length
         ? await prisma.submission.findMany({
             where: { assignmentId: assignment.id, userId: { in: memberIds } },
