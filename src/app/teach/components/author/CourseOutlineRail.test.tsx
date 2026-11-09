@@ -11,7 +11,7 @@ const messages: Record<string, string> = {
   "teach.author.addChapter": "Add chapter",
   "teach.author.addLesson": "Add lesson",
   "teach.author.chapterN": "Chapter {n}",
-  "teach.author.lessonCount": "{count} lessons",
+  "teach.author.lessonCount": "Lessons: {count}",
   "teach.author.noContent": "No content yet",
   "teach.lessonType.video.label": "Video",
   "teach.lessonType.quiz.label": "Quiz",
@@ -81,12 +81,26 @@ describe("CourseOutlineRail", () => {
     expect(onNavigate).toHaveBeenCalledWith("/teach/lessons/l2");
   });
 
-  it("chặn điều hướng mặc định của liên kết bài học", () => {
+  it("chặn điều hướng mặc định của liên kết bài học khi click thường", () => {
     setup();
     const target = screen.getByText("Bài 2");
     const clickEvent = createEvent.click(target);
     fireEvent(target, clickEvent);
     expect(clickEvent.defaultPrevented).toBe(true);
+  });
+
+  it("ctrl+click liên kết bài học không chặn điều hướng mặc định và không gọi onNavigate", () => {
+    const { onNavigate } = setup();
+    const target = screen.getByText("Bài 2");
+    const clickEvent = createEvent.click(target, { ctrlKey: true });
+    fireEvent(target, clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(false);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it("tiêu đề Chương trình là thẻ h2", () => {
+    setup();
+    expect(screen.getByRole("heading", { level: 2, name: "Curriculum" })).toBeInTheDocument();
   });
 
   it("liên kết thêm bài mang đúng module", () => {
@@ -105,14 +119,22 @@ describe("CourseOutlineRail", () => {
     );
   });
 
-  it("hiện chip cảnh báo cho bài chưa có nội dung", () => {
-    setup();
+  it("hiện chip cảnh báo cho bài chưa có nội dung khi không phải bài đang mở", () => {
+    setup("l1");
     expect(screen.getAllByText("No content yet")).toHaveLength(1);
+  });
+
+  it("không hiện chip cảnh báo cho bài chưa có nội dung khi bài đó đang mở", () => {
+    setup("l3");
+    expect(screen.queryByText("No content yet")).not.toBeInTheDocument();
   });
 
   it("bật/tắt danh sách bằng nút gập mở", () => {
     setup();
     const toggle = screen.getByRole("button", { name: "Curriculum" });
+    const listId = toggle.getAttribute("aria-controls")!;
+    const list = document.getElementById(listId);
+    expect(list).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -121,7 +143,7 @@ describe("CourseOutlineRail", () => {
   it("hiện nhãn chương, số bài và tiêu đề nhóm", () => {
     setup();
     expect(screen.getByText("Chapter 1")).toBeInTheDocument();
-    expect(screen.getByText("3 lessons")).toBeInTheDocument();
+    expect(screen.getByText("Lessons: 3")).toBeInTheDocument();
     expect(screen.getByText("Nhóm A")).toBeInTheDocument();
   });
 });

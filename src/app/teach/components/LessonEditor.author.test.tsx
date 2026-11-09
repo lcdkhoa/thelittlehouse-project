@@ -13,6 +13,23 @@ const routerMock = {
   back: vi.fn(),
 };
 
+const snackbarErrorMock = vi.fn();
+const snackbarSuccessMock = vi.fn();
+
+vi.mock("@/contexts/SnackbarContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/contexts/SnackbarContext")>();
+  return {
+    ...actual,
+    useSnackbar: () => ({
+      show: vi.fn(),
+      success: snackbarSuccessMock,
+      error: snackbarErrorMock,
+      info: vi.fn(),
+      warning: vi.fn(),
+    }),
+  };
+});
+
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => routerMock,
 }));
@@ -193,6 +210,63 @@ describe("LessonEditor with author prop (Task 4)", () => {
     });
 
     expect(routerMock.refresh).toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("handlePublish gặp lỗi 403 ⇒ hiện banner role alert mang thông điệp lỗi, không toast", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ success: false, error: "Chỉ chủ khoá mới được công khai" }),
+    } as Response);
+
+    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
+
+    await waitFor(() => {
+      const alert = screen.getByRole("alert");
+      expect(alert).toBeInTheDocument();
+      expect(alert).toHaveTextContent("Chỉ chủ khoá mới được công khai");
+    });
+
+    expect(snackbarErrorMock).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("handlePublish gặp lỗi 500 ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "Lỗi máy chủ nội bộ" }),
+    } as Response);
+
+    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
+
+    await waitFor(() => {
+      expect(snackbarErrorMock).toHaveBeenCalledWith("Lỗi máy chủ nội bộ");
+    });
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fetchSpy.mockRestore();
+  });
+
+  it("handlePublish gặp lỗi mạng (fetch reject) ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("Mất kết nối mạng"));
+
+    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
+
+    await waitFor(() => {
+      expect(snackbarErrorMock).toHaveBeenCalled();
+    });
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 });

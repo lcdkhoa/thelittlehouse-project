@@ -1053,12 +1053,6 @@ export default function LessonEditor({
         </StatStrip>
       ) : null}
 
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </ModernAlert>
-      ) : null}
-
       {/* ── Lesson details drawer (shared shell) ── */}
       <ModernFormDrawer
         open={infoOpen}
@@ -1907,6 +1901,12 @@ export default function LessonEditor({
           sx={{ mb: 1.5 }}
         />
       )}
+
+      {error ? (
+        <ModernAlert severity="error" sx={{ mt: 2, mb: 1 }} onClose={() => setError(null)}>
+          {error}
+        </ModernAlert>
+      ) : null}
 
       {author ? (
         <Box

@@ -10,7 +10,7 @@ const messages: Record<string, string> = {
   "teach.author.courseSettings": "Course settings",
   "teach.author.viewAsStudent": "View as student",
   "teach.author.publishCourse": "Publish course",
-  "teach.author.activeClasses": "{count} active classes",
+  "teach.author.activeClasses": "Active classes: {count}",
   "teach.visibility.public": "Public",
   "teach.visibility.private": "Private",
   "teach.visibility.draft": "Draft",
@@ -69,15 +69,15 @@ describe("CourseAuthorBar", () => {
 
   it("chỉ hiện nhãn hiển thị khi chưa có lớp đang học", () => {
     setup();
-    expect(screen.getByText("Public")).not.toHaveTextContent("active classes");
+    expect(screen.getByText("Public")).not.toHaveTextContent("Active classes");
   });
 
   it("hiện số lớp đang học khi có lớp", () => {
     setup({ activeClassCount: 2 });
-    expect(screen.getByText("Public, 2 active classes")).toBeInTheDocument();
+    expect(screen.getByText("Public, Active classes: 2")).toBeInTheDocument();
   });
 
-  it("quay lại danh sách khoá học và chặn điều hướng mặc định", () => {
+  it("quay lại danh sách khoá học và chặn điều hướng mặc định khi click thường", () => {
     const onNavigate = vi.fn();
     setup({ onNavigate });
     const back = screen.getByText("Courses");
@@ -85,6 +85,16 @@ describe("CourseAuthorBar", () => {
     fireEvent(back, clickEvent);
     expect(onNavigate).toHaveBeenCalledWith("/teach/courses");
     expect(clickEvent.defaultPrevented).toBe(true);
+  });
+
+  it("ctrl+click không gọi onNavigate và không preventDefault", () => {
+    const onNavigate = vi.fn();
+    setup({ onNavigate });
+    const back = screen.getByText("Courses");
+    const clickEvent = createEvent.click(back, { ctrlKey: true });
+    fireEvent(back, clickEvent);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(clickEvent.defaultPrevented).toBe(false);
   });
 
   it("đi tới trang cài đặt khoá khi settings là href", () => {

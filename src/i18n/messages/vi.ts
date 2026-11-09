@@ -2174,7 +2174,6 @@ export const vi = {
       },
     },
     builder: {
-      eyebrow: "Trình soạn bài giảng",
       heading: "Nội dung khoá học",
       hint: "Kéo thả để sắp xếp. Mỗi chương sẽ chứa các bài học; bạn có thể nhóm bài học lại thành các phần nếu cần.",
       lessonsCount: "{count} bài học",
@@ -2210,8 +2209,6 @@ export const vi = {
       preview: "Xem thử với góc nhìn học sinh",
       info: "Cài đặt cho khoá học",
       settings: "Cài đặt chung",
-      publish: "Xuất bản",
-      published: "Đã xuất bản",
       completeness: "Mức độ hoàn thiện",
       completenessDetail: "{ready}/{total} bài học đã có nội dung",
       summaryModules: "Số chương",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
@@ -107,6 +107,18 @@ function courseFixture(overrides: Record<string, unknown> = {}): SafeCourseDetai
           },
         ],
       },
+      {
+        id: "m2",
+        title: "Chương 2",
+        sortOrder: 1,
+        locked: false,
+        lockReasons: [],
+        hasPassword: false,
+        availableFrom: null,
+        availableUntil: null,
+        sections: [],
+        lessons: [],
+      },
     ],
     ...overrides,
   } as unknown as SafeCourseDetail;
@@ -159,28 +171,60 @@ describe("CourseEditor author bar & ?add= query (Task 5)", () => {
     expect(screen.queryByRole("button", { name: "Công khai khoá" })).not.toBeInTheDocument();
   });
 
-  it("?add=module mở hộp thoại thêm chương và xoá query bằng router.replace", () => {
+  it("?add=module mở hộp thoại thêm chương và xoá query bằng history.replaceState", () => {
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
     searchParamsMock.current = new URLSearchParams("add=module");
     renderEditor();
 
     expect(screen.getByRole("heading", { name: "Thêm chương" })).toBeInTheDocument();
-    expect(routerMock.replace).toHaveBeenCalledWith("/teach/courses/c1");
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, "", "/teach/courses/c1");
+    replaceStateSpy.mockRestore();
   });
 
-  it("?add=lesson&module=m1 mở hộp thoại thêm bài của đúng chương và xoá query", () => {
-    searchParamsMock.current = new URLSearchParams("add=lesson&module=m1");
+  it("?add=lesson&module=m2 mở hộp thoại thêm bài gắn với m2 và xoá query bằng history.replaceState", async () => {
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { id: "new-lesson" } }),
+    } as Response);
+
+    searchParamsMock.current = new URLSearchParams("add=lesson&module=m2");
     renderEditor();
 
     expect(screen.getByRole("heading", { name: /Thêm bài/i })).toBeInTheDocument();
-    expect(routerMock.replace).toHaveBeenCalledWith("/teach/courses/c1");
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, "", "/teach/courses/c1");
+
+    fireEvent.change(screen.getByLabelText(/Tiêu đề/i), { target: { value: "Bài của chương 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Thêm bài" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/modules/m2/lessons",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            title: "Bài của chương 2",
+            type: "READING",
+            sortOrder: 0,
+            sectionId: null,
+          }),
+        }),
+      );
+    });
+
+    fetchSpy.mockRestore();
+    replaceStateSpy.mockRestore();
   });
 
-  it("?add=lesson&module=la không mở hộp thoại nào và vẫn xoá query", () => {
+  it("?add=lesson&module=la không mở hộp thoại nào và vẫn xoá query bằng history.replaceState", () => {
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
     searchParamsMock.current = new URLSearchParams("add=lesson&module=la");
     renderEditor();
 
     expect(screen.queryByRole("heading", { name: /Thêm bài/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thêm chương" })).not.toBeInTheDocument();
-    expect(routerMock.replace).toHaveBeenCalledWith("/teach/courses/c1");
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, "", "/teach/courses/c1");
+    replaceStateSpy.mockRestore();
   });
 });

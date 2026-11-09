@@ -39,7 +39,11 @@ export default function CourseAuthorBar({
       : visibilityLabel;
 
   // Điều hướng nội bộ luôn đi qua router của app để không tải lại trang.
+  // Giữ hành vi mặc định khi mở tab mới bằng chuột giữa hoặc phím bổ trợ (D-442).
   const handleLink = (href: string) => (event: MouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
     onNavigate(href);
   };

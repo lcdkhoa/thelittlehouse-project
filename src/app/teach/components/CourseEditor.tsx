@@ -545,8 +545,10 @@ export default function CourseEditor({
         setLessonDialog({ moduleId, sectionId: null });
       }
     }
-    router.replace(`/teach/courses/${course.id}`);
-  }, [searchParams, course.modules, course.id, router]);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/teach/courses/${course.id}`);
+    }
+  }, [searchParams, course.modules, course.id]);
   // Inline delete confirmation (replaces window.confirm).
   const [confirmState, setConfirmState] = useState<null | {
     message: string;

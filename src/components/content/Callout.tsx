@@ -100,6 +100,7 @@ export default function Callout({
       </Box>
       <Box
         data-hand={isReminder ? "reminder" : undefined}
+        style={isReminder ? { fontFamily: "var(--lh-font-hand)" } : undefined}
         sx={{
           "& p": { m: 0 },
           ...(isReminder ? { fontFamily: "var(--lh-font-hand)" } : {}),

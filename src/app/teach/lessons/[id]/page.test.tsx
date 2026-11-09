@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const NOT_FOUND = new Error("NEXT_NOT_FOUND");
+
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw NOT_FOUND;
+  }),
+}));
+
 vi.mock("../../components/LessonEditor", () => ({
   default: () => <div data-testid="lesson-editor-stub" />,
 }));
@@ -52,6 +60,7 @@ import { buildSnapshot } from "@/lib/entitlements-core";
 import { getCourseDetailById } from "@/utils/get-course";
 import { getCourseReadiness } from "@/utils/get-course-readiness";
 import { listClasses } from "@/lib/class-roster";
+import { buildCourseOutline } from "../../components/author/outline";
 
 const prismaMock = vi.mocked(prisma);
 
@@ -195,5 +204,101 @@ describe("LessonEditorPage (/teach/lessons/[id])", () => {
 
     const author = jsx.props.children.props.author;
     expect(author?.isOwner).toBe(false);
+  });
+
+  it("chặn co-teacher PENDING và ném notFound mà không gọi các truy vấn khoá", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u-coteacher-pending",
+      role: "teacher",
+      email: "pending@test.com",
+    } as never);
+    vi.mocked(isCourseTeacher).mockResolvedValue(false);
+
+    await expect(LessonEditorPage({ params: Promise.resolve({ id: "l1" }) })).rejects.toThrow(
+      NOT_FOUND,
+    );
+
+    expect(getCourseDetailById).not.toHaveBeenCalled();
+    expect(getCourseReadiness).not.toHaveBeenCalled();
+    expect(listClasses).not.toHaveBeenCalled();
+  });
+
+  it("chặn học sinh và ném notFound mà không gọi các truy vấn khoá", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u-student",
+      role: "student",
+      email: "student@test.com",
+    } as never);
+    vi.mocked(isCourseTeacher).mockResolvedValue(false);
+
+    await expect(LessonEditorPage({ params: Promise.resolve({ id: "l1" }) })).rejects.toThrow(
+      NOT_FOUND,
+    );
+
+    expect(getCourseDetailById).not.toHaveBeenCalled();
+    expect(getCourseReadiness).not.toHaveBeenCalled();
+    expect(listClasses).not.toHaveBeenCalled();
+  });
+
+  it("chặn người dùng chưa đăng nhập và ném notFound mà không gọi các truy vấn khoá", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+
+    await expect(LessonEditorPage({ params: Promise.resolve({ id: "l1" }) })).rejects.toThrow(
+      NOT_FOUND,
+    );
+
+    expect(getCourseDetailById).not.toHaveBeenCalled();
+    expect(getCourseReadiness).not.toHaveBeenCalled();
+    expect(listClasses).not.toHaveBeenCalled();
+  });
+
+  it("ném notFound khi getCourseDetailById trả null và không gọi getCourseReadiness", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u-owner",
+      role: "teacher",
+      email: "owner@test.com",
+    } as never);
+    vi.mocked(isCourseTeacher).mockResolvedValue(true);
+    vi.mocked(getCourseDetailById).mockResolvedValue(null);
+    vi.mocked(listClasses).mockResolvedValue([] as never);
+
+    await expect(LessonEditorPage({ params: Promise.resolve({ id: "l1" }) })).rejects.toThrow(
+      NOT_FOUND,
+    );
+
+    expect(getCourseReadiness).not.toHaveBeenCalled();
+  });
+
+  it("truyền đúng course.modules và readiness vào buildCourseOutline", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u-owner",
+      role: "teacher",
+      email: "owner@test.com",
+    } as never);
+    vi.mocked(isCourseTeacher).mockResolvedValue(true);
+
+    const mockModules = [
+      {
+        id: "m1",
+        title: "Chương 1",
+        lessons: [{ id: "l1", title: "Bài 1", type: "READING", sectionId: null }],
+        sections: [],
+      },
+    ];
+    const mockReadiness = { l1: true };
+
+    vi.mocked(getCourseDetailById).mockResolvedValue({
+      id: "c1",
+      title: "Khoá 1",
+      visibility: "DRAFT",
+      ownerId: "u-owner",
+      modules: mockModules,
+    } as never);
+    vi.mocked(getCourseReadiness).mockResolvedValue(mockReadiness);
+    vi.mocked(listClasses).mockResolvedValue([] as never);
+
+    await LessonEditorPage({ params: Promise.resolve({ id: "l1" }) });
+
+    expect(buildCourseOutline).toHaveBeenCalledWith(mockModules, mockReadiness);
   });
 });

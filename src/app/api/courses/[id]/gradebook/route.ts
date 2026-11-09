@@ -10,18 +10,20 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-// Dữ liệu giám sát chỉ dành cho giáo viên — owner 2026-11-09, D-442.
-function stripProctoringFields(cells: Record<string, unknown>): Record<string, unknown> {
+// Dữ liệu ô điểm trả về cho học sinh theo danh sách cho phép — owner 2026-11-09, D-442.
+const ALLOWED_STUDENT_CELL_KEYS = ["score", "status", "missing", "audio"] as const;
+
+function sanitizeStudentCells(cells: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(cells).map(([itemId, cell]) => {
-      const {
-        integrity: _integrity,
-        questionTimes: _questionTimes,
-        integrityReviewedAt: _integrityReviewedAt,
-        integrityAttemptIds: _integrityAttemptIds,
-        ...rest
-      } = (cell ?? {}) as Record<string, unknown>;
-      return [itemId, rest];
+    Object.entries(cells).map(([itemId, rawCell]) => {
+      const cell = (rawCell ?? {}) as Record<string, unknown>;
+      const picked: Record<string, unknown> = {};
+      for (const key of ALLOWED_STUDENT_CELL_KEYS) {
+        if (key in cell && cell[key] !== undefined) {
+          picked[key] = cell[key];
+        }
+      }
+      return [itemId, picked];
     }),
   );
 }
@@ -56,7 +58,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const row = gb.students[0];
     // Dữ liệu giám sát chỉ dành cho giáo viên — owner 2026-11-09, D-442.
     const student = row
-      ? { ...row, cells: stripProctoringFields(row.cells ?? {}) }
+      ? { ...row, cells: sanitizeStudentCells(row.cells ?? {}) }
       : {
           user: { id: user.id, name: "", email: "", image: null },
           cells: {},

@@ -65,19 +65,30 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   // on the course OWNER's tier, never the acting author's (D-203/BUG#5): an
   // ACCEPTED co-teacher authors under the owner's plan, so the client padlocks
   // must mirror the server's requireFeatureForTier(ownerTier, ...) exactly.
-  const lessonCtx = await getLessonContext(lesson.id);
-  const { catalog } = await getCatalog();
+  const courseId = lesson.module.course.id;
+
+  async function loadCourseWithReadiness() {
+    const course = await getCourseDetailById(courseId, user);
+    if (!course) return null;
+    const readiness = await getCourseReadiness(course);
+    return { course, readiness };
+  }
+
+  const [lessonCtx, { catalog }, classes, courseData] = await Promise.all([
+    getLessonContext(lesson.id),
+    getCatalog(),
+    listClasses(courseId),
+    loadCourseWithReadiness(),
+  ]);
+
+  if (!courseData) notFound();
+  const { course, readiness } = courseData;
+
   const ownerSnapshot = buildSnapshot(catalog, {
     planKey: lessonCtx?.ownerTier ?? "free",
     isAdmin: false,
   });
 
-  const courseId = lesson.module.course.id;
-  const course = await getCourseDetailById(courseId, user);
-  if (!course) notFound();
-
-  const readiness = await getCourseReadiness(course);
-  const classes = await listClasses(courseId);
   const activeClassCount = classes.filter(
     (c) => c.kind === "MANAGED" && c.status === "ACTIVE",
   ).length;

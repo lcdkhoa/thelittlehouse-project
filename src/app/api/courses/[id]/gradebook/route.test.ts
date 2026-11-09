@@ -79,7 +79,7 @@ describe("GET /api/courses/[id]/gradebook", () => {
     expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { userIds: ["u1"] });
   });
 
-  it("không trả dữ liệu giám sát cho học sinh", async () => {
+  it("không trả dữ liệu giám sát và lọc theo danh sách cho phép cho học sinh", async () => {
     mockedRequireAuth.mockResolvedValue(user as never);
     mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
     mockedBuildGradebook.mockResolvedValue({
@@ -94,6 +94,7 @@ describe("GET /api/courses/[id]/gradebook", () => {
               status: "submitted",
               missing: false,
               audio: null,
+              foo: "bar",
               integrity: { flags: ["tab-blur"] },
               questionTimes: { q1: 12 },
               integrityReviewedAt: new Date("2026-11-01T00:00:00.000Z"),
@@ -111,6 +112,11 @@ describe("GET /api/courses/[id]/gradebook", () => {
 
     expect(res.status).toBe(200);
     expect(cell.score).toBe(80);
+    expect(cell.status).toBe("submitted");
+    expect(cell.missing).toBe(false);
+    expect(cell.audio).toBeNull();
+    expect(cell).not.toHaveProperty("foo");
+    expect(cell).not.toHaveProperty("itemId");
     expect(cell).not.toHaveProperty("integrity");
     expect(cell).not.toHaveProperty("questionTimes");
     expect(cell).not.toHaveProperty("integrityReviewedAt");

@@ -30,7 +30,11 @@ export default function CourseOutlineRail({
   const listId = useId();
 
   // Liên kết nội bộ đi qua router của app thay vì tải lại cả trang.
+  // Giữ hành vi mặc định khi mở tab mới bằng chuột giữa hoặc phím bổ trợ (D-442).
   const handleLink = (href: string) => (event: MouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
     onNavigate(href);
   };
@@ -61,7 +65,9 @@ export default function CourseOutlineRail({
             gap: 1,
           }}
         >
-          <Typography variant="h6">{outlineLabel}</Typography>
+          <Typography component="h2" variant="h6">
+            {outlineLabel}
+          </Typography>
           <ModernButton
             buttonVariant="ghost"
             size="small"
@@ -150,7 +156,7 @@ export default function CourseOutlineRail({
                             size="small"
                             label={t(`teach.lessonType.${lesson.type.toLowerCase()}.label`)}
                           />
-                          {lesson.hasContent ? null : (
+                          {lesson.hasContent || isCurrent ? null : (
                             <ModernChip
                               tone="warning"
                               size="small"
