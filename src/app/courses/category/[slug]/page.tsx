@@ -59,7 +59,7 @@ export default async function CategoryBrowsePage({ params }: { params: Params })
   });
 
   return (
-    <AuthGuard>
+    <AuthGuard allowAnonymous>
       <BrowseCollectionClient
         eyebrow={resolveLocale(asLocalized(category.groupName), locale)}
         title={resolveLocale(asLocalized(category.name), locale)}

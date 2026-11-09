@@ -40,7 +40,7 @@ export default async function LevelBrowsePage({ params }: { params: Params }) {
   });
 
   return (
-    <AuthGuard>
+    <AuthGuard allowAnonymous>
       <BrowseCollectionClient
         eyebrow={t("header.byLevel")}
         title={t(`courses.index.levels.${level}`)}

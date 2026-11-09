@@ -156,19 +156,35 @@ describe("proxy middleware", () => {
       expect((res as { kind: string }).kind).toBe("next");
     });
 
-    it("allows /courses/[slug] overview but gates /courses index and /learn", () => {
+    it("allows /courses, /courses/[slug], /courses/category/[slug], and /courses/level/[level] for guests, but gates /learn", () => {
+      // D-443: Thư viện mở cho khách: /courses, /courses/[slug], môn, cấp học
+      proxy(makeReq({ path: "/courses" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+
+      vi.clearAllMocks();
+      mockedGetSessionCookie.mockReturnValue(null);
       proxy(makeReq({ path: "/courses/intro-to-x" }));
       expect(mockedRedirect).not.toHaveBeenCalled();
 
       vi.clearAllMocks();
       mockedGetSessionCookie.mockReturnValue(null);
-      proxy(makeReq({ path: "/courses" }));
-      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      proxy(makeReq({ path: "/courses/category/toan" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
 
+      vi.clearAllMocks();
+      mockedGetSessionCookie.mockReturnValue(null);
+      proxy(makeReq({ path: "/courses/level/tieu-hoc" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+
+      // /learn KHÔNG mở cho khách nếu không có link chia sẻ
       vi.clearAllMocks();
       mockedGetSessionCookie.mockReturnValue(null);
       proxy(makeReq({ path: "/courses/intro-to-x/learn" }));
       expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(mockedRedirect.mock.calls[0][0].pathname).toBe("/login");
+      expect(mockedRedirect.mock.calls[0][0].searchParams.get("next")).toBe(
+        "/courses/intro-to-x/learn",
+      );
     });
 
     it("lets ANYONE check a certificate — that is what the QR on it is for", () => {

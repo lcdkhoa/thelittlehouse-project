@@ -110,4 +110,34 @@ describe("AuthGuard", () => {
     await expect(AuthGuard({ children: "x" })).rejects.toThrow(/REDIRECT:/);
     expect(mockedRedirect).toHaveBeenCalledWith("/onboarding/role");
   });
+
+  describe("allowAnonymous", () => {
+    it("renders children without redirect when viewer is anonymous and allowAnonymous is true", async () => {
+      mockedUser.mockResolvedValue(null as never);
+      const el = await AuthGuard({ children: "GUEST_CONTENT", allowAnonymous: true });
+      expect(renderedChildren(el)).toContain("GUEST_CONTENT");
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect(hasSentinel(el)).toBe(false);
+    });
+
+    it("vẫn đá người ĐÃ ĐĂNG NHẬP chưa chọn vai về cổng chọn vai kể cả khi allowAnonymous: true", async () => {
+      mockedUser.mockResolvedValue({ id: "u1", role: "student", roleChosenAt: null } as never);
+      await expect(AuthGuard({ children: "x", allowAnonymous: true })).rejects.toThrow(
+        /REDIRECT:\/onboarding\/role/,
+      );
+      expect(mockedRedirect).toHaveBeenCalledWith(expect.stringContaining("/onboarding/role"));
+    });
+
+    it("renders children and mounts SessionSentinel for a signed-in user when allowAnonymous is true", async () => {
+      mockedUser.mockResolvedValue({
+        id: "u1",
+        role: "student",
+        roleChosenAt: new Date(),
+      } as never);
+      const el = await AuthGuard({ children: "USER_CONTENT", allowAnonymous: true });
+      expect(renderedChildren(el)).toContain("USER_CONTENT");
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect(hasSentinel(el)).toBe(true);
+    });
+  });
 });
