@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requirePermission } from "@/lib/auth";
+import { requireAuth, requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { integrityReviewSchema } from "@/lib/validation";
 
@@ -16,6 +16,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
+    const user = await requireAuth(req);
 
     const lesson = await prisma.lesson.findUnique({
       where: { id },
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     const courseId = lesson.module.courseId;
-    const ctx = await requirePermission(req, "update", "submission", { courseId });
+    await requirePermission(req, "update", "submission", { courseId });
 
     const { userId } = integrityReviewSchema.parse(await req.json().catch(() => ({})));
 
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         integrityReviewedAt: null,
         ...(userId ? { userId } : {}),
       },
-      data: { integrityReviewedAt: new Date(), integrityReviewedById: ctx.user.id },
+      data: { integrityReviewedAt: new Date(), integrityReviewedById: user.id },
     });
 
     return jsonOk({ reviewed: res.count });

@@ -89,6 +89,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
   });
 
   it("co-teacher ACCEPTED ⇒ 200", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "co-teacher1", role: "teacher" } as never);
     mockedRequirePermission.mockResolvedValue({
       user: { id: "co-teacher1", role: "teacher" },
     } as never);
@@ -100,6 +101,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
   });
 
   it("admin ⇒ 200", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "admin1", role: "admin" } as never);
     mockedRequirePermission.mockResolvedValue({
       user: { id: "admin1", role: "admin" },
     } as never);
@@ -134,11 +136,23 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
 
   it("khách (không có phiên) ⇒ 401 và không cập nhật gì", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
-    mockedRequirePermission.mockRejectedValue(new AuthError(401, "Authentication required"));
 
     const res = await POST(makeReq(), params);
 
     expect(res.status).toBe(401);
+    expect(mockedRequirePermission).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("khách + bài không tồn tại ⇒ 401 (không phải 404)", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    prismaMock.lesson.findUnique.mockResolvedValue(null);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(401);
+    expect(prismaMock.lesson.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
   });
 
