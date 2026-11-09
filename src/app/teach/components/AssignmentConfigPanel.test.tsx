@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 
 const flags = vi.hoisted(() => ({ canRubric: true }));
@@ -19,9 +20,16 @@ vi.mock("@/contexts/OwnerEntitlementContext", () => ({
   useOwnerFeature: () => flags.canRubric,
 }));
 
+let latestT: ReturnType<typeof useTranslation>["t"] | undefined;
+function TranslationProbe() {
+  latestT = useTranslation().t;
+  return null;
+}
+
 function renderPanel(props: Partial<Parameters<typeof AssignmentConfigPanel>[0]> = {}) {
   return renderWithProviders(
     <SnackbarProvider>
+      <TranslationProbe />
       <AssignmentConfigPanel lessonId="l1" {...props} />
     </SnackbarProvider>,
   );
@@ -521,6 +529,93 @@ describe("AssignmentConfigPanel", () => {
       expect(q.hint).toBe("Gợi ý");
       expect(q.minChars).toBe(5);
       expect(q.maxChars).toBe(50);
+    });
+  });
+
+  describe("Rubric criterion duplicate names (R3a)", () => {
+    function setUpTwoCriteria() {
+      fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
+      return screen.getAllByPlaceholderText("Criterion title");
+    }
+
+    it("a. chặn tên tiêu chí trùng trên client, không gửi PUT", async () => {
+      const lastPut = capturePut();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "Ý" } });
+      fireEvent.change(titles[1], { target: { value: " Ý " } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+      const message = latestT!("errors.rubric.duplicateCriterion");
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    it("b. lỗi field từ server gắn đúng ô, không hiện banner chung", async () => {
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          return {
+            ok: false,
+            json: async () => ({
+              success: false,
+              error: "errors.validation",
+              fields: { "rubric.criteria.1.title": "errors.rubric.duplicateCriterion" },
+            }),
+          };
+        }
+        return { ok: true, json: async () => noAssignmentYet };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "Ý" } });
+      fireEvent.change(titles[1], { target: { value: "Khác" } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          "/api/lessons/l1/assignment",
+          expect.objectContaining({ method: "PUT" }),
+        ),
+      );
+
+      const translated = latestT!("errors.rubric.duplicateCriterion");
+      const expected =
+        translated === "errors.rubric.duplicateCriterion"
+          ? latestT!("errors.validation")
+          : translated;
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText(expected)).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("c. gõ lại tiêu chí thứ hai xoá lỗi của chính ô đó", async () => {
+      const lastPut = capturePut();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "Ý" } });
+      fireEvent.change(titles[1], { target: { value: " Ý " } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      const message = latestT!("errors.rubric.duplicateCriterion");
+      await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
+
+      fireEvent.change(titles[1], { target: { value: "Ý khác" } });
+      await waitFor(() => expect(titles[1]).not.toHaveAttribute("aria-invalid", "true"));
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+      expect(lastPut()).toBeNull();
     });
   });
 });
