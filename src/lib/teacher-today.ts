@@ -5,7 +5,7 @@ import {
   getGradingQueueCounts,
   getSubmittedLessonsQueue,
   hasTeacherCourses,
-  managedUserIdsForHub,
+  managedSubmissionScope,
   teacherCourseScope,
   type HubUser,
 } from "./teacher-hub";
@@ -66,11 +66,11 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
   const queryStart = new Date(startOfToday.getTime() - 600 * 60_000);
   const endOfRange = new Date(startOfToday.getTime() + 8 * 24 * 60 * 60 * 1000);
 
-  const memberIds = await managedUserIdsForHub(user);
+  const scope = await managedSubmissionScope(user);
 
   const [counts, lessons, attention, sessions] = await Promise.all([
-    getGradingQueueCounts(user, undefined, { memberIds }),
-    getSubmittedLessonsQueue(user, { take: 5, memberIds }),
+    getGradingQueueCounts(user, undefined, { scope }),
+    getSubmittedLessonsQueue(user, { take: 5, scope }),
     getAttentionItems(user, { now }),
     prisma.liveSession.findMany({
       where: {

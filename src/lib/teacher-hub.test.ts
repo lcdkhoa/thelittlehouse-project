@@ -26,6 +26,7 @@ import {
   getPendingCountByCourse,
   getSubmittedLessonsQueue,
   hasTeacherCourses,
+  managedSubmissionScope,
   getStudentDetail,
   teacherCourseScope,
 } from "./teacher-hub";
@@ -173,20 +174,28 @@ describe("getGradingQueue", () => {
       expect.objectContaining({
         where: {
           status: { in: ["SUBMITTED", "RETURNED"] },
-          userId: { in: ["u1"] },
-          assignment: {
-            lesson: {
-              module: {
-                course: {
-                  OR: [
-                    { ownerId: "t1" },
-                    { teachers: { some: { userId: "t1", status: "ACCEPTED" } } },
-                  ],
-                  id: "c1",
+          AND: [
+            {
+              OR: [
+                { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+              ],
+            },
+            {
+              assignment: {
+                lesson: {
+                  module: {
+                    course: {
+                      OR: [
+                        { ownerId: "t1" },
+                        { teachers: { some: { userId: "t1", status: "ACCEPTED" } } },
+                      ],
+                      id: "c1",
+                    },
+                  },
                 },
               },
             },
-          },
+          ],
         },
         orderBy: { submittedAt: "asc" },
         skip: 2,
@@ -201,7 +210,16 @@ describe("getGradingQueue", () => {
     await getGradingQueue(teacher, { courseId: "c1" });
     expect(prismaMock.submission.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ userId: { in: ["u1"] } }),
+        where: expect.objectContaining({
+          AND: [
+            {
+              OR: [
+                { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+              ],
+            },
+            expect.anything(),
+          ],
+        }),
       }),
     );
   });
@@ -228,13 +246,22 @@ describe("getGradingQueueCounts", () => {
         by: ["status"],
         where: expect.objectContaining({
           status: { in: ["SUBMITTED", "RETURNED"] },
-          assignment: {
-            lesson: {
-              module: {
-                course: expect.objectContaining({ id: "c1", OR: expect.any(Array) }),
+          AND: [
+            {
+              OR: [
+                { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+              ],
+            },
+            {
+              assignment: {
+                lesson: {
+                  module: {
+                    course: expect.objectContaining({ id: "c1", OR: expect.any(Array) }),
+                  },
+                },
               },
             },
-          },
+          ],
         }),
       }),
     );
@@ -250,12 +277,13 @@ describe("getGradingQueueCounts", () => {
     });
   });
 
-  it("không gọi managedUserIdsForHub khi caller truyền sẵn memberIds", async () => {
+  it("không tính lại phạm vi khi caller truyền sẵn scope", async () => {
     prismaMock.submission.groupBy.mockResolvedValue([]);
-    await getGradingQueueCounts(teacher, undefined, { memberIds: ["u-custom"] });
+    const scope = { userId: { in: ["u-custom"] } };
+    await getGradingQueueCounts(teacher, undefined, { scope });
     expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ userId: { in: ["u-custom"] } }),
+        where: expect.objectContaining({ AND: [scope, expect.anything()] }),
       }),
     );
     expect(mockedGetManagedMemberIds).not.toHaveBeenCalled();
@@ -496,7 +524,11 @@ describe("getPendingCountByCourse", () => {
     expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          assignment: { lesson: { module: { course: {} } } }, // admin scope
+          AND: expect.arrayContaining([
+            {
+              assignment: { lesson: { module: { course: {} } } }, // admin scope
+            },
+          ]),
         }),
       }),
     );
@@ -518,16 +550,19 @@ describe("hasTeacherCourses", () => {
 });
 
 describe("getSubmittedLessonsQueue", () => {
-  it("không gọi managedUserIdsForHub khi caller truyền sẵn memberIds", async () => {
+  it("không tính lại phạm vi khi caller truyền sẵn scope", async () => {
     prismaMock.submission.groupBy.mockResolvedValue([]);
-    const res = await getSubmittedLessonsQueue(teacher, { memberIds: ["u-custom"] });
+    const scope = { userId: { in: ["u-custom"] } };
+    const res = await getSubmittedLessonsQueue(teacher, { scope });
     expect(res).toEqual([]);
     expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           status: "SUBMITTED",
-          userId: { in: ["u-custom"] },
-          assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } },
+          AND: [
+            scope,
+            { assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } } },
+          ],
         }),
       }),
     );
@@ -574,8 +609,14 @@ describe("getSubmittedLessonsQueue", () => {
       by: ["assignmentId"],
       where: {
         status: "SUBMITTED",
-        userId: { in: ["u1"] },
-        assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } },
+        AND: [
+          {
+            OR: [
+              { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+            ],
+          },
+          { assignment: { lesson: { module: { course: teacherCourseScope(teacher) } } } },
+        ],
       },
       _count: { _all: true },
       _min: { submittedAt: true },
@@ -1147,6 +1188,137 @@ describe("getOverdueStudentsForLesson", () => {
     expect(prismaMock.class.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ courseId: "c1", kind: "MANAGED", status: "ACTIVE" }),
+      }),
+    );
+  });
+});
+
+describe("managedSubmissionScope (D-441)", () => {
+  it("mỗi khoá một nhánh — không gộp phẳng thành viên các khoá", async () => {
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }, { id: "c2" }]);
+    mockedGetManagedMemberIds.mockImplementation(async (id: string) =>
+      id === "c1" ? ["u1"] : ["u2"],
+    );
+
+    const scope = await managedSubmissionScope(teacher);
+
+    expect(scope).toEqual({
+      OR: [
+        { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+        { userId: { in: ["u2"] }, assignment: { lesson: { module: { courseId: "c2" } } } },
+      ],
+    });
+  });
+
+  it("bỏ khoá không có thành viên MANAGED; tất cả rỗng ⇒ null", async () => {
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }, { id: "c2" }]);
+    mockedGetManagedMemberIds.mockImplementation(async (id: string) => (id === "c1" ? [] : ["u2"]));
+
+    expect(await managedSubmissionScope(teacher)).toEqual({
+      OR: [{ userId: { in: ["u2"] }, assignment: { lesson: { module: { courseId: "c2" } } } }],
+    });
+
+    mockedGetManagedMemberIds.mockResolvedValue([]);
+    expect(await managedSubmissionScope(teacher)).toBeNull();
+  });
+});
+
+describe("hàng đợi chấm — phạm vi ghép cặp (khoá, học sinh) (D-441)", () => {
+  const pairedScope = {
+    OR: [
+      { userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } },
+      { userId: { in: ["u2"] }, assignment: { lesson: { module: { courseId: "c2" } } } },
+    ],
+  };
+
+  beforeEach(() => {
+    prismaMock.course.findMany.mockResolvedValue([{ id: "c1" }, { id: "c2" }]);
+    mockedGetManagedMemberIds.mockImplementation(async (id: string) =>
+      id === "c1" ? ["u1"] : ["u2"],
+    );
+  });
+
+  it("getGradingQueueCounts: where của groupBy mang đúng cặp, không gộp phẳng", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+
+    await getGradingQueueCounts(teacher);
+
+    const call = prismaMock.submission.groupBy.mock.calls[0][0] as unknown as {
+      where: { AND: { OR?: { userId: { in: string[] } }[] }[] };
+    };
+    expect(call.where.AND[0]).toEqual(pairedScope);
+    const branches = call.where.AND[0].OR ?? [];
+    expect(branches.map((b) => b.userId.in)).toEqual([["u1"], ["u2"]]);
+  });
+
+  it("getSubmittedLessonsQueue và getGradingQueue cũng dùng cặp (khoá, học sinh)", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    await getSubmittedLessonsQueue(teacher);
+    expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ AND: [pairedScope, expect.anything()] }),
+      }),
+    );
+
+    await getGradingQueue(teacher);
+    expect(prismaMock.submission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ AND: [pairedScope, expect.anything()] }),
+      }),
+    );
+  });
+
+  it("phạm vi rỗng ⇒ trả [] mà không truy vấn submission", async () => {
+    mockedGetManagedMemberIds.mockResolvedValue([]);
+
+    expect(await getGradingQueue(teacher)).toEqual([]);
+    expect(await getSubmittedLessonsQueue(teacher)).toEqual([]);
+    expect(await getGradingQueueCounts(teacher)).toEqual({
+      submitted: 0,
+      returned: 0,
+      total: 0,
+    });
+    expect(prismaMock.submission.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.submission.groupBy).not.toHaveBeenCalled();
+  });
+});
+
+describe("getAttentionItems — lọc nhiễu (D-439, D-441)", () => {
+  it("chỉ hỏi lớp MANAGED ACTIVE khi tính quá hạn", async () => {
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      {
+        id: "a1",
+        dueAt: new Date("2020-01-01"),
+        lesson: {
+          id: "l1",
+          title: "HW",
+          module: { course: { id: "c1", title: "C" } },
+          classOverrides: [],
+        },
+      },
+    ]);
+
+    await getAttentionItems(teacher);
+
+    expect(prismaMock.class.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { courseId: { in: ["c1"] }, kind: "MANAGED", status: "ACTIVE" },
+      }),
+    );
+  });
+
+  it("bỏ qua cảnh báo liêm chính đã được xem lại", async () => {
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+
+    await getAttentionItems(teacher);
+
+    expect(prismaMock.quizAttempt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ integrityReviewedAt: null }),
       }),
     );
   });

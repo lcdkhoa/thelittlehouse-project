@@ -10,7 +10,7 @@ vi.mock("./teacher-hub", async (importOriginal) => {
     getGradingQueueCounts: vi.fn(),
     getAttentionItems: vi.fn(),
     getSubmittedLessonsQueue: vi.fn(),
-    managedUserIdsForHub: vi.fn(),
+    managedSubmissionScope: vi.fn(),
   };
 });
 
@@ -18,7 +18,7 @@ import {
   getAttentionItems,
   getGradingQueueCounts,
   getSubmittedLessonsQueue,
-  managedUserIdsForHub,
+  managedSubmissionScope,
   teacherCourseScope,
 } from "./teacher-hub";
 import { getTeacherToday, vnDayStart } from "./teacher-today";
@@ -26,7 +26,7 @@ import { getTeacherToday, vnDayStart } from "./teacher-today";
 const mockedGetGradingQueueCounts = vi.mocked(getGradingQueueCounts);
 const mockedGetAttentionItems = vi.mocked(getAttentionItems);
 const mockedGetSubmittedLessonsQueue = vi.mocked(getSubmittedLessonsQueue);
-const mockedManagedUserIdsForHub = vi.mocked(managedUserIdsForHub);
+const mockedManagedSubmissionScope = vi.mocked(managedSubmissionScope);
 
 const owner = { id: "owner-1", role: "teacher" };
 const coTeacherAccepted = { id: "coteach-1", role: "teacher" };
@@ -35,13 +35,18 @@ const admin = { id: "admin-1", role: "admin" };
 
 const NOW = new Date("2026-11-03T09:00:00Z"); // 16:00 Vietnam time on Nov 3, 2026
 
+/** Phạm vi giả: một khoá, một học sinh MANAGED. */
+const SCOPE = {
+  OR: [{ userId: { in: ["u1"] }, assignment: { lesson: { module: { courseId: "c1" } } } }],
+};
+
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
 
   // Defaults: teacher has courses
   prismaMock.course.count.mockResolvedValue(2);
-  mockedManagedUserIdsForHub.mockResolvedValue(["u1"]);
+  mockedManagedSubmissionScope.mockResolvedValue(SCOPE);
   mockedGetGradingQueueCounts.mockResolvedValue({ submitted: 3, returned: 1, total: 4 });
   mockedGetSubmittedLessonsQueue.mockResolvedValue([
     {
@@ -239,20 +244,20 @@ describe("getTeacherToday", () => {
       },
     });
   });
-  it("tính managedUserIdsForHub một lần và truyền vào getGradingQueueCounts, getSubmittedLessonsQueue, truyền now vào getAttentionItems", async () => {
-    mockedManagedUserIdsForHub.mockResolvedValue(["u1", "u2"]);
+  it("tính phạm vi bài nộp một lần và truyền scope vào getGradingQueueCounts, getSubmittedLessonsQueue, truyền now vào getAttentionItems", async () => {
+    const scope = {
+      OR: [
+        { userId: { in: ["u1", "u2"] }, assignment: { lesson: { module: { courseId: "c-1" } } } },
+      ],
+    };
+    mockedManagedSubmissionScope.mockResolvedValue(scope);
 
     await getTeacherToday(owner, NOW);
 
-    expect(mockedManagedUserIdsForHub).toHaveBeenCalledTimes(1);
-    expect(mockedManagedUserIdsForHub).toHaveBeenCalledWith(owner);
-    expect(mockedGetGradingQueueCounts).toHaveBeenCalledWith(owner, undefined, {
-      memberIds: ["u1", "u2"],
-    });
-    expect(mockedGetSubmittedLessonsQueue).toHaveBeenCalledWith(owner, {
-      take: 5,
-      memberIds: ["u1", "u2"],
-    });
+    expect(mockedManagedSubmissionScope).toHaveBeenCalledTimes(1);
+    expect(mockedManagedSubmissionScope).toHaveBeenCalledWith(owner);
+    expect(mockedGetGradingQueueCounts).toHaveBeenCalledWith(owner, undefined, { scope });
+    expect(mockedGetSubmittedLessonsQueue).toHaveBeenCalledWith(owner, { take: 5, scope });
     expect(mockedGetAttentionItems).toHaveBeenCalledWith(owner, { now: NOW });
   });
 
