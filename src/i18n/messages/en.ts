@@ -3029,6 +3029,7 @@ export const en: Messages = {
         },
       },
       student: {
+        leftCourse: "This student has left the course. The data below is kept as a record.",
         joinedAt: "Joined {date}",
         progressStat: "Progress · {completed}/{total} lessons",
         pendingStat: "Waiting for you to grade",

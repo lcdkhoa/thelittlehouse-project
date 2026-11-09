@@ -4,7 +4,6 @@ import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
 import { getSeatStatus } from "@/lib/class-seats";
-import { getCourseLessonStats } from "@/lib/teacher-hub";
 import { prisma } from "@/lib/prisma";
 import { requireClassroomAccess } from "../access";
 import AddStudentsDialog from "./AddStudentsDialog";
@@ -35,6 +34,7 @@ export default async function ClassroomStudentsPage({
         .map((c) => ({ id: c.id, title: c.title ?? "" }))
     : [];
   const classOpts = activeClass ? { classId: activeClass.id } : {};
+  const now = new Date();
 
   // Orphan courses (ownerId SetNull) have no seat account — treat as 0 remaining.
   const seatsPromise = course.ownerId
@@ -79,10 +79,9 @@ export default async function ClassroomStudentsPage({
     }));
   }
 
-  const [progress, gb, stats, enrollments, lessons, seats, openLearners] = await Promise.all([
+  const [progress, gb, enrollments, lessons, seats, openLearners] = await Promise.all([
     getCourseProgress(courseId, classOpts),
-    buildGradebook(courseId, classOpts),
-    getCourseLessonStats(courseId, classOpts),
+    buildGradebook(courseId, { ...classOpts, now }),
     memberIds.length > 0
       ? prisma.enrollment.findMany({
           where: { courseId, userId: { in: memberIds } },
@@ -100,7 +99,6 @@ export default async function ClassroomStudentsPage({
   const titleById = new Map(lessons.map((l) => [l.id, l.title]));
   const lastByUser = new Map(enrollments.map((e) => [e.userId, e.lastLessonId]));
   const cellsByUser = new Map(gb.students.map((s) => [s.user.id, s.cells]));
-  const overdueItems = stats.filter((s) => s.dueAt != null && s.dueAt.getTime() < Date.now());
 
   const rows: RosterRow[] = rosterUsers
     .map((u) => {
@@ -116,10 +114,7 @@ export default async function ClassroomStudentsPage({
         })
         .filter((v): v is number => v != null);
 
-      const missing = overdueItems.filter((s) => {
-        const c = cells[s.lessonId];
-        return !c || (c.score == null && c.status == null);
-      }).length;
+      const missing = gb.items.filter((i) => cells[i.lessonId]?.missing === true).length;
 
       return {
         userId: u.id,

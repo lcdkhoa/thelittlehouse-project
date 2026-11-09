@@ -3021,6 +3021,7 @@ export const vi = {
         },
       },
       student: {
+        leftCourse: "Học sinh này đã rời khoá. Dữ liệu dưới đây là hồ sơ.",
         joinedAt: "Vào lớp {date}",
         progressStat: "Tiến độ · {completed}/{total} bài",
         pendingStat: "Bài chờ bạn chấm",
