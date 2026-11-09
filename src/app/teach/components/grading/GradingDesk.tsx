@@ -7,6 +7,7 @@ import {
   Divider,
   Grid,
   IconButton,
+  Link as MuiLink,
   Stack,
   Typography,
 } from "@mui/material";
@@ -81,6 +82,7 @@ export interface GradingDeskProps {
   overdueStudents: OverdueStudent[];
   initialSubmissionId?: string | null;
   initialStudentId?: string | null;
+  classFilter?: { id: string; title: string | null } | null;
 }
 
 export default function GradingDesk({
@@ -94,6 +96,7 @@ export default function GradingDesk({
   overdueStudents = [],
   initialSubmissionId = null,
   initialStudentId = null,
+  classFilter = null,
 }: GradingDeskProps) {
   const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
@@ -179,9 +182,11 @@ export default function GradingDesk({
   }, [sortedSubmissions, overdueStudents]);
 
   // ── Load submissions list ──
+  const classFilterId = classFilter?.id;
   const loadSubmissions = useCallback(async () => {
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/submissions`);
+      const query = classFilterId ? `?class=${encodeURIComponent(classFilterId)}` : "";
+      const res = await fetch(`/api/lessons/${lessonId}/submissions${query}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setSubmissions(json.data.submissions ?? []);
@@ -190,7 +195,7 @@ export default function GradingDesk({
     } finally {
       setLoadingSubmissions(false);
     }
-  }, [lessonId, t, snackbar]);
+  }, [lessonId, classFilterId, t, snackbar]);
 
   useEffect(() => {
     void loadSubmissions();
@@ -302,6 +307,17 @@ export default function GradingDesk({
     }
     return false;
   }, [activeDetail, loadingDetail, feedback, grade, scores, questions, rubric, savedBaseline]);
+
+  // ── Unsaved feedback guard (browser navigation) ──
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
 
   const requestSelectStudentKey = useCallback(
     (key: string) => {
@@ -533,7 +549,11 @@ export default function GradingDesk({
 
   // ── Comment template actions ──
   const handleInsertTemplate = (tplText: string) => {
-    setFeedback((prev) => (prev.length > 0 ? `${prev} ${tplText}` : tplText));
+    setFeedback((prev) => {
+      if (prev.length === 0) return tplText;
+      if (prev.endsWith("\n")) return prev + tplText;
+      return prev.replace(/[ \t]+$/, "") + " " + tplText;
+    });
     setFeedbackFieldError(null);
     setTimeout(() => {
       feedbackInputRef.current?.focus();
@@ -663,6 +683,28 @@ export default function GradingDesk({
               backgroundColor: "background.paper",
             }}
           >
+            {classFilter && (
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  {t("teach.grading.classFilter", {
+                    title: classFilter.title ?? t("teach.class.openClassLabel"),
+                  })}
+                </Typography>
+                <MuiLink
+                  component={Link}
+                  href={`/teach/grading/${lessonId}${currentSubId ? `?submission=${currentSubId}` : ""}`}
+                  variant="body2"
+                  sx={{ fontWeight: 600 }}
+                >
+                  {t("teach.grading.showAll")}
+                </MuiLink>
+              </Stack>
+            )}
+
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
               {t("teach.grading.submittedGroup")} ({sortedSubmissions.length})
             </Typography>

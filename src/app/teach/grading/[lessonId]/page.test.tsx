@@ -24,6 +24,10 @@ vi.mock("@/lib/teacher-hub", () => ({
   getOverdueStudentsForLesson: vi.fn(),
 }));
 
+vi.mock("@/lib/class-roster", () => ({
+  getClassMemberIds: vi.fn(),
+}));
+
 vi.mock("@/app/teach/classroom/[courseId]/access", () => ({
   requireClassroomAccess: vi.fn(),
 }));
@@ -33,6 +37,7 @@ vi.mock("@/app/teach/components/grading/GradingDesk", () => ({
     lessonTitle: string;
     courseTitle: string;
     overdueStudents: { userId: string }[];
+    classFilter?: { id: string; title: string } | null;
     initialSubmissionId?: string | null;
     initialStudentId?: string | null;
   }) {
@@ -41,6 +46,11 @@ vi.mock("@/app/teach/components/grading/GradingDesk", () => ({
         <span>lesson:{props.lessonTitle}</span>
         <span>course:{props.courseTitle}</span>
         <span>overdue-count:{props.overdueStudents.length}</span>
+        <span>overdue-ids:{props.overdueStudents.map((s) => s.userId).join(",")}</span>
+        <span>
+          class-filter:
+          {props.classFilter ? `${props.classFilter.id}:${props.classFilter.title}` : "none"}
+        </span>
         <span>sub:{props.initialSubmissionId ?? "none"}</span>
         <span>student:{props.initialStudentId ?? "none"}</span>
       </div>
@@ -51,11 +61,13 @@ vi.mock("@/app/teach/components/grading/GradingDesk", () => ({
 import GradingPage from "./page";
 import { prisma } from "@/lib/prisma";
 import { getOverdueStudentsForLesson } from "@/lib/teacher-hub";
+import { getClassMemberIds } from "@/lib/class-roster";
 import { requireClassroomAccess } from "@/app/teach/classroom/[courseId]/access";
 
 const prismaMock = vi.mocked(prisma);
 const mockedAccess = vi.mocked(requireClassroomAccess);
 const mockedGetOverdue = vi.mocked(getOverdueStudentsForLesson);
+const mockedClassMembers = vi.mocked(getClassMemberIds);
 
 describe("GradingPage (/teach/grading/[lessonId])", () => {
   const teacherOwner = { id: "t-owner", role: "teacher" };
@@ -109,7 +121,7 @@ describe("GradingPage (/teach/grading/[lessonId])", () => {
     expect(screen.getByText("overdue-count:1")).toBeInTheDocument();
     expect(screen.getByText("sub:s1")).toBeInTheDocument();
     expect(screen.getByText("student:u1")).toBeInTheDocument();
-    expect(mockedAccess).toHaveBeenCalledWith("c1");
+    expect(mockedAccess).toHaveBeenCalledWith("c1", undefined);
   });
 
   it("cho phép co-teacher ACCEPTED vào màn chấm bài", async () => {
@@ -196,5 +208,57 @@ describe("GradingPage (/teach/grading/[lessonId])", () => {
       }),
     ).rejects.toThrow(NOT_FOUND);
     expect(notFound).toHaveBeenCalled();
+  });
+
+  it("lọc danh sách quá hạn theo ?class= và truyền bộ lọc xuống GradingDesk", async () => {
+    setupLesson();
+    mockedAccess.mockResolvedValue({
+      user: teacherOwner,
+      course,
+      classes: [],
+      activeClass: { id: "k1", title: "Lớp 1" },
+    } as never);
+    mockedGetOverdue.mockResolvedValue([
+      { userId: "u1", name: "An", dueAt: new Date("2026-11-01T00:00:00Z") },
+      { userId: "u2", name: "Bình", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    mockedClassMembers.mockResolvedValue(["u1"]);
+
+    const ui = await GradingPage({
+      params: Promise.resolve({ lessonId: "les-1" }),
+      searchParams: Promise.resolve({ class: "k1" }),
+    });
+
+    renderWithProviders(ui);
+    expect(mockedAccess).toHaveBeenCalledWith("c1", "k1");
+    expect(mockedClassMembers).toHaveBeenCalledWith("k1");
+    expect(screen.getByText("overdue-count:1")).toBeInTheDocument();
+    expect(screen.getByText("overdue-ids:u1")).toBeInTheDocument();
+    expect(screen.getByText("class-filter:k1:Lớp 1")).toBeInTheDocument();
+  });
+
+  it("không lọc khi thiếu ?class= dù helper trả về lớp mặc định", async () => {
+    setupLesson();
+    mockedAccess.mockResolvedValue({
+      user: teacherOwner,
+      course,
+      classes: [{ id: "k0", title: "Lớp mặc định" }],
+      activeClass: { id: "k0", title: "Lớp mặc định" },
+    } as never);
+    mockedGetOverdue.mockResolvedValue([
+      { userId: "u1", name: "An", dueAt: new Date("2026-11-01T00:00:00Z") },
+      { userId: "u2", name: "Bình", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+
+    const ui = await GradingPage({
+      params: Promise.resolve({ lessonId: "les-1" }),
+      searchParams: Promise.resolve({}),
+    });
+
+    renderWithProviders(ui);
+    expect(mockedAccess).toHaveBeenCalledWith("c1", undefined);
+    expect(mockedClassMembers).not.toHaveBeenCalled();
+    expect(screen.getByText("overdue-count:2")).toBeInTheDocument();
+    expect(screen.getByText("class-filter:none")).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { parseQuestions } from "@/lib/assignment-questions";
 import { prisma } from "@/lib/prisma";
 import { getOverdueStudentsForLesson } from "@/lib/teacher-hub";
+import { getClassMemberIds } from "@/lib/class-roster";
 import { requireClassroomAccess } from "@/app/teach/classroom/[courseId]/access";
 import GradingDesk from "@/app/teach/components/grading/GradingDesk";
 import type { RubricCriterion } from "@/app/teach/components/grading/types";
@@ -14,7 +15,7 @@ export default async function GradingPage({
   searchParams,
 }: {
   params: Promise<{ lessonId: string }>;
-  searchParams: Promise<{ submission?: string; student?: string }>;
+  searchParams: Promise<{ submission?: string; student?: string; class?: string }>;
 }) {
   const { lessonId } = await params;
   const sp = await searchParams;
@@ -46,10 +47,17 @@ export default async function GradingPage({
   }
 
   const courseId = lesson.module.courseId;
-  const { user, course } = await requireClassroomAccess(courseId);
+  const { user, course, activeClass } = await requireClassroomAccess(courseId, sp.class);
 
   const overdueList = await getOverdueStudentsForLesson(user, lesson.id, new Date());
-  const overdueStudents = overdueList.map((s) => ({
+  // Chỉ lọc khi giáo viên chọn lớp qua ?class=; lớp mặc định của helper không được lọc.
+  const filter = sp.class ? activeClass : null;
+  let filteredOverdueList = overdueList;
+  if (filter) {
+    const classMembers = new Set(await getClassMemberIds(filter.id));
+    filteredOverdueList = overdueList.filter((s) => classMembers.has(s.userId));
+  }
+  const overdueStudents = filteredOverdueList.map((s) => ({
     userId: s.userId,
     name: s.name,
     dueAt: s.dueAt.toISOString(),
@@ -68,6 +76,7 @@ export default async function GradingPage({
       rubric={rubric}
       questions={questions}
       overdueStudents={overdueStudents}
+      classFilter={filter ? { id: filter.id, title: filter.title } : null}
       initialSubmissionId={sp.submission ?? null}
       initialStudentId={sp.student ?? null}
     />

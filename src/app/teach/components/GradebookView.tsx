@@ -354,7 +354,11 @@ export default function GradebookView({
             {t("teach.gradebook.export")}
           </ModernButton>
           {gradeTarget ? (
-            <ModernButton component={Link} href={gradeTarget.href} buttonVariant="primary">
+            <ModernButton
+              component={Link}
+              href={`${gradeTarget.href}?class=${encodeURIComponent(exportClassId)}`}
+              buttonVariant="primary"
+            >
               {t("teach.today.gradeAction", { count: gradeTarget.count })}
             </ModernButton>
           ) : null}

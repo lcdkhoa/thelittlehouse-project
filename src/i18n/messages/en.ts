@@ -1713,6 +1713,8 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     grading: {
+      classFilter: "Viewing class {title}",
+      showAll: "Show all",
       title: "Grading",
       confirmLeaveTitle: "Unsaved changes",
       confirmLeaveMessage: "You have unsaved changes. If you leave, these changes will be lost.",

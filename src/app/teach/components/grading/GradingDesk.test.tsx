@@ -1379,3 +1379,105 @@ describe("GradingDesk Component", () => {
     resolvePatch(null);
   });
 });
+
+describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string; body?: string }) => {
+        const u = String(url);
+        if (u.includes("/api/lessons/l1/submissions")) {
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { submissions: mockSubmissions } }),
+          };
+        }
+        if (u.includes("/api/submissions/")) {
+          if (opts?.method === "PATCH") {
+            return { ok: true, json: async () => ({ success: true }) };
+          }
+          const id = u.split("/").pop();
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { ...mockDetail, id } }),
+          };
+        }
+        if (u.includes("/api/comment-templates")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: [
+                { id: "tpl-1", text: "Great work!", createdAt: "2026-11-01T00:00:00Z" },
+                { id: "tpl-2", text: "Please elaborate.", createdAt: "2026-11-01T00:00:00Z" },
+              ],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("lọc lớp: gọi API với ?class=, hiện thông báo và link xem tất cả", async () => {
+    renderDesk({ classFilter: { id: "k1", title: "9A2" } });
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/lessons\/l1\/submissions\?class=k1$/),
+    );
+    const filterNotice = screen.getByText(/Viewing class/i);
+    expect(filterNotice).toHaveTextContent("9A2");
+
+    const showAll = screen.getByRole("link", { name: /show all/i });
+    expect(showAll).toHaveAttribute("href", "/teach/grading/l1?submission=sub-1-early");
+  });
+
+  it("không lọc lớp: không gọi ?class= và không hiện thông báo lọc", async () => {
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    expect(fetch).toHaveBeenCalledWith("/api/lessons/l1/submissions");
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining("?class="));
+    expect(screen.queryByText(/Viewing class/i)).not.toBeInTheDocument();
+  });
+
+  it("chặn rời trang khi feedback chưa lưu", async () => {
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    const cleanEvent = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(cleanEvent)).toBe(true);
+    expect(cleanEvent.defaultPrevented).toBe(false);
+
+    const feedbackInput = screen.getByPlaceholderText("Write feedback for the student…");
+    await u.type(feedbackInput, "Draft");
+
+    const dirtyEvent = new Event("beforeunload", { cancelable: true });
+    expect(window.dispatchEvent(dirtyEvent)).toBe(false);
+    expect(dirtyEvent.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    ["Bài làm ", "Bài làm Great work!"],
+    ["Bài làm\n", "Bài làm\nGreat work!"],
+    ["", "Great work!"],
+  ])("chèn mẫu vào feedback %j", async (initial, expected) => {
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+    await screen.findByText("Great work!");
+
+    const feedbackInput = screen.getByPlaceholderText("Write feedback for the student…");
+    if (initial) fireEvent.change(feedbackInput, { target: { value: initial } });
+    await u.click(screen.getByText("Great work!"));
+
+    expect(feedbackInput).toHaveValue(expected);
+  });
+});

@@ -1707,6 +1707,8 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     grading: {
+      classFilter: "Đang xem lớp {title}",
+      showAll: "Xem tất cả",
       title: "Chấm bài",
       confirmLeaveTitle: "Thay đổi chưa được lưu",
       confirmLeaveMessage: "Bạn có thay đổi chưa được lưu. Nếu rời đi, các thay đổi này sẽ bị mất.",

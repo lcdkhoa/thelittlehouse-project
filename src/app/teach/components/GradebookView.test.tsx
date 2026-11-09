@@ -442,7 +442,7 @@ describe("GradebookView table (Task 2)", () => {
 
     const link = screen
       .getAllByRole("link")
-      .find((el) => el.getAttribute("href") === "/teach/grading/l9");
+      .find((el) => el.getAttribute("href") === "/teach/grading/l9?class=k1");
     expect(link).toBeDefined();
     expect(link).toHaveTextContent("3");
   });
