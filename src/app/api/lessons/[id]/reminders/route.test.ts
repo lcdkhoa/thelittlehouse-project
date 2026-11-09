@@ -4,6 +4,16 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const lockKeys = vi.hoisted(() => [] as string[]);
+
+// Stub advisory lock: chạy callback với chính prismaMock và ghi lại key (D-441).
+vi.mock("@/lib/advisory-lock", () => ({
+  withAdvisoryLock: vi.fn(async (key: string, fn: (tx: unknown) => Promise<unknown>) => {
+    lockKeys.push(key);
+    return fn(prismaMock);
+  }),
+}));
+
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -64,6 +74,7 @@ const mockLesson = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  lockKeys.length = 0;
   prismaMock.lesson.findUnique.mockResolvedValue(mockLesson);
   prismaMock.notification.findMany.mockResolvedValue([]);
   mockedRequirePermission.mockResolvedValue({
@@ -143,6 +154,21 @@ describe("POST /api/lessons/[id]/reminders", () => {
         ctaUrl: "/courses/khoa-hoc-1/learn?lesson=l1",
       }),
     );
+  });
+
+  it("gửi nhắc thành công đi qua advisory lock theo bài học", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    mockedGetOverdue.mockResolvedValue([
+      { userId: "u1", name: "An", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+
+    const res = await POST(makeReq(), params);
+    await res.json();
+
+    expect(res.status).toBe(200);
+    expect(lockKeys).toContain("reminder:l1");
+    expect(prismaMock.notification.findMany).toHaveBeenCalledTimes(1);
+    expect(mockedNotify).toHaveBeenCalledTimes(1);
   });
 
   it("gửi lần hai trong 24 giờ ⇒ skipped (chống nhắc lặp)", async () => {

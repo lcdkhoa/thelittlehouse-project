@@ -4,6 +4,16 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const lockKeys = vi.hoisted(() => [] as string[]);
+
+// Stub advisory lock: chạy callback với chính prismaMock và ghi lại key (D-441).
+vi.mock("@/lib/advisory-lock", () => ({
+  withAdvisoryLock: vi.fn(async (key: string, fn: (tx: unknown) => Promise<unknown>) => {
+    lockKeys.push(key);
+    return fn(prismaMock);
+  }),
+}));
+
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -38,6 +48,8 @@ function makeReq(body?: unknown): NextRequest {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  lockKeys.length = 0;
+  prismaMock.commentTemplate.findFirst.mockResolvedValue(null);
   mockedRequirePermission.mockImplementation(async (req, action, resource, opts) => {
     const user = await mockedRequireAuth(req);
     if (user.role === "student") {
@@ -160,6 +172,44 @@ describe("POST /api/comment-templates", () => {
         data: { ownerId: "a1", text: "Mẫu của admin" },
       }),
     );
+  });
+
+  it("text đã tồn tại ⇒ trả mẫu cũ với 200, không tạo mới", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    prismaMock.commentTemplate.findFirst.mockResolvedValue({
+      id: "tmpl-old",
+      ownerId: "t1",
+      text: "Bài viết rõ ràng",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await POST(makeReq({ text: "Bài viết rõ ràng" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.id).toBe("tmpl-old");
+    expect(prismaMock.commentTemplate.create).not.toHaveBeenCalled();
+    expect(prismaMock.commentTemplate.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ownerId: "t1", text: "Bài viết rõ ràng" } }),
+    );
+  });
+
+  it("khoá advisory lock theo user khi tạo mẫu", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    prismaMock.commentTemplate.count.mockResolvedValue(1);
+    prismaMock.commentTemplate.create.mockResolvedValue({
+      id: "tmpl1",
+      ownerId: "t1",
+      text: "Mẫu mới",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await POST(makeReq({ text: "Mẫu mới" }));
+
+    expect(res.status).toBe(201);
+    expect(lockKeys).toContain("comment_template:t1");
   });
 
   it("POST mẫu thứ 51 ⇒ lỗi nghiệp vụ (khoá i18n)", async () => {

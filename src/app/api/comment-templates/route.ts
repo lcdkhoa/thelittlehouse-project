@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withAdvisoryLock } from "@/lib/advisory-lock";
 import { handleApiError, jsonError, jsonOk, DomainError } from "@/lib/api-helpers";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -37,18 +38,29 @@ export async function POST(req: NextRequest) {
 
     const data = commentTemplateCreateSchema.parse(await req.json());
 
-    const count = await prisma.commentTemplate.count({ where: { ownerId: user.id } });
-    if (count >= MAX_TEMPLATES_PER_TEACHER) {
-      throw new DomainError("COMMENT_TEMPLATE_LIMIT_REACHED", 400);
-    }
+    // Hai request song song cùng user phải xếp hàng: chặn tạo trùng và vượt hạn mức (D-441).
+    return await withAdvisoryLock(`comment_template:${user.id}`, async (tx) => {
+      const existing = await tx.commentTemplate.findFirst({
+        where: { ownerId: user.id, text: data.text },
+        select: { id: true, ownerId: true, text: true, createdAt: true, updatedAt: true },
+      });
+      if (existing) {
+        return jsonOk(existing, 200);
+      }
 
-    const created = await prisma.commentTemplate.create({
-      data: {
-        ownerId: user.id,
-        text: data.text,
-      },
+      const count = await tx.commentTemplate.count({ where: { ownerId: user.id } });
+      if (count >= MAX_TEMPLATES_PER_TEACHER) {
+        throw new DomainError("COMMENT_TEMPLATE_LIMIT_REACHED", 400);
+      }
+
+      const created = await tx.commentTemplate.create({
+        data: {
+          ownerId: user.id,
+          text: data.text,
+        },
+      });
+      return jsonOk(created, 201);
     });
-    return jsonOk(created, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/comment-templates");
   }
