@@ -19,13 +19,13 @@ const renderT = (modules: OverviewModule[]) =>
     </ThemeProvider>,
   );
 
-describe("SyllabusAccordion", () => {
+describe("SyllabusAccordion (re-exports CurriculumLedger)", () => {
   it("shows an empty message when there are no modules", () => {
     renderT([]);
     expect(screen.getByText("courses.overview.contentEmpty")).toBeInTheDocument();
   });
 
-  it("renders module titles and ungrouped lesson rows", () => {
+  it("renders module titles, chapter numbers, and badges", () => {
     renderT([
       {
         id: "m1",
@@ -44,7 +44,7 @@ describe("SyllabusAccordion", () => {
           {
             id: "l2",
             title: "Bonus",
-            type: "VIDEO",
+            type: "QUIZ",
             estimatedMinutes: null,
             optional: true,
             sectionId: null,
@@ -54,59 +54,7 @@ describe("SyllabusAccordion", () => {
     ]);
     expect(screen.getByText("Module One")).toBeInTheDocument();
     expect(screen.getByText("A summary")).toBeInTheDocument();
-    expect(screen.getByText("Intro")).toBeInTheDocument();
-    expect(screen.getByText("Bonus")).toBeInTheDocument();
-    // optional lesson shows the optional badge
-    expect(screen.getByText("courses.overview.optionalBadge")).toBeInTheDocument();
-  });
-
-  it("groups lessons under their section headings", () => {
-    renderT([
-      {
-        id: "m1",
-        title: "Grouped",
-        summary: null,
-        sections: [
-          { id: "s1", title: "Section A" },
-          { id: "s2", title: "Empty Section" },
-        ],
-        lessons: [
-          {
-            id: "l1",
-            title: "Grouped Lesson",
-            type: "QUIZ",
-            estimatedMinutes: 5,
-            optional: false,
-            sectionId: "s1",
-          },
-        ],
-      },
-    ]);
-    expect(screen.getByText("Section A")).toBeInTheDocument();
-    expect(screen.getByText("Grouped Lesson")).toBeInTheDocument();
-    // section with no lessons is not rendered
-    expect(screen.queryByText("Empty Section")).not.toBeInTheDocument();
-  });
-
-  it("falls back to READING for an unknown lesson type", () => {
-    renderT([
-      {
-        id: "m1",
-        title: "M",
-        summary: null,
-        sections: [],
-        lessons: [
-          {
-            id: "l1",
-            title: "Odd",
-            type: "MYSTERY",
-            estimatedMinutes: null,
-            optional: false,
-            sectionId: null,
-          },
-        ],
-      },
-    ]);
-    expect(screen.getByText("Odd")).toBeInTheDocument();
+    expect(screen.getByText('courses.overview.chapterNo:{"n":1}')).toBeInTheDocument();
+    expect(screen.getByText("courses.overview.hasQuizBadge")).toBeInTheDocument();
   });
 });

@@ -1287,6 +1287,7 @@ export const en: Messages = {
     // Course overview page (D-147) — Coursera-style landing.
     overview: {
       enroll: "Enroll",
+      enrollFree: "Enroll for free",
       enrolling: "Enrolling…",
       enrollFailed: "Could not enroll. Please try again.",
       signInToEnroll: "Sign in to enroll",
@@ -1294,6 +1295,18 @@ export const en: Messages = {
       reviewCourse: "Review course",
       preview: "Preview course",
       manage: "Manage course",
+      syllabusTitle: "Curriculum",
+      chapterNo: "Chapter {n}",
+      hasQuizBadge: "Has quiz",
+      hasAssignmentBadge: "Has assignment",
+      aboutCourse: "About this course",
+      viewTeacherPage: "View teacher profile",
+      language: "Language",
+      languageVi: "Vietnamese",
+      certificate: "Certificate",
+      certificateQrVerified: "QR verifiable",
+      approxHours: "approx. {h} hours",
+      seriesSectionTitle: "Series",
       classFull: "This class has reached its capacity. Please contact the teacher.",
       admitRejectedTeacher: "Teacher accounts cannot be admitted as learners.",
       admitRejectedNotEnrolled:

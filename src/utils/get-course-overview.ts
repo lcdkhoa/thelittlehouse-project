@@ -98,6 +98,7 @@ export const getCourseOverviewData = cache(_getCourseOverviewData);
 async function _getCourseOverviewData(
   slug: string,
   user: AuthUser | null,
+  opts?: { isShared?: boolean },
 ): Promise<CourseOverviewData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -198,6 +199,7 @@ async function _getCourseOverviewData(
   const enrolled = enrollment != null;
   if (
     !isOwnerOrAdmin &&
+    !opts?.isShared &&
     !canViewOverview(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
     return null;

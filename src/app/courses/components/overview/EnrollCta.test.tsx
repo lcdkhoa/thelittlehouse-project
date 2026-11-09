@@ -82,11 +82,19 @@ describe("EnrollCta states", () => {
     expect(screen.getByText(/cannot enroll as learners/i)).toBeInTheDocument();
   });
 
-  it("an anonymous visitor sees a sign-in link carrying the return path", () => {
+  it("an anonymous visitor sees an enroll-free link carrying the return path", () => {
     render({ isAuthenticated: false });
-    expect(screen.getByRole("link", { name: /sign in to enroll/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /enroll for free/i })).toHaveAttribute(
       "href",
       "/login?next=%2Fcourses%2Falgebra",
+    );
+  });
+
+  it("an anonymous visitor with valid shareToken sees continue learning carrying share", () => {
+    render({ isAuthenticated: false, shareToken: "token-123" });
+    expect(screen.getByRole("link", { name: /continue learning/i })).toHaveAttribute(
+      "href",
+      "/courses/algebra/learn?share=token-123",
     );
   });
 });
