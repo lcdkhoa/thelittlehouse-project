@@ -387,6 +387,25 @@ describe("getAttentionItems", () => {
     expect(items[0].attemptIds).toEqual(["att1", "att2"]);
   });
 
+  it("chỉ gom lượt rủi ro cao vào attemptIds, bỏ lượt trung bình và thấp", async () => {
+    const lesson = {
+      id: "l1",
+      title: "Midterm",
+      module: { course: { id: "c1", title: "Course 1" } },
+    };
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      { id: "h1", userId: "u1", integrity: { risk: "high", awayCount: 1, copyCount: 0 }, lesson },
+      { id: "m1", userId: "u2", integrity: { risk: "medium", awayCount: 0, copyCount: 0 }, lesson },
+      { id: "l1", userId: "u3", integrity: { risk: "low", awayCount: 0, copyCount: 0 }, lesson },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+
+    const items = await getAttentionItems(teacher);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "INTEGRITY", lessonId: "l1", attemptIds: ["h1"] });
+  });
+
   it("returns overdue assignments with missing submission counts", async () => {
     const dueAt = new Date("2020-06-01T00:00:00Z");
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);

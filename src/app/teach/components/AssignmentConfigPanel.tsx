@@ -70,6 +70,20 @@ const DEFAULT_CONFIG: AssignmentConfig = {
   questions: [],
 };
 
+// Trả về chỉ số tiêu chí trùng tên (đã trim) với một tiêu chí ĐỨNG TRƯỚC.
+// Tiêu đề rỗng không tính là trùng — để luật "bắt buộc nhập tên" xử lý.
+function duplicateCriterionIndexes(criteria: { title: string }[]): number[] {
+  const seen = new Set<string>();
+  const duplicates: number[] = [];
+  criteria.forEach((criterion, index) => {
+    const title = criterion.title.trim();
+    if (!title) return;
+    if (seen.has(title)) duplicates.push(index);
+    else seen.add(title);
+  });
+  return duplicates;
+}
+
 /**
  * Assignment settings panel shown under the instructions editor for ASSIGNMENT
  * lessons: max points, due date, submission types, file limits and (premium+)
@@ -168,6 +182,7 @@ export default function AssignmentConfigPanel({
   const selected = selectedIndex >= 0 ? cfg.questions[selectedIndex] : null;
 
   const save = async () => {
+    setCriterionErrors({});
     if (!hasQuestions && cfg.rubric && !rubricValid) {
       setError(t("teach.assignment.rubricSumError", { max: cfg.maxPoints }));
       return;
@@ -231,13 +246,8 @@ export default function AssignmentConfigPanel({
     // Chặn trùng tên tiêu chí ngay trên client để lỗi nằm đúng ô nhập,
     // không để server trả 400 rồi chỉ hiện banner chung.
     if (!hasQuestions && cfg.rubric) {
-      const seen = new Set<string>();
-      const duplicates: number[] = [];
-      cfg.rubric.criteria.forEach((cr, i) => {
-        const title = cr.title.trim();
-        if (seen.has(title)) duplicates.push(i);
-        else seen.add(title);
-      });
+      // Tiêu đề rỗng do luật "bắt buộc nhập tên" xử lý, không báo trùng.
+      const duplicates = duplicateCriterionIndexes(cfg.rubric.criteria);
       if (duplicates.length > 0) {
         const message = t("errors.rubric.duplicateCriterion");
         const next: Record<number, string> = {};
@@ -683,13 +693,23 @@ export default function AssignmentConfigPanel({
                       error={!!criterionErrors[i]}
                       helperText={criterionErrors[i]}
                       onChange={(e) => {
-                        updateCriterion(i, { title: e.target.value });
-                        setCriterionErrors((prev) => {
-                          if (!prev[i]) return prev;
-                          const next = { ...prev };
-                          delete next[i];
-                          return next;
-                        });
+                        const title = e.target.value;
+                        updateCriterion(i, { title });
+                        // Sau lần lưu đầu, ô đang đỏ phải được kiểm tra lại trên TOÀN BỘ
+                        // danh sách (không chỉ xoá lỗi của ô đang gõ): sửa ô khác có thể
+                        // làm ô này hết trùng.
+                        if (Object.keys(criterionErrors).length > 0) {
+                          const criteria = (cfg.rubric?.criteria ?? []).map((cr, idx) =>
+                            idx === i ? { ...cr, title } : cr,
+                          );
+                          const duplicates = duplicateCriterionIndexes(criteria);
+                          const message = t("errors.rubric.duplicateCriterion");
+                          const next: Record<number, string> = {};
+                          duplicates.forEach((index) => {
+                            next[index] = message;
+                          });
+                          setCriterionErrors(next);
+                        }
                       }}
                       sx={{ flex: 2 }}
                     />

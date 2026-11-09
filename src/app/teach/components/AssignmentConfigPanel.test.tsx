@@ -618,4 +618,107 @@ describe("AssignmentConfigPanel", () => {
       expect(lastPut()).toBeNull();
     });
   });
+  describe("Rubric duplicate-name re-validation (R4a)", () => {
+    function setUpTwoCriteria() {
+      fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
+      return screen.getAllByPlaceholderText("Criterion title");
+    }
+
+    it("a. sửa tiêu chí đầu để hết trùng ⇒ tiêu chí thứ hai hết đỏ", async () => {
+      const lastPut = capturePut();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "A" } });
+      fireEvent.change(titles[1], { target: { value: "A" } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      const message = latestT!("errors.rubric.duplicateCriterion");
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText(message)).toBeInTheDocument();
+
+      fireEvent.change(titles[0], { target: { value: "B" } });
+      await waitFor(() => expect(titles[1]).not.toHaveAttribute("aria-invalid", "true"));
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+      expect(lastPut()).toBeNull();
+    });
+
+    it("b. gõ vào ô đang đỏ nhưng vẫn trùng sau trim ⇒ vẫn đỏ", async () => {
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "A" } });
+      fireEvent.change(titles[1], { target: { value: "A" } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      const message = latestT!("errors.rubric.duplicateCriterion");
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+
+      fireEvent.change(titles[1], { target: { value: "A " } });
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText(message)).toBeInTheDocument();
+    });
+
+    it("c. hai tiêu đề rỗng không bị báo trùng", async () => {
+      const lastPut = capturePut();
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      const message = latestT!("errors.rubric.duplicateCriterion");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(lastPut()).not.toBeNull());
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+      titles.forEach((title) => expect(title).not.toHaveAttribute("aria-invalid", "true"));
+    });
+
+    it("d. sau khi lưu thành công, không còn ô tiêu chí nào đỏ", async () => {
+      let putCount = 0;
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          putCount += 1;
+          if (putCount === 1) {
+            return {
+              ok: false,
+              json: async () => ({
+                success: false,
+                error: "errors.validation",
+                fields: { "rubric.criteria.1.title": "errors.validation" },
+              }),
+            };
+          }
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: JSON.parse(String(init.body)) }),
+          };
+        }
+        return { ok: true, json: async () => noAssignmentYet };
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      renderPanel();
+      await screen.findByText("Assignment settings");
+      const titles = setUpTwoCriteria();
+      fireEvent.change(titles[0], { target: { value: "A" } });
+      fireEvent.change(titles[1], { target: { value: "B" } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      const message = latestT!("errors.validation");
+      await waitFor(() => expect(titles[1]).toHaveAttribute("aria-invalid", "true"));
+      expect(screen.getByText(message)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(putCount).toBe(2));
+      await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument());
+      titles.forEach((title) => expect(title).not.toHaveAttribute("aria-invalid", "true"));
+    });
+  });
 });

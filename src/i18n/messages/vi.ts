@@ -2819,6 +2819,7 @@ export const vi = {
         medium: "Cần lưu ý",
         high: "Đáng ngờ",
         markReviewed: "Đánh dấu đã xem",
+        markReviewedCount: "Đánh dấu đã xem ({count} lượt)",
         reviewedAt: "Đã xem lúc {time}",
         title: "Báo cáo tính toàn vẹn",
         away: "{count} lần rời trang · tổng {duration}",

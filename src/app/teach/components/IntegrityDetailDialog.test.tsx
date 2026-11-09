@@ -169,6 +169,50 @@ describe("IntegrityDetailDialog", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
+  it("hiện số lượt chờ duyệt trên nút khi ô gom nhiều lượt", () => {
+    renderT(
+      <IntegrityDetailDialog
+        {...baseProps}
+        cell={cellWith({ integrityAttemptIds: ["a1", "a2", "a3"] })}
+        userId="u1"
+        lessonId="l1"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "teach.gradebook.integrity.markReviewedCount" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("không hiện nút đánh dấu khi ô không còn lượt nào chờ duyệt", () => {
+    renderT(
+      <IntegrityDetailDialog
+        {...baseProps}
+        cell={cellWith({ integrityAttemptIds: [], integrityReviewedAt: null })}
+        userId="u1"
+        lessonId="l1"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("teach.gradebook.integrity.reviewedAt")).not.toBeInTheDocument();
+  });
+
+  it("người khác đã duyệt trước (reviewed = 0) thì không tự đóng dấu đã xem", async () => {
+    apiFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { reviewed: 0 } }),
+    });
+    renderT(<IntegrityDetailDialog {...baseProps} cell={cellWith()} userId="u1" lessonId="l1" />);
+    fireEvent.click(screen.getByRole("button", { name: "teach.gradebook.integrity.markReviewed" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByText("teach.gradebook.integrity.reviewedAt")).not.toBeInTheDocument();
+  });
+
   it("shows an inline forbidden alert and keeps the button when the POST is refused", async () => {
     apiFetch.mockResolvedValue({
       ok: false,

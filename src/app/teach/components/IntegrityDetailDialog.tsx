@@ -132,9 +132,13 @@ export default function IntegrityDetailDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ attemptIds: pendingIds }),
       });
-      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+        data?: { reviewed?: number };
+      } | null;
       if (res.ok) {
-        setReviewedAt(new Date());
+        // reviewed === 0 ⇒ người khác đã duyệt trước; chỉ làm mới, không tự đóng dấu đã xem.
+        if (json?.data?.reviewed !== 0) setReviewedAt(new Date());
         router.refresh();
       } else if (res.status === 403) {
         setReviewError(serverErrorText(t, json?.error, t("errors.forbidden")));
@@ -191,7 +195,9 @@ export default function IntegrityDetailDialog({
                 loading={reviewPending}
                 onClick={() => void handleMarkReviewed()}
               >
-                {t("teach.gradebook.integrity.markReviewed")}
+                {pendingIds.length > 1
+                  ? t("teach.gradebook.integrity.markReviewedCount", { count: pendingIds.length })
+                  : t("teach.gradebook.integrity.markReviewed")}
               </ModernButton>
               {reviewError ? <ModernAlert severity="error">{reviewError}</ModernAlert> : null}
             </Stack>

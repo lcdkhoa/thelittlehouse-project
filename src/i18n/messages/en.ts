@@ -2827,6 +2827,7 @@ export const en: Messages = {
         medium: "Worth a look",
         high: "Unusual",
         markReviewed: "Mark as reviewed",
+        markReviewedCount: "Mark {count} attempts as reviewed",
         reviewedAt: "Reviewed at {time}",
         title: "Integrity report",
         away: "{count} times away · {duration} total",
