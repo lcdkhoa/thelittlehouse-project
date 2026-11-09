@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Avatar, Box, Stack, Typography } from "@mui/material";
+import { Box, LinearProgress, Stack, Typography } from "@mui/material";
 import { DownloadIcon, LockIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
-import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { FEATURES } from "@/configs/features";
@@ -17,7 +16,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { serverErrorText } from "@/lib/resolve-field-error";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
+import { averageOnTen, formatAverage, formatScore } from "@/utils/gradebook-score";
 import type { GradebookCell, GradebookItem, GradebookStudent } from "@/lib/gradebook";
 import type { RiskLevel } from "@/lib/quiz-proctor";
 import IntegrityDetailDialog from "./IntegrityDetailDialog";
@@ -68,19 +67,19 @@ function CellLink({ href, children }: { href: string; children: React.ReactNode 
 
 export default function GradebookView({
   courseId,
-  courseTitle,
   items,
   students,
   page,
   pageSize,
   total,
-  cellLinkBase,
-  embedded = false,
   basePath,
   paginationParams,
+  cellLinkBase,
+  studentLinkBase,
+  progress,
+  gradeTarget,
 }: {
   courseId: string;
-  courseTitle: string;
   items: GradebookItem[];
   students: GradebookStudent[];
   page: number;
@@ -97,8 +96,15 @@ export default function GradebookView({
    * link there would lead to a page that does not exist.
    */
   cellLinkBase?: string;
-  /** Drop the breadcrumb + page title when a parent shell already renders them. */
-  embedded?: boolean;
+  /**
+   * Base URL of the classroom roster, e.g. `/teach/classroom/<courseId>/students`.
+   * The student's name links to `<base>/<userId>` (+ `?class=` when a class is set).
+   */
+  studentLinkBase: string;
+  /** userId → completion percent 0–100. Missing id ⇒ 0. */
+  progress: Record<string, number>;
+  /** "Grade N" primary button target; null ⇒ no button. */
+  gradeTarget: { count: number; href: string } | null;
   /**
    * Pagination base path. BẮT BUỘC từ D-283: mặc định cũ trỏ về
    * `/teach/courses/[id]/gradebook`, nay chỉ còn là trang chuyển hướng — một
@@ -109,7 +115,7 @@ export default function GradebookView({
   /** Extra query params preserved on pagination links (e.g. `{ class: activeClassId }`). */
   paginationParams?: Record<string, string>;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { user } = useAuth();
   // D-219: the server gates `gradebook_export` on the course OWNER's tier only,
   // so the padlock must too — never the actor's own plan (an Ultra co-teacher on
@@ -170,26 +176,31 @@ export default function GradebookView({
     {
       key: "user",
       title: t("teach.gradebook.student"),
-      width: "220px",
-      renderFn: (r) => (
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1.25 }}>
-          <Avatar src={r.user.image ?? undefined} sx={{ width: 30, height: 30 }}>
-            {r.user.name?.[0]?.toUpperCase()}
-          </Avatar>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-              {r.user.name}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
-              {r.user.email}
-            </Typography>
+      width: "200px",
+      renderFn: (r) => {
+        const cls = paginationParams?.class;
+        const href = `${studentLinkBase}/${r.user.id}${
+          cls ? `?class=${encodeURIComponent(cls)}` : ""
+        }`;
+        return (
+          <Box
+            component={Link}
+            href={href}
+            sx={{
+              fontWeight: 600,
+              color: "text.primary",
+              textDecoration: "none",
+              "&:hover": { textDecoration: "underline" },
+            }}
+          >
+            {r.user.name || r.user.email}
           </Box>
-        </Stack>
-      ),
+        );
+      },
     },
     ...items.map<ModernTableColumn<GradebookStudent>>((item) => ({
       key: item.lessonId,
-      title: item.title,
+      title: `${item.title} (/${item.max})`,
       align: "center" as const,
       renderFn: (r) => {
         const cell = r.cells[item.lessonId];
@@ -198,12 +209,28 @@ export default function GradebookView({
             ? `${cellLinkBase}/${item.lessonId}?student=${r.user.id}`
             : null;
         if (!cell || cell.score == null) {
-          // Distinguish "submitted, awaiting grade" from "nothing yet".
-          if (cell?.status === "SUBMITTED" || cell?.status === "RETURNED") {
-            const chip = (
-              <ModernChip tone="warning" label={t(`teach.submissions.status${cell.status}`)} />
+          if (cell?.status === "SUBMITTED") {
+            const status = (
+              <Typography variant="body2" color="text.secondary">
+                {t("teach.hub.student.statusSUBMITTED")}
+              </Typography>
             );
-            return href ? <CellLink href={href}>{chip}</CellLink> : chip;
+            return href ? <CellLink href={href}>{status}</CellLink> : status;
+          }
+          if (cell?.status === "RETURNED") {
+            const status = (
+              <Typography variant="body2" color="text.secondary">
+                {t("teach.hub.student.statusRETURNED")}
+              </Typography>
+            );
+            return href ? <CellLink href={href}>{status}</CellLink> : status;
+          }
+          if (cell?.missing) {
+            return (
+              <Typography variant="body2" color="error.dark" sx={{ fontWeight: 600 }}>
+                {t("teach.gradebook.missing")}
+              </Typography>
+            );
           }
           return (
             <Typography variant="body2" color="text.disabled">
@@ -211,14 +238,9 @@ export default function GradebookView({
             </Typography>
           );
         }
-        const pct = item.max > 0 ? (cell.score / item.max) * 100 : 0;
-        const color = pct >= 70 ? "success.main" : pct >= 50 ? "warning.main" : "error.main";
         const score = (
-          <Typography variant="body2" sx={{ fontWeight: 700, color }}>
-            {cell.score}
-            <Typography component="span" variant="caption" color="text.secondary">
-              /{item.max}
-            </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+            {formatScore(cell.score, locale)}
           </Typography>
         );
         return (
@@ -274,79 +296,48 @@ export default function GradebookView({
       title: t("teach.gradebook.average"),
       align: "center",
       renderFn: (r) => {
-        const pcts = items
-          .map((i) => {
-            const c = r.cells[i.lessonId];
-            return c?.score != null && i.max > 0 ? (c.score / i.max) * 100 : null;
-          })
-          .filter((v): v is number => v != null);
-        if (!pcts.length)
+        const avg = averageOnTen(items, r.cells);
+        if (avg == null) {
           return (
             <Typography variant="body2" color="text.disabled">
               —
             </Typography>
           );
-        const avg = Math.round(pcts.reduce((s, v) => s + v, 0) / pcts.length);
+        }
         return (
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {avg}%
+            {formatAverage(avg, locale)}
           </Typography>
+        );
+      },
+    },
+    {
+      key: "progress",
+      title: t("teach.gradebook.progress"),
+      width: "160px",
+      renderFn: (r) => {
+        const pct = progress[r.user.id] ?? 0;
+        return (
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <LinearProgress
+              variant="determinate"
+              value={pct}
+              aria-label={t("teach.gradebook.progressLabel", { percent: pct })}
+              sx={{ flex: 1 }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {pct}%
+            </Typography>
+          </Stack>
         );
       },
     },
   ];
 
   return (
-    <Box
-      sx={
-        embedded
-          ? undefined
-          : {
-              maxWidth: tokens.layout.wide,
-              mx: "auto",
-              px: { xs: 2, md: 3 },
-              py: { xs: 3, md: 5 },
-            }
-      }
-    >
-      {embedded ? null : (
-        <ModernBreadcrumb
-          items={[
-            { label: t("teach.title"), href: "/teach" },
-            { label: courseTitle, href: `/teach/courses/${courseId}` },
-            { label: t("teach.gradebook.title") },
-          ]}
-          sx={{ mb: 1.5 }}
-        />
-      )}
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}
-      >
-        <Box>
-          {embedded ? null : (
-            <>
-              <Typography
-                component="span"
-                sx={{
-                  display: "block",
-                  fontSize: "var(--lh-text-2xs)",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                  color: "secondary.dark",
-                }}
-              >
-                {t("teach.gradebook.eyebrow")}
-              </Typography>
-              <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
-            </>
-          )}
-          <Typography variant="body2" color="text.secondary">
-            {t("teach.gradebook.subtitle")}
-          </Typography>
-        </Box>
-        {exportClassId ? (
+    <>
+      {exportClassId ? (
+        <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mb: 2 }}>
           <ModernButton
             buttonVariant="secondary"
             {...(canExport
@@ -362,8 +353,17 @@ export default function GradebookView({
           >
             {t("teach.gradebook.export")}
           </ModernButton>
-        ) : null}
-      </Stack>
+          {gradeTarget ? (
+            <ModernButton
+              component={Link}
+              href={`${gradeTarget.href}?class=${encodeURIComponent(exportClassId)}`}
+              buttonVariant="primary"
+            >
+              {t("teach.today.gradeAction", { count: gradeTarget.count })}
+            </ModernButton>
+          ) : null}
+        </Stack>
+      ) : null}
 
       <Box sx={{ overflowX: "auto" }}>
         <ModernTable
@@ -381,10 +381,17 @@ export default function GradebookView({
         />
       </Box>
 
-      {cellLinkBase && students.length > 0 ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-          {t("teach.hub.gradebook.cellHint")}
-        </Typography>
+      {students.length > 0 ? (
+        <>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
+            {t("teach.gradebook.averageNote")}
+          </Typography>
+          {cellLinkBase ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+              {t("teach.hub.gradebook.cellHint")}
+            </Typography>
+          ) : null}
+        </>
       ) : null}
 
       <IntegrityDetailDialog
@@ -397,6 +404,6 @@ export default function GradebookView({
         userId={detail?.userId ?? null}
         lessonId={detail?.lessonId ?? null}
       />
-    </Box>
+    </>
   );
 }

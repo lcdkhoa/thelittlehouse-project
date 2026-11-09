@@ -4,19 +4,29 @@ import { renderWithProviders } from "../../../../../../test/render";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 
 vi.mock("../access", () => ({ requireClassroomAccess: vi.fn() }));
-vi.mock("@/lib/gradebook", () => ({ buildGradebook: vi.fn() }));
+vi.mock("@/lib/gradebook", () => ({
+  buildGradebook: vi.fn(),
+  getClassPendingGrading: vi.fn(),
+}));
+vi.mock("@/lib/course-progress", () => ({ getCourseProgress: vi.fn() }));
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getCatalog: vi.fn() }));
 vi.mock("@/i18n/server", () => ({ getT: vi.fn(async () => (k: string) => k) }));
-// Stub the heavy client view: it only reports what the OWNER gate resolves to, and
-// which class the export would use — the two things this page is responsible for.
+// Stub the heavy client view: it only reports what the OWNER gate resolves to,
+// which class the export would use, and the new progress/grade-target props.
 vi.mock("@/app/teach/components/GradebookView", () => ({
-  default: function GradebookViewStub(props: { paginationParams?: Record<string, string> }) {
+  default: function GradebookViewStub(props: {
+    paginationParams?: Record<string, string>;
+    progress?: Record<string, number>;
+    gradeTarget?: { count: number; href: string } | null;
+  }) {
     const ownerCanExport = useOwnerFeature("gradebook_export");
     return (
       <div>
         <span>owner-export:{String(ownerCanExport)}</span>
         <span>class:{props.paginationParams?.class ?? "none"}</span>
+        <span>progress:{JSON.stringify(props.progress)}</span>
+        <span>grade-target:{JSON.stringify(props.gradeTarget)}</span>
       </div>
     );
   },
@@ -24,7 +34,8 @@ vi.mock("@/app/teach/components/GradebookView", () => ({
 
 import ClassroomGradebookPage from "./page";
 import { requireClassroomAccess } from "../access";
-import { buildGradebook } from "@/lib/gradebook";
+import { buildGradebook, getClassPendingGrading } from "@/lib/gradebook";
+import { getCourseProgress } from "@/lib/course-progress";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
 
@@ -57,6 +68,18 @@ async function renderPage() {
   return renderWithProviders(ui);
 }
 
+function owner(tier: "free" | "ultra" | null = "ultra") {
+  if (tier === null) {
+    vi.mocked(getCourseOwner).mockResolvedValue(null);
+    return;
+  }
+  vi.mocked(getCourseOwner).mockResolvedValue({
+    courseId: "c1",
+    ownerId: "u-owner",
+    ownerTier: tier,
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getCatalog).mockResolvedValue({ catalog } as never);
@@ -65,16 +88,23 @@ beforeEach(() => {
     students: [],
     totalStudents: 0,
   } as never);
+  vi.mocked(getCourseProgress).mockResolvedValue({
+    totalLessons: 0,
+    lessonIds: [],
+    totalStudents: 0,
+    byUser: new Map(),
+    byModule: [],
+  } as never);
+  vi.mocked(getClassPendingGrading).mockResolvedValue({
+    count: 0,
+    firstLessonId: null,
+  } as never);
 });
 
 describe("ClassroomGradebookPage — owner-tier snapshot (D-219/D-406)", () => {
   it("owner on Ultra ⇒ the view resolves gradebook_export as allowed", async () => {
     access("MANAGED");
-    vi.mocked(getCourseOwner).mockResolvedValue({
-      courseId: "c1",
-      ownerId: "u-owner",
-      ownerTier: "ultra",
-    });
+    owner("ultra");
     await renderPage();
     expect(screen.getByText("owner-export:true")).toBeInTheDocument();
     expect(screen.getByText("class:cls-MANAGED")).toBeInTheDocument();
@@ -82,29 +112,21 @@ describe("ClassroomGradebookPage — owner-tier snapshot (D-219/D-406)", () => {
 
   it("owner on Free ⇒ locked, whatever the viewer's own plan", async () => {
     access("MANAGED");
-    vi.mocked(getCourseOwner).mockResolvedValue({
-      courseId: "c1",
-      ownerId: "u-owner",
-      ownerTier: "free",
-    });
+    owner("free");
     await renderPage();
     expect(screen.getByText("owner-export:false")).toBeInTheDocument();
   });
 
   it("owner row missing ⇒ fail-closed (free)", async () => {
     access("MANAGED");
-    vi.mocked(getCourseOwner).mockResolvedValue(null);
+    owner(null);
     await renderPage();
     expect(screen.getByText("owner-export:false")).toBeInTheDocument();
   });
 
   it("no class at all ⇒ view gets no class (export button hidden there)", async () => {
     access(null);
-    vi.mocked(getCourseOwner).mockResolvedValue({
-      courseId: "c1",
-      ownerId: "u-owner",
-      ownerTier: "ultra",
-    });
+    owner("ultra");
     await renderPage();
     expect(screen.getByText("class:none")).toBeInTheDocument();
   });
@@ -115,5 +137,69 @@ describe("ClassroomGradebookPage — owner-tier snapshot (D-219/D-406)", () => {
     expect(screen.getByText("teach.class.openNoGradebook")).toBeInTheDocument();
     expect(buildGradebook).not.toHaveBeenCalled();
     expect(screen.queryByText(/owner-export/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ClassroomGradebookPage — progress and pending grading (Task 2)", () => {
+  it("maps progress to a percent and points the grade button at the first pending lesson", async () => {
+    access("MANAGED");
+    owner("ultra");
+    vi.mocked(buildGradebook).mockResolvedValue({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {},
+        },
+      ],
+      totalStudents: 1,
+    } as never);
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 4,
+      lessonIds: ["l1", "l2", "l3", "l4"],
+      totalStudents: 1,
+      byUser: new Map([["u1", { completed: 3, lastLessonId: null }]]),
+      byModule: [],
+    } as never);
+    vi.mocked(getClassPendingGrading).mockResolvedValue({
+      count: 2,
+      firstLessonId: "l7",
+    } as never);
+
+    await renderPage();
+
+    expect(screen.getByText('progress:{"u1":75}')).toBeInTheDocument();
+    expect(
+      screen.getByText('grade-target:{"count":2,"href":"/teach/grading/l7"}'),
+    ).toBeInTheDocument();
+  });
+
+  it("no pending submissions ⇒ gradeTarget is null", async () => {
+    access("MANAGED");
+    owner("ultra");
+    vi.mocked(getClassPendingGrading).mockResolvedValue({
+      count: 0,
+      firstLessonId: null,
+    } as never);
+    await renderPage();
+    expect(screen.getByText("grade-target:null")).toBeInTheDocument();
+  });
+
+  it("passes a Date as now to buildGradebook", async () => {
+    access("MANAGED");
+    owner("ultra");
+    await renderPage();
+    const opts = vi.mocked(buildGradebook).mock.calls[0][1];
+    expect(opts?.now).toBeInstanceOf(Date);
+  });
+
+  it("no class ⇒ progress and pending grading are not fetched, gradeTarget is null", async () => {
+    access(null);
+    owner("ultra");
+    await renderPage();
+    expect(getCourseProgress).not.toHaveBeenCalled();
+    expect(getClassPendingGrading).not.toHaveBeenCalled();
+    expect(screen.getByText("progress:{}")).toBeInTheDocument();
+    expect(screen.getByText("grade-target:null")).toBeInTheDocument();
   });
 });

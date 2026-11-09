@@ -2807,6 +2807,10 @@ export const vi = {
       link: "Sổ điểm học sinh",
       student: "Học sinh",
       average: "Trung bình",
+      missing: "Thiếu",
+      progress: "Tiến độ",
+      progressLabel: "Tiến độ {percent}%",
+      averageNote: "Điểm trung bình tính trên các bài đã chấm. Bài thiếu chưa được tính.",
       integrity: {
         low: "Bình thường",
         medium: "Cần lưu ý",

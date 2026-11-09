@@ -2814,6 +2814,10 @@ export const en: Messages = {
       link: "Gradebook",
       student: "Student",
       average: "Average",
+      missing: "Missing",
+      progress: "Progress",
+      progressLabel: "Progress {percent}%",
+      averageNote: "The average counts graded work only. Missing work is not counted.",
       // Proctoring report (D-182).
       integrity: {
         low: "Normal",
