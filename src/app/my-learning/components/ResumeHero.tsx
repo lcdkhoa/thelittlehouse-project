@@ -1,66 +1,153 @@
 "use client";
 
 import { Box, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
+import ModernButton from "@/components/ModernButton";
+import { BookOpenIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
-import ModernButton from "@/components/ModernButton";
 import type { SerializedEnrollment } from "../data";
 
-/** "Continue learning" hero — the most recently touched in-progress course.
- *  Renders nothing when there's nothing to resume. */
-export default function ResumeHero({
-  enrollment,
-  completedLessonIds,
-}: {
+export interface ResumeHeroProps {
   enrollment: SerializedEnrollment | null;
   completedLessonIds: string[];
-}) {
+}
+
+export default function ResumeHero({ enrollment, completedLessonIds }: ResumeHeroProps) {
   const { t } = useTranslation();
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
 
-  if (!enrollment) return null;
+  if (!enrollment) {
+    return (
+      <Card
+        elevation={0}
+        sx={{
+          mb: 4,
+          p: 3,
+          borderRadius: "var(--lh-radius-md)",
+          border: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
+        <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+          <Box>
+            <Typography
+              variant="subtitle1"
+              sx={{ fontWeight: 700, color: "text.primary", mb: 0.5 }}
+            >
+              {t("myLearning.today.resumeCourseEmpty")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t("myLearning.emptyInProgress")}
+            </Typography>
+          </Box>
+          <ModernButton component={Link} href="/courses" buttonVariant="primary" withArrow>
+            {t("myLearning.today.resumeExplore")}
+          </ModernButton>
+        </Stack>
+      </Card>
+    );
+  }
+
   const progress = computeCourseProgress(enrollment.course.modules, completedSet);
+
+  // Tìm tên bài học hiện tại để tiếp tục
+  const allLessons = enrollment.course.modules.flatMap((m) => m.lessons);
+  const currentLesson =
+    allLessons.find((l) => l.id === enrollment.lastLessonId) ??
+    allLessons.find((l) => !completedSet.has(l.id)) ??
+    allLessons[0];
+
+  const resumeHref = `/courses/${enrollment.course.slug}/learn${
+    enrollment.lastLessonId ? `?lesson=${enrollment.lastLessonId}` : ""
+  }`;
 
   return (
     <Card
-      elevation={1}
+      elevation={0}
       sx={{
         mb: 4,
         borderRadius: "var(--lh-radius-md)",
         border: "1px solid",
         borderColor: "divider",
+        bgcolor: "background.paper",
         overflow: "hidden",
       }}
     >
-      <CardContent sx={{ p: 3 }}>
-        <Typography
-          variant="caption"
-          color="primary.main"
-          sx={{
-            display: "block",
-            mb: 1,
-            fontWeight: 700,
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            fontSize: "0.625rem",
-          }}
-        >
-          {t("myLearning.continueLearning")}
-        </Typography>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
         <Stack
           direction={{ xs: "column", sm: "row" }}
-          sx={{ alignItems: { sm: "center" }, gap: 2 }}
+          spacing={{ xs: 2, sm: 3 }}
+          sx={{ alignItems: { sm: "center" } }}
         >
+          {/* ── Bìa khoá học hoặc khung môn học ── */}
+          <Box
+            sx={{
+              flex: { xs: "none", sm: "0 0 148px" },
+              height: { xs: 120, sm: 104 },
+              borderRadius: "var(--lh-radius-sm)",
+              overflow: "hidden",
+              bgcolor: "var(--lh-surface-raised)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              position: "relative",
+              border: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            {enrollment.course.coverImage ? (
+              <Image
+                src={enrollment.course.coverImage}
+                alt={enrollment.course.title}
+                fill
+                style={{ objectFit: "cover" }}
+              />
+            ) : (
+              <Stack spacing={0.5} sx={{ alignItems: "center", p: 1, textAlign: "center" }}>
+                <BookOpenIcon size={24} sx={{ color: "text.secondary" }} />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 700,
+                    color: "text.secondary",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {enrollment.course.title}
+                </Typography>
+              </Stack>
+            )}
+          </Box>
+
+          {/* ── Thông tin khoá, bài tiếp theo & tiến độ ── */}
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography
-              variant="h5"
-              sx={{ fontFamily: "var(--font-display)", fontWeight: 700, mb: 1.5 }}
-            >
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
               {enrollment.course.title}
             </Typography>
-            <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.5 }}>
+
+            <Typography
+              variant="h6"
+              component="h2"
+              sx={{
+                fontWeight: 700,
+                color: "text.primary",
+                mb: 1.5,
+                lineHeight: 1.3,
+              }}
+            >
+              {currentLesson?.title ?? enrollment.course.title}
+            </Typography>
+
+            <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.75 }}>
               <Typography variant="caption" color="text.secondary">
                 {t("courses.player.progressCount", {
                   completed: progress.completed,
@@ -74,19 +161,23 @@ export default function ResumeHero({
             <LinearProgress
               variant="determinate"
               value={progress.percent}
-              sx={{ height: 6, borderRadius: 3 }}
+              sx={{ height: 6, borderRadius: "var(--lh-radius-sm)" }}
             />
           </Box>
-          <ModernButton
-            component={Link}
-            href={`/courses/${enrollment.course.slug}/learn${
-              enrollment.lastLessonId ? `?lesson=${enrollment.lastLessonId}` : ""
-            }`}
-            withArrow
-            sx={{ flexShrink: 0 }}
-          >
-            {t("myLearning.resume")}
-          </ModernButton>
+
+          {/* ── Nút Học tiếp ── */}
+          <Box sx={{ flexShrink: 0, pt: { xs: 1, sm: 0 } }}>
+            <ModernButton
+              component={Link}
+              href={resumeHref}
+              buttonVariant="primary"
+              size="large"
+              withArrow
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            >
+              {t("myLearning.resume")}
+            </ModernButton>
+          </Box>
         </Stack>
       </CardContent>
     </Card>

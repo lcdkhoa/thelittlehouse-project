@@ -60,7 +60,7 @@ export async function getMyLearning(): Promise<{
                 id: true,
                 lessons: {
                   orderBy: { sortOrder: "asc" },
-                  select: { id: true, optional: true },
+                  select: { id: true, title: true, optional: true },
                 },
               },
             },
@@ -106,6 +106,6 @@ export interface SerializedEnrollment {
     title: string;
     coverImage: string | null;
     owner: { name: string } | null;
-    modules: { id: string; lessons: { id: string; optional: boolean }[] }[];
+    modules: { id: string; lessons: { id: string; title?: string; optional: boolean }[] }[];
   };
 }
