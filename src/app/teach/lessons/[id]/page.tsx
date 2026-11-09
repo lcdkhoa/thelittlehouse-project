@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
+import { listClasses } from "@/lib/class-roster";
 import { getLessonContext } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
@@ -8,6 +9,9 @@ import { buildSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
+import { getCourseDetailById } from "@/utils/get-course";
+import { getCourseReadiness } from "@/utils/get-course-readiness";
+import { buildCourseOutline } from "../../components/author/outline";
 import LessonEditor from "../../components/LessonEditor";
 
 export const runtime = "nodejs";
@@ -68,9 +72,29 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
     isAdmin: false,
   });
 
+  const courseId = lesson.module.course.id;
+  const course = await getCourseDetailById(courseId, user);
+  if (!course) notFound();
+
+  const readiness = await getCourseReadiness(course);
+  const classes = await listClasses(courseId);
+  const activeClassCount = classes.filter(
+    (c) => c.kind === "MANAGED" && c.status === "ACTIVE",
+  ).length;
+
+  const isOwner = Boolean(user.role === "admin" || !course.ownerId || course.ownerId === user.id);
+  const outline = buildCourseOutline(course.modules, readiness);
+
   return (
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
       <LessonEditor
+        author={{
+          courseTitle: course.title,
+          visibility: course.visibility,
+          activeClassCount,
+          isOwner,
+          outline,
+        }}
         lesson={{
           id: lesson.id,
           title: lesson.title,
