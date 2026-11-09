@@ -416,6 +416,22 @@ export default function GradingDesk({
   const pointsDrift = checkPointsDrift(questions, maxPoints);
 
   const currentSubId = selectedKey?.startsWith("sub:") ? selectedKey.slice(4) : null;
+  // Giữ lại lựa chọn hiện tại khi bỏ lọc lớp
+  const currentStudentId = (() => {
+    if (!selectedKey) return null;
+    if (selectedKey.startsWith("sub:")) {
+      const subId = selectedKey.slice(4);
+      if (activeDetail && activeDetail.id === subId) return activeDetail.user.id;
+      return sortedSubmissions.find((s) => s.id === subId)?.user.id ?? null;
+    }
+    if (selectedKey.startsWith("overdue:")) return selectedKey.slice("overdue:".length);
+    return null;
+  })();
+  const showAllParams = new URLSearchParams();
+  if (currentSubId) showAllParams.set("submission", currentSubId);
+  if (currentStudentId) showAllParams.set("student", currentStudentId);
+  const showAllQuery = showAllParams.toString();
+  const showAllHref = `/teach/grading/${lessonId}${showAllQuery ? `?${showAllQuery}` : ""}`;
   const isCurrentDetailActive = Boolean(
     activeDetail && selectedKey === `sub:${activeDetail.id}` && !loadingDetail,
   );
@@ -522,10 +538,12 @@ export default function GradingDesk({
   };
 
   // ── Send Reminders ──
-  const handleSendReminder = async (userIds?: string[]) => {
-    const isAll = !userIds || userIds.length === 0;
+  const handleSendReminder = async (userIds?: string[], opts?: { all?: boolean }) => {
+    const isAll = opts?.all ?? (!userIds || userIds.length === 0);
+    // Khi đang lọc lớp mà danh sách quá hạn trống thì không gửi nhắc
+    if (opts?.all && classFilter && (!userIds || userIds.length === 0)) return;
     if (remindingId !== null) return;
-    setRemindingId(isAll ? "ALL" : userIds[0]);
+    setRemindingId(isAll ? "ALL" : (userIds?.[0] ?? "ALL"));
 
     try {
       const res = await fetch(`/api/lessons/${lessonId}/reminders`, {
@@ -590,7 +608,11 @@ export default function GradingDesk({
         }
         return;
       }
-      setTemplates((prev) => [json.data, ...prev]);
+      setTemplates((prev) => {
+        // Máy chủ trả về mẫu đã tồn tại: không thêm trùng id vào danh sách
+        if (prev.some((tpl) => tpl.id === json.data.id)) return prev;
+        return [json.data, ...prev];
+      });
     } catch (err) {
       snackbar.error(serverErrorMessage(t, err, t("teach.common.genericError")));
     } finally {
@@ -694,12 +716,7 @@ export default function GradingDesk({
                     title: classFilter.title ?? t("teach.class.openClassLabel"),
                   })}
                 </Typography>
-                <MuiLink
-                  component={Link}
-                  href={`/teach/grading/${lessonId}${currentSubId ? `?submission=${currentSubId}` : ""}`}
-                  variant="body2"
-                  sx={{ fontWeight: 600 }}
-                >
+                <MuiLink component="a" href={showAllHref} variant="body2" sx={{ fontWeight: 600 }}>
                   {t("teach.grading.showAll")}
                 </MuiLink>
               </Stack>
@@ -795,7 +812,12 @@ export default function GradingDesk({
                     buttonVariant="secondary"
                     loading={remindingId === "ALL"}
                     disabled={remindingId !== null}
-                    onClick={() => void handleSendReminder()}
+                    onClick={() =>
+                      void handleSendReminder(
+                        classFilter ? overdueStudents.map((s) => s.userId) : undefined,
+                        { all: true },
+                      )
+                    }
                   >
                     {t("teach.grading.remindAll", { count: overdueStudents.length })}
                   </ModernButton>

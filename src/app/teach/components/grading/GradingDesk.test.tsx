@@ -1435,7 +1435,7 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(filterNotice).toHaveTextContent("9A2");
 
     const showAll = screen.getByRole("link", { name: /show all/i });
-    expect(showAll).toHaveAttribute("href", "/teach/grading/l1?submission=sub-1-early");
+    expect(showAll).toHaveAttribute("href", "/teach/grading/l1?submission=sub-1-early&student=u-1");
   });
 
   it("không lọc lớp: không gọi ?class= và không hiện thông báo lọc", async () => {
@@ -1479,5 +1479,85 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     await u.click(screen.getByText("Great work!"));
 
     expect(feedbackInput).toHaveValue(expected);
+  });
+
+  it("F1: đang lọc lớp, Nhắc tất cả gửi userIds của học sinh quá hạn", async () => {
+    const u = userEvent.setup();
+    renderDesk({ classFilter: { id: "k1", title: "9A2" } });
+    await screen.findByText("David Overdue");
+
+    await u.click(screen.getByRole("button", { name: "Remind all (2)" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/lessons/l1/reminders",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ userIds: ["u-overdue-1", "u-overdue-2"] }),
+        }),
+      );
+    });
+  });
+
+  it("F1: không lọc lớp, Nhắc tất cả vẫn gửi body rỗng", async () => {
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByText("David Overdue");
+
+    await u.click(screen.getByRole("button", { name: "Remind all (2)" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/lessons/l1/reminders",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({}),
+        }),
+      );
+    });
+  });
+
+  it("F1: lưu mẫu trùng id không thêm chip trùng", async () => {
+    const u = userEvent.setup();
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string; body?: string }) => {
+        if (String(url).includes("/api/comment-templates") && opts?.method === "POST") {
+          const body = JSON.parse(opts.body ?? "{}");
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { id: "tpl-1", text: body.text, createdAt: "2026-11-01T00:00:00Z" },
+            }),
+          };
+        }
+        return originalFetch(url, opts as RequestInit);
+      }),
+    );
+
+    renderDesk();
+    const feedbackInput = await screen.findByPlaceholderText("Write feedback for the student…");
+    fireEvent.change(feedbackInput, { target: { value: "Great work!" } });
+    await u.click(screen.getByRole("button", { name: /save as template/i }));
+
+    await waitFor(() => {
+      const templateChips = screen
+        .getAllByText("Great work!")
+        .filter((el) => el.closest('button[type="button"]'));
+      expect(templateChips).toHaveLength(1);
+    });
+  });
+
+  it("F1: Xem tất cả giữ submission/student và là thẻ a thường", async () => {
+    renderDesk({ classFilter: { id: "k1", title: "9A2" } });
+    await screen.findByPlaceholderText("Write feedback for the student…");
+
+    const showAll = screen.getByRole("link", { name: /show all/i });
+    const href = showAll.getAttribute("href") ?? "";
+    expect(showAll.tagName).toBe("A");
+    expect(href).toContain("submission=sub-1-early");
+    expect(href).toContain("student=u-1");
   });
 });
