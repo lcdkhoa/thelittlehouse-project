@@ -6,7 +6,16 @@ import type { InboxFilter } from "@/lib/classroom-pagination";
 import WorkInbox, { requiredWorkCount } from "./WorkInbox";
 
 const push = vi.fn();
-vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push }) }));
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("@/contexts/SnackbarContext", () => ({
+  useSnackbar: () => ({
+    show: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  }),
+}));
 beforeEach(() => push.mockClear());
 
 const q = (over: Partial<QueueRow> = {}): QueueRow => ({
