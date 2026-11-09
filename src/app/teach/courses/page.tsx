@@ -90,7 +90,6 @@ export default async function TeachCoursesPage({
   return (
     <PageContainer tier="wide">
       <PageHeader
-        eyebrow={t("teach.dashboard.eyebrow")}
         title={t("teach.dashboard.title")}
         subtitle={t("teach.dashboard.subtitle")}
         action={<CreateCourseButton />}

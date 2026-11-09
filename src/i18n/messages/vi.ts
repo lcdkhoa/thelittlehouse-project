@@ -2045,7 +2045,6 @@ export const vi = {
       moveDown: "Di chuyển xuống",
     },
     dashboard: {
-      eyebrow: "Bảng điều khiển",
       title: "Khoá học của tôi",
       subtitle: "Sáng tạo và quản lý khoá học, chương, cùng các bài học của bạn.",
       listTitle: "Khoá học",
