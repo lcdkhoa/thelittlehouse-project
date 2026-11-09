@@ -62,6 +62,10 @@ export const vi = {
     notFound: "Không tìm thấy nội dung.",
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
+    rubric: {
+      unknownCriterion: "Tiêu chí không có trong rubric.",
+      scoreTooHigh: "Điểm vượt quá điểm tối đa của tiêu chí.",
+    },
     validation: "Dữ liệu không hợp lệ.",
     /** Xuất sổ điểm (D-407). Server chỉ trả KEY. */
     gradebookExport: {

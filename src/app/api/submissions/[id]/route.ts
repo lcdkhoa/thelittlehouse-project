@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { parseQuestions } from "@/lib/assignment-questions";
 import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
@@ -108,6 +108,29 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const hasQuestions = !!questions?.length;
     let rubricScores: Prisma.InputJsonValue | typeof Prisma.JsonNull = Prisma.JsonNull;
     if ((hasRubric || hasQuestions) && data.rubricScores) {
+      if (hasRubric) {
+        // Every criterion score must name a criterion in the rubric and stay
+        // within that criterion's own maximum (D-439): the sum check alone
+        // would accept 9/5 on a criterion worth 5, or a criterion that isn't
+        // in the rubric at all.
+        const stored = sub.assignment.rubric as unknown as {
+          criteria?: { title: string; maxPoints: number }[];
+        } | null;
+        const criteria = stored && Array.isArray(stored.criteria) ? stored.criteria : [];
+        const byTitle = new Map<string, number>(
+          criteria.map((c) => [c.title.trim(), c.maxPoints] as const),
+        );
+        for (let i = 0; i < data.rubricScores.length; i++) {
+          const r = data.rubricScores[i];
+          const max = byTitle.get(r.title.trim());
+          if (max === undefined) {
+            throw new DomainError("errors.rubric.unknownCriterion", 400, `rubricScores.${i}`);
+          }
+          if (r.score > max) {
+            throw new DomainError("errors.rubric.scoreTooHigh", 400, `rubricScores.${i}`);
+          }
+        }
+      }
       const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
       if (sum !== data.grade) {
         return jsonError(400, "Rubric scores must sum to the total grade");

@@ -202,7 +202,12 @@ describe("PATCH /api/submissions/[id]", () => {
 
   it("requires rubric scores to sum to the grade (400)", async () => {
     prismaMock.submission.findUnique.mockResolvedValue(
-      submission({ assignment: { ...submission().assignment, rubric: [{ title: "A" }] } }),
+      submission({
+        assignment: {
+          ...submission().assignment,
+          rubric: { criteria: [{ title: "A", maxPoints: 80 }] },
+        },
+      }),
     );
     mockedRequirePermission.mockResolvedValue(ctx as never);
 
@@ -233,7 +238,12 @@ describe("PATCH /api/submissions/[id]", () => {
 
   it("accepts rubric scores that sum to the grade", async () => {
     prismaMock.submission.findUnique.mockResolvedValue(
-      submission({ assignment: { ...submission().assignment, rubric: [{ title: "A" }] } }),
+      submission({
+        assignment: {
+          ...submission().assignment,
+          rubric: { criteria: [{ title: "A", maxPoints: 80 }] },
+        },
+      }),
     );
     mockedRequirePermission.mockResolvedValue(ctx as never);
     prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 80 });
@@ -275,5 +285,117 @@ describe("PATCH /api/submissions/[id]", () => {
       expect.objectContaining({ data: expect.objectContaining({ gradedById: null }) }),
     );
     expect(mockedNotify).toHaveBeenCalledWith(expect.objectContaining({ createdBy: null }));
+  });
+});
+
+describe("PATCH /api/submissions/[id] — rubric criterion validation (D-439)", () => {
+  const ctx = { user: { id: "u-teacher", role: "teacher" } };
+
+  /** maxPoints 10, two criteria worth 5 each, no per-question scores. */
+  function rubricSubmission() {
+    return submission({
+      assignment: {
+        ...submission().assignment,
+        maxPoints: 10,
+        rubric: {
+          criteria: [
+            { title: "Ý", maxPoints: 5 },
+            { title: "Lời", maxPoints: 5 },
+          ],
+        },
+        questions: null,
+      },
+    });
+  }
+
+  it("rejects a criterion score above that criterion's maxPoints (400)", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(
+      makeReq({ grade: 9, status: "GRADED", rubricScores: [{ title: "Ý", score: 9 }] }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(body.error).toBe("errors.rubric.scoreTooHigh");
+    expect(body.field).toBe("rubricScores.0");
+    expect(prismaMock.submission.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a score for a criterion that is not in the rubric (400)", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(
+      makeReq({
+        grade: 3,
+        status: "GRADED",
+        rubricScores: [
+          { title: "Ý", score: 1 },
+          { title: "Lạ", score: 2 },
+        ],
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("errors.rubric.unknownCriterion");
+    expect(body.field).toBe("rubricScores.1");
+    expect(prismaMock.submission.update).not.toHaveBeenCalled();
+  });
+
+  it("trims criterion titles before matching", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 8 });
+
+    const res = await PATCH(
+      makeReq({
+        grade: 8,
+        status: "GRADED",
+        rubricScores: [
+          { title: " Ý ", score: 4 },
+          { title: "Lời", score: 4 },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalled();
+  });
+
+  it("accepts a score exactly at the criterion's maxPoints", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(rubricSubmission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 10 });
+
+    const res = await PATCH(
+      makeReq({
+        grade: 10,
+        status: "GRADED",
+        rubricScores: [
+          { title: "Ý", score: 5 },
+          { title: "Lời", score: 5 },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          rubricScores: [
+            { title: "Ý", score: 5 },
+            { title: "Lời", score: 5 },
+          ],
+        }),
+      }),
+    );
   });
 });

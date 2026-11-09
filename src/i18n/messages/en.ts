@@ -62,6 +62,10 @@ export const en: Messages = {
     notFound: "Content not found.",
     network: "Network error. Please try again.",
     conflict: "This already exists.",
+    rubric: {
+      unknownCriterion: "This criterion is not in the rubric.",
+      scoreTooHigh: "The score is above the criterion's maximum.",
+    },
     validation: "Invalid data.",
     /** Gradebook export (D-407). The server returns KEYS only. */
     gradebookExport: {
