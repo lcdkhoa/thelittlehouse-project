@@ -310,6 +310,7 @@ describe("getAttentionItems", () => {
   it("returns high-risk integrity warnings grouped per lesson", async () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
+        id: "att1",
         userId: "u1",
         integrity: { risk: "high", awayCount: 2, copyCount: 1 },
         lesson: {
@@ -319,6 +320,7 @@ describe("getAttentionItems", () => {
         },
       },
       {
+        id: "att2",
         userId: "u1",
         integrity: { risk: "high", awayCount: 3, copyCount: 0 },
         lesson: {
@@ -351,6 +353,38 @@ describe("getAttentionItems", () => {
       copyCount: 1,
     });
     expect(mockedBuildGradebook).not.toHaveBeenCalled();
+  });
+
+  it("một học sinh thi lại hai lượt rủi ro cao ⇒ một mục, count = 1, attemptIds đủ cả hai", async () => {
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        id: "att1",
+        userId: "u1",
+        integrity: { risk: "high", awayCount: 1, copyCount: 0 },
+        lesson: {
+          id: "l1",
+          title: "Midterm",
+          module: { course: { id: "c1", title: "Course 1" } },
+        },
+      },
+      {
+        id: "att2",
+        userId: "u1",
+        integrity: { risk: "high", awayCount: 2, copyCount: 1 },
+        lesson: {
+          id: "l1",
+          title: "Midterm",
+          module: { course: { id: "c1", title: "Course 1" } },
+        },
+      },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+
+    const items = await getAttentionItems(teacher);
+
+    expect(items).toHaveLength(1);
+    expect(items[0].count).toBe(1);
+    expect(items[0].attemptIds).toEqual(["att1", "att2"]);
   });
 
   it("returns overdue assignments with missing submission counts", async () => {
@@ -416,6 +450,7 @@ describe("getAttentionItems", () => {
     const newerDue = new Date("2020-02-01T00:00:00Z");
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
+        id: "att-quiz",
         userId: "u1",
         integrity: { risk: "high", awayCount: 1, copyCount: 0 },
         lesson: {

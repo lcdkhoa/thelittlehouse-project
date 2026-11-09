@@ -38,6 +38,8 @@ export interface GradebookCell {
   integrity?: ProctorReport | null;
   /** Thời điểm giáo viên đánh dấu đã xem cảnh báo của chính lần thi này; null = chưa xem. */
   integrityReviewedAt?: Date | null;
+  /** id các lượt thi có cảnh báo liêm chính CHƯA xem của (học sinh, bài) — client gửi lại đúng danh sách này khi đánh dấu đã xem. */
+  integrityAttemptIds?: string[];
   questionTimes?: Record<string, number> | null;
   /**
    * Audio listening summary for a QUIZ cell (D-251). Cheap aggregate only — the
@@ -226,6 +228,7 @@ export async function buildGradebook(
           integrity: { not: Prisma.DbNull },
         },
         select: {
+          id: true,
           userId: true,
           lessonId: true,
           integrity: true,
@@ -243,8 +246,16 @@ export async function buildGradebook(
       integrityReviewedAt: Date | null;
     }
   >();
+  // id các lượt thi CHƯA xem cảnh báo, gom theo (học sinh, bài). Client gửi lại
+  // đúng danh sách này khi đánh dấu đã xem.
+  const unreviewedIdsByUserLesson = new Map<string, string[]>();
   for (const a of proctoredAttempts) {
     const key = `${a.userId}:${a.lessonId}`;
+    if (a.integrityReviewedAt == null) {
+      const ids = unreviewedIdsByUserLesson.get(key) ?? [];
+      ids.push(a.id);
+      unreviewedIdsByUserLesson.set(key, ids);
+    }
     // Ordered newest-first, so the first hit for a key IS the latest attempt.
     if (reportByUserLesson.has(key)) continue;
     reportByUserLesson.set(key, {
@@ -320,6 +331,7 @@ export async function buildGradebook(
           integrity: report?.integrity ?? null,
           questionTimes: report?.questionTimes ?? null,
           integrityReviewedAt: report?.integrityReviewedAt ?? null,
+          integrityAttemptIds: unreviewedIdsByUserLesson.get(`${u.id}:${item.lessonId}`) ?? [],
           audio: {
             limited: limitedByLesson.get(item.lessonId) ?? 0,
             exhausted: audioAcc?.exhausted.size ?? 0,

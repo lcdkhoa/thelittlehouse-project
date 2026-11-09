@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Divider, Stack, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
@@ -80,15 +80,14 @@ export default function IntegrityDetailDialog({
   const snackbar = useSnackbar();
   const report = cell?.integrity ?? null;
   const hasListen = (cell?.audio?.limited ?? 0) > 0;
+  // Đúng những lượt cảnh báo mà server đã dựng cho ô này — gửi lại nguyên danh sách.
+  const pendingIds = cell?.integrityAttemptIds ?? [];
 
   const [listen, setListen] = useState<AudioPlayQuestion[] | null>(null);
   const [listenError, setListenError] = useState(false);
   const [reviewedAt, setReviewedAt] = useState<Date | null>(cell?.integrityReviewedAt ?? null);
   const [reviewPending, setReviewPending] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
-  // Mốc dialog được nạp cho ô này — gửi kèm khi đánh dấu để không "review"
-  // luôn những lượt học sinh nộp sau thời điểm giáo viên mở dialog.
-  const loadedAtRef = useRef(new Date().toISOString());
 
   // Lazy: the timeline is only fetched once the teacher actually opens a cell that
   // has a budgeted audio question — it is deliberately absent from the gradebook
@@ -119,21 +118,19 @@ export default function IntegrityDetailDialog({
   // Re-sync when the dialog switches to another cell; router.refresh() brings the
   // server's stored value back through `cell`.
   useEffect(() => {
-    // Đổi ô ⇒ đổi mốc "đã nạp": chỉ đánh dấu những lượt có trước thời điểm này.
-    loadedAtRef.current = new Date().toISOString();
     setReviewedAt(cell?.integrityReviewedAt ?? null);
     setReviewError(null);
   }, [cell]);
 
   async function handleMarkReviewed() {
-    if (!lessonId || !userId) return;
+    if (!lessonId || pendingIds.length === 0) return;
     setReviewPending(true);
     setReviewError(null);
     try {
       const res = await apiFetch(`/api/lessons/${lessonId}/integrity-review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, before: loadedAtRef.current }),
+        body: JSON.stringify({ attemptIds: pendingIds }),
       });
       const json = (await res.json().catch(() => null)) as { error?: string } | null;
       if (res.ok) {
@@ -179,14 +176,14 @@ export default function IntegrityDetailDialog({
           ) : null}
         </Stack>
 
-        {report && lessonId && userId ? (
+        {report && lessonId ? (
           reviewedAt ? (
             <Typography variant="caption" color="text.secondary">
               {t("teach.gradebook.integrity.reviewedAt", {
                 time: formatDate(reviewedAt, locale, { withTime: true }),
               })}
             </Typography>
-          ) : (
+          ) : pendingIds.length > 0 ? (
             <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
               <ModernButton
                 buttonVariant="secondary"
@@ -198,7 +195,7 @@ export default function IntegrityDetailDialog({
               </ModernButton>
               {reviewError ? <ModernAlert severity="error">{reviewError}</ModernAlert> : null}
             </Stack>
-          )
+          ) : null
         ) : null}
 
         {report ? (

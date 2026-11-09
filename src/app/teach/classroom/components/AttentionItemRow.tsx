@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { differenceInCalendarDays } from "date-fns";
 import { useRouter } from "nextjs-toploader/app";
@@ -24,6 +24,8 @@ export interface AttentionRow {
   dueAt?: string | null;
   awayCount?: number;
   copyCount?: number;
+  /** Id các lượt cảnh báo chưa xem mà server đã dựng cho dòng này (chỉ INTEGRITY). */
+  attemptIds?: string[];
 }
 
 /** Ô tròn thay avatar cho các dòng không gắn với một học sinh cụ thể. */
@@ -51,9 +53,6 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [reviewPending, setReviewPending] = useState(false);
-  // Mốc trang được nạp: chỉ đánh dấu cảnh báo có trước thời điểm này, tránh
-  // "review" luôn một lượt học sinh nộp sau khi giáo viên mở trang.
-  const loadedAt = useRef(new Date().toISOString());
   const integrity = row.kind === "INTEGRITY";
   const days = row.dueAt ? differenceInCalendarDays(new Date(), new Date(row.dueAt)) : null;
   const href = integrity
@@ -68,7 +67,7 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
       const res = await apiFetch(`/api/lessons/${row.lessonId}/integrity-review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ before: loadedAt.current }),
+        body: JSON.stringify({ attemptIds: row.attemptIds }),
       });
       if (res.ok) router.refresh();
       else if (res.status === 403) snackbar.error(t("errors.forbidden"));
@@ -125,14 +124,17 @@ export default function AttentionItemRow({ row }: { row: AttentionRow }) {
         integrity ? (
           <>
             <ModernChip size="small" tone="error" label={t("teach.hub.attention.riskHigh")} />
-            <ModernButton
-              size="small"
-              buttonVariant="ghost"
-              loading={reviewPending}
-              onClick={(e) => void handleMarkReviewed(e)}
-            >
-              {t("teach.hub.attention.markAllReviewed")}
-            </ModernButton>
+            {/* Chỉ đánh dấu được khi server đã gửi kèm id của các lượt cảnh báo. */}
+            {row.attemptIds?.length ? (
+              <ModernButton
+                size="small"
+                buttonVariant="ghost"
+                loading={reviewPending}
+                onClick={(e) => void handleMarkReviewed(e)}
+              >
+                {t("teach.hub.attention.markAllReviewed")}
+              </ModernButton>
+            ) : null}
             <ModernButton
               size="small"
               buttonVariant="secondary"

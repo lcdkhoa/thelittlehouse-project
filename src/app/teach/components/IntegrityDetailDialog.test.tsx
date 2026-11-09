@@ -33,6 +33,7 @@ const cellWith = (over: Partial<Record<string, unknown>> = {}): GradebookCell =>
       ],
     },
     questionTimes: { q1: 12000, q2: 3000 },
+    integrityAttemptIds: ["att-1"],
     ...over,
   }) as unknown as GradebookCell;
 
@@ -141,8 +142,8 @@ describe("IntegrityDetailDialog", () => {
       body: expect.any(String),
     });
     const [, init] = (apiFetch.mock.calls as unknown as [string, { body: string }][])[0];
-    // `before` = mốc dialog được nạp, nên chỉ đánh dấu lượt đã có trước đó.
-    expect(JSON.parse(init.body)).toEqual({ userId: "u1", before: expect.any(String) });
+    // Gửi lại đúng danh sách id mà server đã dựng cho ô này.
+    expect(JSON.parse(init.body)).toEqual({ attemptIds: ["att-1"] });
     expect(refresh).toHaveBeenCalled();
     expect(
       screen.queryByRole("button", { name: "teach.gradebook.integrity.markReviewed" }),
@@ -153,7 +154,10 @@ describe("IntegrityDetailDialog", () => {
     renderT(
       <IntegrityDetailDialog
         {...baseProps}
-        cell={cellWith({ integrityReviewedAt: new Date("2026-11-09T03:00:00Z") })}
+        cell={cellWith({
+          integrityAttemptIds: [],
+          integrityReviewedAt: new Date("2026-11-09T03:00:00Z"),
+        })}
         userId="u1"
         lessonId="l1"
       />,

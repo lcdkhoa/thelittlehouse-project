@@ -66,17 +66,17 @@ beforeEach(() => {
 });
 
 describe("POST /api/lessons/[id]/integrity-review", () => {
-  it("giáo viên chủ khoá ⇒ 200 và đánh dấu cảnh báo chưa xem", async () => {
-    const res = await POST(makeReq(), params);
+  it("giáo viên chủ khoá ⇒ 200 và đánh dấu đúng cảnh báo được chọn", async () => {
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ reviewed: 2 });
 
     const args = lastUpdateManyArgs();
+    expect(args.where.id).toEqual({ in: ["a1", "a2"] });
     expect(args.where.lessonId).toBe("l1");
     expect(args.where.integrityReviewedAt).toBeNull();
-    expect("userId" in args.where).toBe(false);
     expect(args.data.integrityReviewedById).toBe("teacher1");
     expect(args.data.integrityReviewedAt).toBeInstanceOf(Date);
     expect(mockedRequirePermission).toHaveBeenCalledWith(
@@ -87,22 +87,17 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
     );
   });
 
-  it("body có userId ⇒ chỉ đánh dấu lượt của học sinh đó", async () => {
-    const res = await POST(makeReq({ userId: "u1" }), params);
-
-    expect(res.status).toBe(200);
-    expect(lastUpdateManyArgs().where.userId).toBe("u1");
-  });
-
   it("co-teacher ACCEPTED ⇒ 200", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "co-teacher1", role: "teacher" } as never);
     mockedRequirePermission.mockResolvedValue({
       user: { id: "co-teacher1", role: "teacher" },
     } as never);
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(200);
+    expect(lastUpdateManyArgs().where.id).toEqual({ in: ["a1", "a2"] });
+    expect(lastUpdateManyArgs().where.lessonId).toBe("l1");
     expect(lastUpdateManyArgs().data.integrityReviewedById).toBe("co-teacher1");
   });
 
@@ -112,9 +107,11 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       user: { id: "admin1", role: "admin" },
     } as never);
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(200);
+    expect(lastUpdateManyArgs().where.id).toEqual({ in: ["a1", "a2"] });
+    expect(lastUpdateManyArgs().where.lessonId).toBe("l1");
     expect(lastUpdateManyArgs().data.integrityReviewedById).toBe("admin1");
   });
 
@@ -123,7 +120,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       new AuthError(403, "You can only modify your own content"),
     );
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(403);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
@@ -134,7 +131,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       new AuthError(403, "You do not have permission to perform this action"),
     );
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(403);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
@@ -143,7 +140,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
   it("khách (không có phiên) ⇒ 401 và không cập nhật gì", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(401);
     expect(mockedRequirePermission).not.toHaveBeenCalled();
@@ -155,7 +152,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
     prismaMock.lesson.findUnique.mockResolvedValue(null);
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(401);
     expect(prismaMock.lesson.findUnique).not.toHaveBeenCalled();
@@ -165,7 +162,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
   it("không tìm thấy bài ⇒ 404", async () => {
     prismaMock.lesson.findUnique.mockResolvedValue(null);
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(404);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
@@ -178,7 +175,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       module: { courseId: "c1" },
     } as never);
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(404);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
@@ -187,15 +184,24 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
   it("không còn cảnh báo chưa xem ⇒ 200 { reviewed: 0 }", async () => {
     prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 0 });
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ reviewed: 0 });
+    expect(lastUpdateManyArgs().where.id).toEqual({ in: ["a1", "a2"] });
+    expect(lastUpdateManyArgs().where.lessonId).toBe("l1");
   });
 
-  it("body không hợp lệ ⇒ 400", async () => {
-    const res = await POST(makeReq({ userId: "" }), params);
+  it("body rỗng ⇒ 400", async () => {
+    const res = await POST(makeReq({}), params);
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("attemptIds rỗng ⇒ 400", async () => {
+    const res = await POST(makeReq({ attemptIds: [] }), params);
 
     expect(res.status).toBe(400);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
@@ -211,7 +217,7 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       new AuthError(403, "You do not have permission to perform this action"),
     );
 
-    const res = await POST(makeReq(), params);
+    const res = await POST(makeReq({ attemptIds: ["a1", "a2"] }), params);
 
     expect(res.status).toBe(403);
     expect(mockedRequirePermission).toHaveBeenCalledWith(
@@ -220,22 +226,6 @@ describe("POST /api/lessons/[id]/integrity-review", () => {
       "submission",
       { courseId: "c1" },
     );
-    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("body có before ⇒ chỉ đánh dấu lượt được tạo trước mốc đó", async () => {
-    const res = await POST(makeReq({ before: "2026-11-09T03:00:00.000Z" }), params);
-
-    expect(res.status).toBe(200);
-    expect(lastUpdateManyArgs().where.createdAt).toEqual({
-      lte: new Date("2026-11-09T03:00:00.000Z"),
-    });
-  });
-
-  it("before không phải ISO datetime ⇒ 400", async () => {
-    const res = await POST(makeReq({ before: "nope" }), params);
-
-    expect(res.status).toBe(400);
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
   });
 });

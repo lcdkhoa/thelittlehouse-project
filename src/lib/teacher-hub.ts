@@ -346,6 +346,8 @@ export interface AttentionItem {
   /** INTEGRITY: gộp từ các báo cáo, để viết dòng phụ. */
   awayCount?: number;
   copyCount?: number;
+  /** INTEGRITY: id của mọi lượt thi rủi ro cao chưa xem — client gửi lại khi đánh dấu đã xem. */
+  attemptIds?: string[];
 }
 
 /**
@@ -421,6 +423,7 @@ export async function getAttentionItems(
     orderBy: { createdAt: "desc" },
     take: ATTENTION_SCAN_CAP,
     select: {
+      id: true,
       userId: true,
       integrity: true,
       lesson: {
@@ -433,7 +436,7 @@ export async function getAttentionItems(
     },
   });
 
-  type IntegrityAcc = AttentionItem & { users: Set<string> };
+  type IntegrityAcc = AttentionItem & { users: Set<string>; attemptIds: string[] };
   const integrityByLesson = new Map<string, IntegrityAcc>();
   for (const a of attempts) {
     const report = a.integrity as unknown as ProctorReport | null;
@@ -448,8 +451,11 @@ export async function getAttentionItems(
       count: 0,
       awayCount: 0,
       copyCount: 0,
+      attemptIds: [],
       users: new Set<string>(),
     };
+    // Gom đủ id của MỌI lượt rủi ro cao (kể cả lượt thi lại của cùng một em) để client gửi lại.
+    acc.attemptIds.push(a.id);
     // Một học sinh thi lại nhiều lần vẫn chỉ là MỘT người cần xem lại.
     if (!acc.users.has(a.userId)) {
       acc.users.add(a.userId);
@@ -708,7 +714,7 @@ export async function getCourseLessonStats(
         ? Math.round(scored.reduce((s, v) => s + v, 0) / scored.length)
         : null,
       dueAt,
-      // Cảnh báo đã được xem lại thì không còn là rủi ro cao (khớp getAttentionItems).
+      // Chỉ xét lượt mới nhất của mỗi em (theo sổ điểm); hộp việc đếm mọi lượt rủi ro cao chưa xem — hai con số có thể khác.
       highRisk: cells.filter((c) => c?.integrity?.risk === "high" && !c?.integrityReviewedAt)
         .length,
     };

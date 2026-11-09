@@ -137,6 +137,7 @@ describe("buildGradebook", () => {
       integrity: null,
       questionTimes: null,
       integrityReviewedAt: null,
+      integrityAttemptIds: [],
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
     expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
@@ -268,6 +269,7 @@ describe("buildGradebook", () => {
       integrity: null,
       questionTimes: null,
       integrityReviewedAt: null,
+      integrityAttemptIds: [],
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
   });
@@ -276,7 +278,7 @@ describe("buildGradebook", () => {
   function armProctoredCourse() {
     prismaMock.lesson.findMany.mockResolvedValue([
       {
-        id: "lq",
+        id: "l1",
         title: "Quiz",
         type: "QUIZ",
         sortOrder: 0,
@@ -290,7 +292,7 @@ describe("buildGradebook", () => {
       { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
     ]);
     prismaMock.quizAttempt.groupBy.mockResolvedValue([
-      { userId: "u1", lessonId: "lq", _max: { score: 90 } },
+      { userId: "u1", lessonId: "l1", _max: { score: 90 } },
     ]);
     prismaMock.question.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([]);
@@ -303,20 +305,20 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "high", awayCount: 4, copyCount: 6 },
         questionTimes: { q1: 3_000 },
       },
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "low", awayCount: 0, copyCount: 0 },
         questionTimes: { q1: 90_000 },
       },
     ]);
 
     const gb = await buildGradebook("c1");
-    const cell = gb.students[0].cells.lq;
+    const cell = gb.students[0].cells.l1;
     expect(cell.integrity).toMatchObject({ risk: "high", awayCount: 4 });
     expect(cell.questionTimes).toEqual({ q1: 3_000 });
   });
@@ -326,7 +328,7 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);
 
     const gb = await buildGradebook("c1");
-    const cell = gb.students[0].cells.lq;
+    const cell = gb.students[0].cells.l1;
     expect(cell.score).toBe(90);
     expect(cell.integrity).toBeNull();
     expect(cell.questionTimes).toBeNull();
@@ -338,14 +340,14 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "high", awayCount: 2, copyCount: 1 },
         questionTimes: { q1: 3_000 },
         integrityReviewedAt: reviewedAt,
       },
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "low", awayCount: 0, copyCount: 0 },
         questionTimes: { q1: 90_000 },
         integrityReviewedAt: null,
@@ -353,7 +355,32 @@ describe("buildGradebook", () => {
     ]);
     // The stamp must describe the SAME sitting that supplied `integrity`.
     const gb = await buildGradebook("c1");
-    expect(gb.students[0].cells.lq.integrityReviewedAt).toEqual(reviewedAt);
+    expect(gb.students[0].cells.l1.integrityReviewedAt).toEqual(reviewedAt);
+  });
+
+  it("collects the ids of every unreviewed attempt, not just the latest", async () => {
+    armProctoredCourse();
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        id: "att-new",
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "high", awayCount: 2, copyCount: 1 },
+        questionTimes: { q1: 3_000 },
+        integrityReviewedAt: new Date("2026-11-09T03:00:00Z"),
+      },
+      {
+        id: "att-old",
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "low", awayCount: 0, copyCount: 0 },
+        questionTimes: { q1: 90_000 },
+        integrityReviewedAt: null,
+      },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells.l1.integrityAttemptIds).toEqual(["att-old"]);
   });
 });
 

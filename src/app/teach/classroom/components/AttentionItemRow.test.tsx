@@ -38,6 +38,7 @@ const row = (over: Partial<AttentionRow> = {}): AttentionRow => ({
   count: 2,
   awayCount: 3,
   copyCount: 1,
+  attemptIds: ["a1", "a2"],
   ...over,
 });
 
@@ -59,7 +60,7 @@ describe("AttentionItemRow — mark as reviewed", () => {
       body: expect.any(String),
     });
     const [, init] = (apiFetch.mock.calls as unknown as [string, { body: string }][])[0];
-    expect(JSON.parse(init.body)).toEqual({ before: expect.any(String) });
+    expect(JSON.parse(init.body)).toEqual({ attemptIds: ["a1", "a2"] });
     // stopPropagation: the row itself must NOT open the gradebook.
     expect(push).not.toHaveBeenCalled();
   });
@@ -71,6 +72,14 @@ describe("AttentionItemRow — mark as reviewed", () => {
       />,
       { locale: "en" },
     );
+    expect(
+      screen.queryByRole("button", { name: "teach.hub.attention.markAllReviewed" }),
+    ).not.toBeInTheDocument();
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("offers no review button on an INTEGRITY row without attempt ids", () => {
+    renderWithProviders(<AttentionItemRow row={row({ attemptIds: [] })} />, { locale: "en" });
     expect(
       screen.queryByRole("button", { name: "teach.hub.attention.markAllReviewed" }),
     ).not.toBeInTheDocument();

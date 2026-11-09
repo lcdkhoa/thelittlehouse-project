@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/lessons/[id]/integrity-review ──────────────────────────────────
-// Mark a quiz lesson's integrity warnings as reviewed (teaching team / admin, D-441).
-// `userId` absent ⇒ every unreviewed warning of the lesson.
+// Đánh dấu đã xem đúng các cảnh báo gian lận mà trang đã hiển thị (teaching team / admin, D-441).
+// Chỉ các lượt thuộc bài này, đang có cảnh báo và chưa xem mới được cập nhật.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -35,15 +35,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(404, "Lesson not found");
     }
 
-    const { userId, before } = integrityReviewSchema.parse(await req.json().catch(() => ({})));
+    const { attemptIds } = integrityReviewSchema.parse(await req.json().catch(() => ({})));
 
     const res = await prisma.quizAttempt.updateMany({
       where: {
+        id: { in: attemptIds },
         lessonId: id,
         integrity: { not: Prisma.DbNull },
         integrityReviewedAt: null,
-        ...(userId ? { userId } : {}),
-        ...(before ? { createdAt: { lte: new Date(before) } } : {}),
       },
       data: { integrityReviewedAt: new Date(), integrityReviewedById: user.id },
     });
