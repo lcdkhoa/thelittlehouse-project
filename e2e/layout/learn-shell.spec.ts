@@ -102,7 +102,7 @@ test.describe("khung học sinh", () => {
 
     expect(chipsData.hrefs).toEqual([
       "/my-learning",
-      "/my-learning/completed",
+      "/my-learning/schedule",
       "/my-learning/notes",
       "/my-learning/certificates",
     ]);
