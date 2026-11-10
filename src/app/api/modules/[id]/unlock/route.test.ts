@@ -5,10 +5,11 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 /**
  * API-handler tests for POST /api/modules/[id]/unlock (password unlock).
  *
- * Mocked seams: prisma, auth (real AuthError; requireAuth + assertLearner),
- * course-access (getCourseViewAccess), rate-limit (no-op). The password
- * verification (module-password) is REAL/pure — we store a real hash of the
- * expected password on the mocked module row and drive both branches.
+ * Mocked seams: prisma, auth (real AuthError; getAuthContext + assertLearner),
+ * course-access (getCourseViewAccess), rate-limit (no-op), guest helpers
+ * (share-access / guest-sign / client-ip). The password verification
+ * (module-password) is REAL/pure — we store a real hash of the expected
+ * password on the mocked module row and drive both branches.
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -23,7 +24,7 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn(), assertLearner: vi.fn() };
+  return { AuthError, getAuthContext: vi.fn(), requireAuth: vi.fn(), assertLearner: vi.fn() };
 });
 
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
@@ -33,16 +34,26 @@ vi.mock("@/lib/rate-limit", () => {
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
 
+// Nhánh khách (Guest #8): access-unlock gọi ba helper này — mock để test
+// không phụ thuộc HMAC / header thật. Không case nào ở đây dùng `?share=`.
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+vi.mock("@/lib/guest-sign", () => ({
+  guestUnlockCookieName: (courseId: string) => `lh-guest-unlock-${courseId}`,
+  signGuest: vi.fn(() => "signed-guest-token"),
+  verifyGuest: vi.fn(() => null),
+}));
+vi.mock("@/lib/client-ip", () => ({ clientIp: vi.fn(() => "127.0.0.1") }));
+
 // Cookie mở-khoá-mô-phỏng (D-349) — nhánh simulate ghi vào đây thay vì ModuleUnlock.
 const cookieStore = { get: vi.fn(), set: vi.fn() };
 vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
 
 import { POST } from "./route";
-import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
+import { AuthError, assertLearner, getAuthContext } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { hashModulePassword } from "@/lib/module-password";
 
-const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 
@@ -60,7 +71,7 @@ const teacher = { id: "t1", email: "t@x.com", role: "teacher" };
 const storedHash = hashModulePassword("correct-horse");
 
 function armAccessible() {
-  mockedRequireAuth.mockResolvedValue(learner as never);
+  mockedGetAuthContext.mockResolvedValue({ user: learner } as never);
   mockedAssertLearner.mockReturnValue(undefined);
   prismaMock.module.findUnique.mockResolvedValue({ passwordHash: storedHash, courseId: "c1" });
   mockedGetCourseViewAccess.mockResolvedValue({
@@ -107,7 +118,7 @@ describe("POST /api/modules/[id]/unlock", () => {
   });
 
   it("returns 404 when the module does not exist", async () => {
-    mockedRequireAuth.mockResolvedValue(learner as never);
+    mockedGetAuthContext.mockResolvedValue({ user: learner } as never);
     mockedAssertLearner.mockReturnValue(undefined);
     prismaMock.module.findUnique.mockResolvedValue(null);
 
@@ -116,7 +127,7 @@ describe("POST /api/modules/[id]/unlock", () => {
   });
 
   it("returns 400 when the module is not password protected", async () => {
-    mockedRequireAuth.mockResolvedValue(learner as never);
+    mockedGetAuthContext.mockResolvedValue({ user: learner } as never);
     mockedAssertLearner.mockReturnValue(undefined);
     prismaMock.module.findUnique.mockResolvedValue({ passwordHash: null, courseId: "c1" });
     mockedGetCourseViewAccess.mockResolvedValue({
@@ -143,7 +154,7 @@ describe("POST /api/modules/[id]/unlock", () => {
   });
 
   it("blocks a teacher via assertLearner (403)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "t1", email: "t@x.com", role: "teacher" } as never);
+    mockedGetAuthContext.mockResolvedValue({ user: teacher } as never);
     mockedAssertLearner.mockImplementation(() => {
       throw new AuthError(403, "Teachers cannot participate in courses as learners");
     });
@@ -154,7 +165,8 @@ describe("POST /api/modules/[id]/unlock", () => {
   });
 
   it("returns 401 when unauthenticated", async () => {
-    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    // Không có user VÀ không có ?share= ⇒ khách không hợp lệ ⇒ 401.
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
 
     const res = await POST(makeReq({ password: "x" }), params);
     expect(res.status).toBe(401);
@@ -164,7 +176,7 @@ describe("POST /api/modules/[id]/unlock", () => {
   describe("?simulate=1", () => {
     /** Nhân sự của khóa: chủ khóa / trợ giảng ACCEPTED / admin — `isOwnerOrAdmin`. */
     function armStaff(user = teacher) {
-      mockedRequireAuth.mockResolvedValue(user as never);
+      mockedGetAuthContext.mockResolvedValue({ user } as never);
       mockedAssertLearner.mockImplementation((u: { role: string }) => {
         if (u.role === "teacher") {
           throw new AuthError(403, "Teachers cannot participate in courses as learners");
@@ -237,7 +249,7 @@ describe("POST /api/modules/[id]/unlock", () => {
     });
 
     it("giáo viên NGOÀI đội ngũ khóa không dùng được nhánh mô phỏng (403)", async () => {
-      mockedRequireAuth.mockResolvedValue(teacher as never);
+      mockedGetAuthContext.mockResolvedValue({ user: teacher } as never);
       mockedAssertLearner.mockImplementation(() => {
         throw new AuthError(403, "Teachers cannot participate in courses as learners");
       });
@@ -267,7 +279,7 @@ describe("POST /api/modules/[id]/unlock", () => {
     });
 
     it("module không đặt mật khẩu ⇒ 400 kể cả khi mô phỏng", async () => {
-      mockedRequireAuth.mockResolvedValue(teacher as never);
+      mockedGetAuthContext.mockResolvedValue({ user: teacher } as never);
       prismaMock.module.findUnique.mockResolvedValue({ passwordHash: null, courseId: "c1" });
       mockedGetCourseViewAccess.mockResolvedValue({
         visibility: "PUBLIC",
