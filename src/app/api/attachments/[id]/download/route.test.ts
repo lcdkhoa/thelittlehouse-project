@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/lesson-attachments", () => ({ canDownloadAttachment: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
 vi.mock("@/lib/prisma", () => ({
   prisma: { lessonAttachment: { findUnique: vi.fn() } },
 }));
@@ -13,11 +17,17 @@ import { GET } from "./route";
 import { getCurrentUser } from "@/lib/auth";
 import { canDownloadAttachment } from "@/lib/lesson-attachments";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { presignAttachmentGet } from "@/utils/attachment-content";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const params = { params: Promise.resolve({ id: "a1" }) };
-const req = () => new Request("http://x/api/attachments/a1/download") as never;
+const req = (url = "http://x/api/attachments/a1/download", headers: Record<string, string> = {}) =>
+  ({
+    url,
+    headers: new Headers(headers),
+    nextUrl: new URL(url),
+  }) as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,10 +75,60 @@ describe("GET /api/attachments/[id]/download", () => {
     expect(res.status).toBe(404);
   });
 
-  it("403 với khách chưa đăng nhập", async () => {
+  it("403 với khách chưa đăng nhập không có share token", async () => {
     asMock(getCurrentUser).mockResolvedValue(null);
     asMock(canDownloadAttachment).mockResolvedValue(false);
     const res = await GET(req(), params);
     expect(res.status).toBe(403);
+    expect(enforceRateLimit).not.toHaveBeenCalled();
+  });
+
+  describe("Guest mode (D-443 #7)", () => {
+    it("302 sang presigned URL khi khách có share token hợp lệ và được phép", async () => {
+      asMock(getCurrentUser).mockResolvedValue(null);
+      asMock(canDownloadAttachment).mockResolvedValue(true);
+
+      const res = await GET(
+        req("http://x/api/attachments/a1/download?share=valid-token", {
+          "x-forwarded-for": "192.0.2.1",
+        }),
+        params,
+      );
+
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe("https://signed.example/get");
+      expect(enforceRateLimit).toHaveBeenCalledWith(
+        "guest-download:192.0.2.1",
+        expect.objectContaining({ name: "download", limit: 60, windowSec: 60 }),
+      );
+      expect(canDownloadAttachment).toHaveBeenCalledWith(expect.anything(), null, {
+        shareToken: "valid-token",
+      });
+    });
+
+    it("403 khi khách có share token nhưng canDownloadAttachment từ chối (bài khoá / token sai)", async () => {
+      asMock(getCurrentUser).mockResolvedValue(null);
+      asMock(canDownloadAttachment).mockResolvedValue(false);
+
+      const res = await GET(req("http://x/api/attachments/a1/download?share=bad-token"), params);
+
+      expect(res.status).toBe(403);
+      expect(presignAttachmentGet).not.toHaveBeenCalled();
+    });
+
+    it("không kích hoạt rate limit của khách khi người dùng đã đăng nhập mang theo share token", async () => {
+      asMock(getCurrentUser).mockResolvedValue({ id: "s1", role: "student", email: "s@x" });
+      asMock(canDownloadAttachment).mockResolvedValue(true);
+
+      const res = await GET(req("http://x/api/attachments/a1/download?share=token"), params);
+
+      expect(res.status).toBe(302);
+      expect(enforceRateLimit).not.toHaveBeenCalled();
+      expect(canDownloadAttachment).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: "s1" }),
+        { shareToken: undefined },
+      );
+    });
   });
 });

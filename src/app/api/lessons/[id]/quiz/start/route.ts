@@ -2,11 +2,13 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { signGuest } from "@/lib/guest-sign";
+import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { verifyShareToken } from "@/lib/share-access";
 import { getProctorPolicy } from "@/lib/proctor-config";
-import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { stripGroup, type GroupData } from "@/lib/group-question";
@@ -42,14 +44,27 @@ export async function POST(req: NextRequest, { params }: Params) {
     const user = ctx.user;
     // Mô phỏng học sinh chặt (D-349) — chốt thứ hai nằm ở guard khoá module bên
     // dưới; thiếu nó thì khoá chỉ là trang trí, server vẫn phát đề.
-    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
-    const gate = await getLessonGate(id, user, { simulate });
+    const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
+    const shareToken = req.nextUrl?.searchParams?.get("share");
+    const isGuest = !user && !!shareToken;
+
+    if (isGuest) {
+      await enforceRateLimit("guest-quiz-start:" + clientIp(req), {
+        name: "quiz-start",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, {
+      simulate,
+      guestToken: isGuest ? shareToken : undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Share token access (D-233): a visitor (guest or logged-in non-enrolled user)
+    // Share token access (D-233, D-443): a visitor (guest or logged-in non-enrolled user)
     // whose token matches the lesson's course walks the exact student exam draw
     // but persists NOTHING — just like preview. The token grants access in place of canView.
-    const shareToken = req.nextUrl.searchParams.get("share");
     const needsToken = !user || !gate.canView;
     const validShareToken =
       needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
@@ -64,7 +79,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // set + returns the timer — but persists NOTHING (no attempt, no enrollment
     // requirement, no cap). Honored only for owner/admin so students can't dodge
     // attempt tracking with ?preview=1.
-    const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
+    const preview = req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin;
     // Ephemeral = draw without persisting: owner/admin preview OR non-enrolled viewer OR anonymous guest.
     const ephemeral = preview || !gate.canView || !user;
     // Teachers author, they don't learn (D-150) — but preview is an authoring
@@ -152,11 +167,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         type: q.type,
         points: q.points,
         ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
-        // Mô phỏng chặt ĐƯỢC cấp ngân sách để giáo viên cảm nhận đúng giới hạn,
-        // dù vẫn ephemeral: số lượt đã dùng luôn 0 (không có attempt để đếm) và
-        // client tự đếm trong phiên mô phỏng (D-349). Preview LỎNG và guest thì
-        // vẫn không có ngân sách — giữ nguyên D-250.
-        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate)
+        // Audio budget (D-250, D-443 #18): signed-in learner, teacher simulation, or guest.
+        // For guest/simulate, audioPlaysUsed is 0; client counts locally.
+        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate || isGuest)
           ? {
               audioMaxPlays: resolveAudioMaxPlays(q.data),
               audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
@@ -265,6 +278,20 @@ export async function POST(req: NextRequest, { params }: Params) {
       return { ...base, options: opts, data: null };
     });
 
+    let guestTicket: string | undefined;
+    if (isGuest) {
+      const durationSec = quiz.timeLimitSeconds ?? 3600;
+      guestTicket = signGuest(
+        {
+          lessonId: id,
+          startedAt: startedAt?.toISOString() ?? new Date().toISOString(),
+          served: served.map((s: ServedEntry) => s.questionId),
+        },
+        "quiz",
+        durationSec + 600,
+      );
+    }
+
     return jsonOk({
       attemptId,
       startedAt,
@@ -273,6 +300,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       questions,
       // Proctoring policy (D-182). null = this course is not proctored.
       proctor: await getProctorPolicy(gate.courseId),
+      guestTicket,
     });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/start");

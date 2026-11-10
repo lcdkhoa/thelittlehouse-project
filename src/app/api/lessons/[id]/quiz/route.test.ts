@@ -30,6 +30,11 @@ vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureFo
 
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
+
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
 vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
@@ -40,6 +45,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { verifyShareToken } from "@/lib/share-access";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -49,10 +55,15 @@ const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
-function makeReq(body?: unknown, url = "http://localhost/api/lessons/l1/quiz"): NextRequest {
+function makeReq(
+  body?: unknown,
+  url = "http://localhost/api/lessons/l1/quiz",
+  headers: Record<string, string> = {},
+): NextRequest {
   return {
-    headers: new Headers(),
+    headers: new Headers(headers),
     method: "PUT",
     url,
     nextUrl: new URL(url),
@@ -441,17 +452,27 @@ describe("GET /api/lessons/[id]/quiz", () => {
       expect(body.data.questions[0].audioMaxPlays).toBe(0);
     });
 
-    it("a guest gets NO budget at all (nothing to count against)", async () => {
+    it("a guest gets audio budget with audioPlaysUsed: 0 (D-443 #18)", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(learnerGate as never);
       prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
 
-      const res = await GET(makeReq(), params);
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/quiz?share=tok", {
+          "x-forwarded-for": "198.51.100.99",
+        }),
+        params,
+      );
       const body = await res.json();
 
-      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+      expect(body.data.questions[0].audioMaxPlays).toBe(2);
+      expect(body.data.questions[0].audioPlaysUsed).toBe(0);
       // …and no pointless budget query is issued for them either.
       expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-quiz:198.51.100.99",
+        expect.objectContaining({ name: "quiz", limit: 60, windowSec: 60 }),
+      );
     });
 
     it("the owner's preview gets no budget (the full record has no top-level budget fields)", async () => {

@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requireAuth } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { discussionMessageSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -32,16 +34,60 @@ function shape(m: {
   };
 }
 
+function shapeGuest(m: {
+  id: string;
+  body: string;
+  imageUrl: string | null;
+  parentId: string | null;
+  createdAt: Date;
+  user: { role: string | null } | null;
+}) {
+  const role =
+    m.user?.role?.toLowerCase() === "teacher" || m.user?.role?.toLowerCase() === "admin"
+      ? "TEACHER"
+      : "STUDENT";
+  return {
+    id: m.id,
+    body: m.body,
+    imageUrl: m.imageUrl,
+    parentId: m.parentId,
+    createdAt: m.createdAt,
+    author: { role },
+  };
+}
+
 // ─── GET /api/lessons/[id]/discussion ─────────────────────────────────────────
 // Thread for a lesson (gated like its content). Flat list; the client nests by parentId.
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const gate = await getLessonGate(id, ctx.user);
+    const shareToken = req.nextUrl?.searchParams.get("share");
+    const isGuest = !ctx.user && !!shareToken;
+
+    if (isGuest) {
+      await enforceRateLimit("guest-discussion:" + clientIp(req), {
+        name: "discussion",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, ctx.user, {
+      guestToken: isGuest ? shareToken : undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    if (isGuest) {
+      const messages = await prisma.discussionMessage.findMany({
+        where: { lessonId: id },
+        orderBy: { createdAt: "asc" },
+        include: { user: { select: { role: true } } },
+      });
+      return jsonOk(messages.map(shapeGuest));
+    }
 
     const messages = await prisma.discussionMessage.findMany({
       where: { lessonId: id },

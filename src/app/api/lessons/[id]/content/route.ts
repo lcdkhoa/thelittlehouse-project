@@ -1,12 +1,14 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { DomainError } from "@/lib/domain-error";
 import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
 import { syncBodyMediaRefs } from "@/lib/media-body-refs";
 import { collectBodyMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { verifyShareToken } from "@/lib/share-access";
 import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { lessonContentSchema } from "@/lib/validation";
@@ -28,11 +30,24 @@ export async function GET(req: NextRequest, { params }: Params) {
     // cần sửa: nó vốn không có đường vòng cho nhân sự, vì computeModuleLock đã
     // trả sẵn câu trả lời đúng cho từng vai.
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
-    const gate = await getLessonGate(id, ctx.user, { simulate });
+    const shareToken = req.nextUrl.searchParams.get("share");
+    const isGuest = !ctx.user && !!shareToken;
+
+    if (isGuest) {
+      await enforceRateLimit("guest-content:" + clientIp(req), {
+        name: "content",
+        limit: 120,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, ctx.user, {
+      simulate,
+      guestToken: isGuest ? shareToken : undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
     // Access via share token (D-233): a valid token grants read access to a
     // shared (e.g. PRIVATE) course's bodies in place of canView, regardless of login state.
-    const shareToken = req.nextUrl.searchParams.get("share");
     const hasShareAccess =
       gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
     if (!hasShareAccess) return jsonError(404, "Lesson not found");

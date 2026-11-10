@@ -9,6 +9,11 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
+
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -27,13 +32,25 @@ vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 import { GET, POST } from "./route";
 import { AuthError, getAuthContext, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
-function makeReq(body?: unknown): NextRequest {
-  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+function makeReq(
+  body?: unknown,
+  url = "http://localhost/api/lessons/l1/discussion",
+  headers: Record<string, string> = {},
+): NextRequest {
+  const u = new URL(url);
+  return {
+    headers: new Headers(headers),
+    nextUrl: u,
+    url,
+    json: async () => body,
+  } as unknown as NextRequest;
 }
 
 const params = { params: Promise.resolve({ id: "l1" }) };
@@ -257,5 +274,105 @@ describe("POST /api/lessons/[id]/discussion", () => {
 
     const res = await POST(makeReq({ body: "hi" }), params);
     expect(res.status).toBe(401);
+  });
+
+  describe("Guest mode (D-443 #4)", () => {
+    it("returns anonymous-shaped messages without userId, name, image, or email in JSON payload", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      prismaMock.discussionMessage.findMany.mockResolvedValue([
+        {
+          id: "m1",
+          body: "Hello class",
+          imageUrl: null,
+          parentId: null,
+          createdAt: new Date("2026-02-01"),
+          user: { role: "student" },
+        } as never,
+        {
+          id: "m2",
+          body: "Hello student",
+          imageUrl: "https://img.example/1.png",
+          parentId: "m1",
+          createdAt: new Date("2026-02-01T01:00:00Z"),
+          user: { role: "teacher" },
+        } as never,
+      ]);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/discussion?share=valid-token", {
+          "x-forwarded-for": "198.51.100.5",
+        }),
+        params,
+      );
+      const jsonText = await res.text();
+      const body = JSON.parse(jsonText);
+
+      expect(res.status).toBe(200);
+      expect(body.success).toBe(true);
+      expect(body.data).toHaveLength(2);
+
+      // Verify guest shape: only author.role ("STUDENT" / "TEACHER")
+      expect(body.data[0].author).toEqual({ role: "STUDENT" });
+      expect(body.data[1].author).toEqual({ role: "TEACHER" });
+
+      // Scan entire JSON text: must NOT contain personal identifiers or sensitive keys
+      expect(jsonText).not.toContain('"userId"');
+      expect(jsonText).not.toContain('"name"');
+      expect(jsonText).not.toContain('"email"');
+      expect(jsonText).not.toContain('"image"'); // note: imageUrl is a field of message, not user avatar "image"
+
+      // Rate limit check
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-discussion:198.51.100.5",
+        expect.objectContaining({ name: "discussion", limit: 60, windowSec: 60 }),
+      );
+
+      // Verify NO DB writes occurred
+      expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+      expect(prismaMock.discussionMessage.update).not.toHaveBeenCalled();
+      expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 when guest share token fails gate", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(null);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/discussion?share=bad-token"),
+        params,
+      );
+      expect(res.status).toBe(404);
+    });
+
+    it("does not rate limit or anonymize when an authenticated user provides share token", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      prismaMock.discussionMessage.findMany.mockResolvedValue([dbMessage]);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/discussion?share=token"),
+        params,
+      );
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data[0].author).toEqual({ name: "Stu", image: null, role: "student" });
+      expect(mockedEnforceRateLimit).not.toHaveBeenCalled();
+    });
+
+    it("rejects guest POST with 401", async () => {
+      mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+      const res = await POST(
+        makeReq(
+          { body: "guest trying to post" },
+          "http://localhost/api/lessons/l1/discussion?share=token",
+        ),
+        params,
+      );
+      expect(res.status).toBe(401);
+      expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+    });
   });
 });

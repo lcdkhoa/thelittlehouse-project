@@ -41,11 +41,16 @@ vi.mock("@/utils/lesson-content", () => ({
 }));
 
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
 
 import { GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { verifyShareToken } from "@/lib/share-access";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
@@ -169,6 +174,23 @@ describe("GET /api/lessons/[id]/content", () => {
     const res = await GET(makeReq(undefined, "?share=tok"), params);
     expect(res.status).toBe(200);
     expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
+  });
+
+  it("khách token đúng: áp dụng rate limit guest-content theo IP (D-443)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const req = makeReq(undefined, "?share=valid-tok");
+    req.headers.set("x-forwarded-for", "198.51.100.5");
+    const res = await GET(req, params);
+    expect(res.status).toBe(200);
+    expect(enforceRateLimit).toHaveBeenCalledWith("guest-content:198.51.100.5", {
+      name: "content",
+      limit: 120,
+      windowSec: 60,
+    });
   });
 
   it("serves the body to a logged-in user with a valid share token when course is not directly viewable", async () => {

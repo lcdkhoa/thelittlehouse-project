@@ -10,7 +10,8 @@ import {
   sanitizeAnswer,
   stripQuestionHints,
 } from "@/lib/assignment-questions";
-import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, getAuthContext, requireAuth } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
@@ -18,6 +19,7 @@ import { DomainError } from "@/lib/domain-error";
 import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   getSubmissionFileUrl,
   isSubmissionFileKey,
@@ -39,14 +41,42 @@ type Attachment = { key: string; name: string; size: number; mime: string };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const user = await requireAuth(req);
-    const gate = await getLessonGate(id, user);
+    const { user } = await getAuthContext(req);
+    const shareToken = req.nextUrl?.searchParams.get("share");
+    const isGuest = !user && !!shareToken;
+
+    if (!user && !isGuest) {
+      throw new AuthError(401, "Authentication required");
+    }
+
+    if (isGuest) {
+      await enforceRateLimit("guest-submissions:" + clientIp(req), {
+        name: "submissions",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, { guestToken: isGuest ? shareToken : undefined });
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
     if (!assignment)
       return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
+
+    if (isGuest) {
+      // Nhánh khách (Guest #1): trả publicAssignment, submission: null, không ghi gì DB
+      const questions = parseQuestions(assignment.questions);
+      const publicAssignment = {
+        ...assignment,
+        dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
+        questions: stripQuestionHints(questions),
+      };
+      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
+    }
+
+    if (!user) throw new AuthError(401, "Authentication required");
 
     if (gate.isOwnerOrAdmin) {
       // Đ9/§5.9 — free-learner submissions stay out of the grading queue. Without

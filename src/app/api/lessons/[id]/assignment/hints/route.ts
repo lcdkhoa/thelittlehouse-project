@@ -1,10 +1,12 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { hintsUnlocked, parseQuestions } from "@/lib/assignment-questions";
-import { requireAuth } from "@/lib/auth";
+import { AuthError, getAuthContext } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,8 +22,23 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const user = await requireAuth(req);
-    const gate = await getLessonGate(id, user);
+    const { user } = await getAuthContext(req);
+    const shareToken = req.nextUrl?.searchParams.get("share");
+    const isGuest = !user && !!shareToken;
+
+    if (!user && !isGuest) {
+      throw new AuthError(401, "Authentication required");
+    }
+
+    if (isGuest) {
+      await enforceRateLimit("guest-hints:" + clientIp(req), {
+        name: "hints",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, { guestToken: isGuest ? shareToken : undefined });
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
@@ -34,21 +51,29 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonOk({ available: false, locked: true, hints: [] });
     }
 
-    // A teacher never submits, so skip the lookup rather than let it decide.
-    const submission = gate.isOwnerOrAdmin
-      ? null
-      : await prisma.submission.findUnique({
-          where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
-          select: { id: true },
-        });
+    let unlocked = false;
+    if (isGuest) {
+      // Guest #3 hints nhánh khách: chỉ mở khi dueAt && !allowLate && now > dueAt (hạn khoá), còn lại locked: true
+      const dueAt = resolveDueAt(assignment.dueAt, gate.lessonOverride);
+      unlocked = Boolean(dueAt && !assignment.allowLate && new Date() > dueAt);
+    } else {
+      // A teacher never submits, so skip the lookup rather than let it decide.
+      const submission = gate.isOwnerOrAdmin
+        ? null
+        : await prisma.submission.findUnique({
+            where: { assignmentId_userId: { assignmentId: assignment.id, userId: user!.id } },
+            select: { id: true },
+          });
 
-    const unlocked = hintsUnlocked({
-      isTeacher: gate.isOwnerOrAdmin,
-      hasSubmission: !!submission,
-      dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
-      allowLate: assignment.allowLate,
-      now: new Date(),
-    });
+      unlocked = hintsUnlocked({
+        isTeacher: gate.isOwnerOrAdmin,
+        hasSubmission: !!submission,
+        dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
+        allowLate: assignment.allowLate,
+        now: new Date(),
+      });
+    }
+
     if (!unlocked) return jsonOk({ available: true, locked: true, hints: [] });
 
     return jsonOk({

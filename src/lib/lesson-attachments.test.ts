@@ -5,8 +5,13 @@ vi.mock("./course-access", () => ({
   getCourseViewAccess: vi.fn(),
 }));
 
+vi.mock("./share-access", () => ({
+  verifyShareToken: vi.fn(),
+}));
+
 import { canDownloadAttachment } from "./lesson-attachments";
 import { getLessonGate, getCourseViewAccess } from "./course-access";
+import { verifyShareToken } from "./share-access";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const STUDENT = { id: "s1", role: "student", email: "s@x" } as never;
@@ -76,9 +81,49 @@ describe("canDownloadAttachment — tệp cấp khoá học", () => {
 });
 
 describe("canDownloadAttachment — khách chưa đăng nhập", () => {
-  it("từ chối, không cần hỏi tới tầng access", async () => {
+  it("từ chối khi không có share token", async () => {
     await expect(canDownloadAttachment(COURSE_ATT, null)).resolves.toBe(false);
     expect(getCourseViewAccess).not.toHaveBeenCalled();
     expect(getLessonGate).not.toHaveBeenCalled();
+  });
+
+  it("từ chối khi share token không hợp lệ", async () => {
+    asMock(verifyShareToken).mockReturnValue(false);
+    await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "invalid" })).resolves.toBe(
+      false,
+    );
+    expect(verifyShareToken).toHaveBeenCalledWith("c1", "invalid");
+  });
+
+  it("cho phép tải tệp cấp khoá học khi share token hợp lệ", async () => {
+    asMock(verifyShareToken).mockReturnValue(true);
+    await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "valid" })).resolves.toBe(
+      true,
+    );
+  });
+
+  it("cho phép tải tệp gắn bài học khi share token hợp lệ và bài học không bị khoá", async () => {
+    asMock(verifyShareToken).mockReturnValue(true);
+    asMock(getLessonGate).mockResolvedValue({
+      canView: true,
+      isOwnerOrAdmin: false,
+      lock: { locked: false },
+    });
+    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
+      true,
+    );
+    expect(getLessonGate).toHaveBeenCalledWith("l1", null, { guestToken: "valid" });
+  });
+
+  it("từ chối tải tệp gắn bài học khi bài học bị khoá", async () => {
+    asMock(verifyShareToken).mockReturnValue(true);
+    asMock(getLessonGate).mockResolvedValue({
+      canView: true,
+      isOwnerOrAdmin: false,
+      lock: { locked: true },
+    });
+    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
+      false,
+    );
   });
 });

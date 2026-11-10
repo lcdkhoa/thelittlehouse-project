@@ -1004,6 +1004,7 @@ export function questionsUseChart(questions: { type?: string }[]): boolean {
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
   attemptId: z.string().min(1).optional(),
+  guestTicket: z.string().optional(),
   // Proctoring signals (D-182). Sent only when the course is proctored; the server
   // ignores them otherwise, and ALWAYS recomputes `risk` itself (the schema strips
   // any client-sent risk level).
