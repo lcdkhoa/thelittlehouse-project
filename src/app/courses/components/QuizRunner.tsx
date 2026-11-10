@@ -608,11 +608,11 @@ export default function QuizRunner({
     }
   };
 
-  // Register submit function to context for auto-submission
+  // Register submit function to context for auto-submission (D-443 B4)
   useEffect(() => {
     // submit signature matches context's force-aware type
-    registerSubmit(submit);
-  }, [submit, registerSubmit]);
+    registerSubmit(submit, draftKey);
+  }, [submit, registerSubmit, draftKey]);
 
   // Restore saved answers from localStorage on mount/lesson change (D-443 #16, C2)
   useEffect(() => {

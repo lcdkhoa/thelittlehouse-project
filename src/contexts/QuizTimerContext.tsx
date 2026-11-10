@@ -23,6 +23,7 @@ export interface QuizTimerContextType {
   /** force=true skips client-side validation (used for timer auto-submit). */
   registerSubmit: (
     submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>,
+    draftKey?: string | null,
   ) => void;
 }
 
@@ -39,11 +40,13 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   const submitFnRef = useRef<
     ((answers?: Record<string, string[]>, force?: boolean) => Promise<void>) | null
   >(null);
+  const draftKeyRef = useRef<string | null>(null);
 
   const initTimer = useCallback((id: string, duration: number, isCompleted: boolean) => {
     setLessonId(id);
     setDurationMinutes(duration);
     submitFnRef.current = null; // Reset submit ref on init
+    draftKeyRef.current = null;
     setIsExpired(false);
 
     if (isCompleted || duration === 0) {
@@ -91,6 +94,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     setLessonId(id);
     setDurationMinutes(timeLimitSeconds / 60);
     submitFnRef.current = null; // re-registered by the runner's registerSubmit effect
+    draftKeyRef.current = null;
     setIsActive(true);
     setIsStarted(true);
     setIsExpired(false);
@@ -101,7 +105,9 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   const stopTimer = useCallback(() => {
     if (lessonId) {
       localStorage.removeItem(`quiz_start_${lessonId}`);
-      localStorage.removeItem(`quiz_answers_${lessonId}`);
+      if (draftKeyRef.current) {
+        localStorage.removeItem(draftKeyRef.current);
+      }
     }
     setIsActive(false);
     setIsStarted(false);
@@ -110,8 +116,12 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   }, [lessonId]);
 
   const registerSubmit = useCallback(
-    (submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>) => {
+    (
+      submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>,
+      draftKey?: string | null,
+    ) => {
       submitFnRef.current = submitFn;
+      draftKeyRef.current = draftKey ?? null;
       // Only auto-trigger when the timer is genuinely active (has a real time limit)
       // AND has already expired (e.g. student came back after time ran out).
       // isActive=false means no time limit or already completed — do NOT auto-submit.
@@ -119,8 +129,8 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         setTimeout(() => {
           if (!submitFnRef.current) return;
           let savedAnswers: Record<string, string[]> | undefined = undefined;
-          if (lessonId) {
-            const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
+          if (draftKeyRef.current) {
+            const storedAnswersStr = localStorage.getItem(draftKeyRef.current);
             if (storedAnswersStr) {
               try {
                 savedAnswers = JSON.parse(storedAnswersStr);
@@ -134,7 +144,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         }, 0);
       }
     },
-    [isActive, isStarted, isExpired, lessonId],
+    [isActive, isStarted, isExpired],
   );
 
   // Trigger auto-submit when timer reaches 0
@@ -142,8 +152,8 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     if (isActive && isStarted && isExpired) {
       if (submitFnRef.current) {
         let savedAnswers: Record<string, string[]> | undefined = undefined;
-        if (lessonId) {
-          const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
+        if (draftKeyRef.current) {
+          const storedAnswersStr = localStorage.getItem(draftKeyRef.current);
           if (storedAnswersStr) {
             try {
               savedAnswers = JSON.parse(storedAnswersStr);
@@ -156,7 +166,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         void submitFnRef.current(savedAnswers, true);
       }
     }
-  }, [isActive, isStarted, isExpired, lessonId]);
+  }, [isActive, isStarted, isExpired]);
 
   // Countdown timer logic
   useEffect(() => {
