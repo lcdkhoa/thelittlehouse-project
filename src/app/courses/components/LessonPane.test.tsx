@@ -208,7 +208,8 @@ describe("LessonPane", () => {
   it("renders a reading lesson's title, type eyebrow, and content", () => {
     renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     expect(screen.getByText("My Lesson")).toBeInTheDocument();
-    expect(screen.getByText("Reading")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-type-eyebrow")).toHaveTextContent("Reading");
+    expect(screen.getByTestId("lesson-type-eyebrow")).toHaveTextContent("5 min");
     expect(screen.getByText("Hi")).toBeInTheDocument();
     expect(screen.getByTestId("lesson-actions")).toBeInTheDocument();
   });
@@ -220,7 +221,7 @@ describe("LessonPane", () => {
     // in the pinned header above it so they stay put while the body scrolls.
     expect(screen.getByText("My Lesson")).toBeInTheDocument();
     expect(scroll).not.toContainElement(screen.getByText("My Lesson"));
-    expect(scroll).not.toContainElement(screen.getByText("Reading"));
+    expect(scroll).not.toContainElement(screen.getByTestId("lesson-type-eyebrow"));
     // The body content still lives inside the scroll area.
     expect(scroll).toContainElement(screen.getByText("Hi"));
   });
@@ -233,7 +234,7 @@ describe("LessonPane", () => {
     // to jump straight to the start-gate banner with no header. The banner no longer
     // repeats the title.
     expect(screen.getByText("My Lesson")).toBeInTheDocument();
-    expect(screen.getByText("Quiz")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-type-eyebrow")).toHaveTextContent("Quiz");
   });
 
   it("shows the optional chip when the lesson is optional", () => {
@@ -569,7 +570,7 @@ describe("LessonPane", () => {
         {...BASE_PROPS}
         prevHref="/courses/x/learn?lesson=a"
         nextHref="/courses/x/learn?lesson=c"
-        lesson={makeLesson()}
+        lesson={makeLesson({ status: "COMPLETED" })}
         module={makeModule()}
       />,
     );
@@ -577,10 +578,110 @@ describe("LessonPane", () => {
       "href",
       "/courses/x/learn?lesson=a",
     );
-    expect(screen.getByRole("link", { name: "Next item" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Next lesson" })).toHaveAttribute(
       "href",
       "/courses/x/learn?lesson=c",
     );
+  });
+
+  // ── 3 trạng thái chân bài + bài cuối + lề callout reminder (D-443) ─────────
+  it("chân bài trạng thái 1: bài tự đánh dấu được hiện 'Complete & next' và ghi tiến độ khi bấm", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} }));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        prevHref="/courses/x/learn?lesson=a"
+        nextHref="/courses/x/learn?lesson=c"
+        lesson={makeLesson({ id: "les-manual", status: "NOT_STARTED", completionRule: "MANUAL" })}
+        module={makeModule()}
+      />,
+    );
+
+    const btn = screen.getByRole("link", { name: "Complete & next" });
+    expect(btn).toBeInTheDocument();
+    await user.click(btn);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/lessons/les-manual/progress",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ status: "COMPLETED" }),
+      }),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("chân bài trạng thái 2: bài đã xong hiện 'Next lesson' dạng primary link", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        prevHref="/courses/x/learn?lesson=a"
+        nextHref="/courses/x/learn?lesson=c"
+        lesson={makeLesson({ status: "COMPLETED" })}
+        module={makeModule()}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Next lesson" });
+    expect(link).toHaveAttribute("href", "/courses/x/learn?lesson=c");
+    expect(link).toHaveAttribute("data-variant", "primary");
+  });
+
+  it("chân bài trạng thái 3: còn điều kiện chưa đạt hiện 'Next lesson' secondary link + dòng trạng thái", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        nextHref="/courses/x/learn?lesson=c"
+        lesson={makeLesson({
+          type: "QUIZ",
+          status: "NOT_STARTED",
+        })}
+        module={makeModule()}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Next lesson" });
+    expect(link).toHaveAttribute("href", "/courses/x/learn?lesson=c");
+    expect(link).toHaveAttribute("data-variant", "secondary");
+    expect(screen.getByText("Pass the quiz to complete")).toBeInTheDocument();
+  });
+
+  it("chân bài bài cuối: hiện 'Complete course' chuyển về trang khoá học", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        nextHref={null}
+        courseSlug="toan-9"
+        lesson={makeLesson({ status: "COMPLETED" })}
+        module={makeModule()}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Complete course" });
+    expect(link).toHaveAttribute("href", "/courses/toan-9");
+  });
+
+  it("thân bài đọc có thuộc tính data-callout='reminder' trên khối nhắc nhở để CSS nổi ra lề", () => {
+    const reminderContent = {
+      type: "doc",
+      content: [
+        {
+          type: "callout",
+          attrs: { type: "reminder" },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Lưu ý quan trọng!" }] }],
+        },
+      ],
+    };
+    const { container } = renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ type: "READING" })}
+        module={makeModule()}
+        content={reminderContent}
+      />,
+    );
+    const reminder = container.querySelector('[data-callout="reminder"]');
+    expect(reminder).toBeInTheDocument();
+    expect(reminder).toHaveTextContent("Lưu ý quan trọng!");
   });
 
   it("shows the congratulations banner and downloads the certificate on click when hasCertificate is true", async () => {

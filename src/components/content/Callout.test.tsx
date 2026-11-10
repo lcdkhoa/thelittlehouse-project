@@ -41,6 +41,7 @@ describe("Callout", () => {
 
   it("renders the reminder label with a hand-written body", () => {
     const { container } = renderT(<Callout type="reminder">x</Callout>);
+    expect(container.querySelector('[data-callout="reminder"]')).toBeInTheDocument();
     expect(screen.getByText("Reminder")).toBeInTheDocument();
     const body = container.querySelector('[data-hand="reminder"]') as HTMLElement;
     expect(body).toBeInTheDocument();

@@ -64,6 +64,7 @@ export default function Callout({
   const isReminder = type === "reminder";
   return (
     <Box
+      data-callout={type}
       sx={(theme) => {
         const channel = (theme.vars || theme).palette[cfg.paletteKey].mainChannel;
         return {
