@@ -1,7 +1,6 @@
 "use client";
 
 import { Box, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import ModernButton from "@/components/ModernButton";
@@ -100,11 +99,15 @@ export default function ResumeHero({ enrollment, completedLessonIds }: ResumeHer
             }}
           >
             {enrollment.course.coverImage ? (
-              <Image
-                src={enrollment.course.coverImage}
-                alt={enrollment.course.title}
-                fill
-                style={{ objectFit: "cover" }}
+              <Box
+                data-testid="resume-hero-cover"
+                sx={{
+                  width: "100%",
+                  height: "100%",
+                  backgroundImage: `url(${enrollment.course.coverImage})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }}
               />
             ) : (
               <Stack spacing={0.5} sx={{ alignItems: "center", p: 1, textAlign: "center" }}>

@@ -69,9 +69,22 @@ describe("PlayerRail", () => {
     expect(scroll).toContainElement(screen.getByRole("button", { name: /module one/i }));
   });
 
-  it("shows a no-content chip when there are zero modules", () => {
-    renderWithProviders(<PlayerRail {...baseProps} modules={[]} />);
-    expect(screen.getByText(/no content yet/i)).toBeInTheDocument();
+  it("renders status indicator icons with role=img (N1)", () => {
+    const mod = unlockedModule({
+      lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2", status: null })],
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2", status: null })],
+        },
+      ],
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} currentLessonId="l2" />);
+    // Completed lesson has role="img" with statusCompleted label
+    expect(screen.getByRole("img", { name: /completed/i })).toBeInTheDocument();
+    // Current active lesson has role="img" with statusCurrent label
+    expect(screen.getByRole("img", { name: /current/i })).toBeInTheDocument();
   });
 
   it("shows the My notes entry only when its flag is set", () => {

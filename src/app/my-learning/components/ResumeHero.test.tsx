@@ -50,4 +50,21 @@ describe("ResumeHero", () => {
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/courses/toan-10/learn");
   });
+
+  it("renders cover image as a background div without next/image (C1)", () => {
+    const { container } = renderT(
+      enrollment({
+        course: {
+          slug: "toan-10",
+          title: "Toán 10",
+          coverImage: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+          modules: [{ id: "m1", lessons: [{ id: "l1" }] }],
+        },
+      }),
+    );
+    // next/image produces an <img> tag; CourseCard/CourseList style background does not
+    expect(container.querySelector("img")).toBeNull();
+    const cover = screen.getByTestId("resume-hero-cover");
+    expect(cover).toBeInTheDocument();
+  });
 });

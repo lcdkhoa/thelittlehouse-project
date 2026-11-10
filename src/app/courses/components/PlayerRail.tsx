@@ -438,6 +438,7 @@ export default function PlayerRail({
                               ) : lessonDone ? (
                                 <Box
                                   component="span"
+                                  role="img"
                                   sx={{ fontWeight: 700 }}
                                   aria-label={t("courses.player.statusCompleted")}
                                 >
@@ -446,6 +447,7 @@ export default function PlayerRail({
                               ) : active ? (
                                 <Box
                                   component="span"
+                                  role="img"
                                   sx={{ fontWeight: 700 }}
                                   aria-label={t("courses.player.statusCurrent")}
                                 >
@@ -454,6 +456,7 @@ export default function PlayerRail({
                               ) : (
                                 <Box
                                   component="span"
+                                  role="img"
                                   aria-label={t("courses.player.statusIncomplete")}
                                 >
                                   ○

@@ -24,6 +24,9 @@ import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc
 import { AUTH } from "@/configs/constants";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { readApiError } from "@/lib/api-fetch";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import {
   contentWidthSx,
   hoverScrollbarSx,
@@ -64,6 +67,22 @@ const LAYOUT_SETTLE_MS = 300;
 /** Đã cuộn tới đáy (hoặc vốn không có gì để cuộn) chưa. */
 function atScrollEnd(el: HTMLElement): boolean {
   return el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_END_SLACK_PX;
+}
+
+const noopSnackbar = {
+  show: () => {},
+  success: () => {},
+  error: () => {},
+  info: () => {},
+  warning: () => {},
+};
+
+function useSafeSnackbar() {
+  try {
+    return useSnackbar();
+  } catch {
+    return noopSnackbar;
+  }
 }
 
 export default function LessonPane({
@@ -150,6 +169,8 @@ export default function LessonPane({
   const [criteriaMet, setCriteriaMet] = useState(false);
   const [previewCompleted, setPreviewCompleted] = useState(false);
   const [savingComplete, setSavingComplete] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const snackbar = useSafeSnackbar();
   const router = useRouter();
 
   useEffect(() => {
@@ -383,6 +404,23 @@ export default function LessonPane({
     }
   }
 
+  const handleEnroll = async () => {
+    setEnrolling(true);
+    try {
+      const res = await fetch(`/api/courses/${courseId}/enroll`, { method: "POST" });
+      if (!res.ok) {
+        const parsed = await readApiError(res);
+        snackbar.error(serverErrorText(t, parsed.error, t("courses.actions.enrollFailed")));
+        return;
+      }
+      router.refresh();
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
   const handleCompleteAndNext = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (preview || isGuest) {
@@ -406,9 +444,16 @@ export default function LessonPane({
         setPreviewCompleted(true);
         router.push(targetHref);
         router.refresh();
+      } else {
+        const parsed = await readApiError(res);
+        if (res.status === 403) {
+          snackbar.error(serverErrorText(t, parsed.error, t("errors.unauthorized")));
+        } else {
+          snackbar.error(serverErrorText(t, parsed.error, t("errors.network")));
+        }
       }
     } catch {
-      // best-effort
+      snackbar.error(t("errors.network"));
     } finally {
       setSavingComplete(false);
     }
@@ -792,24 +837,22 @@ export default function LessonPane({
               {t("courses.player.prevItem")}
             </ModernButton>
 
-            <Box sx={{ display: "none" }}>
-              {!lesson.lock.locked && !(isTeacher && !preview) ? (
-                <LessonActions
-                  courseId={courseId}
-                  lessonId={lesson.id}
-                  enrolled={enrolled}
-                  completed={isLessonCompleted}
-                  isAuthenticated={isAuthenticated}
-                  preview={preview}
-                  isGuest={isGuest}
-                  onGuestComplete={() => guest?.markCompleted(lesson.id)}
-                  completionRule={rule}
-                  completionEnforced={enforced}
-                  criteriaMet={criteriaMet}
-                  autoComplete={autoComplete}
-                />
-              ) : null}
-            </Box>
+            {!lesson.lock.locked && !(isTeacher && !preview) ? (
+              <LessonActions
+                courseId={courseId}
+                lessonId={lesson.id}
+                enrolled={enrolled}
+                completed={isLessonCompleted}
+                isAuthenticated={isAuthenticated}
+                preview={preview}
+                isGuest={isGuest}
+                onGuestComplete={() => guest?.markCompleted(lesson.id)}
+                completionRule={rule}
+                completionEnforced={enforced}
+                criteriaMet={criteriaMet}
+                autoComplete={autoComplete}
+              />
+            ) : null}
 
             <Box
               sx={{
@@ -819,10 +862,27 @@ export default function LessonPane({
                 gap: 0.5,
               }}
             >
-              {!isLessonCompleted &&
-              !isPendingCondition &&
-              !(isTeacher && !preview) &&
-              !lesson.lock.locked ? (
+              {isAuthenticated && !enrolled && !preview && !isGuest && !(isTeacher && !preview) ? (
+                <ModernButton
+                  buttonVariant="secondary"
+                  size="small"
+                  onClick={handleEnroll}
+                  disabled={enrolling}
+                  loading={enrolling}
+                  loadingPosition="start"
+                  sx={{
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                    px: { xs: 1.5, md: 2 },
+                  }}
+                >
+                  {enrolling ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
+                </ModernButton>
+              ) : !isLessonCompleted &&
+                !isPendingCondition &&
+                !(isTeacher && !preview) &&
+                !lesson.lock.locked ? (
                 <ModernButton
                   component={Link}
                   href={targetHref}
@@ -991,6 +1051,11 @@ export default function LessonPane({
 }
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+// Margin gutter and callout positioning constants (N2)
+const MARGIN_GUTTER_WIDTH = "160px";
+const MARGIN_COL_PADDING = "176px";
+const MARGIN_COL_OFFSET = "-176px";
 
 function LessonBody({
   type,
@@ -1207,19 +1272,19 @@ function LessonBody({
   return (
     <Box
       ref={bodyRef}
-      sx={{
+      sx={(theme) => ({
         display: "flow-root",
-        pl: { xs: 0, lg: "176px" },
+        pl: { xs: 0, lg: MARGIN_COL_PADDING },
         "& [data-callout='reminder']": {
-          "@media (min-width: 1200px)": {
+          [theme.breakpoints.up("lg")]: {
             float: "left",
-            width: "160px",
-            ml: "-176px",
+            width: MARGIN_GUTTER_WIDTH,
+            ml: MARGIN_COL_OFFSET,
             mr: 0,
             clear: "left",
           },
         },
-      }}
+      })}
     >
       {renderDoc(content)}
     </Box>

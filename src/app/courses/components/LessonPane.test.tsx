@@ -7,9 +7,33 @@ import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
-import { render, screen, userEvent, waitFor } from "../../../../test/render";
+import { fireEvent, render, screen, userEvent, waitFor } from "../../../../test/render";
 import { LESSON_TYPE_COLOR_VAR } from "@/styles/lesson-type-colors";
 import LessonPane from "./LessonPane";
+
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return { ...actual, useRouter: () => routerMock };
+});
+
+const snackbarMock = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+}));
+vi.mock("@/contexts/SnackbarContext", async () => {
+  const actual = await vi.importActual<typeof import("@/contexts/SnackbarContext")>(
+    "@/contexts/SnackbarContext",
+  );
+  return { ...actual, useSnackbar: () => snackbarMock };
+});
 
 // Mock every child so LessonPane's own render/gating logic is under test —
 // not the internals of the video player, quiz runner, discussion, etc.
@@ -197,6 +221,11 @@ describe("LessonPane", () => {
     // jsdom doesn't implement Element.scrollTo — LessonPane calls it on lesson change.
     Element.prototype.scrollTo = vi.fn();
     lessonSideRailProps.current = null;
+    routerMock.push.mockReset();
+    routerMock.replace.mockReset();
+    routerMock.refresh.mockReset();
+    snackbarMock.error.mockReset();
+    snackbarMock.success.mockReset();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -1137,5 +1166,122 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       />,
     );
     expect(eyebrowColor()).toBe(`var(${LESSON_TYPE_COLOR_VAR.AUDIO})`);
+  });
+
+  describe("Footer action buttons & handleCompleteAndNext (M5)", () => {
+    beforeEach(() => {
+      routerMock.push.mockReset();
+      routerMock.refresh.mockReset();
+      snackbarMock.error.mockReset();
+      snackbarMock.success.mockReset();
+    });
+    it("(a) khách bấm nút thật Complete & next ⇒ markCompleted + chuyển bài, không gọi /progress", async () => {
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isGuest
+          shareToken="tok"
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      const realBtn = screen.getByRole("link", { name: /complete & next/i });
+      const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
+      const preventDefaultSpy = vi.spyOn(clickEvent, "preventDefault");
+      fireEvent(realBtn, clickEvent);
+
+      expect(preventDefaultSpy).toHaveBeenCalled();
+      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
+      expect(stored.completedLessonIds).toContain("read-1");
+      expect(routerMock.push).toHaveBeenCalledWith("/courses/course-1/learn?lesson=l2");
+      expect(fetch).not.toHaveBeenCalledWith(
+        expect.stringContaining("/progress"),
+        expect.anything(),
+      );
+    });
+
+    it("(b) học sinh bấm nút thật Complete & next ⇒ POST /progress rồi chuyển bài + refresh", async () => {
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          enrolled
+          isAuthenticated
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      const realBtn = screen.getByRole("link", { name: /complete & next/i });
+      await user.click(realBtn);
+
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/lessons/read-1/progress",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ status: "COMPLETED" }),
+        }),
+      );
+      await waitFor(() => {
+        expect(routerMock.push).toHaveBeenCalledWith("/courses/course-1/learn?lesson=l2");
+        expect(routerMock.refresh).toHaveBeenCalled();
+      });
+    });
+
+    it("(c) học sinh bấm Complete & next mà POST trả 500 ⇒ snackbar toast, không chuyển bài", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 500,
+          clone: () => ({ json: () => Promise.resolve({ error: "INTERNAL_ERROR" }) }),
+          json: () => Promise.resolve({ error: "INTERNAL_ERROR" }),
+        } as never),
+      );
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          enrolled
+          isAuthenticated
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      const realBtn = screen.getByRole("link", { name: /complete & next/i });
+      await user.click(realBtn);
+
+      await waitFor(() => {
+        expect(snackbarMock.error).toHaveBeenCalled();
+      });
+      expect(routerMock.push).not.toHaveBeenCalled();
+    });
+
+    it("(d) người đăng nhập chưa ghi danh ⇒ thấy nút Ghi danh, không thấy nút Xong", async () => {
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      // Thấy nút Ghi danh (Enroll)
+      const enrollBtn = screen.getByRole("button", { name: /enroll/i });
+      expect(enrollBtn).toBeInTheDocument();
+      // Không thấy nút "Xong, sang bài tiếp" (Complete & next)
+      expect(screen.queryByRole("link", { name: /complete & next/i })).not.toBeInTheDocument();
+
+      await user.click(enrollBtn);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/courses/course-1/enroll",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
   });
 });
