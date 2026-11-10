@@ -72,7 +72,13 @@ function mockFetchSequence(handlers: Record<string, () => unknown>) {
 function renderRunner(props: Partial<Parameters<typeof QuizRunner>[0]> = {}) {
   return renderWithProviders(
     <QuizTimerProvider>
-      <QuizRunner lessonId="lesson1" isAuthenticated={true} preview={false} {...props} />
+      <QuizRunner
+        lessonId="lesson1"
+        userId="u1"
+        isAuthenticated={true}
+        preview={false}
+        {...props}
+      />
     </QuizTimerProvider>,
   );
 }
@@ -249,7 +255,7 @@ describe("QuizRunner — attempts cap caption (teacher-set, D-226)", () => {
 
 describe("QuizRunner — restore + retake", () => {
   it("restores previously-saved answers from localStorage so submit is not blocked", async () => {
-    localStorage.setItem("quiz_answers_lesson1", JSON.stringify({ q1: ["o1"] }));
+    localStorage.setItem("quiz_answers_u1_lesson1", JSON.stringify({ q1: ["o1"] }));
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
       "POST /api/lessons/lesson1/quiz/submit": () => ({
@@ -297,7 +303,7 @@ describe("QuizRunner — timed start gate persists answers", () => {
     // Timed quiz → the start gate blocks the questions until Start is clicked.
     await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await user.click(screen.getByText("Option A"));
-    await waitFor(() => expect(localStorage.getItem("quiz_answers_lesson1")).toContain("o1"));
+    await waitFor(() => expect(localStorage.getItem("quiz_answers_u1_lesson1")).toContain("o1"));
   });
 });
 
@@ -763,7 +769,7 @@ describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICAT
     fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
     fireEvent.click(screen.getByText("Card A"));
     fireEvent.click(screen.getByText("Category 1"));
-    expect(localStorage.getItem("quiz_answers_lesson1")).toBeNull();
+    expect(localStorage.getItem("quiz_answers_u1_lesson1")).toBeNull();
   });
 
   it("timed + started quiz: typing/classifying persists to localStorage (isActive=true)", async () => {
@@ -780,8 +786,8 @@ describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICAT
     fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
     fireEvent.click(screen.getByText("Card A"));
     fireEvent.click(screen.getByText("Category 1"));
-    await waitFor(() => expect(localStorage.getItem("quiz_answers_lesson1")).toContain("30"));
-    expect(localStorage.getItem("quiz_answers_lesson1")).toContain("card1");
+    await waitFor(() => expect(localStorage.getItem("quiz_answers_u1_lesson1")).toContain("30"));
+    expect(localStorage.getItem("quiz_answers_u1_lesson1")).toContain("card1");
   });
 });
 
@@ -976,7 +982,7 @@ describe("QuizRunner — force auto-submit on timer expiry", () => {
     // which must skip the "answer every question" validation.
     const startedAt = Date.now() - 10 * 60 * 1000;
     localStorage.setItem("quiz_start_lesson1", String(startedAt));
-    localStorage.setItem("quiz_answers_lesson1", JSON.stringify({})); // incomplete
+    localStorage.setItem("quiz_answers_u1_lesson1", JSON.stringify({})); // incomplete
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
       "POST /api/lessons/lesson1/quiz/submit": () => ({
@@ -1045,7 +1051,7 @@ describe("QuizRunner — load failure edge cases", () => {
   });
 
   it("recovers from malformed localStorage answers instead of crashing", async () => {
-    localStorage.setItem("quiz_answers_lesson1", "{not valid json");
+    localStorage.setItem("quiz_answers_u1_lesson1", "{not valid json");
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
@@ -1087,7 +1093,7 @@ describe("QuizRunner — unauthenticated visitor", () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
     });
-    renderRunner({ isAuthenticated: false });
+    renderRunner({ isAuthenticated: false, userId: null });
     expect(
       await screen.findByText("Sign in to take the quiz and save your results."),
     ).toBeInTheDocument();

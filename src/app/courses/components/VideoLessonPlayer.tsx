@@ -414,9 +414,10 @@ export default function VideoLessonPlayer({
         const json = await res.json();
         if (active && res.ok && json.success && json.data) {
           isExamRef.current = Boolean(
+            json.data.timeLimitSeconds ||
+            json.data.poolSize ||
             json.data.shuffleQuestions ||
-            json.data.timeLimitSeconds != null ||
-            json.data.questionPoolSize != null,
+            json.data.shuffleOptions,
           );
           const qs: CheckpointQuestion[] = [...json.data.questions].sort(
             (a, b) => (a.atSeconds ?? Infinity) - (b.atSeconds ?? Infinity),

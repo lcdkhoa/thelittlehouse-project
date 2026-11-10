@@ -501,8 +501,10 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     ).toBeInTheDocument();
   });
 
-  it("(C4) quiz cuối video là exam (shuffle): khách gọi /start lấy guestTicket trước khi nộp /submit", async () => {
+  async function runEndQuizGuestTest(quizProps: Record<string, unknown>, expectStart: boolean) {
     let startCalled = false;
+    let submitPayload: Record<string, unknown> | null = null;
+    const quizLoaded = vi.fn();
     const fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
       const urlStr = String(url);
       if (urlStr.endsWith("/quiz") || urlStr.includes("/quiz?")) {
@@ -513,7 +515,6 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
             data: {
               passingScore: 70,
               required: true,
-              shuffleQuestions: true,
               questions: [
                 {
                   id: "q_end",
@@ -525,6 +526,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
                 },
               ],
               userProgress: null,
+              ...quizProps,
             },
           }),
         };
@@ -543,14 +545,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
         };
       }
       if (urlStr.includes("/quiz/submit")) {
-        const body = JSON.parse(String(init?.body || "{}"));
-        if (!body.guestTicket) {
-          return {
-            ok: false,
-            status: 400,
-            json: async () => ({ success: false, error: "Missing guest ticket" }),
-          };
-        }
+        submitPayload = JSON.parse(String(init?.body || "{}"));
         return {
           ok: true,
           json: async () => ({
@@ -598,22 +593,47 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     const continueBtn = screen.getByRole("button", { name: /continue|tiếp tục|answer|trả lời/i });
     fireEvent.click(continueBtn);
 
-    await waitFor(() => {
-      expect(startCalled).toBe(true);
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining("/quiz/start?share=guest_tok"),
-        expect.objectContaining({ method: "POST" }),
-      );
-    });
+    if (expectStart) {
+      await waitFor(() => {
+        expect(startCalled).toBe(true);
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining("/quiz/start?share=guest_tok"),
+          expect.objectContaining({ method: "POST" }),
+        );
+      });
+      await waitFor(() => {
+        expect(submitPayload?.guestTicket).toBe("signed-guest-exam-ticket");
+      });
+    } else {
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining("/quiz/submit"),
+          expect.anything(),
+        );
+      });
+      expect(startCalled).toBe(false);
+      expect(submitPayload?.guestTicket).toBeUndefined();
+    }
+  }
 
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining("/quiz/submit"),
-        expect.objectContaining({
-          body: expect.stringContaining("signed-guest-exam-ticket"),
-        }),
-      );
-    });
+  it("(C4) quiz cuối video CHỈ có poolSize: 3 ⇒ gọi /start và gửi guestTicket", async () => {
+    await runEndQuizGuestTest({ poolSize: 3 }, true);
+  });
+
+  it("(C4) quiz cuối video CHỈ có shuffleOptions: true ⇒ gọi /start và gửi guestTicket", async () => {
+    await runEndQuizGuestTest({ shuffleOptions: true }, true);
+  });
+
+  it("(C4) quiz cuối video là quiz thường (không exam) ⇒ KHÔNG gọi /start", async () => {
+    await runEndQuizGuestTest(
+      {
+        poolSize: 0,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        timeLimitSeconds: null,
+      },
+      false,
+    );
   });
 });
 

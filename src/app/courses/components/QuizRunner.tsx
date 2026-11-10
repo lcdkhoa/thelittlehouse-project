@@ -131,7 +131,10 @@ export default function QuizRunner({
     if (isGuest) {
       return `guest-quiz-draft:${courseId ?? "default"}:${lessonId}`;
     }
-    return userId ? `quiz_answers_${userId}_${lessonId}` : `quiz_answers_${lessonId}`;
+    if (userId) {
+      return `quiz_answers_${userId}_${lessonId}`;
+    }
+    return null;
   }, [isGuest, courseId, userId, lessonId]);
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -303,7 +306,7 @@ export default function QuizRunner({
           updated = { ...prev, [q.id]: [optionId] };
         }
 
-        if (isActive) {
+        if (isActive && draftKey) {
           localStorage.setItem(draftKey, JSON.stringify(updated));
         }
 
@@ -322,7 +325,7 @@ export default function QuizRunner({
         while (current.length <= index) current.push("");
         current[index] = value;
         const updated = { ...prev, [q.id]: current };
-        if (isActive) {
+        if (isActive && draftKey) {
           localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
@@ -338,7 +341,7 @@ export default function QuizRunner({
     (key: string, values: string[]) => {
       setAnswers((prev) => {
         const updated = { ...prev, [key]: values };
-        if (isActive) {
+        if (isActive && draftKey) {
           localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
@@ -438,6 +441,13 @@ export default function QuizRunner({
         // per-question review via its button (only allowed once passed, or when
         // the quiz is optional). Still celebrate a fresh pass.
         if (json.data.passed) setCelebrate(true);
+        if (draftKey) {
+          try {
+            localStorage.removeItem(draftKey);
+          } catch {
+            /* ignore */
+          }
+        }
         // A guest records the score in localStorage (nothing server-side, D-233, D-443 #12).
         if (isGuest) {
           try {
@@ -478,6 +488,7 @@ export default function QuizRunner({
       examAttemptId,
       guestTicket,
       proctorPolicy,
+      draftKey,
     ],
   );
 
@@ -529,6 +540,13 @@ export default function QuizRunner({
     setCelebrate(false);
     setStarted(false);
     startTimeRef.current = null;
+    if (draftKey) {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* ignore */
+      }
+    }
     if (isGuest) {
       try {
         localStorage.removeItem(`guest-quiz-attempt:${lessonId}`);
@@ -598,31 +616,35 @@ export default function QuizRunner({
 
   // Restore saved answers from localStorage on mount/lesson change (D-443 #16, C2)
   useEffect(() => {
-    let storedAnswersStr = localStorage.getItem(draftKey);
-    if (!storedAnswersStr) {
+    // If student has a userId, clean up legacy un-namespaced key without loading it
+    if (userId) {
       const legacyKey = `quiz_answers_${lessonId}`;
-      const legacyVal = localStorage.getItem(legacyKey);
-      if (legacyVal) {
-        try {
-          localStorage.setItem(draftKey, legacyVal);
+      try {
+        if (localStorage.getItem(legacyKey) !== null) {
           localStorage.removeItem(legacyKey);
-        } catch {
-          /* ignore */
         }
-        storedAnswersStr = legacyVal;
+      } catch {
+        /* ignore */
       }
     }
 
-    if (storedAnswersStr) {
-      try {
+    if (!draftKey) {
+      setAnswers({});
+      return;
+    }
+
+    try {
+      const storedAnswersStr = localStorage.getItem(draftKey);
+      if (storedAnswersStr) {
         setAnswers(JSON.parse(storedAnswersStr));
-      } catch (e) {
-        console.error(e);
+      } else {
+        setAnswers({});
       }
-    } else {
+    } catch (e) {
+      console.error(e);
       setAnswers({});
     }
-  }, [lessonId, draftKey]);
+  }, [lessonId, draftKey, userId]);
 
   // Timed (legacy) quiz: arm the countdown and the time-taken clock together.
   const handleStart = () => {
