@@ -228,4 +228,24 @@ describe("LimitedAudioPlayer — mô phỏng (D-349)", () => {
     fireEvent.click(playBtn());
     await waitFor(() => expect(fetch).toHaveBeenCalled());
   });
+
+  it("khách với shareToken đếm lượt cục bộ và không gọi API mạng (D-443 #18)", async () => {
+    renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode="guest">
+        <LimitedAudioPlayer
+          url="https://cdn.example/listening.mp3"
+          lessonId="l1"
+          questionId="que1"
+          maxPlays={2}
+          playsUsed={0}
+          shareToken="guest-tok"
+          t={t}
+        />
+      </SimulationSessionProvider>,
+    );
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(playSpy).toHaveBeenCalled());
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText(/audioPlaysLeft/)).toHaveTextContent('"left":1');
+  });
 });

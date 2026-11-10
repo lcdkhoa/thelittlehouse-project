@@ -56,6 +56,7 @@ export default function LessonSideRail({
   lessonFiles = [],
   courseFiles = [],
   isGuest = false,
+  shareToken,
   loginHref,
 }: {
   notes: LessonNoteDto[];
@@ -81,20 +82,18 @@ export default function LessonSideRail({
   /** Tệp cấp khoá học — hiện ở mọi bài. */
   courseFiles?: PlayerAttachment[];
   /**
-   * Anonymous share-link guest (M5, audit 2026-08-05). Narrows the strip to
-   * ONLY the Files tab (Notes/Hints/Transcript stay authenticated-only, D-145)
-   * and tells `AttachmentList` to render locked downloads instead of live links.
+   * Anonymous share-link guest (D-443 #6/#7/#10): mọi tab đều mở, tải tệp qua
+   * shareToken, ghi chú cục bộ.
    */
   isGuest?: boolean;
+  shareToken?: string | null;
   /** Where a guest's locked download link sends them. Forwarded to AttachmentList. */
   loginHref?: string;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const sideRail = usePlayerSideRail();
-  // Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
-  // Tệp thay vì một tab họ không chạm tới được.
-  const [localTab, setLocalTab] = useState<TabKey>(isGuest ? "files" : "notes");
+  const [localTab, setLocalTab] = useState<TabKey>("notes");
   const tab = sideRail ? sideRail.tab : localTab;
   const setTab = sideRail ? sideRail.setTab : setLocalTab;
 
@@ -108,7 +107,8 @@ export default function LessonSideRail({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
+        const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints${qs}`);
         const json = await res.json();
         if (!cancelled && res.ok && json.success) setHints(json.data);
       } catch {
@@ -118,7 +118,7 @@ export default function LessonSideRail({
     return () => {
       cancelled = true;
     };
-  }, [hintsLessonId]);
+  }, [hintsLessonId, isGuest, shareToken]);
   // Closed by default (D-224): the rail starts as just the icon strip; clicking
   // a strip icon opens it, clicking the active icon (or the X) closes it again.
   const [localOpen, setLocalOpen] = useState(false);
@@ -164,9 +164,8 @@ export default function LessonSideRail({
     },
   ];
 
-  // M5 (audit 2026-08-05): khách chỉ được thấy Tệp — Ghi chú/Gợi ý/Phụ đề vẫn
-  // chỉ dành người đã đăng nhập (D-145).
-  const visibleTabs = isGuest ? TABS.filter((it) => it.key === "files") : TABS;
+  // D-443 #6/#7/#10: mọi tab đều mở cho khách
+  const visibleTabs = TABS;
 
   return (
     <Box
@@ -362,6 +361,7 @@ export default function LessonSideRail({
                 lessonFiles={lessonFiles}
                 courseFiles={courseFiles}
                 isGuest={isGuest}
+                shareToken={shareToken}
                 loginHref={loginHref}
               />
             </>

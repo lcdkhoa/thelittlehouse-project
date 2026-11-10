@@ -82,11 +82,17 @@ vi.mock("./UnlockForm", () => ({
     scope,
     targetId,
     simulate,
+    shareToken,
   }: {
     scope: string;
     targetId: string;
     simulate?: boolean;
-  }) => <div data-testid="unlock-form">{`${scope}:${targetId}:${simulate ? "sim" : "real"}`}</div>,
+    shareToken?: string | null;
+  }) => (
+    <div data-testid="unlock-form">
+      {`${scope}:${targetId}:${simulate ? "sim" : "real"}${shareToken ? `:${shareToken}` : ""}`}
+    </div>
+  ),
 }));
 vi.mock("./VideoLessonPlayer", () => ({
   default: () => <div data-testid="video-lesson-player" />,
@@ -835,7 +841,7 @@ describe("LessonPane", () => {
       expect(screen.getByText("👋 Minh Anh")).toBeInTheDocument();
     });
 
-    it("hides the password form behind a sign-in prompt for a guest (BR-6)", () => {
+    it("mở form mật khẩu cho khách qua link share kèm shareToken (D-443 #8)", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       renderPane(
         <LessonPane
@@ -847,12 +853,7 @@ describe("LessonPane", () => {
           module={makeModule()}
         />,
       );
-      expect(screen.queryByTestId("unlock-form")).not.toBeInTheDocument();
-      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "I already have an account" })).toHaveAttribute(
-        "href",
-        expect.stringMatching(/^\/login/),
-      );
+      expect(screen.getByTestId("unlock-form")).toHaveTextContent("module:mod-1:real:tok");
     });
 
     it("keeps a guest's schedule lock as plain text, not a sign-in prompt", () => {
@@ -875,7 +876,7 @@ describe("LessonPane", () => {
       expect(screen.queryByText("Sign in to continue")).not.toBeInTheDocument();
     });
 
-    it("locks an ASSIGNMENT lesson for a guest with a sign-up prompt", () => {
+    it("hiển thị đề bài tập cho khách qua link share (D-443 #1)", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       renderPane(
         <LessonPane
@@ -887,11 +888,10 @@ describe("LessonPane", () => {
           module={makeModule()}
         />,
       );
-      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
-      expect(screen.queryByTestId("assignment-submit")).not.toBeInTheDocument();
+      expect(screen.getByTestId("assignment-submit")).toBeInTheDocument();
     });
 
-    it("locks a DISCUSSION lesson for a guest", () => {
+    it("hiển thị thảo luận cho khách qua link share (D-443 #4)", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       renderPane(
         <LessonPane
@@ -903,8 +903,7 @@ describe("LessonPane", () => {
           module={makeModule()}
         />,
       );
-      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
-      expect(screen.queryByTestId("discussion-thread")).not.toBeInTheDocument();
+      expect(screen.getByTestId("discussion-thread")).toBeInTheDocument();
     });
 
     it("still renders a READING lesson body for a guest", () => {
@@ -988,9 +987,67 @@ describe("LessonPane", () => {
       expect(lessonSideRailProps.current?.isGuest).toBe(true);
       expect(lessonSideRailProps.current?.loginHref).toMatch(/^\/login/);
       expect(lessonSideRailProps.current?.courseFiles).toEqual(files);
-      // ASSIGNMENT hints bị bỏ qua HOÀN TOÀN cho guest — không tốn một lượt
-      // fetch cho một tab mà LessonSideRail đằng nào cũng lọc bỏ.
+      // READING lesson nên hintsLessonId là null
       expect(lessonSideRailProps.current?.hintsLessonId).toBeNull();
+    });
+
+    it("truyền hintsLessonId cho khách khi bài học là ASSIGNMENT (D-443 #3)", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "assign-1", type: "ASSIGNMENT" })}
+          module={makeModule()}
+        />,
+      );
+      expect(lessonSideRailProps.current?.hintsLessonId).toBe("assign-1");
+      expect(lessonSideRailProps.current?.shareToken).toBe("tok");
+    });
+
+    it("lưu điểm tiếp tục vào localStorage guest-resume cho khách (D-443 #14)", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "lesson-resume-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(localStorage.getItem("guest-resume:course-1")).toBe("lesson-resume-1");
+    });
+
+    it("hiển thị banner chúc mừng cho khách khi hoàn thành và không có nút chứng chỉ (D-443 #11)", async () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      localStorage.setItem(
+        "guest-progress:course-1",
+        JSON.stringify({ completedLessonIds: ["l1", "l2"], quizScores: {} }),
+      );
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "l1" })}
+          module={makeModule()}
+          progressCompleted={0}
+          progressTotal={2}
+          hasCertificate={true}
+        />,
+      );
+      expect(
+        await screen.findByText("Congratulations on completing the course!"),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/You have completed all the lessons/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Download certificate" }),
+      ).not.toBeInTheDocument();
     });
 
     it("KHÔNG mount rail cho guest khi module đang khoá", () => {

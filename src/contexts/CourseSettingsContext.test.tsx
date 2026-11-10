@@ -49,4 +49,26 @@ describe("CourseSettingsContext", () => {
       expect.objectContaining({ method: "PUT" }),
     );
   });
+
+  it("khách đọc và lưu vào localStorage, không gọi API PUT (D-443 #15)", () => {
+    localStorage.setItem("guest-settings:c1", JSON.stringify({ fontSize: "lg" }));
+    const guestWrapper = ({ children }: { children: ReactNode }) => (
+      <CourseSettingsProvider courseId="c1" initial={initial} resetDefaults={resetDefaults} isGuest>
+        {children}
+      </CourseSettingsProvider>
+    );
+
+    const { result } = renderHook(() => useCourseSettings(), { wrapper: guestWrapper });
+    expect(result.current.settings).toMatchObject({ fontSize: "lg" });
+
+    act(() => result.current.update({ bgType: "image" } as never));
+
+    expect(result.current.settings).toMatchObject({ fontSize: "lg", bgType: "image" });
+    expect(JSON.parse(localStorage.getItem("guest-settings:c1")!)).toMatchObject({
+      fontSize: "lg",
+      bgType: "image",
+    });
+    // Tuyệt đối không gọi fetch PUT
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

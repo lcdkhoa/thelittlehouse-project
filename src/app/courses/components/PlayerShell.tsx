@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import {
@@ -95,6 +96,26 @@ export default function PlayerShell({
   rail: ReactNode;
   pane: ReactNode;
 }) {
+  const router = useRouter();
+
+  // Khách truy cập vào URL không có ?lesson= (D-443 #14) ⇒ chuyển hướng về điểm tiếp tục cục bộ
+  useEffect(() => {
+    if (!isGuest || !shareToken) return;
+    if (typeof window === "undefined") return;
+    const search = new URLSearchParams(window.location.search);
+    if (search.get("lesson")) return;
+    try {
+      const resumeId = localStorage.getItem(`guest-resume:${courseId}`);
+      if (resumeId) {
+        router.replace(
+          `/courses/${courseSlug}/learn?lesson=${encodeURIComponent(resumeId)}&share=${encodeURIComponent(shareToken)}`,
+        );
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [isGuest, shareToken, courseId, courseSlug, router]);
+
   return (
     // Guest session sits OUTSIDE the settings/timer tree so the entry gate +
     // localStorage progress live once for the whole player and survive lesson
@@ -107,6 +128,7 @@ export default function PlayerShell({
         courseId={courseId}
         initial={initialSettings}
         resetDefaults={resetDefaults}
+        isGuest={isGuest}
       >
         <QuizTimerProvider>
           <PlayerSideRailProvider defaultTab={isGuest ? "files" : "notes"}>

@@ -30,18 +30,18 @@ export default function AttachmentList({
   courseFiles,
   locked = false,
   isGuest = false,
+  shareToken,
   loginHref,
 }: {
   lessonFiles: PlayerAttachment[];
   courseFiles: PlayerAttachment[];
   locked?: boolean;
   /**
-   * Khách xem qua share-link (M5, audit 2026-08-05): dòng vẫn hiện tên/dung
-   * lượng, nhưng nút tải khoá lại và trỏ sang `loginHref` — server
-   * (`canDownloadAttachment`, lesson-attachments.ts) đòi phiên thật, nên một
-   * link sống ở đây chỉ để nhận 403 thô.
+   * Khách xem qua share-link (D-443 #7): khi có shareToken, link tải sống và mang
+   * query ?share=. Khi không có token, khoá lại và trỏ sang loginHref.
    */
   isGuest?: boolean;
+  shareToken?: string | null;
   loginHref?: string;
 }) {
   const { t } = useTranslation();
@@ -77,6 +77,7 @@ export default function AttachmentList({
           title={t("courses.notes.filesLesson")}
           files={lessonFiles}
           isGuest={isGuest}
+          shareToken={shareToken}
           loginHref={loginHref}
         />
       ) : null}
@@ -85,6 +86,7 @@ export default function AttachmentList({
           title={t("courses.notes.filesCourse")}
           files={courseFiles}
           isGuest={isGuest}
+          shareToken={shareToken}
           loginHref={loginHref}
         />
       ) : null}
@@ -96,11 +98,13 @@ function Group({
   title,
   files,
   isGuest,
+  shareToken,
   loginHref,
 }: {
   title: string;
   files: PlayerAttachment[];
   isGuest?: boolean;
+  shareToken?: string | null;
   loginHref?: string;
 }) {
   return (
@@ -113,7 +117,13 @@ function Group({
       </Typography>
       <Stack sx={{ gap: 0.5 }}>
         {files.map((f) => (
-          <Row key={f.id} file={f} isGuest={isGuest} loginHref={loginHref} />
+          <Row
+            key={f.id}
+            file={f}
+            isGuest={isGuest}
+            shareToken={shareToken}
+            loginHref={loginHref}
+          />
         ))}
       </Stack>
     </Box>
@@ -123,20 +133,24 @@ function Group({
 function Row({
   file,
   isGuest,
+  shareToken,
   loginHref,
 }: {
   file: PlayerAttachment;
   isGuest?: boolean;
+  shareToken?: string | null;
   loginHref?: string;
 }) {
   const { t } = useTranslation();
-  // M5 (audit 2026-08-05): a share-link guest sees the row (name/size), but
-  // the link goes to login instead of the real download — `canDownloadAttachment`
-  // (lesson-attachments.ts) requires a real session, so a live link here
-  // would only ever 403 for them.
+  const isLockedGuest = isGuest && !shareToken;
+  const downloadUrl =
+    isGuest && shareToken
+      ? `/api/attachments/${file.id}/download?share=${encodeURIComponent(shareToken)}`
+      : `/api/attachments/${file.id}/download`;
+
   const row = (
     <MuiLink
-      href={isGuest ? (loginHref ?? "/login") : `/api/attachments/${file.id}/download`}
+      href={isLockedGuest ? (loginHref ?? "/login") : downloadUrl}
       underline="none"
       sx={{
         display: "flex",
@@ -175,12 +189,12 @@ function Row({
           {formatSize(file.sizeBytes, t)}
         </Typography>
       </Box>
-      {isGuest ? (
+      {isLockedGuest ? (
         <LockIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
       ) : (
         <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
       )}
     </MuiLink>
   );
-  return isGuest ? <Tooltip title={t("courses.notes.filesGuestLocked")}>{row}</Tooltip> : row;
+  return isLockedGuest ? <Tooltip title={t("courses.notes.filesGuestLocked")}>{row}</Tooltip> : row;
 }

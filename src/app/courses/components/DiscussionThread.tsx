@@ -202,6 +202,14 @@ const MessageItem = memo(function MessageItem({
   onOpenImage: (url: string) => void;
 }) {
   const { t } = useTranslation();
+  const roleDisplay =
+    m.author?.role?.toUpperCase() === "TEACHER"
+      ? t("courses.discussion.roleTeacher")
+      : m.author?.role?.toUpperCase() === "STUDENT"
+        ? t("courses.discussion.roleStudent")
+        : null;
+  const authorName = m.author?.name || roleDisplay || t("courses.discussion.anonymous");
+
   return (
     <Stack direction="row" spacing={1.5} sx={{ ...(isReply ? { ml: 5, mt: 1.5 } : {}) }}>
       <Avatar
@@ -215,14 +223,14 @@ const MessageItem = memo(function MessageItem({
           fontSize: "var(--lh-text-lg)",
         }}
       >
-        {(m.author?.name ?? "?").charAt(0).toUpperCase()}
+        {(authorName ?? "?").charAt(0).toUpperCase()}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {m.author?.name ?? t("courses.discussion.anonymous")}
+            {authorName}
           </Typography>
-          {m.author?.role === "teacher" || m.author?.role === "admin" ? (
+          {m.author?.name && (m.author?.role === "teacher" || m.author?.role === "admin") ? (
             <ModernChip
               tone="brand"
               label={
@@ -309,12 +317,16 @@ export default function DiscussionThread({
   canModerate,
   isAuthenticated,
   preview,
+  isGuest = false,
+  shareToken,
 }: {
   lessonId: string;
   currentUserId: string | null;
   canModerate: boolean;
   isAuthenticated: boolean;
   preview: boolean;
+  isGuest?: boolean;
+  shareToken?: string | null;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -328,7 +340,8 @@ export default function DiscussionThread({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/discussion`);
+      const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+      const res = await fetch(`/api/lessons/${lessonId}/discussion${qs}`);
       const json = await res.json();
       if (!res.ok || !json.success)
         throw new Error(json.error ?? t("courses.discussion.loadError"));
@@ -338,7 +351,7 @@ export default function DiscussionThread({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t]);
+  }, [lessonId, isGuest, shareToken, t]);
 
   useEffect(() => {
     load();

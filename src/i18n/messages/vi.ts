@@ -1430,6 +1430,7 @@ export const vi = {
       congratsBody:
         "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Chứng chỉ của bạn đã sẵn sàng để tải xuống.",
       congratsBodyNoCert: "Bạn đã hoàn thành xuất sắc toàn bộ bài học.",
+      congratsGuestBody: "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Đăng ký để nhận chứng chỉ.",
       downloadCert: "Tải chứng chỉ ngay",
       type: {
         video: "Video",
@@ -1580,6 +1581,7 @@ export const vi = {
       anonymous: "Người dùng",
       roleAdmin: "Quản trị viên",
       roleTeacher: "Giáo viên",
+      roleStudent: "Học sinh",
       reply: "Trả lời",
       replyPlaceholder: "Viết phản hồi…",
       send: "Gửi",
@@ -1698,6 +1700,7 @@ export const vi = {
       submittedAt: "Nộp lúc {date}",
       awaitingGrade: "Đã nộp — đang chờ chấm điểm.",
       selfCheckNote: "Đã nộp. Bạn đã hoàn thành phần tự đánh giá của mình.",
+      guestSubmittedNote: "Bài nộp của khách không được lưu.",
       editResubmit: "Chỉnh sửa & Nộp lại",
       gradedTitle: "Đã chấm điểm",
       gradeLabel: "{grade}/{max} điểm",

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { CourseSettings } from "@/lib/course-settings";
 
 interface CourseSettingsCtx {
@@ -21,18 +21,45 @@ export function CourseSettingsProvider({
   courseId,
   initial,
   resetDefaults,
+  isGuest = false,
   children,
 }: {
   courseId: string;
   initial: CourseSettings;
   resetDefaults: CourseSettings;
+  isGuest?: boolean;
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
 
+  // Khách (D-443 #15): đọc cài đặt từ localStorage, không gọi server
+  useEffect(() => {
+    if (!isGuest) return;
+    try {
+      const raw = localStorage.getItem(`guest-settings:${courseId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setSettings((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [courseId, isGuest]);
+
   const update = useCallback(
     (patch: Partial<CourseSettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
+      setSettings((prev) => {
+        const next = { ...prev, ...patch };
+        if (isGuest) {
+          try {
+            localStorage.setItem(`guest-settings:${courseId}`, JSON.stringify(next));
+          } catch {
+            /* ignore */
+          }
+        }
+        return next;
+      });
+      if (isGuest) return;
       void fetch(`/api/courses/${courseId}/settings`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -41,7 +68,7 @@ export function CourseSettingsProvider({
         /* best-effort; local state already updated */
       });
     },
-    [courseId],
+    [courseId, isGuest],
   );
 
   return <Ctx.Provider value={{ settings, update, resetDefaults }}>{children}</Ctx.Provider>;

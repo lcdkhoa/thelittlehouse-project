@@ -158,11 +158,11 @@ export default function LessonPane({
 
   // ── Notes & highlights (D-145) ──
   // One notes store per lesson, shared by the reading annotator, the video
-  // composer and the free-standing notes section. Off for guests/preview/locked.
-  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !lesson?.lock.locked);
-  // Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
-  // cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
-  // (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
+  // composer and the free-standing notes section. Off for preview/locked.
+  const notesEnabled = Boolean(
+    lesson?.id && (isAuthenticated || isGuest) && !preview && !lesson?.lock.locked,
+  );
+  // Rail: Ghi chú, tab Tệp và Lời giải mở cho cả khách (D-443 #6/#7/#10).
   const railEnabled = Boolean(
     lesson?.id && !preview && !lesson?.lock.locked && (isAuthenticated || isGuest),
   );
@@ -173,7 +173,7 @@ export default function LessonPane({
     remove: removeNote,
     error: notesError,
     clearError: clearNotesError,
-  } = useLessonNotes(lesson?.id ?? "", notesEnabled);
+  } = useLessonNotes(lesson?.id ?? "", notesEnabled, { isGuest, courseId });
   // The rendered reading body (highlight anchoring target).
   const bodyRef = useRef<HTMLDivElement | null>(null);
   // Playback controls handed up by VideoLessonPlayer for timestamped notes.
@@ -234,14 +234,23 @@ export default function LessonPane({
 
   // "Last session" tracking: moving the resume pointer to whatever lesson the
   // learner opens (not only on completion) so reopening the course lands here.
-  // Fire-and-forget; skipped in preview, for guests, and for locked modules.
+  // Fire-and-forget; skipped in preview, for locked modules. Khách lưu vào localStorage (D-443 #14).
   useEffect(() => {
     const id = lesson?.id;
-    if (!id || preview || !isAuthenticated || lesson?.lock.locked) return;
+    if (!id || preview || lesson?.lock.locked) return;
+    if (isGuest && courseId) {
+      try {
+        localStorage.setItem(`guest-resume:${courseId}`, id);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (!isAuthenticated) return;
     void fetch(`/api/lessons/${id}/resume`, { method: "POST" }).catch(() => {
       /* best-effort — resume tracking must never block the player */
     });
-  }, [lesson?.id, preview, isAuthenticated, lesson?.lock.locked]);
+  }, [lesson?.id, preview, isGuest, courseId, isAuthenticated, lesson?.lock.locked]);
 
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {
@@ -309,12 +318,14 @@ export default function LessonPane({
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const effectiveCompleted = isGuest
+    ? (guest?.completedLessonIds?.length ?? 0)
+    : (progressCompleted ?? 0);
   const isCourseCompleted =
     !preview &&
-    progressCompleted !== undefined &&
     progressTotal !== undefined &&
-    progressCompleted === progressTotal &&
-    progressTotal > 0;
+    progressTotal > 0 &&
+    effectiveCompleted >= progressTotal;
 
   const handleDownloadCert = async () => {
     setDownloadingCert(true);
@@ -618,13 +629,15 @@ export default function LessonPane({
                         lineHeight: 1.4,
                       }}
                     >
-                      {hasCertificate
-                        ? t("courses.player.congratsBody")
-                        : t("courses.player.congratsBodyNoCert")}
+                      {isGuest
+                        ? t("courses.player.congratsGuestBody")
+                        : hasCertificate
+                          ? t("courses.player.congratsBody")
+                          : t("courses.player.congratsBodyNoCert")}
                     </Typography>
                   </Box>
                 </Box>
-                {hasCertificate && (
+                {!isGuest && hasCertificate && (
                   <ModernButton
                     size="small"
                     startIcon={
@@ -655,6 +668,7 @@ export default function LessonPane({
                 lock={lesson.lock}
                 simulate={simulate}
                 isGuest={isGuest}
+                shareToken={shareToken}
                 loginHref={loginHref}
                 signupHref={signupHref}
                 t={t}
@@ -679,7 +693,7 @@ export default function LessonPane({
                   onWatchedEnough={handleWatchedEnough}
                   onControllerReady={handleControllerReady}
                   bodyRef={bodyRef}
-                  status={lesson.status}
+                  status={isLessonCompleted ? "COMPLETED" : lesson.status}
                   optional={lesson.optional}
                   durationMinutes={lesson.estimatedMinutes}
                   nextHref={nextHref}
@@ -923,14 +937,11 @@ export default function LessonPane({
           controls={videoControls}
           // Already resolved + lock-filtered by the player loader (D-251).
           transcript={lesson.audioTranscript ?? null}
-          // Sample answers for a writing assignment (D-256). The rail hides
-          // every tab except Files for a guest, so the hints tab still can't
-          // appear on that path even though the rail now mounts for them —
-          // and skip the fetch entirely instead of doing it for nothing.
-          hintsLessonId={!isGuest && lesson.type === "ASSIGNMENT" ? lesson.id : null}
+          hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}
           lessonFiles={lesson.attachments ?? []}
           courseFiles={courseAttachments ?? []}
           isGuest={isGuest}
+          shareToken={shareToken}
           loginHref={loginHref}
         />
       ) : null}
@@ -1005,8 +1016,8 @@ function LessonBody({
   nextHref,
   isGuest,
   shareToken,
-  loginHref,
-  signupHref,
+  loginHref: _loginHref,
+  signupHref: _signupHref,
   onGuestScore,
   t,
 }: {
@@ -1046,18 +1057,6 @@ function LessonBody({
   onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
   t: TFn;
 }) {
-  // Guest mode locks the account-bound activities (Assignment, Discussion) —
-  // learning content stays open; these convert to a sign-up prompt (D-233).
-  if (isGuest && (type === "ASSIGNMENT" || type === "DISCUSSION")) {
-    return (
-      <GuestLockedPanel
-        kind={type === "ASSIGNMENT" ? "assignment" : "discussion"}
-        loginHref={loginHref ?? "/login"}
-        signupHref={signupHref ?? "/signup"}
-        t={t}
-      />
-    );
-  }
   // The teacher-authored lesson-information body (D-275), in a collapsible panel
   // above whatever the lesson actually is (D-276) — the player, the submission
   // form or the chat frame. One helper for all four types so they can't drift
@@ -1176,6 +1175,8 @@ function LessonBody({
           canModerate={canModerate}
           isAuthenticated={isAuthenticated}
           preview={preview}
+          isGuest={isGuest}
+          shareToken={shareToken}
         />
       </>
     );
@@ -1191,6 +1192,8 @@ function LessonBody({
           isAuthenticated={isAuthenticated}
           preview={preview}
           simulate={simulate}
+          isGuest={isGuest}
+          shareToken={shareToken}
         />
       </>
     );
@@ -1223,64 +1226,6 @@ function LessonBody({
   );
 }
 
-// Guest sees this in place of the Assignment submit form / Discussion thread —
-// account-bound activities are the conversion hook to sign up (D-233).
-function GuestLockedPanel({
-  kind,
-  loginHref,
-  signupHref,
-  t,
-}: {
-  kind: "assignment" | "discussion" | "password";
-  loginHref: string;
-  signupHref: string;
-  t: TFn;
-}) {
-  return (
-    <Box
-      sx={{
-        p: { xs: 3, md: 4 },
-        borderRadius: "var(--lh-radius-md)",
-        border: "1px dashed",
-        borderColor: "divider",
-        bgcolor: "background.paper",
-        textAlign: "center",
-        maxWidth: 560,
-        mx: "auto",
-      }}
-    >
-      <Box
-        sx={{
-          width: 54,
-          height: 54,
-          borderRadius: "50%",
-          display: "grid",
-          placeItems: "center",
-          mx: "auto",
-          mb: 1.5,
-          bgcolor: "action.hover",
-        }}
-      >
-        <LockIcon size={24} />
-      </Box>
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
-        {t("guest.locked.heading")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2, maxWidth: 440, mx: "auto" }}>
-        {t(`guest.locked.${kind}`)}
-      </Typography>
-      <Stack direction="row" spacing={1} sx={{ justifyContent: "center", flexWrap: "wrap" }}>
-        <ModernButton buttonVariant="primary" href={signupHref}>
-          {t("guest.locked.signup")}
-        </ModernButton>
-        <ModernButton buttonVariant="ghost" href={loginHref}>
-          {t("guest.locked.login")}
-        </ModernButton>
-      </Stack>
-    </Box>
-  );
-}
-
 /**
  * Bài đang khoá: chọn chuỗi + form mở khoá theo TẦNG CHẶN (`lock.scope`, D-410).
  * Tầng ngoài cùng khoá trước — học sinh mở chương rồi mới thấy form của nhóm/bài.
@@ -1289,13 +1234,15 @@ function LockedView({
   lock,
   simulate,
   isGuest,
-  loginHref,
-  signupHref,
+  shareToken,
+  loginHref: _loginHref,
+  signupHref: _signupHref,
   t,
 }: {
   lock: AccessLock;
   simulate: boolean;
   isGuest: boolean;
+  shareToken?: string | null;
   loginHref: string;
   signupHref: string;
   t: TFn;
@@ -1308,12 +1255,6 @@ function LockedView({
   const scheduleBefore = lock.reasons.includes("schedule_before");
   const scheduleAfter = lock.reasons.includes("schedule_after");
   const needsPassword = lock.reasons.includes("password");
-
-  // Khách `?share=` không ghi được DB nên không thể mở khoá (BR-6): đừng cho
-  // gõ mật khẩu rồi 401 — chuyển thành lời mời đăng nhập, cùng khuôn D-233.
-  if (needsPassword && isGuest) {
-    return <GuestLockedPanel kind="password" loginHref={loginHref} signupHref={signupHref} t={t} />;
-  }
 
   return (
     <Box
@@ -1332,6 +1273,7 @@ function LockedView({
           scope={lock.scope ?? "module"}
           targetId={lock.targetId ?? ""}
           simulate={simulate}
+          shareToken={isGuest ? (shareToken ?? undefined) : undefined}
         />
       ) : (
         <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>

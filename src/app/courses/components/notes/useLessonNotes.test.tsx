@@ -263,4 +263,58 @@ describe("useLessonNotes", () => {
     });
     expect(result.current.error).toBeNull();
   });
+
+  describe("guest mode (D-443 #10)", () => {
+    it("đọc, tạo, sửa, xoá trong localStorage guest-notes:{courseId} và không gọi API mạng", async () => {
+      const storedNote = {
+        id: "guest-1",
+        lessonId: "lesson-1",
+        courseId: "course-1",
+        body: "Ghi chú cũ",
+        anchor: null,
+        color: null,
+        timestampSec: null,
+        createdAt: "2026-07-15T00:00:00.000Z",
+        updatedAt: "2026-07-15T00:00:00.000Z",
+      };
+      localStorage.setItem("guest-notes:course-1", JSON.stringify([storedNote]));
+
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, courseId: "course-1" }),
+      );
+
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+      expect(result.current.notes).toEqual([storedNote]);
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Create
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Ghi chú mới" });
+      });
+      expect(created).toBeTruthy();
+      expect(created?.body).toBe("Ghi chú mới");
+      expect(result.current.notes).toHaveLength(2);
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Update
+      await act(async () => {
+        await result.current.update("guest-1", { body: "Đã sửa" });
+      });
+      expect(result.current.notes.find((n) => n.id === "guest-1")?.body).toBe("Đã sửa");
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Remove
+      await act(async () => {
+        await result.current.remove("guest-1");
+      });
+      expect(result.current.notes.find((n) => n.id === "guest-1")).toBeUndefined();
+      expect(fetch).not.toHaveBeenCalled();
+
+      // LocalStorage should reflect the deletion
+      const raw = localStorage.getItem("guest-notes:course-1");
+      const list = JSON.parse(raw!);
+      expect((list as LessonNoteDto[]).find((n) => n.id === "guest-1")).toBeUndefined();
+    });
+  });
 });

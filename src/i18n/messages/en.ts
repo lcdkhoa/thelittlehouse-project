@@ -1433,6 +1433,7 @@ export const en: Messages = {
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",
       congratsBodyNoCert: "You have completed all the lessons.",
+      congratsGuestBody: "You have completed all the lessons. Sign up to receive a certificate.",
       downloadCert: "Download certificate",
       type: {
         video: "Video",
@@ -1582,6 +1583,7 @@ export const en: Messages = {
       anonymous: "User",
       roleAdmin: "Admin",
       roleTeacher: "Teacher",
+      roleStudent: "Student",
       reply: "Reply",
       replyPlaceholder: "Write a reply…",
       send: "Send",
@@ -1703,6 +1705,7 @@ export const en: Messages = {
       submittedAt: "Submitted {date}",
       awaitingGrade: "Submitted — awaiting grading.",
       selfCheckNote: "Submitted. You have finished your assignment",
+      guestSubmittedNote: "Guest submissions are not saved.",
       editResubmit: "Edit & resubmit",
       gradedTitle: "Graded",
       gradeLabel: "{grade}/{max} points",

@@ -214,11 +214,50 @@ describe("AssignmentSubmit", () => {
     });
   });
 
-  it("shows a sign-in prompt for guests", () => {
+  it("shows a sign-in prompt for guests without share token", () => {
     renderWithProviders(
       <AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview={false} />,
     );
     expect(screen.getByText("Sign in to submit the assignment.")).toBeInTheDocument();
+  });
+
+  it("khách có link chia sẻ mở form, nộp không gọi mạng và hiện câu thông báo (D-443 #1/#2)", async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: {
+          role: "student",
+          assignment: ASSIGNMENT_WITH_QUESTION,
+          submission: null,
+          selfCheckOnly: false,
+        },
+      }),
+    );
+
+    renderWithProviders(
+      <AssignmentSubmit
+        lessonId="lesson-1"
+        isAuthenticated={false}
+        preview={false}
+        isGuest
+        shareToken="guest-tok"
+        onComplete={onComplete}
+      />,
+    );
+
+    expect(await screen.findByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith("/api/lessons/lesson-1/submissions?share=guest-tok");
+
+    const textbox = screen.getByRole("textbox");
+    await user.type(textbox, "Bài làm của khách");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("Guest submissions are not saved.")).toBeInTheDocument();
+    expect(onComplete).toHaveBeenCalled();
+    // Khách nộp bài không gọi POST/PUT mạng
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("shows a spinner while loading, then the submission form for a first-time student", async () => {

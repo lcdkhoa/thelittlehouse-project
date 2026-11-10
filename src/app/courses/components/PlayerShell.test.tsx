@@ -10,6 +10,19 @@ import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { useEffect, type ReactElement } from "react";
 import { DEFAULT_COURSE_SETTINGS, type CourseSettings } from "@/lib/course-settings";
 
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+  forward: vi.fn(),
+  prefetch: vi.fn(),
+}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return { ...actual, useRouter: () => routerMock };
+});
+
 // PlayerShell's Chrome reads useDevice(), which renderWithProviders doesn't wire
 // up (most components don't need it) — wrap it locally for this suite.
 function renderWithProviders(ui: ReactElement) {
@@ -123,6 +136,23 @@ describe("PlayerShell", () => {
       // After hydration the name is read and the gate goes away.
       await waitFor(() => expect(screen.queryByText("guest-gate")).not.toBeInTheDocument());
       expect(screen.getByText("pane-slot")).toBeInTheDocument();
+    });
+
+    it("chuyển hướng khách về bài học đang dở nếu không có ?lesson= (D-443 #14)", () => {
+      routerMock.replace.mockClear();
+      localStorage.setItem("guest-resume:c1", "lesson-99");
+      renderWithProviders(
+        <PlayerShell
+          {...baseProps}
+          courseSlug="c1"
+          courseTitle="Course 1"
+          isGuest
+          shareToken="tok123"
+        />,
+      );
+      expect(routerMock.replace).toHaveBeenCalledWith(
+        "/courses/c1/learn?lesson=lesson-99&share=tok123",
+      );
     });
   });
 

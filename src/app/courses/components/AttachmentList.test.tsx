@@ -95,4 +95,13 @@ describe("AttachmentList", () => {
     await user.hover(screen.getByRole("link"));
     expect(await screen.findByText("Đăng nhập để tải tệp này.")).toBeInTheDocument();
   });
+
+  it("khách có shareToken có link tải sống mang ?share= và hiện icon tải (D-443 #7)", () => {
+    renderWithProviders(
+      <AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest shareToken="valid-token" />,
+      { locale: "vi" },
+    );
+    const link = screen.getByRole("link", { name: /Syllabus/ });
+    expect(link).toHaveAttribute("href", "/api/attachments/a1/download?share=valid-token");
+  });
 });

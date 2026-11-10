@@ -55,14 +55,18 @@ export default function LimitedAudioPlayer({
   /** Furthest position genuinely played — the mark a stray seek is pulled back to. */
   const watched = useRef(0);
 
-  // Mô phỏng học sinh chặt (D-349): giáo viên phải CẢM NHẬN được giới hạn, nhưng
-  // route cấp lượt có `assertLearner` (403 với vai teacher) và ghi QuizAudioPlay
-  // thật. Nên khi mô phỏng, lượt được đếm trong phiên ephemeral. Đây là bản dựng
-  // lại phía client của một luật do server áp — nó minh hoạ, không kiểm chứng.
+  // Mô phỏng học sinh chặt (D-349) & khách qua link chia sẻ (D-443 #18):
+  // lượt được đếm trong phiên ephemeral / localStorage, không gọi route audio-play.
   const session = useSimulationSessionContext();
-  const simulating = session?.mode === "simulate";
+  const ephemeral =
+    session?.mode === "simulate" || session?.mode === "guest" || Boolean(shareToken);
 
-  const [playsUsed, setPlaysUsed] = useState(initialPlaysUsed);
+  const initialPlays =
+    ephemeral && session?.audioPlaysUsed?.[questionId] != null
+      ? session.audioPlaysUsed[questionId]
+      : initialPlaysUsed;
+
+  const [playsUsed, setPlaysUsed] = useState(initialPlays);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -74,8 +78,8 @@ export default function LimitedAudioPlayer({
 
   /** Ask the server for one play. Returns true when playback may begin. */
   const claimPlay = useCallback(async (): Promise<boolean> => {
-    if (simulating) {
-      // Không fetch một lần nào: chế độ mô phỏng không để lại dấu vết nào.
+    if (ephemeral) {
+      // Không fetch một lần nào: chế độ mô phỏng và khách không để lại dấu vết ghi DB.
       session?.notePlay(questionId);
       setPlaysUsed((n) => n + 1);
       return true;
@@ -104,7 +108,7 @@ export default function LimitedAudioPlayer({
     } finally {
       setLoading(false);
     }
-  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, session, shareToken, simulating, t]);
+  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, session, shareToken, ephemeral, t]);
 
   const onToggle = async () => {
     const el = audioRef.current;
