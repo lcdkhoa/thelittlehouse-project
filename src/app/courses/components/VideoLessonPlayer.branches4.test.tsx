@@ -1610,3 +1610,31 @@ describe("VideoLessonPlayer — same-timestamp checkpoint chaining", () => {
     expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
+
+describe("VideoLessonPlayer — bandwidth metering (D-272, D-443 #23)", () => {
+  it("khách xem video HLS: gửi video-play mang kèm share token trên lần play đầu", async () => {
+    const fetchCalls: string[] = [];
+    stub((url) => {
+      fetchCalls.push(url);
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+
+    const { container } = render({
+      url: "https://video.bunnycdn.com/play.m3u8",
+      isAuthenticated: false,
+      isGuest: true,
+      shareToken: "guest-tok-999",
+    });
+
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video).toBeInTheDocument();
+
+    fireEvent.play(video);
+
+    await waitFor(() => {
+      expect(
+        fetchCalls.some((u) => u.includes("/api/lessons/l1/video-play?share=guest-tok-999")),
+      ).toBe(true);
+    });
+  });
+});

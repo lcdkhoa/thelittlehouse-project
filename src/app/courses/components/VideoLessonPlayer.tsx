@@ -715,15 +715,16 @@ export default function VideoLessonPlayer({
             if (hls) hls.destroy();
           },
         };
-        // Bandwidth metering (D-272). Fires ONCE per mount, on the first real
+        // Bandwidth metering (D-272, D-443 #23). Fires ONCE per mount, on the first real
         // `play`, and only for HLS — that is the Bunny-hosted case we actually
-        // pay egress for; a YouTube/Vimeo embed costs us nothing. Guests are
-        // skipped because the endpoint requires a session. Fire-and-forget:
+        // pay egress for; a YouTube/Vimeo embed costs us nothing. Guests send
+        // `?share=` to meter against the course owner. Fire-and-forget:
         // metering must never disturb playback, so errors are swallowed.
-        if (kind === "hls" && isAuthenticated && !isGuest) {
+        if (kind === "hls" && (isAuthenticated || (isGuest && shareToken))) {
           const onFirstPlay = () => {
             v.removeEventListener("play", onFirstPlay);
-            void apiFetch(`/api/lessons/${lessonId}/video-play`, { method: "POST" }).catch(
+            const query = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+            void apiFetch(`/api/lessons/${lessonId}/video-play${query}`, { method: "POST" }).catch(
               () => {},
             );
           };
@@ -816,7 +817,7 @@ export default function VideoLessonPlayer({
       onControllerReadyRef.current?.(null);
       setHlsInstance(null);
     };
-  }, [kind, url, lessonId, isAuthenticated, isGuest]);
+  }, [kind, url, lessonId, isAuthenticated, isGuest, shareToken]);
 
   // Answer-state helpers matching QuizQuestionItem's contract (same semantics as
   // QuizRunner's, minus the localStorage draft — a checkpoint is answered in place).

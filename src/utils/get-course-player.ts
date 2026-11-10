@@ -251,7 +251,10 @@ export async function getCoursePlayerData(
   const progressByLesson = new Map<string, LessonStatus>();
   const [unlockedIds, progress, overrides] = await Promise.all([
     // Cookie mô phỏng chỉ có nghĩa với nhân sự; không ký nên học sinh giả được.
-    loadUnlockedIds(user?.id ?? null, course.id, { simulate: opts.simulate && isOwnerOrAdmin }),
+    loadUnlockedIds(user?.id ?? null, course.id, {
+      simulate: opts.simulate && isOwnerOrAdmin,
+      guestToken: isGuest ? (opts.guest?.token ?? null) : null,
+    }),
     user
       ? prisma.lessonProgress.findMany({
           where: { userId: user.id, lesson: { module: { courseId: course.id } } },

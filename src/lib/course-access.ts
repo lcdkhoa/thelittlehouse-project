@@ -9,6 +9,8 @@ import {
 import { viewerOverrideWhere } from "./class-schedule";
 import { computeAccessLock, lessonLockTiers, type AccessLock } from "./module-gating";
 import { prisma } from "./prisma";
+import { readGuestUnlockedIds } from "./guest-sign";
+import { verifyShareToken } from "./share-access";
 import { readSimUnlockedModuleIds } from "./sim-unlock";
 import { effectiveTier } from "./subscription-core";
 
@@ -286,7 +288,7 @@ export async function getCourseViewAccess(
 export async function loadUnlockedIds(
   userId: string | null,
   courseId: string,
-  opts: { simulate?: boolean } = {},
+  opts: { simulate?: boolean; guestToken?: string | null } = {},
 ): Promise<Set<string>> {
   const ids = new Set<string>();
   if (userId) {
@@ -311,6 +313,9 @@ export async function loadUnlockedIds(
   if (opts.simulate) {
     for (const id of await readSimUnlockedModuleIds(courseId)) ids.add(id);
   }
+  if (!userId && opts.guestToken) {
+    for (const id of await readGuestUnlockedIds(courseId, opts.guestToken)) ids.add(id);
+  }
   return ids;
 }
 
@@ -324,7 +329,7 @@ export async function loadUnlockedIds(
 export async function getLessonGate(
   lessonId: string,
   user: CourseViewer | null,
-  opts: { simulate?: boolean } = {},
+  opts: { simulate?: boolean; guestToken?: string | null } = {},
 ): Promise<{
   courseId: string;
   ownerId: string | null;
@@ -401,8 +406,11 @@ export async function getLessonGate(
   // `canView` ở đây mang nghĩa NỘI DUNG (§1.4): mọi người gọi `getLessonGate` đều
   // đang phục vụ nội dung bài — đọc bài, ghi tiến độ, nộp bài, làm quiz, ghi chú,
   // thảo luận. Một lời mời không còn đủ cho khóa PRIVATE.
+  const isGuestWithShare =
+    !user && opts.guestToken ? await verifyShareToken(mod.courseId, opts.guestToken) : false;
   const canView =
     isOwnerOrAdmin ||
+    isGuestWithShare ||
     canViewContent(mod.course, user, {
       invited: mod.course.invites.length > 0,
       enrolled: mod.course.enrollments.length > 0,
@@ -415,6 +423,11 @@ export async function getLessonGate(
     opts.simulate && isOwnerOrAdmin
       ? await readSimUnlockedModuleIds(mod.courseId)
       : new Set<string>();
+  if (!user && opts.guestToken) {
+    for (const id of await readGuestUnlockedIds(mod.courseId, opts.guestToken)) {
+      unlockedIds.add(id);
+    }
+  }
   // Khoá hiệu lực 3 tầng chương → nhóm → bài (D-410): id đã mở của người xem ở cả
   // ba tầng, cộng cookie mô phỏng ở trên.
   if (mod.unlocks.length > 0) unlockedIds.add(mod.id);

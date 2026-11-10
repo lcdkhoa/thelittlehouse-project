@@ -6,14 +6,22 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 // @/lib/prisma covers it because both resolve to the same module id.
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
 
-// Cookie mở-khoá-mô-phỏng (D-349). Mặc định RỖNG để mọi test cũ không đổi nghĩa.
-const cookieValue = { current: undefined as string | undefined };
+// Cookie mở-khoá-mô-phỏng (D-349) và mở-khoá-khách (Guest #8). Mặc định RỖNG để mọi test cũ không đổi nghĩa.
+const cookieValue = {
+  current: undefined as string | undefined,
+  guest: undefined as string | undefined,
+};
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (name: string) =>
-      name === "lh-sim-unlock-c1" && cookieValue.current != null
-        ? { value: cookieValue.current }
-        : undefined,
+    get: (name: string) => {
+      if (name === "lh-sim-unlock-c1" && cookieValue.current != null) {
+        return { value: cookieValue.current };
+      }
+      if (name.startsWith("lh-guest-unlock-") && cookieValue.guest != null) {
+        return { value: cookieValue.guest };
+      }
+      return undefined;
+    },
   }),
 }));
 
@@ -29,6 +37,7 @@ import {
   getModuleContext,
   getSectionContext,
 } from "./course-access";
+import { signGuest } from "./guest-sign";
 
 const owner = { id: "owner1", email: "o@x.com", role: "teacher" };
 const admin = { id: "admin1", email: "a@x.com", role: "admin" };
@@ -40,6 +49,9 @@ const invitedOnly = { invited: true, enrolled: false };
 const enrolledOnly = { invited: false, enrolled: true };
 
 beforeEach(() => {
+  process.env.BETTER_AUTH_SECRET = "super-secret-better-auth-key-for-tests-12345";
+  cookieValue.current = undefined;
+  cookieValue.guest = undefined;
   resetPrismaMock();
   vi.clearAllMocks();
 });
@@ -810,5 +822,70 @@ describe("loadUnlockedIds (D-410)", () => {
     cookieValue.current = "s9";
     expect((await loadUnlockedIds(null, "c1", { simulate: true })).has("s9")).toBe(true);
     cookieValue.current = undefined;
+  });
+});
+
+describe("getLessonGate & loadUnlockedIds — nhánh khách (Guest #8, D-443)", () => {
+  it("loadUnlockedIds đọc cookie khách khi !userId và guestToken hợp lệ", async () => {
+    cookieValue.guest = signGuest(
+      { courseId: "c1", token: "valid-share-token", ids: ["m1", "s2"] },
+      "unlock",
+    );
+    const ids = await loadUnlockedIds(null, "c1", { guestToken: "valid-share-token" });
+    expect([...ids].sort()).toEqual(["m1", "s2"]);
+  });
+
+  it("loadUnlockedIds KHÔNG đọc cookie khách khi có userId", async () => {
+    cookieValue.guest = signGuest(
+      { courseId: "c1", token: "valid-share-token", ids: ["m1"] },
+      "unlock",
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.sectionUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonUnlock.findMany.mockResolvedValue([]);
+    const ids = await loadUnlockedIds("u1", "c1", { guestToken: "valid-share-token" });
+    expect(ids.has("m1")).toBe(false);
+  });
+
+  it("getLessonGate cho khách có shareToken hợp lệ: canView true và mở khoá theo cookie", async () => {
+    // Lesson trong module có passwordHash
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "READING",
+      completionRule: "VIEW",
+      passwordHash: null,
+      availableFrom: null,
+      availableUntil: null,
+      unlocks: [],
+      classOverrides: [],
+      section: null,
+      module: {
+        id: "m1",
+        passwordHash: "some-hash",
+        availableFrom: null,
+        availableUntil: null,
+        courseId: "c1",
+        course: {
+          visibility: "PRIVATE",
+          ownerId: "owner1",
+          invites: [],
+          enrollments: [],
+          teachers: [],
+        },
+        unlocks: [],
+        classOverrides: [],
+      },
+    } as never);
+    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
+
+    // Chưa mở khoá ⇒ module locked
+    const lockedGate = await getLessonGate("l1", null, { guestToken: "valid-tok" });
+    expect(lockedGate?.canView).toBe(true);
+    expect(lockedGate?.lock.locked).toBe(true);
+
+    // Đặt cookie mở khoá cho m1
+    cookieValue.guest = signGuest({ courseId: "c1", token: "valid-tok", ids: ["m1"] }, "unlock");
+    const unlockedGate = await getLessonGate("l1", null, { guestToken: "valid-tok" });
+    expect(unlockedGate?.canView).toBe(true);
+    expect(unlockedGate?.lock.locked).toBe(false);
   });
 });
