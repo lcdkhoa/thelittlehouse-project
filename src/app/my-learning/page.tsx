@@ -89,7 +89,12 @@ export default async function MyLearningPage() {
             now={now}
           />
           <ResumeHero enrollment={resume} completedLessonIds={myLearning.completedLessonIds} />
-          <UpcomingList overdue={todayData.overdue} upcoming={todayData.upcoming} now={now} />
+          <UpcomingList
+            overdue={todayData.overdue}
+            overdueTotal={todayData.overdueTotal}
+            upcoming={todayData.upcoming}
+            now={now}
+          />
           <RemarksList remarks={todayData.remarks} now={now} />
         </Box>
 

@@ -31,7 +31,7 @@ export function CourseSettingsProvider({
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
-  const loadedRef = useRef(false);
+  const dirtyRef = useRef(false);
 
   // Khách (D-443 #15): đọc cài đặt từ localStorage, không gọi server
   useEffect(() => {
@@ -44,14 +44,12 @@ export function CourseSettingsProvider({
       }
     } catch {
       /* ignore */
-    } finally {
-      loadedRef.current = true;
     }
   }, [courseId, isGuest]);
 
-  // N4: ghi localStorage trong useEffect theo state, không ghi bên trong hàm cập nhật state
+  // C-2: Chỉ ghi localStorage trong useEffect khi người dùng thật sự gọi update()
   useEffect(() => {
-    if (!isGuest || !loadedRef.current) return;
+    if (!isGuest || !dirtyRef.current) return;
     try {
       localStorage.setItem(`guest-settings:${courseId}`, JSON.stringify(settings));
     } catch {
@@ -61,6 +59,7 @@ export function CourseSettingsProvider({
 
   const update = useCallback(
     (patch: Partial<CourseSettings>) => {
+      dirtyRef.current = true;
       setSettings((prev) => ({ ...prev, ...patch }));
       if (isGuest) return;
       void fetch(`/api/courses/${courseId}/settings`, {

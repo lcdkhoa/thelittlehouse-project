@@ -127,4 +127,26 @@ describe("ScheduleList", () => {
     expect(screen.getByRole("heading", { name: "Hôm nay", level: 3 })).toBeInTheDocument();
     expect(screen.getByText("Bài tập sáng")).toBeInTheDocument();
   });
+
+  it("hiển thị 'và N bài nữa' khi overdueTotal lớn hơn số mục overdue hiển thị", () => {
+    const overdueItem: UpcomingItem = {
+      courseId: "c1",
+      courseSlug: "toan-9",
+      courseTitle: "Toán 9",
+      className: "Lớp 9A1",
+      lessonId: "l1",
+      title: "Bài tập 1",
+      kind: "DUE",
+      at: new Date("2026-11-09T16:59:00Z"),
+      status: "OVERDUE",
+      liveUrl: null,
+    };
+
+    renderWithProviders(
+      <ScheduleList overdue={[overdueItem]} upcoming={[]} now={now} overdueTotal={5} />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText("và 4 bài nữa")).toBeInTheDocument();
+  });
 });

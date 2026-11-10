@@ -9,6 +9,7 @@ import { bcp47, formatDate, vnDayStart } from "@/utils/format";
 
 export interface UpcomingListProps {
   overdue: UpcomingItem[];
+  overdueTotal?: number;
   upcoming: UpcomingItem[];
   now: Date;
 }
@@ -46,7 +47,7 @@ export function formatUpcomingWhen(date: Date, now: Date, locale: Locale): strin
   return formatDate(date, locale, { withTime: true });
 }
 
-export default function UpcomingList({ overdue, upcoming, now }: UpcomingListProps) {
+export default function UpcomingList({ overdue, overdueTotal, upcoming, now }: UpcomingListProps) {
   const { t, locale } = useTranslation();
 
   const combined = [...overdue, ...upcoming].slice(0, 5);
@@ -196,6 +197,15 @@ export default function UpcomingList({ overdue, upcoming, now }: UpcomingListPro
             );
           })}
         </Stack>
+      )}
+
+      {overdueTotal != null && overdueTotal > overdue.length && (
+        <Typography
+          variant="caption"
+          sx={{ color: "error.main", mt: 1.5, display: "block", fontWeight: 600 }}
+        >
+          {t("myLearning.today.overdueMore", { count: overdueTotal - overdue.length })}
+        </Typography>
       )}
 
       {/* ── Liên kết Xem lịch ── */}

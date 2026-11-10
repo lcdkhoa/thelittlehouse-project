@@ -1,6 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, render, renderHook } from "@testing-library/react";
+import React, { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CourseSettings } from "@/lib/course-settings";
 import { CourseSettingsProvider, useCourseSettings } from "./CourseSettingsContext";
 
 /**
@@ -70,5 +71,56 @@ describe("CourseSettingsContext", () => {
     });
     // Tuyệt đối không gọi fetch PUT
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("(C-2) render không được ghi đè localStorage của khách khi chưa update", () => {
+    localStorage.setItem("guest-settings:c1", JSON.stringify({ fontSize: "lg" }));
+    render(
+      <CourseSettingsProvider courseId="c1" initial={initial} resetDefaults={resetDefaults} isGuest>
+        <div />
+      </CourseSettingsProvider>,
+    );
+    const stored = JSON.parse(localStorage.getItem("guest-settings:c1")!);
+    expect(stored).toEqual({ fontSize: "lg" });
+  });
+
+  it("(C-2) bọc StrictMode: có sẵn guest-settings:c1 ⇒ render ⇒ giá trị còn nguyên và được áp; gọi update ⇒ được ghi", () => {
+    localStorage.setItem("guest-settings:c1", JSON.stringify({ fontSize: "lg" }));
+    let currentSettings: CourseSettings | undefined;
+    let currentUpdate: ((patch: Partial<CourseSettings>) => void) | undefined;
+
+    function TestComp() {
+      const { settings, update } = useCourseSettings();
+      currentSettings = settings;
+      currentUpdate = update;
+      return null;
+    }
+
+    render(
+      <React.StrictMode>
+        <CourseSettingsProvider
+          courseId="c1"
+          initial={initial}
+          resetDefaults={resetDefaults}
+          isGuest
+        >
+          <TestComp />
+        </CourseSettingsProvider>
+      </React.StrictMode>,
+    );
+
+    // Giá trị đã lưu còn nguyên và được áp (không bị initial đè mất dưới StrictMode)
+    expect(currentSettings).toMatchObject({ fontSize: "lg" });
+    expect(JSON.parse(localStorage.getItem("guest-settings:c1")!)).toEqual({
+      fontSize: "lg",
+    });
+
+    // Gọi update => được ghi
+    act(() => currentUpdate({ bgType: "image" } as never));
+    expect(currentSettings).toMatchObject({ fontSize: "lg", bgType: "image" });
+    expect(JSON.parse(localStorage.getItem("guest-settings:c1")!)).toMatchObject({
+      fontSize: "lg",
+      bgType: "image",
+    });
   });
 });

@@ -35,7 +35,12 @@ export default async function MyLearningSchedulePage() {
         subtitle={t("myLearning.schedule.subtitle")}
       />
       <ModernPanel>
-        <ScheduleList overdue={data.overdue} upcoming={data.upcoming} now={now} />
+        <ScheduleList
+          overdue={data.overdue}
+          overdueTotal={data.overdueTotal}
+          upcoming={data.upcoming}
+          now={now}
+        />
       </ModernPanel>
     </PageContainer>
   );

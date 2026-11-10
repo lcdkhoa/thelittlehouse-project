@@ -945,7 +945,7 @@ describe("getStudentToday", () => {
     expect(res.overdueTotal).toBe(25);
   });
 
-  it("liveSession.findMany có cận dưới startsAt >= now - 24h (D-443 S1)", async () => {
+  it("liveSession lọc đúng theo cận dưới startsAt >= now - 24h (loại >24h, giữ <=24h) (D-443 S1)", async () => {
     prismaMock.enrollment.findMany.mockResolvedValue([
       {
         courseId: "c1",
@@ -963,22 +963,50 @@ describe("getStudentToday", () => {
     ]);
     prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([]);
-    prismaMock.liveSession.findMany.mockResolvedValue([]);
 
-    await getStudentToday(userId, now, { rangeDays: 7 });
+    const sessionOldStarts = new Date(now.getTime() - 25 * 60 * 60 * 1000); // 25h trước (> 24h)
+    const sessionRecentStarts = new Date(now.getTime() - 23 * 60 * 60 * 1000); // 23h trước (<= 24h)
 
-    const expectedGte = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const expectedLte = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const allSessions = [
+      {
+        id: "live-old",
+        courseId: "c1",
+        classId: null,
+        title: "Buổi live quá 24h trước",
+        url: "https://meet.google.com/old",
+        startsAt: sessionOldStarts,
+        durationMinutes: 26 * 60, // còn hạn đến now + 1h nếu lọt qua DB
+        course: { id: "c1", slug: "toan-9", title: "Toán 9" },
+      },
+      {
+        id: "live-recent",
+        courseId: "c1",
+        classId: null,
+        title: "Buổi live trong vòng 24h",
+        url: "https://meet.google.com/recent",
+        startsAt: sessionRecentStarts,
+        durationMinutes: 25 * 60, // còn hạn đến now + 2h
+        course: { id: "c1", slug: "toan-9", title: "Toán 9" },
+      },
+    ];
 
-    expect(prismaMock.liveSession.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          startsAt: {
-            gte: expectedGte,
-            lte: expectedLte,
-          },
-        }),
-      }),
+    prismaMock.liveSession.findMany.mockImplementation(
+      async (args?: { where?: { startsAt?: { gte?: Date; lte?: Date } } }) => {
+        const gte = args?.where?.startsAt?.gte;
+        const lte = args?.where?.startsAt?.lte;
+        return allSessions.filter((s) => {
+          if (gte && s.startsAt < gte) return false;
+          if (lte && s.startsAt > lte) return false;
+          return true;
+        }) as unknown as Awaited<ReturnType<typeof prismaMock.liveSession.findMany>>;
+      },
     );
+
+    const res = await getStudentToday(userId, now, { rangeDays: 7 });
+
+    // sessionOld (25h trước) bị chặn bởi where.startsAt.gte >= now - 24h;
+    // sessionRecent (23h trước) thoả mãn where.startsAt.gte và xuất hiện trong upcoming
+    expect(res.upcoming).toHaveLength(1);
+    expect(res.upcoming[0].title).toBe("Buổi live trong vòng 24h");
   });
 });

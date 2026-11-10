@@ -10,6 +10,7 @@ import { formatUpcomingWhen } from "@/app/my-learning/components/today/UpcomingL
 
 export interface ScheduleListProps {
   overdue: UpcomingItem[];
+  overdueTotal?: number;
   upcoming: UpcomingItem[];
   now: Date;
 }
@@ -44,7 +45,7 @@ function formatDayHeader(
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-export default function ScheduleList({ overdue, upcoming, now }: ScheduleListProps) {
+export default function ScheduleList({ overdue, overdueTotal, upcoming, now }: ScheduleListProps) {
   const { t, locale } = useTranslation();
 
   const nowDayStartMs = vnDayStart(now).getTime();
@@ -171,6 +172,15 @@ export default function ScheduleList({ overdue, upcoming, now }: ScheduleListPro
               );
             })}
           </Stack>
+
+          {overdueTotal != null && overdueTotal > overdue.length && (
+            <Typography
+              variant="caption"
+              sx={{ color: "error.main", mt: 1.5, display: "block", fontWeight: 600 }}
+            >
+              {t("myLearning.schedule.overdueMore", { count: overdueTotal - overdue.length })}
+            </Typography>
+          )}
         </Box>
       )}
 
