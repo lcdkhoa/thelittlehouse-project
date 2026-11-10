@@ -252,7 +252,7 @@ describe("LessonPane", () => {
     expect(screen.getByTestId("lesson-type-eyebrow")).toHaveTextContent("Reading");
     expect(screen.getByTestId("lesson-type-eyebrow")).toHaveTextContent("5 min");
     expect(screen.getByText("Hi")).toBeInTheDocument();
-    expect(screen.getByTestId("lesson-actions")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Complete course" })).toBeInTheDocument();
   });
 
   it("pins the type eyebrow + title outside the scrollable body (D-242)", () => {
@@ -598,11 +598,11 @@ describe("LessonPane", () => {
     expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
   });
 
-  it("shows LessonActions for a teacher in preview mode", () => {
+  it("shows the action button for a teacher in preview mode", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} isTeacher preview lesson={makeLesson()} module={makeModule()} />,
     );
-    expect(screen.getByTestId("lesson-actions")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Complete course" })).toBeInTheDocument();
   });
 
   it("renders the prev/next nav links using the given hrefs", () => {
@@ -812,7 +812,7 @@ describe("LessonPane", () => {
   it("keeps Save note in the body while mark-complete moves to the footer for a learner", () => {
     renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     const noteBtn = screen.getByRole("button", { name: "Save note" });
-    const markComplete = screen.getByTestId("lesson-actions");
+    const markComplete = screen.getByRole("link", { name: "Complete course" });
     // Both render, but they are no longer siblings — mark-complete sits in the
     // pinned footer now, not in the same row as Save note (D-244).
     expect(markComplete).toBeInTheDocument();
@@ -974,7 +974,7 @@ describe("LessonPane", () => {
       expect(stored.quizScores["quiz-1"]).toEqual({ score: 90, total: 100 });
     });
 
-    it("records a guest lesson completion in localStorage (onGuestComplete wiring)", async () => {
+    it("records a guest lesson completion in localStorage (footer complete wiring)", async () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       const user = userEvent.setup();
       renderPane(
@@ -987,7 +987,7 @@ describe("LessonPane", () => {
           module={makeModule()}
         />,
       );
-      await user.click(screen.getByTestId("lesson-actions"));
+      await user.click(screen.getByRole("link", { name: "Complete course" }));
       const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
       expect(stored.completedLessonIds).toContain("read-1");
     });
@@ -1367,6 +1367,70 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       );
       const videoPlayer = screen.getByTestId("video-lesson-player");
       expect(videoPlayer).toHaveAttribute("data-completed", "true");
+    });
+
+    describe("Đúng một nút hành động chính ở chân bài, không trùng lặp (Fix B2)", () => {
+      it("(a) học sinh đã ghi danh: 0 nút markComplete / Đánh dấu hoàn thành, 1 nút Xong, sang bài tiếp", () => {
+        renderPane(
+          <LessonPane
+            {...BASE_PROPS}
+            enrolled
+            isAuthenticated
+            nextHref="/courses/course-1/learn?lesson=l2"
+            lesson={makeLesson({ id: "read-1" })}
+            module={makeModule()}
+          />,
+        );
+        // Đúng 1 nút hành động chính: "Xong, sang bài tiếp" (Complete & next)
+        expect(screen.getByRole("link", { name: /complete & next/i })).toBeInTheDocument();
+        // 0 nút "Đánh dấu hoàn thành" / standalone markComplete
+        expect(
+          screen.queryByRole("button", { name: /mark as complete|đánh dấu hoàn thành/i }),
+        ).not.toBeInTheDocument();
+        expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
+      });
+
+      it("(b) người đăng nhập chưa ghi danh: đúng 1 nút Ghi danh, 0 nút Xong", () => {
+        renderPane(
+          <LessonPane
+            {...BASE_PROPS}
+            isAuthenticated
+            enrolled={false}
+            nextHref="/courses/course-1/learn?lesson=l2"
+            lesson={makeLesson({ id: "read-1" })}
+            module={makeModule()}
+          />,
+        );
+        // Đúng 1 nút Ghi danh (không bị trùng thành 2 nút khi render cùng LessonActions)
+        const enrollBtns = screen.getAllByRole("button", { name: /enroll|ghi danh/i });
+        expect(enrollBtns).toHaveLength(1);
+        // 0 nút "Xong, sang bài tiếp"
+        expect(
+          screen.queryByRole("link", { name: /complete & next|complete course/i }),
+        ).not.toBeInTheDocument();
+        // 0 nút actions cũ
+        expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
+      });
+
+      it("(c) khách: đúng 1 nút Xong, 0 nút đánh dấu riêng", () => {
+        renderPane(
+          <LessonPane
+            {...BASE_PROPS}
+            isGuest
+            shareToken="tok"
+            nextHref="/courses/course-1/learn?lesson=l2"
+            lesson={makeLesson({ id: "read-1" })}
+            module={makeModule()}
+          />,
+        );
+        // Đúng 1 nút Xong (Complete & next)
+        expect(screen.getByRole("link", { name: /complete & next/i })).toBeInTheDocument();
+        // 0 nút đánh dấu hoàn thành riêng
+        expect(
+          screen.queryByRole("button", { name: /mark as complete|đánh dấu hoàn thành/i }),
+        ).not.toBeInTheDocument();
+        expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
+      });
     });
   });
 });

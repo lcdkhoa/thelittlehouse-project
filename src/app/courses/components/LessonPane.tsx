@@ -47,7 +47,6 @@ import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext
 import AssignmentSubmit from "./AssignmentSubmit";
 import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
-import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
 import SimulationToggle from "./SimulationToggle";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
@@ -67,22 +66,6 @@ const LAYOUT_SETTLE_MS = 300;
 /** Đã cuộn tới đáy (hoặc vốn không có gì để cuộn) chưa. */
 function atScrollEnd(el: HTMLElement): boolean {
   return el.scrollTop + el.clientHeight >= el.scrollHeight - SCROLL_END_SLACK_PX;
-}
-
-const noopSnackbar = {
-  show: () => {},
-  success: () => {},
-  error: () => {},
-  info: () => {},
-  warning: () => {},
-};
-
-function useSafeSnackbar() {
-  try {
-    return useSnackbar();
-  } catch {
-    return noopSnackbar;
-  }
 }
 
 export default function LessonPane({
@@ -172,7 +155,7 @@ export default function LessonPane({
   const [previewCompleted, setPreviewCompleted] = useState(false);
   const [savingComplete, setSavingComplete] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
-  const snackbar = useSafeSnackbar();
+  const snackbar = useSnackbar();
   const router = useRouter();
 
   useEffect(() => {
@@ -839,23 +822,6 @@ export default function LessonPane({
             >
               {t("courses.player.prevItem")}
             </ModernButton>
-
-            {!lesson.lock.locked && !(isTeacher && !preview) ? (
-              <LessonActions
-                courseId={courseId}
-                lessonId={lesson.id}
-                enrolled={enrolled}
-                completed={isLessonCompleted}
-                isAuthenticated={isAuthenticated}
-                preview={preview}
-                isGuest={isGuest}
-                onGuestComplete={() => guest?.markCompleted(lesson.id)}
-                completionRule={rule}
-                completionEnforced={enforced}
-                criteriaMet={criteriaMet}
-                autoComplete={autoComplete}
-              />
-            ) : null}
 
             <Box
               sx={{

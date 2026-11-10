@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { CourseSettingsProvider } from "@/contexts/CourseSettingsContext";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS, type CourseSettings } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
@@ -83,7 +84,7 @@ function renderPane(ui: ReactElement, settings: CourseSettings = DEFAULT_COURSE_
       <ThemeProvider theme={appTheme}>
         <LocaleProvider initialLocale="en">
           <CourseSettingsProvider courseId="course-1" initial={settings} resetDefaults={settings}>
-            {children}
+            <SnackbarProvider>{children}</SnackbarProvider>
           </CourseSettingsProvider>
         </LocaleProvider>
       </ThemeProvider>
@@ -270,7 +271,10 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
       />,
     );
     // A gated rule starts unmet — mark-complete stays hidden until it's watched.
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
 
     rerender(
       <LessonPane
@@ -287,7 +291,10 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
     );
     // Switching to a MANUAL lesson without unmounting re-derives to "met" —
     // MANUAL has nothing to wait for, so the button must be available at once.
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "primary",
+    );
 
     rerender(
       <LessonPane
@@ -298,7 +305,10 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
     );
     // …and back to a gated lesson re-arms the gate rather than inheriting "met"
     // from the MANUAL lesson the learner just left.
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
   });
 });
 
@@ -326,11 +336,17 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
           module={makeModule()}
         />,
       );
-      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+      expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+        "data-variant",
+        "secondary",
+      );
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
+      expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+        "data-variant",
+        "primary",
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -358,9 +374,10 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     // đạt điều kiện (không có gì để cuộn nữa), nên nếu để jsdom mặc định 0/0 thì
     // "chưa đạt" ở đây đúng vì một lý do khác hẳn cái câu này muốn nói.
     stubScrollBox(container, { clientHeight: 600, scrollHeight: 4000 });
-    const actions = screen.getByTestId("lesson-actions");
-    expect(actions).toHaveAttribute("data-criteria-met", "false");
-    expect(actions).toHaveAttribute("data-completed", "true");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "primary",
+    );
   });
 
   it("forwards completed=false for the same lesson when it is not COMPLETED yet", () => {
@@ -376,7 +393,10 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
         module={makeModule()}
       />,
     );
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-completed", "false");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
   });
 
   it("shows/hides the scroll-to-top FAB as scrollTop crosses the 400px threshold", () => {
@@ -425,11 +445,17 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     Object.defineProperty(scrollBox, "scrollHeight", { value: 1000, configurable: true });
     fireEvent.scroll(scrollBox);
     // Scrolled, but nowhere near the bottom — still unmet.
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
 
     Object.defineProperty(scrollBox, "scrollTop", { value: 900, configurable: true });
     fireEvent.scroll(scrollBox);
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "primary",
+    );
   });
 });
 
@@ -460,7 +486,10 @@ describe("LessonPane — SCROLL_END khi bài ngắn hơn khung đọc (D-392)", 
     const { container } = renderPane(shortLesson);
     stubScrollBox(container, { clientHeight: 600, scrollHeight: 600 });
     await waitFor(() =>
-      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true"),
+      expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+        "data-variant",
+        "primary",
+      ),
     );
   });
 
@@ -470,7 +499,10 @@ describe("LessonPane — SCROLL_END khi bài ngắn hơn khung đọc (D-392)", 
     const { container } = renderPane(shortLesson);
     stubScrollBox(container, { clientHeight: 600, scrollHeight: 4000 });
     await new Promise((r) => setTimeout(r, 500));
-    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+    expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
   });
 
   it("KHÔNG đạt khi bài mới CHỈ ngắn vì ảnh chưa tải xong", async () => {
@@ -497,7 +529,10 @@ describe("LessonPane — SCROLL_END khi bài ngắn hơn khung đọc (D-392)", 
         observers.forEach((cb) => cb([], null as unknown as ResizeObserver));
       });
       await new Promise((r) => setTimeout(r, 500));
-      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
+      expect(screen.getByRole("link", { name: "Complete course" })).toHaveAttribute(
+        "data-variant",
+        "secondary",
+      );
     } finally {
       globalThis.ResizeObserver = original;
     }
