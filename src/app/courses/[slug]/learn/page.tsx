@@ -128,6 +128,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // Flatten lessons in display order to drive selection + prev/next nav.
   const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
   data.modules.forEach((m) => m.lessons.forEach((lesson) => flat.push({ lesson, module: m })));
+  const requiredLessonIds = flat.filter((f) => !f.lesson.optional).map((f) => f.lesson.id);
 
   let index = -1;
   if (requestedLessonId) index = flat.findIndex((f) => f.lesson.id === requestedLessonId);
@@ -244,6 +245,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 nextHref={nextHref}
                 progressCompleted={data.progress.completed}
                 progressTotal={data.progress.total}
+                requiredLessonIds={requiredLessonIds}
                 courseAttachments={data.courseAttachments}
                 hasCertificate={data.hasCertificate}
               />

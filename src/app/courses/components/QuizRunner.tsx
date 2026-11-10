@@ -24,7 +24,7 @@ import QuizQuestionItem, {
   type SubmitResult,
 } from "./QuizQuestionItem";
 import { useRouter } from "nextjs-toploader/app";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
@@ -71,6 +71,8 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
+  courseId,
+  userId,
   isAuthenticated,
   preview,
   simulate = false,
@@ -83,6 +85,8 @@ export default function QuizRunner({
   nextHref,
 }: {
   lessonId: string;
+  courseId?: string;
+  userId?: string | null;
   /** Lesson title. Accepted for compatibility but no longer rendered inside the
    *  quiz banner — the pinned lesson header carries it now, like every other type
    *  (D-244, partial revert of D-228). */
@@ -123,6 +127,12 @@ export default function QuizRunner({
     },
     [preview, simulate, isGuest, shareToken],
   );
+  const draftKey = useMemo(() => {
+    if (isGuest) {
+      return `guest-quiz-draft:${courseId ?? "default"}:${lessonId}`;
+    }
+    return userId ? `quiz_answers_${userId}_${lessonId}` : `quiz_answers_${lessonId}`;
+  }, [isGuest, courseId, userId, lessonId]);
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -294,13 +304,13 @@ export default function QuizRunner({
         }
 
         if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
 
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
 
   // Indexed answers for FILL_BLANK (per blank) and MATCHING (per left item):
@@ -313,12 +323,12 @@ export default function QuizRunner({
         current[index] = value;
         const updated = { ...prev, [q.id]: current };
         if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
 
   // Replace the whole answer array stored under an arbitrary key. CHART/
@@ -329,12 +339,12 @@ export default function QuizRunner({
       setAnswers((prev) => {
         const updated = { ...prev, [key]: values };
         if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
   const setWhole = useCallback(
     (q: Question, values: string[]) => setByKey(q.id, values),
@@ -586,9 +596,23 @@ export default function QuizRunner({
     registerSubmit(submit);
   }, [submit, registerSubmit]);
 
-  // Restore saved answers from localStorage on mount/lesson change (D-443 #16)
+  // Restore saved answers from localStorage on mount/lesson change (D-443 #16, C2)
   useEffect(() => {
-    const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
+    let storedAnswersStr = localStorage.getItem(draftKey);
+    if (!storedAnswersStr) {
+      const legacyKey = `quiz_answers_${lessonId}`;
+      const legacyVal = localStorage.getItem(legacyKey);
+      if (legacyVal) {
+        try {
+          localStorage.setItem(draftKey, legacyVal);
+          localStorage.removeItem(legacyKey);
+        } catch {
+          /* ignore */
+        }
+        storedAnswersStr = legacyVal;
+      }
+    }
+
     if (storedAnswersStr) {
       try {
         setAnswers(JSON.parse(storedAnswersStr));
@@ -598,7 +622,7 @@ export default function QuizRunner({
     } else {
       setAnswers({});
     }
-  }, [lessonId]);
+  }, [lessonId, draftKey]);
 
   // Timed (legacy) quiz: arm the countdown and the time-taken clock together.
   const handleStart = () => {

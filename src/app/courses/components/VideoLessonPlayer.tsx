@@ -281,6 +281,8 @@ export default function VideoLessonPlayer({
   // media effect tears down before the user ever pressed play.
   const playMeterCleanupRef = useRef<(() => void) | null>(null);
   const quizPassedRef = useRef(quizPassed);
+  const isExamRef = useRef(false);
+  const guestTicketRef = useRef<string | null>(null);
 
   // Anti-seek tracking (D-143): furthest continuously watched position, the
   // last sampled time (to tell playback from jumps), the last persisted mark,
@@ -411,6 +413,11 @@ export default function VideoLessonPlayer({
         const res = await fetch(`/api/lessons/${lessonId}/quiz${query ? `?${query}` : ""}`);
         const json = await res.json();
         if (active && res.ok && json.success && json.data) {
+          isExamRef.current = Boolean(
+            json.data.shuffleQuestions ||
+            json.data.timeLimitSeconds != null ||
+            json.data.questionPoolSize != null,
+          );
           const qs: CheckpointQuestion[] = [...json.data.questions].sort(
             (a, b) => (a.atSeconds ?? Infinity) - (b.atSeconds ?? Infinity),
           );
@@ -467,6 +474,25 @@ export default function VideoLessonPlayer({
         if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
       }
 
+      // Guest exam mode (D-443 #20/#21 / C4): if quiz is an exam and user is a guest,
+      // call /start to obtain guestTicket before submitting
+      let ticket = guestTicketRef.current;
+      if (isGuest && shareToken && isExamRef.current && !ticket) {
+        try {
+          const startRes = await fetch(
+            `/api/lessons/${lessonId}/quiz/start?share=${encodeURIComponent(shareToken)}`,
+            { method: "POST" },
+          );
+          const startJson = await startRes.json();
+          if (startRes.ok && startJson.success && startJson.data?.guestTicket) {
+            ticket = startJson.data.guestTicket;
+            guestTicketRef.current = ticket;
+          }
+        } catch {
+          /* best effort; submit will handle ticket validation */
+        }
+      }
+
       // Ephemeral (preview/guest) grades without persisting; a guest carries the
       // share token so the server admits them (D-227/233).
       const ephemeral = preview || isGuest;
@@ -477,7 +503,10 @@ export default function VideoLessonPlayer({
       const res = await fetch(`/api/lessons/${lessonId}/quiz/submit${query ? `?${query}` : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: cleanedAnswers }),
+        body: JSON.stringify({
+          answers: cleanedAnswers,
+          ...(ticket ? { guestTicket: ticket } : {}),
+        }),
       });
       const json = await res.json();
       if (res.ok && json.success) {
@@ -927,12 +956,16 @@ export default function VideoLessonPlayer({
 
     // Required checkpoints are graded immediately (D-143): a wrong answer
     // keeps the video paused — retry (with reshuffled options) until correct.
-    // Guests keep the legacy pass-through (they can't complete a required
-    // quiz anyway; the dialog already shows the sign-in notice).
-    if (requiredRef.current && isAuthenticated && activeQ.atSeconds != null) {
+    // Checkpoint bắt buộc phải chấm cả cho khách có link chia sẻ (D-443 M4).
+    if (
+      requiredRef.current &&
+      (isAuthenticated || (isGuest && shareToken)) &&
+      activeQ.atSeconds != null
+    ) {
       setSubmitting(true);
       try {
-        const res = await fetch(`/api/lessons/${lessonId}/quiz/check`, {
+        const query = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+        const res = await fetch(`/api/lessons/${lessonId}/quiz/check${query}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1025,8 +1058,12 @@ export default function VideoLessonPlayer({
 
   // A required checkpoint the learner can actually be graded on — the case
   // where a wrong answer blocks (D-143). End-of-video questions (atSeconds
-  // null) and guests keep the plain "continue" flow.
-  const gradedCheckpoint = !!activeQ && required && isAuthenticated && activeQ.atSeconds != null;
+  // null) keep the plain "continue" flow.
+  const gradedCheckpoint =
+    !!activeQ &&
+    required &&
+    (isAuthenticated || (isGuest && shareToken)) &&
+    activeQ.atSeconds != null;
 
   // "Xem lại video" is safe on ANY timestamped checkpoint — it only rewinds and
   // re-opens the question. Tying it to `gradedCheckpoint` hid it on ungraded
@@ -1063,6 +1100,7 @@ export default function VideoLessonPlayer({
   };
 
   const retry = () => {
+    guestTicketRef.current = null;
     setResult(null);
     resultRef.current = null;
     setAnswers({});
@@ -1276,7 +1314,7 @@ export default function VideoLessonPlayer({
           <Fade in={!!activeQ} key={activeQ.id} timeout={400}>
             <Stack spacing={1}>
               {dialogError ? <ModernAlert severity="error">{dialogError}</ModernAlert> : null}
-              {!isAuthenticated ? (
+              {!isAuthenticated && !(isGuest && shareToken) ? (
                 <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
               ) : null}
               {/* The SAME renderer as the quiz page, so prompt/answer media, MathText

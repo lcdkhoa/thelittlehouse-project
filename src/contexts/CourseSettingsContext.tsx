@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { CourseSettings } from "@/lib/course-settings";
 
 interface CourseSettingsCtx {
@@ -31,6 +31,7 @@ export function CourseSettingsProvider({
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
+  const loadedRef = useRef(false);
 
   // Khách (D-443 #15): đọc cài đặt từ localStorage, không gọi server
   useEffect(() => {
@@ -43,22 +44,24 @@ export function CourseSettingsProvider({
       }
     } catch {
       /* ignore */
+    } finally {
+      loadedRef.current = true;
     }
   }, [courseId, isGuest]);
 
+  // N4: ghi localStorage trong useEffect theo state, không ghi bên trong hàm cập nhật state
+  useEffect(() => {
+    if (!isGuest || !loadedRef.current) return;
+    try {
+      localStorage.setItem(`guest-settings:${courseId}`, JSON.stringify(settings));
+    } catch {
+      /* ignore */
+    }
+  }, [courseId, isGuest, settings]);
+
   const update = useCallback(
     (patch: Partial<CourseSettings>) => {
-      setSettings((prev) => {
-        const next = { ...prev, ...patch };
-        if (isGuest) {
-          try {
-            localStorage.setItem(`guest-settings:${courseId}`, JSON.stringify(next));
-          } catch {
-            /* ignore */
-          }
-        }
-        return next;
-      });
+      setSettings((prev) => ({ ...prev, ...patch }));
       if (isGuest) return;
       void fetch(`/api/courses/${courseId}/settings`, {
         method: "PUT",

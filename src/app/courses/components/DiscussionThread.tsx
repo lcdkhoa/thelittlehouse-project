@@ -23,6 +23,7 @@ import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/co
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { safeRandomUUID } from "@/utils/safe-uuid";
 
 interface Message {
   id: string;
@@ -367,7 +368,7 @@ export default function DiscussionThread({
       // Preview: append the message to local state only — never persisted.
       if (preview) {
         const local: Message = {
-          id: `preview-${crypto.randomUUID()}`,
+          id: `preview-${safeRandomUUID()}`,
           body: text,
           imageUrl,
           parentId,

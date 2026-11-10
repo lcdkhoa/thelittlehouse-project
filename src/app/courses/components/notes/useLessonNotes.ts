@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NoteAnchor, NoteColorKey } from "@/lib/validation";
+import { safeRandomUUID } from "@/utils/safe-uuid";
 
 /** LessonNote row as returned by the notes API (dates serialized). */
 export interface LessonNoteDto {
@@ -89,7 +90,7 @@ export function useLessonNotes(
     async (input: CreateNoteInput): Promise<LessonNoteDto | null> => {
       if (isGuest) {
         const note: LessonNoteDto = {
-          id: `guest-${crypto.randomUUID()}`,
+          id: `guest-${safeRandomUUID()}`,
           lessonId,
           courseId,
           body: input.body ?? "",

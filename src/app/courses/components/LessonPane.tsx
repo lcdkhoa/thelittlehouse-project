@@ -104,6 +104,7 @@ export default function LessonPane({
   nextHref,
   progressCompleted,
   progressTotal,
+  requiredLessonIds,
   courseAttachments,
   hasCertificate = false,
 }: {
@@ -130,6 +131,7 @@ export default function LessonPane({
   nextHref: string | null;
   progressCompleted?: number;
   progressTotal?: number;
+  requiredLessonIds?: string[];
   /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
   courseAttachments?: PlayerAttachment[];
   hasCertificate?: boolean;
@@ -340,13 +342,12 @@ export default function LessonPane({
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
   const effectiveCompleted = isGuest
-    ? (guest?.completedLessonIds?.length ?? 0)
+    ? requiredLessonIds
+      ? (guest?.completedLessonIds?.filter((id) => requiredLessonIds.includes(id)).length ?? 0)
+      : (guest?.completedLessonIds?.length ?? 0)
     : (progressCompleted ?? 0);
-  const isCourseCompleted =
-    !preview &&
-    progressTotal !== undefined &&
-    progressTotal > 0 &&
-    effectiveCompleted >= progressTotal;
+  const totalRequired = requiredLessonIds ? requiredLessonIds.length : (progressTotal ?? 0);
+  const isCourseCompleted = !preview && totalRequired > 0 && effectiveCompleted >= totalRequired;
 
   const handleDownloadCert = async () => {
     setDownloadingCert(true);
@@ -723,6 +724,7 @@ export default function LessonPane({
                 <LessonBody
                   type={lesson.type}
                   lessonId={lesson.id}
+                  courseId={courseId}
                   videoUrl={lesson.videoUrl}
                   bunnyVideoId={lesson.bunnyVideoId}
                   audioUrl={lesson.audioUrl}
@@ -747,6 +749,7 @@ export default function LessonPane({
                   loginHref={loginHref}
                   signupHref={signupHref}
                   onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
+                  onGuestAssignmentComplete={() => guest?.markCompleted(lesson.id)}
                   t={t}
                 />
                 {/* Highlight-in-text capture stays anchored to the reading body;
@@ -1060,6 +1063,7 @@ const MARGIN_COL_OFFSET = "-176px";
 function LessonBody({
   type,
   lessonId,
+  courseId,
   videoUrl,
   bunnyVideoId,
   audioUrl,
@@ -1084,10 +1088,12 @@ function LessonBody({
   loginHref: _loginHref,
   signupHref: _signupHref,
   onGuestScore,
+  onGuestAssignmentComplete,
   t,
 }: {
   type: string;
   lessonId: string;
+  courseId?: string;
   videoUrl: string | null;
   bunnyVideoId: string | null;
   audioUrl: string | null;
@@ -1120,6 +1126,7 @@ function LessonBody({
   loginHref?: string;
   signupHref?: string;
   onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
+  onGuestAssignmentComplete?: () => void;
   t: TFn;
 }) {
   // The teacher-authored lesson-information body (D-275), in a collapsible panel
@@ -1214,6 +1221,8 @@ function LessonBody({
     return (
       <QuizRunner
         lessonId={lessonId}
+        courseId={courseId}
+        userId={currentUserId}
         title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
@@ -1259,6 +1268,7 @@ function LessonBody({
           simulate={simulate}
           isGuest={isGuest}
           shareToken={shareToken}
+          onComplete={isGuest ? onGuestAssignmentComplete : undefined}
         />
       </>
     );

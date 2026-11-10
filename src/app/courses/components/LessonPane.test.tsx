@@ -38,7 +38,11 @@ vi.mock("@/contexts/SnackbarContext", async () => {
 // Mock every child so LessonPane's own render/gating logic is under test —
 // not the internals of the video player, quiz runner, discussion, etc.
 vi.mock("./AssignmentSubmit", () => ({
-  default: () => <div data-testid="assignment-submit" />,
+  default: (props: { onComplete?: () => void }) => (
+    <button data-testid="assignment-submit" onClick={() => props.onComplete?.()}>
+      Submit Assignment
+    </button>
+  ),
 }));
 vi.mock("./DiscussionThread", () => ({
   default: () => <div data-testid="discussion-thread" />,
@@ -119,7 +123,9 @@ vi.mock("./UnlockForm", () => ({
   ),
 }));
 vi.mock("./VideoLessonPlayer", () => ({
-  default: () => <div data-testid="video-lesson-player" />,
+  default: (props: { completed?: boolean }) => (
+    <div data-testid="video-lesson-player" data-completed={String(props.completed)} />
+  ),
 }));
 
 function renderPane(ui: ReactElement) {
@@ -1282,6 +1288,85 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
         "/api/courses/course-1/enroll",
         expect.objectContaining({ method: "POST" }),
       );
+    });
+
+    it("(M3) khách nộp bài tập ⇒ bài được đánh dấu xong cục bộ, nút chính đổi sang Next lesson primary", async () => {
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isGuest
+          shareToken="tok"
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "assign-1", type: "ASSIGNMENT", completionRule: "SUBMIT" })}
+          module={makeModule()}
+        />,
+      );
+      // Trước khi nộp: nút phụ secondary và có dòng nhắc nộp bài
+      const nextBtnBefore = screen.getByRole("link", { name: /next lesson/i });
+      expect(nextBtnBefore).toHaveAttribute("data-variant", "secondary");
+      expect(screen.getByText(/submit the assignment to complete/i)).toBeInTheDocument();
+
+      // Khách nộp bài
+      const submitBtn = screen.getByTestId("assignment-submit");
+      await user.click(submitBtn);
+
+      // Bài được đánh dấu xong trong localStorage của khách
+      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1") || "{}");
+      expect(stored.completedLessonIds).toContain("assign-1");
+
+      // Sau khi nộp: nút đổi sang primary và hết dòng nhắc nộp bài
+      await waitFor(() => {
+        const nextBtnAfter = screen.getByRole("link", { name: /next lesson/i });
+        expect(nextBtnAfter).toHaveAttribute("data-variant", "primary");
+        expect(screen.queryByText(/submit the assignment to complete/i)).not.toBeInTheDocument();
+      });
+    });
+
+    it("(C3) banner hoàn thành của khách chỉ tính giao với bài bắt buộc hiện có, id thừa không làm hiện sớm", () => {
+      localStorage.setItem(
+        "guest-progress:course-1",
+        JSON.stringify({
+          completedLessonIds: ["req-1", "stale-deleted-id", "optional-3"],
+          quizScores: {},
+        }),
+      );
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "req-1" })}
+          module={makeModule()}
+          requiredLessonIds={["req-1", "req-2"]}
+          progressTotal={2}
+        />,
+      );
+      // Chưa đủ 2 bài bắt buộc ("req-1" và "req-2") ⇒ banner hoàn thành KHÔNG hiện
+      expect(
+        screen.queryByText(/chúc mừng bạn đã hoàn thành|congratulations/i),
+      ).not.toBeInTheDocument();
+    });
+
+    it("(C5 #13) khách đã xong video trong tiến độ cục bộ ⇒ VideoLessonPlayer nhận completed=true", () => {
+      localStorage.setItem(
+        "guest-progress:course-1",
+        JSON.stringify({
+          completedLessonIds: ["vid-1"],
+          quizScores: {},
+        }),
+      );
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "vid-1", type: "VIDEO", videoUrl: "https://example.com/v.mp4" })}
+          module={makeModule()}
+        />,
+      );
+      const videoPlayer = screen.getByTestId("video-lesson-player");
+      expect(videoPlayer).toHaveAttribute("data-completed", "true");
     });
   });
 });

@@ -787,6 +787,63 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
       expect(screen.getByRole("radio", { name: /Option A/i })).toBeChecked();
     });
 
+    it("(C2) hai người dùng khác nhau không thấy bản nháp của nhau, di trú khoá cũ một lần rồi xoá", async () => {
+      // 1. Khoá cũ quiz_answers_lesson1 được di trú sang khoá của user_A
+      localStorage.setItem("quiz_answers_lesson1", JSON.stringify({ q1: ["o1"] }));
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      });
+      const user = userEvent.setup();
+      const viewA = renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: true,
+        userId: "user_A",
+        courseId: "course1",
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      // user_A thấy Option A
+      expect(screen.getByRole("radio", { name: /Option A/i })).toBeChecked();
+      // Khoá cũ đã được chuyển sang quiz_answers_user_A_lesson1 và xoá khoá cũ
+      expect(localStorage.getItem("quiz_answers_lesson1")).toBeNull();
+      expect(localStorage.getItem("quiz_answers_user_A_lesson1")).toBeTruthy();
+      viewA.unmount();
+
+      // 2. user_B vào cùng bài thi ⇒ KHÔNG thấy bản nháp của user_A
+      const viewB = renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: true,
+        userId: "user_B",
+        courseId: "course1",
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      expect(screen.getByRole("radio", { name: /Option A/i })).not.toBeChecked();
+      viewB.unmount();
+
+      // 3. Khách vào cùng bài thi ⇒ dùng khoá guest-quiz-draft:course1:lesson1
+      const viewGuest1 = renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: false,
+        isGuest: true,
+        courseId: "course1",
+        shareToken: "tok",
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      await user.click(screen.getByText("Option B"));
+      expect(localStorage.getItem("guest-quiz-draft:course1:lesson1")).toBeTruthy();
+      viewGuest1.unmount();
+
+      // Khách ở khoá khác (course2) không thấy bản nháp của course1
+      renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: false,
+        isGuest: true,
+        courseId: "course2",
+        shareToken: "tok",
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      expect(screen.getByRole("radio", { name: /Option B/i })).not.toBeChecked();
+    });
+
     it("khách lưu kết quả vào localStorage và có thể xem lại khi tải lại trang (D-443 #12)", async () => {
       mockFetchSequence({
         "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
