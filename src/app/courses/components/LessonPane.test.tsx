@@ -732,6 +732,8 @@ describe("LessonPane", () => {
       <LessonPane
         {...BASE_PROPS}
         hasCertificate
+        requiredCompleted={3}
+        requiredTotal={3}
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}
@@ -760,6 +762,8 @@ describe("LessonPane", () => {
       <LessonPane
         {...BASE_PROPS}
         hasCertificate={false}
+        requiredCompleted={3}
+        requiredTotal={3}
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}
@@ -776,6 +780,22 @@ describe("LessonPane", () => {
       <LessonPane
         {...BASE_PROPS}
         preview
+        requiredCompleted={3}
+        requiredTotal={3}
+        progressCompleted={3}
+        progressTotal={3}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.queryByText("Congratulations on completing the course!")).not.toBeInTheDocument();
+  });
+
+  it("(D-4) học sinh thiếu requiredTotal (undefined) ⇒ coi như 0 ⇒ KHÔNG hiện banner dù progressCompleted >= progressTotal", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        hasCertificate={false}
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}
@@ -1390,7 +1410,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       const user = userEvent.setup();
       (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
         if (String(url).includes("/progress")) {
-          return Promise.resolve(jsonResponse({ success: false, error: "Forbidden" }, false, 403));
+          return Promise.resolve(jsonResponse({ success: false, error: "" }, false, 403));
         }
         return Promise.resolve(jsonResponse({ success: true, data: {} }));
       });
@@ -1406,7 +1426,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       );
       await user.click(screen.getByRole("link", { name: /complete & next/i }));
       await waitFor(() => {
-        expect(snackbarMock.error).toHaveBeenCalled();
+        expect(snackbarMock.error).toHaveBeenCalledWith("Please sign in to continue.");
       });
       expect(routerMock.push).not.toHaveBeenCalled();
 
@@ -1430,7 +1450,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       snackbarMock.error.mockClear();
       await user.click(screen.getByRole("link", { name: /complete & next/i }));
       await waitFor(() => {
-        expect(snackbarMock.error).toHaveBeenCalled();
+        expect(snackbarMock.error).toHaveBeenCalledWith("Network error. Please try again.");
       });
       expect(routerMock.push).not.toHaveBeenCalled();
     });
@@ -1443,7 +1463,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
           isAuthenticated
           enrolled={false}
           isTeacher={false}
-          currentUserRole="student"
           lesson={makeLesson({ id: "read-1" })}
           module={makeModule()}
         />,
@@ -1457,7 +1476,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
           isAuthenticated
           enrolled={false}
           isTeacher={false}
-          currentUserRole="admin"
           preview={false}
           lesson={makeLesson({ id: "read-1" })}
           module={makeModule()}
@@ -1465,14 +1483,13 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       );
       expect(screen.getByRole("button", { name: /enroll/i })).toBeInTheDocument();
 
-      // 3. teacher (isTeacher=true hoặc currentUserRole=teacher) ⇒ KHÔNG thấy nút Ghi danh
+      // 3. teacher (isTeacher=true) ⇒ KHÔNG thấy nút Ghi danh
       rerender(
         <LessonPane
           {...BASE_PROPS}
           isAuthenticated
           enrolled={false}
           isTeacher={true}
-          currentUserRole="teacher"
           lesson={makeLesson({ id: "read-1" })}
           module={makeModule()}
         />,
@@ -1617,7 +1634,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
             module={makeModule()}
           />,
         );
-        // Đúng 1 nút Ghi danh (không bị trùng thành 2 nút khi render cùng LessonActions)
+        // Đúng 1 nút Ghi danh (không bị trùng thành 2 nút)
         const enrollBtns = screen.getAllByRole("button", { name: /enroll|ghi danh/i });
         expect(enrollBtns).toHaveLength(1);
         // 0 nút "Xong, sang bài tiếp"

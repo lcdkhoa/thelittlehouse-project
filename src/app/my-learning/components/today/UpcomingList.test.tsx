@@ -130,24 +130,42 @@ describe("UpcomingList", () => {
     expect(screen.getAllByRole("link", { name: /Vào buổi học/i })).toHaveLength(1);
   });
 
-  it("hiển thị 'và N bài nữa' khi overdueTotal lớn hơn số mục overdue hiển thị", () => {
-    const overdueItem: UpcomingItem = {
-      kind: "DUE",
-      at: new Date("2026-11-08T13:00:00Z"),
-      courseId: "c1",
-      courseSlug: "toan-9",
-      courseTitle: "Toán 9",
-      className: "Lớp 9A2",
-      lessonId: "l1",
-      title: "Bài tập 1",
-      status: "OVERDUE",
-    };
+  const makeOverdue = (id: string, index: number): UpcomingItem => ({
+    kind: "DUE",
+    at: new Date("2026-11-08T13:00:00Z"),
+    courseId: "c1",
+    courseSlug: "toan-9",
+    courseTitle: "Toán 9",
+    className: "Lớp 9A2",
+    lessonId: id,
+    title: `Bài tập ${index}`,
+    status: "OVERDUE",
+  });
 
+  it("(D-1 a) 8 quá hạn, overdue có 8 phần tử, overdueTotal=8 ⇒ hiển thị 'và 3 bài nữa'", () => {
+    const overdue = Array.from({ length: 8 }, (_, i) => makeOverdue(`l-${i}`, i + 1));
     renderWithProviders(
-      <UpcomingList overdue={[overdueItem]} upcoming={[]} now={now} overdueTotal={5} />,
+      <UpcomingList overdue={overdue} upcoming={[]} now={now} overdueTotal={8} />,
       { locale: "vi" },
     );
+    expect(screen.getByText("và 3 bài nữa")).toBeInTheDocument();
+  });
 
-    expect(screen.getByText("và 4 bài nữa")).toBeInTheDocument();
+  it("(D-1 b) 25 quá hạn, overdue có 20 phần tử (server cắt 20), overdueTotal=25 ⇒ hiển thị 'và 20 bài nữa'", () => {
+    const overdue = Array.from({ length: 20 }, (_, i) => makeOverdue(`l-${i}`, i + 1));
+    renderWithProviders(
+      <UpcomingList overdue={overdue} upcoming={[]} now={now} overdueTotal={25} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("và 20 bài nữa")).toBeInTheDocument();
+  });
+
+  it("(D-1 c) 3 quá hạn, overdue có 3 phần tử, overdueTotal=3 ⇒ không có dòng 'và N bài nữa'", () => {
+    const overdue = Array.from({ length: 3 }, (_, i) => makeOverdue(`l-${i}`, i + 1));
+    renderWithProviders(
+      <UpcomingList overdue={overdue} upcoming={[]} now={now} overdueTotal={3} />,
+      { locale: "vi" },
+    );
+    expect(screen.queryByText(/và \d+ bài nữa/)).not.toBeInTheDocument();
   });
 });

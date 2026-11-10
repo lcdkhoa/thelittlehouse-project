@@ -85,14 +85,12 @@ export default function LessonPane({
   shareToken = null,
   prevHref,
   nextHref,
-  progressCompleted,
   progressTotal,
   requiredCompleted,
   requiredTotal,
   requiredLessonIds,
   courseAttachments,
   hasCertificate = false,
-  currentUserRole,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -103,7 +101,6 @@ export default function LessonPane({
   /** Viewer has the `teacher` role — learner actions are hidden (D-150). */
   isTeacher: boolean;
   currentUserId: string | null;
-  currentUserRole?: string | null;
   canModerate: boolean;
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349) — mọi hạn chế có hiệu lực, không lưu gì. */
@@ -341,9 +338,7 @@ export default function LessonPane({
             requiredLessonIds.length
         : (progressTotal ?? 0) > 0 &&
           (guest?.completedLessonIds?.length ?? 0) >= (progressTotal ?? 0)
-      : requiredTotal !== undefined
-        ? requiredTotal > 0 && (requiredCompleted ?? 0) >= requiredTotal
-        : (progressTotal ?? 0) > 0 && (progressCompleted ?? 0) >= (progressTotal ?? 0));
+      : (requiredTotal ?? 0) > 0 && (requiredCompleted ?? 0) >= (requiredTotal ?? 0));
 
   const handleDownloadCert = async () => {
     setDownloadingCert(true);
@@ -844,13 +839,7 @@ export default function LessonPane({
                 gap: 0.5,
               }}
             >
-              {isAuthenticated &&
-              !enrolled &&
-              !preview &&
-              !simulate &&
-              !isGuest &&
-              !isTeacher &&
-              currentUserRole !== "teacher" ? (
+              {isAuthenticated && !enrolled && !preview && !simulate && !isGuest && !isTeacher ? (
                 <ModernButton
                   buttonVariant="secondary"
                   size="small"

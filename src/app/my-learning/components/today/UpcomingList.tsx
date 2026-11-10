@@ -51,6 +51,8 @@ export default function UpcomingList({ overdue, overdueTotal, upcoming, now }: U
   const { t, locale } = useTranslation();
 
   const combined = [...overdue, ...upcoming].slice(0, 5);
+  const shownOverdue = Math.min(overdue.length, 5);
+  const hiddenOverdue = (overdueTotal ?? overdue.length) - shownOverdue;
 
   return (
     <Box component="section" sx={{ mb: 4 }}>
@@ -199,12 +201,12 @@ export default function UpcomingList({ overdue, overdueTotal, upcoming, now }: U
         </Stack>
       )}
 
-      {overdueTotal != null && overdueTotal > overdue.length && (
+      {hiddenOverdue > 0 && (
         <Typography
           variant="caption"
           sx={{ color: "error.main", mt: 1.5, display: "block", fontWeight: 600 }}
         >
-          {t("myLearning.today.overdueMore", { count: overdueTotal - overdue.length })}
+          {t("myLearning.today.overdueMore", { count: hiddenOverdue })}
         </Typography>
       )}
 

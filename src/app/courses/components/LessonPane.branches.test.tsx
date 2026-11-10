@@ -347,7 +347,7 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
   // every lesson — so it passed without exercising anything. The behaviour it
   // was really guarding is that re-opening a finished lesson doesn't re-gate it:
   // the criteria is unmet on a fresh mount (nothing scrolled yet), and it's the
-  // `completed` pass-through that keeps LessonActions unlocked.
+  // `completed` pass-through that keeps the action buttons unlocked.
   it("forwards completed=true for an already-COMPLETED lesson, even though its criteria is unmet", () => {
     const { container } = renderPane(
       <LessonPane
@@ -546,6 +546,8 @@ describe("LessonPane — download certificate without a url", () => {
       <LessonPane
         {...BASE_PROPS}
         hasCertificate={true}
+        requiredCompleted={3}
+        requiredTotal={3}
         progressCompleted={3}
         progressTotal={3}
         lesson={makeLesson()}

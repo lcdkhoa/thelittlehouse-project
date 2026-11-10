@@ -96,7 +96,7 @@ function playerData() {
     isOwnerOrAdmin: false,
     enrolled: false,
     resumeLessonId: null,
-    progress: { total: 0, completed: 0, byType: [] },
+    progress: { total: 0, completed: 0, requiredTotal: 0, requiredCompleted: 0, byType: [] },
     modules: [],
     courseAttachments: [],
   };
