@@ -235,6 +235,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 isAuthenticated={Boolean(user)}
                 isTeacher={user?.role === "teacher"}
                 currentUserId={user?.id ?? null}
+                currentUserRole={user?.role ?? null}
                 canModerate={data.isOwnerOrAdmin}
                 preview={preview}
                 simulate={simulate}
@@ -245,6 +246,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 nextHref={nextHref}
                 progressCompleted={data.progress.completed}
                 progressTotal={data.progress.total}
+                requiredCompleted={data.progress.requiredCompleted}
+                requiredTotal={data.progress.requiredTotal}
                 requiredLessonIds={requiredLessonIds}
                 courseAttachments={data.courseAttachments}
                 hasCertificate={data.hasCertificate}

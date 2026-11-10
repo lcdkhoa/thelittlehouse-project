@@ -47,15 +47,6 @@ vi.mock("./AssignmentSubmit", () => ({
 vi.mock("./DiscussionThread", () => ({
   default: () => <div data-testid="discussion-thread" />,
 }));
-vi.mock("./LessonActions", () => ({
-  // A guest's mark-complete is wired through onGuestComplete — expose it as a
-  // clickable so the guest-completion wiring can be asserted (D-213 behavior).
-  default: (props: { onGuestComplete?: () => void }) => (
-    <button data-testid="lesson-actions" onClick={() => props.onGuestComplete?.()}>
-      actions
-    </button>
-  ),
-}));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
@@ -152,8 +143,16 @@ function renderPane(ui: ReactElement) {
   return render(ui, { wrapper: Wrapper });
 }
 
-function jsonResponse(body: unknown, ok = true) {
-  return { ok, json: () => Promise.resolve(body) } as Response;
+function jsonResponse(body: unknown, ok = true, status?: number) {
+  const code = status ?? (ok ? 200 : 400);
+  return {
+    ok: code >= 200 && code < 300,
+    status: code,
+    json: () => Promise.resolve(body),
+    clone() {
+      return this;
+    },
+  } as unknown as Response;
 }
 
 const NO_LOCK = {
@@ -591,13 +590,6 @@ describe("LessonPane", () => {
     expect(screen.queryByTestId("unlock-form")).not.toBeInTheDocument();
   });
 
-  it("hides the LessonActions bar for teacher viewers outside preview", () => {
-    renderPane(
-      <LessonPane {...BASE_PROPS} isTeacher lesson={makeLesson()} module={makeModule()} />,
-    );
-    expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
-  });
-
   it("shows the action button for a teacher in preview mode", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} isTeacher preview lesson={makeLesson()} module={makeModule()} />,
@@ -791,6 +783,58 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.queryByText("Congratulations on completing the course!")).not.toBeInTheDocument();
+  });
+
+  it("(C-1) học sinh xong optional + thiếu bắt buộc ⇒ KHÔNG hiện banner; xong đủ bắt buộc ⇒ CÓ banner", () => {
+    const { rerender } = renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        hasCertificate
+        progressCompleted={3}
+        progressTotal={5}
+        requiredCompleted={1}
+        requiredTotal={3}
+        requiredLessonIds={["req1", "req2", "req3"]}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(
+      screen.queryByText(/Congratulations on completing the course!/i),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <LessonPane
+        {...BASE_PROPS}
+        hasCertificate
+        progressCompleted={3}
+        progressTotal={5}
+        requiredCompleted={3}
+        requiredTotal={3}
+        requiredLessonIds={["req1", "req2", "req3"]}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText(/Congratulations on completing the course!/i)).toBeInTheDocument();
+  });
+
+  it("(C-1) khách hoàn thành đủ các bài bắt buộc ⇒ CÓ banner chúc mừng", () => {
+    localStorage.setItem(
+      "guest-progress:course-1",
+      JSON.stringify({ completedLessonIds: ["req1", "req2"], quizScores: {} }),
+    );
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        isGuest
+        requiredLessonIds={["req1", "req2"]}
+        progressTotal={2}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText(/Congratulations on completing the course!/i)).toBeInTheDocument();
   });
 
   it("disables notes (no annotator) for a guest viewer", () => {
@@ -1288,6 +1332,178 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
         "/api/courses/course-1/enroll",
         expect.objectContaining({ method: "POST" }),
       );
+      expect(routerMock.refresh).toHaveBeenCalled();
+    });
+
+    it("(C-4) handleEnroll: lỗi HTTP ⇒ snackbar.error, không gọi refresh; lỗi mạng ⇒ snackbar.error", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (String(url).includes("/enroll")) {
+          return Promise.resolve(
+            jsonResponse({ success: false, error: "Enroll failed" }, false, 400),
+          );
+        }
+        return Promise.resolve(jsonResponse({ success: true, data: {} }));
+      });
+      const { rerender } = renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      routerMock.refresh.mockClear();
+      await user.click(screen.getByRole("button", { name: /enroll/i }));
+      await waitFor(() => {
+        expect(snackbarMock.error).toHaveBeenCalled();
+      });
+      expect(routerMock.refresh).not.toHaveBeenCalled();
+
+      // Lỗi mạng fetch throw
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (String(url).includes("/enroll")) {
+          return Promise.reject(new Error("Network failed"));
+        }
+        return Promise.resolve(jsonResponse({ success: true, data: {} }));
+      });
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      snackbarMock.error.mockClear();
+      await user.click(screen.getByRole("button", { name: /enroll/i }));
+      await waitFor(() => {
+        expect(snackbarMock.error).toHaveBeenCalled();
+      });
+    });
+
+    it("(C-4) handleCompleteAndNext: 403 ⇒ toast thông điệp quyền; lỗi mạng ⇒ toast lỗi mạng; cả hai không chuyển bài", async () => {
+      const user = userEvent.setup();
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (String(url).includes("/progress")) {
+          return Promise.resolve(jsonResponse({ success: false, error: "Forbidden" }, false, 403));
+        }
+        return Promise.resolve(jsonResponse({ success: true, data: {} }));
+      });
+      const { rerender } = renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          enrolled
+          isAuthenticated
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      await user.click(screen.getByRole("link", { name: /complete & next/i }));
+      await waitFor(() => {
+        expect(snackbarMock.error).toHaveBeenCalled();
+      });
+      expect(routerMock.push).not.toHaveBeenCalled();
+
+      // Lỗi mạng fetch throw
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (String(url).includes("/progress")) {
+          return Promise.reject(new Error("Network failed"));
+        }
+        return Promise.resolve(jsonResponse({ success: true, data: {} }));
+      });
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          enrolled
+          isAuthenticated
+          nextHref="/courses/course-1/learn?lesson=l2"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      snackbarMock.error.mockClear();
+      await user.click(screen.getByRole("link", { name: /complete & next/i }));
+      await waitFor(() => {
+        expect(snackbarMock.error).toHaveBeenCalled();
+      });
+      expect(routerMock.push).not.toHaveBeenCalled();
+    });
+
+    it("(C-4) ma trận vai nút Ghi danh khi chưa ghi danh (student/admin thấy; teacher/preview/simulate không)", () => {
+      // 1. student chưa ghi danh ⇒ THẤY nút Ghi danh
+      const { rerender } = renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          isTeacher={false}
+          currentUserRole="student"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByRole("button", { name: /enroll/i })).toBeInTheDocument();
+
+      // 2. admin chưa ghi danh không preview ⇒ THẤY nút Ghi danh (khớp canEnrollByRole)
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          isTeacher={false}
+          currentUserRole="admin"
+          preview={false}
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByRole("button", { name: /enroll/i })).toBeInTheDocument();
+
+      // 3. teacher (isTeacher=true hoặc currentUserRole=teacher) ⇒ KHÔNG thấy nút Ghi danh
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          isTeacher={true}
+          currentUserRole="teacher"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: /enroll/i })).not.toBeInTheDocument();
+
+      // 4. preview=true ⇒ KHÔNG thấy nút Ghi danh
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          preview={true}
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: /enroll/i })).not.toBeInTheDocument();
+
+      // 5. simulate=true ⇒ KHÔNG thấy nút Ghi danh
+      rerender(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated
+          enrolled={false}
+          simulate={true}
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: /enroll/i })).not.toBeInTheDocument();
     });
 
     it("(M3) khách nộp bài tập ⇒ bài được đánh dấu xong cục bộ, nút chính đổi sang Next lesson primary", async () => {

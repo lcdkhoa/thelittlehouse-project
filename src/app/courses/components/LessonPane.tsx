@@ -87,9 +87,12 @@ export default function LessonPane({
   nextHref,
   progressCompleted,
   progressTotal,
+  requiredCompleted,
+  requiredTotal,
   requiredLessonIds,
   courseAttachments,
   hasCertificate = false,
+  currentUserRole,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -100,6 +103,7 @@ export default function LessonPane({
   /** Viewer has the `teacher` role — learner actions are hidden (D-150). */
   isTeacher: boolean;
   currentUserId: string | null;
+  currentUserRole?: string | null;
   canModerate: boolean;
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349) — mọi hạn chế có hiệu lực, không lưu gì. */
@@ -114,6 +118,8 @@ export default function LessonPane({
   nextHref: string | null;
   progressCompleted?: number;
   progressTotal?: number;
+  requiredCompleted?: number;
+  requiredTotal?: number;
   requiredLessonIds?: string[];
   /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
   courseAttachments?: PlayerAttachment[];
@@ -324,13 +330,20 @@ export default function LessonPane({
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const effectiveCompleted = isGuest
-    ? requiredLessonIds
-      ? (guest?.completedLessonIds?.filter((id) => requiredLessonIds.includes(id)).length ?? 0)
-      : (guest?.completedLessonIds?.length ?? 0)
-    : (progressCompleted ?? 0);
-  const totalRequired = requiredLessonIds ? requiredLessonIds.length : (progressTotal ?? 0);
-  const isCourseCompleted = !preview && totalRequired > 0 && effectiveCompleted >= totalRequired;
+  // Banner hoàn thành (D-443 C-1): học sinh chỉ đếm bài bắt buộc (requiredCompleted / requiredTotal);
+  // khách giữ giao completedLessonIds ∩ requiredLessonIds so với requiredLessonIds.length.
+  const isCourseCompleted =
+    !preview &&
+    (isGuest
+      ? requiredLessonIds
+        ? requiredLessonIds.length > 0 &&
+          (guest?.completedLessonIds?.filter((id) => requiredLessonIds.includes(id)).length ?? 0) >=
+            requiredLessonIds.length
+        : (progressTotal ?? 0) > 0 &&
+          (guest?.completedLessonIds?.length ?? 0) >= (progressTotal ?? 0)
+      : requiredTotal !== undefined
+        ? requiredTotal > 0 && (requiredCompleted ?? 0) >= requiredTotal
+        : (progressTotal ?? 0) > 0 && (progressCompleted ?? 0) >= (progressTotal ?? 0));
 
   const handleDownloadCert = async () => {
     setDownloadingCert(true);
@@ -831,7 +844,13 @@ export default function LessonPane({
                 gap: 0.5,
               }}
             >
-              {isAuthenticated && !enrolled && !preview && !isGuest && !(isTeacher && !preview) ? (
+              {isAuthenticated &&
+              !enrolled &&
+              !preview &&
+              !simulate &&
+              !isGuest &&
+              !isTeacher &&
+              currentUserRole !== "teacher" ? (
                 <ModernButton
                   buttonVariant="secondary"
                   size="small"

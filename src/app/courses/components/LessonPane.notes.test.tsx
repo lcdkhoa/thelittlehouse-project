@@ -26,7 +26,6 @@ const controllerReady = vi.hoisted(() => ({
 
 vi.mock("./AssignmentSubmit", () => ({ default: () => <div data-testid="assignment-submit" /> }));
 vi.mock("./DiscussionThread", () => ({ default: () => <div data-testid="discussion-thread" /> }));
-vi.mock("./LessonActions", () => ({ default: () => <div data-testid="lesson-actions" /> }));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));

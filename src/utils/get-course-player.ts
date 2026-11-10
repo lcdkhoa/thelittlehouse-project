@@ -123,6 +123,8 @@ export interface CoursePlayerData {
   progress: {
     total: number;
     completed: number;
+    requiredTotal: number;
+    requiredCompleted: number;
     // Per-lesson-type breakdown (only types present in the course), for the
     // progress popover. Ordered READING → VIDEO → QUIZ → DISCUSSION.
     byType: { type: string; total: number; completed: number }[];
@@ -277,6 +279,8 @@ export async function getCoursePlayerData(
   const now = new Date();
   let total = 0;
   let completed = 0;
+  let requiredTotal = 0;
+  let requiredCompleted = 0;
   const byTypeMap = new Map<string, { total: number; completed: number }>();
 
   // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở course-access.ts
@@ -314,6 +318,10 @@ export async function getCoursePlayerData(
       total += 1;
       const status = progressByLesson.get(l.id) ?? "NOT_STARTED";
       if (status === "COMPLETED") completed += 1;
+      if (!l.optional) {
+        requiredTotal += 1;
+        if (status === "COMPLETED") requiredCompleted += 1;
+      }
       const tc = byTypeMap.get(l.type) ?? { total: 0, completed: 0 };
       tc.total += 1;
       if (status === "COMPLETED") tc.completed += 1;
@@ -436,6 +444,8 @@ export async function getCoursePlayerData(
     progress: {
       total,
       completed,
+      requiredTotal,
+      requiredCompleted,
       byType: TYPE_ORDER.filter((type) => byTypeMap.has(type)).map((type) => ({
         type,
         ...byTypeMap.get(type)!,

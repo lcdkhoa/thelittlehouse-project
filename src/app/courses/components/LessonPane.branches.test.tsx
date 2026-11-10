@@ -38,15 +38,6 @@ vi.mock("./DiscussionThread", () => ({
 // mark-complete, and these props are now the only place it surfaces.
 // Attributes rather than text: `toHaveTextContent` matches substrings, so
 // "false"/"true" in one string would cross-match.
-vi.mock("./LessonActions", () => ({
-  default: ({ criteriaMet, completed }: { criteriaMet: boolean; completed: boolean }) => (
-    <div
-      data-testid="lesson-actions"
-      data-criteria-met={String(criteriaMet)}
-      data-completed={String(completed)}
-    />
-  ),
-}));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
