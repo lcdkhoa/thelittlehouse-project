@@ -33,10 +33,18 @@ const PUBLIC_PATHS = new Set<string>([
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
-  // D-147 + D-443: /courses/[slug] (overview), /courses/category/[slug],
-  // /courses/level/[level] và /instructor/[id] là công khai.
-  // /courses/[slug]/learn không khớp và vẫn bị khoá bởi cổng phiên
-  // (trừ khi có link chia sẻ hợp lệ).
+  // D-147: /courses/[slug] (overview) + /instructor/[id] are public. The
+  // /courses/[slug]/learn has an extra segment, so it doesn't match
+  // ([^/]+ can't span a "/") and stays session-gated.
+  // D-443: mở thêm thư viện khoá học (/courses, /courses/category/[slug],
+  // /courses/level/[level]) cho khách chưa đăng nhập.
+  // /help/[slug] (one page per teacher-guide group) is public for the same
+  // reason the /help overview is: readable before signing up.
+  // `/verify/[code]`: chứng chỉ được quảng cáo là "quét mã QR tra cứu công
+  // khai". Trước D-388 đường này bị cổng phiên chặn, nên người quét mà chưa
+  // đăng nhập bị đá về /login — tính năng hỏng đúng ở chỗ nó tồn tại để phục vụ.
+  // Trang đó chỉ đọc một hàng `Certificate` theo mã và in ra thứ vốn nằm sẵn
+  // trên tờ chứng chỉ, nên mở ra không lộ thêm gì.
   return (
     /^\/courses\/[^/]+$/.test(pathname) ||
     /^\/courses\/(category|level)\/[^/]+$/.test(pathname) ||

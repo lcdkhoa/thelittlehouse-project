@@ -32,10 +32,10 @@ export async function canDownloadAttachment(
     return !!access?.canViewContent;
   }
 
-  // Nhánh khách (D-443 #7)
+  // Nhánh khách (D-443 #7, B1)
   const token = opts?.shareToken;
   if (!token) return false;
-  if (!verifyShareToken(attachment.courseId, token)) return false;
+  if (!(await verifyShareToken(attachment.courseId, token))) return false;
 
   if (attachment.lessonId) {
     const gate = await getLessonGate(attachment.lessonId, null, { guestToken: token });

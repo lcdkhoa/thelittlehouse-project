@@ -334,6 +334,42 @@ describe("POST /api/lessons/[id]/discussion", () => {
       expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
     });
 
+    it("ẩn danh không token trên khoá PUBLIC trả shapeGuest không chứa thông tin cá nhân (D-443 M2)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate());
+      prismaMock.discussionMessage.findMany.mockResolvedValue([
+        {
+          id: "m1",
+          body: "Hello publicly",
+          imageUrl: null,
+          parentId: null,
+          createdAt: new Date("2026-02-01T00:00:00Z"),
+          user: {
+            id: "u-student",
+            name: "Leaky Student",
+            email: "leak@example.com",
+            image: "https://img/avatar.png",
+            role: "student",
+          },
+        } as never,
+      ]);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/discussion"),
+        params,
+      );
+      const jsonText = await res.text();
+      const body = JSON.parse(jsonText);
+
+      expect(res.status).toBe(200);
+      expect(body.success).toBe(true);
+      expect(body.data[0].author).toEqual({ role: "STUDENT" });
+      expect(jsonText).not.toContain('"userId"');
+      expect(jsonText).not.toContain('"name"');
+      expect(jsonText).not.toContain('"email"');
+      expect(jsonText).not.toContain('"image"');
+    });
+
     it("returns 404 when guest share token fails gate", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(null);

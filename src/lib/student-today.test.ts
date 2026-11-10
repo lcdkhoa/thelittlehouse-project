@@ -24,6 +24,7 @@ describe("getStudentToday", () => {
     const res = await getStudentToday(userId, now);
     expect(res).toEqual({
       overdue: [],
+      overdueTotal: 0,
       upcoming: [],
       remarks: [],
       dueTodayCount: 0,
@@ -804,6 +805,8 @@ describe("getStudentToday", () => {
     const dueTomorrow = new Date("2026-11-11T13:00:00Z");
     // Bài 4: due vào 18:00 ngày 10 ở VN, nhưng ĐÃ NỘP
     const dueTodaySubmitted = new Date("2026-11-10T11:00:00Z");
+    // Bài 5: due vào 05:00 sáng ngày 10 ở VN = 2026-11-09T22:00:00Z => cùng ngày VN nhưng đã quá hạn trước now (D-443 S1)!
+    const dueEarlierToday = new Date("2026-11-09T22:00:00Z");
 
     prismaMock.enrollment.findMany.mockResolvedValue([
       {
@@ -851,6 +854,13 @@ describe("getStudentToday", () => {
                   availableFrom: null,
                   assignment: { id: "a4", dueAt: dueTodaySubmitted, maxPoints: 10 },
                 },
+                {
+                  id: "l5",
+                  title: "Bài 5 (hạn qua sáng nay)",
+                  type: "ASSIGNMENT",
+                  availableFrom: null,
+                  assignment: { id: "a5", dueAt: dueEarlierToday, maxPoints: 10 },
+                },
               ],
             },
           ],
@@ -885,7 +895,90 @@ describe("getStudentToday", () => {
     ]);
 
     const res = await getStudentToday(userId, testNow);
-    // Chỉ có bài 1 chưa nộp và rơi đúng ngày 10/11 giờ VN
+    // Chỉ có bài 1 chưa nộp và rơi đúng ngày 10/11 giờ VN và >= now (bài 5 đã qua trước sáng nay không đếm)
     expect(res.dueTodayCount).toBe(1);
+  });
+
+  it("overdue tối đa 20 nhưng overdueTotal đếm toàn bộ số bài quá hạn (D-443 S1)", async () => {
+    // 25 bài tập quá hạn
+    const lessons = Array.from({ length: 25 }, (_, i) => ({
+      id: `l-overdue-${i}`,
+      title: `Bài quá hạn ${i}`,
+      type: "ASSIGNMENT",
+      availableFrom: null,
+      assignment: {
+        id: `a-overdue-${i}`,
+        dueAt: new Date(now.getTime() - (i + 1) * 3600_000), // trong quá khứ
+        maxPoints: 10,
+      },
+    }));
+
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      {
+        courseId: "c1",
+        classId: "cls-1",
+        class: { id: "cls-1", title: "Tự học", kind: "OPEN" },
+        course: {
+          id: "c1",
+          slug: "toan-9",
+          title: "Toán 9",
+          visibility: "PUBLIC",
+          owner: { name: "Cô Mai" },
+          modules: [
+            {
+              id: "m1",
+              title: "Chương 1",
+              availableFrom: null,
+              sections: [],
+              lessons,
+            },
+          ],
+        },
+      },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+    prismaMock.liveSession.findMany.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const res = await getStudentToday(userId, now);
+    expect(res.overdue).toHaveLength(20);
+    expect(res.overdueTotal).toBe(25);
+  });
+
+  it("liveSession.findMany có cận dưới startsAt >= now - 24h (D-443 S1)", async () => {
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      {
+        courseId: "c1",
+        classId: "cls-1",
+        class: { id: "cls-1", title: "Tự học", kind: "OPEN" },
+        course: {
+          id: "c1",
+          slug: "toan-9",
+          title: "Toán 9",
+          visibility: "PUBLIC",
+          owner: { name: "Cô Mai" },
+          modules: [],
+        },
+      },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.liveSession.findMany.mockResolvedValue([]);
+
+    await getStudentToday(userId, now, { rangeDays: 7 });
+
+    const expectedGte = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const expectedLte = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    expect(prismaMock.liveSession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          startsAt: {
+            gte: expectedGte,
+            lte: expectedLte,
+          },
+        }),
+      }),
+    );
   });
 });

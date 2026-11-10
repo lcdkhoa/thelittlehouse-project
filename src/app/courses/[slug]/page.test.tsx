@@ -114,7 +114,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
         searchParams: Promise.resolve({}),
       });
 
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, { isShared: false });
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, false);
 
       // Inside SkinThemeProvider, CourseOverview receives isAuthenticated: false and shareToken: null
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
@@ -139,7 +139,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
       });
 
       expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "valid-share-token");
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, { isShared: true });
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, true);
 
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
       expect(courseOverviewChild.props.isAuthenticated).toBe(false);
@@ -193,7 +193,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
 
       // Does NOT resolve share token for authenticated users
       expect(mockResolveSharedCourse).not.toHaveBeenCalled();
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", user, { isShared: false });
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", user, false);
 
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
       expect(courseOverviewChild.props.isAuthenticated).toBe(true);
@@ -213,7 +213,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
         searchParams: Promise.resolve({ share: "token-123" }),
       });
 
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, { isShared: true });
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, true);
       expect(meta.description).toBe("Algebra basics");
     });
   });

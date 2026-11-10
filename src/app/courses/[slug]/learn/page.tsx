@@ -69,7 +69,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // có token; phần giải thích nằm ở dưới, SAU khi loader đã nói là không có
   // quyền nào cả.
   const guest =
-    !user && shared ? { kind: "guest" as const, courseId: shared.courseId, slug } : null;
+    !user && shared
+      ? { kind: "guest" as const, courseId: shared.courseId, slug, token: shareToken }
+      : null;
 
   // Người ĐÃ ĐĂNG NHẬP cầm token hợp lệ nhưng chưa có quyền xem nội dung.
   let shareGranted = false;

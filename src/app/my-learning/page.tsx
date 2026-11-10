@@ -33,7 +33,13 @@ export default async function MyLearningPage() {
   const [todayData, dbUser] = await Promise.all([
     user
       ? getStudentToday(user.id, now)
-      : Promise.resolve({ overdue: [], upcoming: [], remarks: [], dueTodayCount: 0 }),
+      : Promise.resolve({
+          overdue: [],
+          overdueTotal: 0,
+          upcoming: [],
+          remarks: [],
+          dueTodayCount: 0,
+        }),
     user
       ? prisma.user.findUnique({ where: { id: user.id }, select: { name: true } })
       : Promise.resolve(null),

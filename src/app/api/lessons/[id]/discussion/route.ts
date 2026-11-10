@@ -63,7 +63,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const ctx = await getAuthContext(req);
     const shareToken = req.nextUrl?.searchParams.get("share");
-    const isGuest = !ctx.user && !!shareToken;
+    const isGuest = !ctx.user;
 
     if (isGuest) {
       await enforceRateLimit("guest-discussion:" + clientIp(req), {
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     }
 
     const gate = await getLessonGate(id, ctx.user, {
-      guestToken: isGuest ? shareToken : undefined,
+      guestToken: shareToken ?? undefined,
     });
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");

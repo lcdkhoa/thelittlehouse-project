@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     typeof sp.share === "string" ? sp.share : Array.isArray(sp.share) ? sp.share[0] : undefined;
   const user = await getCurrentUser();
   const shared = !user && shareToken ? await resolveSharedCourse(slug, shareToken) : null;
-  const data = await getCourseOverviewData(slug, user, { isShared: Boolean(shared) });
+  const data = await getCourseOverviewData(slug, user, Boolean(shared));
   if (!data) return {};
   const { course } = data;
   const base = await pageTitleFromLabel(course.title);
@@ -76,7 +76,7 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
   const user = await getCurrentUser();
   // Guest #9: chỉ khi CHƯA đăng nhập mới dùng token chia sẻ
   const shared = !user && shareToken ? await resolveSharedCourse(slug, shareToken) : null;
-  const data = await getCourseOverviewData(slug, user, { isShared: Boolean(shared) });
+  const data = await getCourseOverviewData(slug, user, Boolean(shared));
   if (!data) {
     // An anonymous visitor hitting an existing-but-not-viewable course (PRIVATE
     // invite link, DRAFT) is sent to sign in and back — otherwise a shared

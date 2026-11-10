@@ -2,11 +2,21 @@ import { describe, expect, it } from "vitest";
 import { clientIp } from "./client-ip";
 
 describe("clientIp", () => {
-  it("lấy IP đầu tiên từ x-forwarded-for khi có nhiều IP phẩy phân cách", () => {
+  it("XFF giả ở đầu không đổi được IP khi có cf-connecting-ip", () => {
     const req = new Request("http://localhost", {
-      headers: { "x-forwarded-for": "203.0.113.195, 10.0.0.1, 192.168.1.1" },
+      headers: {
+        "cf-connecting-ip": "203.0.113.10",
+        "x-forwarded-for": "1.1.1.1, 10.0.0.1",
+      },
     });
-    expect(clientIp(req)).toBe("203.0.113.195");
+    expect(clientIp(req)).toBe("203.0.113.10");
+  });
+
+  it("không có cf ⇒ lấy phần tử cuối của x-forwarded-for", () => {
+    const req = new Request("http://localhost", {
+      headers: { "x-forwarded-for": "1.1.1.1, 10.0.0.1, 198.51.100.2" },
+    });
+    expect(clientIp(req)).toBe("198.51.100.2");
   });
 
   it("lấy IP duy nhất và trim khoảng trắng", () => {

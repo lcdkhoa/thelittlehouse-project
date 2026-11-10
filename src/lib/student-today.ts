@@ -42,6 +42,7 @@ export interface RemarkItem {
 
 export interface StudentToday {
   overdue: UpcomingItem[];
+  overdueTotal: number;
   upcoming: UpcomingItem[];
   remarks: RemarkItem[];
   dueTodayCount: number;
@@ -192,6 +193,7 @@ export async function getStudentToday(
           enrollments: { some: { userId } },
         },
         startsAt: {
+          gte: new Date(nowMs - 24 * 60 * 60 * 1000),
           lte: endRange,
         },
       },
@@ -223,6 +225,7 @@ export async function getStudentToday(
   if (activeEnrollments.length === 0) {
     return {
       overdue: [],
+      overdueTotal: 0,
       upcoming: [],
       remarks: [],
       dueTodayCount: 0,
@@ -333,8 +336,9 @@ export async function getStudentToday(
             const hasSubmitted = submissionByAssignmentId.has(l.assignment.id);
             const dueAtMs = dueAt.getTime();
 
-            // Tính số bài đến hạn hôm nay giờ VN chưa nộp
+            // Tính số bài đến hạn hôm nay giờ VN chưa nộp (D-443 S1: dueAt >= now)
             if (
+              dueAtMs >= nowMs &&
               dueAtMs >= startOfToday.getTime() &&
               dueAtMs < startOfTomorrow.getTime() &&
               !hasSubmitted
@@ -438,6 +442,7 @@ export async function getStudentToday(
 
   return {
     overdue: overdue.slice(0, 20),
+    overdueTotal: overdue.length,
     upcoming: upcomingList.slice(0, upcomingLimit),
     remarks,
     dueTodayCount,

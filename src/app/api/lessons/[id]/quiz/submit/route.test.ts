@@ -828,6 +828,34 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(res.status).toBe(400);
   });
 
+  it("exam guest rejects ticket issued for a different lesson with 400 (ticket.lessonId !== id) (D-443 S3)", async () => {
+    const twoQExam = {
+      ...legacyQuiz,
+      timeLimitSeconds: 600,
+      lesson: { type: "QUIZ" },
+      questions: [legacyQuiz.questions[0]],
+    };
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+
+    const guestTicket = signGuest(
+      {
+        lessonId: "different-lesson-id",
+        startedAt: new Date().toISOString(),
+        served: ["que1"],
+      },
+      "quiz",
+      1200,
+    );
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=tok"),
+      params,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("Invalid guest ticket");
+  });
+
   it("exam guest rejects mismatched servedQuestionIds with 400 (D-443 #21)", async () => {
     const twoQExam = {
       ...legacyQuiz,

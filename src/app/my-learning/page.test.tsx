@@ -103,6 +103,7 @@ describe("MyLearningPage", () => {
 
     mockedGetStudentToday.mockResolvedValue({
       overdue: [],
+      overdueTotal: 0,
       upcoming: [],
       remarks: [],
       dueTodayCount: 1,

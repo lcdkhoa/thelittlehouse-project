@@ -26,7 +26,7 @@ export default async function MyLearningSchedulePage() {
 
   const data = user
     ? await getStudentToday(user.id, now, { rangeDays: 14, upcomingLimit: 200 })
-    : { overdue: [], upcoming: [], remarks: [], dueTodayCount: 0 };
+    : { overdue: [], overdueTotal: 0, upcoming: [], remarks: [], dueTodayCount: 0 };
 
   return (
     <PageContainer tier="wide">

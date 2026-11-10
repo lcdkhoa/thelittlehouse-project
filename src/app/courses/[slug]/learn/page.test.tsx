@@ -265,7 +265,9 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(mockLoader).toHaveBeenCalledWith(
       "he-tieu-hoa",
       null,
-      expect.objectContaining({ guest: expect.objectContaining({ courseId: "c1" }) }),
+      expect.objectContaining({
+        guest: expect.objectContaining({ courseId: "c1", token: "tok" }),
+      }),
     );
   });
 

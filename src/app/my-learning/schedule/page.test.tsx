@@ -35,6 +35,7 @@ describe("MyLearningSchedulePage", () => {
 
     mockGetStudentToday.mockResolvedValue({
       overdue: [],
+      overdueTotal: 0,
       upcoming: [
         {
           courseId: "c1",

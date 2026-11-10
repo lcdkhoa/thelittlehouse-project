@@ -87,8 +87,8 @@ describe("canDownloadAttachment — khách chưa đăng nhập", () => {
     expect(getLessonGate).not.toHaveBeenCalled();
   });
 
-  it("từ chối khi share token không hợp lệ", async () => {
-    asMock(verifyShareToken).mockReturnValue(false);
+  it("từ chối khi share token không hợp lệ — tệp cấp khoá học (D-443 B1)", async () => {
+    asMock(verifyShareToken).mockResolvedValue(false);
     await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "invalid" })).resolves.toBe(
       false,
     );
@@ -96,14 +96,14 @@ describe("canDownloadAttachment — khách chưa đăng nhập", () => {
   });
 
   it("cho phép tải tệp cấp khoá học khi share token hợp lệ", async () => {
-    asMock(verifyShareToken).mockReturnValue(true);
+    asMock(verifyShareToken).mockResolvedValue(true);
     await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "valid" })).resolves.toBe(
       true,
     );
   });
 
   it("cho phép tải tệp gắn bài học khi share token hợp lệ và bài học không bị khoá", async () => {
-    asMock(verifyShareToken).mockReturnValue(true);
+    asMock(verifyShareToken).mockResolvedValue(true);
     asMock(getLessonGate).mockResolvedValue({
       canView: true,
       isOwnerOrAdmin: false,
@@ -116,7 +116,7 @@ describe("canDownloadAttachment — khách chưa đăng nhập", () => {
   });
 
   it("từ chối tải tệp gắn bài học khi bài học bị khoá", async () => {
-    asMock(verifyShareToken).mockReturnValue(true);
+    asMock(verifyShareToken).mockResolvedValue(true);
     asMock(getLessonGate).mockResolvedValue({
       canView: true,
       isOwnerOrAdmin: false,
