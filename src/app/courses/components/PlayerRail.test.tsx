@@ -381,3 +381,41 @@ describe("PlayerRail — icon loại bài GIỮ MỜ có chủ ý (D-383)", () =
     expect(getComputedStyle(icons[0]).color).toBe(getComputedStyle(icons[1]).color);
   });
 });
+
+describe("PlayerRail — dòng lề trạng thái bài học (D-443)", () => {
+  it("hiện ký hiệu trạng thái đúng cho đủ 4 vai/trạng thái: xong (✓), đang (●), chưa (○), khoá", () => {
+    const lCompleted = lesson({ id: "l-done", title: "Bài đã xong", status: "COMPLETED" });
+    const lCurrent = lesson({ id: "l-curr", title: "Bài đang học", status: null });
+    const lIncomplete = lesson({ id: "l-next", title: "Bài chưa học", status: null });
+    const lLocked = lesson({
+      id: "l-locked",
+      title: "Bài bị khoá",
+      status: null,
+      lock: { ...OPEN_LESSON_LOCK, locked: true, reasons: ["password"] },
+    });
+
+    const mod = unlockedModule({
+      lessons: [lCompleted, lCurrent, lIncomplete, lLocked],
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [lCompleted, lCurrent, lIncomplete, lLocked],
+        },
+      ],
+    });
+
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} currentLessonId="l-curr" />);
+
+    // Xong: ✓
+    expect(screen.getByText("✓")).toBeInTheDocument();
+    // Đang: ●
+    expect(screen.getByText("●")).toBeInTheDocument();
+    // Chưa: ○
+    expect(screen.getByText("○")).toBeInTheDocument();
+    // Khoá: chữ ẩn "khoá" và icon khoá
+    expect(screen.getByText(/khoá/i)).toBeInTheDocument();
+    const lockedRow = screen.getByText("Bài bị khoá").closest("a") as HTMLElement;
+    expect(lockIcons(lockedRow)).toHaveLength(1);
+  });
+});

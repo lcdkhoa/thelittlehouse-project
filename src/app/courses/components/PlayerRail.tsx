@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, LinearProgress, Stack, Typography } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
@@ -8,9 +9,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import {
   ArrowIcon,
   CalendarIcon,
-  CheckCircleIcon,
   ChevronIcon,
-  CircleIcon,
   HomeIcon,
   KeyIcon,
   LockIcon,
@@ -288,7 +287,10 @@ export default function PlayerRail({
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      {done}/{total}
+                      <span>
+                        {done}/{total}
+                      </span>{" "}
+                      {t("courses.player.lessonShortUnit")}
                     </Typography>
                   ) : null}
                   <ChevronIcon
@@ -407,13 +409,57 @@ export default function PlayerRail({
                               "&:hover": { bgcolor: "action.hover" },
                             }}
                           >
-                            {lesson.lock.locked ? (
-                              <LockIcon size={18} sx={{ color: "text.disabled" }} />
-                            ) : lessonDone ? (
-                              <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
-                            ) : (
-                              <CircleIcon size={18} sx={{ color: "text.disabled" }} />
-                            )}
+                            <Box
+                              component="span"
+                              data-testid="rail-lesson-status"
+                              sx={{
+                                width: 20,
+                                flexShrink: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                lineHeight: 1,
+                                color: lesson.lock.locked
+                                  ? "text.disabled"
+                                  : lessonDone
+                                    ? "success.main"
+                                    : active
+                                      ? "primary.main"
+                                      : "text.disabled",
+                              }}
+                            >
+                              {lesson.lock.locked ? (
+                                <>
+                                  <LockIcon size={16} sx={{ color: "text.disabled" }} />
+                                  <Box component="span" sx={visuallyHidden}>
+                                    {t("courses.player.statusLocked")}
+                                  </Box>
+                                </>
+                              ) : lessonDone ? (
+                                <Box
+                                  component="span"
+                                  sx={{ fontWeight: 700 }}
+                                  aria-label={t("courses.player.statusCompleted")}
+                                >
+                                  ✓
+                                </Box>
+                              ) : active ? (
+                                <Box
+                                  component="span"
+                                  sx={{ fontWeight: 700 }}
+                                  aria-label={t("courses.player.statusCurrent")}
+                                >
+                                  ●
+                                </Box>
+                              ) : (
+                                <Box
+                                  component="span"
+                                  aria-label={t("courses.player.statusIncomplete")}
+                                >
+                                  ○
+                                </Box>
+                              )}
+                            </Box>
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                               <Typography
                                 variant="body2"

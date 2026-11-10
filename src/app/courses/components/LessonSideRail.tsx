@@ -14,6 +14,7 @@ import {
 } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { usePlayerSideRail } from "@/contexts/PlayerSideRailContext";
 import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 import AttachmentList from "./AttachmentList";
@@ -90,9 +91,13 @@ export default function LessonSideRail({
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
+  const sideRail = usePlayerSideRail();
   // Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
   // Tệp thay vì một tab họ không chạm tới được.
-  const [tab, setTab] = useState<TabKey>(isGuest ? "files" : "notes");
+  const [localTab, setLocalTab] = useState<TabKey>(isGuest ? "files" : "notes");
+  const tab = sideRail ? sideRail.tab : localTab;
+  const setTab = sideRail ? sideRail.setTab : setLocalTab;
+
   const [hints, setHints] = useState<HintsPayload | null>(null);
 
   useEffect(() => {
@@ -116,7 +121,9 @@ export default function LessonSideRail({
   }, [hintsLessonId]);
   // Closed by default (D-224): the rail starts as just the icon strip; clicking
   // a strip icon opens it, clicking the active icon (or the X) closes it again.
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = sideRail ? sideRail.open : localOpen;
+  const setOpen = sideRail ? sideRail.setOpen : setLocalOpen;
 
   // Newest first; a note on this lesson keeps its timestamp chip (seek in place).
   const sorted = useMemo(

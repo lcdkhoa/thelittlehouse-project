@@ -175,10 +175,17 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     user,
   );
 
+  const courseBackHref =
+    isGuest && shareToken ? `/courses/${slug}?share=${shareToken}` : `/courses/${slug}`;
+
   return (
     <SkinThemeProvider skinId={skinId}>
       <PlayerShell
         courseId={data.course.id}
+        courseSlug={slug}
+        courseTitle={data.course.title}
+        backHref={courseBackHref}
+        shareToken={isGuest ? shareToken : undefined}
         accentKey={data.course.accentKey}
         shareTitle={data.course.title}
         sharePrivate={data.course.visibility !== "PUBLIC"}
@@ -207,7 +214,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             preview={preview}
             simulate={simulate}
             guestShareToken={isGuest ? shareToken : undefined}
-            backHref={`/courses/${slug}`}
+            backHref={courseBackHref}
           />
         }
         pane={

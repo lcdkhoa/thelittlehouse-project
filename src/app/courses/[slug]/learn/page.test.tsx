@@ -22,7 +22,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 // Bề mặt nặng — thay bằng dấu hiệu nhận biết.
-vi.mock("../../components/PlayerShell", () => ({ default: () => <div>PLAYER</div> }));
+const mockPlayerShell = vi.fn();
+vi.mock("../../components/PlayerShell", () => ({
+  default: (props: unknown) => {
+    mockPlayerShell(props);
+    return <div>PLAYER</div>;
+  },
+}));
 vi.mock("../../components/ShareClaimGate", () => ({ default: () => <div>CLAIM</div> }));
 vi.mock("../../components/ShareLinkNotice", () => ({
   default: ({ kind }: { kind: string }) => <div>{`NOTICE:${kind}`}</div>,
@@ -346,5 +352,20 @@ describe("learn page — không đọc thân bài khi bài đang khoá (D-410)",
     await renderPage();
     expect(vi.mocked(readLessonContent)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(readLessonContent)).toHaveBeenCalledWith("c1", "l1");
+  });
+
+  it("khách xem qua link share ⇒ PlayerShell nhận backHref mang share token (guest #9, D-443)", async () => {
+    mockUser.mockResolvedValue(null as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockLoader.mockResolvedValue(withLesson(OPEN) as never);
+
+    await renderPage("guest-token-123");
+
+    expect(mockPlayerShell).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backHref: "/courses/he-tieu-hoa?share=guest-token-123",
+        isGuest: true,
+      }),
+    );
   });
 });

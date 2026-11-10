@@ -10,6 +10,7 @@ export const en: Messages = {
     // equal the field's own name — two elements answering to "Slug" makes a
     // screen reader ambiguous (and makes getByLabelText find both).
     moreInfoAbout: "More information about {field}",
+    moreOptions: "More options",
     share: "Share",
     linkCopied: "Link copied",
     sharePrivateNotice:
@@ -1394,6 +1395,12 @@ export const en: Messages = {
       prevItem: "Previous item",
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
+      progressLessons: "{completed}/{total} lessons",
+      lessonShortUnit: "lessons",
+      statusLocked: "locked",
+      statusCompleted: "completed",
+      statusCurrent: "current",
+      statusIncomplete: "not started",
       progressTitle: "Your progress",
       focusMode: "Focus mode",
       exitFocus: "Exit focus mode (Esc)",

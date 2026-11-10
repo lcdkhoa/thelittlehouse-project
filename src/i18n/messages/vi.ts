@@ -10,6 +10,7 @@ export const vi = {
     // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
     // nhập nhằng (và làm getByLabelText khớp cả hai).
     moreInfoAbout: "Thông tin thêm về {field}",
+    moreOptions: "Thao tác khác",
     share: "Chia sẻ",
     linkCopied: "Đã chép liên kết",
     sharePrivateNotice:
@@ -1391,6 +1392,12 @@ export const vi = {
       prevItem: "Bài trước",
       nextItem: "Bài tiếp",
       progressCount: "{completed}/{total} nội dung",
+      progressLessons: "{completed}/{total} bài",
+      lessonShortUnit: "bài",
+      statusLocked: "khoá",
+      statusCompleted: "đã xong",
+      statusCurrent: "đang học",
+      statusIncomplete: "chưa học",
       progressTitle: "Tiến độ của bạn",
       focusMode: "Chế độ tập trung",
       exitFocus: "Thoát chế độ tập trung (Esc)",

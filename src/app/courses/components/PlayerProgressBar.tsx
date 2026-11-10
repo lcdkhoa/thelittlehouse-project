@@ -101,12 +101,12 @@ export default function PlayerProgressBar({
           sx={{
             whiteSpace: "nowrap",
             fontWeight: 700,
-            // Hidden on mobile so the bar + % + clock all fit the slim top bar;
+            // Hidden on mobile so the bar + % all fit the slim top bar;
             // the full breakdown is one tap away in the popover.
             display: { xs: "none", md: "block" },
           }}
         >
-          {t("courses.player.progressCount", { completed, total })}
+          {t("courses.player.progressLessons", { completed, total })}
         </Typography>
         <LinearProgress
           variant="determinate"
@@ -156,7 +156,7 @@ export default function PlayerProgressBar({
           </Typography>
         </Stack>
         <Typography variant="caption" color="text.secondary">
-          {t("courses.player.progressCount", { completed, total })}
+          {t("courses.player.progressLessons", { completed, total })}
         </Typography>
         {pct === 100 && courseId && !preview && hasCertificate && (
           <Box sx={{ mt: 1.5 }}>
