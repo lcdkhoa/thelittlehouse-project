@@ -380,6 +380,10 @@ export const vi = {
       communication: "Thông báo",
       security: "Bảo mật",
     },
+    security: {
+      title: "Bảo mật",
+      subtitle: "Mật khẩu và các thiết bị đang đăng nhập vào tài khoản của bạn.",
+    },
     role: {
       label: "Vai trò",
       admin: "Quản trị viên",
@@ -412,6 +416,8 @@ export const vi = {
       title: "Thông báo",
       description: "Quản lý các nội dung thông báo mà bạn muốn nhận qua email.",
       marketing: "Tin khuyến mãi và ưu đãi",
+      marginLabel: "Khuyến mãi",
+      marketingHint: "Thỉnh thoảng, không quá 2 lần mỗi tháng.",
       saveFailed: "Không lưu được lựa chọn thông báo. Vui lòng thử lại.",
     },
     profile: {
@@ -3857,8 +3863,10 @@ export const vi = {
     currencySymbol: "₫",
     features: "Tính năng nổi bật",
     renew: "Gia hạn gói",
+    renewUntil: "Gia hạn · hết hạn {date}",
     upgrade: "Nâng cấp lên gói này",
     downgrade: "Chuyển xuống gói này",
+    yourPlan: "Gói của bạn",
     currentFree: "Gói cơ bản hiện tại",
     startFree: "Trải nghiệm miễn phí",
     unlimited: "không giới hạn",

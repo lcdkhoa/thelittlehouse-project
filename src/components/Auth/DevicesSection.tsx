@@ -1,8 +1,8 @@
 "use client";
 
-import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { format } from "date-fns";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
+import MarginRow from "@/components/MarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import ModernPanel from "@/components/ModernPanel";
@@ -10,6 +10,7 @@ import { LogOutIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
+import { formatLastActive, maskIp } from "@/lib/device-display";
 
 interface SessionRow {
   id: string;
@@ -23,12 +24,17 @@ interface SessionRow {
 /** Active devices (sessions) for the current user, with revoke. (Phase 6) */
 export default function DevicesSection() {
   const { data: current } = authClient.useSession();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -68,34 +74,26 @@ export default function DevicesSection() {
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress />
         </Box>
+      ) : sessions.length === 0 ? (
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {t("auth.devices.empty")}
+        </Typography>
       ) : (
-        <Stack spacing={1.5}>
+        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
           {sessions.map((s) => {
             const isCurrent = s.token === currentToken;
+            const ip = maskIp(s.ipAddress);
             return (
-              <Paper
+              <MarginRow
                 key={s.id}
-                variant="outlined"
-                sx={{ p: 2, borderRadius: "var(--lh-radius-sm)" }}
-              >
-                <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {shortUa(s.userAgent, t)}
-                      </Typography>
-                      {isCurrent ? (
-                        <ModernChip tone="brand" label={t("auth.devices.thisDevice")} />
-                      ) : null}
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary">
-                      {s.ipAddress ? `${s.ipAddress} · ` : ""}
-                      {s.updatedAt
-                        ? `${t("auth.devices.activePrefix")} ${format(new Date(s.updatedAt), "HH:mm dd/MM/yyyy")}`
-                        : ""}
-                    </Typography>
-                  </Box>
-                  {!isCurrent ? (
+                component="li"
+                margin={
+                  s.updatedAt && now
+                    ? formatLastActive(new Date(s.updatedAt), now, locale === "vi" ? "vi" : "en")
+                    : "—"
+                }
+                action={
+                  isCurrent ? undefined : (
                     <Button
                       size="small"
                       color="error"
@@ -111,17 +109,26 @@ export default function DevicesSection() {
                     >
                       {t("common.signOut")}
                     </Button>
+                  )
+                }
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {shortUa(s.userAgent, t)}
+                  </Typography>
+                  {isCurrent ? (
+                    <ModernChip tone="brand" label={t("auth.devices.thisDevice")} />
                   ) : null}
-                </Stack>
-              </Paper>
+                </Box>
+                {ip ? (
+                  <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                    {ip}
+                  </Typography>
+                ) : null}
+              </MarginRow>
             );
           })}
-          {sessions.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              {t("auth.devices.empty")}
-            </Typography>
-          ) : null}
-        </Stack>
+        </Box>
       )}
 
       {error ? (

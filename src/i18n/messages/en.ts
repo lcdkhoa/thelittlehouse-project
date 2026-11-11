@@ -374,6 +374,10 @@ export const en: Messages = {
       communication: "Notifications",
       security: "Security",
     },
+    security: {
+      title: "Security",
+      subtitle: "Your password and the devices signed in to your account.",
+    },
     role: {
       label: "Role",
       admin: "Administrator",
@@ -406,6 +410,8 @@ export const en: Messages = {
       title: "Notifications",
       description: "Choose what we may send to your inbox.",
       marketing: "Promotions and sale campaigns",
+      marginLabel: "Promotions",
+      marketingHint: "Occasionally, at most twice a month.",
       saveFailed: "Could not save your notification choice. Please try again.",
     },
     profile: {
@@ -3868,8 +3874,10 @@ export const en: Messages = {
     currencySymbol: "₫",
     features: "Features",
     renew: "Renew Plan",
+    renewUntil: "Renew · ends {date}",
     upgrade: "Upgrade",
     downgrade: "Downgrade",
+    yourPlan: "Your plan",
     currentFree: "Current Plan",
     startFree: "Start for free",
     unlimited: "unlimited",

@@ -2,10 +2,12 @@
 
 import { Box, Stack, Typography } from "@mui/material";
 import { useState } from "react";
+import MarginRow from "@/components/MarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
+import { KeyIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
@@ -162,52 +164,74 @@ export default function ChangePasswordSection({
         autoComplete="off"
         onSubmit={(e: React.FormEvent) => e.preventDefault()}
       >
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-            gap: 2,
-            p: { xs: 2, sm: 2.5 },
-          }}
-        >
+        <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
           {formError && (
-            <Box sx={{ gridColumn: { sm: "span 2" } }}>
+            <Box sx={{ mb: 2 }}>
               <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
                 {formError}
               </ModernAlert>
             </Box>
           )}
-          <ModernTextField
-            kind="password"
-            label={t("account.password.current")}
-            value={form.currentPassword}
-            {...fieldProps("currentPassword")}
-            onChange={(e) => handleField("currentPassword", e.target.value)}
-            required
-            autoComplete="new-password"
-            fullWidth
-            sx={{ gridColumn: { sm: "span 2" } }}
-          />
-          <ModernTextField
-            kind="password"
-            label={t("account.password.newPassword")}
-            value={form.newPassword}
-            {...fieldProps("newPassword")}
-            onChange={(e) => handleField("newPassword", e.target.value)}
-            required
-            autoComplete="new-password"
-            fullWidth
-          />
-          <ModernTextField
-            kind="password"
-            label={t("account.password.confirm")}
-            value={form.confirm}
-            {...fieldProps("confirm")}
-            onChange={(e) => handleField("confirm", e.target.value)}
-            required
-            autoComplete="new-password"
-            fullWidth
-          />
+          <MarginRow
+            component="div"
+            margin={
+              <Box component="label" htmlFor={fieldProps("currentPassword").id}>
+                {t("account.password.current")}
+              </Box>
+            }
+          >
+            <ModernTextField
+              kind="password"
+              value={form.currentPassword}
+              {...fieldProps("currentPassword")}
+              onChange={(e) => handleField("currentPassword", e.target.value)}
+              required
+              autoComplete="new-password"
+              fullWidth
+              size="small"
+              slotProps={{ htmlInput: { "aria-label": t("account.password.current") } }}
+            />
+          </MarginRow>
+          <MarginRow
+            component="div"
+            margin={
+              <Box component="label" htmlFor={fieldProps("newPassword").id}>
+                {t("account.password.newPassword")}
+              </Box>
+            }
+          >
+            <ModernTextField
+              kind="password"
+              value={form.newPassword}
+              {...fieldProps("newPassword")}
+              onChange={(e) => handleField("newPassword", e.target.value)}
+              required
+              autoComplete="new-password"
+              fullWidth
+              size="small"
+              slotProps={{ htmlInput: { "aria-label": t("account.password.newPassword") } }}
+            />
+          </MarginRow>
+          <MarginRow
+            component="div"
+            margin={
+              <Box component="label" htmlFor={fieldProps("confirm").id}>
+                {t("account.password.confirm")}
+              </Box>
+            }
+          >
+            <ModernTextField
+              kind="password"
+              value={form.confirm}
+              {...fieldProps("confirm")}
+              onChange={(e) => handleField("confirm", e.target.value)}
+              required
+              autoComplete="new-password"
+              fullWidth
+              size="small"
+              slotProps={{ htmlInput: { "aria-label": t("account.password.confirm") } }}
+            />
+          </MarginRow>
         </Box>
 
         <Stack
@@ -232,6 +256,7 @@ export default function ChangePasswordSection({
             onClick={handleChange}
             loading={changing}
             loadingPosition="start"
+            startIcon={changing ? undefined : <KeyIcon size={16} />}
           >
             {changing ? t("account.password.changing") : t("account.password.title")}
           </ModernButton>

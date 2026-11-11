@@ -428,3 +428,15 @@ describe("ChangePasswordSection — tier 2 & 3", () => {
     expect(screen.getByLabelText(/Mật khẩu hiện tại/i)).toBeInTheDocument();
   });
 });
+
+describe("ChangePasswordSection — accounts without a password", () => {
+  it("without a password renders no input", () => {
+    const { container } = renderWithProviders(
+      withSnackbar(<ChangePasswordSection hasPassword={false} />),
+      { locale: "vi" },
+    );
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(container.querySelectorAll('input[type="password"]')).toHaveLength(0);
+    expect(screen.getByText(/đăng nhập bằng Google/i)).toBeInTheDocument();
+  });
+});
