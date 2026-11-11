@@ -33,6 +33,7 @@ import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { prefix } from "@/hooks/useSimulationSession";
 import PledgeOverlay from "./PledgeOverlay";
 
 interface Quiz {
@@ -129,7 +130,7 @@ export default function QuizRunner({
   );
   const draftKey = useMemo(() => {
     if (isGuest) {
-      const pfx = session?.mode === "trial" || (!shareToken && isGuest) ? "trial" : "guest";
+      const pfx = prefix(session?.mode === "trial" || !shareToken ? "trial" : session?.mode);
       return `${pfx}-quiz-draft:${courseId ?? "default"}:${lessonId}`;
     }
     if (userId) {
@@ -137,6 +138,7 @@ export default function QuizRunner({
     }
     return null;
   }, [isGuest, session?.mode, shareToken, courseId, userId, lessonId]);
+  const attemptKey = `${prefix(session?.mode === "trial" || (isGuest && !shareToken) ? "trial" : session?.mode)}-quiz-attempt:${lessonId}`;
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -252,7 +254,7 @@ export default function QuizRunner({
         });
       } else if (isGuest) {
         try {
-          const raw = localStorage.getItem(`guest-quiz-attempt:${lessonId}`);
+          const raw = localStorage.getItem(attemptKey);
           if (raw) {
             const saved = JSON.parse(raw);
             setResult({
@@ -271,7 +273,7 @@ export default function QuizRunner({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t, status, withQuery, isGuest]);
+  }, [lessonId, t, status, withQuery, isGuest, attemptKey]);
 
   useEffect(() => {
     load();
@@ -449,11 +451,11 @@ export default function QuizRunner({
             /* ignore */
           }
         }
-        // A guest records the score in localStorage (nothing server-side, D-233, D-443 #12).
+        // A guest records the score in localStorage (nothing server-side, D-233, D-443 #12, D-444 R2-M1).
         if (isGuest) {
           try {
             localStorage.setItem(
-              `guest-quiz-attempt:${lessonId}`,
+              attemptKey,
               JSON.stringify({
                 score: json.data.score ?? 0,
                 passed: Boolean(json.data.passed),
@@ -490,6 +492,7 @@ export default function QuizRunner({
       guestTicket,
       proctorPolicy,
       draftKey,
+      attemptKey,
     ],
   );
 
@@ -505,7 +508,7 @@ export default function QuizRunner({
       let la = quiz?.lastAttempt;
       if (!la && isGuest) {
         try {
-          const raw = localStorage.getItem(`guest-quiz-attempt:${lessonId}`);
+          const raw = localStorage.getItem(attemptKey);
           if (raw) {
             const saved = JSON.parse(raw);
             la = {
@@ -550,7 +553,7 @@ export default function QuizRunner({
     }
     if (isGuest) {
       try {
-        localStorage.removeItem(`guest-quiz-attempt:${lessonId}`);
+        localStorage.removeItem(attemptKey);
       } catch {
         /* ignore */
       }
@@ -701,9 +704,7 @@ export default function QuizRunner({
     (reviewing ||
       (!!result && result.results.length > 0) ||
       !!quiz.lastAttempt ||
-      (isGuest &&
-        typeof window !== "undefined" &&
-        Boolean(localStorage.getItem(`guest-quiz-attempt:${lessonId}`))));
+      (isGuest && typeof window !== "undefined" && Boolean(localStorage.getItem(attemptKey))));
 
   // ── Start-gate content (D-225). One frame, three flavours. ──
   const timeLimitMinutes = quiz.timeLimitSeconds

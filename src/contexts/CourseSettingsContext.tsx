@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { CourseSettings } from "@/lib/course-settings";
+import { prefix } from "@/hooks/useSimulationSession";
 
 interface CourseSettingsCtx {
   settings: CourseSettings;
@@ -34,7 +35,7 @@ export function CourseSettingsProvider({
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
   const dirtyRef = useRef(false);
-  const settingsKey = `${isTrial ? "trial" : "guest"}-settings:${courseId}`;
+  const settingsKey = `${prefix(isTrial)}-settings:${courseId}`;
 
   // Khách (D-443 #15): đọc cài đặt từ localStorage, không gọi server
   useEffect(() => {

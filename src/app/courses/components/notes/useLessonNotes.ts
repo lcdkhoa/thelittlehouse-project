@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NoteAnchor, NoteColorKey } from "@/lib/validation";
 import { safeRandomUUID } from "@/utils/safe-uuid";
+import { prefix } from "@/hooks/useSimulationSession";
 
 /** LessonNote row as returned by the notes API (dates serialized). */
 export interface LessonNoteDto {
@@ -40,8 +41,7 @@ export function useLessonNotes(
   const isGuest = opts?.isGuest === true;
   const isTrial = opts?.isTrial === true;
   const courseId = opts?.courseId ?? "";
-  const prefix = isTrial ? "trial" : "guest";
-  const storageKey = `${prefix}-notes:${courseId}`;
+  const storageKey = `${prefix(isTrial)}-notes:${courseId}`;
 
   const [notes, setNotes] = useState<LessonNoteDto[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -132,7 +132,7 @@ export function useLessonNotes(
         return null;
       }
     },
-    [lessonId, isGuest, courseId, storageKey, prefix],
+    [lessonId, isGuest, courseId, storageKey],
   );
 
   const update = useCallback(

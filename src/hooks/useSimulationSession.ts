@@ -27,8 +27,12 @@ type Progress = {
   audioPlaysUsed: Record<string, number>;
 };
 
-const prefix = (mode: SimulationMode) =>
-  mode === "guest" ? "guest" : mode === "trial" ? "trial" : "sim";
+export const prefix = (mode?: SimulationMode | null | boolean): string => {
+  if (typeof mode === "boolean") return mode ? "trial" : "guest";
+  if (mode === "trial") return "trial";
+  if (mode === "simulate") return "sim";
+  return "guest";
+};
 const nameKey = (courseId: string, mode: SimulationMode) => `${prefix(mode)}-name:${courseId}`;
 const progressKey = (courseId: string, mode: SimulationMode) =>
   `${prefix(mode)}-progress:${courseId}`;

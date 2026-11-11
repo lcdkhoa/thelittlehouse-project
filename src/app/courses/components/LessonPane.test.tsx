@@ -1121,6 +1121,21 @@ describe("LessonPane", () => {
       expect(localStorage.getItem("guest-resume:course-1")).toBe("lesson-resume-1");
     });
 
+    it("khách học thử ghi trial-resume và KHÔNG ghi guest-resume (D-444 R2-M1)", () => {
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken={null}
+          lesson={makeLesson({ id: "lesson-resume-trial" })}
+          module={makeModule()}
+        />,
+      );
+      expect(localStorage.getItem("guest-resume:course-1")).toBeNull();
+      expect(localStorage.getItem("trial-resume:course-1")).toBe("lesson-resume-trial");
+    });
+
     it("hiển thị banner chúc mừng cho khách khi hoàn thành và không có nút chứng chỉ (D-443 #11)", async () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       localStorage.setItem(

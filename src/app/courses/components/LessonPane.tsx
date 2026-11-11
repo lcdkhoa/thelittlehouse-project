@@ -44,6 +44,7 @@ import type { AccessLock } from "@/lib/module-gating";
 import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
+import { prefix } from "@/hooks/useSimulationSession";
 import AssignmentSubmit from "./AssignmentSubmit";
 import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
@@ -256,7 +257,8 @@ export default function LessonPane({
     if (!id || preview || lesson?.lock.locked) return;
     if (isGuest && courseId) {
       try {
-        localStorage.setItem(`guest-resume:${courseId}`, id);
+        const pfx = prefix(guest?.mode === "trial" || !shareToken ? "trial" : guest?.mode);
+        localStorage.setItem(`${pfx}-resume:${courseId}`, id);
       } catch {
         /* ignore */
       }
@@ -266,7 +268,16 @@ export default function LessonPane({
     void fetch(`/api/lessons/${id}/resume`, { method: "POST" }).catch(() => {
       /* best-effort — resume tracking must never block the player */
     });
-  }, [lesson?.id, preview, isGuest, courseId, isAuthenticated, lesson?.lock.locked]);
+  }, [
+    lesson?.id,
+    preview,
+    isGuest,
+    courseId,
+    isAuthenticated,
+    lesson?.lock.locked,
+    guest?.mode,
+    shareToken,
+  ]);
 
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {

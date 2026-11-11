@@ -902,6 +902,32 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
       expect(screen.getByText("Option A")).toBeInTheDocument();
     });
 
+    it("khách học thử nộp quiz ⇒ không có khoá guest-quiz-attempt:*, có trial-quiz-attempt:* (D-444 R2-M1)", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+        "POST /api/lessons/lesson1/quiz/submit": () => ({
+          success: true,
+          data: {
+            score: 100,
+            passed: true,
+            passingScore: 70,
+            results: [{ questionId: "q1", correct: true, score: 100, correctOptionIds: ["o1"] }],
+          },
+        }),
+      });
+      const user = userEvent.setup();
+      renderRunner({ isAuthenticated: false, isGuest: true, shareToken: null });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      await user.click(screen.getByText("Option A"));
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      expect(await screen.findByText("100%")).toBeInTheDocument();
+      // Should NOT be saved in guest-quiz-attempt, must be in trial-quiz-attempt
+      expect(localStorage.getItem("guest-quiz-attempt:lesson1")).toBeNull();
+      const savedTrial = JSON.parse(localStorage.getItem("trial-quiz-attempt:lesson1")!);
+      expect(savedTrial).toMatchObject({ score: 100, passed: true });
+    });
+
     it("khách thi exam mode nhận guestTicket từ start và gửi lại khi submit (D-443 #20/#21)", async () => {
       const examQuiz = {
         ...simpleQuiz(),
