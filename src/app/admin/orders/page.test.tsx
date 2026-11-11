@@ -123,9 +123,9 @@ describe("/admin/orders — filter → query param", () => {
     expect(url).not.toContain("to=");
   });
 
-  // Bấm "Tuỳ chỉnh" chỉ mở ô chọn khoảng. Chưa chọn ngày ⇒ không có mốc nào, nên
+  // Hai ô ngày mở sẵn nhưng chưa chọn ngày ⇒ không có mốc nào, nên
   // không được sinh from/to và cũng không được coi là đã đổi bộ lọc.
-  it("'Tuỳ chỉnh' chưa chọn ngày thì không thêm mốc nào vào query", async () => {
+  it("khoảng ngày chưa chọn mốc thì không thêm mốc nào vào query", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -152,10 +152,10 @@ describe("/admin/orders — đổi filter thì về trang 1", () => {
     expect(replace).toHaveBeenCalledWith(expect.stringContaining("page=1"));
   });
 
-  // Bấm "Tuỳ chỉnh" rồi Apply mà chưa chọn ngày thì bộ lọc KHÔNG đổi, nên không
+  // Mở bộ lọc rồi Apply mà chưa chọn ngày thì bộ lọc KHÔNG đổi, nên không
   // được đá người dùng khỏi trang đang xem (bug: nhảy về trang 1 + refetch mà
   // danh sách y nguyên).
-  it("'Tuỳ chỉnh' rỗng không làm mất trang đang xem", async () => {
+  it("khoảng ngày rỗng không làm mất trang đang xem", async () => {
     setUrl("page=2");
     const user = userEvent.setup();
     renderPage();

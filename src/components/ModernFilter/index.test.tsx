@@ -182,7 +182,8 @@ describe("ModernFilter", () => {
     expect(onApply.mock.calls[0][0]).not.toHaveProperty("status");
   });
 
-  it("picking a date inside the filter popup keeps the popup open and the draft", async () => {
+  // Vì ModernDateTimePicker bị mock trong jsdom, test này không chứng minh được popover lồng thật mà chỉ kiểm tra nháp ngày được giữ tới khi bấm Áp dụng.
+  it("a date picked inside the popup stays in the draft until Apply", async () => {
     const onApply = vi.fn();
     renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
       locale: "vi",

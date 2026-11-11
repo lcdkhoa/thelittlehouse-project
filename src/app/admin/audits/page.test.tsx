@@ -129,7 +129,7 @@ describe("/admin/audits — filter → query param", () => {
     expect(url).toContain("to=");
   });
 
-  it("'Tuỳ chỉnh' chưa chọn ngày thì không thêm mốc nào", async () => {
+  it("khoảng ngày chưa chọn mốc thì không thêm mốc nào", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 

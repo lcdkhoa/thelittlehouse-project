@@ -78,16 +78,15 @@ vi.mock("@/components/ModernDateTimePicker", () => {
             ))}
           </div>
         )}
-        {id?.endsWith("-from") &&
-          rangePresets?.map((preset) => (
-            <button
-              key={preset.labelKey}
-              type="button"
-              onClick={() => onRangePreset?.([new Date(2026, 6, 1), null], preset)}
-            >
-              {preset.labelKey}
-            </button>
-          ))}
+        {rangePresets?.map((preset) => (
+          <button
+            key={preset.labelKey}
+            type="button"
+            onClick={() => onRangePreset?.([new Date(2026, 6, 1), null], preset)}
+          >
+            {preset.labelKey}
+          </button>
+        ))}
       </div>
     );
   }
@@ -124,7 +123,7 @@ function Harness({
 describe("FilterDateGroup", () => {
   it("range preset fills both fields and stores the token", async () => {
     renderWithProviders(<Harness initial={[]} />, { locale: "vi" });
-    await userEvent.click(screen.getByRole("button", { name: "today" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "today" })[0]);
     const today = dmy(new Date());
     expect(screen.getByTestId("created-from")).toHaveTextContent(today);
     expect(screen.getByTestId("created-to")).toHaveTextContent(today);
@@ -181,5 +180,28 @@ describe("FilterDateGroup", () => {
   it("empty fields show the short date placeholder", () => {
     renderWithProviders(<Harness initial={[]} />, { locale: "vi" });
     expect(screen.getAllByText("dd/mm/yyyy")).toHaveLength(2);
+  });
+
+  it("the To field cannot pick a day before From", async () => {
+    const now = new Date();
+    const beforeFrom = new Date(now.getFullYear(), now.getMonth(), 1);
+    const from = new Date(now.getFullYear(), now.getMonth(), 5);
+    const to = new Date(now.getFullYear(), now.getMonth(), 10);
+    const value = ["custom", ymd(from), ymd(to)];
+    renderWithProviders(<FilterDateGroup group={GROUP} value={value} onChange={vi.fn()} />, {
+      locale: "vi",
+    });
+    await userEvent.click(screen.getByRole("button", { name: "open-created-to" }));
+    expect(screen.getByRole("button", { name: ymd(beforeFrom) })).toBeDisabled();
+  });
+
+  it("range preset from the To field also stores the token", async () => {
+    renderWithProviders(<Harness initial={[]} />, { locale: "vi" });
+    const toPreset = screen.getAllByRole("button", { name: "today" })[1];
+    await userEvent.click(toPreset);
+    const today = dmy(new Date());
+    expect(screen.getByTestId("created-from")).toHaveTextContent(today);
+    expect(screen.getByTestId("created-to")).toHaveTextContent(today);
+    expect(screen.getByText("Hôm nay")).toBeInTheDocument();
   });
 });
