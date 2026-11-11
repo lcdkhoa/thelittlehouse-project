@@ -126,7 +126,7 @@ describe("BankPickerDialog", () => {
     renderDialog();
     await screen.findByText("What is 2 + 2?");
     const pagination = screen.getByRole("navigation");
-    await u.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
+    await u.click(within(pagination).getByRole("button", { name: "2" }));
 
     await waitFor(() => {
       const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
@@ -171,9 +171,7 @@ describe("BankPickerDialog", () => {
     const u = userEvent.setup();
     renderDialog();
     await screen.findByText("What is 2 + 2?");
-    await u.click(
-      within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }),
-    );
+    await u.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
     await waitFor(() => {
       expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("page=2");
     });
@@ -271,5 +269,28 @@ describe("BankPickerDialog", () => {
     await u.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("going to page 2 shows the second page of items", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const isPage2 = String(url).includes("page=2");
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { items: isPage2 ? [q2] : [q1], total: 25 },
+          }),
+        };
+      }),
+    );
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    const pagination = screen.getByRole("navigation");
+    await u.click(within(pagination).getByRole("button", { name: "2" }));
+
+    expect(await screen.findByText("Name the capital of France.")).toBeInTheDocument();
   });
 });

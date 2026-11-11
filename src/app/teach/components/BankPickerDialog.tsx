@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Checkbox, CircularProgress, Pagination, Stack, Typography } from "@mui/material";
+import { Box, Checkbox, CircularProgress, Stack, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
+import ModernPagination from "@/components/ModernPagination";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
@@ -127,8 +128,6 @@ export default function BankPickerDialog({
     });
 
   const count = Object.keys(selected).length;
-  const pageCount = Math.ceil(total / PAGE_SIZE);
-
   const confirm = () => {
     if (count === 0) return setErr(t("teach.quiz.fromBank.none"));
     onAdd(Object.values(selected));
@@ -228,16 +227,14 @@ export default function BankPickerDialog({
               </Box>
             </Stack>
           ))}
-          {pageCount > 1 ? (
-            <Stack sx={{ alignItems: "center", pt: 1 }}>
-              <Pagination
-                count={pageCount}
-                page={page}
-                onChange={(_, p) => setPage(p)}
-                size="small"
-              />
-            </Stack>
-          ) : null}
+          <Box sx={{ pt: 1 }}>
+            <ModernPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+            />
+          </Box>
         </Stack>
       )}
     </ModernDialog>

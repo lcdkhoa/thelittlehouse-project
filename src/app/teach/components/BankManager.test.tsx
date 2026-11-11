@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -390,7 +390,7 @@ describe("BankManager filters + pagination (extra)", () => {
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
-    await user.click(screen.getByRole("button", { name: /go to page 2/i }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
@@ -549,5 +549,30 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
   it("ô nhập từ khoá có tên, tái dùng tiêu đề section chứ không thêm khoá i18n mới", async () => {
     await openDrawer();
     expect(screen.getByLabelText("Tags")).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it("going to page 2 shows the second page of items", async () => {
+    const q2 = { ...sampleQuestion, id: "q-2", prompt: "Question on page 2" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const isPage2 = String(url).includes("page=2");
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { items: isPage2 ? [q2] : [sampleQuestion], total: 30 },
+          }),
+        };
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+
+    const pagination = screen.getByRole("navigation");
+    await user.click(within(pagination).getByRole("button", { name: "2" }));
+
+    expect(await screen.findByText("Question on page 2")).toBeInTheDocument();
   });
 });

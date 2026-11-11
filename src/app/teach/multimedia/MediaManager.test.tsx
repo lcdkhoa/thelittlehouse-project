@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor } from "../../../../test/render";
+import { fireEvent, renderWithProviders, screen, waitFor, within } from "../../../../test/render";
 
 vi.mock("@/contexts/EntitlementContext", () => ({
   useLimit: () => 200,
@@ -694,7 +694,7 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     // Go to page 2 first.
-    fireEvent.click(screen.getByRole("button", { name: "Go to page 2" }));
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
@@ -907,5 +907,41 @@ describe("MediaManager — tên khả truy cập của các ô (Đ-7)", () => {
     expect(id).toBeTruthy();
     expect(id).toContain("name");
     expect(document.querySelector(`label[for="${id}"]`)?.textContent).toContain("Name");
+  });
+
+  it("going to page 2 shows the second page of items", async () => {
+    const assetPage2 = {
+      ...VIDEO,
+      id: "m2",
+      name: "Second page clip",
+      url: "https://example.com/page2.mp4",
+    };
+    const fm = vi.fn((input: string) => {
+      const isPage2 = String(input).includes("page=2");
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            assets: [isPage2 ? assetPage2 : VIDEO],
+            total: 50,
+            page: isPage2 ? 2 : 1,
+            pageSize: 24,
+            usedBytes: 0,
+            facets: { courses: [] },
+          },
+        }),
+      });
+    });
+    vi.stubGlobal("fetch", fm);
+    const { userEvent } = await import("../../../../test/render");
+    const user = userEvent.setup();
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await screen.findByText("Intro clip");
+
+    const pagination = screen.getByRole("navigation");
+    await user.click(within(pagination).getByRole("button", { name: "2" }));
+
+    expect(await screen.findByText("Second page clip")).toBeInTheDocument();
   });
 });

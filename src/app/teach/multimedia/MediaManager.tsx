@@ -9,7 +9,6 @@ import {
   InputAdornment,
   LinearProgress,
   Link as MuiLink,
-  Pagination,
   Stack,
   Typography,
 } from "@mui/material";
@@ -25,6 +24,7 @@ import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
@@ -655,7 +655,6 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
 
   const capBytes = capMb * 1024 * 1024;
   const usedPct = capBytes > 0 ? Math.min(100, Math.round((usedBytes / capBytes) * 100)) : 0;
-  const pageCount = Math.ceil(total / PAGE_SIZE);
 
   // Nhãn quyết định bởi CẶP (usedCount, usageComplete) — bất biến #5:
   // đã soi hết + 0 ⇒ "Chưa dùng"; chưa soi hết + 0 ⇒ "Không xác định";
@@ -1004,17 +1003,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             "& .MuiTable-root": { tableLayout: "fixed", width: "100%" },
           }}
         />
-        {pageCount > 1 ? (
-          <Stack sx={{ alignItems: "center", py: 2 }}>
-            <Pagination
-              count={pageCount}
-              page={page}
-              onChange={(_, p) => setPage(p)}
-              color="primary"
-              shape="rounded"
-            />
-          </Stack>
-        ) : null}
+        <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+          <ModernPagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+        </Box>
       </ModernPanel>
 
       <ModernFormDrawer

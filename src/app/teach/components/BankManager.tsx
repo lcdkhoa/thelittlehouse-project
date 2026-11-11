@@ -7,7 +7,6 @@ import {
   FormControlLabel,
   IconButton,
   MenuItem,
-  Pagination,
   Stack,
   Typography,
 } from "@mui/material";
@@ -29,6 +28,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
+import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import JsonImportPreviewDialog, {
@@ -262,8 +262,6 @@ export default function BankManager() {
       setBusy(false);
     }
   };
-
-  const pageCount = Math.ceil(total / PAGE_SIZE);
 
   // Management table columns (design_philosophy §7.2 list standard, D-190).
   // Ordered like a Moodle/Canvas question bank: type · question · correct
@@ -512,17 +510,9 @@ export default function BankManager() {
           emptyMessage={t("teach.bank.empty")}
           flush
         />
-        {pageCount > 1 ? (
-          <Stack sx={{ alignItems: "center", py: 2 }}>
-            <Pagination
-              count={pageCount}
-              page={page}
-              onChange={(_, p) => setPage(p)}
-              color="primary"
-              shape="rounded"
-            />
-          </Stack>
-        ) : null}
+        <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+          <ModernPagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+        </Box>
       </ModernPanel>
 
       {editing ? (
