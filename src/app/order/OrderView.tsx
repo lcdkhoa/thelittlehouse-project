@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
-import { AlertCircleIcon } from "@/components/icons";
+import { AlertCircleIcon, CreditCardIcon } from "@/components/icons";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import ModernAlert from "@/components/ModernAlert";
 import MarginRow from "@/components/MarginRow";
 import StubCard from "@/components/StubCard";
 import PaymentOutcome, { type OutcomeStatus } from "@/components/PaymentOutcome";
@@ -19,13 +20,13 @@ interface OrderData {
   id: string;
   orderCode: string;
   planKey: string;
+  interval?: string | null;
   amount: number;
   originalAmount?: number | null;
   discountAmount?: number;
   provider: string;
   status: string;
   expiresAt: string | null;
-  transferContent?: string;
 }
 
 export default function OrderView() {
@@ -188,7 +189,7 @@ export default function OrderView() {
           <Typography color="text.secondary" sx={{ mb: 4 }}>
             {errorMsg || t("payment.order.errorGeneric")}
           </Typography>
-          <Button href="/pricing" variant="contained">
+          <Button href="/pricing" variant="contained" startIcon={<CreditCardIcon size={18} />}>
             {t("payment.order.viewPlans")}
           </Button>
         </Box>
@@ -204,6 +205,7 @@ export default function OrderView() {
           order={{
             orderCode: order.orderCode,
             planKey: order.planKey,
+            interval: order.interval,
             amount: order.amount,
             provider: order.provider,
             expiresAt: order.expiresAt,
@@ -214,12 +216,23 @@ export default function OrderView() {
     );
   }
 
-  const qrUrl = `https://img.vietqr.io/image/970436-1033229653-compact2.png?amount=${order.amount}&addInfo=${encodeURIComponent(order.transferContent || order.orderCode)}&accountName=CONG%20TY%20TNHH%20GIAO%20DUC%20NHA%20NHO`;
+  const qrUrl = `https://img.vietqr.io/image/vcb-1033229653-qr_only.png?amount=${order.amount}&addInfo=${order.orderCode}`;
 
   return (
     <PageContainer tier="reading">
-      <PageHeader title={t("payment.order.title")} subtitle={t("payment.order.description")} />
+      <PageHeader
+        breadcrumbs={[
+          { label: t("common.home"), href: "/" },
+          { label: t("account.tabs.payment"), href: "/account/subscription" },
+          { label: t("payment.order.title") },
+        ]}
+        title={t("payment.order.title")}
+        subtitle={t("payment.order.description")}
+      />
       <Box sx={{ mt: 3, maxWidth: 880, mx: "auto" }}>
+        <ModernAlert severity="info" sx={{ width: "100%", mb: 3 }}>
+          {t("payment.order.infoAlert")}
+        </ModernAlert>
         <StubCard
           tone="foil"
           plan={order.planKey === "ultra" ? "ultra" : "premium"}
@@ -272,22 +285,27 @@ export default function OrderView() {
               margin={t("payment.order.amount")}
               action={<ModernCopyButton value={String(order.amount)} label={t("common.copy")} />}
             >
-              <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)" }}>
-                {formatVnd(order.amount, locale)}
-              </Typography>
+              <Stack spacing={0.5}>
+                <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)" }}>
+                  {formatVnd(order.amount, locale)}
+                </Typography>
+                {(order.discountAmount ?? 0) > 0 && order.originalAmount != null && (
+                  <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
+                    {t("payment.order.discountApplied", {
+                      amount: formatVnd(order.discountAmount ?? 0, locale),
+                      original: formatVnd(order.originalAmount, locale),
+                    })}
+                  </Typography>
+                )}
+              </Stack>
             </MarginRow>
 
             <MarginRow
               margin={t("payment.order.note")}
-              action={
-                <ModernCopyButton
-                  value={order.transferContent || order.orderCode}
-                  label={t("common.copy")}
-                />
-              }
+              action={<ModernCopyButton value={order.orderCode} label={t("common.copy")} />}
             >
               <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)" }}>
-                {order.transferContent || order.orderCode}
+                {order.orderCode}
               </Typography>
             </MarginRow>
 

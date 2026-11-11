@@ -305,4 +305,106 @@ describe("OrderView — polling and lifecycle", () => {
     const visibleCopyTexts = screen.getAllByText(/^copy$/i);
     expect(visibleCopyTexts.length).toBe(3);
   });
+
+  it("qr image keeps the original VietQR url", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const qrImg = screen.getByRole("img", { name: /vietqr/i });
+    expect(qrImg).toHaveAttribute(
+      "src",
+      "https://img.vietqr.io/image/vcb-1033229653-qr_only.png?amount=99000&addInfo=LH99887766",
+    );
+  });
+
+  it("renders breadcrumbs, info alert, and discount when applied", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          originalAmount: 149000,
+          discountAmount: 50000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Breadcrumbs
+    expect(screen.getByRole("navigation", { name: /breadcrumb/i })).toBeInTheDocument();
+
+    // Info alert
+    expect(screen.getByText(/exact amount|chính xác số tiền/i)).toBeInTheDocument();
+
+    // Discount line
+    expect(screen.getByText(/off|tiết kiệm/i)).toBeInTheDocument();
+  });
+
+  it("handles order not found (404 status and by-id) and shows view plans button with icon", async () => {
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse({ success: false }, false, 404));
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByRole("heading", { level: 5 })).toBeInTheDocument();
+    const btn = screen.getByRole("link", { name: /khám phá các gói dịch vụ|view plans/i });
+    expect(btn).toBeInTheDocument();
+    expect(btn.querySelector("svg")).toBeInTheDocument();
+  });
 });
