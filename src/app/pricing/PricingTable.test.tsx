@@ -75,6 +75,58 @@ const baseProps = {
   promos: {},
 };
 
+describe("PricingTable — current plan and CTA affordances", () => {
+  it("marks the current plan card with a Your plan label", () => {
+    renderWithProviders(<PricingTable {...baseProps} currentPlanKey="premium" isAuthenticated />);
+    expect(screen.getAllByText("Your plan")).toHaveLength(1);
+  });
+
+  it("shows the end date on the renew CTA", () => {
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        currentPlanKey="premium"
+        currentExpiresAt="2026-12-11T00:00:00.000Z"
+      />,
+    );
+    expect(screen.getByRole("button", { name: /renew · ends/i })).toBeInTheDocument();
+  });
+
+  it("falls back to the plain renew label when the plan has no end date", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} currentPlanKey="premium" currentExpiresAt={null} />,
+    );
+    expect(screen.getByRole("button", { name: /^renew plan$/i })).toBeInTheDocument();
+  });
+
+  it("gives every plan card CTA an icon", () => {
+    const CTA = /start for free|current plan|renew|upgrade|downgrade/i;
+    const ctas = (container: HTMLElement): HTMLButtonElement[] =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) =>
+        CTA.test(b.textContent ?? ""),
+      );
+
+    // Signed in on premium: downgrade (free) · renew (premium) · upgrade (ultra).
+    const paid = renderWithProviders(<PricingTable {...baseProps} currentPlanKey="premium" />);
+    expect(ctas(paid.container)).toHaveLength(3);
+
+    // Signed in on free: disabled "Current plan" · upgrade · upgrade.
+    const free = renderWithProviders(<PricingTable {...baseProps} currentPlanKey="free" />);
+    expect(ctas(free.container)).toHaveLength(3);
+
+    // Anonymous: "Start for free" · upgrade · upgrade.
+    const anon = renderWithProviders(
+      <PricingTable {...baseProps} isAuthenticated={false} currentPlanKey="free" />,
+    );
+    expect(ctas(anon.container)).toHaveLength(3);
+
+    const allCtas = [...ctas(paid.container), ...ctas(free.container), ...ctas(anon.container)];
+    for (const button of allCtas) {
+      expect(button.querySelector("svg")).not.toBeNull();
+    }
+  });
+});
+
 describe("PricingTable — plan cards", () => {
   it("shows Free for a plan with no monthly price", () => {
     renderWithProviders(<PricingTable {...baseProps} />);

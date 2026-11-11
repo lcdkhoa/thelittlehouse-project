@@ -2,7 +2,13 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, MinusIcon } from "@/components/icons";
+import {
+  ArrowIcon,
+  CheckIcon,
+  MinusIcon,
+  RotateRightIcon,
+  TrendingUpIcon,
+} from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernToggle from "@/components/ModernToggle";
@@ -23,7 +29,7 @@ import {
 } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
-import { formatVnd } from "@/utils/format";
+import { formatDate, formatVnd } from "@/utils/format";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
@@ -66,6 +72,7 @@ function normalizeDiacritics(str: string): string {
 export default function PricingTable({
   isAuthenticated,
   currentPlanKey,
+  currentExpiresAt = null,
   highlightKey,
   plans,
   features,
@@ -75,6 +82,7 @@ export default function PricingTable({
 }: {
   isAuthenticated: boolean;
   currentPlanKey: string;
+  currentExpiresAt?: string | null;
   highlightKey: string | null;
   plans: PlanCol[];
   features: FeatureRow[];
@@ -312,16 +320,26 @@ export default function PricingTable({
                   }}
                 >
                   <Box>
-                    <Typography
-                      variant="h6"
-                      sx={{
-                        fontWeight: 700,
-                        fontFamily: "var(--font-display)",
-                        color: "text.primary",
-                      }}
-                    >
-                      {p.name}
-                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                      <Typography
+                        variant="h6"
+                        sx={{
+                          fontWeight: 700,
+                          fontFamily: "var(--font-display)",
+                          color: "text.primary",
+                        }}
+                      >
+                        {p.name}
+                      </Typography>
+                      {isAuthenticated && p.key === currentPlanKey && (
+                        <Chip
+                          label={t("pricing.yourPlan")}
+                          size="small"
+                          color="primary"
+                          sx={{ fontWeight: 600, borderRadius: "var(--lh-radius-xs)" }}
+                        />
+                      )}
+                    </Box>
                     {p.badge && (
                       <Chip
                         label={p.badge}
@@ -438,6 +456,7 @@ export default function PricingTable({
                   <Button
                     variant="outlined"
                     fullWidth
+                    startIcon={<ArrowIcon size={16} />}
                     onClick={() => router.push("/signup")}
                     sx={{
                       borderRadius: "var(--lh-radius-sm)",
@@ -453,6 +472,7 @@ export default function PricingTable({
                     variant="outlined"
                     fullWidth
                     disabled
+                    startIcon={<CheckIcon size={16} />}
                     sx={{
                       borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
@@ -466,6 +486,20 @@ export default function PricingTable({
                   <Button
                     variant={isHighlighted ? "contained" : "outlined"}
                     fullWidth
+                    startIcon={
+                      p.key === currentPlanKey ? (
+                        <RotateRightIcon size={16} />
+                      ) : targetRank > currentRank ? (
+                        <TrendingUpIcon size={16} />
+                      ) : (
+                        <Box
+                          component="span"
+                          sx={{ display: "inline-flex", transform: "rotate(90deg)" }}
+                        >
+                          <ArrowIcon size={16} />
+                        </Box>
+                      )
+                    }
                     onClick={() => router.push(`/upgrade?plan=${p.key}&interval=${interval}`)}
                     sx={{
                       borderRadius: "var(--lh-radius-sm)",
@@ -475,7 +509,11 @@ export default function PricingTable({
                     }}
                   >
                     {p.key === currentPlanKey
-                      ? t("pricing.renew")
+                      ? currentExpiresAt
+                        ? t("pricing.renewUntil", {
+                            date: formatDate(new Date(currentExpiresAt), locale),
+                          })
+                        : t("pricing.renew")
                       : targetRank > currentRank
                         ? t("pricing.upgrade")
                         : t("pricing.downgrade")}
