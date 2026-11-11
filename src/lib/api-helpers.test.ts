@@ -195,7 +195,7 @@ describe("handleApiError", () => {
     expect((await body(res)).error).toBe("Request failed");
   });
 
-  it("maps a ZodError to 400 with fields (i18n keys) and keeps details for ProfileSection", async () => {
+  it("maps a ZodError to 400 with fields (i18n keys) and keeps details out of the payload", async () => {
     const schema = z.object({
       name: z.string(),
       minOrderAmount: z.number().min(1, "errors.field.minOrderMin"),
@@ -210,7 +210,7 @@ describe("handleApiError", () => {
     expect(json.fields.name).toBeDefined();
     expect(json.fields.minOrderAmount).toBe("errors.field.minOrderMin");
     // `details` (zod's treeified tree) existed for ONE reader —
-    // ProfileSection.applyServerFieldErrors — which is gone. `fields` is the
+    // applyServerFieldErrors — which is gone. `fields` is the
     // whole tier-1 contract now, so shipping the tree as well would be a second,
     // richer shape nobody parses and every new form could drift onto.
     expect(json.details).toBeUndefined();

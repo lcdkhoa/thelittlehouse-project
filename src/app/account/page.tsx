@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
 import { redirect } from "next/navigation";
-import ProfileSection from "@/components/Auth/ProfileSection";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import { getRequestBrand } from "@/brands/server";
 import { getT } from "@/i18n/server";
+import { getAccountTicketData } from "@/lib/account-ticket";
+import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import ProfileTicket from "./components/ProfileTicket";
+import ProfileDetails from "./components/ProfileDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +40,19 @@ export default async function AccountProfilePage({
   const { tab } = await searchParams;
   if (tab && TAB_REDIRECT[tab]) redirect(TAB_REDIRECT[tab]);
 
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const brand = await getRequestBrand();
+  const data = await getAccountTicketData(user.id, brand.flags.billing);
   const t = await getT();
 
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("account.profile.title")} subtitle={t("account.profile.subtitle")} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-        <ProfileSection />
+        <ProfileTicket data={data} />
+        <ProfileDetails data={data} />
       </Box>
     </PageContainer>
   );

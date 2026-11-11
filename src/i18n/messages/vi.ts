@@ -384,6 +384,17 @@ export const vi = {
       title: "Bảo mật",
       subtitle: "Mật khẩu và các thiết bị đang đăng nhập vào tài khoản của bạn.",
     },
+    ticket: {
+      memberSince: "Thành viên từ {date}",
+      google: "Đăng nhập bằng Google",
+      changeAvatar: "Đổi ảnh",
+      seats: "{used} / {limit} ghế",
+      renewBy: "Gia hạn {date}",
+      freeLine: "{n} học sinh, đủ cho một lớp.",
+      viewPlans: "Xem gói",
+      studentFree: "Học sinh không trả phí",
+      adminNoPlan: "Quản trị viên không áp gói",
+    },
     role: {
       label: "Vai trò",
       admin: "Quản trị viên",
@@ -447,6 +458,20 @@ export const vi = {
       emailVerified: "Email đã được xác minh",
       emailUnverified: "Email chưa được xác minh",
       joined: "Tham gia từ {date}",
+      notSet: "Chưa nhập",
+      edit: "Sửa",
+      finishOtherRow: "Lưu hoặc huỷ dòng đang sửa trước.",
+      language: "Ngôn ngữ",
+      changeLanguage: "Đổi ngôn ngữ",
+      languageName: {
+        vi: "Tiếng Việt",
+        en: "English",
+      },
+      billingRow: "Kỳ thanh toán",
+      managePlan: "Quản lý gói",
+      section: {
+        billing: "Gói và thanh toán",
+      },
     },
     password: {
       title: "Đổi mật khẩu",

@@ -378,6 +378,17 @@ export const en: Messages = {
       title: "Security",
       subtitle: "Your password and the devices signed in to your account.",
     },
+    ticket: {
+      memberSince: "Member since {date}",
+      google: "Signs in with Google",
+      changeAvatar: "Change photo",
+      seats: "{used} / {limit} seats",
+      renewBy: "Renew by {date}",
+      freeLine: "{n} students — enough for one class.",
+      viewPlans: "See plans",
+      studentFree: "Students never pay",
+      adminNoPlan: "Admins have no plan",
+    },
     role: {
       label: "Role",
       admin: "Administrator",
@@ -441,6 +452,20 @@ export const en: Messages = {
       emailVerified: "Email verified",
       emailUnverified: "Email not verified",
       joined: "Joined {date}",
+      notSet: "Not set",
+      edit: "Edit",
+      finishOtherRow: "Save or cancel the row you are editing first.",
+      language: "Language",
+      changeLanguage: "Change language",
+      languageName: {
+        vi: "Tiếng Việt",
+        en: "English",
+      },
+      billingRow: "Billing",
+      managePlan: "Manage plan",
+      section: {
+        billing: "Plan & billing",
+      },
     },
     password: {
       title: "Change password",
@@ -2262,7 +2287,7 @@ export const en: Messages = {
         label: "Content background",
         // Đ-7/verify: tên cho ToggleButtonGroup chọn KIỂU nền, nằm bên trong
         // ModernField đã mang tên "Content background". Phải KHÁC tên bọc ngoài,
-        // không thì hai group lồng nhau cùng tên (đúng lỗi đã sửa ở ProfileSection).
+        // không thì hai group lồng nhau cùng tên (đúng lỗi đã sửa ở ProfileDetails).
         typeLabel: "Background type",
         none: "None",
         color: "Color",
