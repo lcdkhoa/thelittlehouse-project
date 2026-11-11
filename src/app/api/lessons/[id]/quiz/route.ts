@@ -56,9 +56,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     // vế thứ hai — nếu quên, khoá module chỉ còn là trang trí.
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
     const shareToken = req.nextUrl.searchParams.get("share");
-    const isGuest = !ctx.user && !!shareToken;
+    const anon = !ctx.user;
 
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-quiz:" + clientIp(req), {
         name: "quiz",
         limit: 60,
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const gate = await getLessonGate(id, ctx.user, {
       simulate,
-      guestToken: isGuest ? shareToken : undefined,
+      guestToken: shareToken ?? undefined,
     });
     if (!gate) return jsonError(404, "Lesson not found");
     // Khách vào bằng link chia sẻ (D-233, D-443). Token thay cho `canView`,

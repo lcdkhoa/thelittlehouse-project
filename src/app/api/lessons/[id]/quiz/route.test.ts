@@ -185,6 +185,85 @@ describe("GET /api/lessons/[id]/quiz", () => {
   // Đây là cổng ADMISSION, không phải cổng nội dung: token thay cho `canView`,
   // KHÔNG thay cho quyền nhân sự. Khách vẫn phải đi đường học sinh bên dưới.
   describe("guest via share token (D-233)", () => {
+    // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
+    it("khách không token + bài học thử: 200, stripped answers, rate limit theo IP, không ghi DB", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: true,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const req = makeReq();
+      req.headers.set("x-forwarded-for", "198.51.100.22");
+      const res = await GET(req, params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+      expect(body.data.questions[0].explanation).toBeNull();
+      expect(enforceRateLimit).toHaveBeenCalledWith("guest-quiz:198.51.100.22", {
+        name: "quiz",
+        limit: 60,
+        windowSec: 60,
+      });
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        simulate: false,
+        guestToken: undefined,
+      });
+      expect(prismaMock.quiz.create).not.toHaveBeenCalled();
+      expect(prismaMock.quiz.update).not.toHaveBeenCalled();
+      expect(prismaMock.quiz.delete).not.toHaveBeenCalled();
+    });
+
+    it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: false,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(404);
+    });
+
+    it("khách share hợp lệ + bài thứ hai PUBLIC: 200", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: true,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      expect(res.status).toBe(200);
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        simulate: false,
+        guestToken: "tok",
+      });
+    });
+
+    it("học sinh ghi danh: 200 như cũ, không gọi rate limit khách", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-stu", role: "student" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(200);
+      expect(enforceRateLimit).not.toHaveBeenCalled();
+    });
     it("phát đề cho khách có token hợp lệ trên khoá không xem được", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(sharedGate as never);

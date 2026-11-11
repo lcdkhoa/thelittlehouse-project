@@ -165,6 +165,64 @@ describe("GET /api/lessons/[id]/content", () => {
     expect(res.status).toBe(404);
   });
 
+  // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
+  it("khách không token + bài học thử: 200, rate limit theo IP, không ghi DB", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const req = makeReq();
+    req.headers.set("x-forwarded-for", "203.0.113.19");
+    const res = await GET(req, params);
+
+    expect(res.status).toBe(200);
+    expect(enforceRateLimit).toHaveBeenCalledWith("guest-content:203.0.113.19", {
+      name: "content",
+      limit: 120,
+      windowSec: 60,
+    });
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+      simulate: false,
+      guestToken: undefined,
+    });
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.create).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.delete).not.toHaveBeenCalled();
+  });
+
+  it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("khách share hợp lệ + bài thứ hai PUBLIC: 200", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    expect(res.status).toBe(200);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+      simulate: false,
+      guestToken: "valid-share",
+    });
+  });
+
+  it("học sinh ghi danh: 200 như cũ, không gọi rate limit khách", async () => {
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u-student", role: "student", email: "student@example.com" },
+    } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(enforceRateLimit).not.toHaveBeenCalled();
+  });
+
   it("serves the body to a guest with a valid token on a non-viewable course (D-233)", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));

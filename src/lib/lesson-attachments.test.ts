@@ -9,9 +9,14 @@ vi.mock("./share-access", () => ({
   verifyShareToken: vi.fn(),
 }));
 
+vi.mock("./course-trial", () => ({
+  getTrialLesson: vi.fn(),
+}));
+
 import { canDownloadAttachment } from "./lesson-attachments";
 import { getLessonGate, getCourseViewAccess } from "./course-access";
 import { verifyShareToken } from "./share-access";
+import { getTrialLesson } from "./course-trial";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const STUDENT = { id: "s1", role: "student", email: "s@x" } as never;
@@ -125,5 +130,37 @@ describe("canDownloadAttachment — khách chưa đăng nhập", () => {
     await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
       false,
     );
+  });
+
+  // ── Đợt 4 (D-444): Chế độ học thử (không token) ──
+  it("khách không token + tệp bài học thử: cho phép tải (true)", async () => {
+    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
+    asMock(getLessonGate).mockResolvedValue({
+      canView: true,
+      isOwnerOrAdmin: false,
+      lock: { locked: false },
+    });
+    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(true);
+    expect(getLessonGate).toHaveBeenCalledWith("l1", null);
+  });
+
+  it("khách không token + tệp bài khác (không phải học thử): từ chối (false)", async () => {
+    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l-first" });
+    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(false);
+  });
+
+  it("khách không token + tệp cấp khoá (lessonId: null): từ chối (false)", async () => {
+    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
+    await expect(canDownloadAttachment(COURSE_ATT, null)).resolves.toBe(false);
+  });
+
+  it("khách không token + tệp bài học thử nhưng bài bị khoá: từ chối (false)", async () => {
+    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
+    asMock(getLessonGate).mockResolvedValue({
+      canView: true,
+      isOwnerOrAdmin: false,
+      lock: { locked: true },
+    });
+    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(false);
   });
 });

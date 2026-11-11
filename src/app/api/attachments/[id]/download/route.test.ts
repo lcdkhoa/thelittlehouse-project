@@ -75,12 +75,40 @@ describe("GET /api/attachments/[id]/download", () => {
     expect(res.status).toBe(404);
   });
 
-  it("403 với khách chưa đăng nhập không có share token", async () => {
+  // ── Đợt 4 (D-444): Người xem không phiên chỉ tải được tệp bài học thử hoặc có share ──
+  it("khách không token + tệp bài học thử: 302, rate limit guest-download theo IP", async () => {
+    asMock(getCurrentUser).mockResolvedValue(null);
+    asMock(canDownloadAttachment).mockResolvedValue(true);
+
+    const res = await GET(
+      req("http://x/api/attachments/a1/download", { "x-forwarded-for": "192.0.2.88" }),
+      params,
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("https://signed.example/get");
+    expect(enforceRateLimit).toHaveBeenCalledWith(
+      "guest-download:192.0.2.88",
+      expect.objectContaining({ name: "download", limit: 60, windowSec: 60 }),
+    );
+    expect(canDownloadAttachment).toHaveBeenCalledWith(expect.anything(), null, {
+      shareToken: undefined,
+    });
+  });
+
+  it("khách không token + tệp bài thứ hai PUBLIC: 403 bị từ chối", async () => {
     asMock(getCurrentUser).mockResolvedValue(null);
     asMock(canDownloadAttachment).mockResolvedValue(false);
     const res = await GET(req(), params);
     expect(res.status).toBe(403);
-    expect(enforceRateLimit).not.toHaveBeenCalled();
+    expect(presignAttachmentGet).not.toHaveBeenCalled();
+  });
+
+  it("khách không token + tệp cấp khoá: 403 bị từ chối", async () => {
+    asMock(getCurrentUser).mockResolvedValue(null);
+    asMock(canDownloadAttachment).mockResolvedValue(false);
+    const res = await GET(req(), params);
+    expect(res.status).toBe(403);
+    expect(presignAttachmentGet).not.toHaveBeenCalled();
   });
 
   describe("Guest mode (D-443 #7)", () => {

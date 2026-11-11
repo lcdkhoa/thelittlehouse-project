@@ -32,9 +32,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     const shareToken =
       req.nextUrl?.searchParams?.get("share") ??
       (req.url ? new URL(req.url).searchParams.get("share") : null);
-    const isGuest = !user && !!shareToken;
+    const anon = !user;
 
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-download:" + clientIp(req), {
         name: "download",
         limit: 60,
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     if (
       !(await canDownloadAttachment(attachment, user, {
-        shareToken: isGuest ? shareToken : undefined,
+        shareToken: anon ? (shareToken ?? undefined) : undefined,
       }))
     ) {
       return jsonError(403, "You do not have access to this file");

@@ -31,9 +31,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     // trả sẵn câu trả lời đúng cho từng vai.
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
     const shareToken = req.nextUrl.searchParams.get("share");
-    const isGuest = !ctx.user && !!shareToken;
+    const anon = !ctx.user;
 
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-content:" + clientIp(req), {
         name: "content",
         limit: 120,
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const gate = await getLessonGate(id, ctx.user, {
       simulate,
-      guestToken: isGuest ? shareToken : undefined,
+      guestToken: shareToken ?? undefined,
     });
     if (!gate) return jsonError(404, "Lesson not found");
     // Access via share token (D-233): a valid token grants read access to a

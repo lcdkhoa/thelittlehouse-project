@@ -3,12 +3,16 @@ import { z } from "zod";
 import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getCurrentUser, requirePermission } from "@/lib/auth";
 import { isAllowedAttachment } from "@/lib/attachment-mime";
+import { clientIp } from "@/lib/client-ip";
 import { getCourseViewAccess } from "@/lib/course-access";
+import { getTrialLesson } from "@/lib/course-trial";
 import { getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { loadViewerOverrides } from "@/lib/class-schedule";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { verifyShareToken } from "@/lib/share-access";
 import { effectiveTier } from "@/lib/subscription-core";
 import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
 
@@ -89,11 +93,24 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await getCurrentUser();
+    const url = new URL(req.url);
+    const shareToken = url.searchParams.getAll("share").at(-1) ?? null;
+    const anon = !user;
+
+    if (anon) {
+      await enforceRateLimit("guest-attachments:" + clientIp(req), {
+        name: "attachments",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
     const access = await getCourseViewAccess(courseId, user);
     if (!access) return jsonError(404, "Course not found");
-    if (!access.canViewContent) return jsonError(403, "You do not have access to this course");
+    const hasValidShare = shareToken ? await verifyShareToken(courseId, shareToken) : false;
+    if (!access.canViewContent && !hasValidShare)
+      return jsonError(403, "You do not have access to this course");
 
-    const url = new URL(req.url);
     // getAll().at(-1): `searchParams.get()` lấy giá trị ĐẦU còn nơi khác trong
     // repo lấy giá trị CUỐI — chốt về "cuối" cho nhất quán.
     const lessonId = url.searchParams.getAll("lessonId").at(-1);
@@ -117,8 +134,16 @@ export async function GET(req: NextRequest, { params }: Params) {
     // chưa tới hạn mở (M4, audit 2026-08-05). Tệp cấp khoá (lessonId null)
     // không thuộc module nào nên không bị lọc — khớp quy tắc của player.
     let visibleRows = rows;
+    if (anon && !hasValidShare) {
+      const trial = await getTrialLesson({ id: courseId });
+      const trialLessonId = trial?.lessonId ?? null;
+      visibleRows = visibleRows.filter((r) => r.lessonId !== null && r.lessonId === trialLessonId);
+    }
+
     if (!access.isOwnerOrAdmin) {
-      const lessonIds = [...new Set(rows.map((r) => r.lessonId).filter((v): v is string => !!v))];
+      const lessonIds = [
+        ...new Set(visibleRows.map((r) => r.lessonId).filter((v): v is string => !!v)),
+      ];
       if (lessonIds.length > 0) {
         const lessons = await prisma.lesson.findMany({
           where: { id: { in: lessonIds } },

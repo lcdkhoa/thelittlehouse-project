@@ -334,6 +334,69 @@ describe("POST /api/lessons/[id]/discussion", () => {
       expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
     });
 
+    // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
+    it("khách không token + bài học thử: 200 shapeGuest, rate limit IP, không ghi DB", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+      prismaMock.discussionMessage.findMany.mockResolvedValue([dbMessage]);
+
+      const req = makeReq();
+      req.headers.set("x-forwarded-for", "198.51.100.99");
+      const res = await GET(req, params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data[0].author).toEqual({ role: "STUDENT" });
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-discussion:198.51.100.99",
+        expect.objectContaining({ name: "discussion", limit: 60, windowSec: 60 }),
+      );
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        guestToken: undefined,
+      });
+      expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+      expect(prismaMock.discussionMessage.update).not.toHaveBeenCalled();
+      expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
+    });
+
+    it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(404);
+    });
+
+    it("khách share hợp lệ + bài thứ hai PUBLIC: 200 shapeGuest", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+      prismaMock.discussionMessage.findMany.mockResolvedValue([dbMessage]);
+
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/discussion?share=valid-tok"),
+        params,
+      );
+      const body = await res.json();
+      expect(res.status).toBe(200);
+      expect(body.data[0].author).toEqual({ role: "STUDENT" });
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        guestToken: "valid-tok",
+      });
+    });
+
+    it("học sinh ghi danh: 200 như cũ, full author, không gọi rate limit khách", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+      mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+      prismaMock.discussionMessage.findMany.mockResolvedValue([dbMessage]);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data[0].author).toEqual({ name: "Stu", role: "student", image: null });
+      expect(mockedEnforceRateLimit).not.toHaveBeenCalled();
+    });
+
     it("ẩn danh không token trên khoá PUBLIC trả shapeGuest không chứa thông tin cá nhân (D-443 M2)", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(openGate());

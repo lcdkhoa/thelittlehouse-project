@@ -2,11 +2,15 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
+import { getTrialLesson } from "@/lib/course-trial";
 import { loadViewerOverrides } from "@/lib/class-schedule";
 import { applyLockOverride } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { verifyShareToken } from "@/lib/share-access";
 import { moduleUpdateSchema } from "@/lib/validation";
 import { serializeLockable, serializeModule } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
@@ -22,6 +26,17 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
+    const shareToken = req.nextUrl?.searchParams?.get("share");
+    const anon = !ctx.user;
+
+    if (anon) {
+      await enforceRateLimit("guest-module:" + clientIp(req), {
+        name: "module",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
     const viewerId = ctx.user?.id ?? "";
     const mod = await prisma.module.findUnique({
       where: { id },
@@ -41,12 +56,13 @@ export async function GET(req: NextRequest, { params }: Params) {
     // Route này trả CÂY BÀI HỌC của module ⇒ gác bằng `canViewContent` (§1.4):
     // với khóa PRIVATE, một lời mời không còn đủ — phải đã ghi danh.
     const access = await getCourseViewAccess(mod.courseId, ctx.user);
-    if (!access?.canViewContent) return jsonError(404, "Module not found");
+    const hasValidShare = shareToken ? await verifyShareToken(mod.courseId, shareToken) : false;
+    if (!access?.canViewContent && !hasValidShare) return jsonError(404, "Module not found");
 
     // Server-enforce module gating: strip lesson videoUrl when the module is
     // locked for this non-privileged viewer. `access.isOwnerOrAdmin` is
     // team-aware (owner/admin/co-teacher — Phase 13b). Mirrors get-course.ts.
-    const isOwnerOrAdmin = access.isOwnerOrAdmin;
+    const isOwnerOrAdmin = access?.isOwnerOrAdmin ?? false;
     const overrides = await loadViewerOverrides(ctx.user?.id ?? null, mod.courseId, {
       isStaff: isOwnerOrAdmin,
     });
@@ -66,6 +82,13 @@ export async function GET(req: NextRequest, { params }: Params) {
     for (const s of sections) if (s.unlocks.length > 0) unlockedIds.add(s.id);
     for (const l of lessons) if (l.unlocks.length > 0) unlockedIds.add(l.id);
     const sectionById = new Map(sections.map((s) => [s.id, s]));
+
+    let trialLessonId: string | null = null;
+    if (anon && !hasValidShare) {
+      const trial = await getTrialLesson({ id: mod.courseId });
+      trialLessonId = trial?.lessonId ?? null;
+    }
+
     const safeLessons = lessons.map(({ unlocks: _lessonUnlocks, ...l }) => {
       const lessonLock = computeAccessLock({
         tiers: lessonLockTiers(
@@ -80,7 +103,9 @@ export async function GET(req: NextRequest, { params }: Params) {
         isOwnerOrAdmin,
       });
       const safe = serializeLockable(applyLockOverride(l, overrides));
-      return lessonLock.locked
+      const shouldHideMedia =
+        lessonLock.locked || (anon && !hasValidShare && l.id !== trialLessonId);
+      return shouldHideMedia
         ? { ...safe, videoUrl: null, bunnyVideoId: null, audioUrl: null, audioTranscript: null }
         : safe;
     });
