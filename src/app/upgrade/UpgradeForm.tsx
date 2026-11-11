@@ -326,15 +326,15 @@ export default function UpgradeForm({
       ) : (
         <Box
           sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 340px" },
+            display: "flex",
+            flexDirection: "column",
             gap: { xs: 2.5, md: 3 },
-            alignItems: "start",
           }}
         >
           <StubCard
             tone="foil"
             plan={planKey === "ultra" ? "ultra" : "premium"}
+            stubWidth={240}
             stub={
               <Box
                 sx={{
@@ -469,7 +469,14 @@ export default function UpgradeForm({
             ) : null}
           </StubCard>
 
-          <Box sx={{ display: "grid", gap: 2 }}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: { xs: 2.5, md: 3 },
+              alignItems: "start",
+            }}
+          >
             {/* Discount code box */}
             <Paper
               variant="outlined"

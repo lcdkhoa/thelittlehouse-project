@@ -525,6 +525,11 @@ describe("UpgradeForm — downgrade flow", () => {
 });
 
 describe("UpgradeForm — receipt layout & payment methods", () => {
+  it("receipt rows render beside the stub", () => {
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    expect(screen.getByText("Plan price")).toBeInTheDocument();
+  });
+
   it("momo and vnpay are shown disabled with coming soon", () => {
     renderWithProviders(<UpgradeForm {...baseProps} />);
     const momo = screen.getByText("MoMo").closest("[aria-disabled='true']");
