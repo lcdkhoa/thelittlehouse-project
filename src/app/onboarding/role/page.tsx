@@ -4,7 +4,7 @@ import { Box, Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
-import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
+import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { HOME } from "@/configs/constants";
@@ -103,6 +103,7 @@ export default function OnboardingRolePage() {
             // của cả hai — người dùng phải thấy mình vừa bấm cái nào.
             title={pending === role ? t("auth.onboarding.saving") : t(`auth.onboarding.${role}`)}
             description={t(`auth.onboarding.${role}Hint`)}
+            steps={ROLE_STEP_KEYS[role].map((key) => t(key))}
           />
         ))}
       </Stack>

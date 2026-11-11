@@ -46,6 +46,9 @@ beforeEach(() => {
 
   // Defaults: teacher has courses
   prismaMock.course.count.mockResolvedValue(2);
+  prismaMock.course.findFirst.mockResolvedValue({ id: "c1" });
+  prismaMock.lesson.findFirst.mockResolvedValue({ id: "lesson-1" });
+  prismaMock.enrollment.findFirst.mockResolvedValue({ id: "enrollment-1" });
   mockedManagedSubmissionScope.mockResolvedValue(SCOPE);
   mockedGetGradingQueueCounts.mockResolvedValue({ submitted: 3, returned: 1, total: 4 });
   mockedGetSubmittedLessonsQueue.mockResolvedValue([
@@ -108,6 +111,14 @@ describe("getTeacherToday", () => {
     const result = await getTeacherToday(owner, NOW);
 
     expect(result.hasCourses).toBe(false);
+    expect(result.starter).toEqual({
+      hasCourse: false,
+      hasLesson: false,
+      hasStudent: false,
+      firstCourseId: null,
+    });
+    expect(prismaMock.lesson.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findFirst).not.toHaveBeenCalled();
     expect(result.toGrade.total).toBe(0);
     expect(result.toGrade.lessons).toEqual([]);
     expect(result.toGrade.firstTarget).toBeNull();
@@ -149,6 +160,10 @@ describe("getTeacherToday", () => {
 
     const result = await getTeacherToday(coTeacherAccepted, NOW);
     expect(result.hasCourses).toBe(true);
+    expect(result.starter.hasCourse).toBe(true);
+    expect(prismaMock.course.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: acceptedScope }),
+    );
   });
 
   it("phạm vi khoá: co-teacher PENDING không thấy khoá của mình", async () => {
@@ -278,5 +293,39 @@ describe("getTeacherToday", () => {
 
     expect(result.live).toHaveLength(1);
     expect(result.live[0].id).toBe("live-spanning");
+  });
+
+  it("có khoá nhưng chưa có bài học thì hasLesson = false", async () => {
+    prismaMock.lesson.findFirst.mockResolvedValue(null);
+
+    const result = await getTeacherToday(owner, NOW);
+
+    expect(result.starter.hasCourse).toBe(true);
+    expect(result.starter.hasLesson).toBe(false);
+  });
+
+  it("có bài học và học sinh khác ghi danh thì starter đủ, firstCourseId lấy từ course.findFirst", async () => {
+    prismaMock.course.findFirst.mockResolvedValue({ id: "course-9" });
+
+    const result = await getTeacherToday(owner, NOW);
+
+    expect(result.starter).toEqual({
+      hasCourse: true,
+      hasLesson: true,
+      hasStudent: true,
+      firstCourseId: "course-9",
+    });
+    expect(prismaMock.course.findFirst).toHaveBeenCalledWith({
+      where: teacherCourseScope(owner),
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    expect(prismaMock.enrollment.findFirst).toHaveBeenCalledWith({
+      where: {
+        course: teacherCourseScope(owner),
+        userId: { not: owner.id },
+      },
+      select: { id: true },
+    });
   });
 });

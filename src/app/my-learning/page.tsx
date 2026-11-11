@@ -12,6 +12,7 @@ import MomentumMini from "./components/today/MomentumMini";
 import RemarksList from "./components/today/RemarksList";
 import SideCourses, { type SideCourseItem } from "./components/today/SideCourses";
 import StudentTodayHeader from "./components/today/StudentTodayHeader";
+import StudentStarterCard from "./components/today/StudentStarterCard";
 import UpcomingList from "./components/today/UpcomingList";
 import { getMyLearning } from "./data";
 
@@ -88,6 +89,7 @@ export default async function MyLearningPage() {
             dueTodayCount={todayData.dueTodayCount}
             now={now}
           />
+          {myLearning.enrollments.length === 0 && <StudentStarterCard />}
           <ResumeHero enrollment={resume} completedLessonIds={myLearning.completedLessonIds} />
           <UpcomingList
             overdue={todayData.overdue}

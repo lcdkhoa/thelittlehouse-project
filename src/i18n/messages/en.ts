@@ -310,10 +310,22 @@ export const en: Messages = {
         "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
       or: "or",
     },
+    roleSteps: {
+      teacher: {
+        step1: "Create a course",
+        step2: "Write your first lesson",
+        step3: "Open a class and share the link",
+      },
+      student: {
+        step1: "Open your teacher's link",
+        step2: "Enroll in the course",
+        step3: "Take your first lesson",
+      },
+    },
     onboarding: {
-      title: "How will you use Nhà Nhỏ?",
+      title: "Are you here to teach or to learn?",
       subtitle:
-        "Pick once so we open the right tools for you. You can change this later in your account.",
+        "This choice decides the first page you see. You can change it later in your account.",
       student: "Learner",
       studentHint: "I'm here to take courses.",
       teacher: "Teacher",
@@ -706,6 +718,10 @@ export const en: Messages = {
       course: "Course: {course}",
     },
     today: {
+      starter: {
+        title: "Start learning in 3 steps",
+        cta: "Find a course",
+      },
       greeting: "Hi {name},",
       greetingNoName: "Hi,",
       noDueToday: "no assignments due today.",
@@ -1860,6 +1876,11 @@ export const en: Messages = {
       criteriaScore: "{title} ({max} max)",
     },
     today: {
+      starter: {
+        title: "Get started in 3 steps",
+        go: "Do this step",
+        done: "Done",
+      },
       toGradeHeadline: "Submissions waiting for review today: {count}.",
       noToGradeHeadline: "No submissions waiting for review today.",
       gradeAction: "Review submissions ({count})",

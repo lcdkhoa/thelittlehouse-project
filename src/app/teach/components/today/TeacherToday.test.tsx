@@ -13,6 +13,12 @@ const FIXED_NOW = new Date("2026-11-03T09:00:00Z"); // 16:00 Vietnam time on Tue
 function makeData(overrides: Partial<TeacherTodayData> = {}): TeacherTodayData {
   return {
     hasCourses: true,
+    starter: {
+      hasCourse: true,
+      hasLesson: true,
+      hasStudent: true,
+      firstCourseId: "course-1",
+    },
     toGrade: {
       total: 3,
       lessons: [
@@ -53,9 +59,15 @@ function makeData(overrides: Partial<TeacherTodayData> = {}): TeacherTodayData {
 }
 
 describe("TeacherToday Component", () => {
-  it("trạng thái rỗng: hasCourses = false hiện CreateCourseButton và thông báo", () => {
+  it("trạng thái rỗng: hasCourses = false hiện h1 và checklist bắt đầu", () => {
     const data = makeData({
       hasCourses: false,
+      starter: {
+        hasCourse: false,
+        hasLesson: false,
+        hasStudent: false,
+        firstCourseId: null,
+      },
       toGrade: { total: 0, lessons: [], firstTarget: null },
       returned: 0,
       overdue: 0,
@@ -67,9 +79,31 @@ describe("TeacherToday Component", () => {
 
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveTextContent(/hôm nay chưa có việc/i);
-    expect(screen.getByText(/chưa có khoá học nào/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /tạo khoá học/i })).toBeInTheDocument();
+    expect(screen.getByText("Bắt đầu trong 3 bước")).toBeInTheDocument();
     expect(screen.queryByText(/chờ chấm/i)).not.toBeInTheDocument();
+  });
+
+  it("hasCourses = true nhưng còn bước chưa xong thì vẫn hiện checklist", () => {
+    const data = makeData({
+      starter: {
+        hasCourse: true,
+        hasLesson: true,
+        hasStudent: false,
+        firstCourseId: "course-1",
+      },
+    });
+
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    expect(screen.getByText("Bắt đầu trong 3 bước")).toBeInTheDocument();
+  });
+
+  it("đã xong cả 3 bước thì không hiện checklist", () => {
+    const data = makeData();
+
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    expect(screen.queryByText("Bắt đầu trong 3 bước")).not.toBeInTheDocument();
   });
 
   it("N > 0 bài chờ chấm: có tiêu đề N bài, đúng 1 nút chính Chấm N bài trỏ tới firstTarget", () => {

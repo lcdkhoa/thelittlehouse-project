@@ -8,7 +8,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import type { TeacherToday as TeacherTodayData } from "@/lib/teacher-today";
 import { bcp47, vnDayStart } from "@/utils/format";
 import { resolveLocale } from "@/utils/resolve-locale";
-import CreateCourseButton from "../CreateCourseButton";
+import StarterChecklist from "./StarterChecklist";
 
 interface TeacherTodayProps {
   data: TeacherTodayData;
@@ -20,18 +20,15 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
   if (!data.hasCourses) {
     return (
-      <Box sx={{ py: 6, textAlign: "center" }}>
+      <Box sx={{ py: 6 }}>
         <Typography
           variant="h5"
           component="h1"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 1 }}
+          sx={{ fontWeight: 700, color: "text.primary", mb: 2, textAlign: "center" }}
         >
           {t("teach.today.emptyHeadline")}
         </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
-          {t("teach.today.emptyState")}
-        </Typography>
-        <CreateCourseButton />
+        <StarterChecklist starter={data.starter} />
       </Box>
     );
   }
@@ -57,6 +54,7 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
   return (
     <Stack spacing={4}>
+      <StarterChecklist starter={data.starter} />
       {/* ── Top Header ── */}
       <Box
         sx={{

@@ -32,8 +32,16 @@ export interface TodayLiveSession {
   durationMinutes: number;
 }
 
+export interface TeacherStarter {
+  hasCourse: boolean;
+  hasLesson: boolean;
+  hasStudent: boolean;
+  firstCourseId: string | null;
+}
+
 export interface TeacherToday {
   hasCourses: boolean;
+  starter: TeacherStarter;
   toGrade: {
     total: number;
     lessons: TodayQueueLesson[];
@@ -50,6 +58,12 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
   if (!hasCourses) {
     return {
       hasCourses: false,
+      starter: {
+        hasCourse: false,
+        hasLesson: false,
+        hasStudent: false,
+        firstCourseId: null,
+      },
       toGrade: {
         total: 0,
         lessons: [],
@@ -67,14 +81,15 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
   const endOfRange = new Date(startOfToday.getTime() + 8 * 24 * 60 * 60 * 1000);
 
   const scope = await managedSubmissionScope(user);
+  const courseScope = teacherCourseScope(user);
 
-  const [counts, lessons, attention, sessions] = await Promise.all([
+  const [counts, lessons, attention, sessions, course, lesson, enrollment] = await Promise.all([
     getGradingQueueCounts(user, undefined, { scope }),
     getSubmittedLessonsQueue(user, { take: 5, scope }),
     getAttentionItems(user, { now }),
     prisma.liveSession.findMany({
       where: {
-        course: teacherCourseScope(user),
+        course: courseScope,
         startsAt: {
           gte: queryStart,
           lt: endOfRange,
@@ -89,6 +104,19 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
         durationMinutes: true,
         course: { select: { title: true } },
       },
+    }),
+    prisma.course.findFirst({
+      where: courseScope,
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    }),
+    prisma.lesson.findFirst({
+      where: { module: { course: courseScope } },
+      select: { id: true },
+    }),
+    prisma.enrollment.findFirst({
+      where: { course: courseScope, userId: { not: user.id } },
+      select: { id: true },
     }),
   ]);
 
@@ -116,6 +144,12 @@ export async function getTeacherToday(user: HubUser, now: Date): Promise<Teacher
 
   return {
     hasCourses: true,
+    starter: {
+      hasCourse: true,
+      hasLesson: lesson !== null,
+      hasStudent: enrollment !== null,
+      firstCourseId: course?.id ?? null,
+    },
     toGrade: {
       total: counts.submitted,
       lessons: lessons.map((l) => ({

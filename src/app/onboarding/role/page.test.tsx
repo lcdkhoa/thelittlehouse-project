@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import OnboardingRolePage from "./page";
@@ -148,5 +148,21 @@ describe("OnboardingRolePage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
     await waitFor(() => expect(order).toEqual(["signOut", "push"]));
+  });
+
+  it("hiện tiêu đề mới của cổng chọn vai trò", () => {
+    renderPage();
+    expect(screen.getByText("Bạn đến để dạy hay để học?")).toBeInTheDocument();
+  });
+
+  it("mỗi thẻ chỉ kể 3 bước của đúng vai trò đó", () => {
+    renderPage();
+    const teacher = screen.getByRole("button", { name: /^Giáo viên/ });
+    expect(within(teacher).getByText("Mở lớp và gửi link")).toBeInTheDocument();
+    expect(within(teacher).queryByText("Học bài đầu tiên")).toBeNull();
+
+    const student = screen.getByRole("button", { name: /^Học sinh/ });
+    expect(within(student).getByText("Học bài đầu tiên")).toBeInTheDocument();
+    expect(within(student).queryByText("Tạo khoá học")).toBeNull();
   });
 });

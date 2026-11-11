@@ -316,10 +316,22 @@ export const vi = {
         "Email này đã được đăng ký bằng mật khẩu nhưng chưa xác minh. Hãy đăng nhập bằng mật khẩu để nhận lại liên kết xác minh, rồi thử lại với Google.",
       or: "hoặc",
     },
+    roleSteps: {
+      teacher: {
+        step1: "Tạo khoá học",
+        step2: "Soạn bài đầu tiên",
+        step3: "Mở lớp và gửi link",
+      },
+      student: {
+        step1: "Mở link của thầy cô",
+        step2: "Ghi danh vào khoá",
+        step3: "Học bài đầu tiên",
+      },
+    },
     onboarding: {
-      title: "Bạn dùng Nhà Nhỏ với vai trò nào?",
+      title: "Bạn đến để dạy hay để học?",
       subtitle:
-        "Chọn một lần để chúng tôi mở đúng công cụ cho bạn. Có thể đổi lại sau ở trang tài khoản.",
+        "Lựa chọn này quyết định trang đầu tiên bạn thấy. Bạn đổi lại được trong phần tài khoản.",
       student: "Học sinh",
       studentHint: "Tôi vào đây để học các khoá học.",
       teacher: "Giáo viên",
@@ -706,6 +718,10 @@ export const vi = {
       course: "Khoá: {course}",
     },
     today: {
+      starter: {
+        title: "Bắt đầu học trong 3 bước",
+        cta: "Tìm khoá học",
+      },
       greeting: "Chào {name},",
       greetingNoName: "Chào bạn,",
       noDueToday: "hôm nay chưa có hạn nộp nào.",
@@ -1854,6 +1870,11 @@ export const vi = {
       criteriaScore: "{title} (tối đa {max})",
     },
     today: {
+      starter: {
+        title: "Bắt đầu trong 3 bước",
+        go: "Làm bước này",
+        done: "Đã xong",
+      },
       toGradeHeadline: "Hôm nay có {count} bài chờ chấm.",
       noToGradeHeadline: "Hôm nay chưa có bài nào chờ chấm.",
       gradeAction: "Chấm {count} bài",

@@ -119,4 +119,80 @@ describe("RoleChoiceCard", () => {
     );
     expect(screen.getByRole("button", { name: /Student Here to learn/ })).toBeInTheDocument();
   });
+
+  it("renders the starter steps numbered, in order, in the action-button mode", () => {
+    renderWithProviders(
+      <RoleChoiceCard
+        role="teacher"
+        title="Teacher"
+        description="Create courses"
+        size="lg"
+        steps={["Create a course", "Write your first lesson", "Open a class"]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const text = screen.getByTestId("role-steps").textContent ?? "";
+    const first = text.indexOf("1.Create a course");
+    const second = text.indexOf("2.Write your first lesson");
+    const third = text.indexOf("3.Open a class");
+    expect(first).toBe(0);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+  });
+
+  it("renders the same numbered steps in the selectable (signup) mode", () => {
+    renderWithProviders(
+      <RoleChoiceCard
+        role="student"
+        title="Student"
+        description="Here to learn"
+        selectable
+        steps={["Open the link", "Enroll", "Take lesson one"]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const text = screen.getByTestId("role-steps").textContent ?? "";
+    const first = text.indexOf("1.Open the link");
+    const second = text.indexOf("2.Enroll");
+    const third = text.indexOf("3.Take lesson one");
+    expect(first).toBe(0);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+  });
+
+  it("renders no step block when steps is undefined", () => {
+    renderWithProviders(
+      <RoleChoiceCard role="teacher" title="Teacher" description="d" onSelect={vi.fn()} />,
+    );
+    expect(screen.queryByTestId("role-steps")).toBeNull();
+  });
+
+  it("renders no step block when steps is empty", () => {
+    renderWithProviders(
+      <RoleChoiceCard
+        role="teacher"
+        title="Teacher"
+        description="d"
+        steps={[]}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("role-steps")).toBeNull();
+  });
+
+  it("keeps the whole card one click target — the steps live inside it", () => {
+    const onSelect = vi.fn();
+    renderWithProviders(
+      <RoleChoiceCard
+        role="teacher"
+        title="Teacher"
+        description="Create courses"
+        size="lg"
+        steps={["Create a course", "Write your first lesson", "Open a class"]}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByText("Open a class"));
+    expect(onSelect).toHaveBeenCalledWith("teacher");
+  });
 });

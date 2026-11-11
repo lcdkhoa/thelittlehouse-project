@@ -43,6 +43,9 @@ vi.mock("./components/today/SideCourses", () => ({
 vi.mock("./components/today/StudentTodayHeader", () => ({
   default: () => <div data-testid="student-today-header" />,
 }));
+vi.mock("./components/today/StudentStarterCard", () => ({
+  default: () => <div data-testid="student-starter-card">Bắt đầu học trong 3 bước</div>,
+}));
 vi.mock("./components/today/UpcomingList", () => ({
   default: () => <div data-testid="upcoming-list" />,
 }));
@@ -117,11 +120,50 @@ describe("MyLearningPage", () => {
     );
 
     expect(screen.getByTestId("student-today-header")).toBeInTheDocument();
+    expect(screen.queryByTestId("student-starter-card")).not.toBeInTheDocument();
     expect(screen.getByTestId("resume-hero")).toBeInTheDocument();
     expect(screen.getByTestId("upcoming-list")).toBeInTheDocument();
     expect(screen.getByTestId("remarks-list")).toBeInTheDocument();
     expect(screen.getByTestId("momentum-mini")).toBeInTheDocument();
     expect(screen.getByTestId("class-invites-panel")).toBeInTheDocument();
     expect(screen.getByTestId("side-courses")).toBeInTheDocument();
+  });
+
+  it("0 enrollments: hiện thẻ bắt đầu học", async () => {
+    mockedFindUnique.mockResolvedValue({ name: "Minh Hà" } as { name: string });
+    mockedGetCurrentUser.mockResolvedValue({
+      id: "u1",
+      email: "ha@example.com",
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+      themePreset: null,
+      patternIntensity: null,
+      roleChosenAt: new Date(),
+    });
+
+    mockedGetMyLearning.mockResolvedValue({
+      completedLessonIds: [],
+      completedAt: [],
+      certificateCount: 0,
+      enrollments: [],
+    });
+
+    mockedGetStudentToday.mockResolvedValue({
+      overdue: [],
+      overdueTotal: 0,
+      upcoming: [],
+      remarks: [],
+      dueTodayCount: 0,
+    });
+
+    const jsx = await MyLearningPage();
+    render(
+      <ThemeProvider theme={appTheme}>
+        <LocaleProvider initialLocale="vi">{jsx}</LocaleProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText("Bắt đầu học trong 3 bước")).toBeInTheDocument();
   });
 });

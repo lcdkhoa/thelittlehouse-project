@@ -9,7 +9,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { useRef, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import AuthTextField from "@/components/Auth/AuthTextField";
-import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
+import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import TermsConsent from "@/components/Auth/TermsConsent";
 import { AUTH, HOME } from "@/configs/constants";
@@ -151,6 +151,7 @@ export default function SignupPage() {
                   onSelect={(next) => setRole(next as SignupRole)}
                   title={t(`auth.signup.${r}`)}
                   description={t(`auth.signup.${r}Hint`)}
+                  steps={ROLE_STEP_KEYS[r].map((key) => t(key))}
                 />
               ))}
             </Box>
