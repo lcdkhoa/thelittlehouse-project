@@ -43,6 +43,8 @@ export const vi = {
       prev: "Trước",
       next: "Sau",
       pageOf: "Trang {page} / {pageCount}",
+      goTo: "Tới trang {page}",
+      current: "Trang {page}, đang xem",
     },
     scrollToTop: "Lên đầu trang",
     next: "Tiếp theo",

@@ -146,7 +146,9 @@ describe("WorkInbox", () => {
     );
     expect(screen.getByText(/Page Two — Essay/)).toBeInTheDocument();
     // 20 rows / 8 per page = 3 pages; the pager shows the real range of page 3.
-    expect(screen.getByText("17–20 / 20")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === "P" && el?.textContent === "Showing 17–20 of 20"),
+    ).toBeInTheDocument();
   });
 
   it("pager links keep scope, the other table's page and the chosen inbox", () => {

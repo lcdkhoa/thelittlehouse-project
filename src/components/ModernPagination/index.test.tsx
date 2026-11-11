@@ -97,7 +97,7 @@ describe("<ModernPagination />", () => {
       <ModernPagination page={1} pageSize={10} total={30} onPageChange={onPageChange} />,
     );
     expect(screen.queryAllByRole("link")).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "2" }));
+    await user.click(screen.getByRole("button", { name: "Go to page 2" }));
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
 
@@ -135,6 +135,14 @@ describe("<ModernPagination />", () => {
   it("marks the current page with aria-current", () => {
     renderWithProviders(<ModernPagination page={2} pageSize={10} total={35} basePath="/x" />);
     expect(screen.getByText("2")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("page links have descriptive accessible names", () => {
+    renderWithProviders(<ModernPagination page={1} pageSize={10} total={30} basePath="/x" />, {
+      locale: "en",
+    });
+    expect(screen.getByRole("link", { name: "Go to page 2" })).toBeInTheDocument();
+    expect(screen.getByText("1")).toHaveAccessibleName("Page 1, current");
   });
 
   it("client mode page-size change calls onPageSizeChange", async () => {

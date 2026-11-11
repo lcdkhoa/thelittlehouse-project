@@ -143,18 +143,36 @@ export default function ModernPagination({
 
   const renderPageControl = (p: number) => {
     if (p === current) {
+      const currentLabel = t("common.pagination.current", { page: p });
+      const currentSx = {
+        ...controlSx,
+        bgcolor: "primary.main",
+        color: "primary.contrastText",
+        cursor: "default",
+        "&:hover": { bgcolor: "primary.main" },
+      };
+      if (isClient) {
+        return (
+          <Box
+            key={p}
+            component="span"
+            aria-current="page"
+            aria-label={currentLabel}
+            sx={currentSx}
+          >
+            {p}
+          </Box>
+        );
+      }
       return (
         <Box
           key={p}
-          component="span"
+          component={Link}
+          href={hrefFor(p)}
+          scroll={scroll}
           aria-current="page"
-          sx={{
-            ...controlSx,
-            bgcolor: "primary.main",
-            color: "primary.contrastText",
-            cursor: "default",
-            "&:hover": { bgcolor: "primary.main" },
-          }}
+          aria-label={currentLabel}
+          sx={currentSx}
         >
           {p}
         </Box>
@@ -167,6 +185,7 @@ export default function ModernPagination({
           key={p}
           component="button"
           type="button"
+          aria-label={t("common.pagination.goTo", { page: p })}
           onClick={() => onPageChange?.(p)}
           sx={controlSx}
         >
@@ -176,7 +195,14 @@ export default function ModernPagination({
     }
 
     return (
-      <Box key={p} component={Link} href={hrefFor(p)} scroll={scroll} sx={controlSx}>
+      <Box
+        key={p}
+        component={Link}
+        href={hrefFor(p)}
+        scroll={scroll}
+        aria-label={t("common.pagination.goTo", { page: p })}
+        sx={controlSx}
+      >
         {p}
       </Box>
     );

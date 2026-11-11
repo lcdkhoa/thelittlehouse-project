@@ -43,6 +43,8 @@ export const en: Messages = {
       prev: "Previous",
       next: "Next",
       pageOf: "Page {page} of {pageCount}",
+      goTo: "Go to page {page}",
+      current: "Page {page}, current",
     },
     scrollToTop: "Scroll to top",
     next: "Next",
