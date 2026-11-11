@@ -594,8 +594,14 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     ).toBeInTheDocument();
   });
 
-  async function runEndQuizGuestTest(quizProps: Record<string, unknown>, expectStart: boolean) {
+  async function runEndQuizGuestTest(
+    quizProps: Record<string, unknown>,
+    expectStart: boolean,
+    shareToken: string | null = "guest_tok",
+  ) {
     let startCalled = false;
+    let startUrl = "";
+    let submitUrl = "";
     let submitPayload: Record<string, unknown> | null = null;
     const quizLoaded = vi.fn();
     const fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
@@ -626,6 +632,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
       }
       if (urlStr.includes("/quiz/start")) {
         startCalled = true;
+        startUrl = urlStr;
         return {
           ok: true,
           json: async () => ({
@@ -639,6 +646,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
       }
       if (urlStr.includes("/quiz/submit")) {
         submitPayload = JSON.parse(String(init?.body || "{}"));
+        submitUrl = urlStr;
         return {
           ok: true,
           json: async () => ({
@@ -668,7 +676,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
         isAuthenticated={false}
         preview={false}
         isGuest={true}
-        shareToken="guest_tok"
+        shareToken={shareToken}
         onWatchedEnough={onWatched}
         onRequiredQuizChange={quizLoaded}
       />,
@@ -689,13 +697,20 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     if (expectStart) {
       await waitFor(() => {
         expect(startCalled).toBe(true);
-        expect(fetchSpy).toHaveBeenCalledWith(
-          expect.stringContaining("/quiz/start?share=guest_tok"),
-          expect.objectContaining({ method: "POST" }),
-        );
+        if (shareToken) {
+          expect(startUrl).toContain(`/quiz/start?share=${encodeURIComponent(shareToken)}`);
+        } else {
+          expect(startUrl).toMatch(/\/quiz\/start$/);
+          expect(startUrl).not.toContain("share=");
+        }
       });
       await waitFor(() => {
         expect(submitPayload?.guestTicket).toBe("signed-guest-exam-ticket");
+        if (shareToken) {
+          expect(submitUrl).toContain(`share=${encodeURIComponent(shareToken)}`);
+        } else {
+          expect(submitUrl).not.toContain("share=");
+        }
       });
     } else {
       await waitFor(() => {
@@ -711,6 +726,10 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
 
   it("(C4) quiz cuối video CHỈ có poolSize: 3 ⇒ gọi /start và gửi guestTicket", async () => {
     await runEndQuizGuestTest({ poolSize: 3 }, true);
+  });
+
+  it("(D-444 S2) khách học thử (isGuest true, shareToken null), quiz cuối video là bài thi ⇒ gọi /start không kèm share để lấy vé rồi nộp kèm vé", async () => {
+    await runEndQuizGuestTest({ poolSize: 3 }, true, null);
   });
 
   it("(C4) quiz cuối video CHỈ có shuffleOptions: true ⇒ gọi /start và gửi guestTicket", async () => {
