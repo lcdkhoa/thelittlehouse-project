@@ -61,4 +61,20 @@ describe("PlanBenefits", () => {
     renderWithProviders(<PlanBenefits tier="free" benefits={benefits} />, { locale: "en" });
     expect(screen.getByRole("link", { name: /Compare plans/ })).toHaveAttribute("href", "/pricing");
   });
+
+  it("shows in-use count on the student row", () => {
+    const seatBenefit: PlanBenefit[] = [
+      {
+        key: "max_active_students",
+        category: "teaching",
+        valueType: "number",
+        unit: "student",
+        value: 50,
+      },
+    ];
+    renderWithProviders(<PlanBenefits tier="premium" benefits={seatBenefit} seatsUsed={3} />, {
+      locale: "en",
+    });
+    expect(screen.getByText(/3 in use/)).toBeInTheDocument();
+  });
 });

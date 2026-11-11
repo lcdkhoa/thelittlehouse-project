@@ -1,25 +1,27 @@
-import { redirect } from "next/navigation";
-import { getRequestBrand } from "@/brands/server";
 import "server-only";
 
 import type { Metadata } from "next";
-import { Paper, Stack, Typography } from "@mui/material";
+import { redirect } from "next/navigation";
+import { Box, Typography } from "@mui/material";
+import { getRequestBrand } from "@/brands/server";
+import PlanBenefits, { type PlanBenefit } from "@/components/Auth/PlanBenefits";
+import PlanSummaryStrip, { type PlanSummary } from "@/app/account/components/PlanSummaryStrip";
+import PlanTicket from "@/app/account/components/PlanTicket";
 import PaymentSection from "@/components/Auth/PaymentSection";
-import type { PlanBenefit } from "@/components/Auth/PlanBenefits";
 import ModernButton from "@/components/ModernButton";
 import ModernText from "@/components/ModernText";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
-import { GraduationCapIcon } from "@/components/icons";
-import { getT } from "@/i18n/server";
-import { pageTitleFromKey } from "@/lib/page-metadata";
-import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-
-import { effectiveTier } from "@/lib/subscription-core";
+import StubCard from "@/components/StubCard";
+import { BookOpenIcon } from "@/components/icons";
 import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
+import { getT } from "@/i18n/server";
+import { getAccountTicketData } from "@/lib/account-ticket";
+import { getCurrentUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/entitlements";
 import { resolveValue } from "@/lib/entitlements-core";
+import { pageTitleFromKey } from "@/lib/page-metadata";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -29,110 +31,149 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AccountSubscriptionPage() {
   // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
-  if (!(await getRequestBrand()).flags.billing) redirect("/courses");
+  const brand = await getRequestBrand();
+  if (!brand.flags.billing) redirect("/courses");
 
   const t = await getT();
   const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <PageContainer tier="wide">
+        <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
+      </PageContainer>
+    );
+  }
 
   // Subscription tiers gate teacher/authoring capabilities; a student only
   // learns, so there is nothing for them to subscribe to. Show a friendly
   // notice pointing them back to their teacher/courses instead of the plan +
   // transaction view.
-  if (user?.role === "student") {
+  if (user.role === "student") {
     return (
       <PageContainer tier="wide">
         <PageHeader
           title={t("account.tabs.payment")}
           subtitle={t("account.payment.studentSubtitle")}
         />
-        <Paper
-          variant="outlined"
-          sx={{ p: 6, borderRadius: "var(--lh-radius-md)", textAlign: "center" }}
+        <StubCard
+          tone="plain"
+          aria-label={t("account.payment.studentTitle")}
+          stub={
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              {t("account.ticket.studentFree")}
+            </Typography>
+          }
         >
-          <Stack spacing={2} sx={{ alignItems: "center" }}>
-            <GraduationCapIcon size={48} sx={{ color: "text.secondary" }} />
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 2,
+              textAlign: "center",
+            }}
+          >
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {t("account.payment.studentTitle")}
             </Typography>
-            <ModernText variant="body1" color="text.secondary" sx={{ maxWidth: 460 }}>
+            <ModernText variant="body1" sx={{ color: "text.secondary", maxWidth: 460 }}>
               {t("account.payment.studentBody")}
             </ModernText>
             <ModernButton
               buttonVariant="primary"
               href="/courses"
+              startIcon={<BookOpenIcon size={16} />}
               sx={{ mt: 1, py: 1.2, px: 3, borderRadius: "var(--lh-radius-sm)" }}
             >
               {t("account.payment.browseCourses")}
             </ModernButton>
-          </Stack>
-        </Paper>
+          </Box>
+        </StubCard>
       </PageContainer>
     );
   }
 
-  // Fetch user order history
-  const orders = user
-    ? await prisma.order.findMany({
-        where: { userId: user.id },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        // Project only what PaymentSection renders; skip the rawPayload blob.
-        select: {
-          id: true,
-          orderCode: true,
-          planKey: true,
-          interval: true,
-          amount: true,
-          provider: true,
-          status: true,
-          createdAt: true,
+  const [data, plans, { catalog }, orders] = await Promise.all([
+    getAccountTicketData(user.id, brand.flags.billing),
+    prisma.plan.findMany({
+      where: { isActive: true },
+      orderBy: { order: "asc" },
+      select: {
+        key: true,
+        name: true,
+        prices: {
+          where: { isActive: true, interval: "MONTH" },
+          select: { amount: true },
         },
-      })
-    : [];
+      },
+    }),
+    getCatalog(),
+    prisma.order.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      // Project only what PaymentSection renders; skip the rawPayload blob.
+      select: {
+        id: true,
+        orderCode: true,
+        planKey: true,
+        interval: true,
+        amount: true,
+        provider: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+  ]);
 
-  // The Better Auth session carries `tier`/`tierExpiresAt` but not `tierStartedAt`
-  // (adding it there would mean a session-schema change + a Redis cache refresh),
-  // so read the subscription period straight from the row.
-  const period = user
-    ? await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { tierStartedAt: true, tierExpiresAt: true },
-      })
-    : null;
-
-  const now = new Date();
-  const userTier = user ? effectiveTier(user.tier, period?.tierExpiresAt ?? null, now) : "free";
+  const summaries: PlanSummary[] = plans.map((p) => {
+    const v = resolveValue(catalog, "max_active_students", { planKey: p.key, isAdmin: false });
+    const cap = typeof v === "number" ? v : Number(v);
+    return {
+      key: p.key,
+      name: p.name,
+      seatCap: Number.isFinite(cap) && cap > 0 ? cap : null,
+      monthly: p.prices[0]?.amount ?? null,
+    };
+  });
 
   // Resolve the whole registry on the user's PLAN — note isAdmin: false even for
   // an admin: this card describes what the plan grants, not the viewer's bypass.
-  const { catalog } = await getCatalog();
   const benefits: PlanBenefit[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map((def) => ({
     key: def.key,
     category: def.category,
     valueType: def.type,
     unit: def.unit ?? null,
-    value: resolveValue(catalog, def.key, { planKey: userTier, isAdmin: false }),
+    value: resolveValue(catalog, def.key, { planKey: data.planKey, isAdmin: false }),
   }));
+
+  const current = summaries.find((p) => p.key === data.planKey);
 
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
-      <PaymentSection
-        userTier={userTier}
-        tierStartedAt={period?.tierStartedAt?.toISOString() ?? null}
-        tierExpiresAt={period?.tierExpiresAt?.toISOString() ?? null}
-        benefits={benefits}
-        orders={orders.map((o) => ({
-          id: o.id,
-          orderCode: o.orderCode,
-          planKey: o.planKey,
-          interval: o.interval,
-          amount: o.amount,
-          provider: o.provider,
-          status: o.status,
-          createdAt: o.createdAt.toISOString(),
-        }))}
-      />
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <PlanTicket
+          data={data}
+          planName={current?.name ?? data.planKey}
+          monthlyPrice={current?.monthly ?? null}
+        />
+        <PlanBenefits tier={data.planKey} benefits={benefits} seatsUsed={data.seats?.used} />
+        <PlanSummaryStrip plans={summaries} currentKey={data.planKey} />
+        <PaymentSection
+          orders={orders.map((o) => ({
+            id: o.id,
+            orderCode: o.orderCode,
+            planKey: o.planKey,
+            interval: o.interval,
+            amount: o.amount,
+            provider: o.provider,
+            status: o.status,
+            createdAt: o.createdAt.toISOString(),
+          }))}
+        />
+      </Box>
     </PageContainer>
   );
 }
