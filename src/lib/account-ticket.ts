@@ -15,6 +15,7 @@ export interface AccountTicketData {
   role: "student" | "teacher" | "admin";
   billing: boolean;
   planKey: string;
+  planName: string;
   tierStartedAt: string | null;
   tierExpiresAt: string | null;
   seats: { used: number; limit: number } | null;
@@ -85,16 +86,20 @@ export async function getAccountTicketData(
   const wantsSeats = role === "teacher" && billing;
   const wantsPeriod = wantsSeats && !isFree;
 
-  const [credentialCount, seatStatus, period] = await Promise.all([
+  const [credentialCount, seatStatus, period, plan] = await Promise.all([
     prisma.account.count({ where: { userId, providerId: "credential" } }),
     wantsSeats ? getSeatStatus(userId) : Promise.resolve(null),
     wantsPeriod ? lastPaidPeriod(userId, planKey) : Promise.resolve(null),
+    prisma.plan.findFirst({ where: { key: planKey }, select: { name: true } }),
   ]);
+
+  const planName = plan?.name ?? planKey;
 
   return {
     role,
     billing,
     planKey,
+    planName,
     tierStartedAt: isFree ? null : toIsoString(user.tierStartedAt),
     tierExpiresAt: isFree ? null : toIsoString(user.tierExpiresAt),
     seats: seatStatus ? { used: seatStatus.accountUsed, limit: seatStatus.accountLimit } : null,

@@ -47,6 +47,7 @@ function ticketData(overrides: Partial<AccountTicketData> = {}): AccountTicketDa
     role: "teacher",
     billing: true,
     planKey: "premium",
+    planName: "Premium",
     tierStartedAt: "2026-01-01T00:00:00.000Z",
     tierExpiresAt: "2026-12-31T00:00:00.000Z",
     seats: { used: 12, limit: 15 },
@@ -108,6 +109,14 @@ describe("ProfileTicket — five visual variants", () => {
     expect(screen.getByText(/12 \/ 15 seats/i)).toBeInTheDocument();
     expect(screen.getByText(/Renew by/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /see plans|pricing/i })).not.toBeInTheDocument();
+  });
+
+  it("paid stub shows the plan name from data", () => {
+    const data = ticketData({ planKey: "premium", planName: "Gói Cao Cấp" });
+    renderTicket(data);
+
+    expect(screen.getByText("Gói Cao Cấp")).toBeInTheDocument();
+    expect(screen.queryByText("Ultra")).not.toBeInTheDocument();
   });
 
   it("renders free variant with Free, student limit line, link to /pricing, and no seats count", () => {
@@ -190,6 +199,7 @@ describe("ProfileTicket — five visual variants", () => {
       role: "teacher",
       billing: true,
       planKey: "ultra",
+      planName: "Ultra",
       tierExpiresAt: null,
     });
     renderTicket(data);

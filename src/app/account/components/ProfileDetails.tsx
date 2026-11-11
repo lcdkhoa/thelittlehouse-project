@@ -175,8 +175,6 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
 
   const variant = ticketVariant(data);
   const showBilling = variant === "paid" || variant === "free";
-  const planName =
-    data.planKey === "ultra" ? "Ultra" : data.planKey === "premium" ? "Premium" : "Free";
 
   const renderEditActions = () => (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -575,7 +573,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
                   </Typography>
                 </>
               ) : (
-                planName
+                data.planName
               )}
             </Typography>
           </MarginRow>

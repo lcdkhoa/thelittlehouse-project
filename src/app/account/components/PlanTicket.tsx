@@ -103,20 +103,9 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
     );
   } else {
     stub = (
-      <>
-        <Typography
-          sx={{
-            fontFamily: "var(--font-display)",
-            fontWeight: 800,
-            fontSize: "var(--lh-text-lg)",
-          }}
-        >
-          {planName}
-        </Typography>
-        <Typography sx={{ fontSize: "var(--lh-text-sm)" }}>
-          {t("account.ticket.adminNoPlan")}
-        </Typography>
-      </>
+      <Typography sx={{ fontSize: "var(--lh-text-sm)" }}>
+        {t("account.ticket.adminNoPlan")}
+      </Typography>
     );
   }
 

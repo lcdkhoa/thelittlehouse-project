@@ -89,8 +89,6 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
     .slice(0, 2);
 
   const variant = ticketVariant(data);
-  const planName =
-    data.planKey === "ultra" ? "Ultra" : data.planKey === "premium" ? "Premium" : "Free";
 
   const avatarActionLabel = uploadingAvatar
     ? t("common.processing")
@@ -116,7 +114,7 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
               letterSpacing: "-0.01em",
             }}
           >
-            {planName}
+            {data.planName}
           </Typography>
           <Box>
             {data.seats && (

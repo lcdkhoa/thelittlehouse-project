@@ -13,6 +13,7 @@ const baseData: AccountTicketData = {
   role: "teacher",
   billing: true,
   planKey: "premium",
+  planName: "Premium",
   tierStartedAt: null,
   tierExpiresAt: null,
   seats: null,
@@ -171,6 +172,20 @@ describe("PlanTicket", () => {
     );
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("admin stub shows no plan name", () => {
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({ role: "admin", planKey: "free" })}
+        planName="Gói Cao Cấp"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+
+    expect(screen.getByText("Admins have no plan")).toBeInTheDocument();
+    expect(screen.queryByText("Gói Cao Cấp")).not.toBeInTheDocument();
   });
 
   it("no period hides the billing row", () => {

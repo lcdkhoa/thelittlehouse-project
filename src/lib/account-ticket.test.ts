@@ -31,6 +31,7 @@ beforeEach(() => {
   resetPrismaMock();
   getSeatStatusMock.mockReset();
   prismaMock.account.count.mockResolvedValue(0);
+  prismaMock.plan.findFirst.mockResolvedValue({ name: "Premium" });
 });
 
 describe("lastPaidPeriod", () => {
@@ -104,6 +105,7 @@ describe("getAccountTicketData", () => {
       role: "teacher",
       billing: true,
       planKey: "premium",
+      planName: "Premium",
       tierStartedAt: "2024-01-15T00:00:00.000Z",
       tierExpiresAt: expect.any(String),
       seats: { used: 3, limit: 10 },
@@ -116,6 +118,25 @@ describe("getAccountTicketData", () => {
       where: { userId: "t1", planKey: "premium", status: "PAID" },
       orderBy: { createdAt: "desc" },
       select: { interval: true, amount: true },
+    });
+  });
+
+  it("planName comes from the plan row and falls back to the key", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(dbUser());
+
+    prismaMock.plan.findFirst.mockResolvedValueOnce({ name: "Gói Cao Cấp" });
+    await expect(getAccountTicketData("t1", false)).resolves.toMatchObject({
+      planName: "Gói Cao Cấp",
+    });
+
+    prismaMock.plan.findFirst.mockResolvedValueOnce(null);
+    await expect(getAccountTicketData("t1", false)).resolves.toMatchObject({
+      planName: "premium",
+    });
+
+    expect(prismaMock.plan.findFirst).toHaveBeenCalledWith({
+      where: { key: "premium" },
+      select: { name: true },
     });
   });
 

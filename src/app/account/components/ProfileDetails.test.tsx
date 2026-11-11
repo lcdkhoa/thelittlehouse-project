@@ -39,6 +39,7 @@ function ticketData(overrides: Partial<AccountTicketData> = {}): AccountTicketDa
     role: "teacher",
     billing: true,
     planKey: "premium",
+    planName: "Premium",
     tierStartedAt: "2026-01-01T00:00:00.000Z",
     tierExpiresAt: "2026-12-31T00:00:00.000Z",
     seats: { used: 12, limit: 15 },
@@ -457,5 +458,12 @@ describe("ProfileDetails — rendering and editing rows", () => {
     expect(screen.getByText(/199,000 ₫/i)).toBeInTheDocument();
     const manageLink = screen.getByRole("link", { name: /manage plan/i });
     expect(manageLink).toHaveAttribute("href", "/account/subscription");
+  });
+
+  it("billing row shows the plan name from data when there is no paid period", () => {
+    renderDetails(ticketData({ period: null, planName: "Gói Cao Cấp" }));
+
+    expect(screen.getByText("Gói Cao Cấp")).toBeInTheDocument();
+    expect(screen.queryByText("Premium")).not.toBeInTheDocument();
   });
 });
