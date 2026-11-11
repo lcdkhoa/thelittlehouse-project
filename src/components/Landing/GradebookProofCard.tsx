@@ -31,8 +31,7 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
         backgroundImage: "linear-gradient(transparent 35px, var(--lh-border-subtle) 35px)",
         backgroundSize: "100% 36px",
         backgroundPosition: "0 28px",
-        boxShadow: () =>
-          "0 1px 2px rgba(var(--lh-shadow-rgb), 0.05), 0 18px 40px -22px rgba(var(--lh-shadow-rgb), 0.28)",
+        boxShadow: 3,
         p: {
           xs: "28px 16px 28px calc(var(--sheet-m) + 14px)",
           sm: "28px 32px 28px calc(var(--sheet-m) + 20px)",

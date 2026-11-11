@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Button, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 import { useBrand } from "@/brands/BrandContext";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
@@ -9,7 +10,7 @@ import { formatVnd } from "@/utils/format";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { LandingStats } from "@/lib/landing-stats";
 import WeekStrip from "./WeekStrip";
-import { LANDING_COPY, type LandingLane } from "./content";
+import { LANDING_COPY, LANE_COLOR, type LandingLane } from "./content";
 
 export interface LandingFeaturedCourse {
   slug: string;
@@ -51,6 +52,7 @@ export default function MarketingSections({
   const brand = useBrand();
   const copy = LANDING_COPY[locale];
   const laneCopy = copy[lane];
+  const accent = LANE_COLOR[lane];
 
   // CTA nút chính theo vai trò
   let primaryCtaHref = lane === "teacher" ? "/signup" : "/courses";
@@ -132,18 +134,6 @@ export default function MarketingSections({
         >
           {featured.slice(0, 3).map((course, idx) => {
             const catName = course.categoryName ? resolveLocale(course.categoryName, locale) : null;
-            const coverWash =
-              idx === 1
-                ? "var(--lh-info-wash)"
-                : idx === 2
-                  ? "var(--lh-gold-wash)"
-                  : "var(--lh-wash-strong)";
-            const coverColor =
-              idx === 1
-                ? "var(--lh-info)"
-                : idx === 2
-                  ? "var(--lh-gold)"
-                  : "var(--lh-action-primary-strong)";
 
             return (
               <Box
@@ -155,7 +145,7 @@ export default function MarketingSections({
                   flexDirection: "column",
                   gap: 1.5,
                   p: 2.5,
-                  borderRadius: "var(--lh-radius-card)",
+                  borderRadius: "var(--lh-radius-lg)",
                   bgcolor: "var(--lh-surface-card, background.paper)",
                   boxShadow: "0 0 0 1px var(--lh-border-subtle)",
                   textDecoration: "none",
@@ -171,9 +161,19 @@ export default function MarketingSections({
                 <Box
                   sx={{
                     minHeight: 120,
-                    borderRadius: "calc(var(--lh-radius-card) - 6px)",
-                    bgcolor: coverWash,
-                    color: coverColor,
+                    borderRadius: "calc(var(--lh-radius-lg) - 6px)",
+                    bgcolor: (theme) =>
+                      idx === 1
+                        ? alpha(theme.palette.info.main, 0.12)
+                        : idx === 2
+                          ? alpha(theme.palette.warning.main, 0.14)
+                          : alpha(theme.palette.primary.main, 0.12),
+                    color:
+                      idx === 1
+                        ? "info.dark"
+                        : idx === 2
+                          ? "warning.dark"
+                          : "var(--lh-action-primary-strong)",
                     p: 1.75,
                     display: "flex",
                     alignItems: "flex-end",
@@ -461,12 +461,12 @@ export default function MarketingSections({
             px: 3.5,
             py: 1.5,
             fontWeight: 600,
-            borderRadius: "var(--lh-radius-control)",
+            borderRadius: "var(--lh-radius-md)",
             textTransform: "none",
-            bgcolor: lane === "teacher" ? "var(--lh-action-primary)" : "error.dark",
-            color: "common.white",
+            bgcolor: `${accent}.main`,
+            color: `${accent}.contrastText`,
             "&:hover": {
-              bgcolor: lane === "teacher" ? "var(--lh-action-primary-strong)" : "error.dark",
+              bgcolor: `${accent}.dark`,
             },
           }}
         >

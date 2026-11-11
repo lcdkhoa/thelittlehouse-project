@@ -238,12 +238,12 @@ export default function Landing({
                 px: 3.5,
                 py: 1.5,
                 fontWeight: 600,
-                borderRadius: "var(--lh-radius-control)",
+                borderRadius: "var(--lh-radius-md)",
                 textTransform: "none",
-                bgcolor: lane === "teacher" ? "var(--lh-action-primary)" : "error.dark",
-                color: "common.white",
+                bgcolor: `${accent}.main`,
+                color: `${accent}.contrastText`,
                 "&:hover": {
-                  bgcolor: lane === "teacher" ? "var(--lh-action-primary-strong)" : "error.dark",
+                  bgcolor: `${accent}.dark`,
                 },
               }}
             >

@@ -29,7 +29,7 @@ export default function LaneDoors({
         display: "inline-flex",
         gap: 0.5,
         p: 0.5,
-        borderRadius: "var(--lh-radius-control)",
+        borderRadius: "var(--lh-radius-md)",
         bgcolor: "var(--lh-surface-raised, rgba(0, 0, 0, 0.04))",
       }}
     >
@@ -42,7 +42,7 @@ export default function LaneDoors({
           px: 1.5,
           py: 0.75,
           minHeight: 34,
-          borderRadius: "calc(var(--lh-radius-control) - 3px)",
+          borderRadius: "calc(var(--lh-radius-md) - 3px)",
           fontWeight: currentLane === "teacher" ? 700 : 600,
           color: currentLane === "teacher" ? "var(--lh-action-primary)" : "text.secondary",
           bgcolor: currentLane === "teacher" ? "background.paper" : "transparent",
@@ -64,7 +64,7 @@ export default function LaneDoors({
           px: 1.5,
           py: 0.75,
           minHeight: 34,
-          borderRadius: "calc(var(--lh-radius-control) - 3px)",
+          borderRadius: "calc(var(--lh-radius-md) - 3px)",
           fontWeight: currentLane === "student" ? 700 : 600,
           color: currentLane === "student" ? "var(--lh-action-primary)" : "text.secondary",
           bgcolor: currentLane === "student" ? "background.paper" : "transparent",
