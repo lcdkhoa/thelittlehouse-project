@@ -1,11 +1,12 @@
 "use client";
 
-import { Stack } from "@mui/material";
+import { Box } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
+import { UserPlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
 import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
@@ -104,7 +105,14 @@ export default function UsersToolbar({
   };
 
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: { xs: "stretch", sm: "center" },
+        gap: 1.5,
+      }}
+    >
       <ModernSearchBar
         id="admin-users-search"
         aria-label={t("admin.users.searchPlaceholder")}
@@ -120,10 +128,16 @@ export default function UsersToolbar({
         }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
-      <ModernButton buttonVariant="secondary" size="small" onClick={() => setDemoDialogOpen(true)}>
+      <ModernButton
+        buttonVariant="secondary"
+        size="small"
+        onClick={() => setDemoDialogOpen(true)}
+        sx={{ ml: { sm: "auto" } }}
+        startIcon={<UserPlusIcon size={16} />}
+      >
         {t("admin.demoAccounts.openButton")}
       </ModernButton>
       <CreateDemoAccountsDialog open={demoDialogOpen} onClose={() => setDemoDialogOpen(false)} />
-    </Stack>
+    </Box>
   );
 }

@@ -106,6 +106,16 @@ describe("UsersToolbar — searching", () => {
   });
 });
 
+describe("UsersToolbar — demo accounts button", () => {
+  it("the demo-accounts button carries an icon", () => {
+    renderToolbar();
+
+    const button = screen.getByRole("button", { name: /create demo accounts/i });
+
+    expect(button.querySelector("svg")).toBeInTheDocument();
+  });
+});
+
 describe("UsersToolbar — ModernFilter", () => {
   it("Apply đẩy filter nhiều giá trị lên URL dạng CSV", async () => {
     const user = userEvent.setup();
