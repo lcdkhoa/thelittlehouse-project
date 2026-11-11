@@ -375,8 +375,10 @@ export const vi = {
     title: "Cài đặt tài khoản",
     tabs: {
       account: "Tài khoản",
-      payment: "Gói dịch vụ",
-      communication: "Tùy chọn thông báo",
+      payment: "Gói và thanh toán",
+      paymentShort: "Gói",
+      communication: "Thông báo",
+      security: "Bảo mật",
     },
     role: {
       label: "Vai trò",

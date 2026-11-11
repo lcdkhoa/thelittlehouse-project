@@ -2,7 +2,7 @@
 
 import { useBrand } from "@/brands/BrandContext";
 import SectionNav from "@/components/SectionNav";
-import { GearIcon, CreditCardIcon, MegaphoneIcon, PaletteIcon } from "@/components/icons";
+import { CreditCardIcon, GearIcon, LockIcon, MegaphoneIcon, PaletteIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;
@@ -28,21 +28,27 @@ export default function AccountNav() {
               {
                 href: "/account/subscription",
                 label: t("account.tabs.payment"),
+                shortLabel: t("account.tabs.paymentShort"),
                 icon: <CreditCardIcon size={ICON_SIZE} />,
               },
             ]
           : []),
-        {
-          href: "/account/communications",
-          label: t("account.tabs.communication"),
-          icon: <MegaphoneIcon size={ICON_SIZE} />,
-        },
         // Giao diện không phải billing — cổng tier đã gỡ (D-356 A1), nên tab này
         // nằm NGOÀI nhánh `flags.billing` và hiện cho cả thương hiệu nhãn trắng.
         {
           href: "/account/theme",
           label: t("themes.page.title"),
           icon: <PaletteIcon size={ICON_SIZE} />,
+        },
+        {
+          href: "/account/communications",
+          label: t("account.tabs.communication"),
+          icon: <MegaphoneIcon size={ICON_SIZE} />,
+        },
+        {
+          href: "/account/security",
+          label: t("account.tabs.security"),
+          icon: <LockIcon size={ICON_SIZE} />,
         },
       ]}
     />

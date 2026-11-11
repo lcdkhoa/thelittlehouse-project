@@ -369,8 +369,10 @@ export const en: Messages = {
     title: "Account settings",
     tabs: {
       account: "Account",
-      payment: "Subscription",
-      communication: "Communication Preferences",
+      payment: "Plan & billing",
+      paymentShort: "Plan",
+      communication: "Notifications",
+      security: "Security",
     },
     role: {
       label: "Role",

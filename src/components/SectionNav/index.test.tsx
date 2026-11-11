@@ -43,4 +43,17 @@ describe("SectionNav", () => {
     renderWithProviders(<SectionNav scope="Account" items={items} />, { locale: "en" });
     expect(screen.getByTestId("pay-icon")).toBeInTheDocument();
   });
+
+  it("renders shortLabel alongside label and keeps the full accessible name", () => {
+    setPath("/account");
+    renderWithProviders(
+      <SectionNav
+        scope="Account"
+        items={[{ href: "/account", label: "Overview", shortLabel: "Home" }]}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByText("Home")).toBeInTheDocument();
+  });
 });

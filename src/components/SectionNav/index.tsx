@@ -19,6 +19,8 @@ import { tokens } from "@/styles/color";
 export interface SectionNavItem {
   href: string;
   label: string;
+  /** Compact label shown below the `sm` breakpoint; the full `label` stays the accessible name. */
+  shortLabel?: string;
   /** Optional leading icon (e.g. a custom `@/components/icons` glyph). */
   icon?: ReactNode;
 }
@@ -68,6 +70,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
                 key={it.href}
                 component={Link}
                 href={it.href}
+                aria-label={it.shortLabel ? it.label : undefined}
                 sx={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -99,7 +102,18 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
                 }}
               >
                 {it.icon}
-                {it.label}
+                {it.shortLabel ? (
+                  <>
+                    <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
+                      {it.shortLabel}
+                    </Box>
+                    <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+                      {it.label}
+                    </Box>
+                  </>
+                ) : (
+                  it.label
+                )}
               </Box>
             );
           })}
