@@ -806,7 +806,9 @@ export const en: Messages = {
   filter: {
     button: "Filters",
     apply: "Apply",
-    reset: "Clear",
+    reset: "Reset",
+    dateFrom: "From",
+    dateTo: "To",
     searchInGroup: "Search in group…",
     noOption: "No matching option",
     groups: {

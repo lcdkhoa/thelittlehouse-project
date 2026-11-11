@@ -806,7 +806,9 @@ export const vi = {
   filter: {
     button: "Bộ lọc",
     apply: "Áp dụng",
-    reset: "Xoá lọc",
+    reset: "Đặt lại",
+    dateFrom: "Từ ngày",
+    dateTo: "Đến ngày",
     searchInGroup: "Tìm trong nhóm…",
     noOption: "Không có lựa chọn nào khớp",
     // Nhãn nhóm dùng chung cho nhiều bề mặt (/admin/courses, /teach). Đặt ở đây

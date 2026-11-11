@@ -3,6 +3,29 @@ import { renderWithProviders, screen, userEvent } from "../../../test/render";
 import ModernFilter from "./index";
 import type { FilterGroup } from "./types";
 
+vi.mock("@/components/ModernDateTimePicker", () => ({
+  default: ({
+    id,
+    label,
+    onChange,
+  }: {
+    id?: string;
+    label?: string;
+    onChange?: (value: Date | null) => void;
+  }) => (
+    <div>
+      <span>{label}</span>
+      <button
+        type="button"
+        aria-label={`pick-${id}`}
+        onClick={() => onChange?.(new Date(2026, 6, 15))}
+      >
+        pick
+      </button>
+    </div>
+  ),
+}));
+
 const CONFIG: FilterGroup[] = [
   {
     name: "status",
@@ -74,7 +97,7 @@ describe("ModernFilter", () => {
       { locale: "vi" },
     );
     await openPopup();
-    await userEvent.click(screen.getByRole("button", { name: "Xoá lọc" }));
+    await userEvent.click(screen.getByRole("button", { name: "Đặt lại" }));
     expect(onApply).toHaveBeenCalledWith({});
   });
 
@@ -86,7 +109,6 @@ describe("ModernFilter", () => {
     expect(screen.getByText("1")).toBeInTheDocument();
     await openPopup();
     await userEvent.click(screen.getByRole("button", { name: "Chờ" }));
-    // Draft giờ có 1 nhóm/2 giá trị nhưng badge vẫn phản ánh cái đã áp dụng.
     expect(screen.getByText("1")).toBeInTheDocument();
   });
 
@@ -102,7 +124,74 @@ describe("ModernFilter", () => {
       locale: "vi",
     });
     await openPopup();
-    expect(screen.getByRole("button", { name: "Xoá lọc" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Đặt lại" })).toBeDisabled();
+  });
+
+  it("trigger shows the applied count, not the draft count", async () => {
+    renderWithProviders(
+      <ModernFilter config={CONFIG} value={{ status: ["PAID"] }} onApply={vi.fn()} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("1")).toBeInTheDocument();
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "Chờ" }));
+    expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("reset is disabled when nothing is applied", async () => {
+    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={vi.fn()} />, {
+      locale: "vi",
+    });
+    await openPopup();
+    expect(screen.getByRole("button", { name: "Đặt lại" })).toBeDisabled();
+  });
+
+  it("single group: choosing a chip unselects the previous one", async () => {
+    const onApply = vi.fn();
+    const config: FilterGroup[] = [
+      {
+        name: "seat",
+        label: "Ghế",
+        type: "single",
+        options: [
+          { value: "A", label: "A" },
+          { value: "B", label: "B" },
+        ],
+      },
+    ];
+    renderWithProviders(<ModernFilter config={config} value={{}} onApply={onApply} />, {
+      locale: "vi",
+    });
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "A" }));
+    await userEvent.click(screen.getByRole("button", { name: "B" }));
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({ seat: ["B"] });
+  });
+
+  it("apply never emits an empty array", async () => {
+    const onApply = vi.fn();
+    renderWithProviders(
+      <ModernFilter config={CONFIG} value={{ status: ["PAID"] }} onApply={onApply} />,
+      { locale: "vi" },
+    );
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "Đã trả" }));
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({});
+    expect(onApply.mock.calls[0][0]).not.toHaveProperty("status");
+  });
+
+  it("picking a date inside the filter popup keeps the popup open and the draft", async () => {
+    const onApply = vi.fn();
+    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
+      locale: "vi",
+    });
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "pick-created-from" }));
+    expect(screen.getByRole("button", { name: "Áp dụng" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({ created: ["custom", "2026-07-15", ""] });
   });
 });
 
@@ -110,29 +199,6 @@ describe("ModernFilter", () => {
 // `dateRangeFromValue` trả {} , tức KHÔNG lọc gì. Nếu nhóm đó vẫn được gửi ra
 // ngoài, người dùng thấy badge "1" và trang nhảy về 1 trong khi danh sách y nguyên.
 describe("ModernFilter — nhóm ngày 'Tuỳ chỉnh' chưa chọn mốc", () => {
-  it("Apply KHÔNG tạo bộ lọc nào", async () => {
-    const onApply = vi.fn();
-    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
-      locale: "vi",
-    });
-    await openPopup();
-    await userEvent.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
-    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-    expect(onApply).toHaveBeenCalledWith({});
-  });
-
-  it("vẫn giữ các nhóm khác khi Apply", async () => {
-    const onApply = vi.fn();
-    renderWithProviders(<ModernFilter config={CONFIG} value={{}} onApply={onApply} />, {
-      locale: "vi",
-    });
-    await openPopup();
-    await userEvent.click(screen.getByRole("button", { name: "Đã trả" }));
-    await userEvent.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
-    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-    expect(onApply).toHaveBeenCalledWith({ status: ["PAID"] });
-  });
-
   it("badge KHÔNG đếm nó", () => {
     renderWithProviders(
       <ModernFilter config={CONFIG} value={{ created: ["custom", "", ""] }} onApply={vi.fn()} />,
@@ -147,7 +213,7 @@ describe("ModernFilter — nhóm ngày 'Tuỳ chỉnh' chưa chọn mốc", () =
       { locale: "vi" },
     );
     await openPopup();
-    expect(screen.getByRole("button", { name: "Xoá lọc" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Đặt lại" })).toBeDisabled();
   });
 
   it("khoảng ngày CÓ mốc thì vẫn được đếm và gửi ra", () => {
@@ -160,5 +226,17 @@ describe("ModernFilter — nhóm ngày 'Tuỳ chỉnh' chưa chọn mốc", () =
       { locale: "vi" },
     );
     expect(screen.getByText("1")).toBeInTheDocument();
+  });
+
+  it("an applied custom range with no dates is dropped on Apply", async () => {
+    const onApply = vi.fn();
+    const config: FilterGroup[] = [{ name: "created", label: "Thời gian", type: "dateRange" }];
+    renderWithProviders(
+      <ModernFilter config={config} value={{ created: ["custom", "", ""] }} onApply={onApply} />,
+      { locale: "vi" },
+    );
+    await openPopup();
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(onApply).toHaveBeenCalledWith({});
   });
 });

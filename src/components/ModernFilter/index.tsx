@@ -1,13 +1,12 @@
 "use client";
 
-import { Badge, Divider, Popover, Stack } from "@mui/material";
-import { useEffect, useState, type MouseEvent } from "react";
-import ModernButton from "@/components/ModernButton";
-import { FilterIcon } from "@/components/icons";
+import { Divider, Popover } from "@mui/material";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { countActiveFilters, pruneInactiveFilters, type FilterValues } from "@/lib/filter-params";
 import FilterChipGroup from "./FilterChipGroup";
 import FilterDateGroup from "./FilterDateGroup";
+import { FilterActions, FilterSection, FilterTrigger } from "./parts";
 import type { FilterGroup } from "./types";
 
 export type { FilterGroup, FilterOption, FilterValues } from "./types";
@@ -78,25 +77,16 @@ export default function ModernFilter({
     close();
   };
 
+  const triggerLabel = label ?? t("filter.button");
+
   return (
     <>
-      <ModernButton
-        buttonVariant="ghost"
-        aria-label={label ?? t("filter.button")}
-        onClick={(e: MouseEvent<HTMLButtonElement>) => setAnchorEl(e.currentTarget)}
-        startIcon={
-          activeCount > 0 ? (
-            <Badge badgeContent={activeCount} color="primary">
-              <FilterIcon size={18} />
-            </Badge>
-          ) : (
-            <FilterIcon size={18} />
-          )
-        }
-        sx={{ flexShrink: 0 }}
-      >
-        {label ?? t("filter.button")}
-      </ModernButton>
+      <FilterTrigger
+        count={activeCount}
+        open={Boolean(anchorEl)}
+        label={triggerLabel}
+        onClick={(e) => setAnchorEl(e.currentTarget)}
+      />
 
       <Popover
         open={Boolean(anchorEl)}
@@ -118,40 +108,34 @@ export default function ModernFilter({
               // bằng một chuỗi if/else-if, nên khi paper rộng đúng bằng viewport
               // nó bị đẩy sang `left: -16px` rồi không kẹp lại — mất 16px bên
               // trái (gần hết padding). Trừ sẵn 2×16px để luôn nằm trong màn.
-              width: { xs: "calc(100vw - 32px)", sm: 420 },
+              width: { xs: "calc(100vw - 32px)", sm: 400 },
               maxWidth: "calc(100vw - 32px)",
             },
           },
         }}
       >
-        {config.map((group) =>
-          group.type === "dateRange" ? (
-            <FilterDateGroup
-              key={group.name}
-              group={group}
-              value={draft[group.name] ?? []}
-              onChange={(next) => setGroup(group.name, next)}
-            />
-          ) : (
-            <FilterChipGroup
-              key={group.name}
-              group={group}
-              value={draft[group.name] ?? []}
-              onChange={(next) => setGroup(group.name, next)}
-            />
-          ),
-        )}
+        {config.map((group, index) => (
+          <Fragment key={group.name}>
+            {group.type === "dateRange" && index > 0 && <Divider sx={{ my: 2 }} />}
+            {group.type === "dateRange" ? (
+              <FilterDateGroup
+                group={group}
+                value={draft[group.name] ?? []}
+                onChange={(next) => setGroup(group.name, next)}
+              />
+            ) : (
+              <FilterSection title={group.label}>
+                <FilterChipGroup
+                  group={group}
+                  value={draft[group.name] ?? []}
+                  onChange={(next) => setGroup(group.name, next)}
+                />
+              </FilterSection>
+            )}
+          </Fragment>
+        ))}
 
-        <Divider sx={{ my: 1.5 }} />
-
-        <Stack direction="row" sx={{ justifyContent: "space-between" }}>
-          <ModernButton buttonVariant="ghost" onClick={reset} disabled={activeCount === 0}>
-            {t("filter.reset")}
-          </ModernButton>
-          <ModernButton buttonVariant="primary" onClick={apply}>
-            {t("filter.apply")}
-          </ModernButton>
-        </Stack>
+        <FilterActions onReset={reset} onApply={apply} resetDisabled={activeCount === 0} />
       </Popover>
     </>
   );
