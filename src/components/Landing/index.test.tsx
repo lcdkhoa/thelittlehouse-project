@@ -1,114 +1,77 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, userEvent } from "../../../test/render";
+import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import Landing from "./index";
 
-/**
- * Landing của khách chưa đăng nhập. Hero mở bằng bằng chứng có thật (D-354 pha
- * 5) và từ D-387 có HAI LÀN: giáo viên (mặc định, người trả tiền) và học sinh.
- * Công tắc phải đổi HẲN nội dung, không chỉ đổi vài chữ.
- */
-
-vi.mock("./MarketingSections", () => ({ default: () => <div data-testid="marketing" /> }));
 vi.mock("@/components/Header/components/UtilityControls", () => ({
   default: () => <div data-testid="utility" />,
 }));
 
-const stats = { subjectCount: 31, levelCount: 6, freeStudentCap: 15 };
+const stats = { subjectCount: 31, levelCount: 6, freeStudentCap: 25 };
 
-const student = () => screen.getByRole("button", { name: "Tôi là học sinh" });
+describe("Landing — teacher lane (D-444)", () => {
+  it("renders teacher hero, proof with stats, and gradebook sheet", () => {
+    renderWithProviders(<Landing lane="teacher" stats={stats} />, { locale: "vi" });
 
-describe("Landing — the teacher lane (default)", () => {
-  it("opens on the teacher door, because the teacher is the one who pays", () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    expect(screen.getByRole("button", { name: "Tôi là giáo viên" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Lớp của thầy cô/);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Tối thứ Ba/);
+    expect(screen.getByText(/Miễn phí cho 25 học sinh/)).toBeInTheDocument();
+    expect(screen.getByText(/Có sẵn 31 môn/)).toBeInTheDocument();
+
+    expect(screen.getByRole("figure", { name: "Sổ chấm của lớp 9A2" })).toBeInTheDocument();
+    expect(screen.getByText("12/25 ghế đang dùng")).toBeInTheDocument();
+
+    const teacherDoor = screen.getByRole("link", { name: "Tôi là giáo viên" });
+    expect(teacherDoor).toHaveAttribute("aria-current", "page");
   });
 
-  it("leads with what the product does, in both locales", () => {
-    renderWithProviders(<Landing />, { locale: "en" });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/your class/i);
-  });
+  it("points primary CTA to signup when guest", () => {
+    renderWithProviders(<Landing lane="teacher" viewerRole={null} />, { locale: "vi" });
 
-  it("points both CTAs at pages a signed-out visitor can open", () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    expect(screen.getByRole("link", { name: /Mở lớp miễn phí/i })).toHaveAttribute(
-      "href",
-      "/signup",
-    );
-    expect(screen.getByRole("link", { name: /Xem thư viện khoá học/i })).toHaveAttribute(
-      "href",
-      "/courses",
-    );
-  });
-
-  it("shows the numbers it was given, not numbers baked into the markup", () => {
-    // Đây là điểm của cả spec §4: ba con số phải đếm được. Nếu component in ra
-    // "20/6/15" bất kể props thì việc đếm ở server là vô nghĩa.
-    renderWithProviders(<Landing stats={stats} />, { locale: "vi" });
-    expect(screen.getByText("31")).toBeInTheDocument();
-    expect(screen.queryByText("20")).not.toBeInTheDocument();
-  });
-
-  it("shows the gradebook", () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    expect(screen.getByText(/Bài tập 3/)).toBeInTheDocument();
+    const cta = screen.getAllByRole("link", { name: "Mở lớp miễn phí" })[0];
+    expect(cta).toHaveAttribute("href", "/signup");
   });
 });
 
-describe("Landing — the student lane", () => {
-  it("swaps the headline, the eyebrow and the numbers when the visitor changes door", async () => {
-    renderWithProviders(<Landing stats={stats} />, { locale: "vi" });
-    await userEvent.click(student());
+describe("Landing — student lane (D-444)", () => {
+  it("renders student hero and graded paper sheet with handwriting", () => {
+    renderWithProviders(<Landing lane="student" />, { locale: "vi" });
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Lớp của bạn ở đây/);
-    expect(screen.getByText(/Dành cho người đang đi học/i)).toBeInTheDocument();
-    expect(screen.getByText("0đ")).toBeInTheDocument();
-    // Con số của giáo viên phải BIẾN MẤT — nếu còn thì công tắc chỉ đổi chữ.
-    expect(screen.queryByText("31")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Mở link/);
+    expect(screen.getByRole("figure", { name: "Bài làm đã chấm của Minh Hà" })).toBeInTheDocument();
+    expect(screen.getByText("8,5")).toBeInTheDocument();
+    expect(screen.getByText("Cách thế gọn. Lần sau thử lại nghiệm nhé.")).toBeInTheDocument();
+
+    const studentDoor = screen.getByRole("link", { name: "Tôi là học sinh" });
+    expect(studentDoor).toHaveAttribute("aria-current", "page");
   });
 
-  it("sends the student to the catalog first, not to signup", async () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    await userEvent.click(student());
-    expect(screen.getByRole("link", { name: /Tìm khoá học/i })).toHaveAttribute("href", "/courses");
-    expect(screen.getByRole("link", { name: /Tạo tài khoản miễn phí/i })).toHaveAttribute(
-      "href",
-      "/signup",
-    );
-  });
+  it("points primary CTA to courses catalog when guest", () => {
+    renderWithProviders(<Landing lane="student" viewerRole={null} />, { locale: "vi" });
 
-  it("still renders a complete hero in the student lane", async () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    await userEvent.click(student());
-    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-  });
-
-  it("goes back to the teacher lane when the visitor changes their mind", async () => {
-    renderWithProviders(<Landing stats={stats} />, { locale: "vi" });
-    await userEvent.click(student());
-    await userEvent.click(screen.getByRole("button", { name: "Tôi là giáo viên" }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Lớp của thầy cô/);
-    expect(screen.getByText("31")).toBeInTheDocument();
+    const cta = screen.getAllByRole("link", { name: "Tìm khoá học" })[0];
+    expect(cta).toHaveAttribute("href", "/courses");
   });
 });
 
-describe("Landing — the page around the hero", () => {
-  it("keeps the marketing sections", () => {
-    renderWithProviders(<Landing />, { locale: "en" });
-    expect(screen.getByTestId("marketing")).toBeInTheDocument();
+describe("Landing — role-aware CTAs (D-444)", () => {
+  it("shows 'Vào Bàn giáo viên' for teacher", () => {
+    renderWithProviders(<Landing lane="teacher" viewerRole="teacher" />, { locale: "vi" });
+
+    const cta = screen.getAllByRole("link", { name: "Vào Bàn giáo viên" })[0];
+    expect(cta).toHaveAttribute("href", "/teach");
   });
 
-  it("no longer opens with the sky backdrop — the hero opens with the product", () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    expect(screen.queryByTestId("weather-scene")).not.toBeInTheDocument();
+  it("shows 'Vào Hôm nay' for student", () => {
+    renderWithProviders(<Landing lane="student" viewerRole="student" />, { locale: "vi" });
+
+    const cta = screen.getAllByRole("link", { name: "Vào Hôm nay" })[0];
+    expect(cta).toHaveAttribute("href", "/my-learning");
   });
 
-  it("no longer greets by time of day", () => {
-    renderWithProviders(<Landing />, { locale: "vi" });
-    expect(screen.queryByText(/Chào buổi/)).not.toBeInTheDocument();
+  it("shows 'Vào trang quản trị' for admin", () => {
+    renderWithProviders(<Landing lane="teacher" viewerRole="admin" />, { locale: "vi" });
+
+    const cta = screen.getAllByRole("link", { name: "Vào trang quản trị" })[0];
+    expect(cta).toHaveAttribute("href", "/admin");
   });
 });
