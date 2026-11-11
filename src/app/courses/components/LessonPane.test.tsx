@@ -51,7 +51,7 @@ vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
 // Props captured so M5 (audit 2026-08-05) can assert LessonPane's OWN wiring
-// decision (mount for a guest? which isGuest/loginHref/courseFiles it hands
+// decision (mount for a guest? which isGuest/courseFiles it hands
 // down) without depending on LessonSideRail's internal rendering — that is
 // covered separately in LessonSideRail.test.tsx.
 const lessonSideRailProps = vi.hoisted(
@@ -1056,7 +1056,7 @@ describe("LessonPane", () => {
       expect(stored.completedLessonIds).toContain("read-1");
     });
 
-    it("mount rail cho khách và trao đúng isGuest/loginHref/courseFiles (M5)", () => {
+    it("mount rail cho khách và trao đúng isGuest/courseFiles (M5)", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       const files = [
         {
@@ -1084,7 +1084,6 @@ describe("LessonPane", () => {
       );
       expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
       expect(lessonSideRailProps.current?.isGuest).toBe(true);
-      expect(lessonSideRailProps.current?.loginHref).toMatch(/^\/login/);
       expect(lessonSideRailProps.current?.courseFiles).toEqual(files);
       // READING lesson nên hintsLessonId là null
       expect(lessonSideRailProps.current?.hintsLessonId).toBeNull();

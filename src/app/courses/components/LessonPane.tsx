@@ -134,11 +134,6 @@ export default function LessonPane({
   // (localStorage-backed) so they survive lesson navigation. The entry gate is
   // hosted by PlayerShell, not here. `guest` is null for real users.
   const guest = useSimulationSessionContext();
-  const loginHref =
-    typeof window !== "undefined"
-      ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
-      : "/login";
-  const signupHref = loginHref.replace("/login", "/signup");
 
   // Per-course viewing prefs → reading width + font scale. The custom content
   // background (D-152) now grounds the WHOLE player wrapper (rail + content +
@@ -724,8 +719,6 @@ export default function LessonPane({
                 simulate={simulate}
                 isGuest={isGuest}
                 shareToken={shareToken}
-                loginHref={loginHref}
-                signupHref={signupHref}
                 t={t}
               />
             ) : (
@@ -755,8 +748,6 @@ export default function LessonPane({
                   nextHref={nextHref}
                   isGuest={isGuest}
                   shareToken={shareToken}
-                  loginHref={loginHref}
-                  signupHref={signupHref}
                   onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
                   onGuestAssignmentComplete={() => guest?.markCompleted(lesson.id)}
                   t={t}
@@ -1021,7 +1012,6 @@ export default function LessonPane({
           courseFiles={courseAttachments ?? []}
           isGuest={isGuest}
           shareToken={shareToken}
-          loginHref={loginHref}
         />
       ) : null}
 
@@ -1101,8 +1091,6 @@ function LessonBody({
   nextHref,
   isGuest,
   shareToken,
-  loginHref: _loginHref,
-  signupHref: _signupHref,
   onGuestScore,
   onGuestAssignmentComplete,
   t,
@@ -1139,8 +1127,6 @@ function LessonBody({
   /** Guest mode (D-233): ASSIGNMENT/DISCUSSION are locked, quiz carries the token. */
   isGuest?: boolean;
   shareToken?: string | null;
-  loginHref?: string;
-  signupHref?: string;
   onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
   onGuestAssignmentComplete?: () => void;
   t: TFn;
@@ -1326,16 +1312,12 @@ function LockedView({
   simulate,
   isGuest,
   shareToken,
-  loginHref: _loginHref,
-  signupHref: _signupHref,
   t,
 }: {
   lock: AccessLock;
   simulate: boolean;
   isGuest: boolean;
   shareToken?: string | null;
-  loginHref: string;
-  signupHref: string;
   t: TFn;
 }) {
   // Chương giữ khoá i18n cũ; nhóm/bài có chuỗi riêng.

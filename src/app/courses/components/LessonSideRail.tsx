@@ -57,7 +57,6 @@ export default function LessonSideRail({
   courseFiles = [],
   isGuest = false,
   shareToken,
-  loginHref: _loginHref,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -87,8 +86,6 @@ export default function LessonSideRail({
    */
   isGuest?: boolean;
   shareToken?: string | null;
-  /** Where a guest's locked download link sends them. Forwarded to AttachmentList. */
-  loginHref?: string;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
