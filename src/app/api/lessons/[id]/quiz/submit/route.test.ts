@@ -312,7 +312,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   it("401 when there is no user and no valid share token", async () => {
     asUser(null);
     mockedVerifyShareToken.mockResolvedValue(false);
-    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
 
     const res = await POST(makeReq({ answers: {} }), params);
     expect(res.status).toBe(401);
@@ -728,6 +728,19 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
   });
 
+  it("trial guest without token grades regular quiz without persisting (D-444)", async () => {
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, ""), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
   it("allows a logged-in user with a valid share token to grade ephemerally without persisting", async () => {
     asUser({ id: "u-stu", role: "student" });
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
@@ -854,6 +867,99 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toBe("Invalid guest ticket");
+  });
+
+  it("exam guest rejects ticket issued for a different course with 400 (ticket.courseId !== gate.courseId)", async () => {
+    const twoQExam = {
+      ...legacyQuiz,
+      timeLimitSeconds: 600,
+      lesson: { type: "QUIZ" },
+      questions: [legacyQuiz.questions[0]],
+    };
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+
+    const guestTicket = signGuest(
+      {
+        lessonId: "l1",
+        courseId: "different-course",
+        startedAt: new Date().toISOString(),
+        served: ["que1"],
+      },
+      "quiz",
+      1200,
+    );
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=tok"),
+      params,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("Invalid guest ticket");
+  });
+
+  it("exam guest rejects ticket with token mismatch (ticket.token !== shareToken)", async () => {
+    const twoQExam = {
+      ...legacyQuiz,
+      timeLimitSeconds: 600,
+      lesson: { type: "QUIZ" },
+      questions: [legacyQuiz.questions[0]],
+    };
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+
+    const guestTicket = signGuest(
+      {
+        lessonId: "l1",
+        courseId: "c1",
+        token: "original-tok",
+        startedAt: new Date().toISOString(),
+        served: ["que1"],
+      },
+      "quiz",
+      1200,
+    );
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=different-tok"),
+      params,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("Invalid guest ticket");
+  });
+
+  it("trial guest without token grades with valid guestTicket without token and without persisting (D-444)", async () => {
+    const twoQExam = {
+      ...legacyQuiz,
+      timeLimitSeconds: 600,
+      lesson: { type: "QUIZ" },
+      questions: [legacyQuiz.questions[0]],
+    };
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
+
+    const guestTicket = signGuest(
+      {
+        lessonId: "l1",
+        courseId: "c1",
+        startedAt: new Date().toISOString(),
+        served: ["que1"],
+      },
+      "quiz",
+      1200,
+    );
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, servedQuestionIds: ["que1"], guestTicket }, ""),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
   it("exam guest rejects mismatched servedQuestionIds with 400 (D-443 #21)", async () => {

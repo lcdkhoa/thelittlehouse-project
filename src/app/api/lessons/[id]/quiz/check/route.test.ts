@@ -233,8 +233,9 @@ describe("POST /api/lessons/[id]/quiz/check", () => {
     expect(prismaMock.question.findFirst).not.toHaveBeenCalled();
   });
 
-  it("maps an AuthError from requireAuth to 401", async () => {
+  it("maps an AuthError or unauthenticated with canView:false to 401", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
 
     const res = await POST(makeReq({ questionId: "que1", answers: ["o1"] }), params);
     const body = await res.json();
@@ -250,7 +251,36 @@ describe("POST /api/lessons/[id]/quiz/check", () => {
     expect(res.status).toBe(404);
   });
 
-  describe("Guest mode (D-443 #19)", () => {
+  describe("Guest mode (D-443 #19, D-444)", () => {
+    it("allows trial guest without token to check checkpoint question mid-video without DB writes", async () => {
+      mockedRequireAuth.mockRejectedValue(new Error("no session"));
+      mockedGetLessonGate.mockResolvedValue(gate as never);
+      prismaMock.question.findFirst.mockResolvedValue(checkpointQuestion);
+
+      const res = await POST(
+        makeReq(
+          { questionId: "que1", answers: ["o1"] },
+          "http://localhost/api/lessons/l1/quiz/check",
+          { "x-forwarded-for": "192.0.2.77" },
+        ),
+        params,
+      );
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.correct).toBe(true);
+
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-quiz-check:192.0.2.77",
+        expect.objectContaining({ name: "quiz-check", limit: 60, windowSec: 60 }),
+      );
+
+      // Verify NO DB writes occurred
+      expect(prismaMock.lessonProgress.create).not.toHaveBeenCalled();
+      expect(prismaMock.lessonProgress.update).not.toHaveBeenCalled();
+      expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    });
+
     it("allows guest with share token to check checkpoint question mid-video without DB writes", async () => {
       mockedRequireAuth.mockRejectedValue(new Error("no session"));
       mockedGetLessonGate.mockResolvedValue(gate as never);
@@ -280,8 +310,9 @@ describe("POST /api/lessons/[id]/quiz/check", () => {
       expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
     });
 
-    it("returns 401 when unauthenticated and no share token", async () => {
+    it("returns 401 when unauthenticated and no share token on non-trial lesson (canView: false)", async () => {
       mockedRequireAuth.mockRejectedValue(new Error("no session"));
+      mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
 
       const res = await POST(makeReq({ questionId: "que1", answers: ["o1"] }), params);
       expect(res.status).toBe(401);

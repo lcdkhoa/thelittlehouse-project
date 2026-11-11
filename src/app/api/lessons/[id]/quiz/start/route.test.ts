@@ -749,11 +749,48 @@ describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", ()
   });
 });
 
-// ─── Guest via share token (D-233) ───────────────────────────────────────────
-// An anonymous guest with a valid share token draws the exact student exam set
+// ─── Guest via share token or trial (D-233, D-444) ───────────────────────────
+// An anonymous guest with a valid share token or trial lesson draws the exact student exam set
 // but persists NOTHING — like preview: no QuizAttempt, no enrollment/cap check,
 // and the learner guard is skipped (there is no user to block).
-describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
+describe("POST /api/lessons/[id]/quiz/start — guest (D-233, D-444)", () => {
+  it("trial guest without token draws questions without creating an attempt and returns signed guestTicket (D-444)", async () => {
+    asUser(null);
+    mockedGetLessonGate.mockResolvedValue(gate as never); // canView: true (trial lesson)
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+
+    const res = await POST(makeReq({}, "", { "x-forwarded-for": "203.0.113.88" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.attemptId).toBeNull();
+    expect(body.data.questions).toHaveLength(examQuiz.questions.length);
+    expect(body.data.timeLimitSeconds).toBe(600);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
+    expect(mockedAssertLearner).not.toHaveBeenCalled();
+
+    expect(body.data.guestTicket).toBeTruthy();
+    const verified = verifyGuest<{
+      lessonId: string;
+      courseId?: string;
+      startedAt: string;
+      served: string[];
+      token?: string;
+    }>(body.data.guestTicket, "quiz");
+    expect(verified).not.toBeNull();
+    expect(verified?.lessonId).toBe("l1");
+    expect(verified?.courseId).toBe(gate.courseId);
+    expect(verified?.token).toBeUndefined();
+    expect(verified?.served).toHaveLength(examQuiz.questions.length);
+
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+      "guest-quiz-start:203.0.113.88",
+      expect.objectContaining({ name: "quiz-start", limit: 60, windowSec: 60 }),
+    );
+  });
+
   it("guest with a valid share token draws questions without creating an attempt and returns signed guestTicket (D-443 #20/21)", async () => {
     asUser(null);
     mockedVerifyShareToken.mockResolvedValue(true);

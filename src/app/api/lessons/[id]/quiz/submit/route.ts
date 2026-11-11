@@ -36,9 +36,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     // bài, nếu không giáo viên vẫn nộp được đề của module lẽ ra đang khoá.
     const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
     const shareToken = req.nextUrl?.searchParams?.get("share");
-    const isGuest = !user && !!shareToken;
+    const anon = !user;
 
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-quiz-submit:" + clientIp(req), {
         name: "quiz-submit",
         limit: 60,
@@ -48,17 +48,16 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const gate = await getLessonGate(id, user, {
       simulate,
-      guestToken: isGuest ? shareToken : undefined,
+      guestToken: shareToken ?? undefined,
     });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Share token access (D-233, D-443): grades through the same path but persists
+    // Share token access (D-233, D-443, D-444): grades through the same path but persists
     // nothing (mirrors preview). The token grants access in place of canView.
-    const needsToken = !user || !gate.canView;
-    const validShareToken =
-      needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
-    if (!user && !validShareToken) return jsonError(401, "Authentication required");
-    if (!gate.canView && !validShareToken) return jsonError(404, "Lesson not found");
+    const hasShareAccess =
+      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
+    if (!user && !hasShareAccess) return jsonError(401, "Authentication required");
+    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
@@ -130,17 +129,25 @@ export async function POST(req: NextRequest, { params }: Params) {
         });
         throw new DomainError("QUIZ_TIME_EXPIRED", 409);
       }
-    } else if (exam && isGuest) {
-      // Guest exam submission (D-443 #20/#21): guestTicket is required, cryptographically signed
+    } else if (exam && anon && hasShareAccess) {
+      // Guest exam submission (D-443 #20/#21, D-444): guestTicket is required, cryptographically signed
       if (!guestTicket) {
         return jsonError(400, "Missing guest ticket for timed/pooled quiz");
       }
       const ticket = verifyGuest<{
         lessonId: string;
+        courseId?: string;
         startedAt: string;
         served: string[];
+        token?: string;
       }>(guestTicket, "quiz");
       if (!ticket || ticket.lessonId !== id || !Array.isArray(ticket.served)) {
+        return jsonError(400, "Invalid guest ticket");
+      }
+      if (ticket.courseId && ticket.courseId !== gate.courseId) {
+        return jsonError(400, "Invalid guest ticket");
+      }
+      if (ticket.token && ticket.token !== shareToken) {
         return jsonError(400, "Invalid guest ticket");
       }
 

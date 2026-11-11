@@ -46,9 +46,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     // dưới; thiếu nó thì khoá chỉ là trang trí, server vẫn phát đề.
     const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
     const shareToken = req.nextUrl?.searchParams?.get("share");
-    const isGuest = !user && !!shareToken;
+    const anon = !user;
 
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-quiz-start:" + clientIp(req), {
         name: "quiz-start",
         limit: 60,
@@ -58,18 +58,17 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const gate = await getLessonGate(id, user, {
       simulate,
-      guestToken: isGuest ? shareToken : undefined,
+      guestToken: shareToken ?? undefined,
     });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Share token access (D-233, D-443): a visitor (guest or logged-in non-enrolled user)
+    // Share token access (D-233, D-443, D-444): a visitor (guest or logged-in non-enrolled user)
     // whose token matches the lesson's course walks the exact student exam draw
     // but persists NOTHING — just like preview. The token grants access in place of canView.
-    const needsToken = !user || !gate.canView;
-    const validShareToken =
-      needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
-    if (!user && !validShareToken) return jsonError(401, "Authentication required");
-    if (!gate.canView && !validShareToken) return jsonError(404, "Lesson not found");
+    const hasShareAccess =
+      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
+    if (!user && !hasShareAccess) return jsonError(401, "Authentication required");
+    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
@@ -169,7 +168,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
         // Audio budget (D-250, D-443 #18): signed-in learner, teacher simulation, or guest.
         // For guest/simulate, audioPlaysUsed is 0; client counts locally.
-        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate || isGuest)
+        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate || anon)
           ? {
               audioMaxPlays: resolveAudioMaxPlays(q.data),
               audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
@@ -279,13 +278,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     let guestTicket: string | undefined;
-    if (isGuest) {
+    if (anon && hasShareAccess) {
       const durationSec = quiz.timeLimitSeconds ?? 3600;
       guestTicket = signGuest(
         {
           lessonId: id,
+          courseId: gate.courseId,
           startedAt: startedAt?.toISOString() ?? new Date().toISOString(),
           served: served.map((s: ServedEntry) => s.questionId),
+          token: shareToken ?? undefined,
         },
         "quiz",
         durationSec + 600,

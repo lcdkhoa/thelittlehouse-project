@@ -247,9 +247,36 @@ describe("GET /api/lessons/[id]/assignment/hints", () => {
     expect(body.data.locked).toBe(true);
   });
 
-  describe("Guest mode (D-443 #3)", () => {
-    it("returns 401 when unauthenticated and without share token", async () => {
+  describe("Guest mode (D-443 #3, D-444)", () => {
+    it("trial guest without token on trial lesson: locks hints if deadline not passed, rate limit IP, NO DB writes", async () => {
       mockedRequireAuth.mockRejectedValue(new Error("unauthorized"));
+      mockedGetLessonGate.mockResolvedValue(openGate()); // canView: true (trial lesson)
+      prismaMock.assignment.findUnique.mockResolvedValue(
+        assignment({ dueAt: new Date("2999-01-01"), allowLate: false }),
+      );
+
+      const res = await GET(
+        makeReq("http://localhost/api/lessons/l1/assignment/hints", {
+          "x-forwarded-for": "203.0.113.1",
+        }),
+        params,
+      );
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data).toEqual({ available: true, locked: true, hints: [] });
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-hints:203.0.113.1",
+        expect.objectContaining({ name: "hints", limit: 60, windowSec: 60 }),
+      );
+      // Ensure no submission query or DB write
+      expect(prismaMock.submission.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.submission.create).not.toHaveBeenCalled();
+    });
+
+    it("returns 401 when unauthenticated and without share token on non-trial lesson (canView: false)", async () => {
+      mockedRequireAuth.mockRejectedValue(new Error("unauthorized"));
+      mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
 
       const res = await GET(makeReq(), params);
       expect(res.status).toBe(401);

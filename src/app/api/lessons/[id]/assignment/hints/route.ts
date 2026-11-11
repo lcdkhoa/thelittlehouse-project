@@ -24,13 +24,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const { user } = await getAuthContext(req);
     const shareToken = req.nextUrl?.searchParams.get("share");
-    const isGuest = !user && !!shareToken;
+    const anon = !user;
 
-    if (!user && !isGuest) {
-      throw new AuthError(401, "Authentication required");
-    }
-
-    if (isGuest) {
+    if (anon) {
       await enforceRateLimit("guest-hints:" + clientIp(req), {
         name: "hints",
         limit: 60,
@@ -38,8 +34,10 @@ export async function GET(req: NextRequest, { params }: Params) {
       });
     }
 
-    const gate = await getLessonGate(id, user, { guestToken: isGuest ? shareToken : undefined });
-    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    const gate = await getLessonGate(id, user, { guestToken: shareToken ?? undefined });
+    if (!gate) return jsonError(404, "Lesson not found");
+    if (!user && !gate.canView) throw new AuthError(401, "Authentication required");
+    if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
@@ -52,7 +50,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     }
 
     let unlocked = false;
-    if (isGuest) {
+    if (anon) {
       // Guest #3 hints nhánh khách: chỉ mở khi dueAt && !allowLate && now > dueAt (hạn khoá), còn lại locked: true
       const dueAt = resolveDueAt(assignment.dueAt, gate.lessonOverride);
       unlocked = Boolean(dueAt && !assignment.allowLate && new Date() > dueAt);
