@@ -163,4 +163,17 @@ describe("<ModernPagination />", () => {
     await user.click(await screen.findByRole("option", { name: /20/ }));
     expect(onPageSizeChange).toHaveBeenCalledWith(20);
   });
+
+  it("page-size select has an accessible name", () => {
+    renderWithProviders(
+      <ModernPagination
+        page={1}
+        pageSize={10}
+        total={30}
+        basePath="/x"
+        pageSizeOptions={[10, 20]}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Rows / page" })).toBeInTheDocument();
+  });
 });

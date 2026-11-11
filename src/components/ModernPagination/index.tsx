@@ -225,7 +225,7 @@ export default function ModernPagination({
 
   return (
     <Stack
-      direction="row"
+      direction={{ xs: "column-reverse", sm: "row" }}
       sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
     >
       {/* Left: page info + optional page-size selector */}
@@ -251,7 +251,13 @@ export default function ModernPagination({
             id={selectId}
             value={pageSize}
             onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-            aria-label={t("common.rowsPerPage")}
+            slotProps={{
+              select: {
+                inputProps: {
+                  "aria-label": t("common.rowsPerPage"),
+                },
+              },
+            }}
             sx={{
               minWidth: 120,
               "& .MuiInputBase-root": {
