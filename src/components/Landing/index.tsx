@@ -26,7 +26,7 @@ import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
 import type { LandingStats } from "@/lib/landing-stats";
 import GradebookProofCard from "./GradebookProofCard";
-import HeroChapterRail, { type HeroRailData } from "./HeroChapterRail";
+import HeroChapterRail from "./HeroChapterRail";
 import LaneSwitch from "./LaneSwitch";
 import MarketingSections, {
   type LandingFeaturedCourse,
@@ -38,19 +38,21 @@ import { factValue, LANDING_COPY, LANE_COLOR, type LandingLane } from "./content
 const STATS_WHEN_UNKNOWN: LandingStats = { subjectCount: 20, levelCount: 6, freeStudentCap: 15 };
 
 export default function Landing({
+  lane: initialLane = "teacher",
+  viewerRole: _viewerRole = null,
   featured = [],
   plans = [],
   stats = STATS_WHEN_UNKNOWN,
-  heroRail = null,
 }: {
+  lane?: LandingLane;
+  viewerRole?: string | null;
   featured?: LandingFeaturedCourse[];
   plans?: LandingPlan[];
   stats?: LandingStats;
-  heroRail?: HeroRailData | null;
 }) {
   const { locale } = useLocale();
   const copy = LANDING_COPY[locale];
-  const [lane, setLane] = useState<LandingLane>("teacher");
+  const [lane, setLane] = useState<LandingLane>(initialLane);
   const laneCopy = copy[lane];
   const accent = LANE_COLOR[lane];
 
@@ -242,7 +244,7 @@ export default function Landing({
             <GradebookProofCard copy={copy} seatCap={stats.freeStudentCap} />
           ) : (
             <HeroChapterRail
-              data={heroRail}
+              data={null}
               chapterLabel={copy.shared.chapter}
               lessonsLabel={copy.shared.lessons}
               footNote={copy.student.proofFoot}
@@ -252,7 +254,7 @@ export default function Landing({
       </Box>
 
       {/* ── Chữ ký + các dải marketing ── */}
-      <MarketingSections lane={lane} featured={featured} plans={plans} heroRail={heroRail} />
+      <MarketingSections lane={lane} featured={featured} plans={plans} heroRail={null} />
     </Box>
   );
 }

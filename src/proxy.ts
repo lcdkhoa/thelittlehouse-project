@@ -29,6 +29,9 @@ const PUBLIC_PATHS = new Set<string>([
   "/verify",
   // Thư viện khoá học mở cho khách (D-443).
   "/courses",
+  // Hai cánh cửa landing cho khách (D-444).
+  "/teaching",
+  "/learning",
 ]);
 
 function isPublicPath(pathname: string): boolean {

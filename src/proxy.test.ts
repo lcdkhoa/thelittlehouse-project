@@ -149,7 +149,16 @@ describe("proxy middleware", () => {
   });
 
   describe("public-path allowlist", () => {
-    const publicStatic = ["/", "/login", "/signup", "/pricing", "/help", "/verify-email"];
+    const publicStatic = [
+      "/",
+      "/login",
+      "/signup",
+      "/pricing",
+      "/help",
+      "/verify-email",
+      "/teaching",
+      "/learning",
+    ];
     it.each(publicStatic)("allows anonymous access to %s", (path) => {
       const res = proxy(makeReq({ path }));
       expect(mockedRedirect).not.toHaveBeenCalled();

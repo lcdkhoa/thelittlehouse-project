@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, userEvent } from "../../../test/render";
 import { renderWithProviders } from "../../../test/render";
-import type { HeroRailData } from "./HeroChapterRail";
 import Landing from "./index";
 
 /**
@@ -14,15 +13,6 @@ vi.mock("./MarketingSections", () => ({ default: () => <div data-testid="marketi
 vi.mock("@/components/Header/components/UtilityControls", () => ({
   default: () => <div data-testid="utility" />,
 }));
-
-const rail: HeroRailData = {
-  courseSlug: "hoa-hoc-10",
-  courseTitle: "Hoá học 10",
-  moduleTitle: "Bảng tuần hoàn",
-  moduleIndex: 3,
-  lessonCount: 7,
-  lessons: [{ id: "l1", title: "Cấu tạo nguyên tử", type: "VIDEO", durationMinutes: 8 }],
-};
 
 const stats = { subjectCount: 31, levelCount: 6, freeStudentCap: 15 };
 
@@ -63,10 +53,9 @@ describe("Landing — the teacher lane (default)", () => {
     expect(screen.queryByText("20")).not.toBeInTheDocument();
   });
 
-  it("shows the gradebook, not the chapter rail", () => {
-    renderWithProviders(<Landing heroRail={rail} />, { locale: "vi" });
+  it("shows the gradebook", () => {
+    renderWithProviders(<Landing />, { locale: "vi" });
     expect(screen.getByText(/Bài tập 3/)).toBeInTheDocument();
-    expect(screen.queryByText(/Chương 3 · Bảng tuần hoàn/)).not.toBeInTheDocument();
   });
 });
 
@@ -92,20 +81,10 @@ describe("Landing — the student lane", () => {
     );
   });
 
-  it("opens the hero with the real chapter rail when the catalog has one", async () => {
-    renderWithProviders(<Landing heroRail={rail} />, { locale: "vi" });
-    await userEvent.click(student());
-    expect(screen.getByText(/Chương 3 · Bảng tuần hoàn/)).toBeInTheDocument();
-    expect(screen.getByText("Cấu tạo nguyên tử")).toBeInTheDocument();
-    expect(screen.queryByText(/Bài tập 3/)).not.toBeInTheDocument();
-  });
-
-  it("still renders a complete hero when there is no course to show", async () => {
-    // DB mới, chưa có khoá công khai nào: hero phải đứng được bằng chữ + số.
-    renderWithProviders(<Landing heroRail={null} />, { locale: "vi" });
+  it("still renders a complete hero in the student lane", async () => {
+    renderWithProviders(<Landing />, { locale: "vi" });
     await userEvent.click(student());
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByText(/Chương/)).not.toBeInTheDocument();
   });
 
   it("goes back to the teacher lane when the visitor changes their mind", async () => {

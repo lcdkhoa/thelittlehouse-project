@@ -12,26 +12,20 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    course: {
-      findMany: vi.fn().mockResolvedValue([]),
-      findFirst: vi.fn().mockResolvedValue(null),
-    },
-    plan: {
-      findMany: vi.fn().mockResolvedValue([]),
-    },
-  },
-}));
-
-vi.mock("@/lib/landing-stats", () => ({
-  getLandingStats: vi.fn().mockResolvedValue({}),
-  LANDING_STATS_FALLBACK: {},
-  planSeatCap: vi.fn(),
+vi.mock("@/lib/landing-data", () => ({
+  getLandingData: vi.fn().mockResolvedValue({
+    featured: [],
+    plans: [],
+    stats: {},
+  }),
 }));
 
 vi.mock("@/components/Landing", () => ({
-  default: () => <div data-testid="landing">Marketing Landing</div>,
+  default: vi.fn((props: Record<string, unknown>) => (
+    <div data-testid="landing" data-props={JSON.stringify(props)}>
+      Marketing Landing
+    </div>
+  )),
 }));
 
 describe("Home page (/) — chuyển hướng theo vai trò (D-433)", () => {
@@ -115,6 +109,11 @@ describe("Home page (/) — chuyển hướng theo vai trò (D-433)", () => {
     render(jsx);
 
     expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getByTestId("landing")).toBeInTheDocument();
+    const landingEl = screen.getByTestId("landing");
+    expect(landingEl).toBeInTheDocument();
+    expect(JSON.parse(landingEl.getAttribute("data-props") || "{}")).toMatchObject({
+      lane: "teacher",
+      viewerRole: null,
+    });
   });
 });

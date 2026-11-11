@@ -33,6 +33,7 @@ const DEDICATED_SHELL_ROUTES = ["/teach", "/my-learning"];
 /**
  * The global header is a transparent overlay shown on every route EXCEPT:
  *  - "/"                            → the signed-out Landing carries its own top bar.
+ *  - "/teaching", "/learning"       → landing routes carry their own top bar (D-444).
  *  - "/courses/<slug>/learn"        → the course player (PlayerShell) carries its own chrome.
  *  - the auth routes above          → the AuthShell split panel is full-viewport chrome.
  *  - the dedicated shell routes     → TeachShell / LearnShell carry their own header/rail.
@@ -40,7 +41,7 @@ const DEDICATED_SHELL_ROUTES = ["/teach", "/my-learning"];
  * ("/courses/<slug>") both show the global header (+ breadcrumb).
  */
 export function isHeaderHidden(pathname: string): boolean {
-  if (pathname === "/") return true;
+  if (pathname === "/" || pathname === "/teaching" || pathname === "/learning") return true;
   if (isPlayerRoute(pathname)) return true;
   if (
     DEDICATED_SHELL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))

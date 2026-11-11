@@ -1245,6 +1245,18 @@ export const vi = {
     featured: {
       students: "{n} học sinh",
     },
+    meta: {
+      teaching: {
+        title: "Dành cho giáo viên",
+        description:
+          "Soạn bài, ra đề, chấm điểm và theo dõi từng học sinh trong một chỗ. Học sinh vào học bằng đường link, không cần cài gì.",
+      },
+      learning: {
+        title: "Dành cho học sinh",
+        description:
+          "Bài giảng, bài kiểm tra, điểm và lời phê của thầy cô nằm cùng một chỗ. Không cần cài gì, điện thoại cũng học được.",
+      },
+    },
   },
   instructor: {
     eyebrow: "Giáo viên",

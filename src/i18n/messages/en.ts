@@ -1245,6 +1245,18 @@ export const en: Messages = {
     featured: {
       students: "{n} learners",
     },
+    meta: {
+      teaching: {
+        title: "For Teachers",
+        description:
+          "Write lessons, set tests, mark work and follow every student in one place. Students join with a link; there is nothing to install.",
+      },
+      learning: {
+        title: "For Students",
+        description:
+          "Lessons, tests, marks and your teacher's remarks in one place. Nothing to install; a phone is enough.",
+      },
+    },
   },
   // Public instructor profile page (D-147).
   instructor: {

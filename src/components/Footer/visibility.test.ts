@@ -52,8 +52,17 @@ describe("isFooterHidden", () => {
     expect(isFooterHidden("/teach/classroom")).toBe(true);
   });
 
-  it("SHOWS on /teaching and /my-learning", () => {
-    expect(isFooterHidden("/teaching")).toBe(false);
+  it("hides on landing routes (/teaching, /learning)", () => {
+    expect(isFooterHidden("/teaching")).toBe(true);
+    expect(isFooterHidden("/learning")).toBe(true);
+  });
+
+  it("SHOWS on routes that merely share a prefix with landing (/teachingx, /learning/x)", () => {
+    expect(isFooterHidden("/teachingx")).toBe(false);
+    expect(isFooterHidden("/learning/x")).toBe(false);
+  });
+
+  it("SHOWS on /my-learning", () => {
     expect(isFooterHidden("/my-learning")).toBe(false);
     expect(isFooterHidden("/my-learning/notes")).toBe(false);
   });

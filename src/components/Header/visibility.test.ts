@@ -43,8 +43,14 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/my-learning/notes")).toBe(true);
   });
 
-  it("SHOWS on routes that merely share a prefix with teach or my-learning", () => {
-    expect(isHeaderHidden("/teaching")).toBe(false);
+  it("hides on landing routes (/teaching, /learning)", () => {
+    expect(isHeaderHidden("/teaching")).toBe(true);
+    expect(isHeaderHidden("/learning")).toBe(true);
+  });
+
+  it("SHOWS on routes that merely share a prefix with landing, teach, or my-learning", () => {
+    expect(isHeaderHidden("/teachingx")).toBe(false);
+    expect(isHeaderHidden("/learning/x")).toBe(false);
     expect(isHeaderHidden("/teachers")).toBe(false);
     expect(isHeaderHidden("/my-learningx")).toBe(false);
     expect(isHeaderHidden("/courses")).toBe(false);
