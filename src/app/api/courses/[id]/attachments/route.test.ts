@@ -146,6 +146,30 @@ describe("GET /api/courses/[id]/attachments", () => {
     expect(json.data.attachments[0].lessonId).toBe("l1");
   });
 
+  it("khách không token: bài học thử bị coi là khoá ở truy vấn khoá ⇒ KHÔNG trả tệp cấp khoá hay tệp bài khác", async () => {
+    asMock(getCurrentUser).mockResolvedValue(null);
+    asMock(getCourseViewAccess).mockResolvedValue({
+      canViewContent: true,
+      isOwnerOrAdmin: false,
+    });
+    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { ...ROW, id: "a-course", lessonId: null, name: "Course file" },
+      { ...ROW, id: "a-trial", lessonId: "l1", name: "Trial file" },
+      { ...ROW, id: "a-second", lessonId: "l2", name: "Second file" },
+    ]);
+    asMock(prisma.lesson.findMany).mockResolvedValue([
+      lessonRow("l1", { availableUntil: new Date("2020-01-01") }),
+    ]);
+
+    const req = new Request("http://x/api/courses/c1/attachments");
+    const res = await GET(req as never, params);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.data.attachments).toEqual([]);
+  });
+
   it("khách không token + không có bài học thử: trả danh sách rỗng", async () => {
     asMock(getCurrentUser).mockResolvedValue(null);
     asMock(getCourseViewAccess).mockResolvedValue({

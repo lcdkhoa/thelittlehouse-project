@@ -195,7 +195,7 @@ export async function GET(req: NextRequest, { params }: Params) {
             .map((l) => l.id),
         );
         if (lockedLessonIds.size > 0) {
-          visibleRows = rows.filter((r) => !r.lessonId || !lockedLessonIds.has(r.lessonId));
+          visibleRows = visibleRows.filter((r) => !r.lessonId || !lockedLessonIds.has(r.lessonId));
         }
       }
     }
