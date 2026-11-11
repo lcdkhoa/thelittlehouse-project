@@ -33,7 +33,7 @@ describe("ModernSearchBar", () => {
     const input = screen.getByRole("searchbox", { name: "Tìm" });
 
     other.focus();
-    fireEvent.keyDown(other, { key: "/" });
+    expect(fireEvent.keyDown(other, { key: "/" })).toBe(true);
 
     expect(other).toHaveFocus();
     expect(input).not.toHaveFocus();
@@ -50,7 +50,7 @@ describe("ModernSearchBar", () => {
     const editor = screen.getByTestId("editor");
 
     editor.focus();
-    fireEvent.keyDown(editor, { key: "/" });
+    expect(fireEvent.keyDown(editor, { key: "/" })).toBe(true);
 
     expect(input).not.toHaveFocus();
   });
