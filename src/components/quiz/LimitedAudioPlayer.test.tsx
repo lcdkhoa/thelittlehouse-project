@@ -248,4 +248,24 @@ describe("LimitedAudioPlayer — mô phỏng (D-349)", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.getByText(/audioPlaysLeft/)).toHaveTextContent('"left":1');
   });
+
+  it("khách trial đếm lượt cục bộ và không gọi route audio-play", async () => {
+    renderWithProviders(
+      <SimulationSessionProvider courseId="c1" mode="trial">
+        <LimitedAudioPlayer
+          url="https://cdn.example/listening.mp3"
+          lessonId="l1"
+          questionId="que1"
+          maxPlays={2}
+          playsUsed={0}
+          t={t}
+        />
+      </SimulationSessionProvider>,
+    );
+    fireEvent.click(playBtn());
+    await waitFor(() => expect(playSpy).toHaveBeenCalled());
+    const calls = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls.some((call) => String(call[0]).includes("/quiz/audio-play"))).toBe(false);
+    expect(screen.getByText(/audioPlaysLeft/)).toHaveTextContent('"left":1');
+  });
 });

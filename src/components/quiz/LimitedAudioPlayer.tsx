@@ -59,7 +59,7 @@ export default function LimitedAudioPlayer({
   // lượt được đếm trong phiên ephemeral / localStorage, không gọi route audio-play.
   const session = useSimulationSessionContext();
   const ephemeral =
-    session?.mode === "simulate" || session?.mode === "guest" || Boolean(shareToken);
+    session?.mode === "simulate" || session?.isGuest === true || Boolean(shareToken);
 
   const initialPlays =
     ephemeral && session?.audioPlaysUsed?.[questionId] != null
