@@ -368,7 +368,7 @@ export function adminOrderNotificationEmail(
 ): EmailMessage {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const adminUrl = `${appUrl}/admin/orders?status=PENDING`;
-  const subject = `[Ngôi Nhà Nhỏ] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
+  const subject = `[${BRAND}] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
   const heading = "Yêu cầu thanh toán đơn hàng mới";
   const safeName = escapeHtml(user.name || "Chưa đặt tên");
   const safeEmail = escapeHtml(user.email);
@@ -391,7 +391,7 @@ export function adminOrderNotificationEmail(
       cta: { label: "Xem & Duyệt Đơn Hàng", url: adminUrl },
       outro:
         "💡 Hãy chắc chắn rằng bạn đã nhận được tiền trong tài khoản ngân hàng trước khi kích hoạt gói thành viên.",
-      footnote: "© Ngôi Nhà Nhỏ Admin System",
+      footnote: `© ${BRAND} Admin System`,
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
     text: `Đơn hàng mới: ${order.orderCode}\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nXem và duyệt tại: ${adminUrl}`,
@@ -411,7 +411,7 @@ export function adminOrderAutoActivatedEmail(
 ): EmailMessage {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const adminUrl = `${appUrl}/admin/orders?q=${order.orderCode}`;
-  const subject = `[Ngôi Nhà Nhỏ] Đơn hàng ${order.orderCode} đã tự động kích hoạt`;
+  const subject = `[${BRAND}] Đơn hàng ${order.orderCode} đã tự động kích hoạt`;
   const heading = "Đơn hàng đã tự động kích hoạt";
   const safeName = escapeHtml(user.name || "Chưa đặt tên");
   const safeEmail = escapeHtml(user.email);
@@ -434,7 +434,7 @@ export function adminOrderAutoActivatedEmail(
       cta: { label: "Xem Đơn Hàng", url: adminUrl },
       outro:
         "🔍 Hãy đối chiếu giao dịch này với sao kê ngân hàng. Nếu bạn KHÔNG thấy khoản tiền tương ứng, kiểm tra lại webhook ngay — có thể secret đã bị lộ.",
-      footnote: "© Ngôi Nhà Nhỏ Admin System",
+      footnote: `© ${BRAND} Admin System`,
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
     text: `Đơn hàng ${order.orderCode} đã TỰ ĐỘNG kích hoạt qua webhook VietQR.\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nĐối chiếu sao kê và xem chi tiết tại: ${adminUrl}`,

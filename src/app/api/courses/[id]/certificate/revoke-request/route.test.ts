@@ -28,6 +28,7 @@ vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn()
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 import { POST } from "./route";
+import { getBrand } from "@/brands/registry";
 import { AuthError } from "@/lib/auth";
 import { requireCertOwner } from "@/lib/cert-config";
 import { createTransactionalNotification } from "@/lib/notifications";
@@ -67,6 +68,8 @@ describe("POST /api/courses/[id]/certificate/revoke-request", () => {
     expect(body.data).toEqual({ id: "req1" });
     expect(mockedNotify).toHaveBeenCalledTimes(1);
     expect(mockedEmail).toHaveBeenCalledTimes(1);
+    const { subject } = mockedEmail.mock.calls[0][0];
+    expect(subject.startsWith(`[${getBrand().email.name}]`)).toBe(true);
   });
 
   it("returns 404 when the cert is not in this course", async () => {

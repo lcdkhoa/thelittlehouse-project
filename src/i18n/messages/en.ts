@@ -5,7 +5,6 @@ import type { Messages } from "../index";
 
 export const en: Messages = {
   common: {
-    appName: "Ngoi Nha Nho",
     // Đ-7: names the hint tooltip that sits beside a field label. It must NOT
     // equal the field's own name — two elements answering to "Slug" makes a
     // screen reader ambiguous (and makes getByLabelText find both).
@@ -601,7 +600,7 @@ export const en: Messages = {
     quickStart: "Quick start",
     contactSupport: "Message our support team",
     openMenu: "Open menu",
-    easterEggTitle: "🎉 Secret from Nhà Nhỏ",
+    easterEggTitle: "🎉 Secret from {brand}",
     easterEggDesc:
       "Congrats! You found an Easter Egg! Here is a 100% off 1-month promo code for any subscription plan:",
     easterEggCopied: "Copied HELLO_WORLD! promo code",
@@ -4259,7 +4258,7 @@ export const en: Messages = {
   help: {
     title: "Teacher help guide",
     subtitle:
-      "Everything you need to open a class, write lessons, build quizzes, and track students on Ngôi Nhà Nhỏ — grouped by topic, step by step.",
+      "Everything you need to open a class, write lessons, build quizzes, and track students on {brand} — grouped by topic, step by step.",
     tierBadge: {
       premium: "Premium+",
       ultra: "Ultra",

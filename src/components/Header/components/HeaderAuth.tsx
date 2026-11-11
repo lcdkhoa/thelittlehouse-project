@@ -335,7 +335,7 @@ export default function HeaderAuth() {
       <ModernDialog
         open={easterEggOpen}
         onClose={() => setEasterEggOpen(false)}
-        title={t("header.easterEggTitle")}
+        title={t("header.easterEggTitle", { brand: brand.siteName })}
         icon={<SparkleIcon size={22} />}
         showClose
         maxWidth="xs"

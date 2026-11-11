@@ -239,7 +239,7 @@ export default function SiteFooter({
           }}
         >
           <Typography variant="body2" sx={{ color: "text.disabled" }}>
-            © {new Date().getFullYear()} {copy.rights}
+            © {new Date().getFullYear()} {brand.siteName}
           </Typography>
           <MuiLink component={Link} href="/terms" sx={{ ...linkSx, fontSize: "0.84rem" }}>
             {copy.terms}

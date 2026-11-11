@@ -5,7 +5,6 @@ import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/feature
 
 export const vi = {
   common: {
-    appName: "Ngôi Nhà Nhỏ",
     // Đ-7: tên của tooltip gợi ý đứng cạnh nhãn trường. KHÔNG được trùng tên
     // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
     // nhập nhằng (và làm getByLabelText khớp cả hai).
@@ -603,7 +602,7 @@ export const vi = {
     quickStart: "Bắt đầu nhanh",
     contactSupport: "Nhắn cho đội hỗ trợ",
     openMenu: "Mở menu",
-    easterEggTitle: "🎉 Bí mật từ Nhà Nhỏ",
+    easterEggTitle: "🎉 Bí mật từ {brand}",
     easterEggDesc:
       "Chúc mừng bạn đã phát hiện Easter Egg! Mã giảm giá 100% 1 tháng cho bất kỳ gói nào:",
     easterEggCopied: "Đã chép mã giảm giá HELLO_WORLD!",
@@ -4253,7 +4252,7 @@ export const vi = {
   help: {
     title: "Trung tâm Hướng dẫn Giáo viên",
     subtitle:
-      "Cẩm nang toàn diện giúp bạn mở lớp, sáng tạo bài giảng, xây dựng bộ đề kiểm tra và đồng hành cùng học sinh trên Ngôi Nhà Nhỏ — mọi thứ được phân bổ rõ ràng theo từng chủ đề.",
+      "Cẩm nang toàn diện giúp bạn mở lớp, sáng tạo bài giảng, xây dựng bộ đề kiểm tra và đồng hành cùng học sinh trên {brand} — mọi thứ được phân bổ rõ ràng theo từng chủ đề.",
     tierBadge: {
       premium: "Gói Premium+",
       ultra: "Gói Ultra",
@@ -4546,7 +4545,7 @@ export const vi = {
         description: "Duyệt danh mục khoá học, đăng ký học hoặc tham gia lớp qua mã mời.",
         join: {
           heading: "Tìm kiếm & Tham gia Khoá học",
-          intro: "Bắt đầu hành trình học tập trên Nhà Nhỏ qua 3 bước đơn giản.",
+          intro: "Bắt đầu hành trình học tập qua 3 bước đơn giản.",
           step1Title: "Duyệt Danh mục Khoá học",
           step1Body:
             "Truy cập trang /courses để tìm kiếm khoá học theo danh mục, từ khoá hoặc cấp độ phù hợp.",
