@@ -340,5 +340,41 @@ describe("useLessonNotes", () => {
       expect(localStorage.getItem("trial-notes:course-1")).toContain("Trial note");
       expect(localStorage.getItem("guest-notes:course-1")).not.toContain("Trial note");
     });
+
+    it("tạo ghi chú học thử có id bắt đầu bằng trial-", async () => {
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, {
+          isGuest: true,
+          isTrial: true,
+          courseId: "course-trial-id",
+        }),
+      );
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Trial note" });
+      });
+
+      expect(created?.id).toMatch(/^trial-[^\s(){}=>]+$/);
+    });
+
+    it("tạo ghi chú khách share có id bắt đầu bằng guest-", async () => {
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, {
+          isGuest: true,
+          isTrial: false,
+          courseId: "course-share-id",
+        }),
+      );
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Share note" });
+      });
+
+      expect(created?.id).toMatch(/^guest-[^\s(){}=>]+$/);
+    });
   });
 });

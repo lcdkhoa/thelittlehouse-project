@@ -92,7 +92,7 @@ export function useLessonNotes(
     async (input: CreateNoteInput): Promise<LessonNoteDto | null> => {
       if (isGuest) {
         const note: LessonNoteDto = {
-          id: `${prefix}-${safeRandomUUID()}`,
+          id: `${prefix(isTrial)}-${safeRandomUUID()}`,
           lessonId,
           courseId,
           body: input.body ?? "",
@@ -132,7 +132,7 @@ export function useLessonNotes(
         return null;
       }
     },
-    [lessonId, isGuest, courseId, storageKey],
+    [lessonId, isGuest, isTrial, courseId, storageKey],
   );
 
   const update = useCallback(
