@@ -32,6 +32,9 @@ const PUBLIC_PATHS = new Set<string>([
   // Hai cánh cửa landing cho khách (D-444).
   "/teaching",
   "/learning",
+  // Metadata cho bot và công cụ tìm kiếm (D-444 F5).
+  "/sitemap.xml",
+  "/robots.txt",
 ]);
 
 function isPublicPath(pathname: string): boolean {

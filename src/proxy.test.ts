@@ -158,6 +158,8 @@ describe("proxy middleware", () => {
       "/verify-email",
       "/teaching",
       "/learning",
+      "/sitemap.xml",
+      "/robots.txt",
     ];
     it.each(publicStatic)("allows anonymous access to %s", (path) => {
       const res = proxy(makeReq({ path }));
