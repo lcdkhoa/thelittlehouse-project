@@ -56,7 +56,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     // Route này trả CÂY BÀI HỌC của module ⇒ gác bằng `canViewContent` (§1.4):
     // với khóa PRIVATE, một lời mời không còn đủ — phải đã ghi danh.
     const access = await getCourseViewAccess(mod.courseId, ctx.user);
-    const hasValidShare = shareToken ? await verifyShareToken(mod.courseId, shareToken) : false;
+    const hasValidShare =
+      anon && shareToken ? await verifyShareToken(mod.courseId, shareToken) : false;
     if (!access?.canViewContent && !hasValidShare) return jsonError(404, "Module not found");
 
     // Server-enforce module gating: strip lesson videoUrl when the module is

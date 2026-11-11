@@ -107,7 +107,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const access = await getCourseViewAccess(courseId, user);
     if (!access) return jsonError(404, "Course not found");
-    const hasValidShare = shareToken ? await verifyShareToken(courseId, shareToken) : false;
+    const hasValidShare = anon && shareToken ? await verifyShareToken(courseId, shareToken) : false;
     if (!access.canViewContent && !hasValidShare)
       return jsonError(403, "You do not have access to this course");
 

@@ -212,6 +212,19 @@ describe("GET /api/courses/[id]/attachments", () => {
     expect(verifyShareToken).toHaveBeenCalledWith("c1", "valid-tok");
   });
 
+  it("người đăng nhập chưa ghi danh + share khoá PRIVATE ⇒ 403 như cũ", async () => {
+    asMock(getCurrentUser).mockResolvedValue({ id: "s-not-enrolled", role: "student" });
+    asMock(getCourseViewAccess).mockResolvedValue({
+      canViewContent: false,
+      isOwnerOrAdmin: false,
+    });
+    asMock(verifyShareToken).mockResolvedValue(true);
+
+    const req = new Request("http://x/api/courses/c1/attachments?share=valid-tok");
+    const res = await GET(req as never, params);
+    expect(res.status).toBe(403);
+  });
+
   it("học sinh ghi danh: trả cả tệp cấp khoá lẫn bài khác, không gọi rate limit khách", async () => {
     asMock(getCurrentUser).mockResolvedValue({ id: "s1", role: "student" });
     asMock(getCourseViewAccess).mockResolvedValue({

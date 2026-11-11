@@ -199,6 +199,34 @@ describe("GET /api/modules/[id]", () => {
     expect(body.data.lessons[0].bunnyVideoId).toBe("bunny-second");
   });
 
+  it("người đăng nhập chưa ghi danh + share khoá PRIVATE ⇒ 404 như cũ", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-student", role: "student" } } as never);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetCourseViewAccess.mockResolvedValue({
+      visibility: "PRIVATE",
+      ownerId: "u-owner",
+      isOwnerOrAdmin: false,
+      canView: false,
+      canViewContent: false,
+    } as never);
+    prismaMock.module.findUnique.mockResolvedValue({
+      id: "m1",
+      courseId: "c1",
+      title: "Mod 1",
+      passwordHash: null,
+      availableFrom: null,
+      availableUntil: null,
+      sortOrder: 0,
+      lessons: [],
+      sections: [],
+      course: { ownerId: "u-owner" },
+      unlocks: [],
+    });
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    expect(res.status).toBe(404);
+  });
+
   it("học sinh ghi danh: giữ nguyên video/audio bài thứ hai, không gọi rate limit khách", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
     mockedGetCourseViewAccess.mockResolvedValue({
