@@ -159,8 +159,13 @@ export default async function AccountSubscriptionPage() {
           planName={current?.name ?? data.planKey}
           monthlyPrice={current?.monthly ?? null}
         />
-        <PlanBenefits tier={data.planKey} benefits={benefits} seatsUsed={data.seats?.used} />
-        <PlanSummaryStrip plans={summaries} currentKey={data.planKey} />
+        {user.role !== "admin" ? (
+          <PlanBenefits tier={data.planKey} benefits={benefits} seatsUsed={data.seats?.used} />
+        ) : null}
+        <PlanSummaryStrip
+          plans={summaries}
+          currentKey={user.role === "admin" ? "" : data.planKey}
+        />
         <PaymentSection
           orders={orders.map((o) => ({
             id: o.id,

@@ -44,7 +44,9 @@ export default function PlanSummaryStrip({
           const price =
             plan.monthly != null && plan.monthly > 0
               ? `${formatVnd(plan.monthly, locale)}${t("account.payment.perMonth")}`
-              : formatVnd(0, locale);
+              : plan.key === "free"
+                ? formatVnd(0, locale)
+                : null;
 
           return (
             <Box
@@ -73,9 +75,11 @@ export default function PlanSummaryStrip({
                   {t("account.payment.studentsN", { n: plan.seatCap })}
                 </Typography>
               ) : null}
-              <Typography sx={{ fontSize: "var(--lh-text-sm)", color: "text.secondary" }}>
-                {price}
-              </Typography>
+              {price !== null ? (
+                <Typography sx={{ fontSize: "var(--lh-text-sm)", color: "text.secondary" }}>
+                  {price}
+                </Typography>
+              ) : null}
             </Box>
           );
         })}

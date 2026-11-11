@@ -32,4 +32,21 @@ describe("PlanSummaryStrip", () => {
 
     expect(screen.queryByText(/students/)).not.toBeInTheDocument();
   });
+
+  it("does not print 0 ₫ for paid plans with null monthly price, only for free", () => {
+    renderWithProviders(
+      <PlanSummaryStrip
+        plans={[
+          { key: "free", name: "Free", seatCap: 15, monthly: 0 },
+          { key: "ultra", name: "Ultra", seatCap: 100, monthly: null },
+        ]}
+        currentKey=""
+      />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText("0 ₫")).toBeInTheDocument();
+    expect(screen.getAllByText("0 ₫")).toHaveLength(1);
+    expect(screen.queryByText(/đang dùng/i)).not.toBeInTheDocument();
+  });
 });

@@ -79,6 +79,7 @@ export default function PricingTable({
   enabledCells,
   cellValues,
   promos,
+  showYourPlan = true,
 }: {
   isAuthenticated: boolean;
   currentPlanKey: string;
@@ -89,6 +90,7 @@ export default function PricingTable({
   enabledCells: string[];
   cellValues: Record<string, string>;
   promos: Record<string, PricingPromo>;
+  showYourPlan?: boolean;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -331,7 +333,7 @@ export default function PricingTable({
                       >
                         {p.name}
                       </Typography>
-                      {isAuthenticated && p.key === currentPlanKey && (
+                      {isAuthenticated && showYourPlan && p.key === currentPlanKey && (
                         <Chip
                           label={t("pricing.yourPlan")}
                           size="small"

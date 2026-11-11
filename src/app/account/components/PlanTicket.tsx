@@ -118,39 +118,41 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
         : {})}
       stub={stub}
     >
-      <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-        {data.period ? (
-          <MarginRow component="li" margin={t("account.payment.periodLabel")}>
-            {`${t(`pricing.interval.${data.period.interval}`)} · ${formatVnd(
-              data.period.amount,
-              locale,
-            )}`}
-          </MarginRow>
-        ) : null}
-        {data.tierStartedAt ? (
-          <MarginRow component="li" margin={t("account.payment.startedLabel")}>
-            {formatDate(new Date(data.tierStartedAt), locale)}
-          </MarginRow>
-        ) : null}
-        {data.seats ? (
-          <MarginRow component="li" margin={t("account.payment.seatsLabel")}>
-            {`${data.seats.used} / ${data.seats.limit}`}
-          </MarginRow>
-        ) : null}
-        {expiresAt ? (
-          <MarginRow
-            component="li"
-            tone={expiringSoon ? "warning" : "default"}
-            margin={t("account.payment.expiresLabel")}
-          >
-            {mounted && daysRemaining !== null
-              ? `${formatDate(expiresAt, locale)} · ${t("account.payment.daysRemaining", {
-                  n: daysRemaining,
-                })}`
-              : formatDate(expiresAt, locale)}
-          </MarginRow>
-        ) : null}
-      </Box>
+      {variant !== "admin" ? (
+        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+          {data.period ? (
+            <MarginRow component="li" margin={t("account.payment.periodLabel")}>
+              {`${t(`pricing.interval.${data.period.interval}`)} · ${formatVnd(
+                data.period.amount,
+                locale,
+              )}`}
+            </MarginRow>
+          ) : null}
+          {data.tierStartedAt ? (
+            <MarginRow component="li" margin={t("account.payment.startedLabel")}>
+              {formatDate(new Date(data.tierStartedAt), locale)}
+            </MarginRow>
+          ) : null}
+          {data.seats ? (
+            <MarginRow component="li" margin={t("account.payment.seatsLabel")}>
+              {`${data.seats.used} / ${data.seats.limit}`}
+            </MarginRow>
+          ) : null}
+          {expiresAt ? (
+            <MarginRow
+              component="li"
+              tone={expiringSoon ? "warning" : "default"}
+              margin={t("account.payment.expiresLabel")}
+            >
+              {mounted && daysRemaining !== null
+                ? `${formatDate(expiresAt, locale)} · ${t("account.payment.daysRemaining", {
+                    n: daysRemaining,
+                  })}`
+                : formatDate(expiresAt, locale)}
+            </MarginRow>
+          ) : null}
+        </Box>
+      ) : null}
     </StubCard>
   );
 }

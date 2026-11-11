@@ -81,6 +81,20 @@ describe("PricingTable — current plan and CTA affordances", () => {
     expect(screen.getAllByText("Your plan")).toHaveLength(1);
   });
 
+  it("shows Your plan label when showYourPlan is true (teacher)", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} currentPlanKey="premium" isAuthenticated showYourPlan={true} />,
+    );
+    expect(screen.getAllByText("Your plan")).toHaveLength(1);
+  });
+
+  it("does not show Your plan label when showYourPlan is false (student or admin)", () => {
+    renderWithProviders(
+      <PricingTable {...baseProps} currentPlanKey="premium" isAuthenticated showYourPlan={false} />,
+    );
+    expect(screen.queryByText("Your plan")).not.toBeInTheDocument();
+  });
+
   it("shows the end date on the renew CTA", () => {
     renderWithProviders(
       <PricingTable

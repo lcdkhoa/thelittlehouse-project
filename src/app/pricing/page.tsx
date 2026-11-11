@@ -151,6 +151,7 @@ export default async function PricingPage({
         enabledCells={[...enabled]}
         cellValues={cellValues}
         promos={promos}
+        showYourPlan={user?.role === "teacher"}
       />
     </PageContainer>
   );

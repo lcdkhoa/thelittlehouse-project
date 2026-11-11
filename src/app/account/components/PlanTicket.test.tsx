@@ -59,8 +59,8 @@ describe("PlanTicket", () => {
     expect(screen.getByText(/^Expires/)).toBeInTheDocument();
   });
 
-  it("still shows the days text at 7 days or fewer", () => {
-    renderWithProviders(
+  it("shows different margin text color for expiring soon (5 days) vs normal (47 days)", () => {
+    const { unmount } = renderWithProviders(
       <PlanTicket
         data={makeData({
           planKey: "premium",
@@ -73,7 +73,51 @@ describe("PlanTicket", () => {
       { locale: "en" },
     );
 
-    expect(screen.getByText(/5 days remaining/)).toBeInTheDocument();
+    const soonCell = screen.getByText(/^Expires/);
+    const soonColor = getComputedStyle(soonCell).color;
+    unmount();
+
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          planKey: "premium",
+          tierStartedAt: iso(-25),
+          tierExpiresAt: iso(47),
+        })}
+        planName="Premium"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+
+    const normalCell = screen.getByText(/^Expires/);
+    const normalColor = getComputedStyle(normalCell).color;
+
+    expect(soonColor).not.toBe(normalColor);
+  });
+
+  it("admin variant renders no tier body rows (started, expires, seats, period)", () => {
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          role: "admin",
+          planKey: "free",
+          tierStartedAt: iso(-43),
+          tierExpiresAt: iso(47),
+          period: { interval: "MONTH", amount: 399000 },
+          seats: { used: 10, limit: 30 },
+        })}
+        planName="Admin"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+
+    expect(screen.getByText("Admins have no plan")).toBeInTheDocument();
+    expect(screen.queryByText(/^Started/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Expires/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/seats/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
   });
 
   it("shows no expires row and no days on the free plan", () => {
