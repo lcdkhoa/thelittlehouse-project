@@ -579,4 +579,73 @@ describe("learn page — chế độ học thử (D-444)", () => {
       }),
     );
   });
+
+  it("khách học thử ⇒ courseAttachments cho LessonPane là [] dù khoá có tệp; khách share ⇒ nhận đủ tệp khoá (D-444 S1)", async () => {
+    const courseAttachment = {
+      id: "ca-1",
+      name: "Tệp cấp khoá",
+      fileName: "syllabus.pdf",
+      mime: "application/pdf",
+      sizeBytes: 1024,
+    };
+    const OPEN = { isLocked: false, reason: null, unlocksAt: null };
+    const l1 = {
+      id: "l1",
+      type: "READING",
+      lock: OPEN,
+      attachments: [],
+    };
+
+    // 1. Khách học thử (trial=1)
+    mockUser.mockResolvedValue(null as never);
+    mockTrial.mockResolvedValue({
+      lessonId: "l1",
+      enrollHref: "/login?next=%2Fcourses%2Fhe-tieu-hoa",
+    });
+    mockLoader.mockResolvedValue({
+      ...playerData(),
+      modules: [
+        {
+          id: "m1",
+          lock: OPEN,
+          groups: [{ id: null, title: null, lock: null, lessons: [l1] }],
+          lessons: [l1],
+        },
+      ],
+      courseAttachments: [courseAttachment],
+    } as never);
+
+    await renderPage(undefined, { trial: "1", lesson: "l1" });
+
+    expect(mockPane).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseAttachments: [],
+      }),
+    );
+
+    // 2. Khách share (?share=tok)
+    mockPane.mockClear();
+    mockTrial.mockClear();
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
+    mockLoader.mockResolvedValue({
+      ...playerData(),
+      modules: [
+        {
+          id: "m1",
+          lock: OPEN,
+          groups: [{ id: null, title: null, lock: null, lessons: [l1] }],
+          lessons: [l1],
+        },
+      ],
+      courseAttachments: [courseAttachment],
+    } as never);
+
+    await renderPage("tok", { lesson: "l1" });
+
+    expect(mockPane).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseAttachments: [courseAttachment],
+      }),
+    );
+  });
 });
