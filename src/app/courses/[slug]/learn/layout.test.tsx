@@ -6,6 +6,7 @@ import LearnLayout from "./layout";
 // branch the layout took without pulling in the real (server-only) guard.
 vi.mock("@/components/AuthGuard", () => ({ default: () => <div>GUARD</div> }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ resolveShareGuest: vi.fn() }));
 vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
@@ -14,11 +15,13 @@ vi.mock("../../components/ShareLinkNotice", () => ({
 }));
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveShareGuest } from "@/lib/share-access";
 import { getTrialLesson } from "@/lib/course-trial";
 
 const mockHeaders = vi.mocked(headers);
+const mockRedirect = vi.mocked(redirect);
 const mockResolve = vi.mocked(resolveShareGuest);
 const mockTrial = vi.mocked(getTrialLesson);
 const mockUser = vi.mocked(getCurrentUser);
@@ -114,12 +117,11 @@ describe("LearnLayout (D-233 guest bypass)", () => {
       expect(mockTrial).toHaveBeenCalledWith({ slug: "algebra" });
     });
 
-    it("falls through to guard when trial lesson does not exist", async () => {
+    it("redirects to course overview when trial lesson does not exist (D-444 M3)", async () => {
       withPath("/courses/algebra/learn?trial=1");
       mockTrial.mockResolvedValue(null);
       await renderLayout();
-      expect(screen.getByText("GUARD")).toBeInTheDocument();
-      expect(screen.queryByText("PLAYER")).not.toBeInTheDocument();
+      expect(mockRedirect).toHaveBeenCalledWith("/courses/algebra");
     });
 
     it("signed-in user with trial=1 falls through to guard (normal auth)", async () => {

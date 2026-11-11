@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import AuthGuard from "@/components/AuthGuard";
 import { getCurrentUser } from "@/lib/auth";
 import { getTrialLesson } from "@/lib/course-trial";
@@ -68,6 +69,7 @@ export default async function LearnLayout({
       const { slug } = await params;
       const trial = await getTrialLesson({ slug });
       if (trial) return <>{children}</>;
+      redirect(`/courses/${slug}`);
     }
   }
 
