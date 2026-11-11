@@ -134,16 +134,16 @@ export default function MarketingSections({
             const catName = course.categoryName ? resolveLocale(course.categoryName, locale) : null;
             const coverWash =
               idx === 1
-                ? "var(--lh-info-wash, rgba(14, 165, 233, 0.12))"
+                ? "var(--lh-info-wash)"
                 : idx === 2
-                  ? "var(--lh-gold-wash, rgba(234, 179, 8, 0.12))"
-                  : "var(--lh-wash-strong, rgba(20, 184, 166, 0.12))";
+                  ? "var(--lh-gold-wash)"
+                  : "var(--lh-wash-strong)";
             const coverColor =
               idx === 1
-                ? "var(--lh-info, #0284c7)"
+                ? "var(--lh-info)"
                 : idx === 2
-                  ? "var(--lh-gold, #ca8a04)"
-                  : "var(--lh-action-primary-strong, #0f766e)";
+                  ? "var(--lh-gold)"
+                  : "var(--lh-action-primary-strong)";
 
             return (
               <Box
@@ -157,7 +157,7 @@ export default function MarketingSections({
                   p: 2.5,
                   borderRadius: "var(--lh-radius-card)",
                   bgcolor: "var(--lh-surface-card, background.paper)",
-                  boxShadow: "0 0 0 1px var(--lh-border-subtle, rgba(0, 0, 0, 0.08))",
+                  boxShadow: "0 0 0 1px var(--lh-border-subtle)",
                   textDecoration: "none",
                   color: "inherit",
                   minWidth: 0,
@@ -290,7 +290,7 @@ export default function MarketingSections({
                         pr: { xs: 1.5, sm: 2 },
                         textAlign: "right",
                         borderRight: "2px solid",
-                        borderColor: "var(--lh-margin-rule, #ef4444)",
+                        borderColor: "error.light",
                         fontWeight: 600,
                         minWidth: 0,
                       }}
@@ -463,14 +463,10 @@ export default function MarketingSections({
             fontWeight: 600,
             borderRadius: "var(--lh-radius-control)",
             textTransform: "none",
-            bgcolor:
-              lane === "teacher"
-                ? "var(--lh-action-primary, primary.main)"
-                : "var(--lh-pen, #dc2626)",
-            color: "#fff",
+            bgcolor: lane === "teacher" ? "var(--lh-action-primary)" : "error.dark",
+            color: "common.white",
             "&:hover": {
-              bgcolor:
-                lane === "teacher" ? "var(--lh-action-primary-strong, primary.dark)" : "#b91c1c",
+              bgcolor: lane === "teacher" ? "var(--lh-action-primary-strong)" : "error.dark",
             },
           }}
         >

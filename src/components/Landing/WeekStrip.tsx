@@ -17,7 +17,7 @@ export default function WeekStrip({ title, milestones }: WeekStripProps) {
     <Box
       component="section"
       sx={{
-        bgcolor: "var(--lh-surface-raised, rgba(0, 0, 0, 0.02))",
+        bgcolor: "var(--lh-surface-raised)",
         py: { xs: 6, md: 10 },
       }}
     >
@@ -71,7 +71,7 @@ export default function WeekStrip({ title, milestones }: WeekStripProps) {
                     pr: { xs: 1.5, sm: 2 },
                     textAlign: "right",
                     borderRight: "2px solid",
-                    borderColor: "var(--lh-margin-rule, #ef4444)",
+                    borderColor: "error.light",
                     minWidth: 0,
                   }}
                 >
@@ -81,7 +81,7 @@ export default function WeekStrip({ title, milestones }: WeekStripProps) {
                     sx={{
                       fontFamily: "var(--font-display)",
                       fontWeight: 700,
-                      color: "var(--lh-pen, #dc2626)",
+                      color: "error.dark",
                       minWidth: 0,
                     }}
                   >

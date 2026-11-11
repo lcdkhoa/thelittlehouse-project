@@ -240,16 +240,10 @@ export default function Landing({
                 fontWeight: 600,
                 borderRadius: "var(--lh-radius-control)",
                 textTransform: "none",
-                bgcolor:
-                  lane === "teacher"
-                    ? "var(--lh-action-primary, primary.main)"
-                    : "var(--lh-pen, #dc2626)",
-                color: "#fff",
+                bgcolor: lane === "teacher" ? "var(--lh-action-primary)" : "error.dark",
+                color: "common.white",
                 "&:hover": {
-                  bgcolor:
-                    lane === "teacher"
-                      ? "var(--lh-action-primary-strong, primary.dark)"
-                      : "#b91c1c",
+                  bgcolor: lane === "teacher" ? "var(--lh-action-primary-strong)" : "error.dark",
                 },
               }}
             >

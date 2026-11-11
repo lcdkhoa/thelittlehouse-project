@@ -27,15 +27,12 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
         "--sheet-m": { xs: "72px", sm: "104px" },
         position: "relative",
         bgcolor: "var(--lh-surface-card, background.paper)",
-        borderRadius: "var(--lh-radius-sheet)",
-        backgroundImage:
-          "linear-gradient(transparent 35px, var(--lh-border-subtle, rgba(0, 0, 0, 0.08)) 35px)",
+        borderRadius: "var(--lh-radius-xl)",
+        backgroundImage: "linear-gradient(transparent 35px, var(--lh-border-subtle) 35px)",
         backgroundSize: "100% 36px",
         backgroundPosition: "0 28px",
-        boxShadow: (theme) =>
-          theme.vars
-            ? "0 1px 2px rgba(var(--lh-shadow-rgb, 0, 0, 0), 0.05), 0 18px 40px -22px rgba(var(--lh-shadow-rgb, 0, 0, 0), 0.28)"
-            : "0 1px 2px rgba(0, 0, 0, 0.05), 0 18px 40px -22px rgba(0, 0, 0, 0.28)",
+        boxShadow: () =>
+          "0 1px 2px rgba(var(--lh-shadow-rgb), 0.05), 0 18px 40px -22px rgba(var(--lh-shadow-rgb), 0.28)",
         p: {
           xs: "28px 16px 28px calc(var(--sheet-m) + 14px)",
           sm: "28px 32px 28px calc(var(--sheet-m) + 20px)",
@@ -53,7 +50,7 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
           bottom: 0,
           left: "var(--sheet-m)",
           width: 1.5,
-          bgcolor: "var(--lh-margin-rule, #ef4444)",
+          bgcolor: "error.light",
         },
       }}
     >
@@ -89,7 +86,7 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
             lineHeight: "36px",
             whiteSpace: "nowrap",
             fontFamily: "var(--lh-font-hand)",
-            color: "var(--lh-pen, #dc2626)",
+            color: "error.dark",
             fontWeight: 600,
             fontVariantNumeric: "tabular-nums",
           }}
@@ -118,7 +115,7 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
             lineHeight: "36px",
             whiteSpace: "nowrap",
             fontFamily: "var(--lh-font-hand)",
-            color: "var(--lh-pen, #dc2626)",
+            color: "error.dark",
             fontWeight: 600,
             fontVariantNumeric: "tabular-nums",
           }}
@@ -201,7 +198,7 @@ export default function GradebookProofCard({ copy, seatCap }: GradebookProofCard
             textAlign: "right",
             lineHeight: "36px",
             whiteSpace: "nowrap",
-            color: "var(--lh-pen, #dc2626)",
+            color: "error.dark",
             fontWeight: 600,
           }}
         >
