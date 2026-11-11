@@ -15,7 +15,14 @@ import {
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
-import { CheckIcon, HeadphonesIcon, ImageIcon, SparkleIcon, VideoIcon } from "@/components/icons";
+import {
+  CheckIcon,
+  HeadphonesIcon,
+  ImageIcon,
+  SparkleIcon,
+  UploadIcon,
+  VideoIcon,
+} from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
 import ModernAlert from "@/components/ModernAlert";
@@ -892,10 +899,13 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         title={isTrash ? t("teach.media.trashTitle") : t("teach.media.listTitle")}
         count={total || undefined}
         toolbar={
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ alignItems: "center" }}
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              alignItems: { xs: "stretch", sm: "center" },
+              gap: 1.5,
+            }}
           >
             <ModernSearchBar
               id="teach-media-search"
@@ -924,11 +934,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 buttonVariant="primary"
                 onClick={() => setUploadOpen(true)}
                 sx={{ ml: { sm: "auto" }, width: { xs: "100%", sm: "auto" } }}
+                startIcon={<UploadIcon size={16} />}
               >
                 {t("teach.media.uploadCta")}
               </ModernButton>
             )}
-          </Stack>
+          </Box>
         }
         bodyPadding={false}
       >

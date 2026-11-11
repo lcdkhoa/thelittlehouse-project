@@ -147,6 +147,13 @@ describe("MediaManager list", () => {
       expect(screen.getByRole("button", { name: /^Trash/ })).toHaveTextContent("Trash0"),
     );
   });
+
+  it("the upload button carries an icon", async () => {
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    const button = screen.getByRole("button", { name: /upload/i });
+    expect(button.querySelector("svg")).toBeInTheDocument();
+  });
 });
 
 describe("MediaManager detail drawer", () => {
@@ -694,7 +701,9 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     // Go to page 2 first.
-    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
+    fireEvent.click(
+      within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }),
+    );
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
