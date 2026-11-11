@@ -1,0 +1,152 @@
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .fp { --ink:#17241F; --ink2:#5A6862; --hint:#7B8681; --dis:#A3ADA8; --pine:#1E5B47; --pine-d:#164536; --pine-t:#E8F1EC; --focus:rgba(30,91,71,.16);
+        --border:#DFE3E0; --border2:#C9D1CD; --subtle:#F3F5F3; --line:#E7E9E6; --line2:#F0F2F0;
+        font-family:"Be Vietnam Pro",system-ui,sans-serif; color:var(--ink); }
+  .fp * { box-sizing:border-box; }
+  .fp svg.i { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .fp .app { display:grid; grid-template-columns:208px minmax(0,1fr); background:#fff; border:1px solid #E6E6E1; border-radius:14px; overflow:visible; }
+  .fp nav { background:#F6F7F5; border-right:1px solid var(--line); padding:16px 10px; font-size:13px; border-radius:14px 0 0 14px; }
+  .fp nav .brand { font-family:"Bricolage Grotesque"; font-weight:700; padding:4px 10px 14px; font-size:15px; }
+  .fp nav .grp { font-size:11.5px; color:var(--hint); padding:12px 10px 6px; }
+  .fp nav a { display:flex; gap:9px; align-items:center; padding:7px 10px; border-radius:8px; color:#36433E; }
+  .fp nav a.on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.06); position:relative; }
+  .fp nav a.on::before { content:""; position:absolute; left:-10px; top:6px; bottom:6px; width:3px; border-radius:2px; background:var(--pine); }
+  .fp nav a .n { margin-left:auto; font-size:11px; color:var(--hint); }
+  .fp main { padding:20px 24px 18px; min-width:0; position:relative; }
+  .fp .top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+  .fp h1 { font-family:"Bricolage Grotesque"; font-weight:600; font-size:21px; margin:0; }
+  .fp .kpis { display:flex; gap:18px; font-size:12.5px; color:var(--ink2); margin-top:4px; }
+  .fp .kpis b { color:var(--ink); }
+  .fp .primary { display:inline-flex; gap:6px; align-items:center; background:var(--pine); color:#fff; border-radius:8px; padding:0 13px; height:34px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+
+  /* toolbar — 360f SearchBar + FilterPopup trigger, Nhà Nhỏ colours */
+  .fp .tb { display:flex; align-items:center; gap:8px; margin:18px 0 12px; }
+  .fp .search { width:240px; height:34px; display:inline-flex; align-items:center; gap:6px; padding:0 8px; border:1px solid var(--border); border-radius:8px; background:#FAFBFA; font-size:12.5px; color:var(--dis); }
+  .fp .search.exp { width:320px; background:#fff; border-color:var(--pine); box-shadow:0 0 0 3px var(--focus); color:var(--ink); }
+  .fp .search .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fp .search .si { width:18px; height:18px; color:var(--dis); }
+  .fp .search.exp .si { color:var(--pine); }
+  .fp .kbd { font-size:11px; color:var(--hint); border:1px solid #E3E6E4; border-bottom-width:2px; border-radius:5px; padding:0 5px; line-height:17px; background:#fff; }
+  .fp .trig { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 12px; border:1px solid var(--border); border-radius:8px; background:transparent; font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; }
+  .fp .trig.open { border-color:var(--pine); background:var(--subtle); }
+  .fp .badge { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--pine); color:#fff; font-size:12px; font-weight:500; margin-left:4px; }
+  .fp .count { margin-left:auto; font-size:12.5px; color:var(--ink2); white-space:nowrap; }
+  .fp .count b { color:var(--ink); }
+
+  /* popover — 360f FilterPopup */
+  .fp .pop { position:absolute; z-index:5; width:400px; padding:20px; border:1px solid var(--line); border-radius:16px; background:#fff;
+             box-shadow:0 24px 48px -16px rgba(18,40,32,.28), 0 4px 12px -4px rgba(18,40,32,.12); }
+  .fp .sec { margin-bottom:18px; }
+  .fp .st { margin:0 0 10px; font-size:14px; font-weight:700; }
+  .fp .chips { display:flex; flex-wrap:wrap; gap:4px; margin:-3px; }
+  .fp .chip { display:inline-flex; align-items:center; gap:6px; height:32px; margin:3px; padding:0 11px; border:1px solid var(--border); border-radius:8px; background:var(--subtle); font-size:12.5px; font-weight:500; color:var(--ink); white-space:nowrap; }
+  .fp .chip.sel { border-color:var(--pine); color:var(--pine); font-weight:700; box-shadow:inset 0 0 0 1px var(--pine); }
+  .fp .chip .dot { width:7px; height:7px; border-radius:50%; }
+  .fp hr { margin:2px 0 16px; border:0; border-top:1px solid var(--line); }
+  .fp .dg { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .fp .dl { margin:0 0 6px; font-size:11.5px; font-weight:600; color:var(--hint); }
+  .fp .din { height:38px; display:flex; align-items:center; justify-content:space-between; padding:0 10px 0 12px; border:1px solid var(--border2); border-radius:8px; font-size:13px; color:var(--dis); }
+  .fp .din.f { color:var(--ink); }
+  .fp .acts { display:flex; justify-content:space-between; align-items:center; margin-top:22px; }
+  .fp .reset { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--hint); padding:6px 8px; }
+  .fp .reset.dis { opacity:.5; }
+  .fp .apply { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 16px; border-radius:8px; background:var(--pine); color:#fff; font-size:13px; font-weight:700; }
+
+  /* table + pagination (from previous round, kept) */
+  .fp table { width:100%; border-collapse:collapse; font-size:13px; }
+  .fp th { text-align:left; font-weight:500; color:var(--hint); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); background:#FAFBFA; white-space:nowrap; }
+  .fp td { padding:9px 10px; border-bottom:1px solid var(--line2); white-space:nowrap; }
+  .fp td .sub { color:var(--hint); font-size:12px; }
+  .fp .tag { font-size:11.5px; padding:2px 7px; border-radius:6px; background:#EEF2EF; color:#36433E; }
+  .fp .tag.p { background:#F6EBCB; color:#5A4210; }
+  .fp .rowact { display:inline-flex; gap:5px; align-items:center; color:var(--pine); font-weight:600; font-size:12px; }
+  .fp td:last-child, .fp th:last-child { text-align:right; }
+  .fp .pg { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:14px; }
+  .fp .pg .l { display:flex; align-items:center; gap:14px; font-size:12.5px; color:var(--ink2); }
+  .fp .pg .l b { color:var(--ink); font-weight:600; }
+  .fp .size { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 8px 0 10px; border:1px solid var(--border); border-radius:8px; color:var(--ink); }
+  .fp .pages { display:flex; align-items:center; gap:4px; }
+  .fp .pb { min-width:30px; height:30px; padding:0 8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; border-radius:8px; font-size:12.5px; color:#36433E; }
+  .fp .pb.cur { background:var(--pine); color:#fff; font-weight:600; }
+  .fp .pb.nav { border:1px solid var(--border); }
+  .fp .pb.dis { color:#B8C0BC; border-color:#ECEEEC; }
+
+  .fp .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; margin-top:28px; }
+  .fp .mini { position:relative; background:#fff; border:1px solid #E6E6E1; border-radius:14px; padding:16px 18px; min-height:120px; }
+  .fp .mini p { margin:0 0 10px; font-size:12px; color:var(--ink2); }
+  .fp .mini .tb { margin:0; }
+</style>
+
+<div class="fp">
+  <h2>Bộ lọc theo FilterPopup của 360f, màu Nhà Nhỏ</h2>
+  <p class="subtitle">Ô tìm 240px, giãn 320px khi gõ (phím tắt /). Một nút "Bộ lọc" có số đếm mở bảng: nhóm chip chọn nhiều, khoảng ngày Từ/Đến, "Đặt lại" và "Áp dụng". Bảng ở trên đang mở; hai khung dưới là trạng thái đóng.</p>
+
+  <div class="app">
+    <nav>
+      <div class="brand">Quản trị</div>
+      <div class="grp">Người và nội dung</div>
+      <a class="on"><svg class="i" viewBox="0 0 24 24"><path d="M15 19.5v-1.75A3.75 3.75 0 0 0 11.25 14h-4.5A3.75 3.75 0 0 0 3 17.75v1.75"/><circle cx="9" cy="7.5" r="3.5"/><path d="M16 4.13a3.5 3.5 0 0 1 0 6.75M21 19.5v-1.75a3.75 3.75 0 0 0-2.75-3.6"/></svg>Người dùng<span class="n">1.284</span></a>
+      <a><svg class="i" viewBox="0 0 24 24"><path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.5A2.5 2.5 0 0 1 12 6.5V20a2 2 0 0 0-2-2H3.5Z"/><path d="M20.5 5.5A1.5 1.5 0 0 0 19 4h-4.5A2.5 2.5 0 0 0 12 6.5V20a2 2 0 0 1 2-2h6.5Z"/></svg>Khoá học<span class="n">346</span></a>
+      <a><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 5.5 6V12C5.5 16.5 8 19.5 12 20.5 16 19.5 18.5 16.5 18.5 12V6Z"/><path d="M7.5 12.5 10.5 15 16.5 9"/></svg>Chứng chỉ</a>
+      <div class="grp">Tiền</div>
+      <a><svg class="i" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M2.5 10h19"/><path d="M6.5 14.5h4"/></svg>Đơn hàng<span class="n">3 chờ</span></a>
+      <a><svg class="i" viewBox="0 0 24 24"><path d="M4 18.5h16"/><path d="M4.5 18.5 3.25 8.9a.75.75 0 0 1 1.2-.68l4.05 3.13 2.85-5.6a.75.75 0 0 1 1.3 0l2.85 5.6 4.05-3.13a.75.75 0 0 1 1.2.68L19.5 18.5"/></svg>Gói và giá</a>
+      <a><svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.5 13.5V3.5h10l7.1 7.1a2 2 0 0 1 0 2.8Z"/><circle cx="8" cy="8" r="1.4"/></svg>Mã giảm giá</a>
+      <div class="grp">Hệ thống</div>
+      <a><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.94 1.94 0 0 0 3.4 0"/></svg>Thông báo</a>
+      <a><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Nhật ký</a>
+    </nav>
+
+    <main>
+      <div class="top"><div><h1>Người dùng</h1><div class="kpis"><span><b>212</b> giáo viên</span><span><b>1.067</b> học sinh</span><span><b>38</b> đang trả phí</span></div></div>
+        <span class="primary"><svg class="i" viewBox="0 0 24 24"><path d="M15 19.5v-1.75A3.75 3.75 0 0 0 11.25 14h-4.5A3.75 3.75 0 0 0 3 17.75v1.75"/><circle cx="9" cy="7.5" r="3.5"/><path d="M19 8v6M22 11h-6"/></svg>Tạo tài khoản demo</span></div>
+
+      <div class="tb">
+        <div class="search"><svg class="i si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="t">Tìm tên hoặc email</span><span class="kbd">/</span></div>
+        <span class="trig open"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 8v5.5l-4 2V13Z"/></svg>Bộ lọc<span class="badge">3</span></span>
+        <span class="count"><b>146</b> kết quả</span>
+      </div>
+
+      <div class="pop" style="left:272px; top:136px">
+        <div class="sec"><p class="st">Vai trò</p>
+          <div class="chips"><span class="chip">Học sinh</span><span class="chip sel"><svg class="i" viewBox="0 0 24 24" style="width:13px"><path d="M5 12.5 10 17 19 7.5"/></svg>Giáo viên</span><span class="chip">Quản trị</span></div></div>
+        <div class="sec"><p class="st">Gói</p>
+          <div class="chips"><span class="chip">Free</span><span class="chip sel"><svg class="i" viewBox="0 0 24 24" style="width:13px"><path d="M5 12.5 10 17 19 7.5"/></svg>Premium</span><span class="chip sel"><svg class="i" viewBox="0 0 24 24" style="width:13px"><path d="M5 12.5 10 17 19 7.5"/></svg>Ultra</span></div></div>
+        <hr>
+        <div class="sec" style="margin-bottom:0"><p class="st">Ngày tạo tài khoản</p>
+          <div class="dg">
+            <div><p class="dl">Từ ngày</p><div class="din f">01/10/2026<svg class="i" viewBox="0 0 24 24" style="color:#7B8681"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div></div>
+            <div><p class="dl">Đến ngày</p><div class="din">dd/mm/yyyy<svg class="i" viewBox="0 0 24 24" style="color:#7B8681"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div></div>
+          </div></div>
+        <div class="acts"><span class="reset"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Đặt lại</span><span class="apply"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>Áp dụng</span></div>
+      </div>
+
+      <table>
+        <thead><tr><th>Tên</th><th>Vai trò</th><th>Gói</th><th>Tạo lúc</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Nguyễn Minh Hà<div class="sub">ha.nguyen@truong.edu.vn</div></td><td>Giáo viên</td><td><span class="tag p">Premium</span></td><td>11/11/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+          <tr><td>Đỗ Gia Huy<div class="sub">huy.do@truong.edu.vn</div></td><td>Giáo viên</td><td><span class="tag p">Ultra</span></td><td>05/11/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+          <tr><td>Hoàng Ngọc Mai<div class="sub">mai.hoang@thpt-lequydon.edu.vn</div></td><td>Giáo viên</td><td><span class="tag p">Premium</span></td><td>28/10/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+          <tr><td>Bùi Tuấn Kiệt<div class="sub">kiet.bui@gmail.com</div></td><td>Giáo viên</td><td><span class="tag p">Premium</span></td><td>20/10/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+          <tr><td>Ngô Thanh Tâm<div class="sub">tam.ngo@truong.edu.vn</div></td><td>Giáo viên</td><td><span class="tag p">Ultra</span></td><td>14/10/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+          <tr><td>Phan Đức Long<div class="sub">long.phan@truong.edu.vn</div></td><td>Giáo viên</td><td><span class="tag p">Premium</span></td><td>10/10/2026</td><td><span class="rowact"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>Xem</span></td></tr>
+        </tbody>
+      </table>
+
+      <div class="pg">
+        <div class="l"><span>Hiển thị <b>1–25</b> trên <b>146</b></span><span class="size">25 dòng<svg class="i" viewBox="0 0 24 24" style="width:13px"><path d="m6 9 6 6 6-6"/></svg></span></div>
+        <div class="pages"><span class="pb nav dis"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Trước</span><span class="pb cur">1</span><span class="pb">2</span><span class="pb">3</span><span class="pb" style="min-width:18px;padding:0;color:#7B8681">…</span><span class="pb">6</span><span class="pb nav">Sau<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="pair">
+    <div class="mini"><p>Đóng, chưa lọc: nút "Bộ lọc" không có số đếm. "Đặt lại" trong bảng mờ đi.</p>
+      <div class="tb"><div class="search"><svg class="i si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="t">Tìm tên hoặc email</span><span class="kbd">/</span></div>
+        <span class="trig"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 8v5.5l-4 2V13Z"/></svg>Bộ lọc</span><span class="count"><b>1.284</b> tài khoản</span></div></div>
+    <div class="mini"><p>Đang gõ tìm: ô giãn 320px, viền màu chính, có nút xoá. Bộ lọc đang bật 3 điều kiện.</p>
+      <div class="tb"><div class="search exp"><svg class="i si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="t">truong.edu.vn</span><svg class="i" viewBox="0 0 24 24" style="width:13px;color:#7B8681"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+        <span class="trig"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 8v5.5l-4 2V13Z"/></svg>Bộ lọc<span class="badge">3</span></span><span class="count"><b>94</b> kết quả</span></div></div>
+  </div>
+</div>

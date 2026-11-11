@@ -195,6 +195,7 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 ### 8.2 Ngôn ngữ component — hành động & điều hướng (Foundation C, Batch 1, D-162)
 
 - **`ModernButton`** (`src/components/ModernButton`) — button chuẩn. 5 variant qua `buttonVariant`: `primary` (pine đặc), `secondary` (viền pine), `ghost`, `son` (accent ăn mừng / hành động mạnh — hiếm, ≤1/màn), `straw` (chỉ Ultra). radius 12 / weight 700 / `textTransform:none` lấy từ theme; variant chỉ set màu. Delight: nhấc 1px khi hover + (với `withArrow`) icon mũi tên trượt — đều tắt khi `prefers-reduced-motion`. Thay `ActionButton` cũ (migrate theo từng surface).
+- **Chữ hành động luôn kèm icon (owner chốt 2026-11-11).** Mọi hành động dạng chữ — link cuối hàng ("Sửa", "Đổi", "Đổi vai", "Xem"), nút `ghost`/text, mục menu hành động — có icon đứng **trước** chữ, lấy từ `src/components/icons/` (glyph đúng nghĩa: bút cho Sửa, phong bì cho đổi email…). Không để chữ trần ở mép phải: chữ trần đọc như nhãn, không như chỗ bấm. Icon là trang trí (`aria-hidden`); tên truy cập vẫn là chữ. Áp cho mọi màn mới và mọi màn được làm lại; review/brief phải soát mục này.
 - **`ModernChip`** (`src/components/ModernChip`) — chip trạng thái chuẩn. `tone`: neutral / success / warning / error / info / `son` / `ultra`. `ultra` = straw + `SparkleIcon`; tone feedback dùng leaf/crimson (≠ brand pine/son).
 - **`ModernTabs`** — pill nav; active = primary contained. Giữ nguyên hành vi, radius theo token (`radius.sm`/`radius.xs`).
 
