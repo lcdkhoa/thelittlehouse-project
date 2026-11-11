@@ -7,6 +7,7 @@ import {
   type ClassOverride,
 } from "./class-schedule-core";
 import { viewerOverrideWhere } from "./class-schedule";
+import { getTrialLesson } from "./course-trial";
 import { computeAccessLock, lessonLockTiers, type AccessLock } from "./module-gating";
 import { prisma } from "./prisma";
 import { readGuestUnlockedIds } from "./guest-sign";
@@ -405,16 +406,25 @@ export async function getLessonGate(
         (user.id === mod.course.ownerId || mod.course.teachers.length > 0)));
   // `canView` ở đây mang nghĩa NỘI DUNG (§1.4): mọi người gọi `getLessonGate` đều
   // đang phục vụ nội dung bài — đọc bài, ghi tiến độ, nộp bài, làm quiz, ghi chú,
-  // thảo luận. Một lời mời không còn đủ cho khóa PRIVATE.
+  // thảo luận. Người xem không phiên chỉ xem được nội dung khi có `?share=` hợp lệ
+  // hoặc bài là bài học thử (đợt 4, D-444); `canViewContent` chỉ còn quyết cho
+  // người đã đăng nhập.
   const isGuestWithShare =
     !user && opts.guestToken ? await verifyShareToken(mod.courseId, opts.guestToken) : false;
-  const canView =
-    isOwnerOrAdmin ||
-    isGuestWithShare ||
-    canViewContent(mod.course, user, {
-      invited: mod.course.invites.length > 0,
-      enrolled: mod.course.enrollments.length > 0,
-    });
+  let canView: boolean;
+  if (user) {
+    canView =
+      isOwnerOrAdmin ||
+      canViewContent(mod.course, user, {
+        invited: mod.course.invites.length > 0,
+        enrolled: mod.course.enrollments.length > 0,
+      });
+  } else {
+    const isTrialLesson = isGuestWithShare
+      ? false
+      : (await getTrialLesson({ id: mod.courseId }))?.lessonId === lessonId;
+    canView = isGuestWithShare || isTrialLesson;
+  }
   // Mở khoá khi mô phỏng nằm ở cookie phiên, KHÔNG ở bảng unlock (D-349). Cookie
   // chứa id của MỌI tầng (cuid không trùng giữa các bảng).
   // Chỉ NHÂN SỰ mới được đọc cookie: cookie không ký, nên học sinh tự đặt được —
