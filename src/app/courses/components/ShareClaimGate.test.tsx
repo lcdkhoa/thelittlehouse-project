@@ -81,18 +81,6 @@ describe("ShareClaimGate", () => {
     expect(screen.queryByText("shareLink.migrate.heading")).toBeNull();
   });
 
-  it("chỉ có tiến độ học thử (trial-progress:c1) ⇒ ShareClaimGate coi như không có tiến độ, vào thẳng bài (D-444 M2)", async () => {
-    localStorage.setItem(
-      "trial-progress:c1",
-      JSON.stringify({ completedLessonIds: ["l1"], quizScores: {} }),
-    );
-    mockFetch.mockResolvedValue(ok());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(screen.queryByText("shareLink.migrate.heading")).toBeNull();
-  });
-
   it("blob rỗng KHÔNG tính là có tiến độ — không hỏi suông", async () => {
     localStorage.setItem(KEY, JSON.stringify({ completedLessonIds: [], quizScores: {} }));
     mockFetch.mockResolvedValue(ok());

@@ -269,6 +269,64 @@ describe("GET /api/courses/[id]", () => {
       });
     }
   });
+
+  describe("share token trên khoá PRIVATE (D-444 R2-M2)", () => {
+    it("khách không phiên + share hợp lệ trên khoá PRIVATE ⇒ 200 có media", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetCourseViewAccess.mockResolvedValue(null as never);
+      mockedVerifyShareToken.mockResolvedValue(true);
+      mockedGetCourseDetailById.mockResolvedValue({
+        id: "c1",
+        slug: "intro",
+        modules: [
+          {
+            id: "m1",
+            lessons: [
+              {
+                id: "l2",
+                videoUrl: "https://v/private-second",
+                bunnyVideoId: "bunny-private",
+                audioUrl: "https://a/private",
+                audioTranscript: "Transcript private",
+              },
+            ],
+          },
+        ],
+      } as never);
+
+      const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "valid-share");
+      expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/private-second");
+      expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-private");
+      expect(body.data.modules[0].lessons[0].audioUrl).toBe("https://a/private");
+    });
+
+    it("khách share sai ⇒ 404", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetCourseViewAccess.mockResolvedValue(null as never);
+      mockedVerifyShareToken.mockResolvedValue(false);
+
+      const res = await GET(makeReq(undefined, "?share=invalid-share"), params);
+      expect(res.status).toBe(404);
+      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "invalid-share");
+      expect(mockedGetCourseDetailById).not.toHaveBeenCalled();
+    });
+
+    it("người có phiên chưa ghi danh cầm share khoá PRIVATE ⇒ 404 (token bị bỏ qua)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-student", role: "student" },
+      } as never);
+      mockedGetCourseViewAccess.mockResolvedValue({ canView: false } as never);
+
+      const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+      expect(res.status).toBe(404);
+      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+      expect(mockedGetCourseDetailById).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("PATCH /api/courses/[id]", () => {

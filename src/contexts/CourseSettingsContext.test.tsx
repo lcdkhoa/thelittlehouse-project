@@ -123,4 +123,44 @@ describe("CourseSettingsContext", () => {
       bgType: "image",
     });
   });
+
+  it("khách học thử ghi trial-settings:c1, khách share ghi guest-settings:c1 (D-444 R2-M2)", () => {
+    // Khách share (isGuest=true, isTrial=false)
+    const shareWrapper = ({ children }: { children: ReactNode }) => (
+      <CourseSettingsProvider
+        courseId="c1"
+        initial={initial}
+        resetDefaults={resetDefaults}
+        isGuest
+        isTrial={false}
+      >
+        {children}
+      </CourseSettingsProvider>
+    );
+    const { result: shareResult } = renderHook(() => useCourseSettings(), {
+      wrapper: shareWrapper,
+    });
+    act(() => shareResult.current.update({ bgType: "image" } as never));
+    expect(localStorage.getItem("guest-settings:c1")).toContain("image");
+    expect(localStorage.getItem("trial-settings:c1")).toBeNull();
+
+    // Khách học thử (isGuest=true, isTrial=true)
+    const trialWrapper = ({ children }: { children: ReactNode }) => (
+      <CourseSettingsProvider
+        courseId="c1"
+        initial={initial}
+        resetDefaults={resetDefaults}
+        isGuest
+        isTrial={true}
+      >
+        {children}
+      </CourseSettingsProvider>
+    );
+    const { result: trialResult } = renderHook(() => useCourseSettings(), {
+      wrapper: trialWrapper,
+    });
+    act(() => trialResult.current.update({ bgType: "color" } as never));
+    expect(localStorage.getItem("trial-settings:c1")).toContain("color");
+    expect(localStorage.getItem("guest-settings:c1")).toContain("image");
+  });
 });

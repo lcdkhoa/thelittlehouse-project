@@ -998,5 +998,41 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
       const startBtn = await screen.findByRole("button", { name: "Start Quiz" });
       expect(startBtn).toBeDisabled();
     });
+
+    it("khách học thử ghi nháp vào trial-quiz-draft, khách share ghi guest-quiz-draft (D-444 R2-M2)", async () => {
+      const user = userEvent.setup();
+      // 1. Khách share
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      });
+      const viewShare = renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: false,
+        isGuest: true,
+        courseId: "course1",
+        shareToken: "tok",
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      await user.click(screen.getByText("Option A"));
+      expect(localStorage.getItem("guest-quiz-draft:course1:lesson1")).toBeTruthy();
+      expect(localStorage.getItem("trial-quiz-draft:course1:lesson1")).toBeNull();
+      viewShare.unmount();
+
+      // 2. Khách học thử
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      });
+      const viewTrial = renderRunner({
+        durationMinutes: 10,
+        isAuthenticated: false,
+        isGuest: true,
+        courseId: "course1",
+        shareToken: null,
+      });
+      await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+      await user.click(screen.getByText("Option B"));
+      expect(localStorage.getItem("trial-quiz-draft:course1:lesson1")).toBeTruthy();
+      viewTrial.unmount();
+    });
   });
 });

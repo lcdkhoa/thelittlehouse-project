@@ -316,5 +316,29 @@ describe("useLessonNotes", () => {
       const list = JSON.parse(raw!);
       expect((list as LessonNoteDto[]).find((n) => n.id === "guest-1")).toBeUndefined();
     });
+
+    it("khách học thử ghi trial-notes, khách share ghi guest-notes (D-444 R2-M2)", async () => {
+      // 1. Khách share
+      const { result: shareResult } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, isTrial: false, courseId: "course-1" }),
+      );
+      await waitFor(() => expect(shareResult.current.loaded).toBe(true));
+      await act(async () => {
+        await shareResult.current.create({ body: "Share note" });
+      });
+      expect(localStorage.getItem("guest-notes:course-1")).toContain("Share note");
+      expect(localStorage.getItem("trial-notes:course-1")).toBeNull();
+
+      // 2. Khách học thử
+      const { result: trialResult } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, isTrial: true, courseId: "course-1" }),
+      );
+      await waitFor(() => expect(trialResult.current.loaded).toBe(true));
+      await act(async () => {
+        await trialResult.current.create({ body: "Trial note" });
+      });
+      expect(localStorage.getItem("trial-notes:course-1")).toContain("Trial note");
+      expect(localStorage.getItem("guest-notes:course-1")).not.toContain("Trial note");
+    });
   });
 });
