@@ -3847,6 +3847,13 @@ export const en: Messages = {
   upgrade: {
     title: "Change Subscription Plan",
     comingSoon: "Select Payment Method",
+    amountDue: "Amount due",
+    payWithVietqr: "Pay with VietQR",
+    validity: "Valid",
+    planPrice: "Plan price",
+    providerComingSoon: "Coming soon",
+    prorationCredit: "Credit from {plan}",
+    prorationDaysLeft: "{days} days left",
     checkoutError: "Payment checkout request failed. Please try again.",
     downgradeError: "Downgrade request failed. Please try again.",
     downgradeTitle: "Confirm Downgrade",

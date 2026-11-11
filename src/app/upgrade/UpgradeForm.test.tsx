@@ -46,7 +46,7 @@ describe("UpgradeForm — plan summary + checkout", () => {
   it("shows the plain amount when there is no discount", () => {
     renderWithProviders(<UpgradeForm {...baseProps} />);
     expect(screen.getByText("Premium")).toBeInTheDocument();
-    expect(screen.getByText(/99.000/)).toBeInTheDocument();
+    expect(screen.getAllByText(/99.000/)[0]).toBeInTheDocument();
   });
 
   it("submits checkout and redirects to the gateway URL on success", async () => {
@@ -70,7 +70,7 @@ describe("UpgradeForm — plan summary + checkout", () => {
 
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await u.click(screen.getByRole("button", { name: /pay with vietqr/i }));
 
     await waitFor(() => expect(hrefSpy).toHaveBeenCalledWith("https://pay.example/x"));
     expect(fetch).toHaveBeenCalledWith(
@@ -84,30 +84,30 @@ describe("UpgradeForm — plan summary + checkout", () => {
       jsonResponse({ success: false, error: "PLAN_NOT_FOUND" }, false),
     );
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
 
     await waitFor(() => expect(screen.getByText(/could not be found/i)).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /proceed to payment/i })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /pay with vietqr/i })).not.toBeDisabled();
   });
 
   it("falls back to a generic error message for an unmapped error code", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("network down"));
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
     await waitFor(() => expect(screen.getByText("network down")).toBeInTheDocument());
   });
 
   it("falls back to a generic error message when a non-Error value is thrown", async () => {
     vi.mocked(fetch).mockRejectedValue("just a string rejection");
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
     await waitFor(() => expect(screen.getByText(/something went wrong/i)).toBeInTheDocument());
   });
 
   it("falls back to the generic checkout error when the response carries no error code", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false }, false));
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
     await waitFor(() => expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument());
   });
 
@@ -116,7 +116,7 @@ describe("UpgradeForm — plan summary + checkout", () => {
       jsonResponse({ success: false, error: "SOME_UNMAPPED_CODE" }, false),
     );
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
     await waitFor(() => expect(screen.getByText("SOME_UNMAPPED_CODE")).toBeInTheDocument());
   });
 
@@ -132,7 +132,7 @@ describe("UpgradeForm — plan summary + checkout", () => {
     // fireEvent + waitFor (not userEvent + findByText): this heavy component in
     // the full parallel suite starves the CPU enough that findByText's 1s
     // default races the async checkout->setState, flaking one of the 5 cases.
-    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay with vietqr/i }));
     await waitFor(() => expect(screen.getByText(expected)).toBeInTheDocument());
   });
 });
@@ -183,7 +183,7 @@ describe("UpgradeForm — discount code", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ success: true, data: { redirectUrl: "https://pay.example/y" } }),
     );
-    await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await u.click(screen.getByRole("button", { name: /pay with vietqr/i }));
 
     await waitFor(() =>
       expect(fetch).toHaveBeenLastCalledWith(
@@ -374,8 +374,8 @@ describe("UpgradeForm — downgrade flow", () => {
         }}
       />,
     );
-    // The success alert with the new expiry + bonus-days line renders (not the downgrade path).
-    expect(screen.getByRole("button", { name: /proceed to payment/i })).toBeInTheDocument();
+    // The receipt with the new expiry + bonus-days line renders (not the downgrade path).
+    expect(screen.getByRole("button", { name: /pay with vietqr/i })).toBeInTheDocument();
     expect(screen.getByText(/12/)).toBeInTheDocument();
   });
 
@@ -391,8 +391,8 @@ describe("UpgradeForm — downgrade flow", () => {
         }}
       />,
     );
-    expect(screen.getByRole("button", { name: /proceed to payment/i })).toBeInTheDocument();
-    expect(screen.queryByText(/bonus/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /pay with vietqr/i })).toBeInTheDocument();
+    expect(screen.queryByText(/credit from/i)).not.toBeInTheDocument();
   });
 
   it("defaults convertedDays to 0 in the downgrade proration message when omitted", () => {
@@ -414,7 +414,7 @@ describe("UpgradeForm — downgrade flow", () => {
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...downgradeProps} />);
     expect(screen.getByRole("heading", { name: "Confirm Downgrade" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /proceed to payment/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pay with vietqr/i })).not.toBeInTheDocument();
 
     await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -521,5 +521,97 @@ describe("UpgradeForm — downgrade flow", () => {
         .find((b) => dialog.contains(b))!,
     );
     await waitFor(() => expect(push).toHaveBeenCalled());
+  });
+});
+
+describe("UpgradeForm — receipt layout & payment methods", () => {
+  it("momo and vnpay are shown disabled with coming soon", () => {
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    const momo = screen.getByText("MoMo").closest("[aria-disabled='true']");
+    const vnpay = screen.getByText("VNPay").closest("[aria-disabled='true']");
+    expect(momo).toBeInTheDocument();
+    expect(vnpay).toBeInTheDocument();
+    const comingSoonChips = screen.getAllByText(/coming soon/i);
+    expect(comingSoonChips.length).toBe(2);
+  });
+
+  it("clicking momo then paying still posts provider VIETQR", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: true, data: { redirectUrl: "https://pay.example/x" } }),
+    );
+    const hrefSpy = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: {
+        get href() {
+          return "";
+        },
+        set href(v) {
+          hrefSpy(v);
+        },
+      },
+      writable: true,
+    });
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    const momo = screen.getByText("MoMo");
+    await u.click(momo);
+    await u.click(screen.getByRole("button", { name: /pay with vietqr/i }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/payments/checkout",
+        expect.objectContaining({
+          body: expect.stringContaining('"provider":"VIETQR"'),
+        }),
+      ),
+    );
+  });
+
+  it("proration row shows only when there is a credit", () => {
+    const { rerender } = renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Ultra",
+          bonusDays: 12,
+          newExpiresAt: "2026-09-01T00:00:00.000Z",
+        }}
+      />,
+    );
+    expect(screen.getByText(/credit from premium/i)).toBeInTheDocument();
+    expect(screen.getByText(/12/)).toBeInTheDocument();
+
+    rerender(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Ultra",
+          bonusDays: 0,
+          newExpiresAt: "2026-09-01T00:00:00.000Z",
+        }}
+      />,
+    );
+    expect(screen.queryByText(/credit from premium/i)).not.toBeInTheDocument();
+  });
+
+  it("discount row shows the code", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        autoDiscount={{
+          name: "SUMMER20",
+          type: "PERCENT",
+          value: 20,
+          originalAmount: 99000,
+          discountAmount: 19800,
+          finalAmount: 79200,
+          endsAt: null,
+        }}
+      />,
+    );
+    expect(screen.getByText(/SUMMER20/)).toBeInTheDocument();
   });
 });

@@ -3836,6 +3836,13 @@ export const vi = {
   upgrade: {
     title: "Thay đổi Gói Dịch vụ",
     comingSoon: "Phương thức thanh toán",
+    amountDue: "Cần thanh toán",
+    payWithVietqr: "Thanh toán bằng VietQR",
+    validity: "Hiệu lực",
+    planPrice: "Giá gói",
+    providerComingSoon: "Sắp hoạt động",
+    prorationCredit: "Quy đổi {plan}",
+    prorationDaysLeft: "{days} ngày còn lại",
     checkoutError: "Yêu cầu thanh toán thất bại. Vui lòng thử lại sau.",
     downgradeError: "Không thể hạ cấp. Vui lòng thử lại.",
     downgradeTitle: "Xác nhận Hạ cấp Gói",
