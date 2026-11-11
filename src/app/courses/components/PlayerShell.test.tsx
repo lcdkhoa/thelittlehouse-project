@@ -339,3 +339,18 @@ describe("PlayerShell — quiz countdown chip", () => {
     expect(screen.queryByText(/^\d+:\d{2}$/)).not.toBeInTheDocument();
   });
 });
+
+describe("PlayerShell — guest gate host (D-444 F6)", () => {
+  it("khách share ⇒ vẫn thấy cổng link chia sẻ (guest-gate)", () => {
+    renderWithProviders(
+      <PlayerShell {...baseProps} isGuest={true} shareToken="valid-share-token" />,
+    );
+    expect(screen.getByText("guest-gate")).toBeInTheDocument();
+  });
+
+  it("khách học thử ⇒ không thấy cổng, thấy thẳng nội dung bài (pane-slot)", () => {
+    renderWithProviders(<PlayerShell {...baseProps} isGuest={true} isTrial={true} />);
+    expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
+    expect(screen.getByText("pane-slot")).toBeInTheDocument();
+  });
+});

@@ -68,7 +68,7 @@ export default function PlayerShell({
   resetDefaults,
   courseBg = DEFAULT_COURSE_BACKGROUND,
   isGuest = false,
-  isTrial,
+  isTrial = false,
   simulate = false,
   progress,
   rail,
@@ -100,7 +100,7 @@ export default function PlayerShell({
   pane: ReactNode;
 }) {
   const router = useRouter();
-  const isTrialGuest = isTrial ?? Boolean(isGuest && !shareToken);
+  const isTrialGuest = isTrial;
 
   // Khách truy cập vào URL không có ?lesson= (D-443 #14) ⇒ chuyển hướng về điểm tiếp tục cục bộ
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function PlayerShell({
           </PlayerSideRailProvider>
         </QuizTimerProvider>
       </CourseSettingsProvider>
-      {isGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
+      {isGuest && !isTrialGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
     </SimulationSessionProvider>
   );
 }
