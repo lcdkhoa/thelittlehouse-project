@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Visibility } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
@@ -73,13 +74,9 @@ export function pickTrialLessonId(course: TrialCourseShape, now: Date): string |
   return null;
 }
 
-/**
- * Một hàm server duy nhất quyết định bài học thử; trang và mọi API đều gọi hàm này,
- * không nơi nào tự tính lại.
- */
-export async function getTrialLesson(
+async function fetchTrialLesson(
   where: { id: string } | { slug: string },
-  now: Date = new Date(),
+  now: Date,
 ): Promise<{ courseId: string; slug: string; lessonId: string } | null> {
   const course = await prisma.course.findUnique({
     where,
@@ -126,4 +123,31 @@ export async function getTrialLesson(
   if (!lessonId) return null;
 
   return { courseId: course.id, slug: course.slug, lessonId };
+}
+
+const getTrialLessonCached = cache(
+  async (
+    keyType: "id" | "slug",
+    keyVal: string,
+  ): Promise<{ courseId: string; slug: string; lessonId: string } | null> => {
+    const where = keyType === "id" ? { id: keyVal } : { slug: keyVal };
+    return fetchTrialLesson(where, new Date());
+  },
+);
+
+/**
+ * Một hàm server duy nhất quyết định bài học thử; trang và mọi API đều gọi hàm này,
+ * không nơi nào tự tính lại. Bọc React `cache()` theo khoá id/slug để trong một
+ * request (layout, page, attachments, lesson-gate) chỉ truy vấn DB một lần (D-444 M4).
+ */
+export async function getTrialLesson(
+  where: { id: string } | { slug: string },
+  now?: Date,
+): Promise<{ courseId: string; slug: string; lessonId: string } | null> {
+  if (now !== undefined) {
+    return fetchTrialLesson(where, now);
+  }
+  const keyType = "id" in where ? "id" : "slug";
+  const keyVal = "id" in where ? where.id : where.slug;
+  return getTrialLessonCached(keyType, keyVal);
 }

@@ -212,4 +212,16 @@ describe("getTrialLesson", () => {
 
     await expect(getTrialLesson({ id: "c1" }, NOW)).resolves.toBeNull();
   });
+
+  it("getTrialLesson works when now is omitted (production path wrapped by cache)", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: "c1",
+      slug: "s1",
+      visibility: "PUBLIC",
+      modules: [mod("m1", 0, { lessons: [les("l1", 0)] })],
+    });
+
+    const res = await getTrialLesson({ slug: "s1" });
+    expect(res).toEqual({ courseId: "c1", slug: "s1", lessonId: "l1" });
+  });
 });
