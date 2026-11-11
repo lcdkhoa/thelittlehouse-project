@@ -78,7 +78,7 @@ export function FilterSection({
   children: ReactNode;
 }): JSX.Element {
   return (
-    <Box>
+    <Box sx={{ "&:not(:last-of-type)": { mb: 2.25 } }}>
       <Typography
         component="p"
         sx={{ fontWeight: 700, fontSize: "var(--lh-text-base)", mb: 1.25, color: "text.primary" }}

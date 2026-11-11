@@ -811,6 +811,7 @@ export const vi = {
     reset: "Đặt lại",
     dateFrom: "Từ ngày",
     dateTo: "Đến ngày",
+    datePlaceholder: "dd/mm/yyyy",
     searchInGroup: "Tìm trong nhóm…",
     noOption: "Không có lựa chọn nào khớp",
     // Nhãn nhóm dùng chung cho nhiều bề mặt (/admin/courses, /teach). Đặt ở đây

@@ -12,6 +12,7 @@ vi.mock("@/components/ModernDateTimePicker", () => {
   function MockDateTimePicker({
     id,
     label,
+    placeholder,
     value,
     onChange,
     onRangePreset,
@@ -21,6 +22,7 @@ vi.mock("@/components/ModernDateTimePicker", () => {
   }: {
     id?: string;
     label?: string;
+    placeholder?: string;
     value?: Date | null;
     onChange?: (value: Date | null) => void;
     onRangePreset?: (
@@ -47,7 +49,7 @@ vi.mock("@/components/ModernDateTimePicker", () => {
     return (
       <div>
         <span>{label}</span>
-        <span data-testid={id}>{value ? fmt(value) : ""}</span>
+        <span data-testid={id}>{value ? fmt(value) : (placeholder ?? "")}</span>
         <button type="button" aria-label={`clear-${id}`} onClick={() => onChange?.(null)}>
           clear
         </button>
@@ -174,5 +176,10 @@ describe("FilterDateGroup", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "open-created-from" }));
     expect(screen.getByRole("button", { name: ymd(today) })).toBeDisabled();
+  });
+
+  it("empty fields show the short date placeholder", () => {
+    renderWithProviders(<Harness initial={[]} />, { locale: "vi" });
+    expect(screen.getAllByText("dd/mm/yyyy")).toHaveLength(2);
   });
 });

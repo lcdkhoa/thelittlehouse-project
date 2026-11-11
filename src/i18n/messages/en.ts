@@ -811,6 +811,7 @@ export const en: Messages = {
     reset: "Reset",
     dateFrom: "From",
     dateTo: "To",
+    datePlaceholder: "dd/mm/yyyy",
     searchInGroup: "Search in group…",
     noOption: "No matching option",
     groups: {

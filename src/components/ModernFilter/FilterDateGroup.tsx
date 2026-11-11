@@ -52,6 +52,7 @@ export default function FilterDateGroup({
           labelPlacement="above"
           fullWidth
           label={t("filter.dateFrom")}
+          placeholder={t("filter.datePlaceholder")}
           id={`${group.name}-from`}
           value={display.from}
           rangePresets={rangePresets}
@@ -65,6 +66,7 @@ export default function FilterDateGroup({
           labelPlacement="above"
           fullWidth
           label={t("filter.dateTo")}
+          placeholder={t("filter.datePlaceholder")}
           id={`${group.name}-to`}
           value={display.to}
           rangePresets={rangePresets}
