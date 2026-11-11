@@ -123,14 +123,7 @@ export default function ResultView() {
         amount: orderData.amount,
         provider: orderData.provider,
       }
-    : orderCode
-      ? {
-          orderCode,
-          planKey: "premium",
-          amount: 0,
-          provider: "VIETQR",
-        }
-      : null;
+    : null;
 
   return (
     <PageContainer tier="reading">
@@ -146,6 +139,8 @@ export default function ResultView() {
         <PaymentOutcome
           status={status}
           order={outcomeOrder}
+          orderCode={orderCode}
+          showNoCharge
           pollCount={pollCount}
           role={user?.role ?? null}
         />

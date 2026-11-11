@@ -13,7 +13,7 @@ import {
 import MarginRow from "@/components/MarginRow";
 import StubCard from "@/components/StubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { formatDate, formatVnd } from "@/utils/format";
+import { formatVnd } from "@/utils/format";
 
 export type OutcomeStatus =
   "PAID" | "PENDING" | "FAILED" | "EXPIRED" | "CANCELED" | "verifying" | "unknown";
@@ -30,6 +30,8 @@ export interface OutcomeOrder {
 export interface PaymentOutcomeProps {
   status: OutcomeStatus;
   order: OutcomeOrder | null;
+  orderCode?: string | null;
+  showNoCharge?: boolean;
   pollCount?: number;
   role: "student" | "teacher" | "admin" | null;
 }
@@ -37,6 +39,8 @@ export interface PaymentOutcomeProps {
 export default function PaymentOutcome({
   status,
   order,
+  orderCode,
+  showNoCharge = false,
   pollCount = 0,
   role,
 }: PaymentOutcomeProps) {
@@ -45,6 +49,7 @@ export default function PaymentOutcome({
   const isPaid = status === "PAID";
   const isFailed = status === "FAILED" || status === "EXPIRED" || status === "CANCELED";
   const isPendingOrVerifying = !isPaid && !isFailed;
+  const effectiveCode = order?.orderCode || orderCode || null;
 
   const intervalLabel = order?.interval
     ? (() => {
@@ -147,17 +152,20 @@ export default function PaymentOutcome({
           (status === "verifying"
             ? `${t("common.processing")} (${pollCount}/30)`
             : t("payment.result.pendingBody"))}
-        {isFailed && t("payment.result.failureBody")}
+        {isFailed &&
+          (effectiveCode && !showNoCharge
+            ? t("payment.order.errorBody", { code: effectiveCode })
+            : t("payment.result.failureBody"))}
       </Typography>
 
-      {isFailed && (
+      {isFailed && showNoCharge && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           {t("payment.result.noCharge")}
         </Typography>
       )}
 
-      {/* Receipt StubCard */}
-      {order && (isPaid || isPendingOrVerifying) && (
+      {/* Order Details / Receipt */}
+      {order && (isPaid || isPendingOrVerifying) ? (
         <Box sx={{ textAlign: "left", mb: 3 }}>
           <StubCard
             tone="plain"
@@ -166,84 +174,32 @@ export default function PaymentOutcome({
                 sx={{
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: "space-between",
+                  justifyContent: "center",
+                  alignItems: "center",
                   height: "100%",
-                  gap: 2,
+                  textAlign: "center",
+                  py: 2,
                 }}
               >
-                <Box>
-                  <Typography
-                    sx={{
-                      fontSize: "var(--lh-text-xs)",
-                      color: "text.secondary",
-                      fontWeight: 600,
-                      mb: 0.5,
-                    }}
-                  >
-                    {t("payment.result.amount")}
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 800,
-                      fontSize: "var(--lh-text-2xl)",
-                    }}
-                  >
-                    {formatVnd(order.amount, locale)}
-                  </Typography>
-                </Box>
-
-                {isPaid && (
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                    {role === "teacher" && (
-                      <Button
-                        component={Link}
-                        href="/teach"
-                        variant="contained"
-                        startIcon={<HomeIcon size={18} />}
-                        sx={{
-                          py: 1,
-                          fontWeight: 700,
-                          borderRadius: "var(--lh-radius-md)",
-                          textTransform: "none",
-                        }}
-                      >
-                        {t("payment.result.goToday")}
-                      </Button>
-                    )}
-                    <Button
-                      component={Link}
-                      href="/account/subscription"
-                      variant={role === "teacher" ? "outlined" : "contained"}
-                      startIcon={<CreditCardIcon size={18} />}
-                      sx={{
-                        py: 1,
-                        fontWeight: 600,
-                        borderRadius: "var(--lh-radius-md)",
-                        textTransform: "none",
-                      }}
-                    >
-                      {t("payment.result.viewMyPlan")}
-                    </Button>
-                  </Box>
-                )}
-
-                {isPendingOrVerifying && (
-                  <Button
-                    component={Link}
-                    href="/account/subscription"
-                    variant="outlined"
-                    startIcon={<CreditCardIcon size={18} />}
-                    sx={{
-                      py: 1,
-                      fontWeight: 600,
-                      borderRadius: "var(--lh-radius-md)",
-                      textTransform: "none",
-                    }}
-                  >
-                    {t("payment.result.viewMyPlan")}
-                  </Button>
-                )}
+                <Typography
+                  sx={{
+                    fontSize: "var(--lh-text-xs)",
+                    color: "text.secondary",
+                    fontWeight: 600,
+                    mb: 0.5,
+                  }}
+                >
+                  {t("payment.result.amount")}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 800,
+                    fontSize: "var(--lh-text-2xl)",
+                  }}
+                >
+                  {formatVnd(order.amount, locale)}
+                </Typography>
               </Box>
             }
           >
@@ -263,19 +219,48 @@ export default function PaymentOutcome({
             <MarginRow margin={t("payment.result.provider")}>
               <Typography sx={{ fontWeight: 600 }}>{order.provider}</Typography>
             </MarginRow>
-
-            {order.expiresAt && (
-              <MarginRow margin={t("upgrade.validity")}>
-                <Typography variant="body2">{formatDate(order.expiresAt, locale)}</Typography>
-              </MarginRow>
-            )}
           </StubCard>
         </Box>
-      )}
+      ) : effectiveCode ? (
+        <Box sx={{ maxWidth: 440, mx: "auto", mb: 3, textAlign: "left" }}>
+          <MarginRow margin={t("payment.result.orderCode")}>
+            <Typography sx={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>
+              {effectiveCode}
+            </Typography>
+          </MarginRow>
+        </Box>
+      ) : null}
 
-      {/* Buttons for Failed */}
-      {isFailed && (
-        <Box sx={{ display: "flex", justifyContent: "center", gap: 2 }}>
+      {/* Buttons */}
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 1.5,
+          mt: 3,
+        }}
+      >
+        {isPaid && role === "teacher" && (
+          <Button
+            component={Link}
+            href="/teach"
+            variant="contained"
+            startIcon={<HomeIcon size={18} />}
+            sx={{
+              py: 1.25,
+              px: 3,
+              fontWeight: 700,
+              borderRadius: "var(--lh-radius-md)",
+              textTransform: "none",
+            }}
+          >
+            {t("payment.result.goToday")}
+          </Button>
+        )}
+
+        {isFailed && (
           <Button
             component={Link}
             href="/pricing"
@@ -289,10 +274,26 @@ export default function PaymentOutcome({
               textTransform: "none",
             }}
           >
-            {t("payment.result.viewPlans")}
+            {t("payment.result.retry")}
           </Button>
-        </Box>
-      )}
+        )}
+
+        <Button
+          component={Link}
+          href="/account/subscription"
+          variant={isPaid && role === "teacher" ? "outlined" : isFailed ? "outlined" : "contained"}
+          startIcon={<CreditCardIcon size={18} />}
+          sx={{
+            py: 1.25,
+            px: 3,
+            fontWeight: 600,
+            borderRadius: "var(--lh-radius-md)",
+            textTransform: "none",
+          }}
+        >
+          {t("payment.result.viewMyPlan")}
+        </Button>
+      </Box>
     </Box>
   );
 }

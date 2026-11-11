@@ -407,4 +407,51 @@ describe("OrderView — polling and lifecycle", () => {
     expect(btn).toBeInTheDocument();
     expect(btn.querySelector("svg")).toBeInTheDocument();
   });
+
+  it("times out after 15 minutes: sets EXPIRED, shows orderCode, and omits not-charged message", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Advance 15 minutes + 5 seconds to trigger timeout
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000 + 5000);
+    });
+
+    // Order code is preserved in failed/expired outcome
+    expect(screen.getByText("LH99887766")).toBeInTheDocument();
+    // Must NOT say you were not charged
+    expect(
+      screen.queryByText(/không có khoản nào bị trừ|you were not charged/i),
+    ).not.toBeInTheDocument();
+  });
 });

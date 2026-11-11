@@ -68,6 +68,22 @@ describe("ResultView — polling and outcomes", () => {
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("does not invent receipt data while the order is unknown", async () => {
+    // Hang fetch so it stays in verifying without orderData
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+
+    renderWithProviders(<ResultView />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByText("LH11223344")).toBeInTheDocument();
+    // Must NOT invent 0 ₫ or PREMIUM
+    expect(screen.queryByText(/0\s*₫|0đ|\$0/)).not.toBeInTheDocument();
+    expect(screen.queryByText("PREMIUM")).not.toBeInTheDocument();
+  });
+
   it("shows failure for EXPIRED and stops polling", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({
