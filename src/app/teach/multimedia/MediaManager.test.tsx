@@ -584,7 +584,8 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
-    await user.click(screen.getByRole("button", { name: /last 7 days/i }));
+    await user.click(screen.getByLabelText(/from|từ ngày/i));
+    await user.click(await screen.findByRole("button", { name: /last 7 days/i }));
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() => {
       const urls = fetchMock.mock.calls.map((c) => String(c[0]));
@@ -600,7 +601,8 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
-    await user.click(screen.getByRole("button", { name: /last 7 days/i }));
+    await user.click(screen.getByLabelText(/from|từ ngày/i));
+    await user.click(await screen.findByRole("button", { name: /last 7 days/i }));
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() => {
       const withFrom = fetchMock.mock.calls
@@ -617,7 +619,9 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
-    await user.click(screen.getByRole("button", { name: /^today$/i }));
+    await user.click(screen.getByLabelText(/from|từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: /^today$/i });
+    await user.click(todayBtns[0]);
     await user.click(screen.getByRole("button", { name: /áp dụng|apply/i }));
     await waitFor(() => {
       const urls = fetchMock.mock.calls.map((c) => String(c[0]));

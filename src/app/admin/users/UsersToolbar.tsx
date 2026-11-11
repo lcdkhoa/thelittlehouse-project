@@ -5,7 +5,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
 import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
@@ -105,12 +105,12 @@ export default function UsersToolbar({
 
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
-      <ModernTextField
-        kind="search"
+      <ModernSearchBar
+        id="admin-users-search"
         aria-label={t("admin.users.searchPlaceholder")}
         placeholder={t("admin.users.searchPlaceholder")}
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={setQ}
         onClear={() => {
           setQ("");
           navigate("", applied);
@@ -118,8 +118,6 @@ export default function UsersToolbar({
         onKeyDown={(e) => {
           if (e.key === "Enter") navigate(q, applied);
         }}
-        size="small"
-        sx={{ flex: 1, width: "100%" }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
       <ModernButton buttonVariant="secondary" size="small" onClick={() => setDemoDialogOpen(true)}>

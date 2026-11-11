@@ -8,7 +8,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { BANK_TYPES } from "./bank-types";
@@ -159,16 +159,16 @@ export default function BankPickerDialog({
         </ModernAlert>
       ) : null}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
-        <ModernTextField
-          size="small"
+        <ModernSearchBar
+          id="bank-picker-search"
           aria-label={t("teach.bank.search")}
           placeholder={t("teach.bank.search")}
           value={q}
-          onChange={(e) => {
+          onChange={(val) => {
             setPage(1);
-            setQ(e.target.value);
+            setQ(val);
           }}
-          sx={{ flex: 1 }}
+          shortcut={false}
         />
         <ModernFilter
           config={filterConfig}

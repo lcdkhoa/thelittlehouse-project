@@ -4,7 +4,7 @@ import { Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
 import { COURSE_LEVELS } from "@/lib/validation";
@@ -108,12 +108,12 @@ export default function CoursesToolbar({
 
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
-      <ModernTextField
-        kind="search"
+      <ModernSearchBar
+        id="admin-courses-search"
         aria-label={t("admin.courses.searchPlaceholder")}
         placeholder={t("admin.courses.searchPlaceholder")}
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={setQ}
         onClear={() => {
           setQ("");
           navigate("", applied);
@@ -121,8 +121,6 @@ export default function CoursesToolbar({
         onKeyDown={(e) => {
           if (e.key === "Enter") navigate(q, applied);
         }}
-        size="small"
-        sx={{ flex: 1, width: "100%" }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
     </Stack>

@@ -28,6 +28,7 @@ import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernTextField from "@/components/ModernTextField";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -897,28 +898,19 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
-            {isTrash ? null : (
-              <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
-                {t("teach.media.uploadCta")}
-              </ModernButton>
-            )}
-            <ModernTextField
-              size="small"
-              kind="search"
-              // Nhãn ẩn: hàng công cụ này cố ý không có nhãn nhìn thấy, nhưng
-              // `placeholder` KHÔNG phải tên khả truy cập — nó biến mất khi gõ.
+            <ModernSearchBar
+              id="teach-media-search"
               aria-label={t("teach.media.search")}
               placeholder={t("teach.media.search")}
               value={q}
-              onChange={(e) => {
+              onChange={(val) => {
                 setPage(1);
-                setQ(e.target.value);
+                setQ(val);
               }}
               onClear={() => {
                 setPage(1);
                 setQ("");
               }}
-              sx={{ flex: 1 }}
             />
             <ModernFilter
               config={filterConfig}
@@ -928,6 +920,15 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 setFilters(next);
               }}
             />
+            {isTrash ? null : (
+              <ModernButton
+                buttonVariant="primary"
+                onClick={() => setUploadOpen(true)}
+                sx={{ ml: { sm: "auto" }, width: { xs: "100%", sm: "auto" } }}
+              >
+                {t("teach.media.uploadCta")}
+              </ModernButton>
+            )}
           </Stack>
         }
         bodyPadding={false}

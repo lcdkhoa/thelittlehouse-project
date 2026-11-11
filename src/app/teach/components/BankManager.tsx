@@ -39,6 +39,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernField from "@/components/ModernField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
@@ -476,23 +477,19 @@ export default function BankManager() {
         count={total || undefined}
         toolbar={
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-            <ModernTextField
-              size="small"
-              kind="search"
-              // Nhãn ẩn: hàng công cụ cố ý không có nhãn nhìn thấy, và
-              // `placeholder` biến mất khi gõ nên không phải tên khả truy cập.
+            <ModernSearchBar
+              id="bank-manager-search"
               aria-label={t("teach.bank.search")}
               placeholder={t("teach.bank.search")}
               value={q}
-              onChange={(e) => {
+              onChange={(val) => {
                 setPage(1);
-                setQ(e.target.value);
+                setQ(val);
               }}
               onClear={() => {
                 setPage(1);
                 setQ("");
               }}
-              sx={{ flex: 1 }}
             />
             <ModernFilter
               config={filterConfig}

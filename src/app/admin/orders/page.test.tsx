@@ -98,7 +98,9 @@ describe("/admin/orders — filter → query param", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const url = lastFetchUrl();
@@ -112,7 +114,8 @@ describe("/admin/orders — filter → query param", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "7 ngày qua" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    await user.click(await screen.findByRole("button", { name: "7 ngày qua" }));
     await apply(user);
 
     const url = lastFetchUrl();
@@ -127,7 +130,6 @@ describe("/admin/orders — filter → query param", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     const url = lastFetchUrl();
@@ -159,7 +161,6 @@ describe("/admin/orders — đổi filter thì về trang 1", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     expect(replace).not.toHaveBeenCalled();

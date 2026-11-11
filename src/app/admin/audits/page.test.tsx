@@ -118,7 +118,9 @@ describe("/admin/audits — filter → query param", () => {
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const url = lastFetchUrl();
@@ -132,7 +134,6 @@ describe("/admin/audits — filter → query param", () => {
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     const url = lastFetchUrl();
@@ -151,7 +152,9 @@ describe("/admin/audits — phân trang giữ filter", () => {
 
     await openFilter(user);
     await user.click(screen.getByRole("button", { name: "Người dùng" }));
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const hrefs = screen

@@ -9,7 +9,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
@@ -331,15 +331,13 @@ function AdminOrdersInner() {
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
-            <ModernTextField
-              kind="search"
+            <ModernSearchBar
+              id="admin-orders-search"
               aria-label={t("admin.orders.searchPlaceholder")}
               placeholder={t("admin.orders.searchPlaceholder")}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={setQ}
               onClear={() => setQ("")}
-              size="small"
-              sx={{ flex: 1, width: "100%" }}
             />
             <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
           </Stack>

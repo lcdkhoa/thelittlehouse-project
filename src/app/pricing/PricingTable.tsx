@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, MinusIcon } from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernToggle from "@/components/ModernToggle";
 import CampaignBadge from "@/components/CampaignBadge";
 import {
@@ -512,15 +512,13 @@ export default function PricingTable({
             gap: 2,
           }}
         >
-          <ModernTextField
-            kind="search"
-            size="small"
+          <ModernSearchBar
+            id="pricing-search"
             aria-label={t("pricing.searchPlaceholder")}
             placeholder={t("pricing.searchPlaceholder")}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={setSearchTerm}
             onClear={() => setSearchTerm("")}
-            sx={{ maxWidth: { sm: 300 }, width: "100%" }}
           />
           {/* With a single plan every feature is trivially "identical", so the
               toggle would empty the entire table and read as a broken page. */}

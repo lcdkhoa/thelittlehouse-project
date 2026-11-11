@@ -150,7 +150,7 @@ describe("UsersToolbar — ModernFilter", () => {
     const user = userEvent.setup();
     renderToolbar({ initialRole: "teacher", initialStatus: "banned" });
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: /xoá lọc|clear/i }));
+    await user.click(screen.getByRole("button", { name: /xoá lọc|clear|đặt lại|reset/i }));
     expect(push).toHaveBeenCalledWith("/admin/users");
   });
 });

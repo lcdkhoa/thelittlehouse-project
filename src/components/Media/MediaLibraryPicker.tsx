@@ -7,7 +7,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFilterParams, countActiveFilters, type FilterValues } from "@/lib/filter-params";
 
@@ -173,14 +173,13 @@ export default function MediaLibraryPicker({
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
-        <ModernTextField
+        <ModernSearchBar
+          id="media-library-search"
           aria-label={t("editor.media.librarySearch")}
           placeholder={t("editor.media.librarySearch")}
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          fullWidth
-          size="small"
-          sx={{ flex: 1 }}
+          onChange={setQ}
+          shortcut={false}
         />
         <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
       </Stack>

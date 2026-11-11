@@ -6,7 +6,7 @@ import { Box, CircularProgress, Stack } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernPanel from "@/components/ModernPanel";
 import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -142,15 +142,13 @@ function AdminAuditsInner() {
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
-            <ModernTextField
-              kind="search"
+            <ModernSearchBar
+              id="admin-audits-search"
               aria-label={t("admin.audits.actorPlaceholder")}
               placeholder={t("admin.audits.actorPlaceholder")}
               value={actor}
-              onChange={(e) => setActor(e.target.value)}
+              onChange={setActor}
               onClear={() => setActor("")}
-              size="small"
-              sx={{ flex: 1, width: "100%" }}
             />
             <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
           </Stack>
