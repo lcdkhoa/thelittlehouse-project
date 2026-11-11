@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { AccountTicketData } from "@/lib/account-ticket";
+import { formatDate } from "@/utils/format";
 import ProfileTicket from "./ProfileTicket";
 
 vi.mock("nextjs-toploader/app", () => ({
@@ -119,20 +120,35 @@ describe("ProfileTicket — five visual variants", () => {
     expect(screen.queryByText("Ultra")).not.toBeInTheDocument();
   });
 
-  it("renders free variant with Free, student limit line, link to /pricing, and no seats count", () => {
+  it("renders free variant with planName from data, student limit line, link to /pricing, and no seats count", () => {
     const data = ticketData({
       role: "teacher",
       billing: true,
       planKey: "free",
+      planName: "Gói Khởi Đầu",
       seats: { used: 3, limit: 15 },
     });
     renderTicket(data);
 
-    expect(screen.getByText("Free")).toBeInTheDocument();
+    expect(screen.getByText("Gói Khởi Đầu")).toBeInTheDocument();
     expect(screen.getByText("15 students — enough for one class.")).toBeInTheDocument();
     const pricingLink = screen.getByRole("link", { name: /see plans/i });
     expect(pricingLink).toHaveAttribute("href", "/pricing");
     expect(screen.queryByText(/seats/i)).not.toBeInTheDocument();
+  });
+
+  it("free variant with null seats omits student count line", () => {
+    const data = ticketData({
+      role: "teacher",
+      billing: true,
+      planKey: "free",
+      planName: "Gói Miễn Phí",
+      seats: null,
+    });
+    renderTicket(data);
+
+    expect(screen.getByText("Gói Miễn Phí")).toBeInTheDocument();
+    expect(screen.queryByText(/students/i)).not.toBeInTheDocument();
   });
 
   it("renders student variant with student never pay line, no plan name, and no pricing link", () => {
@@ -334,8 +350,12 @@ describe("ProfileTicket — avatar & meta behavior", () => {
   });
 
   it("formats the joined date using the Vietnamese locale when locale is vi", () => {
-    renderTicket(ticketData({ memberSince: "2026-03-15T00:00:00.000Z" }), "vi");
+    const memberSince = "2026-03-15T00:00:00.000Z";
+    renderTicket(ticketData({ memberSince }), "vi");
     expect(screen.getByText(/Thành viên từ/)).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(formatDate(new Date(memberSince), "vi"))),
+    ).toBeInTheDocument();
   });
 
   it("omits the joined date when the user has no createdAt, and falls back to email for the display name", () => {

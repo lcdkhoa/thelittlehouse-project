@@ -428,6 +428,37 @@ describe("ProfileDetails — rendering and editing rows", () => {
     expect(screen.getByText("Jane Doe")).toBeInTheDocument();
   });
 
+  it("Escape cancels the gender row", () => {
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ gender: "male" }) }));
+    renderDetails();
+    fireEvent.click(screen.getByRole("button", { name: /edit gender/i }));
+    expect(screen.getByRole("button", { name: /^female$/i })).toBeInTheDocument();
+
+    const femaleBtn = screen.getByRole("button", { name: /^female$/i });
+    fireEvent.keyDown(femaleBtn, { key: "Escape" });
+
+    expect(screen.queryByRole("button", { name: /^female$/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Male")).toBeInTheDocument();
+  });
+
+  it("Escape cancels the dateOfBirth row, but ignores if defaultPrevented", () => {
+    mockedAuth.mockReturnValue(authState({ user: baseUser({ dateOfBirth: "1990-01-01" }) }));
+    renderDetails();
+    fireEvent.click(screen.getByRole("button", { name: /edit date of birth/i }));
+    const input = screen.getByLabelText(/date of birth/i);
+
+    // Event with defaultPrevented: true should NOT close the row
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    event.preventDefault();
+    input.dispatchEvent(event);
+    expect(screen.getByLabelText(/date of birth/i)).toBeInTheDocument();
+
+    // Normal Escape cancels the row
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: /date of birth/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /edit date of birth/i })).toBeInTheDocument();
+  });
+
   it("language row toggles the locale", () => {
     renderDetails(ticketData(), "en");
     expect(screen.getByText("English")).toBeInTheDocument();

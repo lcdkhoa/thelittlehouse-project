@@ -422,7 +422,7 @@ export const en: Messages = {
       description: "Choose what we may send to your inbox.",
       marketing: "Promotions and sale campaigns",
       marginLabel: "Promotions",
-      marketingHint: "Occasionally, at most twice a month.",
+      marketingHint: "You can turn this off at any time.",
       saveFailed: "Could not save your notification choice. Please try again.",
     },
     profile: {

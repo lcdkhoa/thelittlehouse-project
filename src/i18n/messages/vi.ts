@@ -428,7 +428,7 @@ export const vi = {
       description: "Quản lý các nội dung thông báo mà bạn muốn nhận qua email.",
       marketing: "Tin khuyến mãi và ưu đãi",
       marginLabel: "Khuyến mãi",
-      marketingHint: "Thỉnh thoảng, không quá 2 lần mỗi tháng.",
+      marketingHint: "Bạn có thể tắt bất cứ lúc nào.",
       saveFailed: "Không lưu được lựa chọn thông báo. Vui lòng thử lại.",
     },
     profile: {

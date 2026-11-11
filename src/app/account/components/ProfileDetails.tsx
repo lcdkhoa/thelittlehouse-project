@@ -131,6 +131,11 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
     }
   };
 
+  const handleDateKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented) return;
+    handleKeyDown(e);
+  };
+
   const handleSave = async () => {
     if (saving) return; // Review Focus 2
     if (!editing) return;
@@ -292,6 +297,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
             <Box
               component="form"
               autoComplete="off"
+              onKeyDown={handleDateKeyDown}
               onSubmit={(e: React.FormEvent) => {
                 e.preventDefault();
                 handleSave();
@@ -386,6 +392,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
             <Box
               component="form"
               autoComplete="off"
+              onKeyDown={handleKeyDown}
               onSubmit={(e: React.FormEvent) => {
                 e.preventDefault();
                 handleSave();

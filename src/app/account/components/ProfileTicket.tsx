@@ -152,11 +152,13 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
               fontSize: "var(--lh-text-xl)",
             }}
           >
-            Free
+            {data.planName}
           </Typography>
-          <Typography sx={{ fontSize: "var(--lh-text-xs)", color: "text.secondary" }}>
-            {t("account.ticket.freeLine", { n: data.seats?.limit ?? 15 })}
-          </Typography>
+          {data.seats?.limit != null && (
+            <Typography sx={{ fontSize: "var(--lh-text-xs)", color: "text.secondary" }}>
+              {t("account.ticket.freeLine", { n: data.seats.limit })}
+            </Typography>
+          )}
           <ModernButton
             component={Link}
             href="/pricing"
@@ -231,7 +233,7 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
 
       <StubCard
         tone={variant === "paid" ? "foil" : "plain"}
-        plan={variant === "paid" ? (data.planKey as "premium" | "ultra") : undefined}
+        plan={variant === "paid" ? (data.planKey === "ultra" ? "ultra" : "premium") : undefined}
         stub={stubContent}
         aria-label={t("account.profile.title")}
       >
