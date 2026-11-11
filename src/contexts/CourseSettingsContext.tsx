@@ -22,22 +22,25 @@ export function CourseSettingsProvider({
   initial,
   resetDefaults,
   isGuest = false,
+  isTrial = false,
   children,
 }: {
   courseId: string;
   initial: CourseSettings;
   resetDefaults: CourseSettings;
   isGuest?: boolean;
+  isTrial?: boolean;
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
   const dirtyRef = useRef(false);
+  const settingsKey = `${isTrial ? "trial" : "guest"}-settings:${courseId}`;
 
   // Khách (D-443 #15): đọc cài đặt từ localStorage, không gọi server
   useEffect(() => {
     if (!isGuest) return;
     try {
-      const raw = localStorage.getItem(`guest-settings:${courseId}`);
+      const raw = localStorage.getItem(settingsKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         setSettings((prev) => ({ ...prev, ...parsed }));
@@ -45,17 +48,17 @@ export function CourseSettingsProvider({
     } catch {
       /* ignore */
     }
-  }, [courseId, isGuest]);
+  }, [settingsKey, isGuest]);
 
   // C-2: Chỉ ghi localStorage trong useEffect khi người dùng thật sự gọi update()
   useEffect(() => {
     if (!isGuest || !dirtyRef.current) return;
     try {
-      localStorage.setItem(`guest-settings:${courseId}`, JSON.stringify(settings));
+      localStorage.setItem(settingsKey, JSON.stringify(settings));
     } catch {
       /* ignore */
     }
-  }, [courseId, isGuest, settings]);
+  }, [settingsKey, isGuest, settings]);
 
   const update = useCallback(
     (patch: Partial<CourseSettings>) => {

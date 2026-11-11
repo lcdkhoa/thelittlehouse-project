@@ -68,6 +68,7 @@ export default function PlayerShell({
   resetDefaults,
   courseBg = DEFAULT_COURSE_BACKGROUND,
   isGuest = false,
+  isTrial,
   simulate = false,
   progress,
   rail,
@@ -90,6 +91,8 @@ export default function PlayerShell({
   courseBg?: CourseBackground;
   /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
   isGuest?: boolean;
+  /** Khách học thử bài đầu (D-444) — dùng namespace trial- riêng để không chuyển tiến độ. */
+  isTrial?: boolean;
   /** Mô phỏng học sinh chặt (D-349) — cùng khung phiên ephemeral với khách. */
   simulate?: boolean;
   progress: ReactNode;
@@ -97,6 +100,7 @@ export default function PlayerShell({
   pane: ReactNode;
 }) {
   const router = useRouter();
+  const isTrialGuest = isTrial ?? Boolean(isGuest && !shareToken);
 
   // Khách truy cập vào URL không có ?lesson= (D-443 #14) ⇒ chuyển hướng về điểm tiếp tục cục bộ
   useEffect(() => {
@@ -122,13 +126,14 @@ export default function PlayerShell({
     // navigation (D-237 — the pane remounts per ?lesson=, this must not).
     <SimulationSessionProvider
       courseId={courseId}
-      mode={isGuest ? "guest" : simulate ? "simulate" : null}
+      mode={isTrialGuest ? "trial" : isGuest ? "guest" : simulate ? "simulate" : null}
     >
       <CourseSettingsProvider
         courseId={courseId}
         initial={initialSettings}
         resetDefaults={resetDefaults}
         isGuest={isGuest}
+        isTrial={isTrialGuest}
       >
         <QuizTimerProvider>
           <PlayerSideRailProvider defaultTab={isGuest ? "files" : "notes"}>

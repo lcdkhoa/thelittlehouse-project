@@ -35,11 +35,13 @@ export interface CreateNoteInput {
 export function useLessonNotes(
   lessonId: string,
   enabled: boolean,
-  opts?: { isGuest?: boolean; courseId?: string },
+  opts?: { isGuest?: boolean; isTrial?: boolean; courseId?: string },
 ) {
   const isGuest = opts?.isGuest === true;
+  const isTrial = opts?.isTrial === true;
   const courseId = opts?.courseId ?? "";
-  const storageKey = `guest-notes:${courseId}`;
+  const prefix = isTrial ? "trial" : "guest";
+  const storageKey = `${prefix}-notes:${courseId}`;
 
   const [notes, setNotes] = useState<LessonNoteDto[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -90,7 +92,7 @@ export function useLessonNotes(
     async (input: CreateNoteInput): Promise<LessonNoteDto | null> => {
       if (isGuest) {
         const note: LessonNoteDto = {
-          id: `guest-${safeRandomUUID()}`,
+          id: `${prefix}-${safeRandomUUID()}`,
           lessonId,
           courseId,
           body: input.body ?? "",
@@ -130,7 +132,7 @@ export function useLessonNotes(
         return null;
       }
     },
-    [lessonId, isGuest, courseId, storageKey],
+    [lessonId, isGuest, courseId, storageKey, prefix],
   );
 
   const update = useCallback(

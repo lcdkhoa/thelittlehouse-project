@@ -173,4 +173,18 @@ describe("useSimulationSession — chế độ mô phỏng (D-349)", () => {
     expect(result.current.audioPlaysUsed).toEqual({});
     expect(result.current.isCompleted("l1")).toBe(true);
   });
+
+  it("khách học thử hoàn thành bài ⇒ không có khoá guest-progress:<courseId>; khách share ⇒ vẫn có (D-444 M2)", () => {
+    // Khách share: dùng mode "guest"
+    const shareGuest = renderHook(() => useSimulationSession("c-share", "guest"));
+    act(() => shareGuest.result.current.markCompleted("l-share"));
+    expect(localStorage.getItem("guest-progress:c-share")).toContain("l-share");
+    expect(localStorage.getItem("trial-progress:c-share")).toBeNull();
+
+    // Khách học thử: dùng mode "trial"
+    const trialGuest = renderHook(() => useSimulationSession("c-trial", "trial"));
+    act(() => trialGuest.result.current.markCompleted("l-trial"));
+    expect(localStorage.getItem("guest-progress:c-trial")).toBeNull();
+    expect(localStorage.getItem("trial-progress:c-trial")).toContain("l-trial");
+  });
 });

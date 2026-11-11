@@ -241,6 +241,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         resetDefaults={resetDefaults}
         courseBg={normalizeCourseBackground(data.course)}
         isGuest={isGuest}
+        isTrial={isTrialGuest}
         simulate={simulate}
         progress={
           <GuestAwareProgressBar

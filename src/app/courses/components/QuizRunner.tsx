@@ -129,13 +129,14 @@ export default function QuizRunner({
   );
   const draftKey = useMemo(() => {
     if (isGuest) {
-      return `guest-quiz-draft:${courseId ?? "default"}:${lessonId}`;
+      const pfx = session?.mode === "trial" || (!shareToken && isGuest) ? "trial" : "guest";
+      return `${pfx}-quiz-draft:${courseId ?? "default"}:${lessonId}`;
     }
     if (userId) {
       return `quiz_answers_${userId}_${lessonId}`;
     }
     return null;
-  }, [isGuest, courseId, userId, lessonId]);
+  }, [isGuest, session?.mode, shareToken, courseId, userId, lessonId]);
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
