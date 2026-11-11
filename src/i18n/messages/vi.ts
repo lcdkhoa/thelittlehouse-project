@@ -4187,6 +4187,12 @@ export const vi = {
     plus3: "3 ngày nữa",
     plus7: "1 tuần nữa (7 ngày)",
     endOfMonth: "Ngày cuối cùng của tháng",
+    rangePreset: {
+      today: "Hôm nay",
+      yesterday: "Hôm qua",
+      last7: "7 ngày qua",
+      last30: "30 ngày qua",
+    },
   },
   guest: {
     banner: {

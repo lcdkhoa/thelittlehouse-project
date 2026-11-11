@@ -4196,6 +4196,12 @@ export const en: Messages = {
     plus3: "+3 days",
     plus7: "+7 days",
     endOfMonth: "End of month",
+    rangePreset: {
+      today: "Today",
+      yesterday: "Yesterday",
+      last7: "Last 7 days",
+      last30: "Last 30 days",
+    },
   },
   guest: {
     banner: {
