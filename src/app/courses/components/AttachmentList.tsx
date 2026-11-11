@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Link as MuiLink, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { DownloadIcon, FileIcon, LockIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
@@ -134,7 +134,6 @@ function Row({
   file,
   isGuest,
   shareToken,
-  loginHref,
 }: {
   file: PlayerAttachment;
   isGuest?: boolean;
@@ -142,15 +141,14 @@ function Row({
   loginHref?: string;
 }) {
   const { t } = useTranslation();
-  const isLockedGuest = isGuest && !shareToken;
   const downloadUrl =
     isGuest && shareToken
       ? `/api/attachments/${file.id}/download?share=${encodeURIComponent(shareToken)}`
       : `/api/attachments/${file.id}/download`;
 
-  const row = (
+  return (
     <MuiLink
-      href={isLockedGuest ? (loginHref ?? "/login") : downloadUrl}
+      href={downloadUrl}
       underline="none"
       sx={{
         display: "flex",
@@ -189,12 +187,7 @@ function Row({
           {formatSize(file.sizeBytes, t)}
         </Typography>
       </Box>
-      {isLockedGuest ? (
-        <LockIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
-      ) : (
-        <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
-      )}
+      <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
     </MuiLink>
   );
-  return isLockedGuest ? <Tooltip title={t("courses.notes.filesGuestLocked")}>{row}</Tooltip> : row;
 }
