@@ -376,7 +376,7 @@ describe("UpgradeForm — downgrade flow", () => {
     );
     // The receipt with the new expiry + bonus-days line renders (not the downgrade path).
     expect(screen.getByRole("button", { name: /pay with vietqr/i })).toBeInTheDocument();
-    expect(screen.getByText(/12/)).toBeInTheDocument();
+    expect(screen.getByText(/\+\s*12/)).toBeInTheDocument();
   });
 
   it("omits the bonus-days line on an upgrade proration preview with no bonus days", () => {
@@ -621,7 +621,7 @@ describe("UpgradeForm — receipt layout & payment methods", () => {
       />,
     );
     expect(screen.getByText(/credit from premium/i)).toBeInTheDocument();
-    expect(screen.getByText(/12/)).toBeInTheDocument();
+    expect(screen.getByText(/\+\s*12/)).toBeInTheDocument();
 
     rerender(
       <UpgradeForm
