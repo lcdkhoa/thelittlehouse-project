@@ -694,7 +694,7 @@ describe("MediaManager metadata + delete", () => {
     renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
     // Go to page 2 first.
-    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
@@ -940,7 +940,7 @@ describe("MediaManager — tên khả truy cập của các ô (Đ-7)", () => {
     await screen.findByText("Intro clip");
 
     const pagination = screen.getByRole("navigation");
-    await user.click(within(pagination).getByRole("button", { name: "2" }));
+    await user.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
 
     expect(await screen.findByText("Second page clip")).toBeInTheDocument();
   });

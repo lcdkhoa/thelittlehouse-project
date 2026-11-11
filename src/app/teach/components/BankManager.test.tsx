@@ -390,7 +390,7 @@ describe("BankManager filters + pagination (extra)", () => {
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
-    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
+    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
@@ -571,7 +571,7 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
     await screen.findByText("What is 2+2?");
 
     const pagination = screen.getByRole("navigation");
-    await user.click(within(pagination).getByRole("button", { name: "2" }));
+    await user.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
 
     expect(await screen.findByText("Question on page 2")).toBeInTheDocument();
   });

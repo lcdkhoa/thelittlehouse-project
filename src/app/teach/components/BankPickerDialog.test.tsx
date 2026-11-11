@@ -126,7 +126,7 @@ describe("BankPickerDialog", () => {
     renderDialog();
     await screen.findByText("What is 2 + 2?");
     const pagination = screen.getByRole("navigation");
-    await u.click(within(pagination).getByRole("button", { name: "2" }));
+    await u.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
 
     await waitFor(() => {
       const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
@@ -171,7 +171,7 @@ describe("BankPickerDialog", () => {
     const u = userEvent.setup();
     renderDialog();
     await screen.findByText("What is 2 + 2?");
-    await u.click(within(screen.getByRole("navigation")).getByRole("button", { name: "2" }));
+    await u.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
     await waitFor(() => {
       expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("page=2");
     });
@@ -289,7 +289,7 @@ describe("BankPickerDialog", () => {
     renderDialog();
     await screen.findByText("What is 2 + 2?");
     const pagination = screen.getByRole("navigation");
-    await u.click(within(pagination).getByRole("button", { name: "2" }));
+    await u.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
 
     expect(await screen.findByText("Name the capital of France.")).toBeInTheDocument();
   });
