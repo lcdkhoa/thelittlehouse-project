@@ -41,3 +41,20 @@ export function matchesLevel(id: ThemeId | null, filter: LevelFilter): boolean {
   if (filter === "all" || id === null) return true;
   return THEME_LEVEL[id] === filter;
 }
+
+/**
+ * Human name of the first real font in a CSS font-family stack: the first
+ * single- or double-quoted name; when there is none, the first comma-separated
+ * entry that is not a `var(...)`, trimmed. Empty input ⇒ "".
+ */
+export function displayFontName(stack: string): string {
+  const quoted = stack.match(/(['"])(.*?)\1/);
+  if (quoted) return quoted[2] ?? "";
+
+  for (const part of stack.split(",")) {
+    const family = part.trim();
+    if (family && !family.startsWith("var(")) return family;
+  }
+
+  return "";
+}

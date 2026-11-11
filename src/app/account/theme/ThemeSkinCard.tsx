@@ -17,7 +17,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { buildPagePattern } from "@/styles/page-pattern";
 import { THEMES } from "@/themes/registry";
 import type { ThemeId, ThemeSkin } from "@/themes/types";
-import { THEME_LEVEL } from "./theme-catalog";
+import { THEME_LEVEL, displayFontName } from "./theme-catalog";
 
 interface ThemeSkinCardProps {
   /** `null` = "Mặc định hệ thống" — skin do thương hiệu host quyết định. */
@@ -193,6 +193,23 @@ export default function ThemeSkinCard({ id, selected, onSelect }: ThemeSkinCardP
             {selected ? <CheckIcon size={12} /> : null}
           </Box>
         </Stack>
+
+        <Box data-testid="theme-card-font" sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+          <Box
+            component="span"
+            aria-hidden
+            sx={{
+              fontFamily: skin.fonts.display,
+              fontWeight: 700,
+              fontSize: "var(--lh-text-lg)",
+            }}
+          >
+            Aa
+          </Box>
+          <Box component="span" sx={{ color: "text.secondary", fontSize: "var(--lh-text-xs)" }}>
+            {displayFontName(skin.fonts.display)}
+          </Box>
+        </Box>
 
         <Typography
           component="span"

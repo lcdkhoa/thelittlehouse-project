@@ -196,4 +196,16 @@ describe("NotificationPreferencesSection", () => {
     fireEvent.click(sw);
     await waitFor(() => expect(sw).not.toBeChecked());
   });
+
+  it("shows the marketing toggle in a margin row with its hint", async () => {
+    global.fetch = mockFetch(() =>
+      Promise.resolve({ success: true, data: { marketingOptIn: false } }),
+    ) as unknown as typeof fetch;
+    renderT();
+
+    const sw = await screen.findByRole("switch", { name: "account.notifications.marketing" });
+    expect(screen.getByText("account.notifications.marginLabel")).toBeInTheDocument();
+    expect(screen.getByText("account.notifications.marketingHint")).toBeInTheDocument();
+    expect(sw).toBeInTheDocument();
+  });
 });
