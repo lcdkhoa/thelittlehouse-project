@@ -432,3 +432,66 @@ describe("PlayerRail — dòng lề trạng thái bài học (D-443)", () => {
     expect(lockIcons(lockedRow)).toHaveLength(1);
   });
 });
+
+describe("PlayerRail — chế độ học thử (D-444)", () => {
+  it("bài học thử có link bình thường, các bài khác hiện icon khoá và link tới enrollHref", () => {
+    const lTrial = lesson({ id: "l-trial", title: "Bài học thử" });
+    const lOther1 = lesson({ id: "l-other1", title: "Bài thứ hai" });
+    const lOther2 = lesson({ id: "l-other2", title: "Bài thứ ba" });
+
+    const mod = unlockedModule({
+      lessons: [lTrial, lOther1, lOther2],
+      groups: [{ id: null, title: null, lessons: [lTrial, lOther1, lOther2] }],
+    });
+
+    renderWithProviders(
+      <PlayerRail
+        {...baseProps}
+        modules={[mod]}
+        currentLessonId="l-trial"
+        trial={{ lessonId: "l-trial", enrollHref: "/login?next=%2Fcourses%2Fcourse-1" }}
+      />,
+      { locale: "vi" },
+    );
+
+    // Bài học thử: link tới player bài l-trial, không có icon khoá
+    const trialLink = screen.getByText("Bài học thử").closest("a");
+    expect(trialLink).toHaveAttribute("href", "/courses/course-1/learn?lesson=l-trial");
+    expect(lockIcons(trialLink!)).toHaveLength(0);
+
+    // Bài thứ hai và ba: link tới enrollHref, có icon khoá và nhãn ẩn trialLocked
+    const other1Link = screen.getByText("Bài thứ hai").closest("a");
+    expect(other1Link).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
+    expect(lockIcons(other1Link!)).toHaveLength(1);
+
+    const other2Link = screen.getByText("Bài thứ ba").closest("a");
+    expect(other2Link).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
+    expect(lockIcons(other2Link!)).toHaveLength(1);
+
+    // Nhãn màn hình đọc được (i18n): Ghi danh để học bài này
+    expect(screen.getAllByText("Ghi danh để học bài này")).toHaveLength(2);
+  });
+
+  it("không có trial ⇒ mọi bài link bình thường theo slug khoá", () => {
+    const l1 = lesson({ id: "l1", title: "Bài một" });
+    const l2 = lesson({ id: "l2", title: "Bài hai" });
+
+    const mod = unlockedModule({
+      lessons: [l1, l2],
+      groups: [{ id: null, title: null, lessons: [l1, l2] }],
+    });
+
+    renderWithProviders(
+      <PlayerRail {...baseProps} modules={[mod]} currentLessonId="l1" trial={null} />,
+    );
+
+    expect(screen.getByText("Bài một").closest("a")).toHaveAttribute(
+      "href",
+      "/courses/course-1/learn?lesson=l1",
+    );
+    expect(screen.getByText("Bài hai").closest("a")).toHaveAttribute(
+      "href",
+      "/courses/course-1/learn?lesson=l2",
+    );
+  });
+});

@@ -501,6 +501,99 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     ).toBeInTheDocument();
   });
 
+  it("(D-444) khách học thử (isGuest, không shareToken) làm checkpoint bắt buộc: được chấm qua /quiz/check không có ?share=, không hiện signInToTake", async () => {
+    const quizLoaded = vi.fn();
+    const fetchSpy = vi.fn(async (url: string) => {
+      const urlStr = String(url);
+      if (urlStr.endsWith("/quiz") || urlStr.includes("/quiz?")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [
+                {
+                  id: "q_cp_trial",
+                  prompt: "Quick trial question",
+                  type: "SINGLE_CHOICE",
+                  points: 10,
+                  atSeconds: 30,
+                  options: [
+                    { id: "o1", text: "Answer 1" },
+                    { id: "o2", text: "Answer 2" },
+                  ],
+                },
+              ],
+              userProgress: null,
+            },
+          }),
+        };
+      }
+      if (urlStr.includes("/quiz/check")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { correct: false },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const onWatched = vi.fn();
+    const { container } = renderWithProviders(
+      <VideoLessonPlayer
+        lessonId="l1"
+        url="https://cdn.example.com/lesson.mp4"
+        title="Bài học"
+        watchThresholdPct={90}
+        watchEnforced={false}
+        completed={false}
+        isAuthenticated={false}
+        preview={false}
+        isGuest={true}
+        shareToken={null}
+        onWatchedEnough={onWatched}
+        onRequiredQuizChange={quizLoaded}
+      />,
+    );
+
+    const video = container.querySelector("video");
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    Object.defineProperty(video, "currentTime", { value: 30, configurable: true });
+    Object.defineProperty(video, "duration", { value: 100, configurable: true });
+    fireEvent.timeUpdate(video as HTMLVideoElement);
+
+    expect(await screen.findByText("Quick trial question")).toBeInTheDocument();
+
+    // Khách học thử KHÔNG thấy thông báo "Đăng nhập để làm bài"
+    expect(screen.queryByText(/sign in to take|đăng nhập để làm bài/i)).not.toBeInTheDocument();
+
+    const answerBtn = screen.getByRole("button", { name: /answer|trả lời/i });
+    expect(answerBtn).toBeInTheDocument();
+
+    const opt = screen.getByText("Answer 1");
+    fireEvent.click(opt);
+    fireEvent.click(answerBtn);
+
+    await waitFor(() => {
+      // Gọi /quiz/check KHÔNG có ?share=
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/\/quiz\/check$/),
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+
+    expect(
+      await screen.findByText(/not quite|chưa chính xác|checkpointwrong/i),
+    ).toBeInTheDocument();
+  });
+
   async function runEndQuizGuestTest(quizProps: Record<string, unknown>, expectStart: boolean) {
     let startCalled = false;
     let submitPayload: Record<string, unknown> | null = null;

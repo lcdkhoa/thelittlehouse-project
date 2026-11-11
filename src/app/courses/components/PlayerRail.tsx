@@ -56,6 +56,7 @@ export default function PlayerRail({
   notesActive = false,
   backHref = "/courses",
   backLabel,
+  trial,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -392,11 +393,15 @@ export default function PlayerRail({
                       {group.lessons.map((lesson) => {
                         const active = lesson.id === currentLessonId;
                         const lessonDone = lesson.status === "COMPLETED";
+                        const isTrialLocked = Boolean(trial && lesson.id !== trial.lessonId);
+                        const lessonHref = isTrialLocked
+                          ? trial!.enrollHref
+                          : `/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`;
                         return (
                           <Box
                             key={lesson.id}
                             component={Link}
-                            href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`}
+                            href={lessonHref}
                             sx={{
                               display: "flex",
                               alignItems: "center",
@@ -421,16 +426,24 @@ export default function PlayerRail({
                                 alignItems: "center",
                                 justifyContent: "center",
                                 lineHeight: 1,
-                                color: lesson.lock.locked
-                                  ? "text.disabled"
-                                  : lessonDone
-                                    ? "success.main"
-                                    : active
-                                      ? "primary.main"
-                                      : "text.disabled",
+                                color:
+                                  isTrialLocked || lesson.lock.locked
+                                    ? "text.disabled"
+                                    : lessonDone
+                                      ? "success.main"
+                                      : active
+                                        ? "primary.main"
+                                        : "text.disabled",
                               }}
                             >
-                              {lesson.lock.locked ? (
+                              {isTrialLocked ? (
+                                <>
+                                  <LockIcon size={16} sx={{ color: "text.disabled" }} />
+                                  <Box component="span" sx={visuallyHidden}>
+                                    {t("courses.player.trialLocked")}
+                                  </Box>
+                                </>
+                              ) : lesson.lock.locked ? (
                                 <>
                                   <LockIcon size={16} sx={{ color: "text.disabled" }} />
                                   <Box component="span" sx={visuallyHidden}>

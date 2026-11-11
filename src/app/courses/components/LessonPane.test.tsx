@@ -1664,6 +1664,38 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
         ).not.toBeInTheDocument();
         expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
       });
+
+      it("(d) chế độ học thử (trialEnrollHref): đúng 1 nút Đăng nhập để ghi danh, 0 nút Bài trước, 0 nút Sang bài tiếp, 0 banner hoàn thành (D-444)", () => {
+        renderPane(
+          <LessonPane
+            {...BASE_PROPS}
+            isGuest
+            trialEnrollHref="/login?next=%2Fcourses%2Fcourse-1"
+            prevHref="/courses/course-1/learn?lesson=l0"
+            nextHref="/courses/course-1/learn?lesson=l2"
+            progressCompleted={10}
+            progressTotal={10}
+            lesson={makeLesson({ id: "read-1" })}
+            module={makeModule()}
+          />,
+        );
+        // Đúng 1 nút chính "Sign in to enroll" trỏ trialEnrollHref
+        const trialBtn = screen.getByRole("link", { name: /sign in to enroll/i });
+        expect(trialBtn).toBeInTheDocument();
+        expect(trialBtn).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
+
+        // Không có nút Bài trước hay Sang bài tiếp hay Xong
+        expect(screen.queryByRole("link", { name: /previous|bài trước/i })).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("link", { name: /complete & next|complete course|xong/i }),
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("link", { name: /next item|next lesson|sang bài tiếp/i }),
+        ).not.toBeInTheDocument();
+
+        // Không banner hoàn thành (kể cả khi progressCompleted === progressTotal)
+        expect(screen.queryByText(/congratulations|chúc mừng/i)).not.toBeInTheDocument();
+      });
     });
   });
 });

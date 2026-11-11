@@ -475,15 +475,15 @@ export default function VideoLessonPlayer({
         if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
       }
 
-      // Guest exam mode (D-443 #20/#21 / C4): if quiz is an exam and user is a guest,
-      // call /start to obtain guestTicket before submitting
+      // Guest exam mode (D-443 #20/#21 / C4, D-444): if quiz is an exam and user is a guest,
+      // call /start to obtain guestTicket before submitting (ticket doesn't require shareToken for trial guest)
       let ticket = guestTicketRef.current;
-      if (isGuest && shareToken && isExamRef.current && !ticket) {
+      if (isGuest && isExamRef.current && !ticket) {
         try {
-          const startRes = await fetch(
-            `/api/lessons/${lessonId}/quiz/start?share=${encodeURIComponent(shareToken)}`,
-            { method: "POST" },
-          );
+          const startQs = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+          const startRes = await fetch(`/api/lessons/${lessonId}/quiz/start${startQs}`, {
+            method: "POST",
+          });
           const startJson = await startRes.json();
           if (startRes.ok && startJson.success && startJson.data?.guestTicket) {
             ticket = startJson.data.guestTicket;
@@ -745,15 +745,15 @@ export default function VideoLessonPlayer({
             if (hls) hls.destroy();
           },
         };
-        // Bandwidth metering (D-272, D-443 #23). Fires ONCE per mount, on the first real
+        // Bandwidth metering (D-272, D-443 #23, D-444). Fires ONCE per mount, on the first real
         // `play`, and only for HLS — that is the Bunny-hosted case we actually
         // pay egress for; a YouTube/Vimeo embed costs us nothing. Guests send
-        // `?share=` to meter against the course owner. Fire-and-forget:
+        // `?share=` to meter against the course owner (or trial without share). Fire-and-forget:
         // metering must never disturb playback, so errors are swallowed.
-        if (kind === "hls" && (isAuthenticated || (isGuest && shareToken))) {
+        if (kind === "hls" && (isAuthenticated || isGuest)) {
           const onFirstPlay = () => {
             v.removeEventListener("play", onFirstPlay);
-            const query = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+            const query = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
             void apiFetch(`/api/lessons/${lessonId}/video-play${query}`, { method: "POST" }).catch(
               () => {},
             );
@@ -957,15 +957,11 @@ export default function VideoLessonPlayer({
 
     // Required checkpoints are graded immediately (D-143): a wrong answer
     // keeps the video paused — retry (with reshuffled options) until correct.
-    // Checkpoint bắt buộc phải chấm cả cho khách có link chia sẻ (D-443 M4).
-    if (
-      requiredRef.current &&
-      (isAuthenticated || (isGuest && shareToken)) &&
-      activeQ.atSeconds != null
-    ) {
+    // Checkpoint bắt buộc phải chấm cả cho khách có link chia sẻ và học thử (D-443 M4, D-444).
+    if (requiredRef.current && (isAuthenticated || isGuest) && activeQ.atSeconds != null) {
       setSubmitting(true);
       try {
-        const query = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+        const query = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
         const res = await fetch(`/api/lessons/${lessonId}/quiz/check${query}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1061,10 +1057,7 @@ export default function VideoLessonPlayer({
   // where a wrong answer blocks (D-143). End-of-video questions (atSeconds
   // null) keep the plain "continue" flow.
   const gradedCheckpoint =
-    !!activeQ &&
-    required &&
-    (isAuthenticated || (isGuest && shareToken)) &&
-    activeQ.atSeconds != null;
+    !!activeQ && required && (isAuthenticated || isGuest) && activeQ.atSeconds != null;
 
   // "Xem lại video" is safe on ANY timestamped checkpoint — it only rewinds and
   // re-opens the question. Tying it to `gradedCheckpoint` hid it on ungraded
@@ -1315,7 +1308,7 @@ export default function VideoLessonPlayer({
           <Fade in={!!activeQ} key={activeQ.id} timeout={400}>
             <Stack spacing={1}>
               {dialogError ? <ModernAlert severity="error">{dialogError}</ModernAlert> : null}
-              {!isAuthenticated && !(isGuest && shareToken) ? (
+              {!isAuthenticated && !isGuest ? (
                 <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
               ) : null}
               {/* The SAME renderer as the quiz page, so prompt/answer media, MathText

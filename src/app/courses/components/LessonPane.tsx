@@ -91,6 +91,7 @@ export default function LessonPane({
   requiredLessonIds,
   courseAttachments,
   hasCertificate = false,
+  trialEnrollHref,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -600,7 +601,7 @@ export default function LessonPane({
                 </Stack>
               </ModernAlert>
             ) : null}
-            {isGuest ? (
+            {isGuest && !trialEnrollHref ? (
               <ModernAlert severity="info" sx={{ mb: 3 }}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
                   <Box sx={{ flex: 1, minWidth: 180 }}>
@@ -618,7 +619,7 @@ export default function LessonPane({
             {/* The type eyebrow + title now live in the pinned header above the
               scroll (D-242); the "Save note" action is in the bottom action bar
               level with mark-complete (D-229). */}
-            {isCourseCompleted && (
+            {isCourseCompleted && !trialEnrollHref && (
               <Box
                 sx={{
                   p: 2.5,
@@ -808,126 +809,150 @@ export default function LessonPane({
           <Box
             sx={{
               display: "flex",
-              justifyContent: "space-between",
+              justifyContent: trialEnrollHref ? "flex-end" : "space-between",
               alignItems: "center",
               gap: 2,
               px: { xs: 2, md: 6 },
               py: { xs: 1.5, md: 2 },
             }}
           >
-            <ModernButton
-              component={Link}
-              href={prevHref ?? "#"}
-              disabled={!prevHref}
-              buttonVariant="ghost"
-              size="small"
-              startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
-              sx={{
-                visibility: prevHref ? "visible" : "hidden",
-                flexShrink: 0,
-                whiteSpace: "nowrap",
-                fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                px: { xs: 1.25, md: 2 },
-              }}
-            >
-              {t("courses.player.prevItem")}
-            </ModernButton>
+            {trialEnrollHref ? (
+              <ModernButton
+                component={Link}
+                href={trialEnrollHref}
+                buttonVariant="primary"
+                size="small"
+                sx={{
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                  px: { xs: 2, md: 3 },
+                }}
+              >
+                {t("courses.player.trialEnroll")}
+              </ModernButton>
+            ) : (
+              <>
+                <ModernButton
+                  component={Link}
+                  href={prevHref ?? "#"}
+                  disabled={!prevHref}
+                  buttonVariant="ghost"
+                  size="small"
+                  startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
+                  sx={{
+                    visibility: prevHref ? "visible" : "hidden",
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                    px: { xs: 1.25, md: 2 },
+                  }}
+                >
+                  {t("courses.player.prevItem")}
+                </ModernButton>
 
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-end",
-                gap: 0.5,
-              }}
-            >
-              {isAuthenticated && !enrolled && !preview && !simulate && !isGuest && !isTeacher ? (
-                <ModernButton
-                  buttonVariant="secondary"
-                  size="small"
-                  onClick={handleEnroll}
-                  disabled={enrolling}
-                  loading={enrolling}
-                  loadingPosition="start"
+                <Box
                   sx={{
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                    px: { xs: 1.5, md: 2 },
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                    gap: 0.5,
                   }}
                 >
-                  {enrolling ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
-                </ModernButton>
-              ) : !isLessonCompleted &&
-                !isPendingCondition &&
-                !(isTeacher && !preview) &&
-                !lesson.lock.locked ? (
-                <ModernButton
-                  component={Link}
-                  href={targetHref}
-                  buttonVariant="primary"
-                  size="small"
-                  withArrow={!isLastLesson}
-                  onClick={handleCompleteAndNext}
-                  loading={savingComplete}
-                  sx={{
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                    px: { xs: 1.5, md: 2 },
-                  }}
-                >
-                  {isLastLesson
-                    ? t("courses.player.completeCourse")
-                    : t("courses.player.completeAndNext")}
-                </ModernButton>
-              ) : isPendingCondition || lesson.lock.locked ? (
-                <ModernButton
-                  component={Link}
-                  href={targetHref}
-                  buttonVariant="secondary"
-                  size="small"
-                  withArrow={!isLastLesson}
-                  sx={{
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                    px: { xs: 1.5, md: 2 },
-                  }}
-                >
-                  {isLastLesson
-                    ? t("courses.player.completeCourse")
-                    : t("courses.player.nextLesson")}
-                </ModernButton>
-              ) : (
-                <ModernButton
-                  component={Link}
-                  href={targetHref}
-                  buttonVariant="primary"
-                  size="small"
-                  withArrow={!isLastLesson}
-                  sx={{
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                    px: { xs: 1.5, md: 2 },
-                  }}
-                >
-                  {isLastLesson
-                    ? t("courses.player.completeCourse")
-                    : t("courses.player.nextLesson")}
-                </ModernButton>
-              )}
-              {conditionMessage ? (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ textAlign: "right", display: "block" }}
-                >
-                  {conditionMessage}
-                </Typography>
-              ) : null}
-            </Box>
+                  {isAuthenticated &&
+                  !enrolled &&
+                  !preview &&
+                  !simulate &&
+                  !isGuest &&
+                  !isTeacher ? (
+                    <ModernButton
+                      buttonVariant="secondary"
+                      size="small"
+                      onClick={handleEnroll}
+                      disabled={enrolling}
+                      loading={enrolling}
+                      loadingPosition="start"
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {enrolling ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
+                    </ModernButton>
+                  ) : !isLessonCompleted &&
+                    !isPendingCondition &&
+                    !(isTeacher && !preview) &&
+                    !lesson.lock.locked ? (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="primary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      onClick={handleCompleteAndNext}
+                      loading={savingComplete}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.completeAndNext")}
+                    </ModernButton>
+                  ) : isPendingCondition || lesson.lock.locked ? (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="secondary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.nextLesson")}
+                    </ModernButton>
+                  ) : (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="primary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.nextLesson")}
+                    </ModernButton>
+                  )}
+                  {conditionMessage ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ textAlign: "right", display: "block" }}
+                    >
+                      {conditionMessage}
+                    </Typography>
+                  ) : null}
+                </Box>
+              </>
+            )}
           </Box>
         </Box>
         {/* Scroll-to-top — contained inside the lesson card (absolute, just above the
