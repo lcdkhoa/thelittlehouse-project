@@ -33,6 +33,19 @@ vi.mock("@/utils/get-course", () => ({
 }));
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
+vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => ({
+  enforceRateLimit: vi.fn(),
+  RateLimitError: class RateLimitError extends Error {
+    constructor(message = "Rate limit exceeded") {
+      super(message);
+      this.name = "RateLimitError";
+    }
+  },
+}));
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+vi.mock("@/lib/client-ip", () => ({ clientIp: vi.fn(() => "198.51.100.55") }));
+
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
@@ -40,6 +53,9 @@ import { effectiveTier } from "@/lib/subscription-core";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
+import { getTrialLesson } from "@/lib/course-trial";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { verifyShareToken } from "@/lib/share-access";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -49,9 +65,16 @@ const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetCourseDetailById = vi.mocked(getCourseDetailById);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
+const mockedGetTrialLesson = vi.mocked(getTrialLesson);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
-function makeReq(body?: unknown): NextRequest {
-  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+function makeReq(body?: unknown, query = ""): NextRequest {
+  return {
+    headers: new Headers(),
+    nextUrl: new URL(`http://localhost/api/courses/c1${query}`),
+    json: async () => body,
+  } as unknown as NextRequest;
 }
 const params = { params: Promise.resolve({ id: "c1" }) };
 const teacherCtx = { user: { id: "u-teacher", role: "teacher" } };
@@ -90,6 +113,129 @@ describe("GET /api/courses/[id]", () => {
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+
+  it("khách không token: bài học thử giữ video/audio, bài thứ hai bị null media", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetCourseViewAccess.mockResolvedValue({ canView: true } as never);
+    mockedGetTrialLesson.mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
+    mockedGetCourseDetailById.mockResolvedValue({
+      id: "c1",
+      slug: "intro",
+      modules: [
+        {
+          id: "m1",
+          lessons: [
+            {
+              id: "l1",
+              videoUrl: "https://v/trial",
+              bunnyVideoId: "bunny-trial",
+              audioUrl: "https://a/trial",
+              audioTranscript: "Transcript trial",
+            },
+            {
+              id: "l2",
+              videoUrl: "https://v/second",
+              bunnyVideoId: "bunny-second",
+              audioUrl: "https://a/second",
+              audioTranscript: "Transcript second",
+            },
+          ],
+        },
+      ],
+    } as never);
+
+    const req = makeReq();
+    const res = await GET(req, params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-course:198.51.100.55", {
+      name: "course",
+      limit: 60,
+      windowSec: 60,
+    });
+    expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/trial");
+    expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-trial");
+    expect(body.data.modules[0].lessons[0].audioUrl).toBe("https://a/trial");
+    expect(body.data.modules[0].lessons[0].audioTranscript).toBe("Transcript trial");
+
+    expect(body.data.modules[0].lessons[1].videoUrl).toBeNull();
+    expect(body.data.modules[0].lessons[1].bunnyVideoId).toBeNull();
+    expect(body.data.modules[0].lessons[1].audioUrl).toBeNull();
+    expect(body.data.modules[0].lessons[1].audioTranscript).toBeNull();
+  });
+
+  it("khách share hợp lệ: giữ nguyên video/audio bài thứ hai", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetCourseViewAccess.mockResolvedValue({ canView: true } as never);
+    mockedGetCourseDetailById.mockResolvedValue({
+      id: "c1",
+      slug: "intro",
+      modules: [
+        {
+          id: "m1",
+          lessons: [
+            {
+              id: "l2",
+              videoUrl: "https://v/second",
+              bunnyVideoId: "bunny-second",
+              audioUrl: "https://a/second",
+              audioTranscript: "Transcript second",
+            },
+          ],
+        },
+      ],
+    } as never);
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "valid-share");
+    expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/second");
+    expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-second");
+  });
+
+  it("học sinh ghi danh / chủ khoá / co-teacher ACCEPTED / admin: giữ nguyên media bài thứ hai, không áp rate limit khách", async () => {
+    const roles = [
+      { id: "u-student", role: "student" },
+      { id: "u-owner", role: "teacher" },
+      { id: "u-coteacher", role: "teacher" },
+      { id: "u-admin", role: "admin" },
+    ];
+
+    for (const user of roles) {
+      mockedGetAuthContext.mockResolvedValue({ user } as never);
+      mockedGetCourseViewAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
+      mockedGetCourseDetailById.mockResolvedValue({
+        id: "c1",
+        slug: "intro",
+        modules: [
+          {
+            id: "m1",
+            lessons: [
+              {
+                id: "l2",
+                videoUrl: "https://v/second",
+                bunnyVideoId: "bunny-second",
+                audioUrl: "https://a/second",
+                audioTranscript: "Transcript second",
+              },
+            ],
+          },
+        ],
+      } as never);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(mockedEnforceRateLimit).not.toHaveBeenCalled();
+      expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/second");
+      expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-second");
+    }
   });
 });
 
