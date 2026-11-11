@@ -33,6 +33,17 @@ const baseProps: UpgradeFormProps = {
   currentExpiresAt: null,
 };
 
+const downgradeProps: UpgradeFormProps = {
+  ...baseProps,
+  prorationPreview: {
+    isDowngrade: true,
+    currentPlanName: "Ultra",
+    targetPlanName: "Premium",
+    convertedDays: 20,
+    newExpiresAt: "2026-08-01T00:00:00.000Z",
+  },
+};
+
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn());
 });
@@ -350,17 +361,6 @@ describe("UpgradeForm — best-for-buyer discount (auto vs code)", () => {
 });
 
 describe("UpgradeForm — downgrade flow", () => {
-  const downgradeProps: UpgradeFormProps = {
-    ...baseProps,
-    prorationPreview: {
-      isDowngrade: true,
-      currentPlanName: "Ultra",
-      targetPlanName: "Premium",
-      convertedDays: 20,
-      newExpiresAt: "2026-08-01T00:00:00.000Z",
-    },
-  };
-
   it("shows bonus-days info on an upgrade proration preview", () => {
     renderWithProviders(
       <UpgradeForm
@@ -526,8 +526,44 @@ describe("UpgradeForm — downgrade flow", () => {
 
 describe("UpgradeForm — receipt layout & payment methods", () => {
   it("receipt rows render beside the stub", () => {
-    renderWithProviders(<UpgradeForm {...baseProps} />);
+    renderWithProviders(<UpgradeForm {...baseProps} interval="MONTH" />);
     expect(screen.getByText("Plan price")).toBeInTheDocument();
+    expect(screen.getByText(/99[.,]000.*(monthly|theo tháng)/i)).toBeInTheDocument();
+  });
+
+  it("provider selection uses radiogroup and radio roles with aria-checked", () => {
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    const group = screen.getByRole("radiogroup");
+    expect(group).toBeInTheDocument();
+
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+
+    const vietqr = radios.find((r) => r.textContent?.includes("VietQR"));
+    expect(vietqr).toHaveAttribute("aria-checked", "true");
+
+    const momo = radios.find((r) => r.textContent?.includes("MoMo"));
+    expect(momo).toHaveAttribute("aria-checked", "false");
+    expect(momo).toHaveAttribute("aria-disabled", "true");
+
+    const vnpay = radios.find((r) => r.textContent?.includes("VNPay"));
+    expect(vnpay).toHaveAttribute("aria-checked", "false");
+    expect(vnpay).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("downgrade dialog buttons carry XIcon and ArrowIcon", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    const dialog = screen.getByRole("dialog");
+
+    const cancelBtn = screen.getByRole("button", { name: /cancel/i });
+    expect(cancelBtn.querySelector("svg")).toBeInTheDocument();
+
+    const confirmBtn = screen
+      .getAllByRole("button", { name: /confirm downgrade/i })
+      .find((b) => dialog.contains(b))!;
+    expect(confirmBtn.querySelector("svg")).toBeInTheDocument();
   });
 
   it("momo and vnpay are shown disabled with coming soon", () => {

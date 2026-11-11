@@ -423,7 +423,9 @@ export default function UpgradeForm({
             </MarginRow>
 
             <MarginRow margin={t("upgrade.planPrice")}>
-              <Typography sx={{ fontWeight: 600 }}>{formatVnd(amount, locale)}</Typography>
+              <Typography sx={{ fontWeight: 600 }}>
+                {`${formatVnd(amount, locale)} / ${t(`pricing.interval.${interval}`)}`}
+              </Typography>
             </MarginRow>
 
             {prorationPreview && !isDowngrade && (prorationPreview.bonusDays ?? 0) > 0 ? (
@@ -593,9 +595,12 @@ export default function UpgradeForm({
                 <CreditCardIcon size={16} />
                 {t("upgrade.selectProvider")}
               </Box>
-              <Stack spacing={1}>
+              <Stack spacing={1} role="radiogroup" aria-label={t("upgrade.selectProvider")}>
                 {/* VietQR */}
                 <Box
+                  role="radio"
+                  aria-checked="true"
+                  tabIndex={0}
                   sx={{
                     border: "1.5px solid",
                     borderColor: "primary.main",
@@ -615,7 +620,10 @@ export default function UpgradeForm({
 
                 {/* MoMo */}
                 <Box
+                  role="radio"
+                  aria-checked="false"
                   aria-disabled="true"
+                  tabIndex={-1}
                   onClick={(e) => e.preventDefault()}
                   sx={{
                     border: "1px solid",
@@ -646,7 +654,10 @@ export default function UpgradeForm({
 
                 {/* VNPay */}
                 <Box
+                  role="radio"
+                  aria-checked="false"
                   aria-disabled="true"
+                  tabIndex={-1}
                   onClick={(e) => e.preventDefault()}
                   sx={{
                     border: "1px solid",
@@ -687,7 +698,11 @@ export default function UpgradeForm({
         title={t("upgrade.confirmDowngradeTitle")}
         footer={
           <>
-            <Button onClick={() => setConfirmOpen(false)} disabled={submitting}>
+            <Button
+              onClick={() => setConfirmOpen(false)}
+              disabled={submitting}
+              startIcon={<XIcon size={16} />}
+            >
               {t("common.cancel")}
             </Button>
             <Button
@@ -695,7 +710,13 @@ export default function UpgradeForm({
               variant="contained"
               color="warning"
               disabled={submitting}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+              startIcon={
+                submitting ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  <ArrowIcon size={16} sx={{ transform: "rotate(90deg)" }} />
+                )
+              }
               autoFocus
             >
               {t("upgrade.confirmDowngradeButton")}
