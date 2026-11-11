@@ -1,0 +1,308 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { screen, act } from "@testing-library/react";
+import { renderWithProviders } from "../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import OrderView from "./OrderView";
+
+const push = vi.fn();
+const refresh = vi.fn();
+let currentParams = new URLSearchParams("id=LH99887766");
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh }),
+  useSearchParams: () => currentParams,
+}));
+
+const getSession = vi.fn().mockResolvedValue({ data: null });
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { getSession: (...args: unknown[]) => getSession(...args) },
+}));
+
+function jsonResponse(body: unknown, ok = true, status = ok ? 200 : 400) {
+  return {
+    ok,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
+function renderOrder() {
+  return renderWithProviders(
+    <SnackbarProvider>
+      <OrderView />
+    </SnackbarProvider>,
+  );
+}
+
+describe("OrderView — polling and lifecycle", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    currentParams = new URLSearchParams("id=LH99887766");
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("polls every 5s while pending", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    // Initial mount fetches
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const initialFetchCount = vi.mocked(fetch).mock.calls.length;
+    expect(initialFetchCount).toBeGreaterThanOrEqual(1);
+
+    // Advance 5s -> one polling tick
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(vi.mocked(fetch).mock.calls.length).toBe(initialFetchCount + 1);
+
+    // Advance another 5s -> second polling tick
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(vi.mocked(fetch).mock.calls.length).toBe(initialFetchCount + 2);
+  });
+
+  it("stops polling on unmount", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    const { unmount } = renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const countBeforeUnmount = vi.mocked(fetch).mock.calls.length;
+
+    unmount();
+
+    // Advance 15s after unmount
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+
+    expect(vi.mocked(fetch).mock.calls.length).toBe(countBeforeUnmount);
+  });
+
+  it("skips a tick while the tab is hidden", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const countBefore = vi.mocked(fetch).mock.calls.length;
+
+    // Simulate tab hidden
+    Object.defineProperty(document, "hidden", { value: true, writable: true });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    // No new fetch while hidden
+    expect(vi.mocked(fetch).mock.calls.length).toBe(countBefore);
+
+    // Re-surface tab
+    Object.defineProperty(document, "hidden", { value: false, writable: true });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await Promise.resolve();
+    });
+
+    expect(vi.mocked(fetch).mock.calls.length).toBe(countBefore + 1);
+  });
+
+  it("stops polling once the order is paid and shows the outcome", async () => {
+    let callCount = 0;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        callCount++;
+        if (callCount >= 2) {
+          return jsonResponse({
+            success: true,
+            data: {
+              status: "PAID",
+              planKey: "ultra",
+              amount: 529000,
+              provider: "VietQR",
+            },
+          });
+        }
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "ultra",
+            amount: 529000,
+            provider: "VietQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "ultra",
+          amount: 529000,
+          provider: "VietQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Advance 5s -> gets PAID status
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    expect(getSession).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+
+    const countWhenPaid = vi.mocked(fetch).mock.calls.length;
+
+    // Advance another 15s -> no more polling
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+
+    expect(vi.mocked(fetch).mock.calls.length).toBe(countWhenPaid);
+  });
+
+  it("copy buttons are visible without hover", async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/status")) {
+        return jsonResponse({
+          success: true,
+          data: {
+            status: "PENDING",
+            planKey: "premium",
+            amount: 99000,
+            provider: "VIETQR",
+          },
+        });
+      }
+      return jsonResponse({
+        success: true,
+        data: {
+          id: "cuid123",
+          orderCode: "LH99887766",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VIETQR",
+          status: "PENDING",
+          expiresAt: null,
+        },
+      });
+    });
+
+    renderOrder();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Copy buttons with visible text "Copy" or "Sao chép" (not just aria-label on an icon button)
+    const copyButtons = screen.getAllByRole("button", { name: /copy|sao chép/i });
+    expect(copyButtons.length).toBe(3);
+    const visibleCopyTexts = screen.getAllByText(/^copy$/i);
+    expect(visibleCopyTexts.length).toBe(3);
+  });
+});
