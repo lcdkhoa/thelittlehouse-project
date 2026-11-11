@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getRequestBrand } from "@/brands/server";
 import { getCurrentUser } from "@/lib/auth";
+import { getTrialLesson } from "@/lib/course-trial";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { resolveSkinId } from "@/themes/registry";
@@ -98,6 +99,14 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     hostBrandId: brand.id,
   });
 
+  let trialHref: string | null = null;
+  if (!user && !shared && publicData.course.visibility === "PUBLIC") {
+    const trial = await getTrialLesson({ id: publicData.course.id });
+    if (trial) {
+      trialHref = `/courses/${slug}/learn?lesson=${trial.lessonId}&trial=1`;
+    }
+  }
+
   return (
     <SkinThemeProvider skinId={skinId}>
       <CourseOverview
@@ -105,6 +114,7 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
         isAuthenticated={Boolean(user)}
         viewerRole={user?.role ?? null}
         shareToken={shared ? shareToken : null}
+        trialHref={trialHref}
       />
     </SkinThemeProvider>
   );

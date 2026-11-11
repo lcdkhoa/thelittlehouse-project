@@ -4,6 +4,7 @@ import { prismaMock, resetPrismaMock } from "../../../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ resolveSharedCourse: vi.fn() }));
+vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
 vi.mock("@/utils/get-course-overview", () => ({ getCourseOverviewData: vi.fn() }));
 vi.mock("@/brands/server", () => ({
   getRequestBrand: vi.fn(async () => ({ id: "nha-nho" })),
@@ -32,11 +33,13 @@ vi.mock("next/navigation", () => ({
 
 import CourseOverviewPage, { generateMetadata } from "./page";
 import { getCurrentUser } from "@/lib/auth";
+import { getTrialLesson } from "@/lib/course-trial";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { getCourseOverviewData } from "@/utils/get-course-overview";
 import { notFound, redirect } from "next/navigation";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
+const mockGetTrialLesson = vi.mocked(getTrialLesson);
 const mockResolveSharedCourse = vi.mocked(resolveSharedCourse);
 const mockGetCourseOverviewData = vi.mocked(getCourseOverviewData);
 const mockRedirect = vi.mocked(redirect);
@@ -215,6 +218,52 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
 
       expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, true);
       expect(meta.description).toBe("Algebra basics");
+    });
+  });
+
+  describe("Trial lesson CTA on course overview (D-444)", () => {
+    it("khách thấy nút khi có bài học thử của khoá PUBLIC", async () => {
+      mockGetCurrentUser.mockResolvedValue(null as never);
+      mockGetTrialLesson.mockResolvedValue({ courseId: "c1", slug: "math-9", lessonId: "l1" });
+
+      const jsx = await CourseOverviewPage({
+        params: Promise.resolve({ slug: "math-9" }),
+        searchParams: Promise.resolve({}),
+      });
+
+      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
+      expect(courseOverviewChild.props.trialHref).toBe("/courses/math-9/learn?lesson=l1&trial=1");
+      expect(mockGetTrialLesson).toHaveBeenCalledWith({ id: "c1" });
+    });
+
+    it("khách không thấy nút khi không có bài học thử (getTrialLesson trả null)", async () => {
+      mockGetCurrentUser.mockResolvedValue(null as never);
+      mockGetTrialLesson.mockResolvedValue(null);
+
+      const jsx = await CourseOverviewPage({
+        params: Promise.resolve({ slug: "math-9" }),
+        searchParams: Promise.resolve({}),
+      });
+
+      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
+      expect(courseOverviewChild.props.trialHref).toBeNull();
+    });
+
+    it.each([
+      ["học sinh", { id: "u1", role: "student" as const }],
+      ["giáo viên", { id: "u2", role: "teacher" as const }],
+      ["admin", { id: "u3", role: "admin" as const }],
+    ])("%s đã đăng nhập không thấy nút học thử", async (_label, user) => {
+      mockGetCurrentUser.mockResolvedValue(user as never);
+
+      const jsx = await CourseOverviewPage({
+        params: Promise.resolve({ slug: "math-9" }),
+        searchParams: Promise.resolve({}),
+      });
+
+      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
+      expect(courseOverviewChild.props.trialHref).toBeNull();
+      expect(mockGetTrialLesson).not.toHaveBeenCalled();
     });
   });
 });

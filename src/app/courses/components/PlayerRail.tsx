@@ -73,6 +73,8 @@ export default function PlayerRail({
   backHref?: string;
   /** Label for the back arrow. Defaults to `courses.player.backToCourses`. */
   backLabel?: string;
+  /** Chế độ học thử bài đầu (D-444): bài khác bài học thử hiện khoá và trỏ enrollHref. */
+  trial?: { lessonId: string; enrollHref: string } | null;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't

@@ -30,6 +30,7 @@ export default function EnrollCta({
   progressPercent,
   canUnenroll,
   shareToken,
+  trialHref,
 }: {
   courseId: string;
   courseSlug: string;
@@ -44,6 +45,8 @@ export default function EnrollCta({
   canUnenroll: boolean;
   /** Guest share token (D-443 Guest #9) */
   shareToken?: string | null;
+  /** Link học thử bài đầu (D-444) */
+  trialHref?: string | null;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -147,7 +150,7 @@ export default function EnrollCta({
         </ModernButton>
       );
     }
-    return (
+    const enrollBtn = (
       <ModernButton
         component={Link}
         href={`/login?next=${encodeURIComponent(`/courses/${courseSlug}`)}`}
@@ -156,6 +159,19 @@ export default function EnrollCta({
         {t("courses.overview.enrollFree")}
       </ModernButton>
     );
+
+    if (trialHref) {
+      return (
+        <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
+          {enrollBtn}
+          <ModernButton component={Link} href={trialHref} buttonVariant="secondary" sx={ctaSx}>
+            {t("courses.overview.trialCta")}
+          </ModernButton>
+        </Stack>
+      );
+    }
+
+    return enrollBtn;
   }
 
   const enroll = async () => {

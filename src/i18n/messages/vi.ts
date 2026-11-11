@@ -1305,6 +1305,7 @@ export const vi = {
     overview: {
       enroll: "Ghi danh ngay",
       enrollFree: "Ghi danh miễn phí",
+      trialCta: "Học thử bài đầu",
       enrolling: "Đang ghi danh…",
       enrollFailed: "Ghi danh thất bại. Vui lòng thử lại.",
       signInToEnroll: "Đăng nhập để ghi danh",
@@ -1392,6 +1393,8 @@ export const vi = {
     },
     // dịch xong tới đây
     player: {
+      trialEnroll: "Đăng nhập để ghi danh",
+      trialLocked: "Ghi danh để học bài này",
       backToCourses: "Tất cả khoá học",
       backToCourseHome: "Về trang khoá học",
       lessonsMenu: "Nội dung khoá học",

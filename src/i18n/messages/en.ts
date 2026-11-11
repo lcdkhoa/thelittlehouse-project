@@ -1307,6 +1307,7 @@ export const en: Messages = {
     overview: {
       enroll: "Enroll",
       enrollFree: "Enroll for free",
+      trialCta: "Try the first lesson",
       enrolling: "Enrolling…",
       enrollFailed: "Could not enroll. Please try again.",
       signInToEnroll: "Sign in to enroll",
@@ -1395,6 +1396,8 @@ export const en: Messages = {
       public: "Public",
     },
     player: {
+      trialEnroll: "Sign in to enroll",
+      trialLocked: "Enroll to take this lesson",
       backToCourses: "All courses",
       backToCourseHome: "Back to course home",
       lessonsMenu: "Course content",

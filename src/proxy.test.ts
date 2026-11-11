@@ -226,7 +226,13 @@ describe("proxy middleware", () => {
       expect((res as { kind: string }).kind).toBe("next");
     });
 
-    it("still redirects anonymous /learn with no share token", () => {
+    it("lets an anonymous /learn?trial=1 request through (trial mode, D-444)", () => {
+      const res = proxy(makeReq({ path: "/courses/my-course/learn", query: { trial: "1" } }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect((res as { kind: string }).kind).toBe("next");
+    });
+
+    it("still redirects anonymous /learn with no share token or trial parameter", () => {
       proxy(makeReq({ path: "/courses/my-course/learn" }));
       expect(mockedRedirect).toHaveBeenCalledTimes(1);
     });

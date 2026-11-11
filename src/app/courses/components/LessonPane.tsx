@@ -121,6 +121,8 @@ export default function LessonPane({
   /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
   courseAttachments?: PlayerAttachment[];
   hasCertificate?: boolean;
+  /** Link đăng nhập để ghi danh ở chế độ học thử (D-444). */
+  trialEnrollHref?: string | null;
 }) {
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
