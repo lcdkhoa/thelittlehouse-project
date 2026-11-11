@@ -69,13 +69,7 @@ describe("AttachmentList", () => {
 
   it("khách học thử (không token) có link tải đúng, không kèm token và không có icon khoá (D-444)", () => {
     renderWithProviders(
-      <AttachmentList
-        lessonFiles={[F()]}
-        courseFiles={[]}
-        isGuest
-        shareToken={null}
-        loginHref="/login?next=%2Ffoo"
-      />,
+      <AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest shareToken={null} />,
       { locale: "vi" },
     );
     const link = screen.getByRole("link", { name: /Syllabus/ });

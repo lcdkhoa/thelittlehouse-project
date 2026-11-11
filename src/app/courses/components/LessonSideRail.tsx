@@ -57,7 +57,7 @@ export default function LessonSideRail({
   courseFiles = [],
   isGuest = false,
   shareToken,
-  loginHref,
+  loginHref: _loginHref,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -362,7 +362,6 @@ export default function LessonSideRail({
                 courseFiles={courseFiles}
                 isGuest={isGuest}
                 shareToken={shareToken}
-                loginHref={loginHref}
               />
             </>
           ) : (

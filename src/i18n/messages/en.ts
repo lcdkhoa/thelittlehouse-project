@@ -1765,7 +1765,6 @@ export const en: Messages = {
       filesCourse: "Course files",
       filesEmpty: "No files for this lesson yet.",
       filesLocked: "Files for this section appear once it unlocks on schedule.",
-      filesGuestLocked: "Log in to download this file.",
       perLessonType: "Shown depending on lesson type",
       sidebarEmpty: "Tap “Save note” to add — your notes appear here.",
       saveVideoNote: "Save a note at the current time",
@@ -1899,7 +1898,6 @@ export const en: Messages = {
       noToGradeHeadline: "No submissions waiting for review today.",
       gradeAction: "Review submissions ({count})",
       emptyHeadline: "No tasks for today",
-      emptyState: "You don't have any courses yet.",
       sections: {
         toGrade: "To grade",
         noSubmissions: "No submissions to grade.",

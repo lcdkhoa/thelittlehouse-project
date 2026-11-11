@@ -214,7 +214,7 @@ export default function MarketingSections({
           component="section"
           id="price"
           sx={{
-            bgcolor: "var(--lh-surface-raised, rgba(0, 0, 0, 0.02))",
+            bgcolor: "var(--lh-surface-raised)",
             py: { xs: 6, md: 10 },
           }}
         >
@@ -370,7 +370,7 @@ export default function MarketingSections({
         <Box
           component="section"
           sx={{
-            bgcolor: "var(--lh-surface-raised, rgba(0, 0, 0, 0.02))",
+            bgcolor: "var(--lh-surface-raised)",
             py: { xs: 6, md: 8 },
           }}
         >

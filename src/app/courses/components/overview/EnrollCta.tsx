@@ -62,7 +62,7 @@ export default function EnrollCta({
 
   if (isOwnerOrAdmin) {
     return (
-      <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
         <ModernButton
           component={Link}
           href={`${learnHref}?preview=1`}
@@ -162,7 +162,7 @@ export default function EnrollCta({
 
     if (trialHref) {
       return (
-        <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
           {enrollBtn}
           <ModernButton component={Link} href={trialHref} buttonVariant="secondary" sx={ctaSx}>
             {t("courses.overview.trialCta")}

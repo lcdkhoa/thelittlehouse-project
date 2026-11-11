@@ -30,7 +30,7 @@ export default function LaneDoors({
         gap: 0.5,
         p: 0.5,
         borderRadius: "var(--lh-radius-md)",
-        bgcolor: "var(--lh-surface-raised, rgba(0, 0, 0, 0.04))",
+        bgcolor: "var(--lh-surface-raised)",
       }}
     >
       <Button

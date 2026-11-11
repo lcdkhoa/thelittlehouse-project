@@ -31,18 +31,16 @@ export default function AttachmentList({
   locked = false,
   isGuest = false,
   shareToken,
-  loginHref,
 }: {
   lessonFiles: PlayerAttachment[];
   courseFiles: PlayerAttachment[];
   locked?: boolean;
   /**
    * Khách xem qua share-link (D-443 #7): khi có shareToken, link tải sống và mang
-   * query ?share=. Khi không có token, khoá lại và trỏ sang loginHref.
+   * query ?share=.
    */
   isGuest?: boolean;
   shareToken?: string | null;
-  loginHref?: string;
 }) {
   const { t } = useTranslation();
 
@@ -78,7 +76,6 @@ export default function AttachmentList({
           files={lessonFiles}
           isGuest={isGuest}
           shareToken={shareToken}
-          loginHref={loginHref}
         />
       ) : null}
       {courseFiles.length > 0 ? (
@@ -87,7 +84,6 @@ export default function AttachmentList({
           files={courseFiles}
           isGuest={isGuest}
           shareToken={shareToken}
-          loginHref={loginHref}
         />
       ) : null}
     </Stack>
@@ -99,13 +95,11 @@ function Group({
   files,
   isGuest,
   shareToken,
-  loginHref,
 }: {
   title: string;
   files: PlayerAttachment[];
   isGuest?: boolean;
   shareToken?: string | null;
-  loginHref?: string;
 }) {
   return (
     <Box>
@@ -117,13 +111,7 @@ function Group({
       </Typography>
       <Stack sx={{ gap: 0.5 }}>
         {files.map((f) => (
-          <Row
-            key={f.id}
-            file={f}
-            isGuest={isGuest}
-            shareToken={shareToken}
-            loginHref={loginHref}
-          />
+          <Row key={f.id} file={f} isGuest={isGuest} shareToken={shareToken} />
         ))}
       </Stack>
     </Box>
@@ -138,7 +126,6 @@ function Row({
   file: PlayerAttachment;
   isGuest?: boolean;
   shareToken?: string | null;
-  loginHref?: string;
 }) {
   const { t } = useTranslation();
   const downloadUrl =
