@@ -48,6 +48,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     const course = await getCourseDetailById(id, ctx.user);
     if (!course) return jsonError(404, "Course not found");
 
+    // shareToken không bao giờ được trả ra ngoài qua GET /api/courses/[id] (D-444 R2-C1).
+    const { shareToken: _shareToken, ...cleanCourse } = course as Record<string, unknown>;
+
     if (anon && !hasValidShare && course.modules) {
       const trial = await getTrialLesson({ id });
       const trialLessonId = trial?.lessonId ?? null;
@@ -66,10 +69,10 @@ export async function GET(req: NextRequest, { params }: Params) {
               },
         ),
       }));
-      return jsonOk({ ...course, modules: safeModules });
+      return jsonOk({ ...cleanCourse, modules: safeModules });
     }
 
-    return jsonOk(course);
+    return jsonOk(cleanCourse);
   } catch (error) {
     return handleApiError(error, "GET /api/courses/[id]");
   }

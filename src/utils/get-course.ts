@@ -159,13 +159,15 @@ function toSafeModule(
   };
 }
 
-function toSafeCourse(
+export function toSafeCourse(
   course: CourseTree,
   viewer: CourseViewer | null,
   overrides: ClassOverrideMap,
 ) {
   // `teachers` chỉ phục vụ phép kiểm nhân sự — không đưa ra output.
-  const { teachers: _teachers, ...rest } = course;
+  // `shareToken` không bao giờ đưa ra payload khoá học chung (chỉ nhân sự lấy qua
+  // trang /teach/courses/[id] hoặc route /api/courses/[id]/share) — D-444 (R2-C1).
+  const { teachers: _teachers, shareToken: _shareToken, ...rest } = course;
   // Team-aware (owner / admin / co-teacher ACCEPTED), giống getCourseViewAccess
   // (course-access.ts). Trước D-411 thiếu co-teacher ⇒ co-teacher mở editor bị xoá
   // videoUrl của bài trong chương khoá. Staff always see the course values.

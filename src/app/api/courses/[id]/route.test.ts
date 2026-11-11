@@ -237,6 +237,38 @@ describe("GET /api/courses/[id]", () => {
       expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-second");
     }
   });
+
+  describe("canh gác shareToken (D-444 R2-C1)", () => {
+    const roles: Array<{ name: string; user: { id: string; role: string } | null }> = [
+      { name: "khách không phiên", user: null },
+      { name: "học sinh", user: { id: "u-student", role: "student" } },
+      { name: "co-teacher ACCEPTED", user: { id: "u-coteacher", role: "teacher" } },
+      { name: "chủ khoá", user: { id: "u-owner", role: "teacher" } },
+      { name: "admin", user: { id: "u-admin", role: "admin" } },
+    ];
+
+    for (const { name, user } of roles) {
+      it(`GET /api/courses/[id] cho ${name} ⇒ response KHÔNG có khoá shareToken`, async () => {
+        mockedGetAuthContext.mockResolvedValue({ user } as never);
+        mockedGetCourseViewAccess.mockResolvedValue({
+          canView: true,
+          isOwnerOrAdmin: true,
+        } as never);
+        mockedGetCourseDetailById.mockResolvedValue({
+          id: "c1",
+          slug: "intro",
+          shareToken: "561b-leaked-token",
+          modules: [],
+        } as never);
+
+        const res = await GET(makeReq(), params);
+        const body = await res.json();
+
+        expect(res.status).toBe(200);
+        expect("shareToken" in body.data).toBe(false);
+      });
+    }
+  });
 });
 
 describe("PATCH /api/courses/[id]", () => {
