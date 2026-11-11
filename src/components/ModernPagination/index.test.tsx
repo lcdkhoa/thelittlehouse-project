@@ -9,9 +9,9 @@ vi.mock("next/navigation", async (orig) => {
 });
 
 /**
- * ModernPagination — the shared URL-driven pager. Each page is a real <Link>; the
- * page-size dropdown navigates via the router. We assert the hrefs the user can
- * click (canonical-URL rules) and the caption they read, per branch.
+ * ModernPagination — the shared pager. URL mode renders real <Link>s; client mode
+ * (onPageChange) renders buttons. We assert canonical hrefs, callbacks, disabled
+ * edges, clamping, and the caption readers see.
  */
 describe("<ModernPagination />", () => {
   it("renders nothing when there are zero items", () => {
@@ -21,12 +21,13 @@ describe("<ModernPagination />", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the x–y / z caption", () => {
+  it("shows the showing caption", () => {
     renderWithProviders(
       <ModernPagination page={2} pageSize={10} total={35} basePath="/teach/students" />,
+      { locale: "vi" },
     );
     // page 2 of size 10 over 35 → items 11–20 of 35
-    expect(screen.getByText("11–20 / 35")).toBeInTheDocument();
+    expect(screen.getByText(/Hiển thị/)).toHaveTextContent("Hiển thị 11–20 trên 35");
   });
 
   it("page-1 links omit the page param; later pages set it, preserving other params", () => {
@@ -48,8 +49,10 @@ describe("<ModernPagination />", () => {
   });
 
   it("hides page numbers when there is only one page, but still shows the caption", () => {
-    renderWithProviders(<ModernPagination page={1} pageSize={10} total={5} basePath="/x" />);
-    expect(screen.getByText("1–5 / 5")).toBeInTheDocument();
+    renderWithProviders(<ModernPagination page={1} pageSize={10} total={10} basePath="/x" />, {
+      locale: "vi",
+    });
+    expect(screen.getByText(/Hiển thị/)).toHaveTextContent("Hiển thị 1–10 trên 10");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
@@ -68,7 +71,7 @@ describe("<ModernPagination />", () => {
     );
     const select = screen.getByRole("combobox");
     await user.click(select);
-    await user.click(await screen.findByRole("option", { name: "50" }));
+    await user.click(await screen.findByRole("option", { name: /50/ }));
     // Changing size navigates to page 1 with the new size param.
     expect(push).toHaveBeenCalledWith("/admin/users?pageSize=50");
   });
@@ -84,6 +87,72 @@ describe("<ModernPagination />", () => {
     renderWithProviders(
       <ModernPagination page={1} pageSize={10} total={30} basePath="/x" hideLabel />,
     );
-    expect(screen.queryByText("1–10 / 30")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hiển thị/)).not.toBeInTheDocument();
+  });
+
+  it("client mode calls onPageChange and renders no links", async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    renderWithProviders(
+      <ModernPagination page={1} pageSize={10} total={30} onPageChange={onPageChange} />,
+    );
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "2" }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+
+  it("disables previous on the first page and next on the last page", async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const { unmount } = renderWithProviders(
+      <ModernPagination page={1} pageSize={10} total={30} onPageChange={onPageChange} />,
+      { locale: "vi" },
+    );
+    const prev = screen.getByText("Trước");
+    expect(prev).toHaveAttribute("aria-disabled", "true");
+    await user.click(prev);
+    expect(onPageChange).not.toHaveBeenCalled();
+    unmount();
+
+    renderWithProviders(
+      <ModernPagination page={3} pageSize={10} total={30} onPageChange={onPageChange} />,
+      { locale: "vi" },
+    );
+    const next = screen.getByText("Sau");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.click(next);
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
+
+  it("clamps a page beyond pageCount", () => {
+    renderWithProviders(<ModernPagination page={999} pageSize={25} total={50} basePath="/x" />, {
+      locale: "vi",
+    });
+    expect(screen.getByText(/Hiển thị/)).toHaveTextContent("Hiển thị 26–50 trên 50");
+    expect(screen.getByText("2")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("marks the current page with aria-current", () => {
+    renderWithProviders(<ModernPagination page={2} pageSize={10} total={35} basePath="/x" />);
+    expect(screen.getByText("2")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("client mode page-size change calls onPageSizeChange", async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const onPageSizeChange = vi.fn();
+    renderWithProviders(
+      <ModernPagination
+        page={1}
+        pageSize={10}
+        total={30}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        pageSizeOptions={[10, 20]}
+      />,
+    );
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: /20/ }));
+    expect(onPageSizeChange).toHaveBeenCalledWith(20);
   });
 });
