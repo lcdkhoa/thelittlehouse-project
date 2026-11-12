@@ -74,7 +74,7 @@ function CourseTableRow({ course, onRowClick }: { course: CourseRow; onRowClick:
         "&:hover": { bgcolor: "action.hover" },
       }}
     >
-      <TableCell sx={timeMarginCellSx}>
+      <TableCell sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}>
         <TimeMargin at={course.updatedAt ?? null} />
       </TableCell>
       <TableCell>
@@ -89,6 +89,18 @@ function CourseTableRow({ course, onRowClick }: { course: CourseRow; onRowClick:
             {course.ownerEmail}
           </Typography>
         ) : null}
+        <Box
+          data-testid={`course-time-secondary-${course.id}`}
+          sx={{
+            display: { xs: "block", sm: "none" },
+            color: "text.secondary",
+            fontSize: "var(--lh-text-xs)",
+            mt: 0.25,
+            "& span": { textAlign: "left" },
+          }}
+        >
+          <TimeMargin at={course.updatedAt ?? null} />
+        </Box>
       </TableCell>
       <TableCell>
         <ModernChip
@@ -179,6 +191,7 @@ export default function CoursesTable({
                 <TableCell
                   sx={{
                     ...timeMarginCellSx,
+                    display: { xs: "none", sm: "table-cell" },
                     fontWeight: 700,
                     fontSize: "var(--lh-text-2xs)",
                     color: "text.secondary",

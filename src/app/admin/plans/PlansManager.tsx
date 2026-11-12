@@ -284,6 +284,7 @@ export default function PlansManager({
     rows: matrixData.filter((r) => r.category === category),
   })).filter((g) => g.rows.length > 0);
 
+  const label = t("admin.plans.newPlan");
   return (
     <Stack spacing={3}>
       <AdminPageHeader
@@ -295,8 +296,15 @@ export default function PlansManager({
             buttonVariant="primary"
             startIcon={<PlusIcon size={16} />}
             onClick={() => setPlanDialog({ open: true, initial: null })}
+            aria-label={label}
           >
-            {t("admin.plans.newPlan")}
+            <Box
+              component="span"
+              className="lh-admin-btn-label"
+              sx={{ display: { xs: "none", sm: "inline" } }}
+            >
+              {label}
+            </Box>
           </ModernButton>
         }
       />
@@ -338,6 +346,7 @@ export default function PlansManager({
                   <TableCell
                     align="center"
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -350,6 +359,7 @@ export default function PlansManager({
                   <TableCell
                     align="right"
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -406,8 +416,10 @@ export default function PlansManager({
                           {p.key}
                         </Typography>
                       </TableCell>
-                      <TableCell align="center">{p.rank}</TableCell>
-                      <TableCell align="right">
+                      <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                        {p.rank}
+                      </TableCell>
+                      <TableCell align="right" sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         {rows.length === 0 ? (
                           t("admin.plans.freePrice")
                         ) : (

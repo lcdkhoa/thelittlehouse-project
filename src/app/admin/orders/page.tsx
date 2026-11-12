@@ -332,6 +332,7 @@ function AdminOrdersInner() {
                     <TableCell
                       sx={{
                         ...timeMarginCellSx,
+                        display: { xs: "none", sm: "table-cell" },
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
@@ -354,6 +355,7 @@ function AdminOrdersInner() {
                     </TableCell>
                     <TableCell
                       sx={{
+                        display: { xs: "none", sm: "table-cell" },
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
@@ -365,6 +367,7 @@ function AdminOrdersInner() {
                     </TableCell>
                     <TableCell
                       sx={{
+                        display: { xs: "none", sm: "table-cell" },
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
@@ -376,6 +379,7 @@ function AdminOrdersInner() {
                     </TableCell>
                     <TableCell
                       sx={{
+                        display: { xs: "none", sm: "table-cell" },
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
@@ -387,6 +391,7 @@ function AdminOrdersInner() {
                     </TableCell>
                     <TableCell
                       sx={{
+                        display: { xs: "none", sm: "table-cell" },
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
@@ -456,7 +461,9 @@ function AdminOrdersInner() {
                           "&:hover": { bgcolor: "action.hover" },
                         }}
                       >
-                        <TableCell sx={timeMarginCellSx}>
+                        <TableCell
+                          sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
+                        >
                           <TimeMargin at={order.createdAt} />
                         </TableCell>
                         <TableCell>
@@ -466,8 +473,20 @@ function AdminOrdersInner() {
                           >
                             {order.orderCode}
                           </Typography>
+                          <Box
+                            data-testid={`order-secondary-${order.id}`}
+                            sx={{
+                              display: { xs: "block", sm: "none" },
+                              color: "text.secondary",
+                              fontSize: "var(--lh-text-xs)",
+                              mt: 0.25,
+                              "& span": { textAlign: "left" },
+                            }}
+                          >
+                            <TimeMargin at={order.createdAt} /> · {formatVnd(order.amount, locale)}
+                          </Box>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                           <Typography
                             variant="body2"
                             sx={{ fontWeight: 700, color: "text.primary" }}
@@ -485,7 +504,7 @@ function AdminOrdersInner() {
                             {order.user.email}
                           </Typography>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                           <Typography
                             variant="body2"
                             sx={{ textTransform: "uppercase", fontWeight: 600 }}
@@ -493,12 +512,12 @@ function AdminOrdersInner() {
                             {order.planKey}
                           </Typography>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {formatVnd(order.amount, locale)}
                           </Typography>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                           <Typography variant="body2">{order.provider}</Typography>
                         </TableCell>
                         <TableCell>

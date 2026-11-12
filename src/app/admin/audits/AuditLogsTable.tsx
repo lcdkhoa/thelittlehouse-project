@@ -77,6 +77,7 @@ export default function AuditLogsTable({
                   <TableCell
                     sx={{
                       ...timeMarginCellSx,
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -99,6 +100,7 @@ export default function AuditLogsTable({
                   </TableCell>
                   <TableCell
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -160,15 +162,29 @@ export default function AuditLogsTable({
                         "&:hover": { bgcolor: "action.hover" },
                       }}
                     >
-                      <TableCell sx={timeMarginCellSx}>
+                      <TableCell
+                        sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
+                      >
                         <TimeMargin at={log.createdAt} />
                       </TableCell>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary" }}>
                           {log.actorEmail}
                         </Typography>
+                        <Box
+                          data-testid={`audit-secondary-${log.id}`}
+                          sx={{
+                            display: { xs: "block", sm: "none" },
+                            color: "text.secondary",
+                            fontSize: "var(--lh-text-xs)",
+                            mt: 0.25,
+                            "& span": { textAlign: "left" },
+                          }}
+                        >
+                          <TimeMargin at={log.createdAt} />
+                        </Box>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         <ModernChip
                           tone="neutral"
                           label={t(`admin.audits.resourceLabels.${log.resource}`)}

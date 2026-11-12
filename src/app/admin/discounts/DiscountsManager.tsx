@@ -99,6 +99,7 @@ export default function DiscountsManager({
     }
   }
 
+  const label = t("admin.discounts.newDiscount");
   return (
     <Box>
       <AdminPageHeader
@@ -110,8 +111,15 @@ export default function DiscountsManager({
             buttonVariant="primary"
             startIcon={<PlusIcon size={16} />}
             onClick={() => setDialog({ open: true, initial: null })}
+            aria-label={label}
           >
-            {t("admin.discounts.newDiscount")}
+            <Box
+              component="span"
+              className="lh-admin-btn-label"
+              sx={{ display: { xs: "none", sm: "inline" } }}
+            >
+              {label}
+            </Box>
           </ModernButton>
         }
       />
@@ -141,6 +149,7 @@ export default function DiscountsManager({
                   <TableCell
                     sx={{
                       ...timeMarginCellSx,
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -163,6 +172,7 @@ export default function DiscountsManager({
                   </TableCell>
                   <TableCell
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -174,6 +184,7 @@ export default function DiscountsManager({
                   </TableCell>
                   <TableCell
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -185,6 +196,7 @@ export default function DiscountsManager({
                   </TableCell>
                   <TableCell
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -197,6 +209,7 @@ export default function DiscountsManager({
                   <TableCell
                     align="center"
                     sx={{
+                      display: { xs: "none", sm: "table-cell" },
                       fontWeight: 700,
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
@@ -259,7 +272,9 @@ export default function DiscountsManager({
                         "&:hover": { bgcolor: "action.hover" },
                       }}
                     >
-                      <TableCell sx={timeMarginCellSx}>
+                      <TableCell
+                        sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
+                      >
                         <TimeMargin at={d.createdAt ?? null} />
                       </TableCell>
                       <TableCell>
@@ -279,8 +294,20 @@ export default function DiscountsManager({
                         >
                           {d.name}
                         </Typography>
+                        <Box
+                          data-testid={`discount-secondary-${d.id}`}
+                          sx={{
+                            display: { xs: "block", sm: "none" },
+                            color: "text.secondary",
+                            fontSize: "var(--lh-text-xs)",
+                            mt: 0.25,
+                            "& span": { textAlign: "left" },
+                          }}
+                        >
+                          <TimeMargin at={d.createdAt ?? null} />
+                        </Box>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         {d.type === "PERCENT" ? (
                           <>
                             <Typography variant="body2">−{d.value}%</Typography>
@@ -296,7 +323,7 @@ export default function DiscountsManager({
                           <Typography variant="body2">−{formatVnd(d.value, locale)}</Typography>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         {d.planKeys.length === 0 && d.intervals.length === 0 ? (
                           <Typography variant="body2" sx={{ color: "text.secondary" }}>
                             {t("admin.discounts.allPlans")}
@@ -318,7 +345,7 @@ export default function DiscountsManager({
                           </Stack>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         {d.startsAt || d.endsAt ? (
                           <Typography variant="body2">
                             {d.startsAt ? formatDate(d.startsAt) : "…"} →{" "}
@@ -330,7 +357,7 @@ export default function DiscountsManager({
                           </Typography>
                         )}
                       </TableCell>
-                      <TableCell align="center">
+                      <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>
                         <Typography variant="body2">
                           {d.redemptionCount} / {d.maxRedemptions ?? "∞"}
                         </Typography>
