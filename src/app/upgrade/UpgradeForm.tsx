@@ -424,7 +424,7 @@ export default function UpgradeForm({
 
             <MarginRow margin={t("upgrade.planPrice")}>
               <Typography sx={{ fontWeight: 600 }}>
-                {`${formatVnd(amount, locale)} / ${t(`pricing.interval.${interval}`)}`}
+                {`${formatVnd(amount, locale)} ${t(`pricing.per.${interval}`)}`}
               </Typography>
             </MarginRow>
 

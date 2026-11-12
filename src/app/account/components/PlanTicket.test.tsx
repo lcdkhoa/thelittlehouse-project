@@ -120,6 +120,23 @@ describe("PlanTicket", () => {
     expect(screen.queryByText(/billing/i)).not.toBeInTheDocument();
   });
 
+  it("admin body shows the role row", () => {
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          role: "admin",
+          planKey: "free",
+        })}
+        planName="Admin"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+
+    expect(screen.getByText("Role")).toBeInTheDocument();
+    expect(screen.getByText("Administrator")).toBeInTheDocument();
+  });
+
   it("shows no expires row and no days on the free plan", () => {
     renderWithProviders(
       <PlanTicket

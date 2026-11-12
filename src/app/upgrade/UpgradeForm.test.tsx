@@ -528,7 +528,7 @@ describe("UpgradeForm — receipt layout & payment methods", () => {
   it("receipt rows render beside the stub", () => {
     renderWithProviders(<UpgradeForm {...baseProps} interval="MONTH" />);
     expect(screen.getByText("Plan price")).toBeInTheDocument();
-    expect(screen.getByText(/99[.,]000.*(monthly|theo tháng)/i)).toBeInTheDocument();
+    expect(screen.getByText(/99[.,]000.*(\/\s*(month|tháng))/i)).toBeInTheDocument();
   });
 
   it("provider selection uses radiogroup and radio roles with aria-checked", () => {

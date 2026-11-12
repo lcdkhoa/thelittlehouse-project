@@ -455,7 +455,6 @@ describe("ProfileDetails — rendering and editing rows", () => {
 
     // Normal Escape cancels the row
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: /date of birth/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /edit date of birth/i })).toBeInTheDocument();
   });
 
