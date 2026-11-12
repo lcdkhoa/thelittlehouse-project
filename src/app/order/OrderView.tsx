@@ -200,18 +200,29 @@ export default function OrderView() {
   if (status !== "PENDING") {
     return (
       <PageContainer tier="reading">
-        <PaymentOutcome
-          status={status as OutcomeStatus}
-          order={{
-            orderCode: order.orderCode,
-            planKey: order.planKey,
-            interval: order.interval,
-            amount: order.amount,
-            provider: order.provider,
-            expiresAt: order.expiresAt,
-          }}
-          role={user?.role ?? null}
+        <PageHeader
+          breadcrumbs={[
+            { label: t("common.home"), href: "/" },
+            { label: t("account.tabs.payment"), href: "/account/subscription" },
+            { label: t("payment.order.title") },
+          ]}
+          title={t("payment.order.title")}
+          subtitle={t("payment.order.description")}
         />
+        <Box sx={{ mt: 3 }}>
+          <PaymentOutcome
+            status={status as OutcomeStatus}
+            order={{
+              orderCode: order.orderCode,
+              planKey: order.planKey,
+              interval: order.interval,
+              amount: order.amount,
+              provider: order.provider,
+              expiresAt: order.expiresAt,
+            }}
+            role={user?.role ?? null}
+          />
+        </Box>
       </PageContainer>
     );
   }

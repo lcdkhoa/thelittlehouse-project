@@ -115,6 +115,28 @@ describe("ResultView — polling and outcomes", () => {
     expect(vi.mocked(fetch).mock.calls.length).toBe(fetchCount);
   });
 
+  it("failed gateway result says the customer was not charged", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        success: true,
+        data: {
+          status: "FAILED",
+          planKey: "premium",
+          amount: 99000,
+          provider: "VNPAY",
+        },
+      }),
+    );
+
+    renderWithProviders(<ResultView />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByText(/you were not charged|không có khoản nào bị trừ/i)).toBeInTheDocument();
+  });
+
   it("stops polling on unmount", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({

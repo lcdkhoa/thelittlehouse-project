@@ -257,6 +257,9 @@ describe("OrderView — polling and lifecycle", () => {
 
     const countWhenPaid = vi.mocked(fetch).mock.calls.length;
 
+    // Breadcrumbs present in PAID outcome
+    expect(screen.getByRole("navigation", { name: /breadcrumb/i })).toBeInTheDocument();
+
     // Advance another 15s -> no more polling
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15000);
@@ -449,6 +452,11 @@ describe("OrderView — polling and lifecycle", () => {
 
     // Order code is preserved in failed/expired outcome
     expect(screen.getByText("LH99887766")).toBeInTheDocument();
+    // Failure title is present
+    expect(screen.getByText(/payment failed|thanh toán gặp lỗi/i)).toBeInTheDocument();
+    // QR image is gone
+    expect(screen.queryByRole("img", { name: /vietqr/i })).not.toBeInTheDocument();
+    expect(document.querySelector('img[src*="img.vietqr.io"]')).toBeNull();
     // Must NOT say you were not charged
     expect(
       screen.queryByText(/không có khoản nào bị trừ|you were not charged/i),
