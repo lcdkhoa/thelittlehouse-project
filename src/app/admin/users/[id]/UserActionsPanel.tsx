@@ -18,6 +18,9 @@ import {
   CrownIcon,
   ExternalLinkIcon,
   LockIcon,
+  LogOutIcon,
+  PlusIcon,
+  SwapHorizontalIcon,
   TrashIcon,
 } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -544,6 +547,7 @@ export default function UserActionsPanel({
                     size="small"
                     disabled={busy || isSelf || user.role === "teacher"}
                     loading={busyAction === "role:teacher"}
+                    startIcon={<SwapHorizontalIcon size={16} />}
                     onClick={() => setRole("teacher")}
                   >
                     {t("admin.actions.makeTeacher")}
@@ -553,6 +557,7 @@ export default function UserActionsPanel({
                     size="small"
                     disabled={busy || isSelf || user.role === "student"}
                     loading={busyAction === "role:student"}
+                    startIcon={<SwapHorizontalIcon size={16} />}
                     onClick={() => setRole("student")}
                   >
                     {t("admin.actions.makeStudent")}
@@ -673,6 +678,7 @@ export default function UserActionsPanel({
               buttonVariant="secondary"
               size="small"
               disabled={busy}
+              startIcon={<PlusIcon size={16} />}
               onClick={() => setSeatsDialog(true)}
             >
               {t("admin.seats.open")}
@@ -717,6 +723,7 @@ export default function UserActionsPanel({
                       color="error"
                       disabled={busy}
                       loading={busyAction === `revoke:${s.token}`}
+                      startIcon={<LogOutIcon size={16} />}
                       onClick={() => revoke(s.token)}
                     >
                       {t("admin.detail.revoke")}
