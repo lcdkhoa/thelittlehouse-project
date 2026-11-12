@@ -5,7 +5,11 @@ import { appTheme } from "@/styles/theme";
 import RevocationQueue from "./RevocationQueue";
 
 vi.mock("@/contexts/LocaleContext", () => ({
-  useTranslation: () => ({ t: (k: string) => k, locale: "en" }),
+  useTranslation: () => ({
+    t: (k: string, options?: Record<string, unknown>) =>
+      options && "name" in options ? `${k}:${String(options.name)}` : k,
+    locale: "en",
+  }),
 }));
 const snackbar = { success: vi.fn(), error: vi.fn() };
 vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: () => snackbar }));
@@ -19,13 +23,14 @@ const item = (over = {}) => ({
   code: "CERT-123",
   studentName: "An Nguyen",
   courseTitle: "Toán 10",
+  requesterName: "Teacher One",
   ...over,
 });
 
 const renderQ = (items: ReturnType<typeof item>[]) =>
   render(
     <ThemeProvider theme={appTheme}>
-      <RevocationQueue items={items} title="Revocations" subtitle="Pending" />
+      <RevocationQueue items={items} />
     </ThemeProvider>,
   );
 
@@ -39,9 +44,9 @@ describe("RevocationQueue", () => {
     ) as unknown as typeof fetch;
   });
 
-  it("shows the empty state when there are no requests", () => {
+  it("empty state shows all clear", () => {
     renderQ([]);
-    expect(screen.getByText("admin.certificates.empty")).toBeInTheDocument();
+    expect(screen.getByText("admin.certificates.allClear")).toBeInTheDocument();
   });
 
   it("renders a card per revocation request", () => {
@@ -50,6 +55,34 @@ describe("RevocationQueue", () => {
     expect(screen.getByText("Binh")).toBeInTheDocument();
     expect(screen.getByText(/CERT-123/)).toBeInTheDocument();
     expect(screen.getByText(/CERT-999/)).toBeInTheDocument();
+  });
+
+  it("shows the requester name", () => {
+    renderQ([item({ requesterName: "Teacher One" })]);
+    expect(screen.getByText("admin.certificates.requestedBy:Teacher One")).toBeInTheDocument();
+  });
+
+  it("approve and reject still call the existing endpoints", async () => {
+    const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>;
+    renderQ([item()]);
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/certificates/CERT-123/revoke",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ action: "approve" }) }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "admin.certificates.reject" })).not.toBeDisabled(),
+    );
+    fetchMock.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.reject" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/certificates/CERT-123/revoke",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ action: "reject" }) }),
+      ),
+    );
   });
 
   it("approves a request via PATCH and refreshes", async () => {
