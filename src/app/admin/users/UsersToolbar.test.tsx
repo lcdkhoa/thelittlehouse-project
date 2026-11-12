@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, userEvent } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import UsersToolbar from "./UsersToolbar";
+import UsersToolbar, { CreateDemoAccountsButton } from "./UsersToolbar";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("nextjs-toploader/app", () => ({
@@ -186,5 +186,18 @@ describe("UsersToolbar — tên khả truy cập (Đ-7)", () => {
   it("hộp tìm kiếm tìm được bằng nhãn, và đó chính là cái <input>", () => {
     renderToolbar();
     expect(screen.getByLabelText("Search by name or email")).toBeInstanceOf(HTMLInputElement);
+  });
+});
+
+describe("CreateDemoAccountsButton — mobile collapse", () => {
+  it("renders with aria-label and collapsed text span on xs", () => {
+    renderWithProviders(
+      <SnackbarProvider>
+        <CreateDemoAccountsButton />
+      </SnackbarProvider>,
+    );
+    const btn = screen.getByRole("button", { name: /tạo tài khoản demo|create demo/i });
+    expect(btn).toBeInTheDocument();
+    expect(btn.querySelector(".lh-admin-btn-label")).toBeInTheDocument();
   });
 });

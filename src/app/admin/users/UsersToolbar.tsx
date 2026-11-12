@@ -17,15 +17,23 @@ export { default as CreateDemoAccountsDialog } from "./CreateDemoAccountsDialog"
 export function CreateDemoAccountsButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const label = t("admin.demoAccounts.openButton");
   return (
     <>
       <ModernButton
         buttonVariant="primary"
         size="small"
         onClick={() => setOpen(true)}
+        aria-label={label}
         startIcon={<UserPlusIcon size={16} />}
       >
-        {t("admin.demoAccounts.openButton")}
+        <Box
+          component="span"
+          className="lh-admin-btn-label"
+          sx={{ display: { xs: "none", sm: "inline" } }}
+        >
+          {label}
+        </Box>
       </ModernButton>
       <CreateDemoAccountsDialog open={open} onClose={() => setOpen(false)} />
     </>

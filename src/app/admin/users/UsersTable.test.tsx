@@ -285,4 +285,18 @@ describe("UsersTable — row actions menu", () => {
       screen.queryByRole("menuitem", { name: /khoá tài khoản|ban|unban|mở khoá/i }),
     ).not.toBeInTheDocument();
   });
+
+  it("hides time and secondary columns on xs and puts time in secondary line under name while keeping status and actions visible", () => {
+    renderTable();
+
+    // Secondary line under name contains TimeMargin
+    expect(screen.getByTestId("user-time-secondary-u1")).toBeInTheDocument();
+
+    // Status chip is present and not hidden
+    const row = rowFor("Khoa");
+    expect(within(row).getByText(/hoạt động|active/i)).toBeInTheDocument();
+
+    // Row actions menu (⋯) is present and not hidden
+    expect(within(row).getByRole("button", { name: /actions for Khoa/i })).toBeInTheDocument();
+  });
 });

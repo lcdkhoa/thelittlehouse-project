@@ -158,7 +158,7 @@ function UserTableRow({
           "&:hover": { bgcolor: "action.hover" },
         }}
       >
-        <TableCell sx={timeMarginCellSx}>
+        <TableCell sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}>
           <TimeMargin at={user.createdAt} />
         </TableCell>
         <TableCell>
@@ -171,8 +171,20 @@ function UserTableRow({
           >
             {user.email}
           </Typography>
+          <Box
+            data-testid={`user-time-secondary-${user.id}`}
+            sx={{
+              display: { xs: "block", sm: "none" },
+              color: "text.secondary",
+              fontSize: "var(--lh-text-xs)",
+              mt: 0.25,
+              "& span": { textAlign: "left" },
+            }}
+          >
+            <TimeMargin at={user.createdAt} />
+          </Box>
         </TableCell>
-        <TableCell>
+        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <ModernChip
               label={roleLabel(user.role)}
@@ -188,7 +200,7 @@ function UserTableRow({
             {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
           </Stack>
         </TableCell>
-        <TableCell>
+        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
           <Typography variant="body2" sx={{ color: "text.primary" }}>
             {user.tierExpiresAt
               ? `${t(`admin.tiers.${normalizeTier(user.tier)}`)} · ${t("admin.users.expiresAt", {
@@ -379,6 +391,7 @@ export default function UsersTable({
                 <TableCell
                   sx={{
                     ...timeMarginCellSx,
+                    display: { xs: "none", sm: "table-cell" },
                     fontWeight: 700,
                     fontSize: "var(--lh-text-2xs)",
                     color: "text.secondary",
@@ -401,6 +414,7 @@ export default function UsersTable({
                 </TableCell>
                 <TableCell
                   sx={{
+                    display: { xs: "none", sm: "table-cell" },
                     fontWeight: 700,
                     fontSize: "var(--lh-text-2xs)",
                     color: "text.secondary",
@@ -412,6 +426,7 @@ export default function UsersTable({
                 </TableCell>
                 <TableCell
                   sx={{
+                    display: { xs: "none", sm: "table-cell" },
                     fontWeight: 700,
                     fontSize: "var(--lh-text-2xs)",
                     color: "text.secondary",
