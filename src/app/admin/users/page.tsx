@@ -57,10 +57,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         id: true,
         name: true,
         email: true,
+        emailVerified: true,
         role: true,
         banned: true,
         createdAt: true,
         tier: true,
+        tierExpiresAt: true,
         isDemo: true,
       },
     }),
@@ -91,7 +93,9 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         users={users.map((u) => ({
           ...u,
           banned: Boolean(u.banned),
+          emailVerified: Boolean(u.emailVerified),
           createdAt: u.createdAt.toISOString(),
+          tierExpiresAt: u.tierExpiresAt ? u.tierExpiresAt.toISOString() : null,
           tier: u.tier ?? "free",
         }))}
         page={page}

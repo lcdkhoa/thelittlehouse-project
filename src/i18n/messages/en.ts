@@ -1114,6 +1114,7 @@ export const en: Messages = {
       empty: "No users found.",
       viewDetail: "View details",
       changeTier: "Change tier",
+      expiresAt: "exp {date}",
       prev: "Previous",
       next: "Next",
       pageInfo: "{from}–{to} of {total}",

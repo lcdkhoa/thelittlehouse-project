@@ -1117,6 +1117,7 @@ export const vi = {
       empty: "Không tìm thấy người dùng.",
       viewDetail: "Xem chi tiết",
       changeTier: "Đổi gói",
+      expiresAt: "hết {date}",
       prev: "Trước",
       next: "Tiếp",
       pageInfo: "{from}–{to} / {total}",

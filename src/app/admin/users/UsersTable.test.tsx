@@ -93,7 +93,7 @@ describe("UsersTable — role labels", () => {
 
 describe("UsersTable — status", () => {
   it("marks an active user", () => {
-    renderTable({ users: [user({ banned: false })] });
+    renderTable({ users: [user({ banned: false, emailVerified: true })] });
 
     expect(within(rowFor("Khoa")).getByText("Active")).toBeInTheDocument();
   });
@@ -102,6 +102,34 @@ describe("UsersTable — status", () => {
     renderTable({ users: [user({ banned: true })] });
 
     expect(within(rowFor("Khoa")).getByText("Banned")).toBeInTheDocument();
+  });
+
+  it("marks an unverified user", () => {
+    renderTable({ users: [user({ banned: false, emailVerified: false })] });
+
+    expect(within(rowFor("Khoa")).getByText("Unverified")).toBeInTheDocument();
+  });
+
+  it("applies status chip tones (success for active, warning for unverified, error for banned)", () => {
+    renderTable({
+      users: [
+        user({ id: "u1", name: "User1", banned: false, emailVerified: true }),
+        user({ id: "u2", name: "User2", banned: false, emailVerified: false }),
+        user({ id: "u3", name: "User3", banned: true, emailVerified: true }),
+      ],
+    });
+
+    expect(within(rowFor("User1")).getByText("Active").closest(".MuiChip-root")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(
+      within(rowFor("User2")).getByText("Unverified").closest(".MuiChip-root"),
+    ).toHaveAttribute("data-tone", "warning");
+    expect(within(rowFor("User3")).getByText("Banned").closest(".MuiChip-root")).toHaveAttribute(
+      "data-tone",
+      "error",
+    );
   });
 });
 
@@ -114,6 +142,14 @@ describe("UsersTable — plan (tier)", () => {
     renderTable({ users: [user({ tier })] });
 
     expect(within(rowFor("Khoa")).getByText(label)).toBeInTheDocument();
+  });
+
+  it("shows tier name with expiry date when tierExpiresAt is provided", () => {
+    renderTable({
+      users: [user({ tier: "premium", tierExpiresAt: "2026-12-04T00:00:00.000Z" })],
+    });
+
+    expect(within(rowFor("Khoa")).getByText("Premium · exp 04/12")).toBeInTheDocument();
   });
 
   it("falls back to Basic when tier is missing from the row shape used by older callers", () => {

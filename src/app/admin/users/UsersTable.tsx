@@ -19,7 +19,7 @@ import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { BanIcon, CrownIcon, LockIcon } from "@/components/icons";
-import ModernChip, { type ChipTone } from "@/components/ModernChip";
+import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernButton from "@/components/ModernButton";
 import ModernPagination from "@/components/ModernPagination";
@@ -34,23 +34,21 @@ export interface UserRow {
   email: string;
   role: string | null;
   banned: boolean;
+  emailVerified?: boolean;
   createdAt: string;
   tier: string;
+  tierExpiresAt?: string | null;
   isDemo: boolean;
 }
 
 const GRANT_MONTHS = [1, 3, 6, 12] as const;
 
-function roleTone(role: string | null): ChipTone {
-  if (role === "admin") return "son";
-  if (role === "teacher") return "brand";
-  return "neutral";
-}
-
-function tierTone(tier: string): ChipTone {
-  if (tier === "ultra") return "son";
-  if (tier === "premium") return "brand";
-  return "neutral";
+function formatDayMonth(iso: string): string {
+  const d = new Date(iso);
+  const vnTime = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  const day = String(vnTime.getUTCDate()).padStart(2, "0");
+  const month = String(vnTime.getUTCMonth() + 1).padStart(2, "0");
+  return `${day}/${month}`;
 }
 
 function normalizeTier(tier: string | null | undefined): "free" | "premium" | "ultra" {
@@ -176,21 +174,36 @@ function UserTableRow({
         </TableCell>
         <TableCell>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <ModernChip tone={roleTone(user.role)} label={roleLabel(user.role)} />
+            <ModernChip
+              label={roleLabel(user.role)}
+              sx={(theme) => {
+                const p = (theme.vars || theme).palette;
+                return {
+                  bgcolor: `rgba(${p.primary.mainChannel} / 0.12)`,
+                  color: p.primary.main,
+                  fontWeight: 700,
+                };
+              }}
+            />
             {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
           </Stack>
         </TableCell>
         <TableCell>
-          <ModernChip
-            tone={tierTone(normalizeTier(user.tier))}
-            label={t(`admin.tiers.${normalizeTier(user.tier)}`)}
-          />
+          <Typography variant="body2" sx={{ color: "text.primary" }}>
+            {user.tierExpiresAt
+              ? `${t(`admin.tiers.${normalizeTier(user.tier)}`)} · ${t("admin.users.expiresAt", {
+                  date: formatDayMonth(user.tierExpiresAt),
+                })}`
+              : t(`admin.tiers.${normalizeTier(user.tier)}`)}
+          </Typography>
         </TableCell>
         <TableCell>
           {user.banned ? (
-            <ModernChip tone="warning" label={t("admin.users.banned")} />
+            <ModernChip tone="error" label={t("admin.users.banned")} />
+          ) : user.emailVerified === false ? (
+            <ModernChip tone="warning" label={t("admin.detail.unverified")} />
           ) : (
-            <ModernChip tone="neutral" label={t("admin.users.active")} />
+            <ModernChip tone="success" label={t("admin.users.active")} />
           )}
         </TableCell>
         <TableCell
