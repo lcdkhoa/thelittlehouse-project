@@ -133,4 +133,50 @@ describe("RowActionsMenu", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(items[1]);
   });
+
+  it("keyboard Enter on a menu item does not reach the row", async () => {
+    const rowKeySpy = vi.fn();
+    const onSelect = vi.fn();
+
+    renderWithProviders(
+      <div onKeyDown={rowKeySpy}>
+        <RowActionsMenu
+          actions={[{ key: "edit", label: "Edit", icon: null, onSelect }]}
+          viewLabel="View"
+          rowLabel="Row"
+        />
+      </div>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+    const editItem = await screen.findByRole("menuitem", { name: "Edit" });
+    editItem.focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(rowKeySpy).not.toHaveBeenCalled();
+  });
+
+  it("keyboard Enter on a link action does not reach the row", async () => {
+    const rowKeySpy = vi.fn();
+
+    renderWithProviders(
+      <div onKeyDown={rowKeySpy}>
+        <RowActionsMenu
+          actions={[{ key: "open", label: "Open", icon: null, href: "/courses/x" }]}
+          viewLabel="View"
+          rowLabel="Row"
+        />
+      </div>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+    const openItem = await screen.findByRole("menuitem", { name: "Open" });
+    openItem.focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(rowKeySpy).not.toHaveBeenCalled();
+  });
 });
