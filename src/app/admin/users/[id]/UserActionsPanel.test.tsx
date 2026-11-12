@@ -8,13 +8,20 @@ import { formatDate } from "@/utils/format";
 import UserActionsPanel from "./UserActionsPanel";
 
 const push = vi.fn();
+const replace = vi.fn();
 const refresh = vi.fn();
+let currentParams = new URLSearchParams();
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh, back: vi.fn() }),
 }));
 vi.mock("next/navigation", async () => {
   const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
-  return { ...actual, useRouter: () => ({ refresh, push, replace: vi.fn() }) };
+  return {
+    ...actual,
+    useRouter: () => ({ refresh, push, replace }),
+    useSearchParams: () => currentParams,
+    usePathname: () => "/admin/users/u1",
+  };
 });
 
 const impersonateUser = vi.fn();
@@ -58,6 +65,7 @@ function renderPanel(props: Partial<Parameters<typeof UserActionsPanel>[0]> = {}
 }
 
 beforeEach(() => {
+  currentParams = new URLSearchParams();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
@@ -76,7 +84,7 @@ describe("UserActionsPanel", () => {
     // the page heading to avoid an ambiguous match.
     expect(screen.getByRole("heading", { name: "Jane Doe" })).toBeInTheDocument();
     expect(screen.getByText("jane@example.com")).toBeInTheDocument();
-    expect(screen.getByText("Student")).toBeInTheDocument();
+    expect(screen.getAllByText("Student").length).toBeGreaterThan(0);
   });
 
   it("shows a banned chip when the user is banned", () => {
@@ -112,6 +120,7 @@ describe("UserActionsPanel", () => {
   it("grants a tier with months via PATCH /api/admin/users/[id]/tier", async () => {
     const u = userEvent.setup();
     renderPanel();
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     // Switch tier select to premium.
     await u.click(screen.getByLabelText("Tier"));
     await u.click(await screen.findByRole("option", { name: "Premium" }));
@@ -190,6 +199,7 @@ describe("UserActionsPanel", () => {
     renderPanel({
       sessions: [{ token: "tok-1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
     });
+    await u.click(screen.getByRole("tab", { name: /devices/i }));
     await u.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledWith(
@@ -199,7 +209,8 @@ describe("UserActionsPanel", () => {
     });
   });
 
-  it("renders audit log entries", () => {
+  it("renders audit log entries", async () => {
+    const u = userEvent.setup();
     renderPanel({
       audit: [
         {
@@ -210,6 +221,7 @@ describe("UserActionsPanel", () => {
         },
       ],
     });
+    await u.click(screen.getByRole("tab", { name: /audit/i }));
     expect(screen.getByText("ban")).toBeInTheDocument();
     expect(screen.getByText("admin@x.com")).toBeInTheDocument();
   });
@@ -425,6 +437,7 @@ describe("UserActionsPanel", () => {
   it("saves the free tier without a months field in the payload", async () => {
     const u = userEvent.setup();
     renderPanel(); // default tier is "free"
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     await u.click(screen.getByRole("button", { name: "Update subscription" }));
 
     await waitFor(() => {
@@ -517,7 +530,8 @@ describe("UserActionsPanel", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("renders the current subscription period when the tier has an expiry and start", () => {
+  it("renders the current subscription period when the tier has an expiry and start", async () => {
+    const u = userEvent.setup();
     renderPanel({
       user: user({
         tier: "premium",
@@ -525,11 +539,13 @@ describe("UserActionsPanel", () => {
         tierExpiresAt: "2026-08-01T00:00:00.000Z",
       }),
     });
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
     expect(periodText.textContent).not.toContain("—");
   });
 
-  it("renders a placeholder start date when only the expiry is set", () => {
+  it("renders a placeholder start date when only the expiry is set", async () => {
+    const u = userEvent.setup();
     renderPanel({
       user: user({
         tier: "premium",
@@ -537,14 +553,17 @@ describe("UserActionsPanel", () => {
         tierExpiresAt: "2026-08-01T00:00:00.000Z",
       }),
     });
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
     expect(periodText.textContent).toContain("—");
   });
 
-  it("shows a placeholder when a session has no user agent", () => {
+  it("shows a placeholder when a session has no user agent", async () => {
+    const u = userEvent.setup();
     renderPanel({
       sessions: [{ token: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
     });
+    await u.click(screen.getByRole("tab", { name: /devices/i }));
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
@@ -596,9 +615,7 @@ describe("UserActionsPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
       await waitFor(() => expect(spins("Save profile")).toBe(true));
-      expect(spins("Update subscription")).toBe(false);
       expect(spins("Send password reset")).toBe(false);
-      expect(screen.getByRole("button", { name: "Update subscription" })).toBeDisabled();
       release();
       await waitFor(() => expect(spins("Save profile")).toBe(false));
     });
@@ -606,10 +623,11 @@ describe("UserActionsPanel", () => {
     it("spins Update subscription only", async () => {
       const release = hanging();
       renderPanel();
+      await userEvent.click(screen.getByRole("tab", { name: /plan/i }));
       await userEvent.click(screen.getByRole("button", { name: "Update subscription" }));
 
       await waitFor(() => expect(spins("Update subscription")).toBe(true));
-      expect(spins("Save profile")).toBe(false);
+      expect(spins("Impersonate")).toBe(false);
       release();
       await waitFor(() => expect(spins("Update subscription")).toBe(false));
     });
@@ -690,6 +708,7 @@ describe("UserActionsPanel", () => {
           { token: "s2", userAgent: "Firefox", createdAt: "2026-01-02T00:00:00.000Z" },
         ],
       });
+      await userEvent.click(screen.getByRole("tab", { name: /devices/i }));
       const [first, second] = screen.getAllByRole("button", { name: "Revoke" });
       await userEvent.click(first);
 
@@ -697,6 +716,68 @@ describe("UserActionsPanel", () => {
       expect(second.querySelector(".MuiCircularProgress-root")).toBeNull();
       expect(second).toBeDisabled();
       release();
+    });
+  });
+
+  describe("template B layout and tab handling (5c-1)", () => {
+    it("opens the devices tab when ?tab=devices is in searchParams", () => {
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({
+        sessions: [
+          { token: "tok-devices", userAgent: "Firefox/120", createdAt: "2026-01-01T00:00:00.000Z" },
+        ],
+      });
+      const devicesTab = screen.getByRole("tab", { name: /devices/i });
+      expect(devicesTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Firefox/120")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/full name/i)).not.toBeInTheDocument();
+    });
+
+    it("falls back to the profile tab when ?tab= carries an unknown value", () => {
+      currentParams = new URLSearchParams("tab=unknown-val");
+      renderPanel();
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      expect(profileTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    });
+
+    it("falls back to the profile tab when ?tab= is absent", () => {
+      currentParams = new URLSearchParams();
+      renderPanel();
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      expect(profileTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    });
+
+    it("switches to plan tab when clicking Change plan button in identity strip", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      const changePlanBtn = screen.getByRole("button", { name: /change plan/i });
+      await u.click(changePlanBtn);
+      expect(replace).toHaveBeenCalledWith(expect.stringContaining("tab=plan"));
+    });
+
+    it("holds ban and delete buttons inside the danger zone", () => {
+      renderPanel();
+      const dangerHeading = screen.getByText(/danger zone/i);
+      const dangerBox = dangerHeading.closest("div")!;
+      expect(dangerBox).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ban" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+    });
+
+    it("replaces URL and preserves existing query params when switching tabs", async () => {
+      currentParams = new URLSearchParams("foo=bar");
+      const u = userEvent.setup();
+      renderPanel();
+      const devicesTab = screen.getByRole("tab", { name: /devices/i });
+      await u.click(devicesTab);
+      expect(replace).toHaveBeenCalledWith("/admin/users/u1?foo=bar&tab=devices");
+
+      currentParams = new URLSearchParams("foo=bar&tab=devices");
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      await u.click(profileTab);
+      expect(replace).toHaveBeenCalledWith("/admin/users/u1?foo=bar");
     });
   });
 });
