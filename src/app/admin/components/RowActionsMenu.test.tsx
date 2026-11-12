@@ -91,4 +91,19 @@ describe("RowActionsMenu", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("a navigation action renders as a link with its href", async () => {
+    renderWithProviders(
+      <RowActionsMenu
+        actions={[{ key: "open", label: "Open", icon: null, href: "/courses/x" }]}
+        viewLabel="View"
+        rowLabel="Row"
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+
+    const item = await screen.findByRole("menuitem", { name: "Open" });
+    expect(item).toHaveAttribute("href", "/courses/x");
+  });
 });

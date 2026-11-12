@@ -10,7 +10,8 @@ export interface RowAction {
   key: string;
   label: string;
   icon: ReactNode;
-  onSelect: () => void;
+  onSelect?: () => void;
+  href?: string;
   danger?: boolean;
 }
 
@@ -37,23 +38,47 @@ export default function RowActionsMenu({
 
   const closeMenu = () => setAnchorEl(null);
 
-  const renderAction = (action: RowAction) => (
-    <MenuItem
-      key={action.key}
-      onClick={(event) => {
-        event.stopPropagation();
-        closeMenu();
-        action.onSelect();
-      }}
-      onKeyDown={stopPropagation}
-      sx={action.danger ? { color: "error.main" } : undefined}
-    >
-      <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
-        {action.icon}
-      </ListItemIcon>
-      {action.label}
-    </MenuItem>
-  );
+  const renderAction = (action: RowAction) => {
+    if (action.href) {
+      return (
+        <MenuItem
+          key={action.key}
+          component={Link}
+          href={action.href}
+          onClick={(event) => {
+            event.stopPropagation();
+            closeMenu();
+            action.onSelect?.();
+          }}
+          onKeyDown={stopPropagation}
+          sx={action.danger ? { color: "error.main" } : undefined}
+        >
+          <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
+            {action.icon}
+          </ListItemIcon>
+          {action.label}
+        </MenuItem>
+      );
+    }
+
+    return (
+      <MenuItem
+        key={action.key}
+        onClick={(event) => {
+          event.stopPropagation();
+          closeMenu();
+          action.onSelect?.();
+        }}
+        onKeyDown={stopPropagation}
+        sx={action.danger ? { color: "error.main" } : undefined}
+      >
+        <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
+          {action.icon}
+        </ListItemIcon>
+        {action.label}
+      </MenuItem>
+    );
+  };
 
   const normalActions = actions.filter((action) => !action.danger);
   const dangerActions = actions.filter((action) => action.danger);
