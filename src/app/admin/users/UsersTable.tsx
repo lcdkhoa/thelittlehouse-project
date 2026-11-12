@@ -14,19 +14,22 @@ import {
   Typography,
 } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
 import { BanIcon, CrownIcon, LockIcon } from "@/components/icons";
+import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernButton from "@/components/ModernButton";
 import ModernPagination from "@/components/ModernPagination";
 import ModernTextField from "@/components/ModernTextField";
 import { PLAN_KEYS } from "@/configs/features";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { bcp47 } from "@/utils/format";
 import { useAdminUserActions } from "./useAdminUserActions";
 
 export interface UserRow {
@@ -44,12 +47,26 @@ export interface UserRow {
 
 const GRANT_MONTHS = [1, 3, 6, 12] as const;
 
-function formatDayMonth(iso: string): string {
-  const d = new Date(iso);
-  const vnTime = new Date(d.getTime() + 7 * 60 * 60 * 1000);
-  const day = String(vnTime.getUTCDate()).padStart(2, "0");
-  const month = String(vnTime.getUTCMonth() + 1).padStart(2, "0");
-  return `${day}/${month}`;
+function formatDayMonth(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(bcp47(locale as "en" | "vi"), {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(iso));
+}
+
+function useSafeSnackbar() {
+  try {
+    return useSnackbar();
+  } catch {
+    return {
+      show: () => {},
+      success: () => {},
+      error: () => {},
+      info: () => {},
+      warning: () => {},
+    };
+  }
 }
 
 function normalizeTier(tier: string | null | undefined): "free" | "premium" | "ultra" {
@@ -68,12 +85,14 @@ function UserTableRow({
   roleLabel: (role: string | null) => string;
   onRowClick: () => void;
 }) {
-  const { t } = useTranslation();
-  const { changeTier, sendReset, ban, unban, busy } = useAdminUserActions({
-    id: user.id,
-    banned: user.banned,
-    isSelf,
-  });
+  const { t, locale } = useTranslation();
+  const snackbar = useSafeSnackbar();
+  const { changeTier, sendReset, ban, unban, busy, busyAction, error, resetError } =
+    useAdminUserActions({
+      id: user.id,
+      banned: user.banned,
+      isSelf,
+    });
 
   const [tierDialog, setTierDialog] = useState(false);
   const [selectedTier, setSelectedTier] = useState<"free" | "premium" | "ultra">(
@@ -84,12 +103,20 @@ function UserTableRow({
   const [banDialog, setBanDialog] = useState(false);
   const [banReason, setBanReason] = useState("");
 
+  useEffect(() => {
+    if (error && !tierDialog && !banDialog) {
+      snackbar.error(error);
+      resetError();
+    }
+  }, [error, tierDialog, banDialog, snackbar, resetError]);
+
   const actions: RowAction[] = [
     {
       key: "tier",
       label: t("admin.detail.saveTier"),
       icon: <CrownIcon size={16} />,
       onSelect: () => {
+        resetError();
         setSelectedTier(normalizeTier(user.tier));
         setTierDialog(true);
       },
@@ -99,6 +126,7 @@ function UserTableRow({
       label: t("admin.actions.sendReset"),
       icon: <LockIcon size={16} />,
       onSelect: () => {
+        if (busy) return;
         sendReset();
       },
     },
@@ -111,6 +139,7 @@ function UserTableRow({
         label: t("admin.actions.unban"),
         icon: <BanIcon size={16} />,
         onSelect: () => {
+          if (busy) return;
           unban();
         },
         danger: true,
@@ -121,6 +150,7 @@ function UserTableRow({
         label: t("admin.actions.ban"),
         icon: <BanIcon size={16} />,
         onSelect: () => {
+          resetError();
           setBanReason("");
           setBanDialog(true);
         },
@@ -129,14 +159,28 @@ function UserTableRow({
     }
   }
 
+  const handleCloseTierDialog = () => {
+    resetError();
+    setTierDialog(false);
+  };
+
   const handleSaveTier = async () => {
     const ok = await changeTier(selectedTier, selectedTier === "free" ? undefined : months);
-    if (ok) setTierDialog(false);
+    if (ok) {
+      resetError();
+      setTierDialog(false);
+    }
+  };
+
+  const handleCloseBanDialog = () => {
+    resetError();
+    setBanDialog(false);
   };
 
   const handleConfirmBan = async () => {
     const ok = await ban(banReason);
     if (ok) {
+      resetError();
       setBanDialog(false);
       setBanReason("");
     }
@@ -195,7 +239,7 @@ function UserTableRow({
           <Typography variant="body2" sx={{ color: "text.primary" }}>
             {user.tierExpiresAt
               ? `${t(`admin.tiers.${normalizeTier(user.tier)}`)} · ${t("admin.users.expiresAt", {
-                  date: formatDayMonth(user.tierExpiresAt),
+                  date: formatDayMonth(user.tierExpiresAt, locale),
                 })}`
               : t(`admin.tiers.${normalizeTier(user.tier)}`)}
           </Typography>
@@ -226,24 +270,30 @@ function UserTableRow({
       {/* Tier Dialog */}
       <ModernDialog
         open={tierDialog}
-        onClose={() => setTierDialog(false)}
+        onClose={handleCloseTierDialog}
         maxWidth="xs"
         title={t("admin.detail.saveTier")}
         footer={
           <>
-            <ModernButton
-              buttonVariant="ghost"
-              onClick={() => setTierDialog(false)}
-              disabled={busy}
-            >
+            <ModernButton buttonVariant="ghost" onClick={handleCloseTierDialog} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
-            <ModernButton buttonVariant="primary" onClick={handleSaveTier} disabled={busy}>
+            <ModernButton
+              buttonVariant="primary"
+              onClick={handleSaveTier}
+              disabled={busy}
+              loading={busyAction === "tier"}
+            >
               {t("admin.detail.saveTier")}
             </ModernButton>
           </>
         }
       >
+        {error ? (
+          <ModernAlert severity="error" sx={{ mb: 2 }} onClose={resetError}>
+            {error}
+          </ModernAlert>
+        ) : null}
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ModernTextField
             id={`tier-select-${user.id}`}
@@ -281,20 +331,31 @@ function UserTableRow({
       {/* Ban confirm Dialog */}
       <ModernDialog
         open={banDialog}
-        onClose={() => setBanDialog(false)}
+        onClose={handleCloseBanDialog}
         maxWidth="xs"
         title={t("admin.actions.confirmBanTitle")}
         footer={
           <>
-            <ModernButton buttonVariant="ghost" onClick={() => setBanDialog(false)} disabled={busy}>
+            <ModernButton buttonVariant="ghost" onClick={handleCloseBanDialog} disabled={busy}>
               {t("common.cancel")}
             </ModernButton>
-            <Button variant="contained" color="warning" onClick={handleConfirmBan} disabled={busy}>
+            <Button
+              variant="contained"
+              color="warning"
+              onClick={handleConfirmBan}
+              disabled={busy}
+              loading={busyAction === "ban"}
+            >
               {t("admin.actions.ban")}
             </Button>
           </>
         }
       >
+        {error ? (
+          <ModernAlert severity="error" sx={{ mb: 2 }} onClose={resetError}>
+            {error}
+          </ModernAlert>
+        ) : null}
         <Typography variant="body2" sx={{ mb: 2 }}>
           {t("admin.actions.confirmBanBody")}
         </Typography>
