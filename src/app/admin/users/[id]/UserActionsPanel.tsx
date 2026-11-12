@@ -484,7 +484,8 @@ export default function UserActionsPanel({
 
             <MarginRow margin={t("admin.detail.name")}>
               <ModernTextField
-                label={t("admin.detail.name")}
+                aria-label={t("admin.detail.name")}
+                size="small"
                 value={name}
                 {...profileErrors.fieldProps("name")}
                 onChange={(e) => {
@@ -503,7 +504,8 @@ export default function UserActionsPanel({
 
             <MarginRow margin={t("admin.detail.email")}>
               <ModernTextField
-                label={t("admin.detail.email")}
+                aria-label={t("admin.detail.email")}
+                size="small"
                 value={email}
                 {...profileErrors.fieldProps("email")}
                 onChange={(e) => {
@@ -519,17 +521,19 @@ export default function UserActionsPanel({
               />
             </MarginRow>
 
-            <Box sx={{ my: 2 }}>
-              <ModernButton
-                buttonVariant="primary"
-                onClick={saveProfile}
-                disabled={busy}
-                loading={busyAction === "profile"}
-                startIcon={<CheckIcon size={16} />}
-              >
-                {t("admin.detail.saveProfile")}
-              </ModernButton>
-            </Box>
+            <MarginRow margin="">
+              <Box sx={{ py: 0.5 }}>
+                <ModernButton
+                  buttonVariant="primary"
+                  onClick={saveProfile}
+                  disabled={busy}
+                  loading={busyAction === "profile"}
+                  startIcon={<CheckIcon size={16} />}
+                >
+                  {t("admin.detail.saveProfile")}
+                </ModernButton>
+              </Box>
+            </MarginRow>
 
             <MarginRow
               margin={t("admin.detail.role")}
