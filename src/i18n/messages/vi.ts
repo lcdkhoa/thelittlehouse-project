@@ -1222,7 +1222,7 @@ export const vi = {
       tabDevices: "Thiết bị ({count})",
       tabAudit: "Nhật ký ({count})",
       password: "Mật khẩu",
-      passwordHint: "Đăng nhập bằng email",
+      passwordHint: "Người dùng tự đặt lại qua email",
       unverified: "Chưa xác minh",
       tabsAria: "Nhóm việc người dùng",
     },

@@ -1218,7 +1218,7 @@ export const en: Messages = {
       tabDevices: "Devices ({count})",
       tabAudit: "Audit log ({count})",
       password: "Password",
-      passwordHint: "Email login",
+      passwordHint: "The user resets it via email",
       unverified: "Unverified",
       tabsAria: "User detail sections",
     },
