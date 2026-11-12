@@ -110,10 +110,13 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
         {user.emailVerified ? (
           <Box
             component="span"
-            sx={{
-              ...chipBaseSx,
-              bgcolor: "rgba(46, 125, 50, 0.12)",
-              color: "success.main",
+            sx={(theme) => {
+              const p = (theme.vars || theme).palette;
+              return {
+                ...chipBaseSx,
+                bgcolor: `rgba(${p.success.mainChannel} / 0.12)`,
+                color: "success.main",
+              };
             }}
           >
             {t("admin.overview.emailVerified")}
@@ -121,10 +124,13 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
         ) : (
           <Box
             component="span"
-            sx={{
-              ...chipBaseSx,
-              bgcolor: "rgba(237, 108, 2, 0.12)",
-              color: "warning.main",
+            sx={(theme) => {
+              const p = (theme.vars || theme).palette;
+              return {
+                ...chipBaseSx,
+                bgcolor: `rgba(${p.warning.mainChannel} / 0.12)`,
+                color: "warning.main",
+              };
             }}
           >
             {t("admin.overview.unverifiedDays", { days: unverifiedDays })}
@@ -135,10 +141,13 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
         {!user.roleChosen ? (
           <Box
             component="span"
-            sx={{
-              ...chipBaseSx,
-              bgcolor: "rgba(237, 108, 2, 0.12)",
-              color: "warning.main",
+            sx={(theme) => {
+              const p = (theme.vars || theme).palette;
+              return {
+                ...chipBaseSx,
+                bgcolor: `rgba(${p.warning.mainChannel} / 0.12)`,
+                color: "warning.main",
+              };
             }}
           >
             {t("admin.overview.roleNotChosen")}
@@ -151,10 +160,13 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             {user.courseCount && user.courseCount > 0 ? (
               <Box
                 component="span"
-                sx={{
-                  ...chipBaseSx,
-                  bgcolor: "rgba(46, 125, 50, 0.12)",
-                  color: "success.main",
+                sx={(theme) => {
+                  const p = (theme.vars || theme).palette;
+                  return {
+                    ...chipBaseSx,
+                    bgcolor: `rgba(${p.success.mainChannel} / 0.12)`,
+                    color: "success.main",
+                  };
                 }}
               >
                 {t("admin.overview.createdCourses", { count: user.courseCount })}
@@ -175,10 +187,13 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             {user.hasPaid ? (
               <Box
                 component="span"
-                sx={{
-                  ...chipBaseSx,
-                  bgcolor: "rgba(46, 125, 50, 0.12)",
-                  color: "success.main",
+                sx={(theme) => {
+                  const p = (theme.vars || theme).palette;
+                  return {
+                    ...chipBaseSx,
+                    bgcolor: `rgba(${p.success.mainChannel} / 0.12)`,
+                    color: "success.main",
+                  };
                 }}
               >
                 {t("admin.overview.hasPaid")}
@@ -1059,19 +1074,22 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
 
           {/* 3. System Errors Card (Lỗi hệ thống — chưa có dữ liệu) */}
           <Box
-            sx={{
-              border: "1.5px dashed",
-              borderColor: "warning.light",
-              bgcolor: (theme) =>
-                theme.palette.mode === "dark"
-                  ? "rgba(237, 108, 2, 0.08)"
-                  : "rgba(255, 248, 225, 0.6)",
-              borderRadius: "var(--lh-radius-md)",
-              p: 2,
-              fontSize: "var(--lh-text-xs)",
-              color: "text.secondary",
-              lineHeight: 1.5,
-              order: { xs: 6, lg: "unset" },
+            sx={(theme) => {
+              const p = (theme.vars || theme).palette;
+              return {
+                border: "1.5px dashed",
+                borderColor: "warning.light",
+                bgcolor:
+                  theme.palette.mode === "dark"
+                    ? `rgba(${p.warning.mainChannel} / 0.08)`
+                    : `rgba(${p.warning.mainChannel} / 0.06)`,
+                borderRadius: "var(--lh-radius-md)",
+                p: 2,
+                fontSize: "var(--lh-text-xs)",
+                color: "text.secondary",
+                lineHeight: 1.5,
+                order: { xs: 6, lg: "unset" },
+              };
             }}
           >
             <Box component="strong" sx={{ color: "warning.main", fontWeight: 700, mr: 0.5 }}>
