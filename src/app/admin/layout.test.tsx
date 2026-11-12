@@ -88,4 +88,30 @@ describe("AdminLayout", () => {
     expect(shell.props.badges).toEqual({ certificates: 4, orders: 1 });
     expect(shell.props.children).toBe("ADMIN_CHILDREN");
   });
+
+  it("admin pages still render when the badge query fails", async () => {
+    mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
+    mockedGetBadges.mockRejectedValue(new Error("Database connection error"));
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const el = AdminLayout({ children: "ADMIN_CHILDREN" }) as {
+      type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
+      props: { children: unknown };
+    };
+    const guardResult = await el.type(el.props);
+    const kids = Array.isArray(guardResult.props.children)
+      ? guardResult.props.children
+      : [guardResult.props.children];
+    const shellWithBadgesElement = kids.find(
+      (k: { type?: { name?: string } }) => k?.type?.name === "AdminShellWithBadges",
+    );
+    expect(shellWithBadgesElement).toBeDefined();
+
+    const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
+    expect(shell.props.badges).toEqual({ certificates: 0, orders: 0 });
+    expect(shell.props.children).toBe("ADMIN_CHILDREN");
+    expect(consoleErrorSpy).toHaveBeenCalledWith("[admin] badges failed", expect.any(Error));
+
+    consoleErrorSpy.mockRestore();
+  });
 });
