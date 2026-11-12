@@ -65,6 +65,8 @@ describe("AdminCourseProgressPage", () => {
     expect(screen.getByText("admin.courseDetail.owner: Nguyễn A")).toBeInTheDocument();
     expect(screen.getByText("admin.courseDetail.visibility.DRAFT")).toBeInTheDocument();
     expect(screen.getByTestId("course-progress-panel")).toHaveTextContent("c1");
+    const viewLink = screen.getByRole("link", { name: /admin\.courseDetail\.viewCourse/ });
+    expect(viewLink).toHaveAttribute("href", "/courses/khoa-react");
   });
 
   it("missing owner shows a dash", async () => {

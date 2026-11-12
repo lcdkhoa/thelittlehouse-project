@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Box, Button, Chip } from "@mui/material";
 import { getT } from "@/i18n/server";
@@ -185,7 +184,6 @@ export default async function AdminCourseProgressPage({ params }: Params) {
         </Box>
         <Box sx={{ ml: "auto", flexShrink: 0 }}>
           <Button
-            component={Link}
             href={`/courses/${course.slug}`}
             variant="outlined"
             size="small"
