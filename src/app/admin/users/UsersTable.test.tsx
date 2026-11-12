@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { renderWithProviders, userEvent } from "../../../../test/render";
 import UsersTable from "./UsersTable";
 
@@ -24,16 +25,18 @@ function user(over: Partial<React.ComponentProps<typeof UsersTable>["users"][num
 
 function renderTable(over: Partial<React.ComponentProps<typeof UsersTable>> = {}) {
   return renderWithProviders(
-    <UsersTable
-      users={[user()]}
-      page={1}
-      total={1}
-      pageSize={20}
-      q=""
-      role=""
-      status=""
-      {...over}
-    />,
+    <SnackbarProvider>
+      <UsersTable
+        users={[user()]}
+        page={1}
+        total={1}
+        pageSize={20}
+        q=""
+        role=""
+        status=""
+        {...over}
+      />
+    </SnackbarProvider>,
   );
 }
 
@@ -149,7 +152,7 @@ describe("UsersTable — plan (tier)", () => {
       users: [user({ tier: "premium", tierExpiresAt: "2026-12-04T00:00:00.000Z" })],
     });
 
-    expect(within(rowFor("Khoa")).getByText("Premium · exp 04/12")).toBeInTheDocument();
+    expect(within(rowFor("Khoa")).getByText("Premium · exp 12/04")).toBeInTheDocument();
   });
 
   it("falls back to Basic when tier is missing from the row shape used by older callers", () => {
@@ -298,5 +301,53 @@ describe("UsersTable — row actions menu", () => {
 
     // Row actions menu (⋯) is present and not hidden
     expect(within(row).getByRole("button", { name: /actions for Khoa/i })).toBeInTheDocument();
+  });
+
+  it("shows the API error inside the tier dialog when changing the plan fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "User not found" }, { status: 404 }),
+      ),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /đổi gói|update subscription|change tier|gói/i,
+      }),
+    );
+
+    await ue.click(
+      screen.getByRole("button", { name: /cập nhật gói|update subscription|lưu|save/i }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("User not found");
+    expect(
+      screen.getByRole("heading", {
+        name: /cập nhật gói|update subscription|đổi gói|subscription/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a failed reset link through the snackbar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: false, error: "Forbidden" }, { status: 403 })),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /gửi đặt lại mật khẩu|send password reset|gửi liên kết đổi mật khẩu/i,
+      }),
+    );
+
+    expect(await screen.findByText("Forbidden")).toBeInTheDocument();
   });
 });
