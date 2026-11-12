@@ -476,14 +476,18 @@ function AdminOrdersInner() {
                           <Box
                             data-testid={`order-secondary-${order.id}`}
                             sx={{
-                              display: { xs: "block", sm: "none" },
+                              display: { xs: "flex", sm: "none" },
+                              alignItems: "baseline",
+                              gap: 0.5,
                               color: "text.secondary",
                               fontSize: "var(--lh-text-xs)",
                               mt: 0.25,
                               "& span": { textAlign: "left" },
                             }}
                           >
-                            <TimeMargin at={order.createdAt} /> · {formatVnd(order.amount, locale)}
+                            <TimeMargin at={order.createdAt} />
+                            <Box component="span">·</Box>
+                            <Box component="span">{formatVnd(order.amount, locale)}</Box>
                           </Box>
                         </TableCell>
                         <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
