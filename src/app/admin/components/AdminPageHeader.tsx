@@ -113,7 +113,18 @@ export default function AdminPageHeader({
               alignItems: "flex-end",
               gap: 1,
               flexWrap: "wrap",
-              flexBasis: { xs: "100%", sm: "auto" },
+              flexBasis: { xs: "auto", sm: "auto" },
+              "& .lh-admin-btn-label": {
+                display: { xs: "none", sm: "inline" },
+              },
+              "& .MuiButton-root": {
+                minWidth: { xs: 36, sm: "auto" },
+                px: { xs: 1, sm: 1.5 },
+                "& .MuiButton-startIcon": {
+                  mr: { xs: 0, sm: 1 },
+                  ml: { xs: 0, sm: -0.5 },
+                },
+              },
             }}
           >
             {actions}
