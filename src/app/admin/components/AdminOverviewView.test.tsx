@@ -193,16 +193,20 @@ describe("AdminOverviewView", () => {
   });
 
   it("header date formats with locale in vi and en", () => {
-    const { unmount } = renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
+    const fixedData: AdminOverview = {
+      ...mockSampleOverview,
+      generatedAt: "2026-11-11T20:05:00.000Z",
+    };
+    const { unmount } = renderWithProviders(<AdminOverviewView data={fixedData} />, {
       locale: "vi",
     });
-    expect(screen.getByText(/cập nhật lúc/i)).toBeInTheDocument();
+    expect(screen.getByText("Thứ Năm, 12/11/2026 · cập nhật lúc 03:05")).toBeInTheDocument();
     unmount();
 
-    renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
+    renderWithProviders(<AdminOverviewView data={fixedData} />, {
       locale: "en",
     });
-    expect(screen.getByText(/updated at/i)).toBeInTheDocument();
+    expect(screen.getByText("Thursday, 11/12/2026 · updated at 03:05")).toBeInTheDocument();
   });
 
   it("refresh button calls router.refresh", async () => {

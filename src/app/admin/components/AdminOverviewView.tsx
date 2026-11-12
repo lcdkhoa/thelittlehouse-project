@@ -21,16 +21,21 @@ function formatHeaderDate(
   const d = new Date(generatedAt);
   const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
   const loc = bcp47(locale);
-  const weekday = new Intl.DateTimeFormat(loc, { weekday: "long" }).format(validDate);
+  const weekday = new Intl.DateTimeFormat(loc, {
+    weekday: "long",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(validDate);
   const date = new Intl.DateTimeFormat(loc, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
   }).format(validDate);
   const time = new Intl.DateTimeFormat(loc, {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
   }).format(validDate);
   return t("admin.overview.updatedAt", { weekday, date, time });
 }
@@ -1083,10 +1088,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
               return {
                 border: "1.5px dashed",
                 borderColor: "warning.light",
-                bgcolor:
-                  theme.palette.mode === "dark"
-                    ? `rgba(${p.warning.mainChannel} / 0.08)`
-                    : `rgba(${p.warning.mainChannel} / 0.06)`,
+                bgcolor: `rgba(${p.warning.mainChannel} / 0.06)`,
                 borderRadius: "var(--lh-radius-md)",
                 p: 2,
                 fontSize: "var(--lh-text-xs)",
