@@ -1090,6 +1090,8 @@ export const vi = {
       compose: "Soạn thông báo",
       recent: "Thông báo gần đây",
       none: "Chưa có thông báo nào.",
+      colSentAt: "Gửi lúc",
+      colTitle: "Thông báo",
     },
     requestFailed: "Yêu cầu thất bại.",
     roles: { admin: "Admin", teacher: "Giáo viên", student: "Học sinh" },

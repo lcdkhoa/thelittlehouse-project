@@ -37,4 +37,14 @@ describe("BroadcastList", () => {
     expect(screen.getByText("admin.notifications.typeSystem")).toBeInTheDocument();
     expect(screen.getByText("admin.notifications.typeMarketing")).toBeInTheDocument();
   });
+
+  it("renders a table with the three column headers", () => {
+    renderT([item()]);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.colSentAt")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.colTitle")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "admin.notifications.type" }),
+    ).toBeInTheDocument();
+  });
 });

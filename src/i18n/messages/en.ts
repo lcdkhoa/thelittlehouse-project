@@ -1087,6 +1087,8 @@ export const en: Messages = {
       compose: "Compose broadcast",
       recent: "Recent broadcasts",
       none: "No broadcasts yet.",
+      colSentAt: "Sent at",
+      colTitle: "Announcement",
     },
     requestFailed: "Request failed.",
     roles: { admin: "Admin", teacher: "Teacher", student: "Student" },
