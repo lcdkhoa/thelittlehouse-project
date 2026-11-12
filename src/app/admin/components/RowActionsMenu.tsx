@@ -39,37 +39,15 @@ export default function RowActionsMenu({
   const closeMenu = () => setAnchorEl(null);
 
   const renderAction = (action: RowAction) => {
-    if (action.href) {
-      return (
-        <MenuItem
-          key={action.key}
-          component={Link}
-          href={action.href}
-          onClick={(event) => {
-            event.stopPropagation();
-            closeMenu();
-            action.onSelect?.();
-          }}
-          onKeyDown={stopPropagation}
-          sx={action.danger ? { color: "error.main" } : undefined}
-        >
-          <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
-            {action.icon}
-          </ListItemIcon>
-          {action.label}
-        </MenuItem>
-      );
-    }
-
     return (
       <MenuItem
         key={action.key}
+        {...(action.href ? { component: Link, href: action.href } : {})}
         onClick={(event) => {
           event.stopPropagation();
           closeMenu();
           action.onSelect?.();
         }}
-        onKeyDown={stopPropagation}
         sx={action.danger ? { color: "error.main" } : undefined}
       >
         <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
@@ -137,7 +115,6 @@ export default function RowActionsMenu({
                   event.stopPropagation();
                   closeMenu();
                 }}
-                onKeyDown={stopPropagation}
               >
                 <ListItemIcon>
                   <EyeIcon size={16} />

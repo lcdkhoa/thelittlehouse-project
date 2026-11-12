@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { renderWithProviders, screen, userEvent } from "../../../../test/render";
+import { renderWithProviders, screen, userEvent, waitFor } from "../../../../test/render";
 import RowActionsMenu, { type RowAction } from "./RowActionsMenu";
 
 const actions = (onEdit: () => void, onDelete: () => void): RowAction[] => [
@@ -105,5 +105,32 @@ describe("RowActionsMenu", () => {
 
     const item = await screen.findByRole("menuitem", { name: "Open" });
     expect(item).toHaveAttribute("href", "/courses/x");
+  });
+
+  it("pressing Escape closes the row menu", async () => {
+    renderWithProviders(
+      <RowActionsMenu actions={actions(vi.fn(), vi.fn())} viewLabel="View" rowLabel="Row" />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+  });
+
+  it("arrow down moves focus to the next item", async () => {
+    renderWithProviders(
+      <RowActionsMenu actions={actions(vi.fn(), vi.fn())} viewLabel="View" rowLabel="Row" />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items).toHaveLength(2);
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(items[1]);
   });
 });
