@@ -33,7 +33,7 @@ export default function OrderStatusChip({ status }: { status: string }) {
       tone={STATUS_TONE[status] ?? "neutral"}
       icon={STATUS_ICON[status]}
       label={t(`payment.statuses.${key}`)}
-      sx={{ width: 92 }}
+      sx={{ minWidth: 92 }}
     />
   );
 }
