@@ -78,7 +78,7 @@ export default function AdminPageHeader({
               m: 0,
               fontFamily: "var(--font-display)",
               fontWeight: 700,
-              fontSize: "var(--lh-text-xl)",
+              fontSize: (theme) => theme.typography.h4.fontSize,
               letterSpacing: "-0.02em",
               lineHeight: 1.2,
             }}

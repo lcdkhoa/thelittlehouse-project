@@ -315,7 +315,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             sx={{
               fontFamily: "var(--font-display)",
               fontWeight: 700,
-              fontSize: "var(--lh-text-2xl)",
+              fontSize: (theme) => theme.typography.h4.fontSize,
               mt: 0.25,
               color: "text.primary",
               lineHeight: 1.2,
@@ -347,7 +347,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             sx={{
               fontFamily: "var(--font-display)",
               fontWeight: 700,
-              fontSize: "var(--lh-text-2xl)",
+              fontSize: (theme) => theme.typography.h4.fontSize,
               mt: 0.25,
               color: "text.primary",
               lineHeight: 1.2,
@@ -382,7 +382,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             sx={{
               fontFamily: "var(--font-display)",
               fontWeight: 700,
-              fontSize: "var(--lh-text-2xl)",
+              fontSize: (theme) => theme.typography.h4.fontSize,
               mt: 0.25,
               color: "text.primary",
               lineHeight: 1.2,
@@ -407,7 +407,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             sx={{
               fontFamily: "var(--font-display)",
               fontWeight: 700,
-              fontSize: "var(--lh-text-2xl)",
+              fontSize: (theme) => theme.typography.h4.fontSize,
               mt: 0.25,
               color: "text.primary",
               lineHeight: 1.2,
