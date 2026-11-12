@@ -879,6 +879,9 @@ export const vi = {
   admin: {
     title: "Quản trị",
     nav: {
+      ariaLabel: "Bảng điều hướng quản trị",
+      menu: "Menu quản trị",
+      today: "Hôm nay",
       users: "Người dùng",
       courses: "Khoá học",
       notifications: "Thông báo",
@@ -886,7 +889,14 @@ export const vi = {
       discounts: "Mã giảm giá",
       orders: "Đơn hàng",
       certificates: "Chứng chỉ",
-      audits: "Nhật ký hệ thống",
+      audits: "Nhật ký quản trị",
+      group: {
+        overview: "Tổng quan",
+        people: "Người dùng & nội dung",
+        revenue: "Doanh thu",
+        comms: "Truyền thông",
+        system: "Hệ thống",
+      },
     },
     audits: {
       title: "Nhật ký hệ thống",

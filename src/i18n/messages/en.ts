@@ -876,6 +876,9 @@ export const en: Messages = {
   admin: {
     title: "Admin",
     nav: {
+      ariaLabel: "Admin console navigation",
+      menu: "Admin menu",
+      today: "Today",
       users: "Users",
       courses: "Courses",
       notifications: "Notifications",
@@ -883,7 +886,14 @@ export const en: Messages = {
       discounts: "Discounts",
       orders: "Orders",
       certificates: "Certificates",
-      audits: "Audit log",
+      audits: "Admin log",
+      group: {
+        overview: "Overview",
+        people: "People & content",
+        revenue: "Revenue",
+        comms: "Communications",
+        system: "System",
+      },
     },
     audits: {
       title: "Audit log",

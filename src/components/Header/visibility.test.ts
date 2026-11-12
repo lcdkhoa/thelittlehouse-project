@@ -43,6 +43,11 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/my-learning/notes")).toBe(true);
   });
 
+  it("hides on admin area routes (/admin and sub-routes)", () => {
+    expect(isHeaderHidden("/admin")).toBe(true);
+    expect(isHeaderHidden("/admin/users")).toBe(true);
+  });
+
   it("hides on landing routes (/teaching, /learning)", () => {
     expect(isHeaderHidden("/teaching")).toBe(true);
     expect(isHeaderHidden("/learning")).toBe(true);
@@ -53,6 +58,7 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/learning/x")).toBe(false);
     expect(isHeaderHidden("/teachers")).toBe(false);
     expect(isHeaderHidden("/my-learningx")).toBe(false);
+    expect(isHeaderHidden("/adminx")).toBe(false);
     expect(isHeaderHidden("/courses")).toBe(false);
   });
 

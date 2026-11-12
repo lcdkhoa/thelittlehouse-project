@@ -52,6 +52,11 @@ describe("isFooterHidden", () => {
     expect(isFooterHidden("/teach/classroom")).toBe(true);
   });
 
+  it("hides on the admin area (/admin and sub-routes)", () => {
+    expect(isFooterHidden("/admin")).toBe(true);
+    expect(isFooterHidden("/admin/users")).toBe(true);
+  });
+
   it("hides on landing routes (/teaching, /learning)", () => {
     expect(isFooterHidden("/teaching")).toBe(true);
     expect(isFooterHidden("/learning")).toBe(true);
@@ -60,6 +65,7 @@ describe("isFooterHidden", () => {
   it("SHOWS on routes that merely share a prefix with landing (/teachingx, /learning/x)", () => {
     expect(isFooterHidden("/teachingx")).toBe(false);
     expect(isFooterHidden("/learning/x")).toBe(false);
+    expect(isFooterHidden("/adminx")).toBe(false);
   });
 
   it("SHOWS on /my-learning", () => {
@@ -76,7 +82,6 @@ describe("isFooterHidden", () => {
     "/my-learning",
     "/terms",
     "/privacy",
-    "/admin",
   ])("shows it on %s", (path) => {
     expect(isFooterHidden(path)).toBe(false);
   });

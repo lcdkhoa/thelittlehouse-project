@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
+vi.mock("@/lib/admin-overview", () => ({ getAdminBadges: vi.fn() }));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Map([["x-pathname", "/admin"]])),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Error("REDIRECT:" + url);
+  }),
+}));
+
+import AdminLayout from "./layout";
+import { getCurrentUser } from "@/lib/auth";
+import { getAdminBadges } from "@/lib/admin-overview";
+import { redirect } from "next/navigation";
+
+const mockedUser = vi.mocked(getCurrentUser);
+const mockedGetBadges = vi.mocked(getAdminBadges);
+const mockedRedirect = vi.mocked(redirect);
+
+describe("AdminLayout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("redirects an unauthenticated visitor to /login and getAdminBadges is never called", async () => {
+    mockedUser.mockResolvedValue(null as never);
+
+    const el = AdminLayout({ children: "CONTENT" }) as {
+      type: (props: unknown) => Promise<unknown>;
+      props: unknown;
+    };
+    await expect(el.type(el.props)).rejects.toThrow(/REDIRECT:\/login/);
+    expect(mockedRedirect).toHaveBeenCalledWith(expect.stringContaining("/login"));
+    expect(mockedGetBadges).not.toHaveBeenCalled();
+  });
+
+  it("redirects a non-admin user (student) and getAdminBadges is never called", async () => {
+    mockedUser.mockResolvedValue({ id: "u1", role: "student" } as never);
+
+    const el = AdminLayout({ children: "CONTENT" }) as {
+      type: (props: unknown) => Promise<unknown>;
+      props: unknown;
+    };
+    await expect(el.type(el.props)).rejects.toThrow(/REDIRECT:\/courses/);
+    expect(mockedRedirect).toHaveBeenCalledWith("/courses");
+    expect(mockedGetBadges).not.toHaveBeenCalled();
+  });
+
+  it("redirects a non-admin user (teacher) and getAdminBadges is never called", async () => {
+    mockedUser.mockResolvedValue({ id: "u2", role: "teacher" } as never);
+
+    const el = AdminLayout({ children: "CONTENT" }) as {
+      type: (props: unknown) => Promise<unknown>;
+      props: unknown;
+    };
+    await expect(el.type(el.props)).rejects.toThrow(/REDIRECT:\/courses/);
+    expect(mockedRedirect).toHaveBeenCalledWith("/courses");
+    expect(mockedGetBadges).not.toHaveBeenCalled();
+  });
+
+  it("renders AdminShell with fetched badges for an admin user", async () => {
+    mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
+    mockedGetBadges.mockResolvedValue({ certificates: 4, orders: 1 });
+
+    const el = AdminLayout({ children: "ADMIN_CHILDREN" }) as {
+      type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
+      props: { children: unknown };
+    };
+    const guardResult = await el.type(el.props);
+    expect(mockedRedirect).not.toHaveBeenCalled();
+
+    // The guard renders [SessionSentinel, children]
+    // The children contains AdminShellWithBadges (an async server component)
+    const kids = Array.isArray(guardResult.props.children)
+      ? guardResult.props.children
+      : [guardResult.props.children];
+    const shellWithBadgesElement = kids.find(
+      (k: { type?: { name?: string } }) => k?.type?.name === "AdminShellWithBadges",
+    );
+    expect(shellWithBadgesElement).toBeDefined();
+
+    // Call AdminShellWithBadges
+    const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
+    expect(mockedGetBadges).toHaveBeenCalledTimes(1);
+    expect(shell.props.badges).toEqual({ certificates: 4, orders: 1 });
+    expect(shell.props.children).toBe("ADMIN_CHILDREN");
+  });
+});

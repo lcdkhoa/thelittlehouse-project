@@ -17,6 +17,7 @@ describe("check-layout-guard", () => {
   it("nhận diện các file khung và theme mới bổ sung vào danh sách chịu lực (F8)", () => {
     expect(isLoadBearing("src/components/AppShell/TeachShell.tsx")).toBe(true);
     expect(isLoadBearing("src/components/AppShell/LearnShell.tsx")).toBe(true);
+    expect(isLoadBearing("src/components/AppShell/AdminShell.tsx")).toBe(true);
     expect(isLoadBearing("src/styles/theme.ts")).toBe(true);
   });
 

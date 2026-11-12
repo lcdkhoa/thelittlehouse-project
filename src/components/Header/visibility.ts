@@ -28,7 +28,7 @@ const AUTH_SHELL_ROUTES = [
  * Khu vực có khung riêng (TeachShell, LearnShell — đợt 1 "Lề vở", D-433).
  * So khớp theo TIỀN TỐ có ranh giới `/` để `/teaching`, `/my-learningx` không bị ẩn theo.
  */
-const DEDICATED_SHELL_ROUTES = ["/teach", "/my-learning"];
+const DEDICATED_SHELL_ROUTES = ["/teach", "/my-learning", "/admin"];
 
 /**
  * The global header is a transparent overlay shown on every route EXCEPT:
