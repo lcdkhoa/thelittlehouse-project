@@ -60,10 +60,11 @@ function getInitials(name: string, email: string): string {
 }
 
 function formatMonthYear(dateString: string): string {
-  const d = new Date(dateString);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  return `${mm}/${yyyy}`;
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(dateString));
 }
 
 interface PanelUser {
