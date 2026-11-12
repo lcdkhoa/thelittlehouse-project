@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, MenuItem, Stack } from "@mui/material";
+import { Box, ButtonBase, Stack } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
@@ -14,6 +14,13 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
 
 type Status = { kind: "idle" } | { kind: "ok" };
+
+type BroadcastType = "MARKETING" | "SYSTEM";
+
+const TYPE_OPTIONS: { value: BroadcastType; labelKey: string }[] = [
+  { value: "MARKETING", labelKey: "admin.notifications.typeMarketing" },
+  { value: "SYSTEM", labelKey: "admin.notifications.typeSystem" },
+];
 
 /**
  * Compose + send a broadcast (MARKETING or SYSTEM). MARKETING reaches only
@@ -96,7 +103,16 @@ export default function BroadcastForm() {
   };
 
   return (
-    <ModernPanel title={t("admin.notifications.compose")} sx={{ mb: 4 }}>
+    <ModernPanel
+      title={t("admin.notifications.compose")}
+      sx={{
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: "var(--lh-radius-md)",
+        p: 2,
+      }}
+    >
       <Stack spacing={2.5}>
         {/* Spec §2: the form banner sits at the TOP of the form. */}
         {formError ? (
@@ -104,21 +120,39 @@ export default function BroadcastForm() {
             {formError}
           </ModernAlert>
         ) : null}
-        <ModernTextField
-          select
-          label={t("admin.notifications.type")}
-          value={type}
-          {...fieldProps("type")}
-          onChange={(e) => {
-            setType(e.target.value as "MARKETING" | "SYSTEM");
-            clearField("type");
-          }}
-          size="small"
-          sx={{ maxWidth: 240 }}
+        <Box
+          role="radiogroup"
+          aria-label={t("admin.notifications.type")}
+          sx={{ display: "inline-flex", flexWrap: "wrap", gap: 0.5, maxWidth: 320 }}
         >
-          <MenuItem value="MARKETING">{t("admin.notifications.typeMarketing")}</MenuItem>
-          <MenuItem value="SYSTEM">{t("admin.notifications.typeSystem")}</MenuItem>
-        </ModernTextField>
+          {TYPE_OPTIONS.map((option) => {
+            const selected = type === option.value;
+            return (
+              <ButtonBase
+                key={option.value}
+                role="radio"
+                aria-checked={selected}
+                onClick={() => {
+                  setType(option.value);
+                  clearField("type");
+                }}
+                sx={{
+                  px: 2,
+                  py: 0.75,
+                  borderRadius: "var(--lh-radius-pill)",
+                  border: "1px solid",
+                  borderColor: selected ? "primary.main" : "divider",
+                  bgcolor: selected ? "primary.light" : "transparent",
+                  color: selected ? "primary.main" : "text.secondary",
+                  fontSize: "var(--lh-text-sm)",
+                  fontWeight: selected ? 700 : 500,
+                }}
+              >
+                {t(option.labelKey)}
+              </ButtonBase>
+            );
+          })}
+        </Box>
         <ModernTextField
           label={t("admin.notifications.titleField")}
           value={title}
