@@ -784,30 +784,43 @@ export default function UserActionsPanel({
 
       {/* Danger Zone */}
       <Box
-        sx={{
-          mt: 3,
-          border: "1px solid",
-          borderColor: "error.light",
-          borderRadius: "var(--lh-radius-md)",
-          p: 2,
-          bgcolor: "background.paper",
-          display: "flex",
-          gap: 1.5,
-          alignItems: "center",
-          flexWrap: { xs: "wrap", sm: "nowrap" },
+        sx={(theme) => {
+          const p = (theme.vars || theme).palette;
+          return {
+            mt: 3,
+            border: "1px solid",
+            borderColor: "error.light",
+            borderRadius: "var(--lh-radius-md)",
+            p: 2,
+            bgcolor: `rgba(${p.error.mainChannel} / 0.04)`,
+            display: "flex",
+            gap: 1.5,
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: { xs: "wrap", sm: "nowrap" },
+          };
         }}
       >
-        <Box sx={{ minWidth: 0, flex: "1 1 auto" }}>
-          <Typography variant="body2" component="div" sx={{ fontWeight: 700, color: "error.main" }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={{ xs: 0.5, sm: 1.5 }}
+          sx={{ minWidth: 0, alignItems: { xs: "flex-start", sm: "center" } }}
+        >
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{ fontWeight: 700, color: "error.main", whiteSpace: "nowrap" }}
+          >
             {t("admin.detail.dangerZone")}
           </Typography>
           <Typography
-            variant="caption"
+            variant="body2"
+            component="span"
             sx={{ color: "text.secondary", fontSize: "var(--lh-text-xs)" }}
           >
             {t("admin.detail.dangerZoneHint")}
           </Typography>
-        </Box>
+        </Stack>
         <Stack
           direction="row"
           spacing={1}
@@ -829,7 +842,7 @@ export default function UserActionsPanel({
             <Button
               variant="outlined"
               size="small"
-              color="warning"
+              color="error"
               disabled={busy || isSelf}
               startIcon={<BanIcon size={16} />}
               onClick={() => setBanDialog(true)}
