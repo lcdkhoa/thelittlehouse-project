@@ -272,7 +272,7 @@ function AdminOrdersInner() {
     <PageContainer tier="wide">
       <AdminPageHeader
         title={t("admin.orders.title")}
-        count={total}
+        count={!loading || orders.length > 0 ? total : undefined}
         description={t("admin.orders.subtitle")}
       />
 
@@ -327,7 +327,7 @@ function AdminOrdersInner() {
             }}
           >
             <TableContainer>
-              <Table size="small" sx={adminTableSx}>
+              <Table size="small" sx={adminTableSx} aria-busy={loading}>
                 <TableHead>
                   <TableRow>
                     <TableCell
@@ -427,123 +427,137 @@ function AdminOrdersInner() {
                     />
                   </TableRow>
                 </TableHead>
-                <TableBody>
-                  {orders.map((order) => {
-                    const rowActions: RowAction[] = [];
-                    if (order.status === "PENDING") {
-                      rowActions.push({
-                        key: "activate",
-                        label: t("admin.orders.activate"),
-                        icon: <CheckIcon size={16} />,
-                        onSelect: () => openConfirmDialog(order, "PAID"),
-                      });
-                      rowActions.push({
-                        key: "cancel",
-                        label: t("admin.orders.cancel"),
-                        icon: <XIcon size={16} />,
-                        danger: true,
-                        onSelect: () => openConfirmDialog(order, "CANCELED"),
-                      });
-                    }
+                <TableBody sx={{ opacity: loading ? 0.5 : 1 }}>
+                  {loading && orders.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                        <CircularProgress size={24} aria-label={t("common.loading")} />
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    orders.map((order) => {
+                      const p = new URLSearchParams(searchParams.toString());
+                      p.set("id", order.id);
+                      const viewHref = `/admin/orders?${p.toString()}`;
 
-                    return (
-                      <TableRow
-                        key={order.id}
-                        hover
-                        tabIndex={0}
-                        onClick={() => openDetail(order)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            openDetail(order);
-                          }
-                        }}
-                        sx={{
-                          cursor: "pointer",
-                          "&:hover": { bgcolor: "action.hover" },
-                        }}
-                      >
-                        <TableCell
-                          sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
+                      const rowActions: RowAction[] = [];
+                      if (order.status === "PENDING") {
+                        rowActions.push({
+                          key: "activate",
+                          label: t("admin.orders.activate"),
+                          icon: <CheckIcon size={16} />,
+                          onSelect: () => openConfirmDialog(order, "PAID"),
+                        });
+                        rowActions.push({
+                          key: "cancel",
+                          label: t("admin.orders.cancel"),
+                          icon: <XIcon size={16} />,
+                          danger: true,
+                          onSelect: () => openConfirmDialog(order, "CANCELED"),
+                        });
+                      }
+
+                      return (
+                        <TableRow
+                          key={order.id}
+                          hover
+                          tabIndex={0}
+                          onClick={() => openDetail(order)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openDetail(order);
+                            }
+                          }}
+                          sx={{
+                            cursor: "pointer",
+                            "&:hover": { bgcolor: "action.hover" },
+                          }}
                         >
-                          <TimeMargin at={order.createdAt} />
-                        </TableCell>
-                        <TableCell>
-                          <Typography
-                            variant="body2"
-                            sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}
-                          >
-                            {order.orderCode}
-                          </Typography>
-                          <Box
-                            data-testid={`order-secondary-${order.id}`}
-                            sx={{
-                              display: { xs: "flex", sm: "none" },
-                              alignItems: "baseline",
-                              gap: 0.5,
-                              color: "text.secondary",
-                              fontSize: "var(--lh-text-xs)",
-                              mt: 0.25,
-                              "& span": { textAlign: "left" },
-                            }}
+                          <TableCell
+                            sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
                           >
                             <TimeMargin at={order.createdAt} />
-                            <Box component="span">·</Box>
-                            <Box component="span">{formatVnd(order.amount, locale)}</Box>
-                          </Box>
-                        </TableCell>
-                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                          <Typography
-                            variant="body2"
-                            sx={{ fontWeight: 700, color: "text.primary" }}
+                          </TableCell>
+                          <TableCell>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}
+                            >
+                              {order.orderCode}
+                            </Typography>
+                            <Box
+                              data-testid={`order-secondary-${order.id}`}
+                              sx={{
+                                display: { xs: "flex", sm: "none" },
+                                alignItems: "baseline",
+                                gap: 0.5,
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-xs)",
+                                mt: 0.25,
+                                "& span": { textAlign: "left" },
+                              }}
+                            >
+                              <TimeMargin at={order.createdAt} />
+                              <Box component="span">·</Box>
+                              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                                {formatVnd(order.amount, locale)}
+                              </Box>
+                            </Box>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontWeight: 700, color: "text.primary" }}
+                            >
+                              {order.user.name || "—"}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-xs)",
+                              }}
+                            >
+                              {order.user.email}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ textTransform: "uppercase", fontWeight: 600 }}
+                            >
+                              {order.planKey}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {formatVnd(order.amount, locale)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography variant="body2">{order.provider}</Typography>
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <OrderStatusChip status={order.status} />
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            onClick={(e) => e.stopPropagation()}
+                            sx={{ whiteSpace: "nowrap", width: "1%" }}
                           >
-                            {order.user.name || "—"}
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              display: "block",
-                              color: "text.secondary",
-                              fontSize: "var(--lh-text-xs)",
-                            }}
-                          >
-                            {order.user.email}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                          <Typography
-                            variant="body2"
-                            sx={{ textTransform: "uppercase", fontWeight: 600 }}
-                          >
-                            {order.planKey}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {formatVnd(order.amount, locale)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                          <Typography variant="body2">{order.provider}</Typography>
-                        </TableCell>
-                        <TableCell sx={{ whiteSpace: "nowrap" }}>
-                          <OrderStatusChip status={order.status} />
-                        </TableCell>
-                        <TableCell
-                          align="right"
-                          onClick={(e) => e.stopPropagation()}
-                          sx={{ whiteSpace: "nowrap", width: "1%" }}
-                        >
-                          <RowActionsMenu
-                            actions={rowActions}
-                            viewHref={`/admin/orders?id=${order.id}`}
-                            viewLabel={t("admin.orders.detailTitle")}
-                            rowLabel={order.orderCode}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                            <RowActionsMenu
+                              actions={rowActions}
+                              viewHref={viewHref}
+                              viewLabel={t("admin.orders.detailTitle")}
+                              rowLabel={order.orderCode}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>

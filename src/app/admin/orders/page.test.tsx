@@ -298,3 +298,29 @@ describe("/admin/orders — lỗi GET và PATCH", () => {
     await waitFor(() => expect(screen.getByText("Đã có lỗi xảy ra.")).toBeInTheDocument());
   });
 });
+
+describe("/admin/orders — loading indicator & viewHref", () => {
+  it("renders loading spinner and hides 0 count while initial fetch is in flight", () => {
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(screen.getByRole("progressbar", { name: "Đang tải…" })).toBeInTheDocument();
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("preserves searchParams in row viewHref", async () => {
+    setUrl("page=3&status=PAID");
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { orders: [pendingOrder], total: 10 } }),
+    } as Response);
+    renderPage();
+
+    await screen.findByText("ORD-001");
+    const viewLinks = screen.getAllByRole("link", { name: /chi tiết.*ORD-001|chi tiết đơn/i });
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("page=3"));
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("status=PAID"));
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("id=o1"));
+  });
+});
