@@ -60,11 +60,13 @@ function getInitials(name: string, email: string): string {
 }
 
 function formatMonthYear(dateString: string): string {
+  const d = new Date(dateString);
+  if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
     month: "2-digit",
     year: "numeric",
     timeZone: "Asia/Ho_Chi_Minh",
-  }).format(new Date(dateString));
+  }).format(d);
 }
 
 interface PanelUser {

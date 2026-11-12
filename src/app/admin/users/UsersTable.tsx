@@ -48,11 +48,13 @@ export interface UserRow {
 const GRANT_MONTHS = [1, 3, 6, 12] as const;
 
 function formatDayMonth(iso: string, locale: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat(bcp47(locale as "en" | "vi"), {
     day: "2-digit",
     month: "2-digit",
     timeZone: "Asia/Ho_Chi_Minh",
-  }).format(new Date(iso));
+  }).format(d);
 }
 
 function useSafeSnackbar() {
