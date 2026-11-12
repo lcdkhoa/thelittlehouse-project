@@ -31,7 +31,6 @@ export interface CourseRow {
 
 function CourseTableRow({ course, onRowClick }: { course: CourseRow; onRowClick: () => void }) {
   const { t } = useTranslation();
-  const router = useRouter();
 
   const labelKey =
     course.visibility === "PUBLIC"
@@ -45,17 +44,13 @@ function CourseTableRow({ course, onRowClick }: { course: CourseRow; onRowClick:
       key: "open",
       label: t("admin.courses.open"),
       icon: <ExternalLinkIcon size={16} />,
-      onSelect: () => {
-        router.push(`/courses/${course.slug}`);
-      },
+      href: `/courses/${course.slug}`,
     },
     {
       key: "edit",
       label: t("admin.courses.edit"),
       icon: <PencilIcon size={16} />,
-      onSelect: () => {
-        router.push(`/teach/courses/${course.id}`);
-      },
+      href: `/teach/courses/${course.id}`,
     },
   ];
 

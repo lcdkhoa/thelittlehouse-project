@@ -68,11 +68,11 @@ describe("CoursesTable", () => {
     const moreBtn = screen.getByRole("button", { name: /admin.rowActions.more/i });
     fireEvent.click(moreBtn);
 
-    expect(screen.getByText("admin.courses.open")).toBeInTheDocument();
-    const editItem = screen.getByText("admin.courses.edit");
-    expect(editItem).toBeInTheDocument();
-    fireEvent.click(editItem);
-    expect(push).toHaveBeenCalledWith("/teach/courses/c1");
+    const openItem = screen.getByRole("menuitem", { name: /admin.courses.open/i });
+    expect(openItem).toHaveAttribute("href", "/courses/toan-10");
+
+    const editItem = screen.getByRole("menuitem", { name: /admin.courses.edit/i });
+    expect(editItem).toHaveAttribute("href", "/teach/courses/c1");
   });
 
   it("navigates to course slug URL on Open and teach URL on Edit from row menu", () => {
@@ -81,14 +81,11 @@ describe("CoursesTable", () => {
     const moreBtn = screen.getByRole("button", { name: /admin.rowActions.more/i });
     fireEvent.click(moreBtn);
 
-    const openItem = screen.getByText("admin.courses.open");
-    fireEvent.click(openItem);
-    expect(push).toHaveBeenCalledWith("/courses/khoa-hoc-mau");
+    const openItem = screen.getByRole("menuitem", { name: /admin.courses.open/i });
+    expect(openItem).toHaveAttribute("href", "/courses/khoa-hoc-mau");
 
-    fireEvent.click(moreBtn);
-    const editItem = screen.getByText("admin.courses.edit");
-    fireEvent.click(editItem);
-    expect(push).toHaveBeenCalledWith("/teach/courses/c-spec-1");
+    const editItem = screen.getByRole("menuitem", { name: /admin.courses.edit/i });
+    expect(editItem).toHaveAttribute("href", "/teach/courses/c-spec-1");
   });
 
   it("navigates to admin course detail when clicking the table row", () => {
