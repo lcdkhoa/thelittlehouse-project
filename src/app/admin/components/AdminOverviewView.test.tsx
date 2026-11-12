@@ -192,6 +192,19 @@ describe("AdminOverviewView", () => {
     expect(screen.getByText("Không có việc nào đang chờ")).toBeInTheDocument();
   });
 
+  it("header date formats with locale in vi and en", () => {
+    const { unmount } = renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
+      locale: "vi",
+    });
+    expect(screen.getByText(/cập nhật lúc/i)).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
+      locale: "en",
+    });
+    expect(screen.getByText(/updated at/i)).toBeInTheDocument();
+  });
+
   it("refresh button calls router.refresh", async () => {
     refreshMock.mockClear();
     renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, { locale: "vi" });

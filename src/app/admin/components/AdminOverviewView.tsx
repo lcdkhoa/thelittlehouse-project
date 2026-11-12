@@ -11,24 +11,28 @@ import { actionLabelKey } from "@/configs/admin-audit-actions";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { AdminOverview, RecentSignup } from "@/lib/admin-overview";
 import { SIGNAL_ORDER, type SignalKey } from "@/lib/admin-overview-core";
+import { bcp47 } from "@/utils/format";
 
-function formatHeaderDate(generatedAt: string, locale: "vi" | "en"): string {
+function formatHeaderDate(
+  generatedAt: string,
+  locale: "vi" | "en",
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
   const d = new Date(generatedAt);
   const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const time = `${pad(validDate.getHours())}:${pad(validDate.getMinutes())}`;
-
-  if (locale === "vi") {
-    const weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-    const weekday = weekdays[validDate.getDay()];
-    const dateStr = `${pad(validDate.getDate())}/${pad(validDate.getMonth() + 1)}/${validDate.getFullYear()}`;
-    return `${weekday}, ${dateStr} · cập nhật lúc ${time}`;
-  }
-
-  const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const weekday = weekdays[validDate.getDay()];
-  const dateStr = `${pad(validDate.getMonth() + 1)}/${pad(validDate.getDate())}/${validDate.getFullYear()}`;
-  return `${weekday}, ${dateStr} · updated at ${time}`;
+  const loc = bcp47(locale);
+  const weekday = new Intl.DateTimeFormat(loc, { weekday: "long" }).format(validDate);
+  const date = new Intl.DateTimeFormat(loc, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(validDate);
+  const time = new Intl.DateTimeFormat(loc, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(validDate);
+  return t("admin.overview.updatedAt", { weekday, date, time });
 }
 
 const chipBaseSx = {
@@ -57,8 +61,8 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
   const [formattedDate, setFormattedDate] = useState("");
 
   useEffect(() => {
-    setFormattedDate(formatHeaderDate(data.generatedAt, locale === "vi" ? "vi" : "en"));
-  }, [data.generatedAt, locale]);
+    setFormattedDate(formatHeaderDate(data.generatedAt, locale === "vi" ? "vi" : "en", t));
+  }, [data.generatedAt, locale, t]);
 
   const signalMap = new Map(data.signals.map((s) => [s.key, s]));
 
