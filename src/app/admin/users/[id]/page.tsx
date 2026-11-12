@@ -71,7 +71,7 @@ export default async function AdminUserDetailPage({ params }: Params) {
   });
 
   return (
-    <PageContainer tier="content">
+    <PageContainer tier="wide">
       <Suspense fallback={null}>
         <UserActionsPanel
           user={{
