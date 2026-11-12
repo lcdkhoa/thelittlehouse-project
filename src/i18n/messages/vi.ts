@@ -1253,7 +1253,7 @@ export const vi = {
     },
     impersonating: {
       banner: "Bạn đang thao tác dưới quyền của {email}.",
-      stop: "Thoát giả danh",
+      stop: "Thoát đăng nhập thay",
     },
     discounts: {
       title: "Mã giảm giá",
