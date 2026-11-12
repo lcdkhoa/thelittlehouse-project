@@ -15,6 +15,7 @@ import {
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx } from "@/app/admin/components/table-sx";
 import { EyeIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
@@ -71,7 +72,7 @@ export default function AuditLogsTable({
           }}
         >
           <TableContainer>
-            <Table size="small">
+            <Table size="small" sx={adminTableSx}>
               <TableHead>
                 <TableRow>
                   <TableCell

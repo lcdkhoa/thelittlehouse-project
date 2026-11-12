@@ -35,6 +35,7 @@ import ModernToggle from "@/components/ModernToggle";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import RowActionsMenu from "@/app/admin/components/RowActionsMenu";
+import { adminTableSx } from "@/app/admin/components/table-sx";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import ConfirmDialog from "./ConfirmDialog";
 import PlanFormDialog, { type PlanData } from "./PlanFormDialog";
@@ -329,7 +330,7 @@ export default function PlansManager({
           }}
         >
           <TableContainer>
-            <Table size="small">
+            <Table size="small" sx={adminTableSx}>
               <TableHead>
                 <TableRow>
                   <TableCell
@@ -376,6 +377,7 @@ export default function PlansManager({
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
                       bgcolor: "action.hover",
+                      whiteSpace: "nowrap",
                       py: 1.25,
                     }}
                   >
@@ -439,7 +441,7 @@ export default function PlansManager({
                           </Stack>
                         )}
                       </TableCell>
-                      <TableCell align="center">
+                      <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
                         {p.isActive ? (
                           <ModernChip tone="success" label={t("admin.plans.pActive")} />
                         ) : (

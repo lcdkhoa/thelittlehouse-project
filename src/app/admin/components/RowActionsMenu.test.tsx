@@ -25,7 +25,8 @@ describe("RowActionsMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actions for Template A" }));
 
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Edit", "Delete"]);
+    expect(items.map((item) => item.textContent)).toEqual(["View template", "Edit", "Delete"]);
+    expect(items[0].getAttribute("href")).toBe("/admin/templates/42");
   });
 
   it("RowActionsMenu clicks do not bubble to the row", async () => {
@@ -71,5 +72,23 @@ describe("RowActionsMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
 
     expect(rowSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows the menu with only the view item when there are no actions", async () => {
+    renderWithProviders(
+      <RowActionsMenu actions={[]} viewHref="/x" viewLabel="View" rowLabel="Row" />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Row" }));
+
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["View"]);
+  });
+
+  it("renders nothing clickable when there is neither a view link nor actions", () => {
+    renderWithProviders(<RowActionsMenu actions={[]} viewLabel="View" rowLabel="Row" />);
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

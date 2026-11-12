@@ -18,6 +18,7 @@ import { useState } from "react";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
 import { BanIcon, CrownIcon, LockIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
@@ -186,17 +187,7 @@ function UserTableRow({
         </TableCell>
         <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <ModernChip
-              label={roleLabel(user.role)}
-              sx={(theme) => {
-                const p = (theme.vars || theme).palette;
-                return {
-                  bgcolor: `rgba(${p.primary.mainChannel} / 0.12)`,
-                  color: p.primary.main,
-                  fontWeight: 700,
-                };
-              }}
-            />
+            <ModernChip label={roleLabel(user.role)} sx={roleChipSx} />
             {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
           </Stack>
         </TableCell>
@@ -209,7 +200,7 @@ function UserTableRow({
               : t(`admin.tiers.${normalizeTier(user.tier)}`)}
           </Typography>
         </TableCell>
-        <TableCell>
+        <TableCell sx={{ whiteSpace: "nowrap" }}>
           {user.banned ? (
             <ModernChip tone="error" label={t("admin.users.banned")} />
           ) : user.emailVerified === false ? (
@@ -385,7 +376,7 @@ export default function UsersTable({
         }}
       >
         <TableContainer>
-          <Table size="small">
+          <Table size="small" sx={adminTableSx}>
             <TableHead>
               <TableRow>
                 <TableCell
@@ -443,6 +434,7 @@ export default function UsersTable({
                     color: "text.secondary",
                     bgcolor: "action.hover",
                     py: 1.25,
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {t("admin.users.colStatus")}

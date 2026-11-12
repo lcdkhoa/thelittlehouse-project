@@ -19,6 +19,7 @@ import {
 import PageContainer from "@/components/PageContainer";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
@@ -326,7 +327,7 @@ function AdminOrdersInner() {
             }}
           >
             <TableContainer>
-              <Table size="small">
+              <Table size="small" sx={adminTableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell
@@ -407,6 +408,7 @@ function AdminOrdersInner() {
                         fontSize: "var(--lh-text-2xs)",
                         color: "text.secondary",
                         bgcolor: "action.hover",
+                        whiteSpace: "nowrap",
                         py: 1.25,
                       }}
                     >
@@ -524,7 +526,7 @@ function AdminOrdersInner() {
                         <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                           <Typography variant="body2">{order.provider}</Typography>
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ whiteSpace: "nowrap" }}>
                           <OrderStatusChip status={order.status} />
                         </TableCell>
                         <TableCell

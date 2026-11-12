@@ -24,6 +24,7 @@ import ModernChip from "@/components/ModernChip";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import ConfirmDialog from "../plans/ConfirmDialog";
@@ -143,7 +144,7 @@ export default function DiscountsManager({
           }}
         >
           <TableContainer>
-            <Table size="small">
+            <Table size="small" sx={adminTableSx}>
               <TableHead>
                 <TableRow>
                   <TableCell
@@ -226,6 +227,7 @@ export default function DiscountsManager({
                       fontSize: "var(--lh-text-2xs)",
                       color: "text.secondary",
                       bgcolor: "action.hover",
+                      whiteSpace: "nowrap",
                       py: 1.25,
                     }}
                   >
@@ -367,7 +369,7 @@ export default function DiscountsManager({
                           </Typography>
                         )}
                       </TableCell>
-                      <TableCell align="center">
+                      <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
                         {d.isActive ? (
                           <ModernChip tone="success" label={t("admin.discounts.active")} />
                         ) : (

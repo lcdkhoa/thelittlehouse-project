@@ -68,7 +68,7 @@ export default function RowActionsMenu({
           onClick={stopPropagation}
           onKeyDown={stopPropagation}
           sx={{
-            display: "inline-flex",
+            display: { xs: "none", sm: "inline-flex" },
             alignItems: "center",
             color: "text.secondary",
             borderRadius: "var(--lh-radius-sm)",
@@ -79,7 +79,7 @@ export default function RowActionsMenu({
         </Box>
       ) : null}
 
-      {actions.length > 0 ? (
+      {actions.length > 0 || viewHref ? (
         <>
           <IconButton
             size="small"
@@ -104,6 +104,23 @@ export default function RowActionsMenu({
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
           >
+            {viewHref ? (
+              <MenuItem
+                component={Link}
+                href={viewHref}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeMenu();
+                }}
+                onKeyDown={stopPropagation}
+              >
+                <ListItemIcon>
+                  <EyeIcon size={16} />
+                </ListItemIcon>
+                {viewLabel}
+              </MenuItem>
+            ) : null}
+            {viewHref && actions.length > 0 ? <Divider /> : null}
             {normalActions.map(renderAction)}
             {normalActions.length > 0 && dangerActions.length > 0 ? <Divider /> : null}
             {dangerActions.map(renderAction)}

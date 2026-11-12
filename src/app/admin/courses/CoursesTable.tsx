@@ -14,6 +14,7 @@ import { useRouter } from "nextjs-toploader/app";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx } from "@/app/admin/components/table-sx";
 import { ExternalLinkIcon, PencilIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import ModernPagination from "@/components/ModernPagination";
@@ -102,7 +103,7 @@ function CourseTableRow({ course, onRowClick }: { course: CourseRow; onRowClick:
           <TimeMargin at={course.updatedAt ?? null} />
         </Box>
       </TableCell>
-      <TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
         <ModernChip
           tone={
             course.visibility === "PUBLIC"
@@ -185,7 +186,7 @@ export default function CoursesTable({
         }}
       >
         <TableContainer>
-          <Table size="small">
+          <Table size="small" sx={adminTableSx}>
             <TableHead>
               <TableRow>
                 <TableCell
@@ -218,6 +219,7 @@ export default function CoursesTable({
                     fontSize: "var(--lh-text-2xs)",
                     color: "text.secondary",
                     bgcolor: "action.hover",
+                    whiteSpace: "nowrap",
                     py: 1.25,
                   }}
                 >

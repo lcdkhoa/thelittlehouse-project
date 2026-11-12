@@ -112,7 +112,7 @@ export default function BroadcastForm() {
         py: 1.75,
       }}
     >
-      <Stack spacing={2.5}>
+      <Stack spacing={1.75}>
         <Typography
           component="h2"
           sx={{ fontWeight: 700, fontSize: "var(--lh-text-sm)", mb: 1.25 }}

@@ -7,11 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import ModernChip, { type ChipTone } from "@/components/ModernChip";
+import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import MarginRow from "@/components/MarginRow";
 import AdminPageHeader from "../../components/AdminPageHeader";
+import { roleChipSx } from "@/app/admin/components/table-sx";
 import {
   BanIcon,
   CheckIcon,
@@ -45,12 +46,6 @@ const GRANT_MONTHS = [1, 3, 6, 12] as const;
  * would block a save the server would have accepted.
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function roleTone(role: Role): ChipTone {
-  if (role === "admin") return "son";
-  if (role === "teacher") return "brand";
-  return "neutral";
-}
 
 function getInitials(name: string, email: string): string {
   const trimmed = name.trim();
@@ -352,13 +347,13 @@ export default function UserActionsPanel({
               color: "text.secondary",
             }}
           >
-            <ModernChip tone={roleTone(user.role)} label={roleLabel(user.role)} />
+            <ModernChip label={roleLabel(user.role)} sx={roleChipSx} />
             {user.emailVerified ? (
               <ModernChip tone="success" label={t("admin.overview.emailVerified")} />
             ) : (
               <ModernChip tone="warning" label={t("admin.detail.unverified")} />
             )}
-            {user.banned ? <ModernChip tone="warning" label={t("admin.users.banned")} /> : null}
+            {user.banned ? <ModernChip tone="error" label={t("admin.users.banned")} /> : null}
             {isSelf ? <ModernChip tone="neutral" label={t("admin.detail.self")} /> : null}
             {user.isDemo ? <ModernChip tone="neutral" label={t("admin.users.demoBadge")} /> : null}
             <Typography variant="caption" component="span" sx={{ color: "text.secondary" }}>
