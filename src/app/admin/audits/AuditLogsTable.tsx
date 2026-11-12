@@ -1,11 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Stack, Typography } from "@mui/material";
-import ModernTable from "@/components/ModernTable";
-import type { ModernTableColumn } from "@/components/ModernTable";
+import {
+  Box,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
+import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
+import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
+import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { EyeIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
+import ModernPagination from "@/components/ModernPagination";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatDate } from "@/utils/format";
 import { actionLabelKey } from "@/configs/admin-audit-actions";
@@ -27,7 +40,8 @@ export default function AuditLogsTable({
   total,
   pageSize,
   params,
-  loading,
+  loading = false,
+  onClearFilters,
 }: {
   logs: AuditLogRow[];
   page: number;
@@ -35,61 +49,165 @@ export default function AuditLogsTable({
   pageSize: number;
   params: Record<string, string>;
   loading?: boolean;
+  onClearFilters?: () => void;
 }) {
   const { t, locale } = useTranslation();
   const [selected, setSelected] = useState<AuditLogRow | null>(null);
 
-  const columns: ModernTableColumn<AuditLogRow>[] = [
-    {
-      key: "createdAt",
-      title: t("admin.audits.colCreatedAt"),
-      width: "150px",
-      renderFn: (row) => (
-        <Typography
-          variant="body2"
-          sx={{ fontSize: "0.85rem", color: "text.secondary", whiteSpace: "nowrap" }}
-        >
-          {formatDate(row.createdAt, locale, { withTime: true })}
-        </Typography>
-      ),
-    },
-    { key: "actorEmail", title: t("admin.audits.colActor"), width: "24%" },
-    {
-      key: "resource",
-      title: t("admin.audits.colResource"),
-      width: "140px",
-      renderFn: (row) => (
-        <ModernChip tone="neutral" label={t(`admin.audits.resourceLabels.${row.resource}`)} />
-      ),
-    },
-    {
-      key: "action",
-      title: t("admin.audits.colAction"),
-      width: "20%",
-      renderFn: (row) => (
-        <Typography variant="body2">
-          {t(`admin.audits.actionLabels.${actionLabelKey(row.action)}`)}
-        </Typography>
-      ),
-    },
-  ];
+  if (logs.length === 0 && !loading) {
+    return <AdminEmptyState message={t("admin.audits.empty")} onClearFilters={onClearFilters} />;
+  }
 
   return (
     <>
-      <ModernTable
-        columns={columns}
-        data={logs}
-        rowKey="id"
-        page={page}
-        total={total}
-        pageSize={pageSize}
-        basePath="/admin/audits"
-        params={params}
-        loading={loading}
-        flush
-        emptyMessage={t("admin.audits.empty")}
-        onRowClick={(row) => setSelected(row)}
-      />
+      <Box>
+        <Box
+          sx={{
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "var(--lh-radius-md)",
+            overflow: "hidden",
+            bgcolor: "background.paper",
+          }}
+        >
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell
+                    sx={{
+                      ...timeMarginCellSx,
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.audits.colCreatedAt")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.audits.colActor")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.audits.colResource")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.audits.colAction")}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                      width: "1%",
+                    }}
+                  />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {logs.map((log) => {
+                  const rowActions: RowAction[] = [
+                    {
+                      key: "view",
+                      label: t("admin.audits.viewDetail"),
+                      icon: <EyeIcon size={16} />,
+                      onSelect: () => setSelected(log),
+                    },
+                  ];
+
+                  return (
+                    <TableRow
+                      key={log.id}
+                      hover
+                      tabIndex={0}
+                      onClick={() => setSelected(log)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelected(log);
+                        }
+                      }}
+                      sx={{
+                        cursor: "pointer",
+                        "&:hover": { bgcolor: "action.hover" },
+                      }}
+                    >
+                      <TableCell sx={timeMarginCellSx}>
+                        <TimeMargin at={log.createdAt} />
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary" }}>
+                          {log.actorEmail}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <ModernChip
+                          tone="neutral"
+                          label={t(`admin.audits.resourceLabels.${log.resource}`)}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {t(`admin.audits.actionLabels.${actionLabelKey(log.action)}`)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        onClick={(e) => e.stopPropagation()}
+                        sx={{ whiteSpace: "nowrap", width: "1%" }}
+                      >
+                        <RowActionsMenu
+                          actions={rowActions}
+                          viewLabel={t("admin.audits.viewDetail")}
+                          rowLabel={log.actorEmail}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+
+        <Box sx={{ mt: 1.5 }}>
+          <ModernPagination
+            page={page}
+            total={total}
+            pageSize={pageSize}
+            basePath="/admin/audits"
+            params={params}
+          />
+        </Box>
+      </Box>
 
       <ModernDialog
         open={selected !== null}

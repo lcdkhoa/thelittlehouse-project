@@ -140,6 +140,22 @@ describe("/admin/audits — filter → query param", () => {
     expect(url).not.toContain("from=");
     expect(url).not.toContain("created=");
   });
+
+  it("gỡ chip bộ lọc đang áp dụng cập nhật bộ lọc", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("resource=user");
+
+    const removeChipBtn = screen.getByRole("button", { name: /gỡ lọc.*đối tượng/i });
+    await user.click(removeChipBtn);
+
+    expect(lastFetchUrl()).not.toContain("resource=user");
+  });
 });
 
 describe("/admin/audits — phân trang giữ filter", () => {

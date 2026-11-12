@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Box, CircularProgress, Stack } from "@mui/material";
+import { Box, CircularProgress } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
-import ModernPanel from "@/components/ModernPanel";
 import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -120,6 +120,8 @@ function AdminAuditsInner() {
     { name: "created", label: t("admin.audits.dateFilter"), type: "dateRange" },
   ];
 
+  const hasFilters = Boolean(debouncedActor || Object.keys(filters).length > 0);
+
   // Params cho LINK phân trang (không phải cho API). Phải khai SAU `filterConfig`
   // — nó chạy ngay trong lúc render, đọc trước là `ReferenceError` (TDZ), khác
   // với các effect ở trên vốn chỉ chạy sau khi render xong.
@@ -130,39 +132,49 @@ function AdminAuditsInner() {
 
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("admin.audits.title")} subtitle={t("admin.audits.subtitle")} />
-
-      <ModernPanel
-        title={t("common.list")}
+      <AdminPageHeader
+        title={t("admin.audits.title")}
         count={total}
-        bodyPadding={false}
-        toolbar={
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ alignItems: "center" }}
-          >
-            <ModernSearchBar
-              id="admin-audits-search"
-              aria-label={t("admin.audits.actorPlaceholder")}
-              placeholder={t("admin.audits.actorPlaceholder")}
-              value={actor}
-              onChange={setActor}
-              onClear={() => setActor("")}
-            />
-            <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
-          </Stack>
-        }
+        description={t("admin.audits.subtitle")}
+      />
+
+      <Box
+        sx={{
+          mb: 2,
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "stretch", sm: "center" },
+          gap: 1.5,
+        }}
       >
-        <AuditLogsTable
-          logs={logs}
-          page={currentPage}
-          total={total}
-          pageSize={pageSize}
-          params={tableParams}
-          loading={loading}
+        <ModernSearchBar
+          id="admin-audits-search"
+          aria-label={t("admin.audits.actorPlaceholder")}
+          placeholder={t("admin.audits.actorPlaceholder")}
+          value={actor}
+          onChange={setActor}
+          onClear={() => setActor("")}
         />
-      </ModernPanel>
+        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
+      </Box>
+
+      <AuditLogsTable
+        logs={logs}
+        page={currentPage}
+        total={total}
+        pageSize={pageSize}
+        params={tableParams}
+        loading={loading}
+        onClearFilters={
+          hasFilters
+            ? () => {
+                setActor("");
+                setFilters({});
+              }
+            : undefined
+        }
+      />
     </PageContainer>
   );
 }

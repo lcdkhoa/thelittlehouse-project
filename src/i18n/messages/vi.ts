@@ -1000,6 +1000,7 @@ export const vi = {
       colDetail: "Chi tiết",
       detailTitle: "Chi tiết nhật ký",
       detailEmpty: "Không có dữ liệu.",
+      viewDetail: "Xem chi tiết",
       empty: "Chưa có bản ghi nào.",
       actionLabels: {
         cert_revoke: "Thu hồi chứng chỉ",

@@ -997,6 +997,7 @@ export const en: Messages = {
       colDetail: "Detail",
       detailTitle: "Log details",
       detailEmpty: "No detail data.",
+      viewDetail: "View detail",
       empty: "No records yet.",
       actionLabels: {
         cert_revoke: "Revoke certificate",
