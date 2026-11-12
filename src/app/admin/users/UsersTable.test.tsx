@@ -350,4 +350,29 @@ describe("UsersTable — row actions menu", () => {
 
     expect(await screen.findByText("Forbidden")).toBeInTheDocument();
   });
+
+  it("does not open the plan dialog while another row action is in flight", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /gửi đặt lại mật khẩu|send password reset|gửi liên kết đổi mật khẩu/i,
+      }),
+    );
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /đổi gói|update subscription|change tier|gói/i,
+      }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

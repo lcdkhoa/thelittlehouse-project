@@ -116,6 +116,7 @@ function UserTableRow({
       label: t("admin.detail.saveTier"),
       icon: <CrownIcon size={16} />,
       onSelect: () => {
+        if (busy) return;
         resetError();
         setSelectedTier(normalizeTier(user.tier));
         setTierDialog(true);
@@ -150,6 +151,7 @@ function UserTableRow({
         label: t("admin.actions.ban"),
         icon: <BanIcon size={16} />,
         onSelect: () => {
+          if (busy) return;
           resetError();
           setBanReason("");
           setBanDialog(true);
