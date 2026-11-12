@@ -1150,6 +1150,8 @@ export const vi = {
       colTitle: "Tên khoá học",
       colOwner: "Người tạo",
       colVisibility: "Hiển thị",
+      colUpdatedAt: "Cập nhật",
+      viewDetail: "Xem chi tiết",
       open: "Mở",
       edit: "Chỉnh sửa khoá học",
       progress: "Tiến độ học tập của học sinh",

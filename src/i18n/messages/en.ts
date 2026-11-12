@@ -1147,6 +1147,8 @@ export const en: Messages = {
       colTitle: "Title",
       colOwner: "Owner",
       colVisibility: "Visibility",
+      colUpdatedAt: "Updated",
+      viewDetail: "View details",
       open: "Open",
       edit: "Edit",
       progress: "Progress",
