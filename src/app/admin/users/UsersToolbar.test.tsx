@@ -165,6 +165,18 @@ describe("UsersToolbar — ModernFilter", () => {
   });
 });
 
+describe("UsersToolbar — ActiveFilterChips", () => {
+  it("filter chip removes role filter", async () => {
+    const user = userEvent.setup();
+    renderToolbar({ initialRole: "teacher" });
+
+    const removeBtn = screen.getByRole("button", { name: /remove.*role|gỡ.*vai trò/i });
+    await user.click(removeBtn);
+
+    expect(push).toHaveBeenCalledWith("/admin/users");
+  });
+});
+
 /**
  * Đ-7 — hộp tìm kiếm ở toolbar cố ý KHÔNG có nhãn nhìn thấy, nhưng `placeholder`
  * không phải tên khả truy cập (nó biến mất khi người dùng gõ). Nhãn ẩn tái dùng

@@ -9,7 +9,28 @@ import ModernSearchBar from "@/components/ModernSearchBar";
 import { UserPlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
+import ActiveFilterChips from "../components/ActiveFilterChips";
 import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
+
+export { default as CreateDemoAccountsDialog } from "./CreateDemoAccountsDialog";
+
+export function CreateDemoAccountsButton() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ModernButton
+        buttonVariant="primary"
+        size="small"
+        onClick={() => setOpen(true)}
+        startIcon={<UserPlusIcon size={16} />}
+      >
+        {t("admin.demoAccounts.openButton")}
+      </ModernButton>
+      <CreateDemoAccountsDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
 
 /**
  * Tìm kiếm + bộ lọc cho danh sách người dùng. Đẩy trạng thái lên URL search
@@ -26,6 +47,7 @@ export default function UsersToolbar({
   initialStatus,
   initialFilter = "",
   initialTier = "",
+  showDemoButton = true,
 }: {
   initialQuery: string;
   initialRole: string;
@@ -33,6 +55,7 @@ export default function UsersToolbar({
   initialFilter?: string;
   /** CSV of plan tiers from the URL (`free,premium`). */
   initialTier?: string;
+  showDemoButton?: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -128,16 +151,24 @@ export default function UsersToolbar({
         }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
-      <ModernButton
-        buttonVariant="secondary"
-        size="small"
-        onClick={() => setDemoDialogOpen(true)}
-        sx={{ ml: { sm: "auto" } }}
-        startIcon={<UserPlusIcon size={16} />}
-      >
-        {t("admin.demoAccounts.openButton")}
-      </ModernButton>
-      <CreateDemoAccountsDialog open={demoDialogOpen} onClose={() => setDemoDialogOpen(false)} />
+      <ActiveFilterChips config={config} value={applied} onApply={(next) => navigate(q, next)} />
+      {showDemoButton ? (
+        <>
+          <ModernButton
+            buttonVariant="secondary"
+            size="small"
+            onClick={() => setDemoDialogOpen(true)}
+            sx={{ ml: { sm: "auto" } }}
+            startIcon={<UserPlusIcon size={16} />}
+          >
+            {t("admin.demoAccounts.openButton")}
+          </ModernButton>
+          <CreateDemoAccountsDialog
+            open={demoDialogOpen}
+            onClose={() => setDemoDialogOpen(false)}
+          />
+        </>
+      ) : null}
     </Box>
   );
 }

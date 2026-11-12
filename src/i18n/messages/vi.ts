@@ -1095,7 +1095,7 @@ export const vi = {
     tiers: { free: "Gói Cơ bản", premium: "Gói Nâng cao", ultra: "Gói Cao Cấp" },
     users: {
       title: "Người dùng",
-      subtitle: "Quản lý tài khoản giáo viên và học sinh.",
+      subtitle: "Tài khoản, vai trò, gói và trạng thái.",
       searchPlaceholder: "Tìm theo tên hoặc email",
       roleFilter: "Vai trò",
       statusFilter: "Trạng thái",
@@ -1114,6 +1114,8 @@ export const vi = {
       colCreatedAt: "Ngày đăng ký",
       colTier: "Gói đăng kí",
       empty: "Không tìm thấy người dùng.",
+      viewDetail: "Xem chi tiết",
+      changeTier: "Đổi gói",
       prev: "Trước",
       next: "Tiếp",
       pageInfo: "{from}–{to} / {total}",

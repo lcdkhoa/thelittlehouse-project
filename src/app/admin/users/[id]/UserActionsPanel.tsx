@@ -18,6 +18,7 @@ import { formatDate } from "@/utils/format";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
 import GrantSeatsDialog from "../GrantSeatsDialog";
+import { useAdminUserActions } from "../useAdminUserActions";
 
 type Role = "admin" | "teacher" | "student";
 
@@ -78,12 +79,20 @@ export default function UserActionsPanel({
   const snackbar = useSnackbar();
   const { t, locale } = useTranslation();
 
-  // WHICH action is running, not merely THAT one is (D-347/D5). Every button here
-  // blocks while any request is in flight — but only the clicked one may spin, or
-  // the spinner lies about what the server is doing. Session revoke is keyed per
-  // row (`revoke:<token>`) so one row's spinner cannot appear on its neighbours.
-  const [busyAction, setBusyAction] = useState<string | null>(null);
-  const busy = busyAction !== null;
+  const {
+    changeTier,
+    sendReset,
+    ban: runBan,
+    unban,
+    run,
+    submit,
+    busy,
+    busyAction,
+    setBusyAction,
+    error: formError,
+    resetError: reset,
+  } = useAdminUserActions({ id: user.id, banned: user.banned, isSelf });
+
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
@@ -93,11 +102,6 @@ export default function UserActionsPanel({
   const [impersonateDialog, setImpersonateDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [seatsDialog, setSeatsDialog] = useState(false);
-  const { formError, submit, reset } = useFormErrors({
-    t,
-    onSystemError: (message) => snackbar.error(message),
-    fallbacks: { form: t("admin.requestFailed"), system: t("admin.requestFailed") },
-  });
 
   // The profile block keeps its OWN error state. Every action below calls
   // `run()`, which resets the shared hook — sharing it would silently wipe a red
@@ -119,26 +123,6 @@ export default function UserActionsPanel({
     if (Object.keys(fields).length === 0) return true;
     profileErrors.applyError({ success: false, error: "errors.validation", fields }, 400);
     return false;
-  };
-
-  const run = async (
-    action: string,
-    fn: () => Promise<Response>,
-    successMsg?: string,
-    onSuccess?: () => void,
-  ) => {
-    setBusyAction(action);
-    reset();
-    try {
-      const result = await submit(fn);
-      if (result.ok) {
-        onSuccess?.();
-        if (successMsg) snackbar.success(successMsg);
-        router.refresh();
-      }
-    } finally {
-      setBusyAction(null);
-    }
   };
 
   const roleLabel = (r: Role) =>
@@ -171,16 +155,7 @@ export default function UserActionsPanel({
 
   // A paid tier must always carry an expiry, so it goes through its own endpoint
   // (grantTierByAdmin) rather than the profile PATCH.
-  const saveTier = () =>
-    run(
-      "tier",
-      () =>
-        call(`/api/admin/users/${user.id}/tier`, "PATCH", {
-          tier,
-          ...(tier === "free" ? {} : { months }),
-        }),
-      t("admin.detail.tierSaved"),
-    );
+  const saveTier = () => changeTier(tier, tier === "free" ? undefined : months);
 
   const setRole = (role: "teacher" | "student") =>
     run(
@@ -189,33 +164,13 @@ export default function UserActionsPanel({
       t("admin.actions.roleChanged"),
     );
 
-  const ban = () =>
-    run(
-      "ban",
-      () =>
-        call(`/api/admin/users/${user.id}/ban`, "POST", {
-          reason: banReason.trim() || undefined,
-        }),
-      t("admin.actions.banned"),
-      () => {
-        setBanDialog(false);
-        setBanReason("");
-      },
-    );
-
-  const unban = () =>
-    run(
-      "unban",
-      () => call(`/api/admin/users/${user.id}/ban`, "DELETE"),
-      t("admin.actions.unbanned"),
-    );
-
-  const sendReset = () =>
-    run(
-      "sendReset",
-      () => call(`/api/admin/users/${user.id}/reset-password`, "POST"),
-      t("admin.actions.resetSent"),
-    );
+  const ban = async () => {
+    const ok = await runBan(banReason);
+    if (ok) {
+      setBanDialog(false);
+      setBanReason("");
+    }
+  };
 
   const revoke = (sessionToken: string) =>
     run(

@@ -1092,7 +1092,7 @@ export const en: Messages = {
     tiers: { free: "Basic", premium: "Premium", ultra: "Ultra" },
     users: {
       title: "Users",
-      subtitle: "Manage teachers and students.",
+      subtitle: "Accounts, roles, plans and status.",
       searchPlaceholder: "Search by name or email",
       roleFilter: "Role",
       statusFilter: "Status",
@@ -1111,6 +1111,8 @@ export const en: Messages = {
       colCreatedAt: "Registration Date",
       colTier: "Plan",
       empty: "No users found.",
+      viewDetail: "View details",
+      changeTier: "Change tier",
       prev: "Previous",
       next: "Next",
       pageInfo: "{from}–{to} of {total}",
