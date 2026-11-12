@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+import { SIGNAL_ORDER } from "@/lib/admin-overview-core";
+import { getAdminBadges, getAdminOverview } from "@/lib/admin-overview";
+
+const H = 3_600_000;
+const NOW = new Date("2025-01-10T12:00:00.000Z");
+
+beforeEach(() => {
+  resetPrismaMock();
+  prismaMock.user.groupBy.mockResolvedValue([]);
+  prismaMock.user.count.mockResolvedValue(0);
+  prismaMock.user.findMany.mockResolvedValue([]);
+  prismaMock.order.count.mockResolvedValue(0);
+  prismaMock.order.groupBy.mockResolvedValue([]);
+  prismaMock.course.count.mockResolvedValue(0);
+  prismaMock.course.groupBy.mockResolvedValue([]);
+  prismaMock.adminAuditLog.findMany.mockResolvedValue([]);
+  prismaMock.adminAuditLog.count.mockResolvedValue(0);
+  prismaMock.certRevocationRequest.count.mockResolvedValue(0);
+  prismaMock.mediaAsset.count.mockResolvedValue(0);
+});
+
+describe("getAdminOverview", () => {
+  it("signups exclude demo accounts", async () => {
+    await getAdminOverview(NOW);
+
+    expect(prismaMock.user.groupBy).toHaveBeenCalledTimes(2);
+    for (const call of prismaMock.user.groupBy.mock.calls) {
+      expect(call[0]).toEqual(
+        expect.objectContaining({
+          by: ["role"],
+          where: expect.objectContaining({ isDemo: false }),
+          _count: true,
+        }),
+      );
+    }
+  });
+
+  it("stale pending orders use a 24h cutoff", async () => {
+    await getAdminOverview(NOW);
+
+    const staleCalls = prismaMock.order.count.mock.calls as [
+      { where?: { status?: string; createdAt?: { lt?: Date } } },
+    ][];
+    const staleCall = staleCalls.find(
+      ([args]) => args.where?.status === "PENDING" && args.where?.createdAt?.lt instanceof Date,
+    );
+
+    expect(staleCall).toBeDefined();
+    expect(staleCall?.[0]?.where).toEqual({
+      status: "PENDING",
+      createdAt: { lt: new Date(NOW.getTime() - 24 * H) },
+    });
+  });
+
+  it("impersonation counts audit log entries in the last 24h", async () => {
+    await getAdminOverview(NOW);
+
+    const auditCalls = prismaMock.adminAuditLog.count.mock.calls as [
+      { where?: { action?: string } },
+    ][];
+    const call = auditCalls.find(([args]) => args.where?.action === "impersonate.start");
+
+    expect(call).toBeDefined();
+    expect(call?.[0]?.where).toEqual({
+      action: "impersonate.start",
+      createdAt: { gte: new Date(NOW.getTime() - 24 * H) },
+    });
+  });
+
+  it("teacher rows carry courseCount and hasPaid, student rows null", async () => {
+    prismaMock.user.findMany.mockImplementation(
+      async (args: { select?: { roleChosenAt?: boolean }; where?: { role?: string } }) => {
+        if (args?.select?.roleChosenAt) {
+          return [
+            {
+              id: "t1",
+              name: "Teacher",
+              email: "teacher@example.com",
+              role: "teacher",
+              createdAt: new Date("2025-01-09T00:00:00.000Z"),
+              emailVerified: true,
+              roleChosenAt: new Date("2025-01-09T00:00:00.000Z"),
+            },
+            {
+              id: "s1",
+              name: "Student",
+              email: "student@example.com",
+              role: "student",
+              createdAt: new Date("2025-01-08T00:00:00.000Z"),
+              emailVerified: false,
+              roleChosenAt: null,
+            },
+          ];
+        }
+        if (args?.where?.role === "teacher") return [];
+        return [];
+      },
+    );
+    prismaMock.course.groupBy.mockResolvedValue([{ ownerId: "t1", _count: 3 }]);
+    prismaMock.order.groupBy.mockResolvedValue([{ userId: "t1", _count: 1 }]);
+
+    const overview = await getAdminOverview(NOW);
+
+    expect(overview.recentSignups).toHaveLength(2);
+    expect(overview.recentSignups[0]).toMatchObject({
+      id: "t1",
+      role: "teacher",
+      courseCount: 3,
+      hasPaid: true,
+    });
+    expect(overview.recentSignups[1]).toMatchObject({
+      id: "s1",
+      role: "student",
+      courseCount: null,
+      hasPaid: null,
+    });
+  });
+
+  it("empty database yields zeros and empty lists", async () => {
+    const overview = await getAdminOverview(NOW);
+
+    expect(overview.generatedAt).toBe(NOW.toISOString());
+    expect(overview.kpis).toEqual({
+      signups7d: { total: 0, student: 0, teacher: 0 },
+      signups30d: { total: 0, student: 0, teacher: 0 },
+      demo30d: 0,
+      paid30d: 0,
+      canceled30d: 0,
+      pendingOrders: 0,
+      users: 0,
+      courses: 0,
+    });
+    expect(overview.recentSignups).toEqual([]);
+    expect(overview.teacherFunnel30d).toEqual({
+      signedUp: 0,
+      withCourse: 0,
+      paid: 0,
+    });
+    expect(overview.recentAdminActions).toEqual([]);
+    expect(overview.todo).toEqual({
+      stalePendingOrders: 0,
+      certRevocationsPending: 0,
+    });
+    expect(overview.signals).toEqual(
+      SIGNAL_ORDER.map((key) => ({
+        key,
+        count: 0,
+        tone: key === "banned" ? "info" : "ok",
+      })),
+    );
+  });
+});
+
+describe("getAdminBadges", () => {
+  it("returns the two todo counts", async () => {
+    prismaMock.order.count.mockResolvedValue(4);
+    prismaMock.certRevocationRequest.count.mockResolvedValue(2);
+
+    await expect(getAdminBadges(NOW)).resolves.toEqual({
+      certificates: 2,
+      orders: 4,
+    });
+
+    expect(prismaMock.order.count).toHaveBeenCalledWith({
+      where: {
+        status: "PENDING",
+        createdAt: { lt: new Date(NOW.getTime() - 24 * H) },
+      },
+    });
+    expect(prismaMock.user.count).not.toHaveBeenCalled();
+  });
+});
