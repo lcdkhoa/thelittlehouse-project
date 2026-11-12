@@ -874,6 +874,15 @@ export const en: Messages = {
     },
   },
   admin: {
+    courseDetail: {
+      owner: "Owner",
+      visibility: {
+        DRAFT: "Draft",
+        PRIVATE: "Private",
+        PUBLIC: "Public",
+      },
+      viewCourse: "Open course page",
+    },
     rowActions: { more: "Actions for" },
     filterChips: { remove: "Remove filter" },
     empty: { clearFilters: "Clear filters" },
@@ -1047,6 +1056,8 @@ export const en: Messages = {
     certificates: {
       title: "Certificate revocation requests",
       subtitle: "Review teacher-submitted certificate revocation requests.",
+      requestedBy: "Requested by {name}",
+      allClear: "No pending requests",
       empty: "No pending requests.",
       colStudent: "Student",
       colCode: "Credential ID",

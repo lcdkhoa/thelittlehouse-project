@@ -877,6 +877,15 @@ export const vi = {
     },
   },
   admin: {
+    courseDetail: {
+      owner: "Chủ khoá",
+      visibility: {
+        DRAFT: "Nháp",
+        PRIVATE: "Riêng tư",
+        PUBLIC: "Công khai",
+      },
+      viewCourse: "Xem trang khoá",
+    },
     rowActions: { more: "Thao tác cho" },
     filterChips: { remove: "Gỡ lọc" },
     empty: { clearFilters: "Gỡ bộ lọc" },
@@ -1050,6 +1059,8 @@ export const vi = {
     certificates: {
       title: "Yêu cầu thu hồi chứng chỉ",
       subtitle: "Duyệt các yêu cầu thu hồi chứng chỉ từ giáo viên.",
+      requestedBy: "Giáo viên {name} yêu cầu",
+      allClear: "Không còn yêu cầu nào",
       empty: "Không có yêu cầu chờ duyệt.",
       colStudent: "Học sinh",
       colCode: "Mã chứng chỉ",
