@@ -874,6 +874,9 @@ export const en: Messages = {
     },
   },
   admin: {
+    rowActions: { more: "Actions for" },
+    filterChips: { remove: "Remove filter" },
+    empty: { clearFilters: "Clear filters" },
     title: "Admin",
     nav: {
       ariaLabel: "Admin console navigation",

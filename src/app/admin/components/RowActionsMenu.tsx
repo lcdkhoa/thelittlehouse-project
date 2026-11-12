@@ -1,0 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { Box, Divider, IconButton, ListItemIcon, Menu, MenuItem } from "@mui/material";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { EyeIcon, MoreVertIcon } from "@/components/icons";
+
+export interface RowAction {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onSelect: () => void;
+  danger?: boolean;
+}
+
+export interface RowActionsMenuProps {
+  actions: RowAction[];
+  viewHref?: string;
+  viewLabel: string;
+  rowLabel: string;
+}
+
+const stopPropagation = (event: SyntheticEvent) => {
+  event.stopPropagation();
+};
+
+export default function RowActionsMenu({
+  actions,
+  viewHref,
+  viewLabel,
+  rowLabel,
+}: RowActionsMenuProps) {
+  const { t } = useTranslation();
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const open = Boolean(anchorEl);
+
+  const closeMenu = () => setAnchorEl(null);
+
+  const renderAction = (action: RowAction) => (
+    <MenuItem
+      key={action.key}
+      onClick={(event) => {
+        event.stopPropagation();
+        closeMenu();
+        action.onSelect();
+      }}
+      onKeyDown={stopPropagation}
+      sx={action.danger ? { color: "error.main" } : undefined}
+    >
+      <ListItemIcon sx={action.danger ? { color: "error.main" } : undefined}>
+        {action.icon}
+      </ListItemIcon>
+      {action.label}
+    </MenuItem>
+  );
+
+  const normalActions = actions.filter((action) => !action.danger);
+  const dangerActions = actions.filter((action) => action.danger);
+
+  return (
+    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+      {viewHref ? (
+        <Box
+          component={Link}
+          href={viewHref}
+          aria-label={viewLabel}
+          onClick={stopPropagation}
+          onKeyDown={stopPropagation}
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            color: "text.secondary",
+            borderRadius: "var(--lh-radius-sm)",
+            "&:hover": { color: "primary.main" },
+          }}
+        >
+          <EyeIcon size={16} />
+        </Box>
+      ) : null}
+
+      {actions.length > 0 ? (
+        <>
+          <IconButton
+            size="small"
+            aria-label={`${t("admin.rowActions.more")} ${rowLabel}`}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={(event) => {
+              event.stopPropagation();
+              setAnchorEl(event.currentTarget);
+            }}
+            onKeyDown={stopPropagation}
+            sx={{ color: "text.secondary" }}
+          >
+            <MoreVertIcon size={16} />
+          </IconButton>
+          <Menu
+            anchorEl={anchorEl}
+            open={open}
+            onClose={closeMenu}
+            onClick={stopPropagation}
+            onKeyDown={stopPropagation}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+          >
+            {normalActions.map(renderAction)}
+            {normalActions.length > 0 && dangerActions.length > 0 ? <Divider /> : null}
+            {dangerActions.map(renderAction)}
+          </Menu>
+        </>
+      ) : null}
+    </Box>
+  );
+}

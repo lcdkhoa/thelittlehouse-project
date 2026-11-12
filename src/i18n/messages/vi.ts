@@ -877,6 +877,9 @@ export const vi = {
     },
   },
   admin: {
+    rowActions: { more: "Thao tác cho" },
+    filterChips: { remove: "Gỡ lọc" },
+    empty: { clearFilters: "Gỡ bộ lọc" },
     title: "Quản trị",
     nav: {
       ariaLabel: "Bảng điều hướng quản trị",
