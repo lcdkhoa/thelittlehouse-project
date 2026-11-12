@@ -191,7 +191,7 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
       where: { createdAt: { gte: thirtyDaysAgo }, isDemo: true },
     }),
     prisma.order.count({
-      where: { status: "PAID", createdAt: { gte: thirtyDaysAgo } },
+      where: { status: "PAID", paidAt: { gte: thirtyDaysAgo } },
     }),
     prisma.order.count({
       where: { status: "CANCELED", createdAt: { gte: thirtyDaysAgo } },
@@ -267,7 +267,7 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
     prisma.user.count({
       where: { emailVerified: false, createdAt: { lt: unverifiedCutoff } },
     }),
-    prisma.user.count({ where: { roleChosenAt: null } }),
+    prisma.user.count({ where: { roleChosenAt: null, isDemo: false } }),
     prisma.user.count({ where: { banned: true } }),
   ]);
 

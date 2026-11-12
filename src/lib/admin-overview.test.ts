@@ -73,6 +73,34 @@ describe("getAdminOverview", () => {
     });
   });
 
+  it("roleNotChosen signal excludes demo users", async () => {
+    prismaMock.user.count.mockImplementation(async (args?: { where?: Record<string, unknown> }) => {
+      if (args?.where && "roleChosenAt" in args.where) {
+        return args.where.isDemo === false ? 1 : 54;
+      }
+      return 0;
+    });
+
+    const overview = await getAdminOverview(NOW);
+    const signal = overview.signals.find((s) => s.key === "roleNotChosen");
+    expect(signal?.count).toBe(1);
+  });
+
+  it("paid in 30 days KPI counts by paidAt rather than createdAt", async () => {
+    prismaMock.order.count.mockImplementation(
+      async (args?: { where?: Record<string, unknown> }) => {
+        if (args?.where?.status === "PAID") {
+          if ("paidAt" in args.where) return 1;
+          if ("createdAt" in args.where) return 0;
+        }
+        return 0;
+      },
+    );
+
+    const overview = await getAdminOverview(NOW);
+    expect(overview.kpis.paid30d).toBe(1);
+  });
+
   it("teacher rows carry courseCount and hasPaid, student rows null", async () => {
     prismaMock.user.findMany.mockImplementation(
       async (args: { select?: { roleChosenAt?: boolean }; where?: { role?: string } }) => {
