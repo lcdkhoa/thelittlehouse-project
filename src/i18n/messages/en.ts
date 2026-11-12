@@ -1246,6 +1246,7 @@ export const en: Messages = {
       newDiscount: "New discount",
       editDiscount: "Edit discount",
       colCode: "Code",
+      colCreatedAt: "Created at",
       colValue: "Discount",
       colScope: "Scope",
       colWindow: "Validity",

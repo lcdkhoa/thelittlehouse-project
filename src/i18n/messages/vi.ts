@@ -1249,6 +1249,7 @@ export const vi = {
       newDiscount: "Tạo mã giảm giá mới",
       editDiscount: "Chỉnh sửa mã giảm giá",
       colCode: "Mã giảm giá",
+      colCreatedAt: "Tạo lúc",
       colValue: "Mức giảm",
       colScope: "Phạm vi",
       colWindow: "Thời hạn",

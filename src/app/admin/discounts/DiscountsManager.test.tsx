@@ -179,17 +179,24 @@ describe("DiscountsManager — create/edit dialog", () => {
   it("opens the form dialog pre-filled when Edit is clicked on a row", async () => {
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^edit$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^edit$/i }));
     expect(await screen.findByText("form-dialog-open:SUMMER24")).toBeInTheDocument();
   });
 });
 
 describe("DiscountsManager — delete flow", () => {
-  it("disables the delete button for a discount already used by orders", () => {
+  it("hides the delete button for a discount already used by orders", async () => {
+    const u = userEvent.setup();
     renderWithProviders(
       <DiscountsManager discounts={[discount({ orderCount: 5 })]} plans={plans} />,
     );
-    expect(screen.getByRole("button", { name: /^delete$/i })).toBeDisabled();
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    expect(screen.queryByRole("menuitem", { name: /^delete$/i })).not.toBeInTheDocument();
   });
 
   it("opens a confirmation dialog and deletes on confirm, then refreshes", async () => {
@@ -199,7 +206,10 @@ describe("DiscountsManager — delete flow", () => {
     } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     expect(await screen.findByText(/delete code SUMMER24/i)).toBeInTheDocument();
 
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
@@ -212,7 +222,10 @@ describe("DiscountsManager — delete flow", () => {
   it("cancels without calling delete", async () => {
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     await u.click(screen.getByRole("button", { name: /cancel/i }));
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -224,7 +237,10 @@ describe("DiscountsManager — delete flow", () => {
     } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
     expect(await screen.findByText(/has been used by orders/i)).toBeInTheDocument();
   });
@@ -236,7 +252,10 @@ describe("DiscountsManager — delete flow", () => {
     } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
     expect(await screen.findByText(/delete failed/i)).toBeInTheDocument();
   });
@@ -249,7 +268,10 @@ describe("DiscountsManager — delete flow", () => {
     } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
     expect(
       await screen.findByText("Only administrators can delete discounts."),
@@ -265,7 +287,10 @@ describe("DiscountsManager — delete flow", () => {
     } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
-    await u.click(screen.getByRole("button", { name: /^delete$/i }));
+    await u.click(
+      screen.getByRole("button", { name: /actions for.*SUMMER24|thao tác cho.*SUMMER24/i }),
+    );
+    await u.click(screen.getByRole("menuitem", { name: /^delete$/i }));
     await u.click(screen.getAllByRole("button", { name: /^delete$/i }).slice(-1)[0]);
     expect(await screen.findByText("Delete failed")).toBeInTheDocument();
   });

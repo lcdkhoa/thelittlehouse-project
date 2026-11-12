@@ -2,18 +2,30 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
 import { bcp47, formatVnd } from "@/utils/format";
 import ModernAlert from "@/components/ModernAlert";
-import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
-import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
+import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import ConfirmDialog from "../plans/ConfirmDialog";
 import DiscountFormDialog, { type DiscountData, type PlanOption } from "./DiscountFormDialog";
 
@@ -87,148 +99,13 @@ export default function DiscountsManager({
     }
   }
 
-  const columns: ModernTableColumn<DiscountData>[] = [
-    {
-      key: "code",
-      title: t("admin.discounts.colCode"),
-      renderFn: (d) => (
-        <>
-          {d.kind === "AUTO" ? (
-            <ModernChip tone="son" label={t("admin.discounts.kindAuto")} />
-          ) : (
-            <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
-              {d.code}
-            </Typography>
-          )}
-          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-            {d.name}
-          </Typography>
-        </>
-      ),
-    },
-    {
-      key: "value",
-      title: t("admin.discounts.colValue"),
-      renderFn: (d) =>
-        d.type === "PERCENT" ? (
-          <>
-            <Typography variant="body2">−{d.value}%</Typography>
-            {d.maxDiscountAmount != null && (
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("admin.discounts.maxCut", { amount: formatVnd(d.maxDiscountAmount, locale) })}
-              </Typography>
-            )}
-          </>
-        ) : (
-          <Typography variant="body2">−{formatVnd(d.value, locale)}</Typography>
-        ),
-    },
-    {
-      key: "scope",
-      title: t("admin.discounts.colScope"),
-      renderFn: (d) =>
-        d.planKeys.length === 0 && d.intervals.length === 0 ? (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("admin.discounts.allPlans")}
-          </Typography>
-        ) : (
-          <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
-            {d.planKeys.map((k) => (
-              <ModernChip key={k} tone="neutral" label={planName(k)} />
-            ))}
-            {d.intervals.map((i) => (
-              <ModernChip
-                key={i}
-                tone="info"
-                label={t(`admin.discounts.interval${i === "MONTH" ? "Month" : "Year"}`)}
-              />
-            ))}
-          </Stack>
-        ),
-    },
-    {
-      key: "window",
-      title: t("admin.discounts.colWindow"),
-      renderFn: (d) =>
-        d.startsAt || d.endsAt ? (
-          <Typography variant="body2">
-            {d.startsAt ? formatDate(d.startsAt) : "…"} → {d.endsAt ? formatDate(d.endsAt) : "…"}
-          </Typography>
-        ) : (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("admin.discounts.noWindow")}
-          </Typography>
-        ),
-    },
-    {
-      key: "redemptions",
-      title: t("admin.discounts.colRedemptions"),
-      align: "center",
-      renderFn: (d) => (
-        <>
-          <Typography variant="body2">
-            {d.redemptionCount} / {d.maxRedemptions ?? "∞"}
-          </Typography>
-          {d.maxRedemptionsPerUser != null && (
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {t("admin.discounts.perUserShort", { count: d.maxRedemptionsPerUser })}
-            </Typography>
-          )}
-        </>
-      ),
-    },
-    {
-      key: "status",
-      title: t("admin.discounts.colStatus"),
-      align: "center",
-      renderFn: (d) =>
-        d.isActive ? (
-          <ModernChip tone="success" label={t("admin.discounts.active")} />
-        ) : (
-          <ModernChip tone="warning" label={t("admin.discounts.inactive")} />
-        ),
-    },
-    {
-      key: "actions",
-      title: t("admin.discounts.colActions"),
-      align: "right",
-      renderFn: (d) => (
-        <>
-          <IconButton
-            size="small"
-            aria-label={t("admin.discounts.edit")}
-            onClick={() => setDialog({ open: true, initial: d })}
-          >
-            <PencilIcon size={16} />
-          </IconButton>
-          <Tooltip title={d.orderCount > 0 ? t("admin.discounts.inUse") : ""}>
-            <span>
-              <IconButton
-                size="small"
-                aria-label={t("admin.discounts.delete")}
-                disabled={d.orderCount > 0}
-                onClick={() => setConfirm(d)}
-              >
-                <TrashIcon size={16} />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </>
-      ),
-    },
-  ];
-
   return (
-    <Stack spacing={3}>
-      {formError && (
-        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
-          {formError}
-        </ModernAlert>
-      )}
-      <ModernPanel
-        title={t("admin.discounts.listTitle")}
+    <Box>
+      <AdminPageHeader
+        title={t("admin.discounts.title")}
         count={discounts.length}
-        action={
+        description={t("admin.discounts.subtitle")}
+        actions={
           <ModernButton
             buttonVariant="primary"
             startIcon={<PlusIcon size={16} />}
@@ -237,17 +114,258 @@ export default function DiscountsManager({
             {t("admin.discounts.newDiscount")}
           </ModernButton>
         }
-        bodyPadding={false}
-      >
-        <ModernTable<DiscountData>
-          columns={columns}
-          data={discounts}
-          rowKey={(d) => d.id}
-          paginated={false}
-          flush
-          emptyMessage={t("admin.discounts.empty")}
-        />
-      </ModernPanel>
+      />
+
+      {formError && (
+        <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
+          {formError}
+        </ModernAlert>
+      )}
+
+      {discounts.length === 0 ? (
+        <AdminEmptyState message={t("admin.discounts.empty")} />
+      ) : (
+        <Box
+          sx={{
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "var(--lh-radius-md)",
+            overflow: "hidden",
+            bgcolor: "background.paper",
+          }}
+        >
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell
+                    sx={{
+                      ...timeMarginCellSx,
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colCreatedAt")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colCode")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colValue")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colScope")}
+                  </TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colWindow")}
+                  </TableCell>
+                  <TableCell
+                    align="center"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colRedemptions")}
+                  </TableCell>
+                  <TableCell
+                    align="center"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                    }}
+                  >
+                    {t("admin.discounts.colStatus")}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: "var(--lh-text-2xs)",
+                      color: "text.secondary",
+                      bgcolor: "action.hover",
+                      py: 1.25,
+                      width: "1%",
+                    }}
+                  />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {discounts.map((d) => {
+                  const actions: RowAction[] = [
+                    {
+                      key: "edit",
+                      label: t("admin.discounts.edit"),
+                      icon: <PencilIcon size={16} />,
+                      onSelect: () => setDialog({ open: true, initial: d }),
+                    },
+                  ];
+                  if (d.orderCount === 0) {
+                    actions.push({
+                      key: "delete",
+                      label: t("admin.discounts.delete"),
+                      icon: <TrashIcon size={16} />,
+                      danger: true,
+                      onSelect: () => setConfirm(d),
+                    });
+                  }
+
+                  return (
+                    <TableRow
+                      key={d.id}
+                      hover
+                      sx={{
+                        "&:hover": { bgcolor: "action.hover" },
+                      }}
+                    >
+                      <TableCell sx={timeMarginCellSx}>
+                        <TimeMargin at={d.createdAt ?? null} />
+                      </TableCell>
+                      <TableCell>
+                        {d.kind === "AUTO" ? (
+                          <ModernChip tone="son" label={t("admin.discounts.kindAuto")} />
+                        ) : (
+                          <Typography
+                            variant="body2"
+                            sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}
+                          >
+                            {d.code}
+                          </Typography>
+                        )}
+                        <Typography
+                          variant="caption"
+                          sx={{ color: "text.secondary", display: "block" }}
+                        >
+                          {d.name}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        {d.type === "PERCENT" ? (
+                          <>
+                            <Typography variant="body2">−{d.value}%</Typography>
+                            {d.maxDiscountAmount != null && (
+                              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                {t("admin.discounts.maxCut", {
+                                  amount: formatVnd(d.maxDiscountAmount, locale),
+                                })}
+                              </Typography>
+                            )}
+                          </>
+                        ) : (
+                          <Typography variant="body2">−{formatVnd(d.value, locale)}</Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {d.planKeys.length === 0 && d.intervals.length === 0 ? (
+                          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            {t("admin.discounts.allPlans")}
+                          </Typography>
+                        ) : (
+                          <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
+                            {d.planKeys.map((k) => (
+                              <ModernChip key={k} tone="neutral" label={planName(k)} />
+                            ))}
+                            {d.intervals.map((i) => (
+                              <ModernChip
+                                key={i}
+                                tone="info"
+                                label={t(
+                                  `admin.discounts.interval${i === "MONTH" ? "Month" : "Year"}`,
+                                )}
+                              />
+                            ))}
+                          </Stack>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {d.startsAt || d.endsAt ? (
+                          <Typography variant="body2">
+                            {d.startsAt ? formatDate(d.startsAt) : "…"} →{" "}
+                            {d.endsAt ? formatDate(d.endsAt) : "…"}
+                          </Typography>
+                        ) : (
+                          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            {t("admin.discounts.noWindow")}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography variant="body2">
+                          {d.redemptionCount} / {d.maxRedemptions ?? "∞"}
+                        </Typography>
+                        {d.maxRedemptionsPerUser != null && (
+                          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                            {t("admin.discounts.perUserShort", { count: d.maxRedemptionsPerUser })}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell align="center">
+                        {d.isActive ? (
+                          <ModernChip tone="success" label={t("admin.discounts.active")} />
+                        ) : (
+                          <ModernChip tone="warning" label={t("admin.discounts.inactive")} />
+                        )}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        onClick={(e) => e.stopPropagation()}
+                        sx={{ whiteSpace: "nowrap", width: "1%" }}
+                      >
+                        <RowActionsMenu
+                          actions={actions}
+                          viewLabel={t("admin.discounts.colCode")}
+                          rowLabel={d.code ?? d.name}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+      )}
 
       <DiscountFormDialog
         open={dialog.open}
@@ -259,11 +377,13 @@ export default function DiscountsManager({
       <ConfirmDialog
         open={confirm !== null}
         title={t("admin.discounts.delete")}
-        message={t("admin.discounts.confirmDelete", { code: confirm?.code ?? confirm?.name ?? "" })}
+        message={t("admin.discounts.confirmDelete", {
+          code: confirm?.code ?? confirm?.name ?? "",
+        })}
         busy={deleting}
         onConfirm={doDelete}
         onCancel={() => setConfirm(null)}
       />
-    </Stack>
+    </Box>
   );
 }
