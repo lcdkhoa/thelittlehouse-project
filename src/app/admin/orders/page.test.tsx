@@ -229,6 +229,53 @@ describe("/admin/orders — lỗi GET và PATCH", () => {
     expect(await screen.findByText("Only administrators can update orders.")).toBeInTheDocument();
   });
 
+  it("row menu runs activate action on a PENDING order", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).startsWith("/api/admin/orders?")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: { orders: [pendingOrder], total: 1 } }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: {} }),
+      } as Response;
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("ORD-001");
+    const moreBtn = screen.getByRole("button", {
+      name: /thao tác cho.*ORD-001|hành động khác.*ORD-001|more.*ORD-001/i,
+    });
+    await user.click(moreBtn);
+
+    const activateItem = screen.getByRole("menuitem", { name: /kích hoạt|activate/i });
+    await user.click(activateItem);
+
+    // Confirm dialog opened
+    expect(screen.getByText("Xác nhận kích hoạt")).toBeInTheDocument();
+  });
+
+  it("gỡ chip bộ lọc đang áp dụng cập nhật bộ lọc", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "VIETQR" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("provider=VIETQR");
+
+    const removeChipBtn = screen.getByRole("button", { name: /gỡ lọc.*phương thức/i });
+    await user.click(removeChipBtn);
+
+    expect(lastFetchUrl()).not.toContain("provider=VIETQR");
+  });
+
   it("routes a PATCH 500 response to the system snackbar", async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       if (String(input).startsWith("/api/admin/orders?")) {
