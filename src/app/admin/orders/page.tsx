@@ -491,6 +491,7 @@ function AdminOrdersInner() {
                               sx={{
                                 display: { xs: "flex", sm: "none" },
                                 alignItems: "baseline",
+                                flexWrap: "wrap",
                                 gap: 0.5,
                                 color: "text.secondary",
                                 fontSize: "var(--lh-text-xs)",
