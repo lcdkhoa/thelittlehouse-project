@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
@@ -65,6 +65,13 @@ export default function LogsTab() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [showLibraryStack, setShowLibraryStack] = useState<Record<number, boolean>>({});
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   const filterConfig: FilterGroup[] = [
     {
@@ -98,20 +105,23 @@ export default function LogsTab() {
 
   const fetchLogs = useCallback(
     async (cursor: string | null = null, append = false) => {
+      const requestId = ++requestIdRef.current;
       if (append) setLoadingOlder(true);
       else setLoading(true);
 
       try {
         const params = new URLSearchParams();
         if (level !== "info") params.set("level", level);
-        if (q.trim()) params.set("q", q.trim());
+        if (debouncedQ.trim()) params.set("q", debouncedQ.trim());
         const fromIso = computeFromDate(range);
         if (fromIso) params.set("from", fromIso);
         if (cursor) params.set("cursor", cursor);
 
         const qs = params.toString();
         const res = await fetch(`/api/admin/health/logs${qs ? `?${qs}` : ""}`);
+        if (requestId !== requestIdRef.current) return;
         const data = await res.json();
+        if (requestId !== requestIdRef.current) return;
         if (!res.ok || !data.success) {
           throw new Error(data.error || "Failed to fetch logs");
         }
@@ -125,13 +135,16 @@ export default function LogsTab() {
           setExpandedIndex(null);
         }
       } catch {
+        if (requestId !== requestIdRef.current) return;
         snackbar.error(t("admin.health.updateFailed"));
       } finally {
-        setLoading(false);
-        setLoadingOlder(false);
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+          setLoadingOlder(false);
+        }
       }
     },
-    [level, q, range, computeFromDate, snackbar, t],
+    [level, debouncedQ, range, computeFromDate, snackbar, t],
   );
 
   useEffect(() => {
@@ -211,7 +224,10 @@ export default function LogsTab() {
           placeholder={t("admin.health.searchLogsPlaceholder")}
           value={q}
           onChange={setQ}
-          onClear={() => setQ("")}
+          onClear={() => {
+            setQ("");
+            setDebouncedQ("");
+          }}
           width={240}
         />
 
@@ -246,6 +262,7 @@ export default function LogsTab() {
             q || level !== "info" || range !== "all"
               ? () => {
                   setQ("");
+                  setDebouncedQ("");
                   setLevel("info");
                   setFilters({});
                 }
@@ -493,7 +510,10 @@ export default function LogsTab() {
                           <Box
                             component="button"
                             type="button"
-                            onClick={() => setQ(line.requestId!)}
+                            onClick={() => {
+                              setQ(line.requestId!);
+                              setDebouncedQ(line.requestId!);
+                            }}
                             sx={{
                               border: "none",
                               bgcolor: "transparent",

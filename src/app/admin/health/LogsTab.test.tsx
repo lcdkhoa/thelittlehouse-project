@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import LogsTab from "./LogsTab";
 
@@ -19,6 +19,16 @@ const sampleLog = {
     at buildOutline (src/lib/course-outline.ts:88:31)
     at async doRender (node_modules/next/dist/server/base-server.js:1438:30)`,
 };
+
+function logsResponse(items: unknown[], nextCursor: string | null = null) {
+  return {
+    ok: true,
+    json: async () => ({
+      success: true,
+      data: { items, nextCursor },
+    }),
+  };
+}
 
 describe("LogsTab", () => {
   beforeEach(() => {
@@ -151,5 +161,48 @@ describe("LogsTab", () => {
 
     // Active chip with X should be present
     expect(screen.getByText("Khoảng: 1 giờ qua")).toBeInTheDocument();
+  });
+
+  it("debounces search: typing 3 characters quickly sends one request with q=abc", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockFetch.mockResolvedValue(logsResponse([]));
+
+      renderWithProviders(<LogsTab />, { locale: "vi" });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      const input = screen.getByRole("searchbox");
+
+      fireEvent.change(input, { target: { value: "a" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      fireEvent.change(input, { target: { value: "ab" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      fireEvent.change(input, { target: { value: "abc" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(mockFetch.mock.calls.filter(([url]) => String(url).includes("q="))).toHaveLength(0);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+
+      const qCalls = mockFetch.mock.calls.filter(([url]) => String(url).includes("q="));
+      expect(qCalls).toHaveLength(1);
+      expect(String(qCalls[0][0])).toContain("/api/admin/health/logs");
+      expect(String(qCalls[0][0])).toContain("q=abc");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

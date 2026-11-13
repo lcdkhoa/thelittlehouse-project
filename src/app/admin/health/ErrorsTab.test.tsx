@@ -269,11 +269,24 @@ describe("ErrorsTab", () => {
 
       const input = screen.getByRole("searchbox");
       fireEvent.change(input, { target: { value: "a" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
       fireEvent.change(input, { target: { value: "ab" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
       fireEvent.change(input, { target: { value: "abc" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(mockFetch.mock.calls.filter(([url]) => String(url).includes("q="))).toHaveLength(0);
 
       await act(async () => {
-        vi.advanceTimersByTime(300);
+        await vi.advanceTimersByTimeAsync(100);
       });
 
       const qCalls = mockFetch.mock.calls.filter(([url]) => String(url).includes("q="));
