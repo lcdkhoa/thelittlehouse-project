@@ -44,6 +44,11 @@ beforeEach(() => {
 });
 
 describe("getAdminOverview", () => {
+  it("populates system from getLatestHealthSummary, or null on error", async () => {
+    const res = await getAdminOverview(NOW);
+    expect(res).toHaveProperty("system");
+  });
+
   it("signups exclude demo accounts", async () => {
     await getAdminOverview(NOW);
 

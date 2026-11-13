@@ -8,6 +8,7 @@ import {
   type SignalTone,
 } from "@/lib/admin-overview-core";
 import { getDeviceOverLimit } from "@/lib/device-signal";
+import { getLatestHealthSummary, type HealthSummary } from "@/lib/health";
 import { getLogDir } from "@/lib/observability";
 import { deriveStatus, needsAttention } from "@/lib/observability/issue-status";
 import { groupErrors, readLogLinesWithMeta } from "@/lib/observability/log-reader";
@@ -33,6 +34,7 @@ export interface RecentSignup {
 
 export interface AdminOverview {
   generatedAt: string;
+  system: HealthSummary | null;
   kpis: {
     signups7d: RoleSplit;
     signups30d: RoleSplit;
@@ -364,8 +366,16 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
     banned,
   };
 
+  let system: HealthSummary | null = null;
+  try {
+    system = await getLatestHealthSummary();
+  } catch {
+    system = null;
+  }
+
   return {
     generatedAt: now.toISOString(),
+    system,
     kpis: {
       signups7d: toRoleSplit(signups7dGroups as unknown as RoleGroup[]),
       signups30d: toRoleSplit(signups30dGroups as unknown as RoleGroup[]),

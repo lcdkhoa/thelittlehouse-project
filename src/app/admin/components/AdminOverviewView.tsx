@@ -40,6 +40,18 @@ function formatHeaderDate(
   return t("admin.overview.updatedAt", { weekday, date, time });
 }
 
+function formatVNTime(isoStr: string | null | undefined): string {
+  if (!isoStr) return "—";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(d);
+}
+
 const chipBaseSx = {
   display: "inline-flex",
   alignItems: "center",
@@ -247,11 +259,54 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
           label: t("admin.overview.signals.transcriptIssues"),
           subtext: null,
         };
-      case "deviceOverLimit":
+      case "deviceOverLimit": {
+        const top = data.deviceOverLimitTop ?? [];
+        const subtext =
+          top.length > 0 ? (
+            <Box
+              component="span"
+              sx={{
+                display: "inline-flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 0.5,
+              }}
+            >
+              {top.slice(0, 5).map((user, idx) => (
+                <Box
+                  component="span"
+                  key={user.id}
+                  sx={{ display: "inline-flex", alignItems: "center" }}
+                >
+                  {idx > 0 ? (
+                    <Box component="span" sx={{ mx: 0.5, color: "text.secondary" }}>
+                      ·
+                    </Box>
+                  ) : null}
+                  <Box
+                    component={Link}
+                    href={`/admin/users/${user.id}?tab=devices`}
+                    sx={{
+                      color: "primary.main",
+                      fontWeight: 600,
+                      textDecoration: "none",
+                      "&:hover": { textDecoration: "underline" },
+                    }}
+                  >
+                    {user.name || user.email}
+                  </Box>
+                  <Box component="span" sx={{ ml: 0.5, color: "text.secondary" }}>
+                    · {t("admin.overview.signals.deviceCount", { count: user.deviceCount })}
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          ) : null;
         return {
           label: t("admin.overview.signals.deviceOverLimit"),
-          subtext: null,
+          subtext,
         };
+      }
       case "impersonation24h":
         return {
           label: t("admin.overview.signals.impersonation24h"),
@@ -1086,27 +1141,278 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
             </Box>
           </Box>
 
-          {/* 3. System Errors Card (Lỗi hệ thống — chưa có dữ liệu) */}
-          <Box
-            sx={(theme) => {
-              const p = (theme.vars || theme).palette;
-              return {
-                border: "1.5px dashed",
-                borderColor: "warning.light",
-                bgcolor: `rgba(${p.warning.mainChannel} / 0.06)`,
-                borderRadius: "var(--lh-radius-md)",
-                p: 2,
-                fontSize: "var(--lh-text-xs)",
-                color: "text.secondary",
-                lineHeight: 1.5,
-                order: { xs: 6, lg: "unset" },
-              };
-            }}
-          >
-            <Box component="strong" sx={{ color: "warning.main", fontWeight: 700, mr: 0.5 }}>
-              {t("admin.overview.systemErrors.title")}
+          {/* 3. System Card (Hệ thống) */}
+          <Box sx={{ ...cardBaseSx, order: { xs: 6, lg: "unset" } }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                mb: 0.5,
+              }}
+            >
+              <Box
+                component="h2"
+                sx={{
+                  fontSize: "var(--lh-text-base)",
+                  fontWeight: 700,
+                  m: 0,
+                  color: "text.primary",
+                }}
+              >
+                {t("admin.overview.system.title")}
+              </Box>
+              <Box
+                component={Link}
+                href="/admin/health"
+                sx={{
+                  fontSize: "var(--lh-text-xs)",
+                  fontWeight: 600,
+                  color: "primary.main",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.5,
+                  "&:hover": { textDecoration: "underline" },
+                }}
+              >
+                {t("admin.overview.system.link")} →
+              </Box>
             </Box>
-            {t("admin.overview.systemErrors.description")}
+
+            {data.system ? (
+              <>
+                <Typography
+                  sx={{
+                    fontSize: "var(--lh-text-xs)",
+                    color: "text.secondary",
+                    m: 0,
+                    mb: 1.25,
+                  }}
+                >
+                  {t("admin.overview.system.checkedAt", {
+                    time: formatVNTime(data.system.checkedAt),
+                  })}
+                </Typography>
+
+                <Box>
+                  {/* Line 1: DB, log directory, alert emails */}
+                  {(() => {
+                    const dbOk = Boolean(data.system.db?.ok);
+                    const logDirOk = Boolean(data.system.logDir?.ok);
+                    const alertEmailsOk = Boolean(data.system.alertEmailsConfigured);
+                    const infraOk = dbOk && logDirOk && alertEmailsOk;
+
+                    const brokenParts: string[] = [];
+                    if (!dbOk) brokenParts.push(t("admin.overview.system.brokenDb"));
+                    if (!logDirOk) brokenParts.push(t("admin.overview.system.brokenLogDir"));
+                    if (!alertEmailsOk)
+                      brokenParts.push(t("admin.overview.system.brokenAlertEmails"));
+
+                    return (
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gridTemplateColumns: "14px minmax(0, 1fr) auto",
+                          gap: 1.25,
+                          alignItems: "center",
+                          py: 1,
+                          borderBottom: "1px dashed",
+                          borderColor: "divider",
+                          fontSize: "var(--lh-text-sm)",
+                        }}
+                      >
+                        <Box
+                          component="span"
+                          sx={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: "50%",
+                            bgcolor: infraOk ? "success.main" : "error.main",
+                          }}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>
+                            {t("admin.overview.system.infraLabel")}
+                          </Box>
+                          {brokenParts.length > 0 ? (
+                            <Box
+                              component="span"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-2xs)",
+                                mt: 0.25,
+                              }}
+                            >
+                              {brokenParts.join(" · ")}
+                            </Box>
+                          ) : null}
+                        </Box>
+                        <Box
+                          component="span"
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: "var(--lh-text-sm)",
+                            color: "text.primary",
+                            pl: 1,
+                          }}
+                        >
+                          {infraOk
+                            ? t("admin.overview.system.infraOk")
+                            : t("admin.overview.system.infraIssue")}
+                        </Box>
+                      </Box>
+                    );
+                  })()}
+
+                  {/* Line 2: Cron failed / overdue */}
+                  {(() => {
+                    const brokenCrons = (data.system.crons ?? []).filter(
+                      (c) => c.state === "failed" || c.state === "overdue" || c.state === "hung",
+                    );
+                    const hasBroken = brokenCrons.length > 0;
+                    const brokenDetails = brokenCrons.map((c) => {
+                      const stateLabel =
+                        c.state === "failed"
+                          ? t("admin.health.cronState.failed")
+                          : c.state === "overdue"
+                            ? t("admin.health.cronState.overdue")
+                            : t("admin.health.cronState.hung");
+                      return `${c.name} ${stateLabel.toLowerCase()}`;
+                    });
+
+                    return (
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gridTemplateColumns: "14px minmax(0, 1fr) auto",
+                          gap: 1.25,
+                          alignItems: "center",
+                          py: 1,
+                          borderBottom: "1px dashed",
+                          borderColor: "divider",
+                          fontSize: "var(--lh-text-sm)",
+                        }}
+                      >
+                        <Box
+                          component="span"
+                          sx={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: "50%",
+                            bgcolor: hasBroken ? "error.main" : "success.main",
+                          }}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>
+                            {t("admin.overview.system.cronLabel")}
+                          </Box>
+                          {brokenDetails.length > 0 ? (
+                            <Box
+                              component="span"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-2xs)",
+                                mt: 0.25,
+                              }}
+                            >
+                              {brokenDetails.join(" · ")}
+                            </Box>
+                          ) : null}
+                        </Box>
+                        <Box
+                          component="span"
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: "var(--lh-text-sm)",
+                            color: "text.primary",
+                            pl: 1,
+                          }}
+                        >
+                          {brokenCrons.length}
+                        </Box>
+                      </Box>
+                    );
+                  })()}
+
+                  {/* Line 3: Errors to review */}
+                  {(() => {
+                    const needsAttentionCount = data.system.errors24h?.needsAttention ?? 0;
+                    const regressedCount = data.system.errors24h?.regressed ?? 0;
+                    const newCount = Math.max(0, needsAttentionCount - regressedCount);
+                    const hasErrors = needsAttentionCount > 0;
+
+                    return (
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gridTemplateColumns: "14px minmax(0, 1fr) auto",
+                          gap: 1.25,
+                          alignItems: "center",
+                          py: 1,
+                          fontSize: "var(--lh-text-sm)",
+                          borderBottom: 0,
+                        }}
+                      >
+                        <Box
+                          component="span"
+                          sx={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: "50%",
+                            bgcolor: hasErrors ? "warning.main" : "success.main",
+                          }}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>
+                            {t("admin.overview.system.errorsLabel")}
+                          </Box>
+                          {hasErrors ? (
+                            <Box
+                              component="span"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-2xs)",
+                                mt: 0.25,
+                              }}
+                            >
+                              {t("admin.overview.system.errorsBreakdown", {
+                                new: newCount,
+                                regressed: regressedCount,
+                              })}
+                            </Box>
+                          ) : null}
+                        </Box>
+                        <Box
+                          component="span"
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: "var(--lh-text-sm)",
+                            color: "text.primary",
+                            pl: 1,
+                          }}
+                        >
+                          {needsAttentionCount}
+                        </Box>
+                      </Box>
+                    );
+                  })()}
+                </Box>
+              </>
+            ) : (
+              <Box
+                sx={{
+                  color: "text.secondary",
+                  fontSize: "var(--lh-text-sm)",
+                  py: 1,
+                }}
+              >
+                {t("admin.overview.system.unreadable")}
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>

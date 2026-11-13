@@ -22,6 +22,7 @@ vi.mock("next/navigation", async () => {
 
 const mockSampleOverview: AdminOverview = {
   generatedAt: "2026-11-12T02:42:00.000Z",
+  system: null,
   kpis: {
     signups7d: { total: 22, student: 21, teacher: 1 },
     signups30d: { total: 33, student: 30, teacher: 3 },
@@ -102,6 +103,7 @@ const mockSampleOverview: AdminOverview = {
 
 const mockEmptyOverview: AdminOverview = {
   generatedAt: "2026-11-12T00:00:00.000Z",
+  system: null,
   kpis: {
     signups7d: { total: 0, student: 0, teacher: 0 },
     signups30d: { total: 0, student: 0, teacher: 0 },
@@ -219,5 +221,96 @@ describe("AdminOverviewView", () => {
     await userEvent.click(refreshButton);
 
     expect(refreshMock).toHaveBeenCalled();
+  });
+
+  it("renders system card when system is null with unreadable message", () => {
+    const data: AdminOverview = {
+      ...mockEmptyOverview,
+      system: null,
+    };
+    renderWithProviders(<AdminOverviewView data={data} />, { locale: "vi" });
+    expect(screen.getByText("Chưa đọc được trạng thái hệ thống")).toBeInTheDocument();
+  });
+
+  it("renders system card with cron failed showing red dot and cron name", () => {
+    const data: AdminOverview = {
+      ...mockEmptyOverview,
+      system: {
+        checkedAt: "2026-11-13T02:30:00.000Z",
+        version: "prod-v1.11.0",
+        db: { ok: true, ms: 15 },
+        logDir: { ok: true, usedBytes: 100, freeBytes: 1000 },
+        crons: [
+          {
+            name: "media-purge",
+            state: "failed",
+            lastStartedAt: "2026-11-13T02:00:00.000Z",
+            nextRunAt: "2026-11-14T02:00:00.000Z",
+          },
+          {
+            name: "demo-accounts",
+            state: "overdue",
+            lastStartedAt: "2026-11-12T02:00:00.000Z",
+            nextRunAt: "2026-11-13T02:00:00.000Z",
+          },
+          {
+            name: "health-check",
+            state: "ok",
+            lastStartedAt: "2026-11-13T02:30:00.000Z",
+            nextRunAt: "2026-11-13T02:45:00.000Z",
+          },
+        ],
+        openIncidents: ["cron:media-purge:failed"],
+        errors24h: { needsAttention: 3, regressed: 1, occurrences: 10, warnings: 2 },
+        alertEmailsConfigured: true,
+        bulletinSent: 0,
+        purged: { cronRuns: 0, loginEvents: 0 },
+      },
+    };
+    renderWithProviders(<AdminOverviewView data={data} />, { locale: "vi" });
+    expect(screen.getByText("media-purge hỏng · demo-accounts quá giờ")).toBeInTheDocument();
+    expect(screen.getByText("2 mới · 1 tái phát")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Sức khoẻ hệ thống/i })).toHaveAttribute(
+      "href",
+      "/admin/health",
+    );
+  });
+
+  it("renders deviceOverLimitTop links to /admin/users/<id>?tab=devices with device count", () => {
+    const data: AdminOverview = {
+      ...mockEmptyOverview,
+      signals: SIGNAL_ORDER.map((key) => ({
+        key,
+        count: key === "deviceOverLimit" ? 2 : 0,
+        tone: key === "deviceOverLimit" ? "warn" : "ok",
+      })),
+      deviceOverLimitTop: [
+        {
+          id: "u-1",
+          name: "Nguyễn Văn A",
+          email: "a@test.com",
+          deviceCount: 3,
+          ipCount: 2,
+          limit: 1,
+          tier: "free",
+        },
+        {
+          id: "u-2",
+          name: null,
+          email: "b@test.com",
+          deviceCount: 4,
+          ipCount: 3,
+          limit: 3,
+          tier: "premium",
+        },
+      ],
+    };
+    renderWithProviders(<AdminOverviewView data={data} />, { locale: "vi" });
+    const link1 = screen.getByRole("link", { name: "Nguyễn Văn A" });
+    expect(link1).toHaveAttribute("href", "/admin/users/u-1?tab=devices");
+    const link2 = screen.getByRole("link", { name: "b@test.com" });
+    expect(link2).toHaveAttribute("href", "/admin/users/u-2?tab=devices");
+    expect(screen.getByText(/3 thiết bị/)).toBeInTheDocument();
+    expect(screen.getByText(/4 thiết bị/)).toBeInTheDocument();
   });
 });
