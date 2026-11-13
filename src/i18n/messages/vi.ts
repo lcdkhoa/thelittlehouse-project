@@ -1493,7 +1493,8 @@ export const vi = {
       viewDetail: "Chi tiết lỗi",
       rowActions: "Thao tác",
       errorsEmpty: "Không có lỗi nào phù hợp bộ lọc.",
-      errorsFootnote: "Số lần chỉ đếm trong phần log còn giữ trên ổ (file xoay vòng). Nếu file đã xoay mất lần đầu, cột \"Lần đầu\" ghi \"trước dd/MM\".",
+      errorsFootnote:
+        'Số lần chỉ đếm trong phần log còn giữ trên ổ (file xoay vòng). Nếu file đã xoay mất lần đầu, cột "Lần đầu" ghi "trước dd/MM".',
       beforeDate: "trước {date}",
       searchLogsPlaceholder: "Tìm chữ, request id…",
       filterLevelAll: "Tất cả",
@@ -1508,10 +1509,12 @@ export const vi = {
       refresh: "Làm mới",
       loadOlder: "Tải cũ hơn",
       logsEmpty: "Không có dòng log nào.",
-      logsFootnote: "Log thường KHÔNG ghi từng request thành công (quá nhiều); chỉ ghi sự kiện có nghĩa: cron, đăng nhập, gửi email, thanh toán/IPN, thao tác admin, cảnh báo chậm. Email trong log được che (k***@). Không ghi body, cookie, token.",
+      logsFootnote:
+        "Log thường KHÔNG ghi từng request thành công (quá nhiều); chỉ ghi sự kiện có nghĩa: cron, đăng nhập, gửi email, thanh toán/IPN, thao tác admin, cảnh báo chậm. Email trong log được che (k***@). Không ghi body, cookie, token.",
       openGroupedError: "mở lỗi đã gộp",
       filterByRequestId: "lọc theo {id}",
       errorDetail: "Chi tiết lỗi",
+      countStats: "· {count} lần · lần đầu {firstSeen}, lần cuối {lastSeen} · bản",
       regressedBanner: "Đã sửa ở bản {resolvedVersion}, xuất hiện lại ở bản {currentVersion}",
       latestSample: "Mẫu mới nhất",
       hourlyDistribution: "Số lần theo giờ (24 giờ)",
@@ -1523,7 +1526,8 @@ export const vi = {
       stack: "Stack",
       showLibraryLines: "Hiện {count} dòng thư viện",
       hideLibraryLines: "Ẩn {count} dòng thư viện",
-      stackFootnote: "Không lưu: body request, cookie, header Authorization, giá trị token trong query (thay bằng ***). Stack cắt ở tối đa 8 KB.",
+      stackFootnote:
+        "Không lưu: body request, cookie, header Authorization, giá trị token trong query (thay bằng ***). Stack cắt ở tối đa 8 KB.",
       backToErrors: "Quay lại danh sách lỗi",
       errorNotFound: "Không tìm thấy lỗi tương ứng với dấu vân tay này.",
       updateSuccess: "Đã cập nhật trạng thái lỗi",

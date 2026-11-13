@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, CircularProgress } from "@mui/material";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import { RestoreIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -12,17 +12,19 @@ import ErrorsTab from "./ErrorsTab";
 import HealthOverviewTab from "./HealthOverviewTab";
 import LogsTab from "./LogsTab";
 
+const NOOP_SNACKBAR = {
+  show: () => {},
+  success: () => {},
+  error: () => {},
+  info: () => {},
+  warning: () => {},
+};
+
 function useSafeSnackbar() {
   try {
     return useSnackbar();
   } catch {
-    return {
-      show: () => {},
-      success: () => {},
-      error: () => {},
-      info: () => {},
-      warning: () => {},
-    };
+    return NOOP_SNACKBAR;
   }
 }
 

@@ -1493,7 +1493,8 @@ export const en: Messages = {
       viewDetail: "Error details",
       rowActions: "Actions",
       errorsEmpty: "No errors match the current filter.",
-      errorsFootnote: "Counts reflect logs kept on disk (rotated files). If oldest log was rotated out, First seen shows \"before dd/MM\".",
+      errorsFootnote:
+        'Counts reflect logs kept on disk (rotated files). If oldest log was rotated out, First seen shows "before dd/MM".',
       beforeDate: "before {date}",
       searchLogsPlaceholder: "Search text, request id…",
       filterLevelAll: "All",
@@ -1508,10 +1509,12 @@ export const en: Messages = {
       refresh: "Refresh",
       loadOlder: "Load older logs",
       logsEmpty: "No log entries found.",
-      logsFootnote: "Standard logs do NOT record every successful request; only meaningful events: cron, logins, emails, payments, admin actions, slow warnings. Emails are masked (k***@). No bodies, cookies, tokens stored.",
+      logsFootnote:
+        "Standard logs do NOT record every successful request; only meaningful events: cron, logins, emails, payments, admin actions, slow warnings. Emails are masked (k***@). No bodies, cookies, tokens stored.",
       openGroupedError: "open grouped error",
       filterByRequestId: "filter by {id}",
       errorDetail: "Error detail",
+      countStats: "· {count} times · first {firstSeen}, last {lastSeen} · version",
       regressedBanner: "Resolved in version {resolvedVersion}, regressed in {currentVersion}",
       latestSample: "Latest sample",
       hourlyDistribution: "Hourly occurrences (past 24h)",

@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import {
   Box,
-  Button,
   Chip,
   CircularProgress,
   IconButton,
@@ -31,23 +30,25 @@ import type { ErrorGroup } from "@/lib/observability/log-reader";
 import type { FilterValues } from "@/lib/filter-params";
 import { formatDate } from "@/utils/format";
 
+const NOOP_SNACKBAR = {
+  show: () => {},
+  success: () => {},
+  error: () => {},
+  info: () => {},
+  warning: () => {},
+};
+
 function useSafeSnackbar() {
   try {
     return useSnackbar();
   } catch {
-    return {
-      show: () => {},
-      success: () => {},
-      error: () => {},
-      info: () => {},
-      warning: () => {},
-    };
+    return NOOP_SNACKBAR;
   }
 }
 
 type QuickStatus = "attention" | "resolved" | "ignored" | "all";
 
-export type ErrorItem = ErrorGroup & { status: DisplayStatus };
+export type ErrorItem = Omit<ErrorGroup, "status"> & { status: DisplayStatus };
 
 interface Counts {
   attention: number;
@@ -57,7 +58,7 @@ interface Counts {
 }
 
 export default function ErrorsTab() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const snackbar = useSafeSnackbar();
   const searchInputId = useId();
 
@@ -72,7 +73,7 @@ export default function ErrorsTab() {
     {
       name: "source",
       label: t("admin.health.sourceFilter"),
-      type: "select",
+      type: "single",
       options: [
         { value: "api", label: "API" },
         { value: "render", label: "Render" },
@@ -136,7 +137,11 @@ export default function ErrorsTab() {
 
   const renderSourceChip = (group: ErrorItem) => {
     const label =
-      group.source === "api" && group.status === 500 ? "API · 500" : group.source.toUpperCase();
+      group.source === "api" && group.latest?.status
+        ? `API · ${group.latest.status}`
+        : group.source === "api"
+          ? "API · 500"
+          : group.source.toUpperCase();
 
     return (
       <Chip
@@ -277,7 +282,7 @@ export default function ErrorsTab() {
           value={q}
           onChange={setQ}
           onClear={() => setQ("")}
-          sx={{ width: 240 }}
+          width={240}
         />
 
         {/* Source Filter */}
@@ -370,9 +375,9 @@ export default function ErrorsTab() {
 
                   const firstSeenDisplay = group.firstSeenTruncated
                     ? t("admin.health.beforeDate", {
-                        date: formatDate(group.firstSeen),
+                        date: formatDate(group.firstSeen, locale),
                       })
-                    : formatDate(group.firstSeen);
+                    : formatDate(group.firstSeen, locale);
 
                   return (
                     <TableRow key={group.fp} hover>

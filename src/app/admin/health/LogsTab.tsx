@@ -12,17 +12,19 @@ import type { LogLevelFilter } from "@/lib/observability/log-reader";
 import type { LogLine } from "@/lib/observability/types";
 import { maskStackLines } from "./health-helpers";
 
+const NOOP_SNACKBAR = {
+  show: () => {},
+  success: () => {},
+  error: () => {},
+  info: () => {},
+  warning: () => {},
+};
+
 function useSafeSnackbar() {
   try {
     return useSnackbar();
   } catch {
-    return {
-      show: () => {},
-      success: () => {},
-      error: () => {},
-      info: () => {},
-      warning: () => {},
-    };
+    return NOOP_SNACKBAR;
   }
 }
 
@@ -192,7 +194,7 @@ export default function LogsTab() {
           value={q}
           onChange={setQ}
           onClear={() => setQ("")}
-          sx={{ width: 240 }}
+          width={240}
         />
 
         {/* Range quick selection buttons */}
