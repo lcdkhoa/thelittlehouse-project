@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     });
     return jsonOk(items);
   } catch (error) {
-    return handleApiError(error, "GET /api/comment-templates");
+    return handleApiError(error, "GET /api/comment-templates", req);
   }
 }
 
@@ -62,6 +62,6 @@ export async function POST(req: NextRequest) {
       return jsonOk(created, 201);
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/comment-templates");
+    return handleApiError(error, "POST /api/comment-templates", req);
   }
 }

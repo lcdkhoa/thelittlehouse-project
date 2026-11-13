@@ -304,6 +304,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       guestTicket,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/start");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/start", req);
   }
 }

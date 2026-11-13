@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     await requirePermission(req, "update", "class", { courseId });
     return jsonOk(await listClasses(courseId));
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/classes");
+    return handleApiError(error, "GET /api/courses/[id]/classes", req);
   }
 }
 
@@ -58,6 +58,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk(created, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/classes");
+    return handleApiError(error, "POST /api/courses/[id]/classes", req);
   }
 }

@@ -51,6 +51,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk(result);
   } catch (error) {
-    return handleApiError(error, "POST /api/classes/[id]/reset-progress");
+    return handleApiError(error, "POST /api/classes/[id]/reset-progress", req);
   }
 }

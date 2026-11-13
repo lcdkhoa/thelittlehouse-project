@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     return jsonOk(cleanCourse);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]");
+    return handleApiError(error, "GET /api/courses/[id]", req);
   }
 }
 
@@ -174,7 +174,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const updated = await prisma.course.update({ where: { id }, data, select: COURSE_CARD_SELECT });
     return jsonOk(updated);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/courses/[id]");
+    return handleApiError(error, "PATCH /api/courses/[id]", req);
   }
 }
 
@@ -206,6 +206,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ id, filesDeleted });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]");
+    return handleApiError(error, "DELETE /api/courses/[id]", req);
   }
 }

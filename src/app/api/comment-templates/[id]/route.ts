@@ -29,6 +29,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.commentTemplate.delete({ where: { id } });
     return jsonOk({ id, deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/comment-templates/[id]");
+    return handleApiError(error, "DELETE /api/comment-templates/[id]", req);
   }
 }

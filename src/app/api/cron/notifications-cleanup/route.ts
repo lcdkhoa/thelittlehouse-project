@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       const deleted = await cleanupExpiredNotifications();
       return jsonOk({ deleted });
     } catch (error) {
-      return handleApiError(error, "GET /api/cron/notifications-cleanup");
+      return handleApiError(error, "GET /api/cron/notifications-cleanup", req);
     }
   });
 }

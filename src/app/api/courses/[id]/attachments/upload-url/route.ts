@@ -97,6 +97,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     const uploadUrl = await presignAttachmentPut(key, contentType);
     return jsonOk({ uploadUrl, key });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/attachments/upload-url");
+    return handleApiError(error, "POST /api/courses/[id]/attachments/upload-url", req);
   }
 }

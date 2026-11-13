@@ -248,6 +248,6 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/media/assets");
+    return handleApiError(error, "GET /api/media/assets", req);
   }
 }

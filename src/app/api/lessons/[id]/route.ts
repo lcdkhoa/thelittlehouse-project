@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         : resolveTranscript(lesson.audioTranscript, assetTranscripts.get(lesson.audioUrl ?? "")),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]");
+    return handleApiError(error, "GET /api/lessons/[id]", req);
   }
 }
 
@@ -148,7 +148,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     return jsonOk(serializeLockable(updated));
   } catch (error) {
-    return handleApiError(error, "PATCH /api/lessons/[id]");
+    return handleApiError(error, "PATCH /api/lessons/[id]", req);
   }
 }
 
@@ -193,6 +193,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ id, fileDeleted });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/lessons/[id]");
+    return handleApiError(error, "DELETE /api/lessons/[id]", req);
   }
 }

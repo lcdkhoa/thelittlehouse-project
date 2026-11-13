@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, ...data });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/users/[id]");
+    return handleApiError(error, "PATCH /api/admin/users/[id]", req);
   }
 }
 
@@ -74,6 +74,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id, deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/admin/users/[id]");
+    return handleApiError(error, "DELETE /api/admin/users/[id]", req);
   }
 }

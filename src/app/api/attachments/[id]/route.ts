@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ attachment });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/attachments/[id]");
+    return handleApiError(error, "PATCH /api/attachments/[id]", req);
   }
 }
 
@@ -98,6 +98,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.lessonAttachment.delete({ where: { id } });
     return jsonOk({ deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/attachments/[id]");
+    return handleApiError(error, "DELETE /api/attachments/[id]", req);
   }
 }

@@ -81,6 +81,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ accounts });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/demo-accounts");
+    return handleApiError(error, "POST /api/admin/demo-accounts", req);
   }
 }

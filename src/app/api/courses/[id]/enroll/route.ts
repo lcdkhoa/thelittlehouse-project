@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk(enrollment, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/enroll");
+    return handleApiError(error, "POST /api/courses/[id]/enroll", req);
   }
 }
 
@@ -208,6 +208,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ removed: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/enroll");
+    return handleApiError(error, "DELETE /api/courses/[id]/enroll", req);
   }
 }

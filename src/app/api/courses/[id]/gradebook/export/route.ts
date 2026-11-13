@@ -79,6 +79,6 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/gradebook/export");
+    return handleApiError(error, "GET /api/courses/[id]/gradebook/export", req);
   }
 }

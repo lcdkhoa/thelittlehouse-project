@@ -53,6 +53,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk(updated);
   } catch (error) {
-    return handleApiError(error, "POST /api/account/role");
+    return handleApiError(error, "POST /api/account/role", req);
   }
 }

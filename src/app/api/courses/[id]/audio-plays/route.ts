@@ -83,6 +83,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       })),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/audio-plays");
+    return handleApiError(error, "GET /api/courses/[id]/audio-plays", req);
   }
 }

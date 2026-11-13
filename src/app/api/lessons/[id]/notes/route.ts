@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(notes);
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/notes");
+    return handleApiError(error, "GET /api/lessons/[id]/notes", req);
   }
 }
 
@@ -83,6 +83,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk(note, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/notes");
+    return handleApiError(error, "POST /api/lessons/[id]/notes", req);
   }
 }

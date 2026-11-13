@@ -19,6 +19,6 @@ export async function GET(req: NextRequest) {
     if (!token) return jsonError(503, "Realtime not configured");
     return jsonOk({ token });
   } catch (error) {
-    return handleApiError(error, "GET /api/notifications/realtime-token");
+    return handleApiError(error, "GET /api/notifications/realtime-token", req);
   }
 }

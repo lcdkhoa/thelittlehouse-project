@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const inbox = await getInbox(user.id, { cursor, limit, unreadOnly });
     return jsonOk(inbox);
   } catch (error) {
-    return handleApiError(error, "GET /api/notifications");
+    return handleApiError(error, "GET /api/notifications", req);
   }
 }
 
@@ -61,6 +61,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk(notification, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/notifications");
+    return handleApiError(error, "POST /api/notifications", req);
   }
 }

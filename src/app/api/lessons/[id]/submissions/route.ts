@@ -148,7 +148,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       selfCheckOnly,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/submissions");
+    return handleApiError(error, "GET /api/lessons/[id]/submissions", req);
   }
 }
 
@@ -322,7 +322,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ok: true, selfCheckOnly: !isMember }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/submissions");
+    return handleApiError(error, "POST /api/lessons/[id]/submissions", req);
   }
 }
 

@@ -298,7 +298,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       }),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/quiz");
+    return handleApiError(error, "GET /api/lessons/[id]/quiz", req);
   }
 }
 
@@ -430,7 +430,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "PUT /api/lessons/[id]/quiz");
+    return handleApiError(error, "PUT /api/lessons/[id]/quiz", req);
   }
 }
 
@@ -453,6 +453,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/lessons/[id]/quiz");
+    return handleApiError(error, "DELETE /api/lessons/[id]/quiz", req);
   }
 }

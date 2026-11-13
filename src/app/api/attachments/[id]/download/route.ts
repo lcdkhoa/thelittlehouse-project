@@ -60,6 +60,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/attachments/[id]/download");
+    return handleApiError(error, "GET /api/attachments/[id]/download", req);
   }
 }

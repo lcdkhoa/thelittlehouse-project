@@ -130,6 +130,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       unlimited: false,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/audio-play");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/audio-play", req);
   }
 }

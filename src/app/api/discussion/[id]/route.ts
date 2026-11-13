@@ -39,6 +39,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.discussionMessage.delete({ where: { id } });
     return jsonOk({ id });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/discussion/[id]");
+    return handleApiError(error, "DELETE /api/discussion/[id]", req);
   }
 }

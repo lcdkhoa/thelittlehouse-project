@@ -60,6 +60,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       bonusSeatsExpiresAt: updated.bonusSeatsExpiresAt?.toISOString() ?? null,
     });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/users/[id]/seats");
+    return handleApiError(error, "PATCH /api/admin/users/[id]/seats", req);
   }
 }

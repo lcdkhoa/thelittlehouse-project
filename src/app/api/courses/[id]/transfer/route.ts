@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       cooldown: { blocked: cooldown.blocked, availableAt: cooldown.availableAt },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/transfer");
+    return handleApiError(error, "GET /api/courses/[id]/transfer", req);
   }
 }
 
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id: created.id, expiresAt, warnings: evaluation.warnings }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/transfer");
+    return handleApiError(error, "POST /api/courses/[id]/transfer", req);
   }
 }
 
@@ -225,6 +225,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ cancelled: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/transfer");
+    return handleApiError(error, "DELETE /api/courses/[id]/transfer", req);
   }
 }

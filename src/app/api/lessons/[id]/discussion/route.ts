@@ -96,7 +96,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(messages.map(shape));
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/discussion");
+    return handleApiError(error, "GET /api/lessons/[id]/discussion", req);
   }
 }
 
@@ -134,6 +134,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk(shape(message), 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/discussion");
+    return handleApiError(error, "POST /api/lessons/[id]/discussion", req);
   }
 }

@@ -26,6 +26,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.classInvite.delete({ where: { id } });
     return jsonOk({ deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/class-invites/[id]");
+    return handleApiError(error, "DELETE /api/class-invites/[id]", req);
   }
 }

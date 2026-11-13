@@ -55,7 +55,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       questions: stripQuestionHints(parseQuestions(assignment.questions)),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/assignment");
+    return handleApiError(error, "GET /api/lessons/[id]/assignment", req);
   }
 }
 
@@ -120,7 +120,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     return jsonOk(assignment);
   } catch (error) {
-    return handleApiError(error, "PUT /api/lessons/[id]/assignment");
+    return handleApiError(error, "PUT /api/lessons/[id]/assignment", req);
   }
 }
 
@@ -137,6 +137,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.assignment.deleteMany({ where: { lessonId: id } });
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/lessons/[id]/assignment");
+    return handleApiError(error, "DELETE /api/lessons/[id]/assignment", req);
   }
 }

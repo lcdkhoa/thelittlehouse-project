@@ -100,7 +100,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     return jsonOk(updated);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/bank/questions/[id]");
+    return handleApiError(error, "PATCH /api/bank/questions/[id]", req);
   }
 }
 
@@ -117,6 +117,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.bankQuestion.delete({ where: { id } });
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/bank/questions/[id]");
+    return handleApiError(error, "DELETE /api/bank/questions/[id]", req);
   }
 }

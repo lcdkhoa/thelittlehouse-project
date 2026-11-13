@@ -28,6 +28,6 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(notes);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/notes");
+    return handleApiError(error, "GET /api/courses/[id]/notes", req);
   }
 }

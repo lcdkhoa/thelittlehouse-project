@@ -34,6 +34,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, sent: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/users/[id]/reset-password");
+    return handleApiError(error, "POST /api/admin/users/[id]/reset-password", req);
   }
 }

@@ -89,6 +89,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ code: cert.code, action });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/certificates/[code]/revoke");
+    return handleApiError(error, "PATCH /api/admin/certificates/[code]/revoke", req);
   }
 }

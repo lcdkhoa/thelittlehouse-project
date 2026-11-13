@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     });
     return jsonOk(courses);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses");
+    return handleApiError(error, "GET /api/courses", req);
   }
 }
 
@@ -74,6 +74,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk(created, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses");
+    return handleApiError(error, "POST /api/courses", req);
   }
 }

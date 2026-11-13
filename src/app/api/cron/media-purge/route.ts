@@ -162,7 +162,7 @@ export async function GET(req: NextRequest) {
 
       return jsonOk({ warned: toWarn.length, purged, reported, failed });
     } catch (error) {
-      return handleApiError(error, "GET /api/cron/media-purge");
+      return handleApiError(error, "GET /api/cron/media-purge", req);
     }
   });
 }

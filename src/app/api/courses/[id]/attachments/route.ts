@@ -239,7 +239,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       ...(storage === undefined ? {} : { storage }),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/attachments");
+    return handleApiError(error, "GET /api/courses/[id]/attachments", req);
   }
 }
 
@@ -328,7 +328,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ attachment: toAttachmentDto(row) });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/attachments");
+    return handleApiError(error, "POST /api/courses/[id]/attachments", req);
   }
 }
 

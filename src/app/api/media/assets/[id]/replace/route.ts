@@ -154,6 +154,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return jsonOk({ replaced: true, assetId: A.id });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/assets/[id]/replace");
+    return handleApiError(error, "POST /api/media/assets/[id]/replace", req);
   }
 }

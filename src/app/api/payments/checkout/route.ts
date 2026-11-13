@@ -147,6 +147,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ orderCode: order.orderCode, redirectUrl });
   } catch (err) {
-    return handleApiError(err, "payments:checkout");
+    return handleApiError(err, "payments:checkout", req);
   }
 }

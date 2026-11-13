@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
     await markAllRead(user.id);
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/notifications/read-all");
+    return handleApiError(error, "POST /api/notifications/read-all", req);
   }
 }

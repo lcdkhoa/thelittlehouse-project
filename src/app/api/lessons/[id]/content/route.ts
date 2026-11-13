@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const trashedMedia = await findTrashedImageUrls(content);
     return jsonOk({ content, trashedMedia });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/content");
+    return handleApiError(error, "GET /api/lessons/[id]/content", req);
   }
 }
 
@@ -100,6 +100,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "PUT /api/lessons/[id]/content");
+    return handleApiError(error, "PUT /api/lessons/[id]/content", req);
   }
 }

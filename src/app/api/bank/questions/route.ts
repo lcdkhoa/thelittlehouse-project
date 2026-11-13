@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
     const allTags = [...new Set(tagRows.flatMap((r) => r.tags))].sort();
     return jsonOk({ items, total, page, pageSize, facets: { tags: allTags } });
   } catch (error) {
-    return handleApiError(error, "GET /api/bank/questions");
+    return handleApiError(error, "GET /api/bank/questions", req);
   }
 }
 
@@ -142,6 +142,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk(created, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/bank/questions");
+    return handleApiError(error, "POST /api/bank/questions", req);
   }
 }

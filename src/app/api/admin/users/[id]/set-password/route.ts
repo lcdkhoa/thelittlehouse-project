@@ -37,6 +37,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, password });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/users/[id]/set-password");
+    return handleApiError(error, "POST /api/admin/users/[id]/set-password", req);
   }
 }

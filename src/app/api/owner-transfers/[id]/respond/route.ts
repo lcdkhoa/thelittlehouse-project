@@ -141,6 +141,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return jsonOk({ status: "ACCEPTED", courseId: result.courseId });
   } catch (error) {
-    return handleApiError(error, "POST /api/owner-transfers/[id]/respond");
+    return handleApiError(error, "POST /api/owner-transfers/[id]/respond", req);
   }
 }

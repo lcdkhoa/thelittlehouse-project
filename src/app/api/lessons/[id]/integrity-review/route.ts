@@ -49,6 +49,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ reviewed: res.count });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/integrity-review");
+    return handleApiError(error, "POST /api/lessons/[id]/integrity-review", req);
   }
 }

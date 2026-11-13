@@ -76,7 +76,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     );
     return jsonOk({ ...sub, content, attachments });
   } catch (error) {
-    return handleApiError(error, "GET /api/submissions/[id]");
+    return handleApiError(error, "GET /api/submissions/[id]", req);
   }
 }
 
@@ -189,6 +189,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     return jsonOk(updated);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/submissions/[id]");
+    return handleApiError(error, "PATCH /api/submissions/[id]", req);
   }
 }

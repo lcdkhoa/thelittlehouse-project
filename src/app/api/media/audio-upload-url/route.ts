@@ -111,6 +111,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ uploadUrl, publicUrl, key, assetId });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/audio-upload-url");
+    return handleApiError(error, "POST /api/media/audio-upload-url", req);
   }
 }

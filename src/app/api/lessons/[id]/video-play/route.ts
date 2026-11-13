@@ -97,6 +97,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ recorded: result != null });
   } catch (err) {
-    return handleApiError(err, "lessons:video-play");
+    return handleApiError(err, "lessons:video-play", req);
   }
 }

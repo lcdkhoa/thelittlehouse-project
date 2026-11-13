@@ -29,6 +29,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/device-link/[requestId]/approve");
+    return handleApiError(error, "POST /api/device-link/[requestId]/approve", req);
   }
 }

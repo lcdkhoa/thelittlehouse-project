@@ -68,6 +68,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ correct });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/check");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/check", req);
   }
 }

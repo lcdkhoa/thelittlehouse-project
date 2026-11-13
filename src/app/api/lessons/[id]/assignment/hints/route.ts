@@ -85,6 +85,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       })),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/assignment/hints");
+    return handleApiError(error, "GET /api/lessons/[id]/assignment/hints", req);
   }
 }

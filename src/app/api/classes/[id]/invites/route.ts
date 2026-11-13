@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(rows);
   } catch (error) {
-    return handleApiError(error, "GET /api/classes/[id]/invites");
+    return handleApiError(error, "GET /api/classes/[id]/invites", req);
   }
 }
 
@@ -103,6 +103,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ invited: emails }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/classes/[id]/invites");
+    return handleApiError(error, "POST /api/classes/[id]/invites", req);
   }
 }

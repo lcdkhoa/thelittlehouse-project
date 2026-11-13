@@ -66,6 +66,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id: request.id });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/certificate/revoke-request");
+    return handleApiError(error, "POST /api/courses/[id]/certificate/revoke-request", req);
   }
 }

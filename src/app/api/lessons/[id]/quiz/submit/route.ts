@@ -378,6 +378,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       durationSeconds: attemptDurationSeconds,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/submit");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/submit", req);
   }
 }

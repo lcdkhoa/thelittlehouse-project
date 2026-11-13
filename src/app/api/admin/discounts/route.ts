@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     });
     return jsonOk(discounts);
   } catch (error) {
-    return handleApiError(error, "GET /api/admin/discounts");
+    return handleApiError(error, "GET /api/admin/discounts", req);
   }
 }
 
@@ -47,6 +47,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk(discount, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/discounts");
+    return handleApiError(error, "POST /api/admin/discounts", req);
   }
 }

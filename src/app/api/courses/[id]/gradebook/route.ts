@@ -65,6 +65,6 @@ export async function GET(req: NextRequest, { params }: Params) {
         };
     return jsonOk({ role: "student", items: gb.items, student });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/gradebook");
+    return handleApiError(error, "GET /api/courses/[id]/gradebook", req);
   }
 }

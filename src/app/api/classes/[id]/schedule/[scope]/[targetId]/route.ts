@@ -31,6 +31,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     return jsonOk(result);
   } catch (error) {
-    return handleApiError(error, "PUT /api/classes/[id]/schedule/[scope]/[targetId]");
+    return handleApiError(error, "PUT /api/classes/[id]/schedule/[scope]/[targetId]", req);
   }
 }

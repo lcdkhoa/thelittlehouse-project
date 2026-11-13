@@ -27,6 +27,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       ...evaluation,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/transfer/preview");
+    return handleApiError(error, "POST /api/courses/[id]/transfer/preview", req);
   }
 }

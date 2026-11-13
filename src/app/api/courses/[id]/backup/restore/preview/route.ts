@@ -32,6 +32,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ diff, summary: summarizeDiff(diff) });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/backup/restore/preview");
+    return handleApiError(error, "POST /api/courses/[id]/backup/restore/preview", req);
   }
 }

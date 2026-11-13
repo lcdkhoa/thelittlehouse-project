@@ -47,6 +47,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
     });
     return jsonOk({ ...base, token: claimed.count === 1 ? r.token : null });
   } catch (error) {
-    return handleApiError(error, "GET /api/device-link/[requestId]");
+    return handleApiError(error, "GET /api/device-link/[requestId]", _req);
   }
 }

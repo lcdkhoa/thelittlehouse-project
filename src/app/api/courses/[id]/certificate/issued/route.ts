@@ -39,6 +39,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       })),
     );
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/certificate/issued");
+    return handleApiError(error, "GET /api/courses/[id]/certificate/issued", req);
   }
 }

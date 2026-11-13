@@ -118,7 +118,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       lessons: safeLessons,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/modules/[id]");
+    return handleApiError(error, "GET /api/modules/[id]", req);
   }
 }
 
@@ -155,7 +155,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk(serializeModule(updated));
   } catch (error) {
-    return handleApiError(error, "PATCH /api/modules/[id]");
+    return handleApiError(error, "PATCH /api/modules/[id]", req);
   }
 }
 
@@ -182,6 +182,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ id, filesDeleted });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/modules/[id]");
+    return handleApiError(error, "DELETE /api/modules/[id]", req);
   }
 }

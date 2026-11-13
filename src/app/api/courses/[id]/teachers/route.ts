@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     return jsonOk(rows);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/teachers");
+    return handleApiError(error, "GET /api/courses/[id]/teachers", req);
   }
 }
 
@@ -122,6 +122,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ invited: true }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/teachers");
+    return handleApiError(error, "POST /api/courses/[id]/teachers", req);
   }
 }

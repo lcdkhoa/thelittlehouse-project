@@ -42,6 +42,6 @@ export async function POST(req: NextRequest) {
       finalAmount: resolved.finalAmount,
     });
   } catch (err) {
-    return handleApiError(err, "payments:discount-validate");
+    return handleApiError(err, "payments:discount-validate", req);
   }
 }

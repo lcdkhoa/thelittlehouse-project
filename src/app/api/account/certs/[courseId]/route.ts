@@ -29,6 +29,6 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     return jsonOk({ url, issuedAt: cert.issuedAt, code: cert.code });
   } catch (error) {
-    return handleApiError(error, "GET /api/account/certs/[courseId]");
+    return handleApiError(error, "GET /api/account/certs/[courseId]", req);
   }
 }

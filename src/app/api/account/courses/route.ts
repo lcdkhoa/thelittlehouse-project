@@ -53,6 +53,6 @@ export async function GET(req: NextRequest) {
     });
     return jsonOk(courses);
   } catch (error) {
-    return handleApiError(error, "GET /api/account/courses");
+    return handleApiError(error, "GET /api/account/courses", req);
   }
 }

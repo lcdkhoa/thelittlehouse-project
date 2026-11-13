@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
       return jsonOk({ restarted: stuck.length });
     } catch (error) {
-      return handleApiError(error, "GET /api/cron/asr-sweep");
+      return handleApiError(error, "GET /api/cron/asr-sweep", req);
     }
   });
 }

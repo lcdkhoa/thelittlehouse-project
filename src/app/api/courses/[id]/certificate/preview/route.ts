@@ -64,6 +64,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/certificate/preview");
+    return handleApiError(error, "POST /api/courses/[id]/certificate/preview", req);
   }
 }

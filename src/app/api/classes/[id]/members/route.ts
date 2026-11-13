@@ -208,6 +208,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ...result, invited: unknownEmails, rejected });
   } catch (error) {
-    return handleApiError(error, "POST /api/classes/[id]/members");
+    return handleApiError(error, "POST /api/classes/[id]/members", req);
   }
 }

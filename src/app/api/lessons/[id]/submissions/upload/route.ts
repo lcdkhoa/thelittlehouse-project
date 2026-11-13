@@ -59,6 +59,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     await uploadSubmissionFile(key, Buffer.from(await file.arrayBuffer()), file.type);
     return jsonOk({ key, name: file.name, size: file.size, mime: file.type });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/submissions/upload");
+    return handleApiError(error, "POST /api/lessons/[id]/submissions/upload", req);
   }
 }
