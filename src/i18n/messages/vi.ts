@@ -1483,6 +1483,7 @@ export const vi = {
       dbQuery: "1 truy vấn thử",
       logDir: "Ổ log",
       logWritable: "ghi được",
+      logWritableFree: "ghi được · còn trống {free}",
       logNotWritable: "không ghi được",
       errors24h: "Lỗi 24 giờ",
       newErrorsCount: "{count} lỗi mới",

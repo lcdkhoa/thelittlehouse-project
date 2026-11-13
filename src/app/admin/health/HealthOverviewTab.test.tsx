@@ -45,6 +45,8 @@ describe("HealthOverviewTab", () => {
     );
     expect(screen.getByText("Mọi thứ đang chạy bình thường")).toBeInTheDocument();
     expect(screen.getByText("42 ms")).toBeInTheDocument();
+    expect(screen.getByText("61 MB")).toBeInTheDocument();
+    expect(screen.getByText("ghi được · còn trống 50.0 GB")).toBeInTheDocument();
   });
 
   it("renders red band and incident count when openIncidents has items", () => {
@@ -86,5 +88,20 @@ describe("HealthOverviewTab", () => {
     );
 
     expect(screen.getByText("Chưa cấu hình email cảnh báo (ALERT_EMAILS)")).toBeInTheDocument();
+  });
+
+  it("shows not writable when logDir.ok is false", () => {
+    const summaryLogFailed: HealthSummary = {
+      ...sampleSummary,
+      logDir: { ok: false, usedBytes: 1024, freeBytes: 0 },
+    };
+
+    renderWithProviders(
+      <HealthOverviewTab summary={summaryLogFailed} version="dev" uptimeSec={100} />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText("1 KB")).toBeInTheDocument();
+    expect(screen.getByText("không ghi được")).toBeInTheDocument();
   });
 });

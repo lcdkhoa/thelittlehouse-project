@@ -1482,6 +1482,7 @@ export const en: Messages = {
       dbQuery: "1 test query",
       logDir: "Log storage",
       logWritable: "writable",
+      logWritableFree: "writable · {free} free",
       logNotWritable: "not writable",
       errors24h: "24h errors",
       newErrorsCount: "{count} new errors",

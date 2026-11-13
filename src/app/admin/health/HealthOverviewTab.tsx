@@ -206,10 +206,15 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
           </Box>
           <Typography sx={{ fontWeight: 700, fontSize: "var(--lh-text-base)", mt: 0.5 }}>
             {formatBytes(summary.logDir.usedBytes)}
-            {summary.logDir.freeBytes ? ` / ${formatBytes(summary.logDir.freeBytes)}` : ""}
           </Typography>
           <Typography sx={{ fontSize: "var(--lh-text-2xs)", color: "text.secondary", mt: 0.25 }}>
-            {summary.logDir.ok ? t("admin.health.logWritable") : t("admin.health.logNotWritable")}
+            {summary.logDir.ok
+              ? summary.logDir.freeBytes
+                ? t("admin.health.logWritableFree", {
+                    free: formatBytes(summary.logDir.freeBytes),
+                  })
+                : t("admin.health.logWritable")
+              : t("admin.health.logNotWritable")}
           </Typography>
         </Box>
 
