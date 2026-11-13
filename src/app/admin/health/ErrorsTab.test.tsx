@@ -1,10 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import ErrorsTab from "./ErrorsTab";
+import { formatLastActive } from "@/lib/device-display";
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
+
+function okResponse(items: unknown[]) {
+  return {
+    ok: true,
+    json: async () => ({
+      success: true,
+      data: {
+        items,
+        counts: {
+          attention: items.length,
+          resolved: 0,
+          ignored: 0,
+          all: items.length,
+        },
+      },
+    }),
+  };
+}
 
 const sampleItem = {
   fp: "0123456789abcdef",
@@ -86,27 +105,44 @@ describe("ErrorsTab", () => {
   });
 
   it("formats first seen date using short datetime format like TimeMargin", async () => {
-    const todaySeen = new Date().toISOString();
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        success: true,
-        data: {
-          items: [{ ...sampleItem, firstSeen: todaySeen }],
-          counts: { attention: 1, resolved: 0, ignored: 0, all: 1 },
-        },
-      }),
-    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-13T05:00:00.000Z"));
 
-    renderWithProviders(<ErrorsTab />, { locale: "vi" });
+    try {
+      const firstSeen = "2026-11-13T02:05:00.000Z";
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            items: [{ ...sampleItem, firstSeen }],
+            counts: { attention: 1, resolved: 0, ignored: 0, all: 1 },
+          },
+        }),
+      });
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("Cannot read properties of undefined (reading 'modules')"),
-      ).toBeInTheDocument();
-    });
+      renderWithProviders(<ErrorsTab />, { locale: "vi" });
 
-    expect(screen.queryByText("13/11/2026")).not.toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      const expected = formatLastActive(
+        new Date(firstSeen),
+        new Date("2026-11-13T05:00:00.000Z"),
+        "vi",
+      );
+
+      const cell = screen.getByText(expected);
+      expect(cell).toBeInTheDocument();
+      expect(cell.textContent).toBe(expected);
+
+      const row = cell.closest("tr");
+      expect(row).not.toBeNull();
+      expect(row?.textContent ?? "").not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("switches to resolved tab and fetches with status=resolved", async () => {
@@ -218,5 +254,79 @@ describe("ErrorsTab", () => {
         }),
       );
     });
+  });
+
+  it("debounces search: typing 3 characters quickly sends one request with q=abc", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockFetch.mockResolvedValue(okResponse([]));
+
+      renderWithProviders(<ErrorsTab />, { locale: "vi" });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      const input = screen.getByRole("searchbox");
+      fireEvent.change(input, { target: { value: "a" } });
+      fireEvent.change(input, { target: { value: "ab" } });
+      fireEvent.change(input, { target: { value: "abc" } });
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+
+      const qCalls = mockFetch.mock.calls.filter(([url]) => String(url).includes("q="));
+      expect(qCalls).toHaveLength(1);
+      expect(String(qCalls[0][0])).toContain("q=abc");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores a stale response that resolves after a newer one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let resolveOld: (value: unknown) => void = () => {};
+      const oldResponse = new Promise((resolve) => {
+        resolveOld = resolve;
+      });
+
+      mockFetch.mockResolvedValueOnce(okResponse([]));
+
+      renderWithProviders(<ErrorsTab />, { locale: "vi" });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      const input = screen.getByRole("searchbox");
+
+      mockFetch.mockReturnValueOnce(oldResponse);
+      fireEvent.change(input, { target: { value: "a" } });
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      mockFetch.mockResolvedValueOnce(okResponse([{ ...sampleItem, msg: "NEW" }]));
+      fireEvent.change(input, { target: { value: "ab" } });
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(screen.getByText("NEW")).toBeInTheDocument();
+
+      await act(async () => {
+        resolveOld(okResponse([{ ...sampleItem, msg: "OLD" }]));
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      expect(screen.queryByText("OLD")).not.toBeInTheDocument();
+      expect(screen.getByText("NEW")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

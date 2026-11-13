@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Box,
   CircularProgress,
@@ -66,6 +66,13 @@ export default function ErrorsTab() {
   const [items, setItems] = useState<ErrorItem[]>([]);
   const [counts, setCounts] = useState<Counts>({ attention: 0, resolved: 0, ignored: 0, all: 0 });
   const [loading, setLoading] = useState(true);
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   const filterConfig: FilterGroup[] = [
     {
@@ -87,27 +94,31 @@ export default function ErrorsTab() {
   const sourceVal = typeof filters.source === "string" ? filters.source : "";
 
   const fetchErrors = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (status !== "attention") params.set("status", status);
-      if (q.trim()) params.set("q", q.trim());
+      if (debouncedQ.trim()) params.set("q", debouncedQ.trim());
       if (sourceVal) params.set("source", sourceVal);
 
       const qs = params.toString();
       const res = await fetch(`/api/admin/health/errors${qs ? `?${qs}` : ""}`);
+      if (requestId !== requestIdRef.current) return;
       const data = await res.json();
+      if (requestId !== requestIdRef.current) return;
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to load errors");
       }
       setItems(data.data.items || []);
       setCounts(data.data.counts || { attention: 0, resolved: 0, ignored: 0, all: 0 });
     } catch {
+      if (requestId !== requestIdRef.current) return;
       snackbar.error(t("admin.health.updateFailed"));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [status, q, sourceVal, snackbar, t]);
+  }, [status, debouncedQ, sourceVal, snackbar, t]);
 
   useEffect(() => {
     fetchErrors();
@@ -243,7 +254,10 @@ export default function ErrorsTab() {
           placeholder={t("admin.health.searchErrorsPlaceholder")}
           value={q}
           onChange={setQ}
-          onClear={() => setQ("")}
+          onClear={() => {
+            setQ("");
+            setDebouncedQ("");
+          }}
           width={240}
         />
 
@@ -260,6 +274,7 @@ export default function ErrorsTab() {
             q || sourceVal || status !== "attention"
               ? () => {
                   setQ("");
+                  setDebouncedQ("");
                   setFilters({});
                   setStatus("attention");
                 }
