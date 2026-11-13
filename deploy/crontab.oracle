@@ -12,3 +12,6 @@ SHELL=/bin/bash
 # lượt. Job kẹt chỉ xảy ra khi tiến trình chết giữa chừng — deploy thay container là
 # trường hợp thường gặp nhất.
 */10 * * * * /home/ubuntu/littlehouse/deploy/run-cron.sh asr-sweep >> /home/ubuntu/cron.log 2>&1
+# Sức khoẻ hệ thống + bản tin lỗi (D-447, Phase 5c-2). 15 phút một lượt.
+*/15 * * * * /home/ubuntu/littlehouse/deploy/run-cron.sh health-check >> /home/ubuntu/cron.log 2>&1
+

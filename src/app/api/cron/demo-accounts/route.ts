@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withCronRun } from "@/lib/cron/with-cron-run";
 import { prisma } from "@/lib/prisma";
 import { evictUserSessions } from "@/lib/session-cache";
 
@@ -17,33 +18,35 @@ const DEMO_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 // admin.mjs:33-49), không quan tâm ai/bằng cách nào set nó. Đồng thời huỷ mọi
 // session ĐANG SỐNG (Redis + Postgres) qua evictUserSessions để ngăn zombie session.
 export async function GET(req: NextRequest) {
-  try {
-    const authHeader = req.headers.get("authorization");
-    if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const cutoff = new Date(Date.now() - DEMO_EXPIRY_MS);
-    const expired = await prisma.user.findMany({
-      where: { isDemo: true, banned: { not: true }, demoFirstLoginAt: { lte: cutoff } },
-      select: { id: true },
-    });
-
-    for (const u of expired) {
-      await prisma.user.update({
-        where: { id: u.id },
-        data: {
-          banned: true,
-          banReason: "Tài khoản demo — hết 14 ngày kể từ lần đăng nhập đầu",
-          updatedAt: new Date(),
-        },
-      });
-      await evictUserSessions(u.id);
-    }
-
-    return NextResponse.json({ success: true, expiredCount: expired.length });
-  } catch (err) {
-    console.error("[cron:demo-accounts] Error executing demo-account expiry cron:", err);
-    return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+  const authHeader = req.headers.get("authorization");
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return new NextResponse("Unauthorized", { status: 401 });
   }
+
+  return withCronRun("demo-accounts", async () => {
+    try {
+      const cutoff = new Date(Date.now() - DEMO_EXPIRY_MS);
+      const expired = await prisma.user.findMany({
+        where: { isDemo: true, banned: { not: true }, demoFirstLoginAt: { lte: cutoff } },
+        select: { id: true },
+      });
+
+      for (const u of expired) {
+        await prisma.user.update({
+          where: { id: u.id },
+          data: {
+            banned: true,
+            banReason: "Tài khoản demo — hết 14 ngày kể từ lần đăng nhập đầu",
+            updatedAt: new Date(),
+          },
+        });
+        await evictUserSessions(u.id);
+      }
+
+      return NextResponse.json({ success: true, expiredCount: expired.length });
+    } catch (err) {
+      console.error("[cron:demo-accounts] Error executing demo-account expiry cron:", err);
+      return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
+    }
+  });
 }

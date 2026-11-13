@@ -39,6 +39,7 @@ describe("GET /api/cron/subscriptions", () => {
 
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ success: true, expiredCount: 4, reminderCount: 0 });
+    expect(prismaMock.cronRun.create).toHaveBeenCalled();
   });
 
   it("sends a reminder for a user whose reminder is not yet recorded", async () => {
@@ -60,11 +61,13 @@ describe("GET /api/cron/subscriptions", () => {
     const res = await GET(makeReq("Bearer nope"));
     expect(res.status).toBe(401);
     expect(mockedExpire).not.toHaveBeenCalled();
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
   it("rejects when CRON_SECRET is unset (401)", async () => {
     vi.stubEnv("CRON_SECRET", "");
     const res = await GET(makeReq("Bearer sekret"));
     expect(res.status).toBe(401);
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 });

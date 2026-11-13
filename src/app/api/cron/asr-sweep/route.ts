@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { runTranscription } from "@/lib/asr-run";
+import { withCronRun } from "@/lib/cron/with-cron-run";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -24,34 +25,36 @@ const MAX_PER_SWEEP = 3;
 // `cron/media-purge`: thiếu `CRON_SECRET` ⇒ 401, không bao giờ để một endpoint chạy nền
 // mở toang.
 export async function GET(req: NextRequest) {
-  try {
-    const secret = process.env.CRON_SECRET;
-    const auth = req.headers.get("authorization");
-    if (!secret || auth !== `Bearer ${secret}`) return jsonError(401, "Unauthorized");
+  const secret = process.env.CRON_SECRET;
+  const auth = req.headers.get("authorization");
+  if (!secret || auth !== `Bearer ${secret}`) return jsonError(401, "Unauthorized");
 
-    const stuck = await prisma.mediaAsset.findMany({
-      where: {
-        transcriptStatus: { in: ["PENDING", "RUNNING"] },
-        transcriptRequestedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
-        deletedAt: null,
-      },
-      select: { id: true },
-      take: MAX_PER_SWEEP,
-    });
-
-    // TUẦN TỰ, không song song: mỗi job nạp cả tệp vào bộ nhớ (tới 100 MB, base64 thêm
-    // 1,33 lần). Ba job song song là ~700 MB đỉnh trên một máy 11,9 GB KHÔNG SWAP.
-    //
-    // `runTranscription` được viết để không bao giờ ném, nhưng vẫn bọc `catch` ở đây:
-    // nếu một ngày nó đổi hợp đồng thì một job hỏng cũng không được nuốt mất phần còn lại.
-    for (const row of stuck) {
-      await runTranscription(row.id).catch(() => {
-        /* job này đã tự ghi FAILED; lượt quét vẫn phải đi tiếp */
+  return withCronRun("asr-sweep", async () => {
+    try {
+      const stuck = await prisma.mediaAsset.findMany({
+        where: {
+          transcriptStatus: { in: ["PENDING", "RUNNING"] },
+          transcriptRequestedAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) },
+          deletedAt: null,
+        },
+        select: { id: true },
+        take: MAX_PER_SWEEP,
       });
-    }
 
-    return jsonOk({ restarted: stuck.length });
-  } catch (error) {
-    return handleApiError(error, "GET /api/cron/asr-sweep");
-  }
+      // TUẦN TỰ, không song song: mỗi job nạp cả tệp vào bộ nhớ (tới 100 MB, base64 thêm
+      // 1,33 lần). Ba job song song là ~700 MB đỉnh trên một máy 11,9 GB KHÔNG SWAP.
+      //
+      // `runTranscription` được viết để không bao giờ ném, nhưng vẫn bọc `catch` ở đây:
+      // nếu một ngày nó đổi hợp đồng thì một job hỏng cũng không được nuốt mất phần còn lại.
+      for (const row of stuck) {
+        await runTranscription(row.id).catch(() => {
+          /* job này đã tự ghi FAILED; lượt quét vẫn phải đi tiếp */
+        });
+      }
+
+      return jsonOk({ restarted: stuck.length });
+    } catch (error) {
+      return handleApiError(error, "GET /api/cron/asr-sweep");
+    }
+  });
 }

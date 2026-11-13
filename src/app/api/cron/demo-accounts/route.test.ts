@@ -32,6 +32,7 @@ describe("GET /api/cron/demo-accounts", () => {
 
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ success: true, expiredCount: 2 });
+    expect(prismaMock.cronRun.create).toHaveBeenCalled();
     expect(prismaMock.user.findMany).toHaveBeenCalledWith({
       where: {
         isDemo: true,
@@ -65,11 +66,13 @@ describe("GET /api/cron/demo-accounts", () => {
     const res = await GET(makeReq("Bearer nope"));
     expect(res.status).toBe(401);
     expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
   it("rejects a missing secret env (401)", async () => {
     vi.stubEnv("CRON_SECRET", "");
     const res = await GET(makeReq("Bearer sekret"));
     expect(res.status).toBe(401);
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 });
