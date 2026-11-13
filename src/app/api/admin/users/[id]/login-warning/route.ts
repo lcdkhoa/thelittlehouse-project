@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/email";
 import { loginWarningEmail } from "@/lib/email/templates";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { getUserDeviceStats } from "@/lib/device-signal";
+import { reportError } from "@/lib/observability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +21,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const target = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, name: true, tier: true, tierExpiresAt: true },
+      select: { id: true, email: true, name: true, tier: true, tierExpiresAt: true, role: true },
     });
     if (!target) return jsonError(404, "User not found");
+    if (target.role === "admin") return jsonError(409, "admin.loginWarning.adminTarget");
 
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const recentWarning = await prisma.adminAuditLog.findFirst({
@@ -38,6 +40,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const now = new Date();
     const stats = await getUserDeviceStats(id, now);
+    if (stats.deviceCount24h <= stats.limit) {
+      return jsonError(409, "admin.loginWarning.notOverLimit");
+    }
+
     const planName = stats.tier.charAt(0).toUpperCase() + stats.tier.slice(1);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -46,15 +52,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       limit: stats.limit,
       planName,
       appUrl,
-    });
-    await sendEmail(emailMsg);
-
-    await createTransactionalNotification({
-      userId: id,
-      title: "Cảnh báo đăng nhập",
-      body: `Tài khoản của bạn đăng nhập từ ${stats.deviceCount24h} thiết bị trong 24 giờ, vượt giới hạn ${stats.limit} thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.`,
-      icon: "GppBad",
-      ctaUrl: "/account/security",
     });
 
     await logAdminAction({
@@ -70,6 +67,20 @@ export async function POST(req: NextRequest, { params }: Params) {
         tier: stats.tier,
       },
     });
+
+    await sendEmail(emailMsg);
+
+    try {
+      await createTransactionalNotification({
+        userId: id,
+        title: "Cảnh báo đăng nhập",
+        body: `Tài khoản của bạn đăng nhập từ ${stats.deviceCount24h} thiết bị trong 24 giờ, vượt giới hạn ${stats.limit} thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.`,
+        icon: "GppBad",
+        ctaUrl: "/account/security",
+      });
+    } catch (err) {
+      reportError(err, { source: "admin", level: "warn" });
+    }
 
     return jsonOk({ success: true, warned: true });
   } catch (error) {

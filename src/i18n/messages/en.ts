@@ -1113,6 +1113,9 @@ export const en: Messages = {
     requestFailed: "Request failed.",
     loginWarning: {
       tooSoon: "A warning was already sent to this account in the last 24 hours.",
+      notOverLimit:
+        "This account is not over its device limit in the last 24 hours, so no warning was sent.",
+      adminTarget: "Sign-in warnings cannot be sent to admin accounts.",
     },
     roles: { admin: "Admin", teacher: "Teacher", student: "Student" },
     tiers: { free: "Basic", premium: "Premium", ultra: "Ultra" },

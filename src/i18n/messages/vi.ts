@@ -1116,6 +1116,9 @@ export const vi = {
     requestFailed: "Yêu cầu thất bại.",
     loginWarning: {
       tooSoon: "Đã gửi cảnh báo cho tài khoản này trong 24 giờ qua.",
+      notOverLimit:
+        "Tài khoản này chưa vượt giới hạn thiết bị trong 24 giờ qua, không gửi cảnh báo.",
+      adminTarget: "Không gửi cảnh báo đăng nhập cho tài khoản quản trị.",
     },
     roles: { admin: "Admin", teacher: "Giáo viên", student: "Học sinh" },
     tiers: { free: "Gói Cơ bản", premium: "Gói Nâng cao", ultra: "Gói Cao Cấp" },

@@ -32,6 +32,7 @@ vi.mock("@/lib/device-signal", () => ({ getUserDeviceStats: mockGetUserDeviceSta
 
 const { mockLogAdminAction } = vi.hoisted(() => ({ mockLogAdminAction: vi.fn() }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: mockLogAdminAction }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requireAdmin } from "@/lib/auth";
@@ -96,6 +97,86 @@ describe("POST /api/admin/users/[id]/login-warning", () => {
     expect(mockCreateTransactionalNotification).not.toHaveBeenCalled();
   });
 
+  it("returns 409 when deviceCount24h <= limit", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "target@test.com",
+      name: "Target User",
+    });
+    prismaMock.adminAuditLog.findFirst.mockResolvedValue(null);
+    mockGetUserDeviceStats.mockResolvedValue({
+      deviceCount24h: 2,
+      ipCount24h: 2,
+      limit: 2,
+      tier: "free",
+      lastWarningAt: null,
+    });
+
+    const res = await POST(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("admin.loginWarning.notOverLimit");
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockCreateTransactionalNotification).not.toHaveBeenCalled();
+    expect(mockLogAdminAction).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when the target is an admin", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "target@test.com",
+      name: "Target Admin",
+      role: "admin",
+    });
+
+    const res = await POST(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("admin.loginWarning.adminTarget");
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it("still returns 200 and keeps the audit row when the in-app notification fails", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "target@test.com",
+      name: "Target User",
+    });
+    prismaMock.adminAuditLog.findFirst.mockResolvedValue(null);
+    mockCreateTransactionalNotification.mockRejectedValueOnce(new Error("notification failed"));
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(mockSendEmail).toHaveBeenCalledOnce();
+    expect(mockLogAdminAction).toHaveBeenCalledOnce();
+  });
+
+  it("queries the last 24 hours of warnings from the current time", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-13T05:00:00.000Z"));
+    try {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: "u-target",
+        email: "target@test.com",
+        name: "Target User",
+      });
+      prismaMock.adminAuditLog.findFirst.mockResolvedValue(null);
+
+      await POST(makeReq(), params);
+
+      expect(prismaMock.adminAuditLog.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          createdAt: { gte: new Date("2026-11-12T05:00:00.000Z") },
+        }),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends 1 email, 1 notification, and 1 audit log on success", async () => {
     prismaMock.user.findUnique.mockResolvedValue({
       id: "u-target",
@@ -136,5 +217,8 @@ describe("POST /api/admin/users/[id]/login-warning", () => {
       targetLabel: "target@test.com",
       detail: { deviceCount: 4, ipCount: 4, limit: 2, tier: "free" },
     });
+    expect(mockLogAdminAction.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSendEmail.mock.invocationCallOrder[0],
+    );
   });
 });
