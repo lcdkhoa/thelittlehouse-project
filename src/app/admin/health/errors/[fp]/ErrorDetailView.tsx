@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import { CheckIcon, XIcon } from "@/components/icons";
+import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { DisplayStatus } from "@/lib/observability/issue-status";
@@ -100,57 +101,24 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
   };
 
   const renderStatusChip = (st: DisplayStatus) => {
-    if (st === "new") {
-      return (
-        <Chip
-          label={t("admin.health.statusNew")}
-          size="small"
-          sx={{
-            bgcolor: "error.light",
-            color: "error.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
-    if (st === "regressed") {
-      return (
-        <Chip
-          label={t("admin.health.statusRegressed")}
-          size="small"
-          sx={{
-            bgcolor: "warning.light",
-            color: "warning.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
-    if (st === "resolved") {
-      return (
-        <Chip
-          label={t("admin.health.filterResolved")}
-          size="small"
-          sx={{
-            bgcolor: "success.light",
-            color: "success.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
+    const statusMap: Record<
+      DisplayStatus,
+      { tone: "error" | "warning" | "success" | "neutral"; labelKey: string }
+    > = {
+      new: { tone: "error", labelKey: "admin.health.statusNew" },
+      regressed: { tone: "warning", labelKey: "admin.health.statusRegressed" },
+      resolved: { tone: "success", labelKey: "admin.health.filterResolved" },
+      ignored: { tone: "neutral", labelKey: "admin.health.filterIgnored" },
+    };
+    const { tone, labelKey } = statusMap[st] ?? statusMap.new;
     return (
-      <Chip
-        label={t("admin.health.filterIgnored")}
-        size="small"
+      <ModernChip
+        tone={tone}
+        label={t(labelKey)}
         sx={{
-          bgcolor: "action.hover",
-          color: "text.secondary",
           fontWeight: 700,
           fontSize: "var(--lh-text-2xs)",
+          borderRadius: "var(--lh-radius-pill)",
         }}
       />
     );
@@ -186,11 +154,9 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
   }
 
   const sourceLabel =
-    data.source === "api" && data.latest?.status
-      ? `API · ${data.latest.status}`
-      : data.source === "api"
-        ? "API · 500"
-        : data.source.toUpperCase();
+    data.source === "api"
+      ? `API · ${data.latest?.status ?? 500}`
+      : t(`admin.health.sources.${data.source}`);
 
   const isRegressed = data.status === "regressed";
   const { displayedLines, hiddenCount } = maskStackLines(data.latest?.stack);
@@ -264,14 +230,13 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
             }}
           >
             {renderStatusChip(data.status)}
-            <Chip
+            <ModernChip
+              tone="neutral"
               label={sourceLabel}
-              size="small"
               sx={{
-                bgcolor: "action.hover",
-                color: "text.secondary",
-                fontSize: "var(--lh-text-2xs)",
                 fontWeight: 700,
+                fontSize: "var(--lh-text-2xs)",
+                borderRadius: "var(--lh-radius-pill)",
               }}
             />
             {data.route && (

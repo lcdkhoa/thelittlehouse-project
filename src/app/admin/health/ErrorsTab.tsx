@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   Box,
-  Chip,
   CircularProgress,
   Table,
   TableBody,
@@ -19,6 +18,7 @@ import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowAction
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import { CheckIcon, RestoreIcon, XIcon } from "@/components/icons";
+import ModernChip from "@/components/ModernChip";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -73,13 +73,13 @@ export default function ErrorsTab() {
       label: t("admin.health.sourceFilter"),
       type: "single",
       options: [
-        { value: "api", label: "API" },
-        { value: "render", label: "Render" },
-        { value: "cron", label: "Cron" },
-        { value: "email", label: "Email" },
-        { value: "auth", label: "Auth" },
-        { value: "payment", label: "Payment" },
-        { value: "admin", label: "Admin" },
+        { value: "api", label: t("admin.health.sources.api") },
+        { value: "render", label: t("admin.health.sources.render") },
+        { value: "cron", label: t("admin.health.sources.cron") },
+        { value: "email", label: t("admin.health.sources.email") },
+        { value: "auth", label: t("admin.health.sources.auth") },
+        { value: "payment", label: t("admin.health.sources.payment") },
+        { value: "admin", label: t("admin.health.sources.admin") },
       ],
     },
   ];
@@ -135,78 +135,42 @@ export default function ErrorsTab() {
 
   const renderSourceChip = (group: ErrorItem) => {
     const label =
-      group.source === "api" && group.latest?.status
-        ? `API · ${group.latest.status}`
-        : group.source === "api"
-          ? "API · 500"
-          : group.source.toUpperCase();
+      group.source === "api"
+        ? `API · ${group.latest?.status ?? 500}`
+        : t(`admin.health.sources.${group.source}`);
 
     return (
-      <Chip
+      <ModernChip
+        tone="neutral"
         label={label}
-        size="small"
         sx={{
-          bgcolor: "action.hover",
-          color: "text.secondary",
-          fontSize: "var(--lh-text-2xs)",
           fontWeight: 700,
+          fontSize: "var(--lh-text-2xs)",
+          borderRadius: "var(--lh-radius-pill)",
         }}
       />
     );
   };
 
   const renderStatusChip = (st: DisplayStatus) => {
-    if (st === "new") {
-      return (
-        <Chip
-          label={t("admin.health.statusNew")}
-          size="small"
-          sx={{
-            bgcolor: "error.light",
-            color: "error.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
-    if (st === "regressed") {
-      return (
-        <Chip
-          label={t("admin.health.statusRegressed")}
-          size="small"
-          sx={{
-            bgcolor: "warning.light",
-            color: "warning.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
-    if (st === "resolved") {
-      return (
-        <Chip
-          label={t("admin.health.filterResolved")}
-          size="small"
-          sx={{
-            bgcolor: "success.light",
-            color: "success.dark",
-            fontWeight: 700,
-            fontSize: "var(--lh-text-2xs)",
-          }}
-        />
-      );
-    }
+    const statusMap: Record<
+      DisplayStatus,
+      { tone: "error" | "warning" | "success" | "neutral"; labelKey: string }
+    > = {
+      new: { tone: "error", labelKey: "admin.health.statusNew" },
+      regressed: { tone: "warning", labelKey: "admin.health.statusRegressed" },
+      resolved: { tone: "success", labelKey: "admin.health.filterResolved" },
+      ignored: { tone: "neutral", labelKey: "admin.health.filterIgnored" },
+    };
+    const { tone, labelKey } = statusMap[st] ?? statusMap.new;
     return (
-      <Chip
-        label={t("admin.health.filterIgnored")}
-        size="small"
+      <ModernChip
+        tone={tone}
+        label={t(labelKey)}
         sx={{
-          bgcolor: "action.hover",
-          color: "text.secondary",
           fontWeight: 700,
           fontSize: "var(--lh-text-2xs)",
+          borderRadius: "var(--lh-radius-pill)",
         }}
       />
     );
