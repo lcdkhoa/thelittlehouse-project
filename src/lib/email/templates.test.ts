@@ -5,6 +5,8 @@ import {
   accountExistsEmail,
   adminOrderAutoActivatedEmail,
   adminOrderNotificationEmail,
+  errorBulletinEmail,
+  healthIncidentEmail,
   magicLinkEmail,
   resetPasswordEmail,
   verificationEmail,
@@ -282,5 +284,112 @@ describe("adminOrderAutoActivatedEmail", () => {
     });
     expect(msg.html).toContain("&lt;script&gt;x&lt;/script&gt;");
     expect(msg.html).not.toContain("<script>x</script>");
+  });
+});
+
+describe("healthIncidentEmail", () => {
+  it("formats opened and closed incidents with friendly labels and includes health link", () => {
+    const msg = healthIncidentEmail("admin@example.com", {
+      opened: [
+        "db",
+        "logdir",
+        "cron:asr-sweep:failed",
+        "cron:subscriptions:overdue",
+        "cron:media-purge:hung",
+      ],
+      closed: ["cron:demo-accounts:failed"],
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.to).toBe("admin@example.com");
+    expect(msg.subject.toLowerCase()).toContain("sự cố");
+    // Friendly labels
+    expect(msg.html).toContain("Cơ sở dữ liệu không trả lời");
+    expect(msg.html).toContain("Thư mục log không ghi được");
+    expect(msg.html).toContain("Cron asr-sweep hỏng");
+    expect(msg.html).toContain("Cron subscriptions quá giờ");
+    expect(msg.html).toContain("Cron media-purge treo");
+    expect(msg.html).toContain("Cron demo-accounts hỏng");
+    // Link to admin health
+    expect(msg.html).toContain("https://my-app.com/admin/health");
+    expect(msg.text).toContain("https://my-app.com/admin/health");
+  });
+
+  it("handles only closed incidents (hệ thống đã ổn lại)", () => {
+    const msg = healthIncidentEmail("admin@example.com", {
+      opened: [],
+      closed: ["db"],
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.subject).toContain("đã ổn lại");
+    expect(msg.html).toContain("Cơ sở dữ liệu không trả lời");
+    expect(msg.html).toContain("https://my-app.com/admin/health");
+  });
+
+  it("escapes malicious incident text in html", () => {
+    const msg = healthIncidentEmail("admin@example.com", {
+      opened: ["<script>alert(1)</script>"],
+      closed: [],
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(msg.html).not.toContain("<script>alert(1)</script>");
+  });
+});
+
+describe("errorBulletinEmail", () => {
+  it("renders 500 error groups with links to specific fingerprint pages and escapes text", () => {
+    const groups = [
+      {
+        fp: "fp1234567890abcd",
+        source: "api" as const,
+        level: "error" as const,
+        msg: "Failed to load outline for <script>bad</script>",
+        route: "/api/courses/test",
+        status: 500,
+        count: 14,
+        firstSeen: "2026-11-13T08:00:00.000Z",
+        lastSeen: "2026-11-13T09:00:00.000Z",
+        firstSeenTruncated: false,
+        latest: {
+          ts: "2026-11-13T09:00:00.000Z",
+          level: "error" as const,
+          source: "api" as const,
+          msg: "Failed to load outline for <script>bad</script>",
+          version: "prod-v1.11.0",
+        },
+        hourly: new Array(24).fill(0),
+      },
+    ];
+
+    const issues = new Map([
+      [
+        "fp1234567890abcd",
+        {
+          status: "RESOLVED" as const,
+          resolvedAt: new Date("2026-11-13T08:30:00.000Z"),
+          resolvedVersion: "prod-v1.10.9",
+          lastNotifiedAt: null,
+        },
+      ],
+    ]);
+
+    const msg = errorBulletinEmail("admin@example.com", {
+      groups,
+      issues,
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.to).toBe("admin@example.com");
+    expect(msg.subject).toContain("Bản tin lỗi");
+    expect(msg.html).toContain("Tái phát");
+    expect(msg.html).toContain("prod-v1.10.9");
+    expect(msg.html).toContain("prod-v1.11.0");
+    expect(msg.html).toContain("&lt;script&gt;bad&lt;/script&gt;");
+    expect(msg.html).not.toContain("<script>bad</script>");
+    expect(msg.html).toContain("https://my-app.com/admin/health/errors/fp1234567890abcd");
+    expect(msg.text).toContain("https://my-app.com/admin/health/errors/fp1234567890abcd");
   });
 });

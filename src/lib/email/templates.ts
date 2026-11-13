@@ -1,5 +1,7 @@
 import { getBrand } from "@/brands/registry";
 import type { BrandConfig } from "@/brands/types";
+import { deriveStatus } from "@/lib/observability/issue-status";
+import type { ErrorGroup } from "@/lib/observability/log-reader";
 import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
@@ -503,5 +505,165 @@ export function ownerTransferResultEmail(
       brandPrimary: brand.ramps.primary[600],
     }),
     text: `${heading}: "${input.courseTitle}" — ${input.toName}`,
+  };
+}
+
+function formatIncidentLabel(key: string): string {
+  if (key === "db") return "Cơ sở dữ liệu không trả lời";
+  if (key === "logdir") return "Thư mục log không ghi được";
+  if (key.startsWith("cron:")) {
+    const parts = key.split(":");
+    const name = parts[1] ?? "";
+    const state = parts[2] ?? "";
+    if (state === "failed") return `Cron ${name} hỏng`;
+    if (state === "overdue") return `Cron ${name} quá giờ`;
+    if (state === "hung") return `Cron ${name} treo`;
+    return `Cron ${name} (${state})`;
+  }
+  return key;
+}
+
+export function healthIncidentEmail(
+  to: string,
+  opts: { opened: string[]; closed: string[]; appUrl?: string },
+): EmailMessage {
+  const appUrl = opts.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const healthUrl = `${appUrl}/admin/health`;
+
+  const opened = opts.opened;
+  const closed = opts.closed;
+
+  const isRecoveredOnly = opened.length === 0 && closed.length > 0;
+  const subject = isRecoveredOnly
+    ? `[${BRAND}] Sự cố hệ thống đã được xử lý (đã ổn lại)`
+    : `[${BRAND}] Cảnh báo sự cố hệ thống (${opened.length} sự cố)`;
+
+  const heading = isRecoveredOnly ? "Sự cố hệ thống đã ổn lại" : "Cảnh báo sự cố hệ thống";
+
+  let bodyHtml = "";
+  let bodyText = "";
+
+  if (opened.length > 0) {
+    bodyHtml += `<p style="font-size: 15px; line-height: 1.6; color: ${C.heading}; margin: 0 0 8px 0; font-weight: 600;">Phát hiện sự cố mới:</p><ul style="margin: 0 0 16px 0; padding-left: 20px; color: ${C.body}; font-size: 14px; line-height: 1.6;">`;
+    bodyText += "Sự cố mới:\n";
+    for (const key of opened) {
+      const label = formatIncidentLabel(key);
+      bodyHtml += `<li><strong>${escapeHtml(label)}</strong></li>`;
+      bodyText += `- ${label}\n`;
+    }
+    bodyHtml += `</ul>`;
+  }
+
+  if (closed.length > 0) {
+    bodyHtml += `<p style="font-size: 15px; line-height: 1.6; color: ${C.heading}; margin: 0 0 8px 0; font-weight: 600;">Sự cố đã được xử lý (đã ổn lại):</p><ul style="margin: 0 0 16px 0; padding-left: 20px; color: ${C.body}; font-size: 14px; line-height: 1.6;">`;
+    bodyText += "Sự cố đã ổn lại:\n";
+    for (const key of closed) {
+      const label = formatIncidentLabel(key);
+      bodyHtml += `<li>${escapeHtml(label)}</li>`;
+      bodyText += `- ${label}\n`;
+    }
+    bodyHtml += `</ul>`;
+  }
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: bodyHtml,
+      cta: { label: "Xem tình trạng hệ thống", url: healthUrl },
+      outro: "Thông báo tự động từ cron health-check mỗi 15 phút.",
+      footnote: `© ${BRAND} System Health`,
+      fallbackLabel: "Xem chi tiết tại link dưới đây:",
+    }),
+    text: `${heading}\n\n${bodyText}\nXem chi tiết tại: ${healthUrl}`,
+  };
+}
+
+export function errorBulletinEmail(
+  to: string,
+  opts: {
+    groups: ErrorGroup[];
+    issues?: Map<
+      string,
+      {
+        status: "OPEN" | "RESOLVED" | "IGNORED";
+        resolvedAt: Date | null;
+        resolvedVersion?: string | null;
+      }
+    >;
+    appUrl?: string;
+  },
+): EmailMessage {
+  const appUrl = opts.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const { groups, issues } = opts;
+
+  const subject = `[${BRAND}] Bản tin lỗi hệ thống (${groups.length} lỗi cần xem)`;
+  const heading = "Bản tin lỗi hệ thống (500)";
+
+  let listHtml = `<div style="margin: 20px 0;">`;
+  let listText = "";
+
+  for (const group of groups) {
+    const issue = issues?.get(group.fp) ?? null;
+    const status = deriveStatus(issue, new Date(group.lastSeen));
+
+    let statusText = "Mới";
+    let extraVersionInfo = "";
+
+    if (status === "regressed") {
+      statusText = "Tái phát";
+      const resolvedV = issue?.resolvedVersion;
+      const currentV = group.latest?.version;
+      if (resolvedV && currentV) {
+        extraVersionInfo = ` (đã sửa ở ${resolvedV}, tái phát ở ${currentV})`;
+      } else if (resolvedV) {
+        extraVersionInfo = ` (đã sửa ở ${resolvedV})`;
+      }
+    }
+
+    const detailUrl = `${appUrl}/admin/health/errors/${group.fp}`;
+    const safeMsg = escapeHtml(group.msg);
+    const safeRoute = group.route ? escapeHtml(group.route) : null;
+    const safeExtra = escapeHtml(extraVersionInfo);
+
+    listHtml += `
+      <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 16px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; color: ${C.strong};">
+        <div style="margin-bottom: 6px;">
+          <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; background-color: ${status === "regressed" ? "#fee2e2" : "#fef3c7"}; color: ${status === "regressed" ? "#991b1b" : "#92400e"};">
+            ${statusText}${safeExtra}
+          </span>
+          <span style="color: ${C.muted}; font-size: 12px; margin-left: 8px;">${group.count} lần</span>
+          ${safeRoute ? `<span style="color: ${C.muted}; font-size: 12px; margin-left: 8px; font-family: monospace;">${safeRoute}</span>` : ""}
+        </div>
+        <div style="font-family: monospace; font-size: 13px; color: ${C.heading}; margin-bottom: 8px; word-break: break-all;">
+          ${safeMsg}
+        </div>
+        <div style="font-size: 12px;">
+          <a href="${detailUrl}" style="color: ${C.primary}; text-decoration: none; font-weight: 600;">Xem chi tiết lỗi &rarr;</a>
+        </div>
+      </div>
+    `;
+
+    listText += `- [${statusText}${extraVersionInfo}] ${group.msg} (${group.count} lần, route: ${group.route ?? "N/A"})\n  Chi tiết: ${detailUrl}\n\n`;
+  }
+
+  listHtml += `</div>`;
+
+  const intro = `<p style="font-size: 15px; line-height: 1.6; color: ${C.body}; margin: 0 0 16px 0;">Hệ thống ghi nhận <strong>${groups.length}</strong> lỗi mới hoặc tái phát cần kiểm tra:</p>${listHtml}`;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro,
+      cta: { label: "Mở danh sách lỗi", url: `${appUrl}/admin/health?tab=errors` },
+      outro:
+        "Bản tin tự động gửi từ cron health-check mỗi 15 phút khi có lỗi 500 mới hoặc tái phát.",
+      footnote: `© ${BRAND} System Health`,
+      fallbackLabel: "Xem danh sách lỗi tại link dưới đây:",
+    }),
+    text: `${heading}\n\n${listText}\nQuản lý tại: ${appUrl}/admin/health?tab=errors`,
   };
 }
