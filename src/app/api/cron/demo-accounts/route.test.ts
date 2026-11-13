@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
@@ -74,5 +77,26 @@ describe("GET /api/cron/demo-accounts", () => {
     const res = await GET(makeReq("Bearer sekret"));
     expect(res.status).toBe(401);
     expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
+  });
+
+  it("reports error to error.log and returns 500 when demo accounts cron throws", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-cron-demo-test-"));
+    process.env.LOG_DIR = tmpDir;
+    try {
+      prismaMock.user.findMany.mockRejectedValue(new Error("query timed out"));
+      const res = await GET(makeReq("Bearer sekret"));
+      expect(res.status).toBe(500);
+
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(true);
+      const lines = fs.readFileSync(logFile, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.source).toBe("cron");
+      expect(last.status).toBe(500);
+      expect(last.route).toBe("GET /api/cron/demo-accounts");
+    } finally {
+      delete process.env.LOG_DIR;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

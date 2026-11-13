@@ -8,6 +8,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { sendEmail } from "@/lib/email";
 import { adminOrderAutoActivatedEmail } from "@/lib/email/templates";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
+import { logEvent } from "@/lib/observability";
 import { vietqrWebhookSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
     console.log("[vietqr-webhook][debug] raw body:", JSON.stringify(rawBody));
 
     if (!verifySignature(req.headers.get("x-lh-signature"), rawBody, secret)) {
+      logEvent("warn", "payment", "vietqr signature invalid", { ip: clientIp });
       return jsonError(401, "Invalid signature");
     }
 
@@ -111,6 +113,7 @@ export async function POST(req: NextRequest) {
     // TEMP DEBUG helper — logs why a notification did not activate anything.
     const noMatch = (reason: string, extra?: Record<string, unknown>) => {
       console.log("[vietqr-webhook][debug] no-match:", reason, extra ? JSON.stringify(extra) : "");
+      logEvent("info", "payment", `vietqr webhook ${reason.toLowerCase()}`, { reason, ...extra });
       return jsonOk({ matched: false, reason });
     };
 
@@ -193,6 +196,7 @@ export async function POST(req: NextRequest) {
     }
 
     console.log("[vietqr-webhook][debug] activated:", orderCode, "amount:", amount);
+    logEvent("info", "payment", "vietqr order activated", { orderCode, amount });
 
     // The buyer's sessions cache the old tier — refresh post-commit (D-122).
     await refreshUserSessionCache(order.userId);
@@ -226,6 +230,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ matched: true, orderCode });
   } catch (err) {
-    return handleApiError(err, "payments:vietqr-webhook");
+    return handleApiError(err, "payments:vietqr-webhook", req);
   }
 }

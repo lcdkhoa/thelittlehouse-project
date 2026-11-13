@@ -15,6 +15,9 @@ vi.mock("@/lib/payments", () => ({ getProvider: vi.fn() }));
 vi.mock("@/lib/subscription", () => ({ applySubscriptionForOrder: vi.fn() }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
 
+const { mockLogEvent } = vi.hoisted(() => ({ mockLogEvent: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ logEvent: mockLogEvent, reportError: vi.fn() }));
+
 import { GET, POST } from "./route";
 import { getProvider } from "@/lib/payments";
 import { applySubscriptionForOrder } from "@/lib/subscription";
@@ -88,6 +91,10 @@ describe("VNPay IPN (GET)", () => {
     // checker on Symbol.iterator. Check the transaction client is passed instead.
     expect(mockedApply).toHaveBeenCalledOnce();
     expect(mockedApply.mock.calls[0][0]).toBe("o1");
+    expect(mockLogEvent).toHaveBeenCalledWith("info", "payment", "VNPAY order activated", {
+      orderCode: "OC1",
+      amount: 100000,
+    });
     expect(mockedApply.mock.calls[0][1]).toBe(prismaMock);
     expect(mockedRefresh).toHaveBeenCalledWith("u1");
   });
@@ -99,6 +106,9 @@ describe("VNPay IPN (GET)", () => {
     const body = await res.json();
 
     expect(body).toEqual({ RspCode: "97", Message: "Invalid signature" });
+    expect(mockLogEvent).toHaveBeenCalledWith("warn", "payment", "VNPAY invalid signature", {
+      provider: "VNPAY",
+    });
     expect(prismaMock.order.findUnique).not.toHaveBeenCalled();
     expect(mockedApply).not.toHaveBeenCalled();
   });

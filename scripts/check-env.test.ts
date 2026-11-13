@@ -59,6 +59,8 @@ describe("runCheckEnvFile", () => {
     "UPSTASH_REDIS_REST_URL=https://r",
     "UPSTASH_REDIS_REST_TOKEN=t",
     "SUPABASE_JWT_SECRET=j",
+    "LOG_DIR=/var/log/littlehouse",
+    "ALERT_EMAILS=alerts@example.com",
   ].join("\n");
 
   it("exits 0 and says so when nothing is missing", () => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withCronRun } from "@/lib/cron/with-cron-run";
+import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import { expireDueSubscriptions } from "@/lib/subscription";
 import { en } from "@/i18n/messages/en";
@@ -106,6 +107,7 @@ export async function GET(req: NextRequest) {
       });
     } catch (err) {
       console.error("[cron:subscription] Error executing subscription cron:", err);
+      reportError(err, { source: "cron", status: 500, route: "GET /api/cron/subscriptions" });
       return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   });

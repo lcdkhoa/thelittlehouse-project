@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withCronRun } from "@/lib/cron/with-cron-run";
+import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import { evictUserSessions } from "@/lib/session-cache";
 
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, expiredCount: expired.length });
     } catch (err) {
       console.error("[cron:demo-accounts] Error executing demo-account expiry cron:", err);
+      reportError(err, { source: "cron", status: 500, route: "GET /api/cron/demo-accounts" });
       return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   });
