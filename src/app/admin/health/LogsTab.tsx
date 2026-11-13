@@ -294,18 +294,9 @@ export default function LogsTab() {
               const isWarn = line.level === "warn";
               const isErr = line.level === "error";
 
-              let rowBg = "transparent";
-              if (isExpanded) {
-                rowBg = "action.selected";
-              } else if (isErr) {
-                rowBg = "error.light";
-              } else if (isWarn) {
-                rowBg = "warning.light";
-              }
-
               let lvColor = "info.main";
               if (isErr) lvColor = "error.main";
-              if (isWarn) lvColor = "warning.dark";
+              if (isWarn) lvColor = "warning.main";
 
               const contextObj: Record<string, unknown> = {};
               if (line.userId) contextObj.userId = line.userId;
@@ -350,7 +341,13 @@ export default function LogsTab() {
                       minHeight: 28,
                       fontFamily: "var(--font-mono)",
                       fontSize: "var(--lh-text-xs)",
-                      bgcolor: rowBg,
+                      bgcolor: (theme) => {
+                        if (isExpanded) return "action.selected";
+                        const p = (theme.vars || theme).palette;
+                        if (isErr) return `rgba(${p.error.mainChannel} / 0.05)`;
+                        if (isWarn) return `rgba(${p.warning.mainChannel} / 0.06)`;
+                        return "transparent";
+                      },
                       cursor: "pointer",
                       transition: "background-color 0.1s ease",
                       "&:hover": {
