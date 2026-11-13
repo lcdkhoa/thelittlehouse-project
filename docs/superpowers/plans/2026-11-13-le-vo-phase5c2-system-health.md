@@ -461,6 +461,21 @@ export function getUserDeviceStats(
       `revoke-all`: tự mình ⇒ 400; admin khác ⇒ 200 + audit. Overview test: signal `deviceOverLimit` đứng trước `impersonation24h`.
 - [ ] **Step 2–4.** **Step 5:** commit theo cụm (lib + hook / routes / overview).
 
+### Task 9b: Mã thiết bị thay đếm IP (agy) — spec §5.4
+
+**Files:** Modify `src/proxy.ts` (+ test), `prisma/schema.prisma` + `prisma/migrations/20261113120000_system_health/migration.sql`
+(thêm cột, KHÔNG migration mới), `src/lib/login-events.ts`, `src/lib/device-signal.ts`, `src/lib/auth-server.ts`,
+`src/app/api/admin/users/[id]/logins/route.ts`, `src/lib/email/templates.ts` (loginWarningEmail), `login-warning/route.ts` + tests.
+
+**Produces:** `DEVICE_COOKIE = "lh_did"`; `parseDeviceId(raw: string | undefined | null): string | null` (UUID, ≤ 36);
+`deviceKey(row: { deviceId: string | null; userAgent: string | null }): string | null`; `DeviceOverLimit` đổi `ipCount` ⇒
+`deviceCount` + giữ `ipCount`; `getUserDeviceStats` trả thêm `deviceCount24h`.
+
+- [ ] Test (đỏ): proxy đặt `lh_did` khi thiếu, giữ nguyên khi có, không đụng `/api`; `parseDeviceId` nhận UUID, từ chối chuỗi lạ/dài;
+      hook ghi `deviceId` từ cookie của request; `computeOverLimit`: free limit 1 với 1 thiết bị đổi 3 IP ⇒ KHÔNG; 2 mã thiết bị ⇒ CÓ;
+      thiếu mã ⇒ rơi về `ua:` (2 UA khác ⇒ 2 thiết bị); cả hai rỗng ⇒ không đếm.
+- [ ] Cài; chạy test liên quan + typecheck + lint; commit `feat(auth): mã thiết bị qua cookie lh_did, tín hiệu đếm thiết bị (5c-2 T9b)`.
+
 ### Task 10: Icon + rail + trang `/admin/health` 3 tab + chi tiết lỗi (agy)
 
 **Files:** Create `src/components/icons/ActivityIcon.tsx` (port lucide "activity", đọc **skill `icon-design`** `.claude/skills/icon-design/SKILL.md`

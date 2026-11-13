@@ -8,20 +8,21 @@
 
 ## 0. Quyết định của owner (nguyên văn ý, 2026-11-13)
 
-| #   | Quyết định                                                                                                                                                                                                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Mục đích: xem hệ thống chạy thế nào, và **dev xem được log** để kiểm khi có lỗi — không phải SSH vào máy Oracle.                                                                                                              |
-| 2   | **Không ghi log thường vào DB** ("sao chịu nổi").                                                                                                                                                                             |
-| 3   | **Không ghi lỗi vào DB.** Lý do: ai biết lỗi được ghi vào DB thì spam lỗi để đánh DB. Lỗi và log thường ghi ra **file**, tách `error.log` / `app.log`; admin đọc qua API.                                                     |
-| 4   | Log nằm trên **ổ Block Volume riêng** của Oracle (giống mount disk của Azure), mount vào container.                                                                                                                           |
-| 4b  | **Cập nhật 4 (2026-11-13):** máy đo thật có boot volume 150 GB, còn trống 106 GB ⇒ **không** tạo Block Volume (thêm 50 GB là chạm trần miễn phí 200 GB); log vào `/var/log/littlehouse` trên boot volume, bind vào container. |
-| 5   | Ba thứ nhỏ kẻ tấn công không tự sinh được **được để trong DB**: trạng thái Đã sửa/Bỏ qua, lượt chạy cron, sự kiện đăng nhập.                                                                                                  |
-| 6   | **Email** cho lỗi quan trọng (500) và cho sự cố sức khoẻ hệ thống. Còn lại mở admin xem.                                                                                                                                      |
-| 7   | Có đánh dấu **Đã sửa**; lỗi đã sửa mà xuất hiện lại ⇒ **Tái phát**, báo email lại.                                                                                                                                            |
-| 8   | "≥3 IP" phục vụ cả hai: bắt **dùng chung tài khoản** (chính) và tài khoản bị chiếm. **Ngưỡng = `device_limit` của gói**: trong giới hạn thì không sao.                                                                        |
-| 9   | Admin có quyền **đăng xuất mọi thiết bị** và **gửi cảnh báo** cho chủ tài khoản.                                                                                                                                              |
-| 10  | UI: **một** mục rail "Sức khoẻ hệ thống" với **3 tab** Tổng quan · Lỗi · Log (không tách mục rail riêng). Mock v2 "ok rồi".                                                                                                   |
-| 11  | Sentry dùng sau: chuyển được bằng **một chỗ** (seam `reportError`) — kế thừa quyết định 5c-1 #5.                                                                                                                              |
+| #   | Quyết định                                                                                                                                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Mục đích: xem hệ thống chạy thế nào, và **dev xem được log** để kiểm khi có lỗi — không phải SSH vào máy Oracle.                                                                                                                                                                                                                |
+| 2   | **Không ghi log thường vào DB** ("sao chịu nổi").                                                                                                                                                                                                                                                                               |
+| 3   | **Không ghi lỗi vào DB.** Lý do: ai biết lỗi được ghi vào DB thì spam lỗi để đánh DB. Lỗi và log thường ghi ra **file**, tách `error.log` / `app.log`; admin đọc qua API.                                                                                                                                                       |
+| 4   | Log nằm trên **ổ Block Volume riêng** của Oracle (giống mount disk của Azure), mount vào container.                                                                                                                                                                                                                             |
+| 4b  | **Cập nhật 4 (2026-11-13):** máy đo thật có boot volume 150 GB, còn trống 106 GB ⇒ **không** tạo Block Volume (thêm 50 GB là chạm trần miễn phí 200 GB); log vào `/var/log/littlehouse` trên boot volume, bind vào container.                                                                                                   |
+| 8b  | **Cập nhật 8 (2026-11-13):** tín hiệu đếm **số thiết bị khác nhau**, không đếm IP ("limit theo session là theo thiết bị"). Thiết bị nhận ra bằng **mã thiết bị ngẫu nhiên** cấp qua cookie (owner chọn cách 2 thay vì fingerprint trình duyệt, vì hai máy cùng cấu hình — nhất là iPhone — cho cùng một fingerprint). Xem §5.4. |
+| 5   | Ba thứ nhỏ kẻ tấn công không tự sinh được **được để trong DB**: trạng thái Đã sửa/Bỏ qua, lượt chạy cron, sự kiện đăng nhập.                                                                                                                                                                                                    |
+| 6   | **Email** cho lỗi quan trọng (500) và cho sự cố sức khoẻ hệ thống. Còn lại mở admin xem.                                                                                                                                                                                                                                        |
+| 7   | Có đánh dấu **Đã sửa**; lỗi đã sửa mà xuất hiện lại ⇒ **Tái phát**, báo email lại.                                                                                                                                                                                                                                              |
+| 8   | "≥3 IP" phục vụ cả hai: bắt **dùng chung tài khoản** (chính) và tài khoản bị chiếm. **Ngưỡng = `device_limit` của gói**: trong giới hạn thì không sao.                                                                                                                                                                          |
+| 9   | Admin có quyền **đăng xuất mọi thiết bị** và **gửi cảnh báo** cho chủ tài khoản.                                                                                                                                                                                                                                                |
+| 10  | UI: **một** mục rail "Sức khoẻ hệ thống" với **3 tab** Tổng quan · Lỗi · Log (không tách mục rail riêng). Mock v2 "ok rồi".                                                                                                                                                                                                     |
+| 11  | Sentry dùng sau: chuyển được bằng **một chỗ** (seam `reportError`) — kế thừa quyết định 5c-1 #5.                                                                                                                                                                                                                                |
 
 ## 1. Mục tiêu · không làm · phản mục tiêu
 
@@ -245,6 +246,24 @@ Tab `devices` **đã có** (danh sách phiên đang mở, `UserActionsPanel.tsx:
   Route `sessions/revoke` (thu hồi một phiên) giữ nguyên.
 - Cả hai mở hộp xác nhận; nút có `loading`; lỗi theo 3 tầng.
 - Bảng **Lịch sử đăng nhập** 30 ngày: lúc (lề đỏ), IP, thiết bị (rút từ user agent), cách đăng nhập.
+
+### 5.4 Mã thiết bị (cập nhật 2026-11-13, thay phần "đếm IP" ở §5.2–5.3)
+
+- **Cấp mã:** `src/proxy.ts` (chạy cho mọi trang, không chạy cho `/api`) đặt cookie `lh_did` khi request chưa có: giá trị
+  `crypto.randomUUID()`, `httpOnly`, `secure` khi production, `sameSite: "lax"`, `path: "/"`, `maxAge` 400 ngày (trần của Chrome).
+  Có rồi thì không đổi. Trang đăng nhập đi qua proxy nên cookie có trước lần đăng nhập đầu; callback Google là điều hướng GET cấp cao
+  nên cookie `lax` vẫn được gửi.
+- **Ghi:** `LoginEvent` thêm cột `deviceId String?`. Hook `session.create.after` đọc cookie `lh_did` từ header của request endpoint
+  (đọc trong `node_modules/better-auth` cách lấy header từ `ctx`), chỉ nhận chuỗi khớp dạng UUID (≤ 36 ký tự), sai ⇒ `null`.
+  Migration `20261113120000_system_health` **chưa chạy ở đâu** ⇒ sửa thẳng file đó, không thêm migration mới.
+- **Đếm:** khoá thiết bị = `deviceId` nếu có; không có (app di động `expo`, cookie bị chặn) ⇒ `"ua:" + userAgent`; cả hai rỗng ⇒ bỏ qua.
+  Đánh dấu khi **số khoá thiết bị khác nhau trong 24 giờ > `device_limit`** của gói. Vẫn loại admin, demo, impersonate.
+- **Hiển thị:** tín hiệu Hôm nay đổi chữ thành "N thiết bị"; hộp cảnh báo ở tab Thiết bị: "N thiết bị khác nhau trong 24 giờ (M IP), vượt
+  giới hạn L thiết bị của gói X"; bảng lịch sử thêm cột Thiết bị = `describeUserAgent(ua)` + 6 ký tự đầu của mã. Email cảnh báo nói
+  "N thiết bị" thay "N nơi". IP vẫn ghi và vẫn hiện.
+- **Giới hạn đã biết:** xoá dữ liệu trình duyệt / tab ẩn danh ⇒ mã mới ⇒ tính là thiết bị mới (báo dư, không bỏ sót). Mã là chuỗi
+  ngẫu nhiên, không suy ra từ phần cứng; giữ trong DB 30 ngày như `LoginEvent`.
+- Giá trị `device_limit` thật (đọc DB 2026-11-13): free 1, premium 3, ultra 3.
 
 ## 6. Cron `health-check` và email
 
