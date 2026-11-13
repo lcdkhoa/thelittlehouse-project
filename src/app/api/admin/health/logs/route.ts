@@ -15,6 +15,69 @@ function parseIsoDate(raw: string | null): Date | undefined {
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
 
+function logLineKey(line: LogLine): string {
+  return `${line.ts}\0${line.source}\0${line.level}\0${line.msg}`;
+}
+
+// app.log and error.log are both already ordered newest → oldest, so a two-pointer merge is
+// O(n) instead of O(n log n). Returns true when the app.log line must be emitted first.
+function appLineIsNewer(
+  appLine: LogLine,
+  appTime: number,
+  errorLine: LogLine,
+  errorTime: number,
+): boolean {
+  if (Number.isFinite(appTime) && Number.isFinite(errorTime)) {
+    if (appTime !== errorTime) return appTime > errorTime;
+    return true; // Tie → app.log first.
+  }
+  // Unparseable ts on either side → string compare (larger string = newer); tie → app first.
+  return errorLine.ts.localeCompare(appLine.ts) <= 0;
+}
+
+function mergeLogLines(appLines: LogLine[], errorLines: LogLine[]): LogLine[] {
+  const appTimes = appLines.map((line) => Date.parse(line.ts));
+  const errorTimes = errorLines.map((line) => Date.parse(line.ts));
+
+  // The only legitimate duplicate is a warn line written to both files. Never drop app.log
+  // lines, never drop error.log "error" lines, and never merge lines within the same file.
+  const appWarnKeys = new Set<string>();
+  for (const line of appLines) {
+    if (line.level === "warn") appWarnKeys.add(logLineKey(line));
+  }
+  const isDuplicateErrorWarn = (line: LogLine): boolean =>
+    line.level === "warn" && appWarnKeys.has(logLineKey(line));
+
+  const merged: LogLine[] = [];
+  let appIndex = 0;
+  let errorIndex = 0;
+
+  while (appIndex < appLines.length && errorIndex < errorLines.length) {
+    const appLine = appLines[appIndex];
+    const errorLine = errorLines[errorIndex];
+    if (appLineIsNewer(appLine, appTimes[appIndex], errorLine, errorTimes[errorIndex])) {
+      merged.push(appLine);
+      appIndex += 1;
+      continue;
+    }
+    errorIndex += 1;
+    if (!isDuplicateErrorWarn(errorLine)) merged.push(errorLine);
+  }
+
+  while (appIndex < appLines.length) {
+    merged.push(appLines[appIndex]);
+    appIndex += 1;
+  }
+
+  while (errorIndex < errorLines.length) {
+    const errorLine = errorLines[errorIndex];
+    errorIndex += 1;
+    if (!isDuplicateErrorWarn(errorLine)) merged.push(errorLine);
+  }
+
+  return merged;
+}
+
 // ─── GET /api/admin/health/logs ───────────────────────────────────────────────
 // Read combined server logs (app.log + error.log) with filtering and cursor pagination. Admin-only.
 export async function GET(req: NextRequest) {
@@ -25,26 +88,7 @@ export async function GET(req: NextRequest) {
     const appLines = readLogLines(logDir, "app.log");
     const errorLines = readLogLines(logDir, "error.log");
 
-    const combined = [...appLines, ...errorLines];
-    combined.sort((a, b) => {
-      const aTime = Date.parse(a.ts);
-      const bTime = Date.parse(b.ts);
-      if (Number.isFinite(aTime) && Number.isFinite(bTime)) {
-        return bTime - aTime;
-      }
-      return b.ts.localeCompare(a.ts);
-    });
-
-    // Remove duplicates (e.g. warn lines logged to both app.log and error.log)
-    const seen = new Set<string>();
-    const uniqueLines: LogLine[] = [];
-    for (const line of combined) {
-      const key = `${line.ts}\0${line.source}\0${line.level}\0${line.msg}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueLines.push(line);
-      }
-    }
+    const uniqueLines = mergeLogLines(appLines, errorLines);
 
     const url = new URL(req.url);
     const rawLevel = url.searchParams.get("level")?.trim().toLowerCase();

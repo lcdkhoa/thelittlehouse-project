@@ -240,4 +240,125 @@ describe("GET /api/admin/health/logs", () => {
     expect(json2.data.items).toHaveLength(50);
     expect(json2.data.nextCursor).toBeNull();
   });
+
+  it("keeps two identical error lines from parallel requests", async () => {
+    const infoLine = {
+      ts: "2026-11-13T09:00:00.000Z",
+      level: "info",
+      source: "auth",
+      msg: "User signed in",
+      version: "1.0.0",
+    };
+    const errorLine = {
+      ts: "2026-11-13T10:00:00.000Z",
+      level: "error",
+      source: "api",
+      msg: "Internal server error",
+      version: "1.0.0",
+    };
+
+    fs.writeFileSync(path.join(tempDir, "app.log"), `${JSON.stringify(infoLine)}\n`, "utf8");
+    // Two parallel requests failed in the same millisecond → byte-identical error lines.
+    fs.writeFileSync(
+      path.join(tempDir, "error.log"),
+      `${JSON.stringify(errorLine)}\n${JSON.stringify(errorLine)}\n`,
+      "utf8",
+    );
+
+    const res = await GET(makeReq("?level=all"));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(json.data.items).toHaveLength(3);
+    expect(json.data.items[0].level).toBe("error");
+    expect(json.data.items[1].level).toBe("error");
+    expect(json.data.items[2].level).toBe("info");
+  });
+
+  it("drops only the error.log copy of a warn line that is also in app.log", async () => {
+    const warnLine = {
+      ts: "2026-11-13T09:05:00.000Z",
+      level: "warn",
+      source: "cron",
+      msg: "Media purge item failed",
+      version: "1.0.0",
+    };
+    const errorLine = {
+      ts: "2026-11-13T09:10:00.000Z",
+      level: "error",
+      source: "api",
+      msg: "Internal server error",
+      version: "1.0.0",
+    };
+
+    fs.writeFileSync(path.join(tempDir, "app.log"), `${JSON.stringify(warnLine)}\n`, "utf8");
+    // error.log holds the same serialized warn line plus a real error line.
+    fs.writeFileSync(
+      path.join(tempDir, "error.log"),
+      `${JSON.stringify(warnLine)}\n${JSON.stringify(errorLine)}\n`,
+      "utf8",
+    );
+
+    const res = await GET(makeReq("?level=all"));
+    const json = await res.json();
+
+    expect(json.data.items).toHaveLength(2);
+    expect(json.data.items[0].ts).toBe("2026-11-13T09:10:00.000Z");
+    expect(json.data.items[0].level).toBe("error");
+    expect(json.data.items[1].ts).toBe("2026-11-13T09:05:00.000Z");
+    expect(json.data.items[1].level).toBe("warn");
+  });
+
+  it("merges newest first without re-sorting", async () => {
+    const appNewest = {
+      ts: "2026-11-13T10:05:00.000Z",
+      level: "info",
+      source: "api",
+      msg: "app.log newest",
+      version: "1.0.0",
+    };
+    const appOldest = {
+      ts: "2026-11-13T10:01:00.000Z",
+      level: "info",
+      source: "api",
+      msg: "app.log oldest",
+      version: "1.0.0",
+    };
+    const errorNewer = {
+      ts: "2026-11-13T10:04:00.000Z",
+      level: "error",
+      source: "api",
+      msg: "error.log newer",
+      version: "1.0.0",
+    };
+    const errorOlder = {
+      ts: "2026-11-13T10:02:00.000Z",
+      level: "error",
+      source: "api",
+      msg: "error.log older",
+      version: "1.0.0",
+    };
+
+    // Files are appended oldest → newest; readLogLines returns newest → oldest.
+    fs.writeFileSync(
+      path.join(tempDir, "app.log"),
+      `${JSON.stringify(appOldest)}\n${JSON.stringify(appNewest)}\n`,
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(tempDir, "error.log"),
+      `${JSON.stringify(errorOlder)}\n${JSON.stringify(errorNewer)}\n`,
+      "utf8",
+    );
+
+    const res = await GET(makeReq("?level=all"));
+    const json = await res.json();
+
+    expect(json.data.items.map((item: { ts: string }) => item.ts)).toEqual([
+      "2026-11-13T10:05:00.000Z",
+      "2026-11-13T10:04:00.000Z",
+      "2026-11-13T10:02:00.000Z",
+      "2026-11-13T10:01:00.000Z",
+    ]);
+  });
 });
