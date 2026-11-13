@@ -780,4 +780,248 @@ describe("UserActionsPanel", () => {
       expect(replace).toHaveBeenCalledWith("/admin/users/u1?foo=bar");
     });
   });
+
+  describe("devices and sign-ins tab (Task 12)", () => {
+    const mockLogins = (statsOverrides = {}, itemsOverrides: unknown[] = []) => {
+      const stats = {
+        deviceCount24h: 1,
+        ipCount24h: 1,
+        limit: 1,
+        tier: "free",
+        lastWarningAt: null,
+        ...statsOverrides,
+      };
+      const items =
+        itemsOverrides.length > 0
+          ? itemsOverrides
+          : [
+              {
+                id: "l1",
+                userId: "u1",
+                createdAt: "2026-11-13T09:41:00.000Z",
+                ip: "113.161.1.1",
+                userAgent:
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+                method: "google",
+                deviceShort: "c1f7a2",
+              },
+            ];
+      return { stats, items };
+    };
+
+    it("renders warning box and 2 buttons when deviceCount24h exceeds limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 7, ipCount24h: 3, limit: 3, tier: "premium" }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/7 distinct devices in 24 hours/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send warning" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+    });
+
+    it("renders 2 buttons without warning box when not over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 1, ipCount24h: 1, limit: 3, tier: "premium" }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Send warning" })).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/distinct devices in 24 hours/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+    });
+
+    it("disables sign out all devices when isSelf", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 1, ipCount24h: 1, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ isSelf: true });
+
+      const revokeAllBtn = await screen.findByRole("button", { name: "Sign out all devices" });
+      expect(revokeAllBtn).toBeDisabled();
+    });
+
+    it("shows 409 error inside confirmation dialog and not as a toast", async () => {
+      const u = userEvent.setup();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          if (
+            typeof url === "string" &&
+            url.includes("/login-warning") &&
+            init?.method === "POST"
+          ) {
+            return {
+              ok: false,
+              status: 409,
+              json: async () => ({ success: false, error: "admin.loginWarning.tooSoon" }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+
+      const sendBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(sendBtn);
+
+      const confirmBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(confirmBtn);
+
+      expect(
+        await screen.findByText(/A warning was already sent to this account/i),
+      ).toBeInTheDocument();
+    });
+
+    it("renders IPv6 with /64 and login method chips with correct labels", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 2, ipCount24h: 2, limit: 3 }, [
+                  {
+                    id: "l1",
+                    userId: "u1",
+                    createdAt: "2026-11-13T09:41:00.000Z",
+                    ip: "2001:db8::1",
+                    userAgent:
+                      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+                    method: "google",
+                    deviceShort: "c1f7a2",
+                  },
+                  {
+                    id: "l2",
+                    userId: "u1",
+                    createdAt: "2026-11-13T09:12:00.000Z",
+                    ip: "27.72.1.1",
+                    userAgent:
+                      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+                    method: "password",
+                    deviceShort: null,
+                  },
+                ]),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText("2001:db8::1/64")).toBeInTheDocument();
+      expect(screen.getByText("27.72.1.1")).toBeInTheDocument();
+      expect(screen.getByText("Google")).toBeInTheDocument();
+      expect(screen.getByText("Password")).toBeInTheDocument();
+    });
+
+    it("updates last warning after sending warning successfully", async () => {
+      const u = userEvent.setup();
+      let warningSent = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({
+                  deviceCount24h: 5,
+                  ipCount24h: 2,
+                  limit: 1,
+                  lastWarningAt: warningSent ? "2026-11-13T10:00:00.000Z" : null,
+                }),
+              }),
+            };
+          }
+          if (
+            typeof url === "string" &&
+            url.includes("/login-warning") &&
+            init?.method === "POST"
+          ) {
+            warningSent = true;
+            return { ok: true, json: async () => ({ success: true, warned: true }) };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/never sent/i)).toBeInTheDocument();
+      const sendBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(sendBtn);
+
+      const confirmBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(confirmBtn);
+
+      await waitFor(() => {
+        expect(screen.queryByText(/never sent/i)).not.toBeInTheDocument();
+      });
+    });
+  });
 });

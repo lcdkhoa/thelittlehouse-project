@@ -108,11 +108,29 @@ export function useAdminUserActions(user: AdminUserTarget) {
       t("admin.actions.unbanned"),
     );
 
+  const sendLoginWarning = (onSuccess?: () => void) =>
+    run(
+      "loginWarning",
+      () => call(`/api/admin/users/${user.id}/login-warning`, "POST"),
+      t("admin.detail.warningSent"),
+      onSuccess,
+    );
+
+  const revokeAll = (onSuccess?: () => void) =>
+    run(
+      "revokeAll",
+      () => call(`/api/admin/users/${user.id}/sessions/revoke-all`, "POST"),
+      t("admin.detail.revokedAll"),
+      onSuccess,
+    );
+
   return {
     changeTier,
     sendReset,
     ban,
     unban,
+    sendLoginWarning,
+    revokeAll,
     run,
     submit,
     busy: busyAction !== null,

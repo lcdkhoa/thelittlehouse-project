@@ -1,9 +1,23 @@
 "use client";
 
-import { Box, Button, Divider, MenuItem, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Divider,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -12,8 +26,11 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import MarginRow from "@/components/MarginRow";
 import AdminPageHeader from "../../components/AdminPageHeader";
-import { roleChipSx } from "@/app/admin/components/table-sx";
+import AdminEmptyState from "../../components/AdminEmptyState";
+import TimeMargin, { timeMarginCellSx } from "../../components/TimeMargin";
+import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
 import {
+  AlertIcon,
   BanIcon,
   CheckIcon,
   CrownIcon,
@@ -21,11 +38,14 @@ import {
   LockIcon,
   LogOutIcon,
   PlusIcon,
+  SendIcon,
   SwapHorizontalIcon,
   TrashIcon,
 } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import type { Translator } from "@/i18n";
+import { describeUserAgent } from "@/lib/user-agent";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 import { formatDate } from "@/utils/format";
@@ -67,6 +87,32 @@ function formatMonthYear(dateString: string): string {
     year: "numeric",
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(d);
+}
+
+function formatIp(ip: string | null | undefined): string {
+  if (!ip) return "—";
+  const trimmed = ip.trim();
+  if (trimmed.includes(":")) {
+    return trimmed.endsWith("/64") ? trimmed : `${trimmed}/64`;
+  }
+  return trimmed;
+}
+
+function formatLoginMethod(method: string | null | undefined, t: Translator): string {
+  switch (method) {
+    case "password":
+      return t("admin.detail.methodPassword");
+    case "google":
+      return t("admin.detail.methodGoogle");
+    case "magic-link":
+      return t("admin.detail.methodMagicLink");
+    case "email-verification":
+      return t("admin.detail.methodEmailVerification");
+    case "one-time-token":
+      return t("admin.detail.methodOneTimeToken");
+    default:
+      return t("admin.detail.methodOther");
+  }
 }
 
 interface PanelUser {
@@ -148,6 +194,8 @@ export default function UserActionsPanel({
     sendReset,
     ban: runBan,
     unban,
+    sendLoginWarning,
+    revokeAll: runRevokeAll,
     run,
     submit,
     busy,
@@ -166,6 +214,67 @@ export default function UserActionsPanel({
   const [impersonateDialog, setImpersonateDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [seatsDialog, setSeatsDialog] = useState(false);
+  const [warningDialog, setWarningDialog] = useState(false);
+  const [revokeAllDialog, setRevokeAllDialog] = useState(false);
+  const [loginsData, setLoginsData] = useState<{
+    stats: {
+      deviceCount24h: number;
+      ipCount24h: number;
+      limit: number;
+      tier: string;
+      lastWarningAt: string | null;
+    };
+    items: Array<{
+      id: string;
+      userId: string;
+      createdAt: string;
+      ip: string | null;
+      userAgent: string | null;
+      method: string | null;
+      deviceShort: string | null;
+    }>;
+  } | null>(null);
+  const [loadingLogins, setLoadingLogins] = useState(false);
+
+  const loadLogins = useCallback(async () => {
+    setLoadingLogins(true);
+    try {
+      const res = await call(`/api/admin/users/${user.id}/logins`, "GET");
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data?.stats) {
+          setLoginsData(json.data);
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoadingLogins(false);
+    }
+  }, [user.id]);
+
+  useEffect(() => {
+    if (activeTab === "devices" && !loginsData && !loadingLogins) {
+      void loadLogins();
+    }
+  }, [activeTab, loginsData, loadingLogins, loadLogins]);
+
+  const handleSendWarning = async () => {
+    const ok = await sendLoginWarning();
+    if (ok) {
+      setWarningDialog(false);
+      await loadLogins();
+    }
+  };
+
+  const handleRevokeAll = async () => {
+    const ok = await runRevokeAll();
+    if (ok) {
+      setRevokeAllDialog(false);
+      await loadLogins();
+      router.refresh();
+    }
+  };
 
   // The profile block keeps its OWN error state. Every action below calls
   // `run()`, which resets the shared hook — sharing it would silently wipe a red
@@ -297,7 +406,7 @@ export default function UserActionsPanel({
         breadcrumbs={[{ label: t("admin.nav.users"), href: "/admin/users" }, { label: user.name }]}
       />
 
-      {formError ? (
+      {formError && !warningDialog && !revokeAllDialog ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
           {formError}
         </ModernAlert>
@@ -694,6 +803,202 @@ export default function UserActionsPanel({
               p: 2.25,
             }}
           >
+            {loginsData?.stats && loginsData.stats.deviceCount24h > loginsData.stats.limit ? (
+              <Box
+                sx={(theme) => {
+                  const p = (theme.vars || theme).palette;
+                  return {
+                    border: "1px solid",
+                    borderColor: "warning.light",
+                    borderRadius: "var(--lh-radius-md)",
+                    p: 2,
+                    mb: 2.5,
+                    bgcolor: `rgba(${p.warning.mainChannel} / 0.08)`,
+                    display: "flex",
+                    gap: 1.5,
+                    alignItems: "center",
+                    flexWrap: { xs: "wrap", md: "nowrap" },
+                  };
+                }}
+              >
+                <Box sx={{ color: "warning.main", display: "flex", flexShrink: 0 }}>
+                  <AlertIcon size={24} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ color: "text.primary" }}>
+                    <Box component="strong" sx={{ color: "warning.dark" }}>
+                      {t("admin.detail.deviceWarningSummary", {
+                        deviceCount: loginsData.stats.deviceCount24h,
+                        ipCount: loginsData.stats.ipCount24h,
+                        limit: loginsData.stats.limit,
+                        tier: t(`admin.tiers.${loginsData.stats.tier}`),
+                      })}
+                    </Box>{" "}
+                    {t("admin.detail.deviceWarningLastSent", {
+                      time: loginsData.stats.lastWarningAt
+                        ? formatDate(loginsData.stats.lastWarningAt, locale, { withTime: true })
+                        : t("admin.detail.warningNeverSent"),
+                    })}
+                  </Typography>
+                </Box>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ flexShrink: 0, ml: { xs: 0, md: "auto" } }}
+                >
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    disabled={busy}
+                    startIcon={<SendIcon size={16} />}
+                    onClick={() => {
+                      reset();
+                      setWarningDialog(true);
+                    }}
+                  >
+                    {t("admin.detail.sendWarning")}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    size="small"
+                    disabled={busy || isSelf}
+                    startIcon={<LogOutIcon size={16} />}
+                    onClick={() => {
+                      reset();
+                      setRevokeAllDialog(true);
+                    }}
+                  >
+                    {t("admin.detail.revokeAll")}
+                  </Button>
+                </Stack>
+              </Box>
+            ) : (
+              <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mb: 2 }}>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  disabled={busy}
+                  startIcon={<SendIcon size={16} />}
+                  onClick={() => {
+                    reset();
+                    setWarningDialog(true);
+                  }}
+                >
+                  {t("admin.detail.sendWarning")}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  disabled={busy || isSelf}
+                  startIcon={<LogOutIcon size={16} />}
+                  onClick={() => {
+                    reset();
+                    setRevokeAllDialog(true);
+                  }}
+                >
+                  {t("admin.detail.revokeAll")}
+                </Button>
+              </Box>
+            )}
+
+            <Box sx={{ mb: 3 }}>
+              <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, mb: 1.5 }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-base)", fontWeight: 700 }}>
+                  {t("admin.detail.loginHistoryTitle")}
+                </Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 400 }}>
+                  {t("admin.detail.loginHistorySubtitle")}
+                </Typography>
+              </Box>
+              {loadingLogins && !loginsData ? (
+                <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+                  <CircularProgress size={24} />
+                </Box>
+              ) : !loginsData?.items || loginsData.items.length === 0 ? (
+                <AdminEmptyState message={t("admin.detail.noLoginEvents")} />
+              ) : (
+                <TableContainer
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: "var(--lh-radius-md)",
+                  }}
+                >
+                  <Table
+                    size="small"
+                    sx={adminTableSx}
+                    aria-label={t("admin.detail.loginHistoryTitle")}
+                  >
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: "action.hover" }}>
+                        <TableCell sx={{ ...timeMarginCellSx, fontWeight: 700, width: 140 }}>
+                          {t("admin.detail.colTime")}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, width: 180 }}>
+                          {t("admin.detail.colIp")}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>
+                          {t("admin.detail.colDevice")}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, width: 160 }}>
+                          {t("admin.detail.colMethod")}
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {loginsData.items.map((item) => (
+                        <TableRow key={item.id} hover>
+                          <TableCell sx={timeMarginCellSx}>
+                            <TimeMargin at={item.createdAt} />
+                          </TableCell>
+                          <TableCell sx={{ fontFamily: "var(--font-mono)" }}>
+                            {formatIp(item.ip)}
+                          </TableCell>
+                          <TableCell>
+                            <Box
+                              sx={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 0.5,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <Typography variant="body2" component="span">
+                                {describeUserAgent(item.userAgent)}
+                              </Typography>
+                              {item.deviceShort ? (
+                                <Typography
+                                  variant="body2"
+                                  component="span"
+                                  sx={{
+                                    fontFamily: "var(--font-mono)",
+                                    color: "text.secondary",
+                                  }}
+                                >
+                                  · {item.deviceShort}
+                                </Typography>
+                              ) : null}
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <ModernChip
+                              tone="neutral"
+                              label={formatLoginMethod(item.method, t)}
+                              size="small"
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Box>
+
+            <Divider sx={{ my: 2.5 }} />
+
             <Typography
               variant="h6"
               sx={{ mb: 1.5, fontSize: "var(--lh-text-base)", fontWeight: 700 }}
@@ -954,6 +1259,88 @@ export default function UserActionsPanel({
         }
       >
         <Typography variant="body2">{t("admin.actions.deleteUserConfirmBody")}</Typography>
+      </ModernDialog>
+
+      {/* Login warning confirm */}
+      <ModernDialog
+        open={warningDialog}
+        onClose={() => {
+          setWarningDialog(false);
+          reset();
+        }}
+        maxWidth="xs"
+        title={t("admin.detail.confirmWarningTitle")}
+        footer={
+          <>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => {
+                setWarningDialog(false);
+                reset();
+              }}
+              disabled={busy}
+            >
+              {t("common.cancel")}
+            </ModernButton>
+            <Button
+              variant="contained"
+              color="warning"
+              onClick={handleSendWarning}
+              disabled={busy}
+              loading={busyAction === "loginWarning"}
+            >
+              {t("admin.detail.sendWarning")}
+            </Button>
+          </>
+        }
+      >
+        {warningDialog && formError ? (
+          <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
+            {formError}
+          </ModernAlert>
+        ) : null}
+        <Typography variant="body2">{t("admin.detail.confirmWarningBody")}</Typography>
+      </ModernDialog>
+
+      {/* Revoke all sessions confirm */}
+      <ModernDialog
+        open={revokeAllDialog}
+        onClose={() => {
+          setRevokeAllDialog(false);
+          reset();
+        }}
+        maxWidth="xs"
+        title={t("admin.detail.confirmRevokeAllTitle")}
+        footer={
+          <>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => {
+                setRevokeAllDialog(false);
+                reset();
+              }}
+              disabled={busy}
+            >
+              {t("common.cancel")}
+            </ModernButton>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={handleRevokeAll}
+              disabled={busy}
+              loading={busyAction === "revokeAll"}
+            >
+              {t("admin.detail.confirmRevokeAllAction")}
+            </Button>
+          </>
+        }
+      >
+        {revokeAllDialog && formError ? (
+          <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
+            {formError}
+          </ModernAlert>
+        ) : null}
+        <Typography variant="body2">{t("admin.detail.confirmRevokeAllBody")}</Typography>
       </ModernDialog>
 
       <GrantSeatsDialog

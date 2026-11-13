@@ -131,4 +131,40 @@ describe("useAdminUserActions", () => {
     );
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("sendLoginWarning calls POST /api/admin/users/[id]/login-warning", async () => {
+    const { result } = renderHook(
+      () => useAdminUserActions({ id: "u1", banned: false, isSelf: false }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      const ok = await result.current.sendLoginWarning();
+      expect(ok).toBe(true);
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/users/u1/login-warning",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("revokeAll calls POST /api/admin/users/[id]/sessions/revoke-all", async () => {
+    const { result } = renderHook(
+      () => useAdminUserActions({ id: "u1", banned: false, isSelf: false }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      const ok = await result.current.revokeAll();
+      expect(ok).toBe(true);
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/users/u1/sessions/revoke-all",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
 });
