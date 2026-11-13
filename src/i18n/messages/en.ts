@@ -1264,6 +1264,8 @@ export const en: Messages = {
       colDevice: "Device",
       colMethod: "Method",
       noLoginEvents: "No sign-ins recorded in the last 30 days.",
+      loginsLoadError: "Could not load login history",
+      retryLogins: "Retry",
       methodPassword: "Password",
       methodGoogle: "Google",
       methodMagicLink: "Magic link",

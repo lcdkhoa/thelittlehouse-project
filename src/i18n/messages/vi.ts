@@ -1269,6 +1269,8 @@ export const vi = {
       colDevice: "Thiết bị",
       colMethod: "Cách đăng nhập",
       noLoginEvents: "Chưa có lượt đăng nhập nào trong 30 ngày qua.",
+      loginsLoadError: "Không thể tải dữ liệu đăng nhập",
+      retryLogins: "Thử lại",
       methodPassword: "Mật khẩu",
       methodGoogle: "Google",
       methodMagicLink: "Magic link",

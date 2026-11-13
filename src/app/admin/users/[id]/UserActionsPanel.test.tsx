@@ -1048,5 +1048,37 @@ describe("UserActionsPanel", () => {
         expect(screen.queryByText(/never sent/i)).not.toBeInTheDocument();
       });
     });
+
+    it("handles /logins 500 error: fetches only once, shows error and retry button, retries on click", async () => {
+      const u = userEvent.setup();
+      let fetchCount = 0;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: RequestInfo | URL) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            fetchCount++;
+            return Promise.resolve({
+              ok: false,
+              status: 500,
+              json: async () => ({ success: false, error: "Internal Server Error" }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      const retryBtn = await screen.findByRole("button", { name: /retry|thử lại/i });
+      expect(retryBtn).toBeInTheDocument();
+      expect(fetchCount).toBe(1);
+      expect(screen.queryByText(/chưa có lượt đăng nhập|no login events/i)).not.toBeInTheDocument();
+
+      await u.click(retryBtn);
+      await waitFor(() => {
+        expect(fetchCount).toBe(2);
+      });
+    });
   });
 });

@@ -38,6 +38,7 @@ import {
   LockIcon,
   LogOutIcon,
   PlusIcon,
+  RotateRightIcon,
   SendIcon,
   SwapHorizontalIcon,
   TrashIcon,
@@ -235,29 +236,34 @@ export default function UserActionsPanel({
     }>;
   } | null>(null);
   const [loadingLogins, setLoadingLogins] = useState(false);
+  const [loginsError, setLoginsError] = useState<string | null>(null);
 
   const loadLogins = useCallback(async () => {
     setLoadingLogins(true);
+    setLoginsError(null);
     try {
       const res = await call(`/api/admin/users/${user.id}/logins`, "GET");
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data?.stats) {
           setLoginsData(json.data);
+          setLoginsError(null);
+          return;
         }
       }
+      setLoginsError(t("admin.detail.loginsLoadError"));
     } catch {
-      // ignore
+      setLoginsError(t("admin.detail.loginsLoadError"));
     } finally {
       setLoadingLogins(false);
     }
-  }, [user.id]);
+  }, [user.id, t]);
 
   useEffect(() => {
-    if (activeTab === "devices" && !loginsData && !loadingLogins) {
+    if (activeTab === "devices" && !loginsData && !loadingLogins && !loginsError) {
       void loadLogins();
     }
-  }, [activeTab, loginsData, loadingLogins, loadLogins]);
+  }, [activeTab, loginsData, loadingLogins, loginsError, loadLogins]);
 
   const handleSendWarning = async () => {
     const ok = await sendLoginWarning();
@@ -903,6 +909,30 @@ export default function UserActionsPanel({
               </Box>
             )}
 
+            {loginsError && (
+              <ModernAlert severity="error" sx={{ mb: 2.5 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 1,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span>{loginsError}</span>
+                  <Button
+                    color="inherit"
+                    size="small"
+                    startIcon={<RotateRightIcon size={16} />}
+                    onClick={() => void loadLogins()}
+                  >
+                    {t("admin.detail.retryLogins")}
+                  </Button>
+                </Box>
+              </ModernAlert>
+            )}
+
             <Box sx={{ mb: 3 }}>
               <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, mb: 1.5 }}>
                 <Typography variant="h6" sx={{ fontSize: "var(--lh-text-base)", fontWeight: 700 }}>
@@ -916,7 +946,7 @@ export default function UserActionsPanel({
                 <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
                   <CircularProgress size={24} />
                 </Box>
-              ) : !loginsData?.items || loginsData.items.length === 0 ? (
+              ) : loginsError ? null : !loginsData?.items || loginsData.items.length === 0 ? (
                 <AdminEmptyState message={t("admin.detail.noLoginEvents")} />
               ) : (
                 <TableContainer
