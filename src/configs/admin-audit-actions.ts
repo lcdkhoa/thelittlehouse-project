@@ -29,6 +29,10 @@ export const ADMIN_AUDIT_ACTIONS = [
   "discount.delete",
   "discount.update",
   "DOWNLOAD",
+  // Trạng thái theo dõi lỗi hệ thống của admin (/admin/health)
+  "error_issue.ignored",
+  "error_issue.open",
+  "error_issue.resolved",
   "feature.create",
   "feature.delete",
   "feature.update",
@@ -68,6 +72,7 @@ export const ADMIN_AUDIT_RESOURCES = [
   "course",
   "course_backup",
   "discount",
+  "error_issue",
   "feature",
   "media_asset",
   "order",
