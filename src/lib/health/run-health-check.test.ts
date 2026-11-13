@@ -433,6 +433,12 @@ describe("resolveLiveHealthSummary", () => {
     prismaMock.cronRun.findMany.mockResolvedValue([]);
   });
 
+  it("resolves to null immediately without querying cron runs when snapshot is null", async () => {
+    const res = await resolveLiveHealthSummary(null, now);
+    expect(res).toBeNull();
+    expect(prismaMock.cronRun.findMany).not.toHaveBeenCalled();
+  });
+
   it("excludes only its own in-progress run when querying latest cron runs", async () => {
     await resolveLiveHealthSummary(snapshot, now);
 

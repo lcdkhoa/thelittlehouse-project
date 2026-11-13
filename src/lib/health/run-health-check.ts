@@ -83,24 +83,17 @@ export async function resolveLiveHealthSummary(
   snapshot: HealthSummary | null,
   now: Date = new Date(),
 ): Promise<HealthSummary | null> {
-  const base: HealthSummary = snapshot
-    ? { ...snapshot, crons: [...snapshot.crons], openIncidents: [...snapshot.openIncidents] }
-    : {
-        checkedAt: "",
-        version: process.env.NEXT_PUBLIC_APP_VERSION ?? "dev",
-        db: { ok: false, ms: null },
-        logDir: { ok: false, usedBytes: null, freeBytes: null },
-        crons: [],
-        openIncidents: [],
-        errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
-        alertEmailsConfigured: getAlertRecipients().length > 0,
-        bulletinSent: 0,
-        purged: { cronRuns: 0, loginEvents: 0 },
-      };
+  if (!snapshot) return null;
 
-  const checkedAtMs = snapshot?.checkedAt ? Date.parse(snapshot.checkedAt) : NaN;
+  const base: HealthSummary = {
+    ...snapshot,
+    crons: [...snapshot.crons],
+    openIncidents: [...snapshot.openIncidents],
+  };
+
+  const checkedAtMs = snapshot.checkedAt ? Date.parse(snapshot.checkedAt) : NaN;
   const isHealthCheckOverdue =
-    !snapshot || Number.isNaN(checkedAtMs) || now.getTime() - checkedAtMs > 30 * 60 * 1000;
+    Number.isNaN(checkedAtMs) || now.getTime() - checkedAtMs > 30 * 60 * 1000;
 
   const jobNames = CRON_JOBS.map((j) => j.name);
   const latestRuns = await findLatestCronRuns(jobNames);
