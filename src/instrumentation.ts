@@ -1,7 +1,5 @@
 import type { InstrumentationOnRequestError } from "next/dist/server/instrumentation/types";
 import { checkEnv, formatEnvReport } from "@/lib/env-requirements";
-import { reportError } from "@/lib/observability";
-import { redactUrl } from "@/lib/observability/redact";
 
 /**
  * Next runs this once when the server process starts (`register()` — Next 16,
@@ -46,15 +44,22 @@ export async function register(): Promise<void> {
  * Next 16 instrumentation hook for server/render errors
  * (node_modules/next/dist/server/instrumentation/types.d.ts:8-12).
  */
-export const onRequestError: InstrumentationOnRequestError = async (err, request, _context) => {
+export const onRequestError: InstrumentationOnRequestError = async (err, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { reportError } = await import("@/lib/observability");
+  const { redactUrl } = await import("@/lib/observability/redact");
+
   const ray = request.headers["cf-ray"];
   const requestId = typeof ray === "string" ? ray : Array.isArray(ray) ? ray[0] : undefined;
   reportError(err, {
     source: "render",
     method: request.method,
-    route: redactUrl(request.path),
+    route: `${request.method} ${context.routePath}`,
     status: 500,
+    fields: {
+      path: redactUrl(request.path),
+      routeType: context.routeType,
+    },
     ...(requestId ? { requestId } : {}),
   });
 };

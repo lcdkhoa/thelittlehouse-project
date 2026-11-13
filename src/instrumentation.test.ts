@@ -99,17 +99,39 @@ describe("onRequestError", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("reports render errors with redacted path and status 500 on nodejs runtime", async () => {
+  it("groups render errors on different slugs under the same routePath fingerprint and records fields.path", async () => {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");
     vi.resetModules();
     const { onRequestError } = await import("./instrumentation");
 
+    const makeError = () => {
+      const err = new Error("render crash");
+      err.stack =
+        "Error: render crash\n    at node_modules/next/dist/compiled/react/index.js:10:20";
+      return err;
+    };
+
     await onRequestError!(
-      new Error("RSC render failed"),
+      makeError(),
       {
-        path: "/courses/math?share=secret123&page=1",
+        path: "/courses/a?share=secret123",
         method: "GET",
-        headers: { "cf-ray": "ray-render-xyz" },
+        headers: { "cf-ray": "ray-1" },
+      },
+      {
+        routerKind: "App Router",
+        routePath: "/courses/[slug]",
+        routeType: "render",
+        revalidateReason: undefined,
+      },
+    );
+
+    await onRequestError!(
+      makeError(),
+      {
+        path: "/courses/b",
+        method: "GET",
+        headers: { "cf-ray": "ray-2" },
       },
       {
         routerKind: "App Router",
@@ -122,12 +144,18 @@ describe("onRequestError", () => {
     const logFile = path.join(tmpDir, "error.log");
     expect(fs.existsSync(logFile)).toBe(true);
     const lines = fs.readFileSync(logFile, "utf8").trim().split("\n");
-    const last = JSON.parse(lines.at(-1)!);
-    expect(last.source).toBe("render");
-    expect(last.status).toBe(500);
-    expect(last.method).toBe("GET");
-    expect(last.route).toBe("/courses/math?share=***&page=1");
-    expect(last.requestId).toBe("ray-render-xyz");
+    expect(lines).toHaveLength(2);
+    const line1 = JSON.parse(lines[0]);
+    const line2 = JSON.parse(lines[1]);
+
+    expect(line1.route).toBe("GET /courses/[slug]");
+    expect(line2.route).toBe("GET /courses/[slug]");
+    expect(line1.fp).toBeDefined();
+    expect(line1.fp).toBe(line2.fp);
+    expect(line1.fields?.path).toBe("/courses/a?share=***");
+    expect(line1.fields?.routeType).toBe("render");
+    expect(line2.fields?.path).toBe("/courses/b");
+    expect(line2.fields?.routeType).toBe("render");
   });
 
   it("ignores errors on edge runtime", async () => {
