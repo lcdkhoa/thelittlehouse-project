@@ -90,13 +90,68 @@ function formatMonthYear(dateString: string): string {
   }).format(d);
 }
 
-function formatIp(ip: string | null | undefined): string {
+export function formatIp(ip: string | null | undefined): string {
   if (!ip) return "—";
   const trimmed = ip.trim();
-  if (trimmed.includes(":")) {
-    return trimmed.endsWith("/64") ? trimmed : `${trimmed}/64`;
+  if (!trimmed.includes(":")) return trimmed;
+
+  const raw = trimmed.endsWith("/64") ? trimmed.slice(0, -3) : trimmed;
+  if (raw === "::" || raw === "") return "::/64";
+
+  let parts: string[];
+  if (raw.includes("::")) {
+    const [left, right] = raw.split("::");
+    const leftParts = left ? left.split(":") : [];
+    const rightParts = right ? right.split(":") : [];
+    const missing = 8 - (leftParts.length + rightParts.length);
+    const mid = Array.from({ length: Math.max(0, missing) }, () => "0");
+    parts = [...leftParts, ...mid, ...rightParts];
+  } else {
+    parts = raw.split(":");
   }
-  return trimmed;
+
+  const normalized = parts.map((p) => {
+    const hex = p.toLowerCase().replace(/^0+/, "");
+    return hex.length === 0 ? "0" : hex;
+  });
+
+  let bestStart = -1;
+  let bestLen = 0;
+  let curStart = -1;
+  let curLen = 0;
+
+  for (let i = 0; i < normalized.length; i++) {
+    if (normalized[i] === "0") {
+      if (curStart === -1) {
+        curStart = i;
+        curLen = 1;
+      } else {
+        curLen++;
+      }
+      if (curLen > bestLen) {
+        bestStart = curStart;
+        bestLen = curLen;
+      }
+    } else {
+      curStart = -1;
+      curLen = 0;
+    }
+  }
+
+  let compressed: string;
+  if (bestLen > 0) {
+    if (bestLen === normalized.length) {
+      compressed = "::";
+    } else {
+      const left = normalized.slice(0, bestStart).join(":");
+      const right = normalized.slice(bestStart + bestLen).join(":");
+      compressed = `${left}::${right}`;
+    }
+  } else {
+    compressed = normalized.join(":");
+  }
+
+  return `${compressed}/64`;
 }
 
 function formatLoginMethod(method: string | null | undefined, t: Translator): string {
@@ -850,7 +905,7 @@ export default function UserActionsPanel({
                 <Stack
                   direction="row"
                   spacing={1}
-                  sx={{ flexShrink: 0, ml: { xs: 0, md: "auto" } }}
+                  sx={{ flexShrink: 0, ml: { xs: 0, md: "auto" }, flexWrap: "wrap" }}
                 >
                   <Button
                     variant="outlined"
@@ -880,7 +935,15 @@ export default function UserActionsPanel({
                 </Stack>
               </Box>
             ) : (
-              <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mb: 2 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: 1,
+                  mb: 2,
+                  flexWrap: "wrap",
+                }}
+              >
                 <Button
                   variant="outlined"
                   size="small"
@@ -954,11 +1017,15 @@ export default function UserActionsPanel({
                     border: "1px solid",
                     borderColor: "divider",
                     borderRadius: "var(--lh-radius-md)",
+                    overflowX: "auto",
                   }}
                 >
                   <Table
                     size="small"
-                    sx={adminTableSx}
+                    sx={{
+                      ...adminTableSx,
+                      minWidth: 640,
+                    }}
                     aria-label={t("admin.detail.loginHistoryTitle")}
                   >
                     <TableHead>
@@ -983,7 +1050,7 @@ export default function UserActionsPanel({
                           <TableCell sx={timeMarginCellSx}>
                             <TimeMargin at={item.createdAt} />
                           </TableCell>
-                          <TableCell sx={{ fontFamily: "var(--font-mono)" }}>
+                          <TableCell sx={{ fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
                             {formatIp(item.ip)}
                           </TableCell>
                           <TableCell>

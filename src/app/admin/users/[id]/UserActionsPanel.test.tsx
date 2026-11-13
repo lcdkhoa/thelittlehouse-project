@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { formatDate } from "@/utils/format";
-import UserActionsPanel from "./UserActionsPanel";
+import UserActionsPanel, { formatIp } from "./UserActionsPanel";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -1079,6 +1079,32 @@ describe("UserActionsPanel", () => {
       await waitFor(() => {
         expect(fetchCount).toBe(2);
       });
+    });
+  });
+
+  describe("formatIp", () => {
+    it("handles null / undefined / empty", () => {
+      expect(formatIp(null)).toBe("—");
+      expect(formatIp(undefined)).toBe("—");
+      expect(formatIp("")).toBe("—");
+    });
+
+    it("keeps IPv4 unchanged", () => {
+      expect(formatIp("192.168.1.1")).toBe("192.168.1.1");
+      expect(formatIp("10.0.0.1")).toBe("10.0.0.1");
+    });
+
+    it("compresses IPv6 and appends /64", () => {
+      expect(formatIp("2402:0800:6123:abcd:0000:0000:0000:0000")).toBe("2402:800:6123:abcd::/64");
+      expect(formatIp("2402:0800:6123:abcd:0000:0000:0000:0000/64")).toBe(
+        "2402:800:6123:abcd::/64",
+      );
+    });
+
+    it("compresses all-zeros IPv6 to ::/64", () => {
+      expect(formatIp("0000:0000:0000:0000:0000:0000:0000:0000")).toBe("::/64");
+      expect(formatIp("::")).toBe("::/64");
+      expect(formatIp("::/64")).toBe("::/64");
     });
   });
 });

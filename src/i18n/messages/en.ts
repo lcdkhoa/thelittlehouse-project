@@ -1244,7 +1244,7 @@ export const en: Messages = {
       tabDevices: "Devices & sign-ins ({count})",
       tabAudit: "Audit log ({count})",
       deviceWarningSummary:
-        "{deviceCount} distinct devices in 24 hours ({ipCount} IPs), exceeding the {limit}-device limit for the {tier} plan.",
+        "{deviceCount} distinct devices in 24 hours ({ipCount} IPs), exceeding the {limit}-device limit for {tier}.",
       deviceWarningLastSent: "Last warning: {time}.",
       warningNeverSent: "never sent",
       sendWarning: "Send warning",

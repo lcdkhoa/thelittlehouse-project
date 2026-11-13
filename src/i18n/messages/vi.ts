@@ -1248,7 +1248,7 @@ export const vi = {
       tabDevices: "Thiết bị & đăng nhập ({count})",
       tabAudit: "Nhật ký ({count})",
       deviceWarningSummary:
-        "{deviceCount} thiết bị khác nhau trong 24 giờ ({ipCount} IP), vượt giới hạn {limit} thiết bị của gói {tier}.",
+        "{deviceCount} thiết bị khác nhau trong 24 giờ ({ipCount} IP), vượt giới hạn {limit} thiết bị của {tier}.",
       deviceWarningLastSent: "Cảnh báo gần nhất: {time}.",
       warningNeverSent: "chưa gửi",
       sendWarning: "Gửi cảnh báo",
