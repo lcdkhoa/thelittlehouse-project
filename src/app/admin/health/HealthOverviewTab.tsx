@@ -26,8 +26,7 @@ interface HealthOverviewTabProps {
 }
 
 export default function HealthOverviewTab({ summary, version, uptimeSec }: HealthOverviewTabProps) {
-  const { t, locale } = useTranslation();
-  const loc = locale === "vi" ? "vi" : "en";
+  const { t } = useTranslation();
 
   if (!summary) {
     return <AdminEmptyState message={t("admin.health.emptySummary")} />;
@@ -129,7 +128,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
             {version}
           </Typography>
           <Typography sx={{ fontSize: "var(--lh-text-2xs)", color: "text.secondary", mt: 0.25 }}>
-            {formatUptime(uptimeSec, loc)}
+            {formatUptime(uptimeSec, t)}
           </Typography>
         </Box>
 
@@ -342,7 +341,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ fontSize: "var(--lh-text-xs)", whiteSpace: "nowrap" }}>
-                      {formatCronSchedule(job.schedule, loc)}
+                      {formatCronSchedule(job.schedule, t)}
                     </TableCell>
                     <TableCell>
                       <Chip
@@ -360,7 +359,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                       —
                     </TableCell>
                     <TableCell sx={{ fontSize: "var(--lh-text-xs)", whiteSpace: "nowrap" }}>
-                      {cronStatus?.nextRunAt ? formatNextRun(cronStatus.nextRunAt, loc) : "—"}
+                      {cronStatus?.nextRunAt ? formatNextRun(cronStatus.nextRunAt, t) : "—"}
                     </TableCell>
                   </TableRow>
                 );

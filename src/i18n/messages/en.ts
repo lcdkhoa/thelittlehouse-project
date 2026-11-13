@@ -1531,6 +1531,15 @@ export const en: Messages = {
       errorNotFound: "No error found matching this fingerprint.",
       updateSuccess: "Error status updated",
       updateFailed: "Failed to update error status",
+      format: {
+        uptimeDaysHours: "running for {days}d {hours}h",
+        uptimeHoursMinutes: "running for {hours}h {minutes}m",
+        uptimeMinutes: "running for {n}m",
+        cronEveryMinutes: "every {n}m",
+        cronDaily: "{time} daily",
+        nextRunMissed: "missed {time}",
+        nextRunTomorrow: "tomorrow {time}",
+      },
     },
   },
   // Marketing landing (D-387): toàn bộ copy nằm ở

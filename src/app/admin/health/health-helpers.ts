@@ -1,20 +1,19 @@
 import type { CronSchedule } from "@/lib/cron/registry";
+import type { Translator } from "@/i18n";
 
-export function formatUptime(seconds: number, locale: "vi" | "en"): string {
+export function formatUptime(seconds: number, t: Translator): string {
   const safeSec = Math.max(0, Math.floor(seconds));
   const days = Math.floor(safeSec / 86400);
   const hours = Math.floor((safeSec % 86400) / 3600);
   const minutes = Math.floor((safeSec % 3600) / 60);
 
-  if (locale === "vi") {
-    if (days > 0) return `chạy liên tục ${days} ngày ${hours} giờ`;
-    if (hours > 0) return `chạy liên tục ${hours} giờ ${minutes} phút`;
-    return `chạy liên tục ${minutes} phút`;
-  } else {
-    if (days > 0) return `running for ${days}d ${hours}h`;
-    if (hours > 0) return `running for ${hours}h ${minutes}m`;
-    return `running for ${minutes}m`;
+  if (days > 0) {
+    return t("admin.health.format.uptimeDaysHours", { days, hours, d: days, h: hours });
   }
+  if (hours > 0) {
+    return t("admin.health.format.uptimeHoursMinutes", { hours, minutes, h: hours, m: minutes });
+  }
+  return t("admin.health.format.uptimeMinutes", { n: minutes, minutes });
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
@@ -34,11 +33,12 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${sec.toFixed(1)} s`;
 }
 
-export function formatCronSchedule(schedule: CronSchedule, locale: "vi" | "en"): string {
+export function formatCronSchedule(schedule: CronSchedule, t: Translator): string {
   if ("everyMinutes" in schedule) {
-    return locale === "vi"
-      ? `mỗi ${schedule.everyMinutes} phút`
-      : `every ${schedule.everyMinutes}m`;
+    return t("admin.health.format.cronEveryMinutes", {
+      n: schedule.everyMinutes,
+      minutes: schedule.everyMinutes,
+    });
   }
 
   const d = new Date(Date.UTC(2026, 0, 1, schedule.dailyAtUtc.hour, schedule.dailyAtUtc.minute));
@@ -49,12 +49,12 @@ export function formatCronSchedule(schedule: CronSchedule, locale: "vi" | "en"):
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(d);
 
-  return locale === "vi" ? `${timeStr} hằng ngày` : `${timeStr} daily`;
+  return t("admin.health.format.cronDaily", { time: timeStr });
 }
 
 export function formatNextRun(
   nextIso: string | Date | null | undefined,
-  locale: "vi" | "en",
+  t: Translator,
   now: Date = new Date(),
 ): string {
   if (!nextIso) return "—";
@@ -80,12 +80,12 @@ export function formatNextRun(
 
   if (nextYmd === nowYmd) {
     if (nextDate.getTime() < now.getTime()) {
-      return locale === "vi" ? `đã lỡ ${timeStr}` : `missed ${timeStr}`;
+      return t("admin.health.format.nextRunMissed", { time: timeStr });
     }
     return timeStr;
   }
 
-  return locale === "vi" ? `mai ${timeStr}` : `tomorrow ${timeStr}`;
+  return t("admin.health.format.nextRunTomorrow", { time: timeStr });
 }
 
 export interface MaskedStackResult {

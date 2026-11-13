@@ -1532,6 +1532,15 @@ export const vi = {
       errorNotFound: "Không tìm thấy lỗi tương ứng với dấu vân tay này.",
       updateSuccess: "Đã cập nhật trạng thái lỗi",
       updateFailed: "Cập nhật trạng thái thất bại",
+      format: {
+        uptimeDaysHours: "chạy liên tục {days} ngày {hours} giờ",
+        uptimeHoursMinutes: "chạy liên tục {hours} giờ {minutes} phút",
+        uptimeMinutes: "chạy liên tục {n} phút",
+        cronEveryMinutes: "mỗi {n} phút",
+        cronDaily: "{time} hằng ngày",
+        nextRunMissed: "đã lỡ {time}",
+        nextRunTomorrow: "mai {time}",
+      },
     },
   },
   // Marketing landing (D-387): toàn bộ copy nằm ở

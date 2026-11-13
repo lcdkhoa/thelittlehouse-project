@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTranslator } from "@/i18n";
 import {
   formatBytes,
   formatCronSchedule,
@@ -8,24 +9,27 @@ import {
   maskStackLines,
 } from "./health-helpers";
 
+const tVi = createTranslator("vi");
+const tEn = createTranslator("en");
+
 describe("health-helpers", () => {
   describe("formatUptime", () => {
     it("formats days and hours in vi and en", () => {
       const sec = 3 * 86400 + 4 * 3600 + 120;
-      expect(formatUptime(sec, "vi")).toBe("chạy liên tục 3 ngày 4 giờ");
-      expect(formatUptime(sec, "en")).toBe("running for 3d 4h");
+      expect(formatUptime(sec, tVi)).toBe("chạy liên tục 3 ngày 4 giờ");
+      expect(formatUptime(sec, tEn)).toBe("running for 3d 4h");
     });
 
     it("formats hours and minutes when under 1 day", () => {
       const sec = 2 * 3600 + 15 * 60;
-      expect(formatUptime(sec, "vi")).toBe("chạy liên tục 2 giờ 15 phút");
-      expect(formatUptime(sec, "en")).toBe("running for 2h 15m");
+      expect(formatUptime(sec, tVi)).toBe("chạy liên tục 2 giờ 15 phút");
+      expect(formatUptime(sec, tEn)).toBe("running for 2h 15m");
     });
 
     it("formats minutes when under 1 hour", () => {
       const sec = 42 * 60;
-      expect(formatUptime(sec, "vi")).toBe("chạy liên tục 42 phút");
-      expect(formatUptime(sec, "en")).toBe("running for 42m");
+      expect(formatUptime(sec, tVi)).toBe("chạy liên tục 42 phút");
+      expect(formatUptime(sec, tEn)).toBe("running for 42m");
     });
   });
 
@@ -51,21 +55,21 @@ describe("health-helpers", () => {
 
   describe("formatCronSchedule", () => {
     it("formats everyMinutes", () => {
-      expect(formatCronSchedule({ everyMinutes: 10 }, "vi")).toBe("mỗi 10 phút");
-      expect(formatCronSchedule({ everyMinutes: 10 }, "en")).toBe("every 10m");
+      expect(formatCronSchedule({ everyMinutes: 10 }, tVi)).toBe("mỗi 10 phút");
+      expect(formatCronSchedule({ everyMinutes: 10 }, tEn)).toBe("every 10m");
     });
 
     it("formats dailyAtUtc into VN time (UTC+7)", () => {
       // 02:00 UTC = 09:00 VN
-      expect(formatCronSchedule({ dailyAtUtc: { hour: 2, minute: 0 } }, "vi")).toBe(
+      expect(formatCronSchedule({ dailyAtUtc: { hour: 2, minute: 0 } }, tVi)).toBe(
         "09:00 hằng ngày",
       );
-      expect(formatCronSchedule({ dailyAtUtc: { hour: 2, minute: 0 } }, "en")).toBe("09:00 daily");
+      expect(formatCronSchedule({ dailyAtUtc: { hour: 2, minute: 0 } }, tEn)).toBe("09:00 daily");
       // 05:00 UTC = 12:00 VN
-      expect(formatCronSchedule({ dailyAtUtc: { hour: 5, minute: 0 } }, "vi")).toBe(
+      expect(formatCronSchedule({ dailyAtUtc: { hour: 5, minute: 0 } }, tVi)).toBe(
         "12:00 hằng ngày",
       );
-      expect(formatCronSchedule({ dailyAtUtc: { hour: 5, minute: 0 } }, "en")).toBe("12:00 daily");
+      expect(formatCronSchedule({ dailyAtUtc: { hour: 5, minute: 0 } }, tEn)).toBe("12:00 daily");
     });
   });
 
@@ -74,16 +78,16 @@ describe("health-helpers", () => {
       const now = new Date("2026-11-13T09:00:00.000Z"); // 16:00 VN
       // Next run at 16:15 VN (09:15 UTC)
       const nextRunToday = new Date("2026-11-13T09:15:00.000Z");
-      expect(formatNextRun(nextRunToday.toISOString(), "vi", now)).toBe("16:15");
+      expect(formatNextRun(nextRunToday.toISOString(), tVi, now)).toBe("16:15");
 
       // Missed run in the past
       const missedRun = new Date("2026-11-13T08:50:00.000Z");
-      expect(formatNextRun(missedRun.toISOString(), "vi", now)).toBe("đã lỡ 15:50");
+      expect(formatNextRun(missedRun.toISOString(), tVi, now)).toBe("đã lỡ 15:50");
 
       // Tomorrow
       const tomorrowRun = new Date("2026-11-14T02:00:00.000Z");
-      expect(formatNextRun(tomorrowRun.toISOString(), "vi", now)).toBe("mai 09:00");
-      expect(formatNextRun(tomorrowRun.toISOString(), "en", now)).toBe("tomorrow 09:00");
+      expect(formatNextRun(tomorrowRun.toISOString(), tVi, now)).toBe("mai 09:00");
+      expect(formatNextRun(tomorrowRun.toISOString(), tEn, now)).toBe("tomorrow 09:00");
     });
   });
 
