@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
-import { checkLogDir, pingDb } from "@/lib/health";
+import { checkLogDir, getAlertRecipients, pingDb } from "@/lib/health";
 import { getLogDir } from "@/lib/observability";
 
 export const runtime = "nodejs";
@@ -18,8 +18,9 @@ export async function POST(req: NextRequest) {
     const logDir = checkLogDir(getLogDir());
     const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
     const uptimeSec = Math.floor(process.uptime());
+    const alertEmailsConfigured = getAlertRecipients().length > 0;
 
-    return jsonOk({ db, logDir, version, uptimeSec });
+    return jsonOk({ db, logDir, version, uptimeSec, alertEmailsConfigured });
   } catch (error) {
     return handleApiError(error, "POST /api/admin/health/check", req);
   }

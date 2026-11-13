@@ -84,7 +84,12 @@ export default function HealthView({
         throw new Error(json.error || "Check failed");
       }
 
-      const { db, logDir, uptimeSec: newUptime } = json.data;
+      const {
+        db,
+        logDir,
+        uptimeSec: newUptime,
+        alertEmailsConfigured: checkAlertEmailsConfigured,
+      } = json.data;
       if (typeof newUptime === "number") setUptimeSec(newUptime);
 
       setSummary((prev) => {
@@ -97,7 +102,7 @@ export default function HealthView({
             crons: [],
             openIncidents: [...(db.ok ? [] : ["db"]), ...(logDir.ok ? [] : ["logdir"])],
             errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
-            alertEmailsConfigured: true,
+            alertEmailsConfigured: Boolean(checkAlertEmailsConfigured),
             bulletinSent: 0,
             purged: { cronRuns: 0, loginEvents: 0 },
           };
@@ -113,6 +118,10 @@ export default function HealthView({
           db,
           logDir,
           openIncidents,
+          alertEmailsConfigured:
+            typeof checkAlertEmailsConfigured === "boolean"
+              ? checkAlertEmailsConfigured
+              : prev.alertEmailsConfigured,
         };
       });
 

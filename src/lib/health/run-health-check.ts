@@ -68,7 +68,7 @@ export async function resolveLiveHealthSummary(
         crons: [],
         openIncidents: [],
         errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
-        alertEmailsConfigured: false,
+        alertEmailsConfigured: getAlertRecipients().length > 0,
         bulletinSent: 0,
         purged: { cronRuns: 0, loginEvents: 0 },
       };

@@ -17,7 +17,8 @@ import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CRON_JOBS } from "@/lib/cron/registry";
 import type { CronState } from "@/lib/cron/evaluate";
-import { formatIncidentKey, type HealthSummary } from "@/lib/health";
+import { formatIncidentKey } from "@/lib/health/incidents";
+import type { HealthSummary } from "@/lib/health/run-health-check";
 import { formatBytes, formatCronSchedule, formatNextRun, formatUptime } from "./health-helpers";
 
 interface HealthOverviewTabProps {

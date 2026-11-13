@@ -20,6 +20,7 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/health", () => ({
   pingDb: vi.fn(),
   checkLogDir: vi.fn(),
+  getAlertRecipients: vi.fn().mockReturnValue([]),
 }));
 
 import { POST } from "./route";
@@ -95,6 +96,7 @@ describe("POST /api/admin/health/check", () => {
     expect(json.data.version).toBe("2.1.0");
     expect(typeof json.data.uptimeSec).toBe("number");
     expect(json.data.uptimeSec).toBeGreaterThanOrEqual(0);
+    expect(typeof json.data.alertEmailsConfigured).toBe("boolean");
 
     expect(mockedPingDb).toHaveBeenCalledTimes(1);
     expect(mockedCheckLogDir).toHaveBeenCalledWith(tempDir);
