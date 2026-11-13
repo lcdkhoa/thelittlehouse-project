@@ -124,4 +124,30 @@ describe("HealthView", () => {
       expect(screen.getByText("12 ms")).toBeInTheDocument();
     });
   });
+
+  it("uses alertEmailsConfigured from the live check when there is no snapshot", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          db: { ok: true, ms: 5 },
+          logDir: { ok: true, usedBytes: 1, freeBytes: 1 },
+          uptimeSec: 10,
+          alertEmailsConfigured: false,
+        },
+      }),
+    });
+
+    renderWithProviders(
+      <HealthView initialSummary={null} version="prod-v1.11.0-2026" uptimeSec={3600} />,
+      { locale: "vi" },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Kiểm lại ngay/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Chưa cấu hình email cảnh báo (ALERT_EMAILS)")).toBeInTheDocument();
+    });
+  });
 });

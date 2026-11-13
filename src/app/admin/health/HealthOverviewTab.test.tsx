@@ -104,4 +104,44 @@ describe("HealthOverviewTab", () => {
     expect(screen.getByText("1 KB")).toBeInTheDocument();
     expect(screen.getByText("không ghi được")).toBeInTheDocument();
   });
+
+  it("translates incident keys on the status band", () => {
+    const summaryWithIncidents: HealthSummary = {
+      ...sampleSummary,
+      openIncidents: ["cron:media-purge:failed", "db"],
+    };
+
+    renderWithProviders(
+      <HealthOverviewTab summary={summaryWithIncidents} version="dev" uptimeSec={100} />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Cron media-purge hỏng/)).toBeInTheDocument();
+    expect(screen.getByText(/Không kết nối được cơ sở dữ liệu/)).toBeInTheDocument();
+    expect(screen.queryByText(/cron:media-purge:failed/)).not.toBeInTheDocument();
+  });
+
+  it("shows warning chip with failure count when a cron succeeded with failed items", () => {
+    const summaryWithFailures: HealthSummary = {
+      ...sampleSummary,
+      crons: [
+        {
+          name: "media-purge",
+          state: "ok",
+          lastStartedAt: "2026-11-13T09:40:00.000Z",
+          nextRunAt: "2026-11-13T09:50:00.000Z",
+          durationMs: 2100,
+          failed: 3,
+        },
+      ],
+    };
+
+    renderWithProviders(
+      <HealthOverviewTab summary={summaryWithFailures} version="dev" uptimeSec={100} />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText("Thành công · 3 mục lỗi")).toBeInTheDocument();
+    expect(screen.getByText("2,1 s")).toBeInTheDocument();
+  });
 });

@@ -464,4 +464,26 @@ describe("resolveLiveHealthSummary", () => {
     expect(asr?.state).toBe("hung");
     expect(summary?.openIncidents).toContain("cron:asr-sweep:hung");
   });
+
+  it("treats health-check as overdue only when the snapshot is older than 30 minutes", async () => {
+    const recentSnapshot = {
+      ...snapshot,
+      checkedAt: new Date(now.getTime() - 29 * 60 * 1000).toISOString(),
+    };
+    const recent = await resolveLiveHealthSummary(recentSnapshot, now);
+    const recentHealthCheck = recent?.crons.find((c) => c.name === "health-check");
+
+    expect(recentHealthCheck?.state).not.toBe("overdue");
+    expect(recent?.openIncidents).not.toContain("cron:health-check:overdue");
+
+    const staleSnapshot = {
+      ...snapshot,
+      checkedAt: new Date(now.getTime() - 31 * 60 * 1000).toISOString(),
+    };
+    const stale = await resolveLiveHealthSummary(staleSnapshot, now);
+    const staleHealthCheck = stale?.crons.find((c) => c.name === "health-check");
+
+    expect(staleHealthCheck?.state).toBe("overdue");
+    expect(stale?.openIncidents).toContain("cron:health-check:overdue");
+  });
 });
