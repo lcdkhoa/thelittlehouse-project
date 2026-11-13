@@ -110,7 +110,11 @@ export async function resolveLiveHealthSummary(
     const last = runMap.get(job.name) ?? null;
     const { state: evaluatedState, nextRunAt } = evaluateCron(job, last, now);
     let state = evaluatedState;
-    if (job.name === "health-check" && isHealthCheckOverdue) {
+    if (
+      job.name === "health-check" &&
+      isHealthCheckOverdue &&
+      (evaluatedState === "ok" || evaluatedState === "never")
+    ) {
       state = "overdue";
     }
 

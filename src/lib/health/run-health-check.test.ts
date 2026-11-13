@@ -492,4 +492,28 @@ describe("resolveLiveHealthSummary", () => {
     expect(staleHealthCheck?.state).toBe("overdue");
     expect(stale?.openIncidents).toContain("cron:health-check:overdue");
   });
+
+  it("keeps state as failed when health-check latest run failed even if snapshot is stale", async () => {
+    prismaMock.cronRun.findMany.mockResolvedValue([
+      {
+        name: "health-check",
+        startedAt: new Date(now.getTime() - 10 * 60 * 1000),
+        finishedAt: new Date(now.getTime() - 9 * 60 * 1000),
+        ok: false,
+        durationMs: 100,
+        summary: null,
+      },
+    ]);
+
+    const staleSnapshot = {
+      ...snapshot,
+      checkedAt: new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString(),
+    };
+    const summary = await resolveLiveHealthSummary(staleSnapshot, now);
+    const hc = summary?.crons.find((c) => c.name === "health-check");
+
+    expect(hc?.state).toBe("failed");
+    expect(summary?.openIncidents).toContain("cron:health-check:failed");
+    expect(summary?.openIncidents).not.toContain("cron:health-check:overdue");
+  });
 });
