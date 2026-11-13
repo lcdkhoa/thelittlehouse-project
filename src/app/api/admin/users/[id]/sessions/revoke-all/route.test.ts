@@ -60,6 +60,8 @@ describe("POST /api/admin/users/[id]/sessions/revoke-all", () => {
   it("refuses to revoke own sessions (403 guard matching ban route)", async () => {
     const res = await POST(makeReq(), { params: Promise.resolve({ id: "admin-1" }) });
     expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe("You cannot sign yourself out of all devices");
     expect(mockRevokeUserSessions).not.toHaveBeenCalled();
   });
 

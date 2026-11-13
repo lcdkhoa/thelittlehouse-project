@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    if (id === admin.id) throw new AuthError(403, "You cannot ban yourself");
+    if (id === admin.id) throw new AuthError(403, "You cannot sign yourself out of all devices");
 
     const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
     if (!target) return jsonError(404, "User not found");
