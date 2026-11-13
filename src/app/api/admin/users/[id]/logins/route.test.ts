@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -46,6 +46,10 @@ beforeEach(() => {
 });
 
 describe("GET /api/admin/users/[id]/logins", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("rejects unauthenticated requests (401)", async () => {
     mockedRequireAdmin.mockRejectedValue(new AuthError(401, "Unauthorized"));
     const res = await GET(makeReq(), params);
@@ -89,6 +93,9 @@ describe("GET /api/admin/users/[id]/logins", () => {
     ];
     prismaMock.loginEvent.findMany.mockResolvedValue(mockEvents);
 
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-13T05:00:00.000Z"));
+
     const res = await GET(makeReq(), params);
     const body = await res.json();
 
@@ -125,7 +132,7 @@ describe("GET /api/admin/users/[id]/logins", () => {
     expect(prismaMock.loginEvent.findMany).toHaveBeenCalledWith({
       where: {
         userId: "u-target",
-        createdAt: { gte: expect.any(Date) },
+        createdAt: { gte: new Date("2026-10-14T05:00:00.000Z") },
       },
       orderBy: { createdAt: "desc" },
       take: 200,
