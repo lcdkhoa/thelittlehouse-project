@@ -21,9 +21,11 @@ vi.mock("@/lib/health", async (importOriginal) => {
 });
 
 import AdminHealthPage, { generateMetadata } from "./page";
+import { getAdminBadges } from "@/lib/admin-overview";
 import { getLatestHealthSummary, type HealthSummary } from "@/lib/health";
 
 const mockedGetSummary = vi.mocked(getLatestHealthSummary);
+const mockedGetAdminBadges = vi.mocked(getAdminBadges);
 
 describe("AdminHealthPage", () => {
   beforeEach(() => {
@@ -87,5 +89,30 @@ describe("AdminHealthPage", () => {
     const hc = healthViewProps.initialSummary.crons.find((c) => c.name === "health-check");
     expect(hc?.state).toBe("overdue");
     expect(healthViewProps.errorBadgeCount).toBe(3);
+  });
+
+  it("falls back to summary.errors24h.needsAttention when getAdminBadges rejects", async () => {
+    mockedGetAdminBadges.mockRejectedValueOnce(new Error("DB query failed"));
+    mockedGetSummary.mockResolvedValueOnce({
+      checkedAt: new Date().toISOString(),
+      version: "prod-v1.11.0-2026",
+      db: { ok: true, ms: 10 },
+      logDir: { ok: true, usedBytes: 10, freeBytes: 100 },
+      crons: [],
+      openIncidents: [],
+      errors24h: { needsAttention: 5, regressed: 1, occurrences: 10, warnings: 2 },
+      alertEmailsConfigured: true,
+      bulletinSent: 0,
+      purged: { cronRuns: 0, loginEvents: 0 },
+    });
+
+    const jsx = await AdminHealthPage();
+    expect(jsx).toBeDefined();
+    const suspenseChildren = (jsx.props as { children: React.ReactElement }).children;
+    const healthViewProps = suspenseChildren.props as {
+      initialSummary: HealthSummary;
+      errorBadgeCount: number;
+    };
+    expect(healthViewProps.errorBadgeCount).toBe(5);
   });
 });

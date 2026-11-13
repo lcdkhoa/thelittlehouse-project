@@ -16,7 +16,13 @@ export default async function AdminHealthPage() {
   const rawSummary = await getLatestHealthSummary();
   const now = new Date();
   const summary = await resolveLiveHealthSummary(rawSummary, now);
-  const badges = await getAdminBadges(now);
+  let errorBadgeCount = summary?.errors24h.needsAttention ?? 0;
+  try {
+    const badges = await getAdminBadges(now);
+    errorBadgeCount = badges.health;
+  } catch {
+    // on error fallback to snapshot errors24h
+  }
   const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
   const uptimeSec = Math.floor(process.uptime());
 
@@ -26,7 +32,7 @@ export default async function AdminHealthPage() {
         initialSummary={summary}
         version={version}
         uptimeSec={uptimeSec}
-        errorBadgeCount={badges.health}
+        errorBadgeCount={errorBadgeCount}
       />
     </Suspense>
   );
