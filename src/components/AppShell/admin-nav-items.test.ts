@@ -30,7 +30,10 @@ describe("admin-nav-items", () => {
     expect(comms.items.map((i) => i.href)).toEqual(["/admin/notifications"]);
 
     expect(system.labelKey).toBe("admin.nav.group.system");
-    expect(system.items.map((i) => i.href)).toEqual(["/admin/audits"]);
+    expect(system.items.map((i) => ({ href: i.href, badgeKey: i.badgeKey }))).toEqual([
+      { href: "/admin/audits", badgeKey: undefined },
+      { href: "/admin/health", badgeKey: "health" },
+    ]);
   });
 
   it("today is active only on /admin", () => {

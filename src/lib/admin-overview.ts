@@ -8,6 +8,9 @@ import {
   type SignalTone,
 } from "@/lib/admin-overview-core";
 import { getDeviceOverLimit } from "@/lib/device-signal";
+import { getLogDir } from "@/lib/observability";
+import { deriveStatus, needsAttention } from "@/lib/observability/issue-status";
+import { groupErrors, readLogLinesWithMeta } from "@/lib/observability/log-reader";
 import { prisma } from "@/lib/prisma";
 
 export interface RoleSplit {
@@ -393,7 +396,9 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
   };
 }
 
-export async function getAdminBadges(now: Date): Promise<{ certificates: number; orders: number }> {
+export async function getAdminBadges(
+  now: Date,
+): Promise<{ certificates: number; orders: number; health: number }> {
   const stalePendingCutoff = new Date(
     now.getTime() - ADMIN_SIGNAL_THRESHOLDS.pendingOrderHours * H,
   );
@@ -404,5 +409,40 @@ export async function getAdminBadges(now: Date): Promise<{ certificates: number;
     prisma.certRevocationRequest.count({ where: { status: "pending" } }),
   ]);
 
-  return { certificates: certRevocationsPending, orders: stalePendingOrders };
+  let health = 0;
+  try {
+    const logDir = getLogDir();
+    const { lines, truncatedBefore } = readLogLinesWithMeta(logDir, "error.log");
+    const groups = groupErrors(lines, now, { truncatedBefore });
+    const cutoff24h = now.getTime() - 24 * H;
+    const recent24hGroups = groups.filter((g) => {
+      const t = Date.parse(g.lastSeen);
+      return Number.isFinite(t) && t >= cutoff24h;
+    });
+    if (recent24hGroups.length > 0) {
+      const fps = recent24hGroups.map((g) => g.fp);
+      const issues = await prisma.errorIssue.findMany({
+        where: { fingerprint: { in: fps } },
+        select: { fingerprint: true, status: true, resolvedAt: true },
+      });
+      const issueMap = new Map<
+        string,
+        { status: "OPEN" | "RESOLVED" | "IGNORED"; resolvedAt: Date | null }
+      >();
+      for (const i of issues) {
+        issueMap.set(i.fingerprint, i);
+      }
+      for (const g of recent24hGroups) {
+        const issue = issueMap.get(g.fp) ?? null;
+        const status = deriveStatus(issue, new Date(g.lastSeen));
+        if (needsAttention(status)) {
+          health += 1;
+        }
+      }
+    }
+  } catch {
+    health = 0;
+  }
+
+  return { certificates: certRevocationsPending, orders: stalePendingOrders, health };
 }

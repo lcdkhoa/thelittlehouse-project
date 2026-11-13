@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import {
+  ActivityIcon,
   BookOpenIcon,
   CreditCardIcon,
   CrownIcon,
@@ -11,7 +12,7 @@ import {
   UsersIcon,
 } from "@/components/icons";
 
-export type AdminBadgeKey = "certificates" | "orders";
+export type AdminBadgeKey = "certificates" | "orders" | "health";
 
 export interface AdminNavItemDef {
   href: string;
@@ -97,6 +98,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroupDef[] = [
         href: "/admin/audits",
         labelKey: "admin.nav.audits",
         icon: FileIcon,
+      },
+      {
+        href: "/admin/health",
+        labelKey: "admin.nav.health",
+        icon: ActivityIcon,
+        badgeKey: "health",
       },
     ],
   },

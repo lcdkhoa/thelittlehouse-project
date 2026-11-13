@@ -63,7 +63,7 @@ describe("AdminLayout", () => {
 
   it("renders AdminShell with fetched badges for an admin user", async () => {
     mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
-    mockedGetBadges.mockResolvedValue({ certificates: 4, orders: 1 });
+    mockedGetBadges.mockResolvedValue({ certificates: 4, orders: 1, health: 3 });
 
     const el = AdminLayout({ children: "ADMIN_CHILDREN" }) as {
       type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
@@ -85,7 +85,7 @@ describe("AdminLayout", () => {
     // Call AdminShellWithBadges
     const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
     expect(mockedGetBadges).toHaveBeenCalledTimes(1);
-    expect(shell.props.badges).toEqual({ certificates: 4, orders: 1 });
+    expect(shell.props.badges).toEqual({ certificates: 4, orders: 1, health: 3 });
     expect(shell.props.children).toBe("ADMIN_CHILDREN");
   });
 
@@ -108,7 +108,7 @@ describe("AdminLayout", () => {
     expect(shellWithBadgesElement).toBeDefined();
 
     const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
-    expect(shell.props.badges).toEqual({ certificates: 0, orders: 0 });
+    expect(shell.props.badges).toEqual({ certificates: 0, orders: 0, health: 0 });
     expect(shell.props.children).toBe("ADMIN_CHILDREN");
     expect(consoleErrorSpy).toHaveBeenCalledWith("[admin] badges failed", expect.any(Error));
 

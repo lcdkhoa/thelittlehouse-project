@@ -117,8 +117,8 @@ export default function AdminShell({ children, badges }: AdminShellProps) {
                       px: 0.85,
                       py: 0.125,
                       borderRadius: "var(--lh-radius-pill)",
-                      bgcolor: "warning.light",
-                      color: "warning.dark",
+                      bgcolor: item.badgeKey === "health" ? "error.light" : "warning.light",
+                      color: item.badgeKey === "health" ? "error.dark" : "warning.dark",
                       lineHeight: 1.5,
                     }}
                   >

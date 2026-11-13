@@ -978,6 +978,7 @@ export const vi = {
       orders: "Đơn hàng",
       certificates: "Chứng chỉ",
       audits: "Nhật ký quản trị",
+      health: "Sức khoẻ hệ thống",
       group: {
         overview: "Tổng quan",
         people: "Người dùng & nội dung",

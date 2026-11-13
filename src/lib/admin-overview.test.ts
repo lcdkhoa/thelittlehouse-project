@@ -4,12 +4,20 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-const { mockGetDeviceOverLimit } = vi.hoisted(() => ({
+const { mockGetDeviceOverLimit, mockReadLogLinesWithMeta } = vi.hoisted(() => ({
   mockGetDeviceOverLimit: vi.fn(),
+  mockReadLogLinesWithMeta: vi.fn(() => ({ lines: [], truncatedBefore: null })),
 }));
 vi.mock("@/lib/device-signal", () => ({
   getDeviceOverLimit: mockGetDeviceOverLimit,
 }));
+vi.mock("@/lib/observability/log-reader", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/observability/log-reader")>();
+  return {
+    ...actual,
+    readLogLinesWithMeta: mockReadLogLinesWithMeta,
+  };
+});
 
 import { SIGNAL_ORDER } from "@/lib/admin-overview-core";
 import { getAdminBadges, getAdminOverview } from "@/lib/admin-overview";
@@ -30,7 +38,9 @@ beforeEach(() => {
   prismaMock.adminAuditLog.count.mockResolvedValue(0);
   prismaMock.certRevocationRequest.count.mockResolvedValue(0);
   prismaMock.mediaAsset.count.mockResolvedValue(0);
+  prismaMock.errorIssue.findMany.mockResolvedValue([]);
   mockGetDeviceOverLimit.mockResolvedValue({ count: 0, top: [] });
+  mockReadLogLinesWithMeta.mockReturnValue({ lines: [], truncatedBefore: null });
 });
 
 describe("getAdminOverview", () => {
@@ -243,13 +253,14 @@ describe("getAdminOverview", () => {
 });
 
 describe("getAdminBadges", () => {
-  it("returns the two todo counts", async () => {
+  it("returns the three badge counts", async () => {
     prismaMock.order.count.mockResolvedValue(4);
     prismaMock.certRevocationRequest.count.mockResolvedValue(2);
 
     await expect(getAdminBadges(NOW)).resolves.toEqual({
       certificates: 2,
       orders: 4,
+      health: 0,
     });
 
     expect(prismaMock.order.count).toHaveBeenCalledWith({
@@ -259,5 +270,44 @@ describe("getAdminBadges", () => {
       },
     });
     expect(prismaMock.user.count).not.toHaveBeenCalled();
+  });
+
+  it("counts errors needing attention in last 24 hours", async () => {
+    prismaMock.order.count.mockResolvedValue(0);
+    prismaMock.certRevocationRequest.count.mockResolvedValue(0);
+    mockReadLogLinesWithMeta.mockReturnValue({
+      lines: [
+        {
+          ts: NOW.toISOString(),
+          level: "error",
+          source: "api",
+          msg: "Crash",
+          version: "v1",
+          fp: "abcd1234abcd1234",
+        },
+      ],
+      truncatedBefore: null,
+    });
+    prismaMock.errorIssue.findMany.mockResolvedValue([]);
+
+    await expect(getAdminBadges(NOW)).resolves.toEqual({
+      certificates: 0,
+      orders: 0,
+      health: 1,
+    });
+  });
+
+  it("falls back to health 0 when reading logs or querying errorIssue fails", async () => {
+    prismaMock.order.count.mockResolvedValue(1);
+    prismaMock.certRevocationRequest.count.mockResolvedValue(1);
+    mockReadLogLinesWithMeta.mockImplementation(() => {
+      throw new Error("log read failure");
+    });
+
+    await expect(getAdminBadges(NOW)).resolves.toEqual({
+      certificates: 1,
+      orders: 1,
+      health: 0,
+    });
   });
 });

@@ -975,6 +975,7 @@ export const en: Messages = {
       orders: "Orders",
       certificates: "Certificates",
       audits: "Admin log",
+      health: "System health",
       group: {
         overview: "Overview",
         people: "People & content",

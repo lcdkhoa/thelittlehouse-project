@@ -29,7 +29,7 @@ describe("AdminShell", () => {
 
   it("renders group labels and items", () => {
     const { container } = renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0 }}>
+      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
         <div>Admin Dashboard Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -65,7 +65,7 @@ describe("AdminShell", () => {
 
   it("shows the badge only when count > 0", () => {
     renderWithProviders(
-      <AdminShell badges={{ certificates: 3, orders: 0 }}>
+      <AdminShell badges={{ certificates: 3, orders: 0, health: 2 }}>
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -74,15 +74,17 @@ describe("AdminShell", () => {
     const rail = screen.getByTestId("admin-rail");
     const certLink = within(rail).getByRole("link", { name: /chứng chỉ/i });
     const ordersLink = within(rail).getByRole("link", { name: /đơn hàng/i });
+    const healthLink = within(rail).getByRole("link", { name: /sức khoẻ hệ thống/i });
 
     expect(within(certLink).getByText("3")).toBeInTheDocument();
     expect(within(ordersLink).queryByText("0")).not.toBeInTheDocument();
+    expect(within(healthLink).getByText("2")).toBeInTheDocument();
   });
 
   it("marks the active item with aria-current", () => {
     vi.mocked(usePathname).mockReturnValue("/admin");
     const { unmount } = renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0 }}>
+      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -99,7 +101,7 @@ describe("AdminShell", () => {
 
     vi.mocked(usePathname).mockReturnValue("/admin/users/123");
     renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0 }}>
+      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -115,7 +117,7 @@ describe("AdminShell", () => {
 
   it("opens mobile drawer when menu button is clicked", () => {
     renderWithProviders(
-      <AdminShell badges={{ certificates: 2, orders: 1 }}>
+      <AdminShell badges={{ certificates: 2, orders: 1, health: 0 }}>
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },

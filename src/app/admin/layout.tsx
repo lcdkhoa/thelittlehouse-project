@@ -6,12 +6,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function AdminShellWithBadges({ children }: { children: React.ReactNode }) {
-  let badges: { certificates: number; orders: number };
+  let badges: { certificates: number; orders: number; health: number };
   try {
     badges = await getAdminBadges(new Date());
   } catch (err) {
     console.error("[admin] badges failed", err);
-    badges = { certificates: 0, orders: 0 };
+    badges = { certificates: 0, orders: 0, health: 0 };
   }
   return <AdminShell badges={badges}>{children}</AdminShell>;
 }
