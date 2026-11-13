@@ -315,25 +315,83 @@ export default function ErrorsTab() {
           <Table size="small" sx={adminTableSx} aria-busy={loading}>
             <TableHead>
               <TableRow sx={{ bgcolor: "action.hover" }}>
-                <TableCell sx={{ ...timeMarginCellSx, fontWeight: 700 }}>
+                <TableCell
+                  sx={{
+                    ...timeMarginCellSx,
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colLastSeen")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colError")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colSource")}
                 </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  align="right"
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colCount")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colFirstSeen")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.colStatus")}
                 </TableCell>
-                <TableCell align="right" sx={{ width: "1%", whiteSpace: "nowrap" }} />
+                <TableCell
+                  align="right"
+                  sx={{
+                    width: "1%",
+                    whiteSpace: "nowrap",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                />
               </TableRow>
             </TableHead>
             <TableBody sx={{ opacity: loading ? 0.6 : 1 }}>

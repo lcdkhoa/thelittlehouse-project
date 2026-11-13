@@ -263,25 +263,80 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
             overflow: "hidden",
           }}
         >
-          <Table size="small" sx={adminTableSx}>
+          <Table
+            size="small"
+            sx={{
+              ...adminTableSx,
+              "& .MuiTableCell-root": { py: 1.25, px: { xs: 1, sm: 2 } },
+            }}
+          >
             <TableHead>
               <TableRow sx={{ bgcolor: "action.hover" }}>
-                <TableCell sx={{ ...timeMarginCellSx, fontWeight: 700 }}>
+                <TableCell
+                  sx={{
+                    ...timeMarginCellSx,
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColLastRun")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColName")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColSchedule")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColResult")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColDuration")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: "var(--lh-text-2xs)" }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-2xs)",
+                    color: "text.secondary",
+                    bgcolor: "action.hover",
+                    py: 1.25,
+                  }}
+                >
                   {t("admin.health.cronColNextRun")}
                 </TableCell>
               </TableRow>
