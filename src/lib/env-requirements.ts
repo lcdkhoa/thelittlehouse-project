@@ -184,7 +184,7 @@ export const ENV_REQUIREMENTS: EnvRequirement[] = [
     anyOf: ["ALERT_EMAILS"],
     level: "feature",
     breaks:
-      "Cron health-check rơi về ADMIN_EMAIL khi gửi cảnh báo sự cố — src/app/api/cron/health-check.",
+      "Không đặt ⇒ cron health-check không gửi email cảnh báo sự cố và bản tin lỗi — src/lib/health/bulletin.ts.",
   },
   {
     id: "auth.googleId",

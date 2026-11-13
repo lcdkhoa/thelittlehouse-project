@@ -141,6 +141,11 @@ describe("checkEnv", () => {
     expect(result.missing.map((r) => r.id)).toContain("observability.alertEmails");
     expect(result.missingCritical.map((r) => r.id)).not.toContain("observability.logDir");
     expect(result.missingCritical.map((r) => r.id)).not.toContain("observability.alertEmails");
+
+    const alertReq = result.missing.find((r) => r.id === "observability.alertEmails");
+    expect(alertReq?.breaks).toBe(
+      "Không đặt ⇒ cron health-check không gửi email cảnh báo sự cố và bản tin lỗi — src/lib/health/bulletin.ts.",
+    );
   });
 
   it("reports a client var present at runtime but absent from the build", () => {
