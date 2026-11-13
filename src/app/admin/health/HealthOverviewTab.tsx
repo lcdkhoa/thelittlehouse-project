@@ -25,6 +25,8 @@ interface HealthOverviewTabProps {
   uptimeSec: number;
 }
 
+const ringShadow = (color: string) => `0 0 0 4px ${color}`;
+
 export default function HealthOverviewTab({ summary, version, uptimeSec }: HealthOverviewTabProps) {
   const { t } = useTranslation();
 
@@ -62,7 +64,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
               height: 12,
               borderRadius: "var(--lh-radius-pill)",
               bgcolor: `${hasIncidents ? "error" : "success"}.main`,
-              boxShadow: `0 0 0 4px rgba(${tone.mainChannel} / 0.2)`,
+              boxShadow: ringShadow(`rgba(${tone.mainChannel} / 0.2)`),
               flexShrink: 0,
             };
           }}
