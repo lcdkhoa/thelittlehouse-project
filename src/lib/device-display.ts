@@ -38,10 +38,65 @@ export function maskIp(ip: string | null | undefined): string | null {
   return null;
 }
 
-export function formatLastActive(at: Date, now: Date, locale: "vi" | "en"): string {
+interface ZoneParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+function getPartsInZone(date: Date, timeZone: string): ZoneParts {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = dtf.formatToParts(date);
+  const get = (type: string) => {
+    const val = parts.find((p) => p.type === type)?.value ?? "0";
+    return parseInt(val, 10);
+  };
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour"),
+    minute: get("minute"),
+  };
+}
+
+export function formatLastActive(
+  at: Date,
+  now: Date,
+  locale: "vi" | "en",
+  timeZone?: string,
+): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   const words = LAST_ACTIVE_WORDS[locale];
+
+  if (timeZone) {
+    const atParts = getPartsInZone(at, timeZone);
+    const nowParts = getPartsInZone(now, timeZone);
+
+    const time = `${pad(atParts.hour)}:${pad(atParts.minute)}`;
+    const atDay = Date.UTC(atParts.year, atParts.month - 1, atParts.day);
+    const nowDay = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day);
+    const dayDiff = Math.round((nowDay - atDay) / DAY_MS);
+
+    if (dayDiff === 0) return `${words.today}, ${time}`;
+    if (dayDiff === 1) return `${words.yesterday}, ${time}`;
+
+    return locale === "vi"
+      ? `${pad(atParts.day)}/${pad(atParts.month)}, ${time}`
+      : `${pad(atParts.month)}/${pad(atParts.day)}, ${time}`;
+  }
+
+  const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const dayDiff = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS);

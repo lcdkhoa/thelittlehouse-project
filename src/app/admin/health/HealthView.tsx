@@ -137,7 +137,7 @@ export default function HealthView({
     try {
       const d = new Date(iso);
       if (Number.isNaN(d.getTime())) return iso;
-      return formatLastActive(d, new Date(), locale === "vi" ? "vi" : "en");
+      return formatLastActive(d, new Date(), locale === "vi" ? "vi" : "en", "Asia/Ho_Chi_Minh");
     } catch {
       return iso;
     }

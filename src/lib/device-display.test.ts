@@ -46,4 +46,25 @@ describe("formatLastActive", () => {
       "Hôm qua, 23:59",
     );
   });
+
+  describe("with explicit timeZone", () => {
+    it("formats today in Asia/Ho_Chi_Minh regardless of process timezone", () => {
+      const at = new Date("2026-11-13T02:42:00.000Z");
+      const now = new Date("2026-11-13T05:00:00.000Z");
+      expect(formatLastActive(at, now, "vi", "Asia/Ho_Chi_Minh")).toBe("Hôm nay, 09:42");
+      expect(formatLastActive(at, now, "en", "UTC")).toBe("Today, 02:42");
+    });
+
+    it("formats yesterday across VN midnight", () => {
+      const at = new Date("2026-11-12T16:30:00.000Z");
+      const now = new Date("2026-11-12T17:30:00.000Z");
+      expect(formatLastActive(at, now, "vi", "Asia/Ho_Chi_Minh")).toBe("Hôm qua, 23:30");
+    });
+
+    it("formats older date with DD/MM in VN timezone", () => {
+      const at = new Date("2026-11-01T03:00:00.000Z");
+      const now = new Date("2026-11-12T17:30:00.000Z");
+      expect(formatLastActive(at, now, "vi", "Asia/Ho_Chi_Minh")).toBe("01/11, 10:00");
+    });
+  });
 });

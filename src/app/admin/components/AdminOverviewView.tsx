@@ -49,7 +49,7 @@ function formatVNTime(
   if (!isoStr) return "—";
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return "—";
-  return formatLastActive(d, now, locale);
+  return formatLastActive(d, now, locale, "Asia/Ho_Chi_Minh");
 }
 
 const chipBaseSx = {
