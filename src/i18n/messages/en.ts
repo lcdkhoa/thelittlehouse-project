@@ -1502,6 +1502,7 @@ export const en: Messages = {
       cronColNextRun: "Next run",
       cronState: {
         ok: "Success",
+        okWithFailures: "Success · {count} failed items",
         failed: "Failed",
         overdue: "Overdue",
         hung: "Hung",

@@ -1503,6 +1503,7 @@ export const vi = {
       cronColNextRun: "Lần chạy kế",
       cronState: {
         ok: "Thành công",
+        okWithFailures: "Thành công · {count} mục lỗi",
         failed: "Hỏng",
         overdue: "Quá giờ",
         hung: "Treo",

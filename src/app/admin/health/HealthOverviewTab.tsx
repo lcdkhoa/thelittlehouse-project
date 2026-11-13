@@ -19,7 +19,13 @@ import { CRON_JOBS } from "@/lib/cron/registry";
 import type { CronState } from "@/lib/cron/evaluate";
 import { formatIncidentKey } from "@/lib/health/incidents";
 import type { HealthSummary } from "@/lib/health/run-health-check";
-import { formatBytes, formatCronSchedule, formatNextRun, formatUptime } from "./health-helpers";
+import {
+  formatBytes,
+  formatCronSchedule,
+  formatDuration,
+  formatNextRun,
+  formatUptime,
+} from "./health-helpers";
 
 interface HealthOverviewTabProps {
   summary: HealthSummary | null;
@@ -30,7 +36,7 @@ interface HealthOverviewTabProps {
 const ringShadow = (color: string) => `0 0 0 4px ${color}`;
 
 export default function HealthOverviewTab({ summary, version, uptimeSec }: HealthOverviewTabProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   if (!summary) {
     return <AdminEmptyState message={t("admin.health.emptySummary")} />;
@@ -368,7 +374,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
             </TableHead>
             <TableBody>
               {CRON_JOBS.map((job) => {
-                const cronStatus = summary.crons?.find((c) => c.name === job.name);
+                const cronStatus = summary?.crons?.find((c) => c.name === job.name);
                 const state = cronStatus?.state ?? "never";
 
                 const cronStateToneMap: Record<
@@ -381,7 +387,13 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                   overdue: { tone: "warning", labelKey: "admin.health.cronState.overdue" },
                   never: { tone: "neutral", labelKey: "admin.health.cronState.never" },
                 };
-                const { tone, labelKey } = cronStateToneMap[state] ?? cronStateToneMap.never;
+
+                const hasFailures =
+                  state === "ok" && typeof cronStatus?.failed === "number" && cronStatus.failed > 0;
+                const tone = hasFailures ? "warning" : (cronStateToneMap[state]?.tone ?? "neutral");
+                const label = hasFailures
+                  ? t("admin.health.cronState.okWithFailures", { count: cronStatus.failed })
+                  : t(cronStateToneMap[state]?.labelKey ?? "admin.health.cronState.never");
 
                 return (
                   <TableRow key={job.name} hover>
@@ -416,7 +428,7 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                     <TableCell>
                       <ModernChip
                         tone={tone}
-                        label={t(labelKey)}
+                        label={label}
                         sx={{
                           fontWeight: 700,
                           fontSize: "var(--lh-text-2xs)",
@@ -424,8 +436,14 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                         }}
                       />
                     </TableCell>
-                    <TableCell sx={{ fontSize: "var(--lh-text-xs)", color: "text.secondary" }}>
-                      —
+                    <TableCell
+                      sx={{
+                        fontSize: "var(--lh-text-xs)",
+                        color: cronStatus?.durationMs != null ? "text.primary" : "text.secondary",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {formatDuration(cronStatus?.durationMs, locale === "vi" ? "vi" : "en")}
                     </TableCell>
                     <TableCell sx={{ fontSize: "var(--lh-text-xs)", whiteSpace: "nowrap" }}>
                       {cronStatus?.nextRunAt ? formatNextRun(cronStatus.nextRunAt, t) : "—"}

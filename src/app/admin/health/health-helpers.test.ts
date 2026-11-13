@@ -50,6 +50,8 @@ describe("health-helpers", () => {
       expect(formatDuration(null)).toBe("—");
       expect(formatDuration(1200)).toBe("1.2 s");
       expect(formatDuration(350)).toBe("0.4 s");
+      expect(formatDuration(1200, "vi")).toBe("1,2 s");
+      expect(formatDuration(1200, "en")).toBe("1.2 s");
     });
   });
 

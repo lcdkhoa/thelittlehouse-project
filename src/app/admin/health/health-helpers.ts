@@ -27,10 +27,11 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${gb.toFixed(1)} GB`;
 }
 
-export function formatDuration(ms: number | null | undefined): string {
+export function formatDuration(ms: number | null | undefined, locale: "vi" | "en" = "en"): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) return "—";
   const sec = Math.round(ms / 100) / 10;
-  return `${sec.toFixed(1)} s`;
+  const numStr = sec.toFixed(1);
+  return `${locale === "vi" ? numStr.replace(".", ",") : numStr} s`;
 }
 
 export function formatCronSchedule(schedule: CronSchedule, t: Translator): string {
