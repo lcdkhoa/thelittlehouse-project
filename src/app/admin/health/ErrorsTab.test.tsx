@@ -60,6 +60,31 @@ describe("ErrorsTab", () => {
     expect(screen.getByText("34")).toBeInTheDocument();
   });
 
+  it("renders exactly one link to /admin/health/errors/<fp> per row", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [sampleItem],
+          counts: { attention: 1, resolved: 0, ignored: 0, all: 1 },
+        },
+      }),
+    });
+
+    renderWithProviders(<ErrorsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Cannot read properties of undefined (reading 'modules')"),
+      ).toBeInTheDocument();
+    });
+
+    const links = screen.getAllByRole("link", { name: "Chi tiết lỗi" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", `/admin/health/errors/${sampleItem.fp}`);
+  });
+
   it("switches to resolved tab and fetches with status=resolved", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

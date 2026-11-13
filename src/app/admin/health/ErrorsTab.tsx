@@ -1,12 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import Link from "next/link";
 import {
   Box,
   Chip,
   CircularProgress,
-  IconButton,
   Table,
   TableBody,
   TableCell,
@@ -20,7 +18,7 @@ import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
-import { CheckIcon, EyeIcon, RestoreIcon, XIcon } from "@/components/icons";
+import { CheckIcon, RestoreIcon, XIcon } from "@/components/icons";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -424,23 +422,12 @@ export default function ErrorsTab() {
                       </TableCell>
                       <TableCell>{renderStatusChip(group.status)}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                          <IconButton
-                            component={Link}
-                            href={`/admin/health/errors/${group.fp}`}
-                            size="small"
-                            aria-label={t("admin.health.viewDetail")}
-                            sx={{ color: "text.secondary" }}
-                          >
-                            <EyeIcon size={16} />
-                          </IconButton>
-                          <RowActionsMenu
-                            actions={actions}
-                            viewHref={`/admin/health/errors/${group.fp}`}
-                            viewLabel={t("admin.health.viewDetail")}
-                            rowLabel={group.msg}
-                          />
-                        </Box>
+                        <RowActionsMenu
+                          actions={actions}
+                          viewHref={`/admin/health/errors/${group.fp}`}
+                          viewLabel={t("admin.health.viewDetail")}
+                          rowLabel={group.msg}
+                        />
                       </TableCell>
                     </TableRow>
                   );
