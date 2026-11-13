@@ -38,30 +38,43 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
       {/* Status Band */}
       <Box
-        sx={{
-          display: "flex",
-          gap: 1.5,
-          alignItems: "center",
-          p: 2,
-          borderRadius: "var(--lh-radius-md)",
-          bgcolor: hasIncidents ? "error.light" : "success.light",
-          border: "1px solid",
-          borderColor: hasIncidents ? "error.main" : "success.main",
+        sx={(theme) => {
+          const p = (theme.vars || theme).palette;
+          const tone = hasIncidents ? p.error : p.success;
+          return {
+            display: "flex",
+            gap: 1.5,
+            alignItems: "center",
+            p: 2,
+            borderRadius: "var(--lh-radius-md)",
+            bgcolor: `rgba(${tone.mainChannel} / 0.12)`,
+            border: "1px solid",
+            borderColor: `rgba(${tone.mainChannel} / 0.25)`,
+          };
         }}
       >
         <Box
-          sx={{
-            width: 12,
-            height: 12,
-            borderRadius: "var(--lh-radius-pill)",
-            bgcolor: hasIncidents ? "error.main" : "success.main",
-            boxShadow: (theme) =>
-              `0 0 0 4px ${hasIncidents ? theme.palette.error.light : theme.palette.success.light}`,
-            flexShrink: 0,
+          sx={(theme) => {
+            const p = (theme.vars || theme).palette;
+            const tone = hasIncidents ? p.error : p.success;
+            return {
+              width: 12,
+              height: 12,
+              borderRadius: "var(--lh-radius-pill)",
+              bgcolor: `${hasIncidents ? "error" : "success"}.main`,
+              boxShadow: `0 0 0 4px rgba(${tone.mainChannel} / 0.2)`,
+              flexShrink: 0,
+            };
           }}
         />
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: "var(--lh-text-base)" }}>
+          <Typography
+            sx={{
+              fontWeight: 700,
+              fontSize: "var(--lh-text-base)",
+              color: "text.primary",
+            }}
+          >
             {hasIncidents
               ? t("admin.health.statusIncident", { count: summary.openIncidents.length })
               : t("admin.health.statusOk")}
