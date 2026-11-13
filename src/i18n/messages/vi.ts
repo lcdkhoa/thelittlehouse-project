@@ -1550,6 +1550,7 @@ export const vi = {
       filterLevelInfo: "Info+",
       filterLevelWarn: "Cảnh báo+",
       filterLevelError: "Lỗi",
+      rangeFilter: "Khoảng",
       range1h: "1 giờ qua",
       range24h: "24 giờ qua",
       range7d: "7 ngày qua",

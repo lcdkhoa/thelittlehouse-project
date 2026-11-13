@@ -1549,6 +1549,7 @@ export const en: Messages = {
       filterLevelInfo: "Info+",
       filterLevelWarn: "Warn+",
       filterLevelError: "Error",
+      rangeFilter: "Time range",
       range1h: "Past 1h",
       range24h: "Past 24h",
       range7d: "Past 7d",

@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import { RotateRightIcon } from "@/components/icons";
+import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import type { FilterValues } from "@/lib/filter-params";
 import type { LogLevelFilter } from "@/lib/observability/log-reader";
 import type { LogLine } from "@/lib/observability/types";
 import { maskStackLines } from "./health-helpers";
@@ -55,13 +58,35 @@ export default function LogsTab() {
 
   const [level, setLevel] = useState<LogLevelFilter>("info");
   const [q, setQ] = useState("");
-  const [range, setRange] = useState<TimeRange>("all");
+  const [filters, setFilters] = useState<FilterValues>({});
   const [lines, setLines] = useState<LogLine[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [showLibraryStack, setShowLibraryStack] = useState<Record<number, boolean>>({});
+
+  const filterConfig: FilterGroup[] = [
+    {
+      name: "range",
+      label: t("admin.health.rangeFilter"),
+      type: "single",
+      options: [
+        { value: "1h", label: t("admin.health.range1h") },
+        { value: "24h", label: t("admin.health.range24h") },
+        { value: "7d", label: t("admin.health.range7d") },
+      ],
+    },
+  ];
+
+  const rangeVal =
+    Array.isArray(filters.range) && filters.range.length > 0
+      ? filters.range[0]
+      : typeof filters.range === "string"
+        ? filters.range
+        : "";
+  const range: TimeRange =
+    rangeVal === "1h" || rangeVal === "24h" || rangeVal === "7d" ? rangeVal : "all";
 
   const computeFromDate = useCallback((r: TimeRange): string | undefined => {
     const now = Date.now();
@@ -125,13 +150,6 @@ export default function LogsTab() {
     { key: "warn", label: t("admin.health.filterLevelWarn") },
     { key: "error", label: t("admin.health.filterLevelError") },
   ];
-
-  const rangeLabels: Record<TimeRange, string> = {
-    "1h": t("admin.health.range1h"),
-    "24h": t("admin.health.range24h"),
-    "7d": t("admin.health.range7d"),
-    all: t("admin.health.rangeAll"),
-  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -197,47 +215,9 @@ export default function LogsTab() {
           width={240}
         />
 
-        {/* Range quick selection buttons */}
-        <Box
-          sx={{
-            display: "inline-flex",
-            gap: 0.5,
-            alignItems: "center",
-          }}
-        >
-          {(["1h", "24h", "7d"] as const).map((r) => {
-            const active = range === r;
-            return (
-              <Button
-                key={r}
-                size="small"
-                variant={active ? "contained" : "outlined"}
-                onClick={() => setRange(active ? "all" : r)}
-                sx={{
-                  fontSize: "var(--lh-text-2xs)",
-                  py: 0.5,
-                  px: 1,
-                  minWidth: "auto",
-                }}
-              >
-                {rangeLabels[r]}
-              </Button>
-            );
-          })}
-          {range !== "all" && (
-            <Chip
-              label={t("admin.health.rangeChip", { range: rangeLabels[range] })}
-              onDelete={() => setRange("all")}
-              size="small"
-              sx={{
-                bgcolor: "action.selected",
-                color: "primary.main",
-                fontWeight: 600,
-                fontSize: "var(--lh-text-2xs)",
-              }}
-            />
-          )}
-        </Box>
+        {/* Range filter */}
+        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
 
         {/* Refresh button */}
         <Button
@@ -267,7 +247,7 @@ export default function LogsTab() {
               ? () => {
                   setQ("");
                   setLevel("info");
-                  setRange("all");
+                  setFilters({});
                 }
               : undefined
           }

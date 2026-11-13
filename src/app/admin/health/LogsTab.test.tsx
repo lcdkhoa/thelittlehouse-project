@@ -109,4 +109,47 @@ describe("LogsTab", () => {
       expect(mockFetch).toHaveBeenCalledWith("/api/admin/health/logs?level=error");
     });
   });
+
+  it("filters by range via ModernFilter and displays active chip", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [], nextCursor: null },
+      }),
+    });
+
+    renderWithProviders(<LogsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    // Open filter popover
+    const filterBtn = screen.getByRole("button", { name: /Bộ lọc/i });
+    fireEvent.click(filterBtn);
+
+    // Click 1 giờ qua option
+    const option = await screen.findByText("1 giờ qua");
+    fireEvent.click(option);
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [sampleLog], nextCursor: null },
+      }),
+    });
+
+    // Click Áp dụng
+    const applyBtn = screen.getByRole("button", { name: "Áp dụng" });
+    fireEvent.click(applyBtn);
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining("from="));
+    });
+
+    // Active chip with X should be present
+    expect(screen.getByText("Khoảng: 1 giờ qua")).toBeInTheDocument();
+  });
 });
