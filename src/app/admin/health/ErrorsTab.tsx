@@ -26,7 +26,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { DisplayStatus } from "@/lib/observability/issue-status";
 import type { ErrorGroup } from "@/lib/observability/log-reader";
 import type { FilterValues } from "@/lib/filter-params";
-import { formatDate } from "@/utils/format";
+import { formatLastActive } from "@/lib/device-display";
 
 const NOOP_SNACKBAR = {
   show: () => {},
@@ -400,11 +400,15 @@ export default function ErrorsTab() {
                     });
                   }
 
+                  const firstSeenDate = new Date(group.firstSeen);
+                  const firstSeenFormatted = Number.isNaN(firstSeenDate.getTime())
+                    ? group.firstSeen
+                    : formatLastActive(firstSeenDate, new Date(), locale === "vi" ? "vi" : "en");
                   const firstSeenDisplay = group.firstSeenTruncated
                     ? t("admin.health.beforeDate", {
-                        date: formatDate(group.firstSeen, locale),
+                        date: firstSeenFormatted,
                       })
-                    : formatDate(group.firstSeen, locale);
+                    : firstSeenFormatted;
 
                   return (
                     <TableRow key={group.fp} hover>

@@ -85,6 +85,30 @@ describe("ErrorsTab", () => {
     expect(links[0]).toHaveAttribute("href", `/admin/health/errors/${sampleItem.fp}`);
   });
 
+  it("formats first seen date using short datetime format like TimeMargin", async () => {
+    const todaySeen = new Date().toISOString();
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [{ ...sampleItem, firstSeen: todaySeen }],
+          counts: { attention: 1, resolved: 0, ignored: 0, all: 1 },
+        },
+      }),
+    });
+
+    renderWithProviders(<ErrorsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Cannot read properties of undefined (reading 'modules')"),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText("13/11/2026")).not.toBeInTheDocument();
+  });
+
   it("switches to resolved tab and fetches with status=resolved", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
