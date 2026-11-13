@@ -19,12 +19,13 @@ describe("signalTone", () => {
   });
 });
 
-it("SIGNAL_ORDER lists the eight keys in order", () => {
+it("SIGNAL_ORDER lists the nine keys in order", () => {
   expect(SIGNAL_ORDER).toEqual([
     "paidPastExpiry",
     "stalePendingOrders",
     "uploadStuck",
     "transcriptIssues",
+    "deviceOverLimit",
     "impersonation24h",
     "unverified",
     "roleNotChosen",

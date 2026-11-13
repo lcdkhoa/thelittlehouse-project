@@ -4,6 +4,13 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const { mockGetDeviceOverLimit } = vi.hoisted(() => ({
+  mockGetDeviceOverLimit: vi.fn(),
+}));
+vi.mock("@/lib/device-signal", () => ({
+  getDeviceOverLimit: mockGetDeviceOverLimit,
+}));
+
 import { SIGNAL_ORDER } from "@/lib/admin-overview-core";
 import { getAdminBadges, getAdminOverview } from "@/lib/admin-overview";
 
@@ -23,6 +30,7 @@ beforeEach(() => {
   prismaMock.adminAuditLog.count.mockResolvedValue(0);
   prismaMock.certRevocationRequest.count.mockResolvedValue(0);
   prismaMock.mediaAsset.count.mockResolvedValue(0);
+  mockGetDeviceOverLimit.mockResolvedValue({ count: 0, top: [] });
 });
 
 describe("getAdminOverview", () => {
@@ -182,6 +190,55 @@ describe("getAdminOverview", () => {
         tone: key === "banned" ? "info" : "ok",
       })),
     );
+    expect(overview.deviceOverLimitTop).toEqual([]);
+  });
+
+  it("deviceOverLimit signal counts users from getDeviceOverLimit and populates deviceOverLimitTop", async () => {
+    const topUsers = [
+      {
+        userId: "u-1",
+        name: "User 1",
+        email: "u1@test.com",
+        ipCount: 6,
+        limit: 5,
+        tier: "premium",
+        paid: true,
+      },
+    ];
+    mockGetDeviceOverLimit.mockResolvedValue({ count: 1, top: topUsers });
+
+    const overview = await getAdminOverview(NOW);
+
+    const signal = overview.signals.find((s) => s.key === "deviceOverLimit");
+    expect(signal).toEqual({
+      key: "deviceOverLimit",
+      count: 1,
+      tone: "warn",
+    });
+    expect(overview.deviceOverLimitTop).toEqual([
+      {
+        id: "u-1",
+        name: "User 1",
+        email: "u1@test.com",
+        ipCount: 6,
+        limit: 5,
+        tier: "premium",
+      },
+    ]);
+  });
+
+  it("falls back to count 0 and empty top when getDeviceOverLimit throws", async () => {
+    mockGetDeviceOverLimit.mockRejectedValue(new Error("query failed"));
+
+    const overview = await getAdminOverview(NOW);
+
+    const signal = overview.signals.find((s) => s.key === "deviceOverLimit");
+    expect(signal).toEqual({
+      key: "deviceOverLimit",
+      count: 0,
+      tone: "ok",
+    });
+    expect(overview.deviceOverLimitTop).toEqual([]);
   });
 });
 

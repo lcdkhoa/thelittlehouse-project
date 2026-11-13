@@ -97,6 +97,7 @@ const mockSampleOverview: AdminOverview = {
     count: key === "banned" ? 5 : key === "unverified" ? 1 : 0,
     tone: signalTone(key, key === "banned" ? 5 : key === "unverified" ? 1 : 0),
   })),
+  deviceOverLimitTop: [],
 };
 
 const mockEmptyOverview: AdminOverview = {
@@ -116,6 +117,7 @@ const mockEmptyOverview: AdminOverview = {
   recentAdminActions: [],
   todo: { stalePendingOrders: 0, certRevocationsPending: 0 },
   signals: SIGNAL_ORDER.map((key) => ({ key, count: 0, tone: signalTone(key, 0) })),
+  deviceOverLimitTop: [],
 };
 
 describe("AdminOverviewView", () => {

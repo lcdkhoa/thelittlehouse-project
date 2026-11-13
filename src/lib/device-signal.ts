@@ -2,7 +2,8 @@ import "server-only";
 
 import { prisma } from "./prisma";
 import { effectiveTier } from "./subscription-core";
-import { getLimitForTier, FEATURES } from "./entitlements";
+import { getLimitForTier } from "./entitlements";
+import { FEATURES } from "@/configs/features";
 
 export interface DeviceOverLimit {
   userId: string;
@@ -16,7 +17,7 @@ export function computeOverLimit(
   rows: { userId: string; ip: string | null }[],
   users: {
     id: string;
-    role: string;
+    role: string | null;
     isDemo: boolean;
     tier: string;
     paid: boolean;

@@ -13,6 +13,7 @@ export type SignalKey =
   | "stalePendingOrders"
   | "uploadStuck"
   | "transcriptIssues"
+  | "deviceOverLimit"
   | "impersonation24h"
   | "unverified"
   | "roleNotChosen"
@@ -23,6 +24,7 @@ export const SIGNAL_ORDER: SignalKey[] = [
   "stalePendingOrders",
   "uploadStuck",
   "transcriptIssues",
+  "deviceOverLimit",
   "impersonation24h",
   "unverified",
   "roleNotChosen",

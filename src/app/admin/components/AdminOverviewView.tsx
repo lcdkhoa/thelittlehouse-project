@@ -247,6 +247,11 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
           label: t("admin.overview.signals.transcriptIssues"),
           subtext: null,
         };
+      case "deviceOverLimit":
+        return {
+          label: t("admin.overview.signals.deviceOverLimit"),
+          subtext: null,
+        };
       case "impersonation24h":
         return {
           label: t("admin.overview.signals.impersonation24h"),

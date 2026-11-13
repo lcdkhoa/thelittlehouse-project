@@ -951,6 +951,7 @@ export const vi = {
         stalePendingOrders: "Đơn chuyển khoản chờ quá 24 giờ",
         uploadStuck: "Tải video/ảnh kẹt quá 1 giờ",
         transcriptIssues: "Phụ đề tự động lỗi (30 ngày)",
+        deviceOverLimit: "Đăng nhập vượt giới hạn thiết bị (24 giờ)",
         impersonation24h: 'Phiên "đăng nhập thay" trong 24 giờ',
         unverified: "Chưa xác minh email quá 3 ngày",
         roleNotChosen: "Chưa chọn vai trò sau khi đăng ký",

@@ -948,6 +948,7 @@ export const en: Messages = {
         stalePendingOrders: "Bank transfer orders pending over 24 hours",
         uploadStuck: "Video/image uploads stuck over 1 hour",
         transcriptIssues: "Auto-transcript errors (30 days)",
+        deviceOverLimit: "Sign-ins over device limit (24h)",
         impersonation24h: "Impersonation sessions in 24 hours",
         unverified: "Unverified email over 3 days",
         roleNotChosen: "Role not chosen after signup",

@@ -7,6 +7,7 @@ import {
   type SignalKey,
   type SignalTone,
 } from "@/lib/admin-overview-core";
+import { getDeviceOverLimit } from "@/lib/device-signal";
 import { prisma } from "@/lib/prisma";
 
 export interface RoleSplit {
@@ -50,6 +51,14 @@ export interface AdminOverview {
   }[];
   todo: { stalePendingOrders: number; certRevocationsPending: number };
   signals: { key: SignalKey; count: number; tone: SignalTone }[];
+  deviceOverLimitTop: {
+    id: string;
+    name: string | null;
+    email: string;
+    ipCount: number;
+    limit: number;
+    tier: string;
+  }[];
 }
 
 const H = 3_600_000;
@@ -312,11 +321,37 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
   }
 
   const transcriptIssues = transcriptFailed + transcriptRunning;
+
+  let deviceOverLimitCount = 0;
+  let deviceOverLimitTop: {
+    id: string;
+    name: string | null;
+    email: string;
+    ipCount: number;
+    limit: number;
+    tier: string;
+  }[] = [];
+  try {
+    const deviceRes = await getDeviceOverLimit(now);
+    deviceOverLimitCount = deviceRes.count;
+    deviceOverLimitTop = deviceRes.top.map((t) => ({
+      id: t.userId,
+      name: t.name,
+      email: t.email,
+      ipCount: t.ipCount,
+      limit: t.limit,
+      tier: t.tier,
+    }));
+  } catch {
+    // fallback count 0, top []
+  }
+
   const signalCounts: Record<SignalKey, number> = {
     paidPastExpiry,
     stalePendingOrders,
     uploadStuck,
     transcriptIssues,
+    deviceOverLimit: deviceOverLimitCount,
     impersonation24h,
     unverified,
     roleNotChosen,
@@ -354,6 +389,7 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
       count: signalCounts[key],
       tone: signalTone(key, signalCounts[key]),
     })),
+    deviceOverLimitTop,
   };
 }
 
