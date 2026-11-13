@@ -50,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedRequireAdmin.mockResolvedValue(admin as never);
   mockGetUserDeviceStats.mockResolvedValue({
+    deviceCount24h: 4,
     ipCount24h: 4,
     limit: 2,
     tier: "free",
@@ -121,7 +122,7 @@ describe("POST /api/admin/users/[id]/login-warning", () => {
     expect(mockCreateTransactionalNotification).toHaveBeenCalledWith({
       userId: "u-target",
       title: "Cảnh báo đăng nhập",
-      body: "Tài khoản của bạn đăng nhập từ 4 nơi trong 24 giờ, vượt giới hạn 2 thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.",
+      body: "Tài khoản của bạn đăng nhập từ 4 thiết bị trong 24 giờ, vượt giới hạn 2 thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.",
       icon: "GppBad",
       ctaUrl: "/account/security",
     });
@@ -133,7 +134,7 @@ describe("POST /api/admin/users/[id]/login-warning", () => {
       resource: "user",
       targetId: "u-target",
       targetLabel: "target@test.com",
-      detail: { ipCount: 4, limit: 2, tier: "free" },
+      detail: { deviceCount: 4, ipCount: 4, limit: 2, tier: "free" },
     });
   });
 });

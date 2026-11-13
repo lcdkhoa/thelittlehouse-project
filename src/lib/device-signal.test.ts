@@ -9,38 +9,187 @@ vi.mock("./entitlements", () => ({
   FEATURES: { DEVICE_LIMIT: "device_limit" },
 }));
 
-import { computeOverLimit, getDeviceOverLimit, getUserDeviceStats } from "./device-signal";
+import {
+  computeOverLimit,
+  deviceKey,
+  getDeviceOverLimit,
+  getUserDeviceStats,
+} from "./device-signal";
 
 beforeEach(() => {
   resetPrismaMock();
   mockGetLimitForTier.mockReset();
 });
 
+describe("deviceKey", () => {
+  it("returns deviceId when present", () => {
+    expect(
+      deviceKey({
+        deviceId: "12345678-1234-4234-8234-123456789abc",
+        userAgent: "Mozilla/5.0",
+      }),
+    ).toBe("12345678-1234-4234-8234-123456789abc");
+  });
+
+  it("falls back to ua:<userAgent> when deviceId is absent or null", () => {
+    expect(
+      deviceKey({
+        deviceId: null,
+        userAgent: "Mozilla/5.0 (iPhone)",
+      }),
+    ).toBe("ua:Mozilla/5.0 (iPhone)");
+    expect(
+      deviceKey({
+        deviceId: undefined,
+        userAgent: "Mozilla/5.0 (Android)",
+      }),
+    ).toBe("ua:Mozilla/5.0 (Android)");
+  });
+
+  it("returns null when both deviceId and userAgent are null, empty, or whitespace", () => {
+    expect(deviceKey({ deviceId: null, userAgent: null })).toBeNull();
+    expect(deviceKey({ deviceId: "", userAgent: "" })).toBeNull();
+    expect(deviceKey({ deviceId: "   ", userAgent: "   " })).toBeNull();
+    expect(deviceKey({})).toBeNull();
+  });
+});
+
 describe("computeOverLimit", () => {
-  it("marks users when unique IP count > limit; excludes admins and demo users", () => {
+  it("free limit 1, 1 deviceId with 3 distinct IPs => NOT marked over limit", () => {
     const rows = [
-      // user-free: 3 distinct IPs, limit 2 => over limit
-      { userId: "u-free", ip: "1.1.1.1" },
-      { userId: "u-free", ip: "1.1.1.2" },
-      { userId: "u-free", ip: "1.1.1.3" },
-      { userId: "u-free", ip: null },
-      // user-prem-5: 5 distinct IPs, limit 5 => not over limit
-      { userId: "u-prem-5", ip: "2.2.2.1" },
-      { userId: "u-prem-5", ip: "2.2.2.2" },
-      { userId: "u-prem-5", ip: "2.2.2.3" },
-      { userId: "u-prem-5", ip: "2.2.2.4" },
-      { userId: "u-prem-5", ip: "2.2.2.5" },
-      // user-prem-6: 6 distinct IPs, limit 5 => over limit
-      { userId: "u-prem-6", ip: "3.3.3.1" },
-      { userId: "u-prem-6", ip: "3.3.3.2" },
-      { userId: "u-prem-6", ip: "3.3.3.3" },
-      { userId: "u-prem-6", ip: "3.3.3.4" },
-      { userId: "u-prem-6", ip: "3.3.3.5" },
-      { userId: "u-prem-6", ip: "3.3.3.6" },
-      // admin: 9 IPs => excluded
-      ...Array.from({ length: 9 }, (_, i) => ({ userId: "u-admin", ip: `4.4.4.${i}` })),
-      // demo: 9 IPs => excluded
-      ...Array.from({ length: 9 }, (_, i) => ({ userId: "u-demo", ip: `5.5.5.${i}` })),
+      {
+        userId: "u-free",
+        ip: "1.1.1.1",
+        deviceId: "d-1",
+        userAgent: "Chrome",
+      },
+      {
+        userId: "u-free",
+        ip: "1.1.1.2",
+        deviceId: "d-1",
+        userAgent: "Chrome",
+      },
+      {
+        userId: "u-free",
+        ip: "1.1.1.3",
+        deviceId: "d-1",
+        userAgent: "Chrome",
+      },
+    ];
+    const users = [
+      { id: "u-free", role: "student", isDemo: false, tier: "free", paid: false, limit: 1 },
+    ];
+    const result = computeOverLimit(rows, users);
+    expect(result).toEqual([]);
+  });
+
+  it("free limit 1, 2 deviceIds => marked over limit with deviceCount and ipCount", () => {
+    const rows = [
+      {
+        userId: "u-free",
+        ip: "1.1.1.1",
+        deviceId: "d-1",
+        userAgent: "Chrome",
+      },
+      {
+        userId: "u-free",
+        ip: "1.1.1.2",
+        deviceId: "d-2",
+        userAgent: "Safari",
+      },
+    ];
+    const users = [
+      { id: "u-free", role: "student", isDemo: false, tier: "free", paid: false, limit: 1 },
+    ];
+    const result = computeOverLimit(rows, users);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual({
+      userId: "u-free",
+      deviceCount: 2,
+      ipCount: 2,
+      limit: 1,
+      tier: "free",
+      paid: false,
+    });
+  });
+
+  it("missing deviceId but 2 different UA => counted as 2 devices", () => {
+    const rows = [
+      {
+        userId: "u-free",
+        ip: "1.1.1.1",
+        deviceId: null,
+        userAgent: "App/iOS",
+      },
+      {
+        userId: "u-free",
+        ip: "1.1.1.1",
+        deviceId: null,
+        userAgent: "App/Android",
+      },
+    ];
+    const users = [
+      { id: "u-free", role: "student", isDemo: false, tier: "free", paid: false, limit: 1 },
+    ];
+    const result = computeOverLimit(rows, users);
+    expect(result).toHaveLength(1);
+    expect(result[0].deviceCount).toBe(2);
+  });
+
+  it("deviceId null + UA null => not counted towards devices", () => {
+    const rows = [
+      {
+        userId: "u-free",
+        ip: "1.1.1.1",
+        deviceId: null,
+        userAgent: null,
+      },
+      {
+        userId: "u-free",
+        ip: "1.1.1.2",
+        deviceId: null,
+        userAgent: "",
+      },
+    ];
+    const users = [
+      { id: "u-free", role: "student", isDemo: false, tier: "free", paid: false, limit: 1 },
+    ];
+    const result = computeOverLimit(rows, users);
+    expect(result).toEqual([]);
+  });
+
+  it("marks users when unique device count > limit; excludes admins and demo users", () => {
+    const rows = [
+      // user-free: 3 distinct devices, limit 2 => over limit
+      { userId: "u-free", deviceId: "d1", ip: "1.1.1.1" },
+      { userId: "u-free", deviceId: "d2", ip: "1.1.1.2" },
+      { userId: "u-free", deviceId: "d3", ip: "1.1.1.3" },
+      { userId: "u-free", deviceId: null, userAgent: null, ip: null },
+      // user-prem-5: 5 distinct devices, limit 5 => not over limit
+      { userId: "u-prem-5", deviceId: "d2-1", ip: "2.2.2.1" },
+      { userId: "u-prem-5", deviceId: "d2-2", ip: "2.2.2.2" },
+      { userId: "u-prem-5", deviceId: "d2-3", ip: "2.2.2.3" },
+      { userId: "u-prem-5", deviceId: "d2-4", ip: "2.2.2.4" },
+      { userId: "u-prem-5", deviceId: "d2-5", ip: "2.2.2.5" },
+      // user-prem-6: 6 distinct devices, limit 5 => over limit
+      { userId: "u-prem-6", deviceId: "d3-1", ip: "3.3.3.1" },
+      { userId: "u-prem-6", deviceId: "d3-2", ip: "3.3.3.2" },
+      { userId: "u-prem-6", deviceId: "d3-3", ip: "3.3.3.3" },
+      { userId: "u-prem-6", deviceId: "d3-4", ip: "3.3.3.4" },
+      { userId: "u-prem-6", deviceId: "d3-5", ip: "3.3.3.5" },
+      { userId: "u-prem-6", deviceId: "d3-6", ip: "3.3.3.6" },
+      // admin: 9 devices => excluded
+      ...Array.from({ length: 9 }, (_, i) => ({
+        userId: "u-admin",
+        deviceId: `da-${i}`,
+        ip: `4.4.4.${i}`,
+      })),
+      // demo: 9 devices => excluded
+      ...Array.from({ length: 9 }, (_, i) => ({
+        userId: "u-demo",
+        deviceId: `dd-${i}`,
+        ip: `5.5.5.${i}`,
+      })),
     ];
 
     const users = [
@@ -53,11 +202,10 @@ describe("computeOverLimit", () => {
 
     const result = computeOverLimit(rows, users);
 
-    // Only u-prem-6 and u-free are over limit.
-    // Paid (u-prem-6) must sort before non-paid (u-free).
     expect(result).toHaveLength(2);
     expect(result[0]).toEqual({
       userId: "u-prem-6",
+      deviceCount: 6,
       ipCount: 6,
       limit: 5,
       tier: "premium",
@@ -65,6 +213,7 @@ describe("computeOverLimit", () => {
     });
     expect(result[1]).toEqual({
       userId: "u-free",
+      deviceCount: 3,
       ipCount: 3,
       limit: 2,
       tier: "free",
@@ -72,23 +221,23 @@ describe("computeOverLimit", () => {
     });
   });
 
-  it("sorts by paid first, then descending by ipCount", () => {
+  it("sorts by paid first, then descending by deviceCount", () => {
     const rows = [
-      { userId: "u1", ip: "1.1.1.1" },
-      { userId: "u1", ip: "1.1.1.2" },
-      { userId: "u1", ip: "1.1.1.3" }, // 3 IPs, free, limit 2
-      { userId: "u2", ip: "2.1.1.1" },
-      { userId: "u2", ip: "2.1.1.2" },
-      { userId: "u2", ip: "2.1.1.3" },
-      { userId: "u2", ip: "2.1.1.4" }, // 4 IPs, free, limit 2
-      { userId: "u3", ip: "3.1.1.1" },
-      { userId: "u3", ip: "3.1.1.2" },
-      { userId: "u3", ip: "3.1.1.3" }, // 3 IPs, paid, limit 2
-      { userId: "u4", ip: "4.1.1.1" },
-      { userId: "u4", ip: "4.1.1.2" },
-      { userId: "u4", ip: "4.1.1.3" },
-      { userId: "u4", ip: "4.1.1.4" },
-      { userId: "u4", ip: "4.1.1.5" }, // 5 IPs, paid, limit 2
+      { userId: "u1", deviceId: "d1-1", ip: "1.1.1.1" },
+      { userId: "u1", deviceId: "d1-2", ip: "1.1.1.2" },
+      { userId: "u1", deviceId: "d1-3", ip: "1.1.1.3" }, // 3 devices, free, limit 2
+      { userId: "u2", deviceId: "d2-1", ip: "2.1.1.1" },
+      { userId: "u2", deviceId: "d2-2", ip: "2.1.1.2" },
+      { userId: "u2", deviceId: "d2-3", ip: "2.1.1.3" },
+      { userId: "u2", deviceId: "d2-4", ip: "2.1.1.4" }, // 4 devices, free, limit 2
+      { userId: "u3", deviceId: "d3-1", ip: "3.1.1.1" },
+      { userId: "u3", deviceId: "d3-2", ip: "3.1.1.2" },
+      { userId: "u3", deviceId: "d3-3", ip: "3.1.1.3" }, // 3 devices, paid, limit 2
+      { userId: "u4", deviceId: "d4-1", ip: "4.1.1.1" },
+      { userId: "u4", deviceId: "d4-2", ip: "4.1.1.2" },
+      { userId: "u4", deviceId: "d4-3", ip: "4.1.1.3" },
+      { userId: "u4", deviceId: "d4-4", ip: "4.1.1.4" },
+      { userId: "u4", deviceId: "d4-5", ip: "4.1.1.5" }, // 5 devices, paid, limit 2
     ];
 
     const users = [
@@ -108,9 +257,9 @@ describe("getDeviceOverLimit", () => {
     const now = new Date("2026-11-13T10:00:00.000Z");
 
     prismaMock.loginEvent.findMany.mockResolvedValue([
-      { userId: "u-1", ip: "1.1.1.1" },
-      { userId: "u-1", ip: "1.1.1.2" },
-      { userId: "u-1", ip: "1.1.1.3" },
+      { userId: "u-1", ip: "1.1.1.1", deviceId: "d-1", userAgent: "Browser" },
+      { userId: "u-1", ip: "1.1.1.2", deviceId: "d-2", userAgent: "Browser" },
+      { userId: "u-1", ip: "1.1.1.3", deviceId: "d-3", userAgent: "Browser" },
     ]);
 
     prismaMock.user.findMany.mockResolvedValue([
@@ -132,9 +281,8 @@ describe("getDeviceOverLimit", () => {
     expect(prismaMock.loginEvent.findMany).toHaveBeenCalledWith({
       where: {
         createdAt: { gte: new Date("2026-11-12T10:00:00.000Z") },
-        ip: { not: null },
       },
-      select: { userId: true, ip: true },
+      select: { userId: true, ip: true, deviceId: true, userAgent: true },
     });
 
     expect(result.count).toBe(1);
@@ -143,6 +291,7 @@ describe("getDeviceOverLimit", () => {
         userId: "u-1",
         name: "User One",
         email: "one@test.com",
+        deviceCount: 3,
         ipCount: 3,
         limit: 2,
         tier: "free",
@@ -153,14 +302,14 @@ describe("getDeviceOverLimit", () => {
 });
 
 describe("getUserDeviceStats", () => {
-  it("returns 24h ipCount, limit, tier, and lastWarningAt ISO string", async () => {
+  it("returns 24h deviceCount24h, ipCount24h, limit, tier, and lastWarningAt ISO string", async () => {
     const now = new Date("2026-11-13T10:00:00.000Z");
     const warningDate = new Date("2026-11-12T15:30:00.000Z");
 
     prismaMock.loginEvent.findMany.mockResolvedValue([
-      { ip: "10.0.0.1" },
-      { ip: "10.0.0.2" },
-      { ip: "10.0.0.1" }, // Duplicate IP
+      { ip: "10.0.0.1", deviceId: "d-1", userAgent: "UA1" },
+      { ip: "10.0.0.2", deviceId: "d-2", userAgent: "UA2" },
+      { ip: "10.0.0.1", deviceId: "d-1", userAgent: "UA1" }, // Duplicate device & IP
     ]);
 
     prismaMock.user.findUnique.mockResolvedValue({
@@ -180,12 +329,12 @@ describe("getUserDeviceStats", () => {
       where: {
         userId: "u-user",
         createdAt: { gte: new Date("2026-11-12T10:00:00.000Z") },
-        ip: { not: null },
       },
-      select: { ip: true },
+      select: { ip: true, deviceId: true, userAgent: true },
     });
 
     expect(stats).toEqual({
+      deviceCount24h: 2,
       ipCount24h: 2,
       limit: 5,
       tier: "premium",

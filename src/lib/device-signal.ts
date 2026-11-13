@@ -7,14 +7,31 @@ import { FEATURES } from "@/configs/features";
 
 export interface DeviceOverLimit {
   userId: string;
+  deviceCount: number;
   ipCount: number;
   limit: number;
   tier: string;
   paid: boolean;
 }
 
+export function deviceKey(row: {
+  deviceId?: string | null;
+  userAgent?: string | null;
+}): string | null {
+  const d = row.deviceId?.trim();
+  if (d) return d;
+  const ua = row.userAgent?.trim();
+  if (ua) return `ua:${ua}`;
+  return null;
+}
+
 export function computeOverLimit(
-  rows: { userId: string; ip: string | null }[],
+  rows: {
+    userId: string;
+    ip?: string | null;
+    deviceId?: string | null;
+    userAgent?: string | null;
+  }[],
   users: {
     id: string;
     role: string | null;
@@ -25,25 +42,41 @@ export function computeOverLimit(
   }[],
 ): DeviceOverLimit[] {
   const ipMap = new Map<string, Set<string>>();
+  const deviceMap = new Map<string, Set<string>>();
+
   for (const row of rows) {
-    if (!row.ip) continue;
-    const trimmed = row.ip.trim();
-    if (!trimmed) continue;
-    let set = ipMap.get(row.userId);
-    if (!set) {
-      set = new Set();
-      ipMap.set(row.userId, set);
+    if (row.ip) {
+      const trimmedIp = row.ip.trim();
+      if (trimmedIp) {
+        let ipSet = ipMap.get(row.userId);
+        if (!ipSet) {
+          ipSet = new Set();
+          ipMap.set(row.userId, ipSet);
+        }
+        ipSet.add(trimmedIp);
+      }
     }
-    set.add(trimmed);
+
+    const key = deviceKey(row);
+    if (key) {
+      let devSet = deviceMap.get(row.userId);
+      if (!devSet) {
+        devSet = new Set();
+        deviceMap.set(row.userId, devSet);
+      }
+      devSet.add(key);
+    }
   }
 
   const overLimits: DeviceOverLimit[] = [];
   for (const u of users) {
     if (u.role === "admin" || u.isDemo) continue;
+    const deviceCount = deviceMap.get(u.id)?.size ?? 0;
     const ipCount = ipMap.get(u.id)?.size ?? 0;
-    if (ipCount > u.limit) {
+    if (deviceCount > u.limit) {
       overLimits.push({
         userId: u.id,
+        deviceCount,
         ipCount,
         limit: u.limit,
         tier: u.tier,
@@ -54,7 +87,7 @@ export function computeOverLimit(
 
   return overLimits.sort((a, b) => {
     if (a.paid !== b.paid) return a.paid ? -1 : 1;
-    if (b.ipCount !== a.ipCount) return b.ipCount - a.ipCount;
+    if (b.deviceCount !== a.deviceCount) return b.deviceCount - a.deviceCount;
     return a.userId.localeCompare(b.userId);
   });
 }
@@ -66,9 +99,8 @@ export async function getDeviceOverLimit(
   const rows = await prisma.loginEvent.findMany({
     where: {
       createdAt: { gte: since24h },
-      ip: { not: null },
     },
-    select: { userId: true, ip: true },
+    select: { userId: true, ip: true, deviceId: true, userAgent: true },
   });
 
   const userIds = [...new Set(rows.map((r) => r.userId))];
@@ -126,16 +158,21 @@ export async function getDeviceOverLimit(
 export async function getUserDeviceStats(
   userId: string,
   now: Date,
-): Promise<{ ipCount24h: number; limit: number; tier: string; lastWarningAt: string | null }> {
+): Promise<{
+  deviceCount24h: number;
+  ipCount24h: number;
+  limit: number;
+  tier: string;
+  lastWarningAt: string | null;
+}> {
   const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const [rows, user, lastWarning] = await Promise.all([
     prisma.loginEvent.findMany({
       where: {
         userId,
         createdAt: { gte: since24h },
-        ip: { not: null },
       },
-      select: { ip: true },
+      select: { ip: true, deviceId: true, userAgent: true },
     }),
     prisma.user.findUnique({
       where: { id: userId },
@@ -154,10 +191,14 @@ export async function getUserDeviceStats(
   const distinctIps = new Set(
     rows.map((r) => r.ip?.trim()).filter((ip): ip is string => Boolean(ip && ip.length > 0)),
   );
+  const distinctDevices = new Set(
+    rows.map((r) => deviceKey(r)).filter((k): k is string => Boolean(k)),
+  );
   const effTier = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
   const limit = await getLimitForTier(effTier, FEATURES.DEVICE_LIMIT);
 
   return {
+    deviceCount24h: distinctDevices.size,
     ipCount24h: distinctIps.size,
     limit,
     tier: effTier,

@@ -675,15 +675,15 @@ export function errorBulletinEmail(
  */
 export function loginWarningEmail(
   to: string,
-  data: { ipCount: number; limit: number; planName: string; appUrl: string },
+  data: { deviceCount: number; limit: number; planName: string; appUrl: string },
 ): EmailMessage {
   const accountSecurityUrl = `${data.appUrl}/account/security`;
   const safePlanName = escapeHtml(data.planName);
   const subject = `[${BRAND}] Cảnh báo đăng nhập / Sign-in warning`;
   const heading = "Cảnh báo đăng nhập tài khoản / Sign-in Warning";
 
-  const viText = `Tài khoản của bạn đăng nhập từ <strong>${data.ipCount} nơi trong 24 giờ</strong>, vượt giới hạn <strong>${data.limit} thiết bị</strong> của gói <strong>${safePlanName}</strong>. Nếu không phải bạn, hãy đổi mật khẩu ngay để bảo vệ tài khoản.`;
-  const enText = `Your account was signed in from <strong>${data.ipCount} different locations in the last 24 hours</strong>, exceeding the device limit of <strong>${data.limit}</strong> for the <strong>${safePlanName}</strong> plan. If this was not you, please change your password immediately to protect your account.`;
+  const viText = `Tài khoản của bạn đăng nhập từ <strong>${data.deviceCount} thiết bị trong 24 giờ</strong>, vượt giới hạn <strong>${data.limit} thiết bị</strong> của gói <strong>${safePlanName}</strong>. Nếu không phải bạn, hãy đổi mật khẩu ngay để bảo vệ tài khoản.`;
+  const enText = `Your account was signed in from <strong>${data.deviceCount} devices in the last 24 hours</strong>, exceeding the device limit of <strong>${data.limit}</strong> for the <strong>${safePlanName}</strong> plan. If this was not you, please change your password immediately to protect your account.`;
 
   const detailsHtml = `
     <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.6; color: ${C.strong};">
@@ -712,8 +712,8 @@ export function loginWarningEmail(
     }),
     text:
       `CẢNH BÁO ĐĂNG NHẬP / SIGN-IN WARNING\n\n` +
-      `Tài khoản của bạn đăng nhập từ ${data.ipCount} nơi trong 24 giờ, vượt giới hạn ${data.limit} thiết bị của gói ${data.planName}. Nếu không phải bạn, hãy đổi mật khẩu ngay.\n\n` +
-      `Your account was signed in from ${data.ipCount} different locations in the last 24 hours, exceeding the device limit of ${data.limit} for the ${data.planName} plan. If this was not you, please change your password immediately.\n\n` +
+      `Tài khoản của bạn đăng nhập từ ${data.deviceCount} thiết bị trong 24 giờ, vượt giới hạn ${data.limit} thiết bị của gói ${data.planName}. Nếu không phải bạn, hãy đổi mật khẩu ngay.\n\n` +
+      `Your account was signed in from ${data.deviceCount} devices in the last 24 hours, exceeding the device limit of ${data.limit} for the ${data.planName} plan. If this was not you, please change your password immediately.\n\n` +
       `Đổi mật khẩu / Change password: ${accountSecurityUrl}`,
   };
 }

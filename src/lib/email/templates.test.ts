@@ -396,9 +396,9 @@ describe("errorBulletinEmail", () => {
 });
 
 describe("loginWarningEmail", () => {
-  it("renders bilingual content with ipCount, limit, planName and account security link", () => {
+  it("renders bilingual content with deviceCount, limit, planName and account security link", () => {
     const msg = loginWarningEmail("user@example.com", {
-      ipCount: 4,
+      deviceCount: 4,
       limit: 2,
       planName: "Free",
       appUrl: "https://my-app.com",
@@ -409,13 +409,13 @@ describe("loginWarningEmail", () => {
     expect(msg.subject).toContain("Sign-in warning");
 
     // Vietnamese section
-    expect(msg.html).toContain("4 nơi trong 24 giờ");
+    expect(msg.html).toContain("4 thiết bị trong 24 giờ");
     expect(msg.html).toContain("vượt giới hạn <strong>2 thiết bị</strong>");
     expect(msg.html).toContain("gói <strong>Free</strong>");
     expect(msg.html).toContain("đổi mật khẩu");
 
     // English section
-    expect(msg.html).toContain("4 different locations in the last 24 hours");
+    expect(msg.html).toContain("4 devices in the last 24 hours");
     expect(msg.html).toContain("device limit of <strong>2</strong>");
     expect(msg.html).toContain("change your password");
 
@@ -426,7 +426,7 @@ describe("loginWarningEmail", () => {
 
   it("escapes malicious planName in html", () => {
     const msg = loginWarningEmail("user@example.com", {
-      ipCount: 3,
+      deviceCount: 3,
       limit: 2,
       planName: "<b>Ultra</b>",
       appUrl: "https://my-app.com",

@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
     const emailMsg = loginWarningEmail(target.email, {
-      ipCount: stats.ipCount24h,
+      deviceCount: stats.deviceCount24h,
       limit: stats.limit,
       planName,
       appUrl,
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     await createTransactionalNotification({
       userId: id,
       title: "Cảnh báo đăng nhập",
-      body: `Tài khoản của bạn đăng nhập từ ${stats.ipCount24h} nơi trong 24 giờ, vượt giới hạn ${stats.limit} thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.`,
+      body: `Tài khoản của bạn đăng nhập từ ${stats.deviceCount24h} thiết bị trong 24 giờ, vượt giới hạn ${stats.limit} thiết bị của gói. Nếu không phải bạn, hãy đổi mật khẩu.`,
       icon: "GppBad",
       ctaUrl: "/account/security",
     });
@@ -63,7 +63,12 @@ export async function POST(req: NextRequest, { params }: Params) {
       resource: "user",
       targetId: id,
       targetLabel: target.email,
-      detail: { ipCount: stats.ipCount24h, limit: stats.limit, tier: stats.tier },
+      detail: {
+        deviceCount: stats.deviceCount24h,
+        ipCount: stats.ipCount24h,
+        limit: stats.limit,
+        tier: stats.tier,
+      },
     });
 
     return jsonOk({ success: true, warned: true });

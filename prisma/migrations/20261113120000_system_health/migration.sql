@@ -38,6 +38,7 @@ CREATE TABLE "littlehouse"."login_events" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "ip" TEXT,
     "userAgent" TEXT,
+    "deviceId" TEXT,
     "method" TEXT NOT NULL,
 
     CONSTRAINT "login_events_pkey" PRIMARY KEY ("id")

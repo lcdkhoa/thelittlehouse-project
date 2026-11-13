@@ -3,6 +3,17 @@ import "server-only";
 import { prisma } from "./prisma";
 import { reportError } from "./observability";
 
+export const DEVICE_COOKIE = "lh_did";
+
+const DEVICE_ID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseDeviceId(raw: string | undefined | null): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!DEVICE_ID_REGEX.test(trimmed)) return null;
+  return trimmed.toLowerCase();
+}
+
 export type LoginMethod =
   "password" | "google" | "magic-link" | "email-verification" | "one-time-token" | "other";
 
@@ -49,6 +60,7 @@ export async function recordLoginEvent(input: {
   userId: string;
   ip?: string | null;
   userAgent?: string | null;
+  deviceId?: string | null;
   path?: string;
 }): Promise<void> {
   try {
@@ -57,6 +69,7 @@ export async function recordLoginEvent(input: {
         userId: input.userId,
         ip: normalizeLoginIp(input.ip),
         userAgent: input.userAgent ?? null,
+        deviceId: parseDeviceId(input.deviceId),
         method: loginMethodFromPath(input.path),
       },
     });

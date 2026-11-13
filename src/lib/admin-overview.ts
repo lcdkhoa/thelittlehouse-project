@@ -58,6 +58,7 @@ export interface AdminOverview {
     id: string;
     name: string | null;
     email: string;
+    deviceCount: number;
     ipCount: number;
     limit: number;
     tier: string;
@@ -330,6 +331,7 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
     id: string;
     name: string | null;
     email: string;
+    deviceCount: number;
     ipCount: number;
     limit: number;
     tier: string;
@@ -341,6 +343,7 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
       id: t.userId,
       name: t.name,
       email: t.email,
+      deviceCount: t.deviceCount,
       ipCount: t.ipCount,
       limit: t.limit,
       tier: t.tier,

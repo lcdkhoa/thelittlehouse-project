@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedRequireAdmin.mockResolvedValue(admin as never);
   mockGetUserDeviceStats.mockResolvedValue({
+    deviceCount24h: 3,
     ipCount24h: 3,
     limit: 2,
     tier: "free",
@@ -63,7 +64,7 @@ describe("GET /api/admin/users/[id]/logins", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns stats and 30-day login events on success", async () => {
+  it("returns stats and 30-day login events on success with deviceShort instead of full deviceId", async () => {
     prismaMock.user.findUnique.mockResolvedValue({ id: "u-target", email: "target@test.com" });
     const createdAt = new Date("2026-11-13T03:00:00.000Z");
     const mockEvents = [
@@ -72,7 +73,17 @@ describe("GET /api/admin/users/[id]/logins", () => {
         userId: "u-target",
         ip: "1.2.3.4",
         userAgent: "Browser 1",
+        deviceId: "12345678-1234-4234-8234-123456789abc",
         method: "password",
+        createdAt,
+      },
+      {
+        id: "le-2",
+        userId: "u-target",
+        ip: "1.2.3.5",
+        userAgent: "Browser 2",
+        deviceId: null,
+        method: "google",
         createdAt,
       },
     ];
@@ -83,6 +94,7 @@ describe("GET /api/admin/users/[id]/logins", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.stats).toEqual({
+      deviceCount24h: 3,
       ipCount24h: 3,
       limit: 2,
       tier: "free",
@@ -90,10 +102,25 @@ describe("GET /api/admin/users/[id]/logins", () => {
     });
     expect(body.data.items).toEqual([
       {
-        ...mockEvents[0],
+        id: "le-1",
+        userId: "u-target",
+        ip: "1.2.3.4",
+        userAgent: "Browser 1",
+        deviceShort: "123456",
+        method: "password",
+        createdAt: createdAt.toISOString(),
+      },
+      {
+        id: "le-2",
+        userId: "u-target",
+        ip: "1.2.3.5",
+        userAgent: "Browser 2",
+        deviceShort: null,
+        method: "google",
         createdAt: createdAt.toISOString(),
       },
     ]);
+    expect(body.data.items[0]).not.toHaveProperty("deviceId");
 
     expect(prismaMock.loginEvent.findMany).toHaveBeenCalledWith({
       where: {

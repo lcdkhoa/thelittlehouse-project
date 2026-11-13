@@ -1970,6 +1970,7 @@ model LoginEvent {
   createdAt DateTime @default(now())
   ip        String?
   userAgent String?
+  deviceId  String?
   method    String
 
   @@index([userId, createdAt])

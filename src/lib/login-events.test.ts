@@ -7,15 +7,61 @@ const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
 vi.mock("./observability", () => ({ reportError: mockReportError }));
 
 import {
+  DEVICE_COOKIE,
   LOGIN_PATHS,
   loginMethodFromPath,
   normalizeLoginIp,
+  parseDeviceId,
   recordLoginEvent,
 } from "./login-events";
 
 beforeEach(() => {
   resetPrismaMock();
   mockReportError.mockReset();
+});
+
+describe("DEVICE_COOKIE", () => {
+  it("exports the expected cookie name 'lh_did'", () => {
+    expect(DEVICE_COOKIE).toBe("lh_did");
+  });
+});
+
+describe("parseDeviceId", () => {
+  it("accepts valid lowercase, uppercase, and mixed-case UUIDs and normalizes them to lowercase", () => {
+    const lower = "12345678-1234-4234-8234-123456789abc";
+    const upper = "12345678-1234-4234-8234-123456789ABC";
+    const mixed = "12345678-1234-4234-8234-123456789aBc";
+
+    expect(parseDeviceId(lower)).toBe(lower);
+    expect(parseDeviceId(upper)).toBe(lower);
+    expect(parseDeviceId(mixed)).toBe(lower);
+  });
+
+  it("trims surrounding whitespace on valid UUIDs", () => {
+    const uuid = "12345678-1234-4234-8234-123456789abc";
+    expect(parseDeviceId(`  ${uuid}  `)).toBe(uuid);
+  });
+
+  it("returns null for non-string, null, undefined, or empty values", () => {
+    expect(parseDeviceId(null)).toBeNull();
+    expect(parseDeviceId(undefined)).toBeNull();
+    expect(parseDeviceId("")).toBeNull();
+    expect(parseDeviceId("   ")).toBeNull();
+    expect(parseDeviceId(123 as unknown as string)).toBeNull();
+  });
+
+  it("returns null for malformed, garbage, or invalid characters", () => {
+    expect(parseDeviceId("not-a-uuid")).toBeNull();
+    expect(parseDeviceId("12345678123442348234123456789abc")).toBeNull(); // missing dashes
+    expect(parseDeviceId("12345678-1234-4234-8234-123456789abg")).toBeNull(); // 'g' is invalid hex
+    expect(parseDeviceId("12345678-1234-4234-8234")).toBeNull(); // too short
+  });
+
+  it("returns null for UUIDs with extra characters or exceeding 36 characters", () => {
+    expect(parseDeviceId("12345678-1234-4234-8234-123456789abc-extra")).toBeNull();
+    expect(parseDeviceId("12345678-1234-4234-8234-123456789abc1")).toBeNull();
+    expect(parseDeviceId("a".repeat(100))).toBeNull();
+  });
 });
 
 describe("normalizeLoginIp", () => {
@@ -61,13 +107,14 @@ describe("loginMethodFromPath", () => {
 });
 
 describe("recordLoginEvent", () => {
-  it("creates a LoginEvent row in Prisma with normalized IP and resolved method", async () => {
+  it("creates a LoginEvent row in Prisma with normalized IP, resolved method, and parsed deviceId", async () => {
     prismaMock.loginEvent.create.mockResolvedValue({ id: "le-1" });
 
     await recordLoginEvent({
       userId: "u-123",
       ip: "10.0.0.1",
       userAgent: "Mozilla/5.0",
+      deviceId: "12345678-1234-4234-8234-123456789ABC",
       path: "/sign-in/email",
     });
 
@@ -76,10 +123,30 @@ describe("recordLoginEvent", () => {
         userId: "u-123",
         ip: "10.0.0.1",
         userAgent: "Mozilla/5.0",
+        deviceId: "12345678-1234-4234-8234-123456789abc",
         method: "password",
       },
     });
     expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it("passes null deviceId when omitted or invalid", async () => {
+    prismaMock.loginEvent.create.mockResolvedValue({ id: "le-2" });
+
+    await recordLoginEvent({
+      userId: "u-123",
+      deviceId: "garbage-id",
+    });
+
+    expect(prismaMock.loginEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: "u-123",
+        ip: null,
+        userAgent: null,
+        deviceId: null,
+        method: "other",
+      },
+    });
   });
 
   it("catches Prisma errors and calls reportError without throwing", async () => {

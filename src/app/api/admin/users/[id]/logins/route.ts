@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const now = new Date();
     const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const [stats, items] = await Promise.all([
+    const [stats, rawItems] = await Promise.all([
       getUserDeviceStats(id, now),
       prisma.loginEvent.findMany({
         where: {
@@ -31,6 +31,14 @@ export async function GET(req: NextRequest, { params }: Params) {
         take: 200,
       }),
     ]);
+
+    const items = rawItems.map((item) => {
+      const { deviceId, ...rest } = item;
+      return {
+        ...rest,
+        deviceShort: deviceId ? deviceId.slice(0, 6) : null,
+      };
+    });
 
     return jsonOk({ stats, items });
   } catch (error) {

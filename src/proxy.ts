@@ -2,6 +2,23 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { resolveBrandIdFromHost } from "@/brands/registry";
 
+const DEVICE_COOKIE = "lh_did";
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function withDeviceCookie(request: NextRequest, response: NextResponse): NextResponse {
+  const existing = request.cookies?.get?.(DEVICE_COOKIE)?.value;
+  if (!existing || !UUID_REGEX.test(existing)) {
+    response.cookies.set(DEVICE_COOKIE, crypto.randomUUID(), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 400 * 24 * 60 * 60,
+    });
+  }
+  return response;
+}
+
 // Public, signed-out-accessible routes. Everything else under the matcher
 // requires a session. The public read surface (D-147) additionally covers the
 // course overview + instructor profile pages below; row-level access (PRIVATE/
@@ -101,7 +118,7 @@ export function proxy(request: NextRequest) {
   // Before anything else, so every later rule (payment interception, auth gate,
   // brand header) runs on the canonical host and never bounces twice.
   const canonical = canonicalHostRedirect(request);
-  if (canonical) return NextResponse.redirect(canonical, 308);
+  if (canonical) return withDeviceCookie(request, NextResponse.redirect(canonical, 308));
 
   // Intercept payment gateway redirects on any route and forward to /payment/result page
   const hasPaymentQuery =
@@ -109,7 +126,7 @@ export function proxy(request: NextRequest) {
   if (hasPaymentQuery && pathname !== "/payment/result") {
     const url = nextUrl.clone();
     url.pathname = "/payment/result";
-    return NextResponse.redirect(url);
+    return withDeviceCookie(request, NextResponse.redirect(url));
   }
 
   // Extract real client IP and Geo metadata from Cloudflare / proxy headers.
@@ -155,7 +172,7 @@ export function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
-    return NextResponse.redirect(url);
+    return withDeviceCookie(request, NextResponse.redirect(url));
   }
 
   // Forward the current path so Server Components can build the post-login
@@ -170,7 +187,7 @@ export function proxy(request: NextRequest) {
     "x-brand",
     resolveBrandIdFromHost(headers.get("x-forwarded-host") ?? headers.get("host")),
   );
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return withDeviceCookie(request, NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 // Run middleware for all non-static, non-API frontend paths.
