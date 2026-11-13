@@ -309,10 +309,17 @@ export default function ErrorsTab() {
             border: "1px solid",
             borderColor: "divider",
             borderRadius: "var(--lh-radius-md)",
-            overflow: "hidden",
+            overflowX: "auto",
           }}
         >
-          <Table size="small" sx={adminTableSx} aria-busy={loading}>
+          <Table
+            size="small"
+            sx={{
+              ...adminTableSx,
+              minWidth: 700,
+            }}
+            aria-busy={loading}
+          >
             <TableHead>
               <TableRow sx={{ bgcolor: "action.hover" }}>
                 <TableCell

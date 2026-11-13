@@ -260,13 +260,14 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
             border: "1px solid",
             borderColor: "divider",
             borderRadius: "var(--lh-radius-md)",
-            overflow: "hidden",
+            overflowX: "auto",
           }}
         >
           <Table
             size="small"
             sx={{
               ...adminTableSx,
+              minWidth: 640,
               "& .MuiTableCell-root": { py: 1.25, px: { xs: 1, sm: 2 } },
             }}
           >
