@@ -3,7 +3,7 @@
 > **Implementer:** OrcaRouter khi gọi được (task thuần, ít file), agy cho task nhiều file (D-440). Controller (Claude Opus effort high)
 > kiểm diff, cổng, đột biến, trình duyệt, **rà độ khớp mockup**, review 4 vai, ledger. Steps dùng `- [ ]`.
 
-**Goal:** lỗi và log thường của server ghi ra file xoay vòng trên ổ log riêng; admin xem chúng ở `/admin/health` (3 tab); cron 15 phút
+**Goal:** lỗi và log thường của server ghi ra file xoay vòng trong `/var/log/littlehouse` của máy; admin xem chúng ở `/admin/health` (3 tab); cron 15 phút
 gửi email sự cố + bản tin lỗi 500; app ghi sự kiện đăng nhập và báo tài khoản vượt `device_limit`.
 
 **Architecture:** một seam server-only `src/lib/observability/` (`reportError`/`logEvent`) chỉ **ghi nối file** — không DB, không email
@@ -513,7 +513,7 @@ liệu trang: thêm `system: HealthSummary | null` vào `AdminOverview`), i18n.
 
 ### Task 13: `docker-compose.yml` (agy)
 
-- `services.app.volumes: ["/mnt/logs/littlehouse:/app/logs"]`. Không đổi gì khác. Commit `chore(deploy): mount ổ log cho container app (5c-2)`.
+- `services.app.volumes: ["/var/log/littlehouse:/app/logs"]` (spec §0 mục 4b: không dùng Block Volume). Không đổi gì khác. Commit `chore(deploy): mount ổ log cho container app (5c-2)`.
 
 ### Task 14: [Controller] Cổng, đột biến, trình duyệt, review, ghi nhận
 

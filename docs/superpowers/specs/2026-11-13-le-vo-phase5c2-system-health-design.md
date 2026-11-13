@@ -8,19 +8,20 @@
 
 ## 0. Quyết định của owner (nguyên văn ý, 2026-11-13)
 
-| #   | Quyết định                                                                                                                                                                |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Mục đích: xem hệ thống chạy thế nào, và **dev xem được log** để kiểm khi có lỗi — không phải SSH vào máy Oracle.                                                          |
-| 2   | **Không ghi log thường vào DB** ("sao chịu nổi").                                                                                                                         |
-| 3   | **Không ghi lỗi vào DB.** Lý do: ai biết lỗi được ghi vào DB thì spam lỗi để đánh DB. Lỗi và log thường ghi ra **file**, tách `error.log` / `app.log`; admin đọc qua API. |
-| 4   | Log nằm trên **ổ Block Volume riêng** của Oracle (giống mount disk của Azure), mount vào container.                                                                       |
-| 5   | Ba thứ nhỏ kẻ tấn công không tự sinh được **được để trong DB**: trạng thái Đã sửa/Bỏ qua, lượt chạy cron, sự kiện đăng nhập.                                              |
-| 6   | **Email** cho lỗi quan trọng (500) và cho sự cố sức khoẻ hệ thống. Còn lại mở admin xem.                                                                                  |
-| 7   | Có đánh dấu **Đã sửa**; lỗi đã sửa mà xuất hiện lại ⇒ **Tái phát**, báo email lại.                                                                                        |
-| 8   | "≥3 IP" phục vụ cả hai: bắt **dùng chung tài khoản** (chính) và tài khoản bị chiếm. **Ngưỡng = `device_limit` của gói**: trong giới hạn thì không sao.                    |
-| 9   | Admin có quyền **đăng xuất mọi thiết bị** và **gửi cảnh báo** cho chủ tài khoản.                                                                                          |
-| 10  | UI: **một** mục rail "Sức khoẻ hệ thống" với **3 tab** Tổng quan · Lỗi · Log (không tách mục rail riêng). Mock v2 "ok rồi".                                               |
-| 11  | Sentry dùng sau: chuyển được bằng **một chỗ** (seam `reportError`) — kế thừa quyết định 5c-1 #5.                                                                          |
+| #   | Quyết định                                                                                                                                                                                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Mục đích: xem hệ thống chạy thế nào, và **dev xem được log** để kiểm khi có lỗi — không phải SSH vào máy Oracle.                                                                                                              |
+| 2   | **Không ghi log thường vào DB** ("sao chịu nổi").                                                                                                                                                                             |
+| 3   | **Không ghi lỗi vào DB.** Lý do: ai biết lỗi được ghi vào DB thì spam lỗi để đánh DB. Lỗi và log thường ghi ra **file**, tách `error.log` / `app.log`; admin đọc qua API.                                                     |
+| 4   | Log nằm trên **ổ Block Volume riêng** của Oracle (giống mount disk của Azure), mount vào container.                                                                                                                           |
+| 4b  | **Cập nhật 4 (2026-11-13):** máy đo thật có boot volume 150 GB, còn trống 106 GB ⇒ **không** tạo Block Volume (thêm 50 GB là chạm trần miễn phí 200 GB); log vào `/var/log/littlehouse` trên boot volume, bind vào container. |
+| 5   | Ba thứ nhỏ kẻ tấn công không tự sinh được **được để trong DB**: trạng thái Đã sửa/Bỏ qua, lượt chạy cron, sự kiện đăng nhập.                                                                                                  |
+| 6   | **Email** cho lỗi quan trọng (500) và cho sự cố sức khoẻ hệ thống. Còn lại mở admin xem.                                                                                                                                      |
+| 7   | Có đánh dấu **Đã sửa**; lỗi đã sửa mà xuất hiện lại ⇒ **Tái phát**, báo email lại.                                                                                                                                            |
+| 8   | "≥3 IP" phục vụ cả hai: bắt **dùng chung tài khoản** (chính) và tài khoản bị chiếm. **Ngưỡng = `device_limit` của gói**: trong giới hạn thì không sao.                                                                        |
+| 9   | Admin có quyền **đăng xuất mọi thiết bị** và **gửi cảnh báo** cho chủ tài khoản.                                                                                                                                              |
+| 10  | UI: **một** mục rail "Sức khoẻ hệ thống" với **3 tab** Tổng quan · Lỗi · Log (không tách mục rail riêng). Mock v2 "ok rồi".                                                                                                   |
+| 11  | Sentry dùng sau: chuyển được bằng **một chỗ** (seam `reportError`) — kế thừa quyết định 5c-1 #5.                                                                                                                              |
 
 ## 1. Mục tiêu · không làm · phản mục tiêu
 
@@ -296,12 +297,12 @@ cuối + cache lỗi; hỏng ⇒ thẻ hiện "chưa đọc được", trang v�
 
 ## 9. Việc của owner khi deploy (checklist, spec không tự làm)
 
-1. OCI Console: tạo Block Volume 50 GB (mức nhỏ nhất OCI cho phép) ở home region, cùng availability domain với VM; attach paravirtualized. Kiểm cost forecast sau khi
-   tạo (200 GB miễn phí tính chung boot volume).
-2. Trên VM: `mkfs.ext4`, mount `/mnt/logs`, thêm `/etc/fstab` theo UUID kèm `nofail`; `mkdir /mnt/logs/littlehouse` và
-   `chown 1001:1001` (user `nextjs` uid 1001 trong `Dockerfile:51`).
+1. **Không tạo Block Volume** (cập nhật 2026-11-13, sau khi đo máy thật): boot volume đã 150 GB ⇒ thêm 50 GB (mức nhỏ nhất OCI) là chạm
+   đúng trần miễn phí 200 GB; `df -h /` cho thấy còn trống 106 GB, còn log có trần cứng ~120 MB nhờ xoay vòng ⇒ ổ riêng không đem lại gì.
+   Log ghi vào thư mục trên boot volume.
+2. Trên VM: `sudo mkdir -p /var/log/littlehouse && sudo chown 1001:1001 /var/log/littlehouse` (user `nextjs` uid 1001 trong `Dockerfile:51`).
 3. `.env.local` trên máy: `LOG_DIR=/app/logs`, `ALERT_EMAILS=…`.
-4. `docker-compose.yml` (code đợt này sửa): bind `/mnt/logs/littlehouse:/app/logs` cho service `app`.
+4. `docker-compose.yml` (code đợt này sửa): bind `/var/log/littlehouse:/app/logs` cho service `app`.
 5. Chạy migration: `npm run db:migrate:deploy` (deploy **không** tự chạy migration).
 6. Cài lại crontab từ `deploy/crontab.oracle` (deploy **không** tự cài crontab) để có dòng `health-check`.
 7. Sau deploy: đăng nhập thử, controller kiểm `LoginEvent.ip` là IP thật; mở `/admin/health` thấy ô "Ổ log" xanh.
