@@ -11,6 +11,8 @@ import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
+import { logEvent } from "./observability";
+import { loginMethodFromPath, recordLoginEvent } from "./login-events";
 import {
   accountExistsEmail,
   magicLinkEmail,
@@ -113,6 +115,12 @@ export const auth = betterAuth({
   trustedOrigins,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+    },
+  },
 
   // App-level throttle on auth endpoints (SEC-M3). Enabled in all environments
   // (Better Auth only auto-enables it in production). Uses the Upstash secondary
@@ -314,6 +322,21 @@ export const auth = betterAuth({
             await prisma.user.update({
               where: { id: session.userId },
               data: { demoFirstLoginAt: new Date() },
+            });
+          }
+
+          if (!impersonatedBy) {
+            const endpointPath = (ctx as { path?: string } | undefined)?.path;
+            const sessionData = session as { ipAddress?: string | null; userAgent?: string | null };
+            await recordLoginEvent({
+              userId: session.userId,
+              ip: sessionData.ipAddress,
+              userAgent: sessionData.userAgent,
+              path: endpointPath,
+            });
+            logEvent("info", "auth", "sign-in", {
+              userId: session.userId,
+              method: loginMethodFromPath(endpointPath),
             });
           }
         },
