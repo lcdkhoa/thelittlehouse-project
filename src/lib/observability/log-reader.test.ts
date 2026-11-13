@@ -73,17 +73,18 @@ describe("readLogLines", () => {
     expect(readLogLines(dir, "error.log").map((row) => row.msg)).toEqual(["hai", "một"]);
   });
 
-  it("chỉ báo truncatedBefore khi tồn tại bản xoay .5", () => {
+  it("chỉ báo truncatedBefore theo dòng mới nhất của .5", () => {
     const dir = makeDir();
     writeRaw(path.join(dir, "error.log"), [JSON.stringify(line())]);
     expect(readLogLinesWithMeta(dir, "error.log").truncatedBefore).toBeNull();
 
     writeRaw(path.join(dir, "error.log.5"), [
+      JSON.stringify(line({ ts: "2025-03-01T09:00:00.000Z", msg: "xưa hơn" })),
       JSON.stringify(line({ ts: "2025-03-01T10:00:00.000Z", msg: "xưa" })),
     ]);
 
     const meta = readLogLinesWithMeta(dir, "error.log");
-    expect(meta.lines).toHaveLength(2);
+    expect(meta.lines).toHaveLength(3);
     expect(meta.truncatedBefore).toBe("2025-03-01T10:00:00.000Z");
   });
 
@@ -144,7 +145,7 @@ describe("groupErrors", () => {
     expect(groupErrors(rows, now).map((group) => group.fp)).toEqual(["fp-moi", "fp-cu"]);
   });
 
-  it("firstSeenTruncated khi nhóm bắt đầu đúng mốc bị cắt", () => {
+  it("firstSeenTruncated khi nhóm bắt đầu tại hoặc trước mốc bị cắt", () => {
     const rows: LogLine[] = [line({ ts: "2025-03-01T10:00:00.000Z", fp: "fp-trunc" })];
 
     const cut = groupErrors(rows, now, { truncatedBefore: "2025-03-01T10:00:00.000Z" });
@@ -155,6 +156,45 @@ describe("groupErrors", () => {
 
     const none = groupErrors(rows, now);
     expect(none[0]!.firstSeenTruncated).toBe(false);
+  });
+
+  it("cắt firstSeen theo dòng mới nhất của error.log.5", () => {
+    const dir = makeDir();
+    writeRaw(path.join(dir, "error.log.5"), [
+      JSON.stringify(line({ ts: "2025-03-10T08:00:00.000Z", fp: "fp-a", msg: "a cũ" })),
+      JSON.stringify(line({ ts: "2025-03-10T09:00:00.000Z", fp: "fp-b", msg: "b cũ" })),
+    ]);
+    writeRaw(path.join(dir, "error.log"), [
+      JSON.stringify(line({ ts: "2025-03-10T11:00:00.000Z", fp: "fp-c", msg: "c" })),
+      JSON.stringify(line({ ts: "2025-03-10T12:00:00.000Z", fp: "fp-b", msg: "b mới" })),
+    ]);
+
+    const meta = readLogLinesWithMeta(dir, "error.log");
+    expect(meta.truncatedBefore).toBe("2025-03-10T09:00:00.000Z");
+
+    const groups = groupErrors(meta.lines, new Date("2025-03-10T13:00:00.000Z"), {
+      truncatedBefore: meta.truncatedBefore,
+    });
+    const byFp = new Map(groups.map((group) => [group.fp, group]));
+    expect(byFp.get("fp-a")?.firstSeenTruncated).toBe(true);
+    expect(byFp.get("fp-b")?.firstSeenTruncated).toBe(true);
+    expect(byFp.get("fp-c")?.firstSeenTruncated).toBe(false);
+  });
+
+  it("không có error.log.5 ⇒ truncatedBefore null, không nhóm nào bị cắt", () => {
+    const dir = makeDir();
+    writeRaw(path.join(dir, "error.log"), [
+      JSON.stringify(line({ ts: "2025-03-10T08:00:00.000Z", fp: "fp-a" })),
+      JSON.stringify(line({ ts: "2025-03-10T09:00:00.000Z", fp: "fp-b" })),
+    ]);
+
+    const meta = readLogLinesWithMeta(dir, "error.log");
+    expect(meta.truncatedBefore).toBeNull();
+
+    const groups = groupErrors(meta.lines, new Date("2025-03-10T13:00:00.000Z"), {
+      truncatedBefore: meta.truncatedBefore,
+    });
+    expect(groups.every((group) => group.firstSeenTruncated === false)).toBe(true);
   });
 });
 

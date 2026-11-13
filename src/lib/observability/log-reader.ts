@@ -125,15 +125,16 @@ export function readLogLinesWithMeta(dir: string | undefined, file: LogFileName)
   }
 
   const lines: LogLine[] = [];
-  for (const name of names) {
+  let oldestNewest: LogLine | undefined;
+  for (const [index, name] of names.entries()) {
     const chunk = readFileNewestFirst(path.join(base, name));
+    if (index === names.length - 1) oldestNewest = chunk[0];
     for (const line of chunk) lines.push(line);
   }
 
-  const oldestPath = path.join(base, `${file}.${MAX_ROTATIONS}`);
-  const hasOldest = fs.existsSync(oldestPath);
-  const last = lines[lines.length - 1];
-  const truncatedBefore = hasOldest && last ? last.ts : null;
+  // ts của dòng mới nhất trong file xoay cũ nhất còn giữ; nhóm có firstSeen
+  // tại hoặc trước mốc này có thể còn lần xuất hiện cũ hơn đã bị xoay mất.
+  const truncatedBefore = oldestNewest ? oldestNewest.ts : null;
   return { lines, truncatedBefore };
 }
 
@@ -237,10 +238,16 @@ export function groupErrors(
     }
   }
 
+  const cutoffMs = truncatedBefore !== null ? Date.parse(truncatedBefore) : Number.NaN;
+  const hasCutoff = Number.isFinite(cutoffMs);
+
   const groups: ErrorGroup[] = [];
   for (const acc of accs.values()) {
     acc.group.firstSeenTruncated =
-      truncatedBefore != null && acc.group.firstSeen === truncatedBefore;
+      truncatedBefore !== null &&
+      (hasCutoff
+        ? Number.isFinite(acc.firstMs) && acc.firstMs <= cutoffMs
+        : acc.group.firstSeen === truncatedBefore);
     groups.push(acc.group);
   }
   groups.sort((a, b) => timeOf(b.lastSeen) - timeOf(a.lastSeen));
