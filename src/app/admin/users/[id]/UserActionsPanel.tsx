@@ -946,18 +946,6 @@ export default function UserActionsPanel({
               >
                 <Button
                   variant="outlined"
-                  size="small"
-                  disabled={busy}
-                  startIcon={<SendIcon size={16} />}
-                  onClick={() => {
-                    reset();
-                    setWarningDialog(true);
-                  }}
-                >
-                  {t("admin.detail.sendWarning")}
-                </Button>
-                <Button
-                  variant="outlined"
                   color="error"
                   size="small"
                   disabled={busy || isSelf}

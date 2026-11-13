@@ -834,7 +834,7 @@ describe("UserActionsPanel", () => {
       expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
     });
 
-    it("renders 2 buttons without warning box when not over limit", async () => {
+    it("renders only sign out all devices button without warning box when not over limit", async () => {
       vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) => {
@@ -855,10 +855,10 @@ describe("UserActionsPanel", () => {
       renderPanel();
 
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: "Send warning" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
       });
+      expect(screen.queryByRole("button", { name: "Send warning" })).not.toBeInTheDocument();
       expect(screen.queryByText(/distinct devices in 24 hours/i)).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
     });
 
     it("disables sign out all devices when isSelf", async () => {
