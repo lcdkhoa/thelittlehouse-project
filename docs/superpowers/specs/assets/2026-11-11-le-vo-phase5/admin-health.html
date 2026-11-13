@@ -89,6 +89,16 @@
   .ad .warnbox .acts { margin-left:auto; display:flex; gap:8px; }
   .ad .note { font-size:12px; color:var(--ink3); margin-top:12px; max-width:900px; }
   .ad .ask { margin-top:14px; font-size:12.5px; color:var(--info); background:var(--info-t); border-radius:10px; padding:8px 12px; }
+  /* chi tiết lỗi — từ mock v1 */
+  .ad .idstrip .t { font-weight:700; font-size:15px; }
+  .ad .kv { display:grid; grid-template-columns:150px minmax(0,1fr); font-size:13px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .ad .kv > div { padding:8px 12px; border-bottom:1px solid var(--line); }
+  .ad .kv > div:nth-child(odd) { color:var(--ink2); background:#FAFAF7; border-right:2px solid var(--rule); text-align:right; font-size:12px; }
+  .ad .kv > div:nth-last-child(-n+2) { border-bottom:0; }
+  .ad pre.stack { margin:0; background:#1B2420; color:#DCE7E1; border-radius:12px; padding:14px 16px; font-size:12px; line-height:1.55; overflow:auto; }
+  .ad pre.stack .h { color:#F2B8A8; }
+  .ad pre.stack .dim { color:#7F918A; }
+  .ad .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; }
 </style>
 
 <div class="ad">
@@ -146,7 +156,7 @@
       </div>
       <table>
         <tr><th style="text-align:right">Lần cuối ↓</th><th>Lỗi</th><th>Nguồn</th><th style="text-align:right">Số lần</th><th>Lần đầu</th><th>Trạng thái</th><th></th></tr>
-        <tr class="hov"><td class="when">09:12</td><td><b>Cannot read properties of undefined (reading 'modules')</b><span class="e mono">GET /api/courses/[id]/outline · 6 người dùng</span></td><td><span class="chip st">API · 500</span></td><td class="num">34</td><td>09:05</td><td><span class="chip r">Mới</span></td><td class="act"><span class="ib"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="ib">⋯</span></td></tr>
+        <tr class="hov"><td class="when">09:12</td><td><b>Cannot read properties of undefined (reading 'modules')</b><span class="e mono">GET /api/courses/[id]/outline</span></td><td><span class="chip st">API · 500</span></td><td class="num">34</td><td>09:05</td><td><span class="chip r">Mới</span></td><td class="act"><span class="ib"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="ib">⋯</span></td></tr>
         <tr><td class="when">Hôm qua, 22:40</td><td><b>R2 GetObject timeout after 10000ms</b><span class="e mono">GET /api/lessons/[id]/content · sửa ở v1.10.14, tái phát ở v1.11.0</span></td><td><span class="chip st">API · 500</span></td><td class="num">3</td><td>02/11</td><td><span class="chip w">Tái phát</span></td><td class="act"><span class="ib"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="ib">⋯</span></td></tr>
         <tr><td class="when">Hôm qua, 12:00</td><td><b>R2 DeleteObjects 403 AccessDenied</b><span class="e mono">cron media-purge</span></td><td><span class="chip st">Cron</span></td><td class="num">1</td><td>Hôm qua</td><td><span class="chip r">Mới</span></td><td class="act"><span class="ib"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="ib">⋯</span></td></tr>
       </table>
@@ -222,6 +232,51 @@
         <tr><td class="when">Hôm qua, 22:03</td><td class="mono">14.232.x.x</td><td>Edge 142 · Windows</td><td><span class="chip st">Mật khẩu</span></td></tr>
       </table>
       <p class="note">IP trong mock che 2 khối cuối; trong app thật admin thấy đủ IP (hỏi bên dưới). Hai nút đều mở hộp xác nhận và ghi Nhật ký quản trị.</p>
+    </main>
+  </div>
+
+  <!-- ============ SCREEN 3: ERROR DETAIL ============ -->
+  <div class="lbl">F · /admin/health/errors/[fp] — chi tiết một lỗi (từ mock v1 "Màn 3"; ĐÃ CHỐT bỏ dòng Người dùng + "6 người dùng", spec §10.10)</div>
+  <div class="app">
+    <nav class="rail">
+      <div class="k">Hệ thống</div>
+      <a class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>Nhật ký lỗi</a>
+    </nav>
+    <main class="main">
+      <div class="crumb">Quản trị › Sức khoẻ hệ thống › Lỗi</div>
+      <div class="idstrip">
+        <div>
+          <div class="t">Cannot read properties of undefined (reading 'modules')</div>
+          <div class="meta"><span class="chip r">Mới</span><span class="chip st">API · 500</span><span class="mono">GET /api/courses/[id]/outline</span><span>· 34 lần · lần đầu 09:05, lần cuối 09:12 · bản <span class="mono">prod-v1.11.0-2026</span></span></div>
+        </div>
+        <div class="acts"><span class="btn"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Đánh dấu đã sửa</span><span class="btn">Bỏ qua</span></div>
+      </div>
+
+      <div class="two" style="margin-top:16px">
+        <div>
+          <h2 class="s" style="margin-top:0">Mẫu mới nhất</h2>
+          <div class="kv">
+            <div>Thời điểm</div><div>13/11/2026 09:12:44</div>
+            <div>Request</div><div class="mono">GET /api/courses/cm8x…/outline?share=***</div>
+            <div>Request id</div><div class="mono">req_7f3a9c</div>
+            <div>Trình duyệt</div><div>Chrome 142 · Android</div>
+            <div>Bản chạy</div><div class="mono">prod-v1.11.0-2026</div>
+          </div>
+        </div>
+        <div>
+          <h2 class="s" style="margin-top:0">Số lần theo giờ (24 giờ)</h2>
+          <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;height:178px;display:flex;align-items:flex-end;gap:5px">
+            <div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:2%;background:#EFEFEA"></div><div style="flex:1;height:100%;background:var(--bad)"></div>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="s">Stack</h2>
+      <pre class="stack"><span class="h">TypeError: Cannot read properties of undefined (reading 'modules')</span>
+    at buildOutline (src/lib/course-outline.ts:88:31)
+    at GET (src/app/api/courses/[id]/outline/route.ts:41:22)
+<span class="dim">    at async … (node_modules/next/dist/server/…)   ← 12 dòng thư viện đã ẩn</span></pre>
+      <p class="note">Không lưu: body request, cookie, header Authorization, giá trị token trong query (thay bằng ***). Stack cắt ở tối đa 8 KB.</p>
     </main>
   </div>
 
