@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ổ log Oracle</title>
+<style>
+  :root { --ink:#17241F; --ink2:#5A6862; --ink3:#7B8681; --pine:#1E5B47; --pine-t:#E8F1ED; --rule:#E7A796; --line:#E5E8E5;
+          --paper:#FBFAF7; --warn:#9A5A10; --warn-t:#FBF0DD; --bad:#B4432F; --bad-t:#FBE8E3; --code:#1B2420; --code-ink:#DCE7E1; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 "Be Vietnam Pro",system-ui,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:28px; letter-spacing:-.02em; margin:0 0 6px; }
+  .sub { color:var(--ink2); margin:0 0 24px; }
+  .step { background:#fff; border:1px solid var(--line); border-left:3px solid var(--rule); border-radius:12px; padding:18px 20px; margin:18px 0; }
+  .step h2 { font-size:18px; margin:0 0 10px; display:flex; gap:10px; align-items:center; }
+  .n { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--pine); color:#fff; font-size:14px; flex-shrink:0; }
+  .where { font-size:13px; color:var(--ink3); margin:-4px 0 10px; }
+  pre { background:var(--code); color:var(--code-ink); border-radius:10px; padding:12px 14px; overflow-x:auto; font-size:13px; line-height:1.55; margin:10px 0; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.92em; }
+  p code, li code, td code { background:#F1F3F0; padding:1px 5px; border-radius:5px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin:8px 0; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#F6F7F4; font-size:12.5px; color:var(--ink2); }
+  .warn { background:var(--warn-t); color:var(--warn); border-radius:10px; padding:10px 14px; font-size:14px; margin:10px 0; }
+  .bad { background:var(--bad-t); color:var(--bad); border-radius:10px; padding:10px 14px; font-size:14px; margin:10px 0; }
+  .ok { background:var(--pine-t); color:var(--pine); border-radius:10px; padding:10px 14px; font-size:14px; margin:10px 0; }
+  label.chk { display:flex; gap:10px; align-items:flex-start; padding:4px 0; }
+  label.chk input { margin-top:5px; }
+  .table-wrap { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tạo ổ log riêng (Block Volume) trên Oracle Cloud</h1>
+  <p class="sub">Cho đợt 5c-2 "Sức khoẻ hệ thống" — app ghi <code>error.log</code> / <code>app.log</code> vào ổ này. Ổ log đầy không làm đầy ổ hệ điều hành; log còn nguyên qua mỗi lần deploy.
+    Bước 0–5 làm được ngay (app hiện tại chưa dùng ổ). Bước 6 làm lúc deploy 5c-2.</p>
+
+  <section class="step">
+    <h2><span class="n">0</span>Kiểm dung lượng miễn phí còn lại</h2>
+    <p class="where">OCI Console → Compute → Instances → (máy của bạn)</p>
+    <ul>
+      <li>Tab <b>Boot volume</b>: xem kích thước (thường 47–50 GB).</li>
+      <li>Gói Always Free cho <b>200 GB</b> block storage, <b>tính chung cả boot volume</b>. Boot ~50 GB + ổ log 50 GB = ~100 GB ⇒ vẫn miễn phí.</li>
+      <li>Ghi lại <b>Availability domain</b> (ví dụ <code>AD-1</code>) và <b>Compartment</b> của máy — bước 1 phải chọn đúng hai giá trị này.</li>
+    </ul>
+    <div class="warn">Volume phải tạo ở <b>home region</b> của tài khoản. Volume ở region khác bị tính tiền.</div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">1</span>Tạo Block Volume</h2>
+    <p class="where">OCI Console → Storage → Block Storage → Block Volumes → <b>Create Block Volume</b></p>
+    <div class="table-wrap"><table>
+      <tr><th>Trường</th><th>Giá trị</th></tr>
+      <tr><td>Name</td><td><code>littlehouse-logs</code></td></tr>
+      <tr><td>Compartment</td><td>cùng compartment với máy</td></tr>
+      <tr><td>Availability domain</td><td><b>đúng AD của máy</b> — khác AD thì không gắn được</td></tr>
+      <tr><td>Volume size</td><td><b>50 GB</b> (mức nhỏ nhất OCI cho phép)</td></tr>
+      <tr><td>Volume performance</td><td>Balanced (mặc định)</td></tr>
+      <tr><td>Backup policy</td><td>không chọn — log không cần backup</td></tr>
+      <tr><td>Encryption</td><td>Encrypt using Oracle-managed keys (mặc định)</td></tr>
+    </table></div>
+    <p>Bấm <b>Create Block Volume</b>, chờ trạng thái <b>Available</b>.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>Gắn (attach) volume vào máy</h2>
+    <p class="where">Compute → Instances → (máy) → Attached block volumes → <b>Attach block volume</b></p>
+    <div class="table-wrap"><table>
+      <tr><th>Trường</th><th>Giá trị</th></tr>
+      <tr><td>Volume</td><td><code>littlehouse-logs</code></td></tr>
+      <tr><td>Device path</td><td><code>/dev/oracleoci/oraclevdb</code> — đường dẫn cố định, không đổi sau reboot</td></tr>
+      <tr><td>Attachment type</td><td><b>Paravirtualized</b> — không phải gõ lệnh iSCSI</td></tr>
+      <tr><td>Access</td><td>Read/Write</td></tr>
+    </table></div>
+    <p>Chờ trạng thái <b>Attached</b>.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">3</span>Format và mount (SSH vào máy)</h2>
+    <pre><code>lsblk                                              # thấy một ổ 50G mới, chưa có mountpoint
+sudo mkfs.ext4 -L lhlogs /dev/oracleoci/oraclevdb   # format — CHỈ chạy lần đầu
+sudo mkdir -p /mnt/logs
+sudo blkid /dev/oracleoci/oraclevdb                 # chép giá trị UUID="..."</code></pre>
+    <div class="bad"><code>mkfs.ext4</code> xoá sạch ổ. Chỉ chạy <b>một lần</b> khi ổ mới tạo. Kiểm kỹ đường dẫn là <code>oraclevdb</code> (ổ mới), không phải ổ hệ điều hành.</div>
+    <p>Mở fstab: <code>sudo nano /etc/fstab</code>, thêm <b>một dòng</b> ở cuối (thay UUID bằng giá trị vừa chép):</p>
+    <pre><code>UUID=&lt;uuid-vừa-chép&gt;  /mnt/logs  ext4  defaults,nofail  0  2</code></pre>
+    <div class="warn"><code>nofail</code> là bắt buộc: thiếu nó thì máy <b>không boot được</b> nếu ổ log có sự cố.</div>
+    <pre><code>sudo mount -a          # không báo lỗi gì là đúng
+df -h /mnt/logs        # thấy ~49G, Mounted on /mnt/logs</code></pre>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">4</span>Tạo thư mục và phân quyền cho app</h2>
+    <p>Container chạy bằng user <code>nextjs</code>, uid <b>1001</b> (<code>Dockerfile:51</code>).</p>
+    <pre><code>sudo mkdir -p /mnt/logs/littlehouse
+sudo chown 1001:1001 /mnt/logs/littlehouse
+ls -ld /mnt/logs/littlehouse      # chủ sở hữu hiện 1001 1001</code></pre>
+    <div class="warn">Nếu bỏ bước này, Docker tự tạo thư mục với chủ là <code>root</code> ⇒ app không ghi được, chỉ ghi ra stdout, và ô "Ổ log" trên trang Sức khoẻ sẽ đỏ.</div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">5</span>Kiểm lại</h2>
+    <pre><code>sudo reboot
+# SSH lại sau khoảng 1 phút
+df -h /mnt/logs                   # ổ phải tự mount lại</code></pre>
+    <p>Vài ngày sau: OCI Console → Billing &amp; Cost Management → <b>Cost Analysis</b> — forecast phải là 0. Có người trên diễn đàn Oracle bị tính phí dù tổng dưới 200 GB.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">6</span>Lúc deploy 5c-2 (chưa làm bây giờ)</h2>
+    <ol>
+      <li>Thêm vào <code>/home/ubuntu/littlehouse/.env.local</code>:
+        <pre><code>LOG_DIR=/app/logs
+ALERT_EMAILS=email-cua-ban@example.com</code></pre></li>
+      <li><code>docker-compose.yml</code> đã có sẵn dòng mount <code>/mnt/logs/littlehouse:/app/logs</code> (code đợt 5c-2 thêm).</li>
+      <li>Chạy migration trước khi deploy: <code>npm run db:migrate:deploy</code> (deploy không tự chạy migration).</li>
+      <li>Deploy bằng tag như thường lệ.</li>
+      <li>Cài lại crontab để có dòng <code>health-check</code>: <code>crontab /home/ubuntu/littlehouse/deploy/crontab.oracle</code> (deploy không tự cài crontab).</li>
+      <li>Sau deploy: <code>ls -la /mnt/logs/littlehouse</code> thấy <code>app.log</code>; mở <code>/admin/health</code> thấy ô "Ổ log" xanh.</li>
+    </ol>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">✓</span>Checklist</h2>
+    <label class="chk"><input type="checkbox"> Đã ghi Availability domain + Compartment của máy</label>
+    <label class="chk"><input type="checkbox"> Đã tạo volume 50 GB ở home region, đúng AD</label>
+    <label class="chk"><input type="checkbox"> Đã attach Paravirtualized, device path <code>/dev/oracleoci/oraclevdb</code></label>
+    <label class="chk"><input type="checkbox"> Đã format, mount <code>/mnt/logs</code>, fstab có <code>nofail</code></label>
+    <label class="chk"><input type="checkbox"> Thư mục <code>/mnt/logs/littlehouse</code> thuộc 1001:1001</label>
+    <label class="chk"><input type="checkbox"> Reboot thử, ổ tự mount lại</label>
+    <label class="chk"><input type="checkbox"> Cost forecast = 0</label>
+    <div class="ok">Xong bước 0–5 là ổ đã sẵn sàng. Phần còn lại làm cùng lúc deploy 5c-2.</div>
+  </section>
+</main>
+</body>
+</html>

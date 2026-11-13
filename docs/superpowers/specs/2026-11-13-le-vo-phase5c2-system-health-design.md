@@ -296,7 +296,7 @@ cuối + cache lỗi; hỏng ⇒ thẻ hiện "chưa đọc được", trang v�
 
 ## 9. Việc của owner khi deploy (checklist, spec không tự làm)
 
-1. OCI Console: tạo Block Volume ~20 GB ở home region, cùng availability domain với VM; attach paravirtualized. Kiểm cost forecast sau khi
+1. OCI Console: tạo Block Volume 50 GB (mức nhỏ nhất OCI cho phép) ở home region, cùng availability domain với VM; attach paravirtualized. Kiểm cost forecast sau khi
    tạo (200 GB miễn phí tính chung boot volume).
 2. Trên VM: `mkfs.ext4`, mount `/mnt/logs`, thêm `/etc/fstab` theo UUID kèm `nofail`; `mkdir /mnt/logs/littlehouse` và
    `chown 1001:1001` (user `nextjs` uid 1001 trong `Dockerfile:51`).
