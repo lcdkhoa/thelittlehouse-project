@@ -64,6 +64,62 @@ describe("redactFields", () => {
       meta: { orderCode: "LH1", password: "***" },
     });
   });
+
+  it("che trường theo từng từ: kiểm tra đầy đủ các ca nhạy cảm và không nhạy cảm", () => {
+    const input = {
+      // Sensitive
+      resetToken: "val-1",
+      newPassword: "val-2",
+      webhookSecret: "val-3",
+      verificationToken: "val-4",
+      "x-api-key": "val-5",
+      api_key: "val-6",
+      apiKey: "val-7",
+      clientSecret: "val-8",
+      sessionCookie: "val-9",
+      privateKey: "val-10",
+      token: "val-11",
+      code: "val-12",
+      key: "val-13",
+      password: "val-14",
+      Authorization: "val-15",
+      // Not sensitive
+      orderCode: "LH100",
+      statusCode: 200,
+      errorCode: "NOT_FOUND",
+      providerKey: "momo",
+      provider: "vnpay",
+      httpStatus: 200,
+      durationMs: 450,
+      amount: 150000,
+    };
+
+    expect(redactFields(input)).toEqual({
+      resetToken: "***",
+      newPassword: "***",
+      webhookSecret: "***",
+      verificationToken: "***",
+      "x-api-key": "***",
+      api_key: "***",
+      apiKey: "***",
+      clientSecret: "***",
+      sessionCookie: "***",
+      privateKey: "***",
+      token: "***",
+      code: "***",
+      key: "***",
+      password: "***",
+      Authorization: "***",
+      orderCode: "LH100",
+      statusCode: 200,
+      errorCode: "NOT_FOUND",
+      providerKey: "momo",
+      provider: "vnpay",
+      httpStatus: 200,
+      durationMs: 450,
+      amount: 150000,
+    });
+  });
 });
 
 describe("truncate", () => {

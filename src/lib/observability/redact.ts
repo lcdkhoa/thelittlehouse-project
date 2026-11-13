@@ -4,30 +4,27 @@ export const LOG_LIMITS = { msg: 1024, stack: 8192, line: 16384 } as const;
 const SENSITIVE_QUERY_KEY_RE =
   /(token|share|secret|key|code|signature|password|cookie|authorization)/i;
 
-// Khoá nhạy cảm của field log: chỉ che khi tên khoá khớp chính xác sau khi chuẩn hoá
-const SENSITIVE_FIELD_KEYS = new Set([
+// Khoá nhạy cảm của field log: che theo phân tích từng từ
+const STRONG_SENSITIVE_WORDS = new Set([
   "token",
-  "accesstoken",
-  "refreshtoken",
-  "idtoken",
-  "sharetoken",
-  "share",
   "secret",
-  "clientsecret",
-  "apikey",
-  "key",
-  "secretkey",
-  "privatekey",
-  "code",
-  "otp",
-  "signature",
-  "sig",
   "password",
   "passwd",
+  "pwd",
+  "signature",
+  "sig",
   "cookie",
-  "setcookie",
   "authorization",
+  "otp",
+  "apikey",
+  "accesstoken",
+  "refreshtoken",
+  "credential",
+  "credentials",
+  "share",
 ]);
+
+const SENSITIVE_KEY_PREFIXES = new Set(["api", "secret", "private", "access", "signing"]);
 
 const EMAIL_RE = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 
@@ -49,12 +46,38 @@ function isSensitiveQueryKey(key: string): boolean {
   return SENSITIVE_QUERY_KEY_RE.test(key);
 }
 
-function normalizeFieldKey(key: string): string {
-  return key.toLowerCase().replace(/[_-]/g, "");
+function splitFieldKeyIntoWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[_\-.\s]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
 }
 
 function isSensitiveFieldKey(key: string): boolean {
-  return SENSITIVE_FIELD_KEYS.has(normalizeFieldKey(key));
+  if (typeof key !== "string") return false;
+  const words = splitFieldKeyIntoWords(key);
+  if (words.length === 0) return false;
+
+  // a) some word is in STRONG
+  if (words.some((w) => STRONG_SENSITIVE_WORDS.has(w))) {
+    return true;
+  }
+
+  // b) the word list is exactly ["key"] or exactly ["code"]
+  if (words.length === 1 && (words[0] === "key" || words[0] === "code")) {
+    return true;
+  }
+
+  // c) a word "key" is immediately preceded by "api", "secret", "private", "access" or "signing"
+  for (let i = 1; i < words.length; i++) {
+    if (words[i] === "key" && SENSITIVE_KEY_PREFIXES.has(words[i - 1])) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function redactUrl(url: string): string {
