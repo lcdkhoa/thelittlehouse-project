@@ -281,7 +281,7 @@ export default function LogsTab() {
             borderRadius: "var(--lh-radius-md)",
             overflow: "hidden",
             fontFamily: "var(--font-mono)",
-            fontSize: "var(--lh-text-2xs)",
+            fontSize: "var(--lh-text-xs)",
           }}
         >
           {loading && lines.length === 0 ? (
@@ -344,9 +344,12 @@ export default function LogsTab() {
                       display: "grid",
                       gridTemplateColumns: {
                         xs: "100px 50px 80px minmax(0, 1fr)",
-                        sm: "130px 60px 120px minmax(0, 1fr)",
+                        sm: "140px 60px 125px minmax(0, 1fr)",
                       },
                       alignItems: "center",
+                      minHeight: 28,
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "var(--lh-text-xs)",
                       bgcolor: rowBg,
                       cursor: "pointer",
                       transition: "background-color 0.1s ease",
@@ -357,49 +360,57 @@ export default function LogsTab() {
                   >
                     <Box
                       sx={{
-                        p: 0.75,
+                        py: 0.4,
                         px: 1.25,
                         textAlign: "right",
                         borderRight: "2px solid",
-                        borderColor: "error.light",
+                        borderColor: "divider",
                         color: "text.secondary",
                         whiteSpace: "nowrap",
                         overflow: "hidden",
+                        fontFamily: "inherit",
+                        fontSize: "inherit",
                       }}
                     >
                       {formatLogTime(line.ts)}
                     </Box>
                     <Box
                       sx={{
-                        p: 0.75,
-                        px: 1,
+                        py: 0.4,
+                        px: 1.25,
                         fontWeight: 700,
                         color: lvColor,
                         textTransform: "uppercase",
+                        fontFamily: "inherit",
+                        fontSize: "inherit",
                       }}
                     >
                       {line.level}
                     </Box>
                     <Box
                       sx={{
-                        p: 0.75,
-                        px: 1,
+                        py: 0.4,
+                        px: 1.25,
                         color: "text.secondary",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
+                        fontFamily: "inherit",
+                        fontSize: "inherit",
                       }}
                     >
                       {line.source}
                     </Box>
                     <Box
                       sx={{
-                        p: 0.75,
-                        px: 1,
+                        py: 0.4,
+                        px: 1.25,
                         color: "text.primary",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
+                        fontFamily: "inherit",
+                        fontSize: "inherit",
                       }}
                     >
                       {line.msg}
@@ -422,7 +433,7 @@ export default function LogsTab() {
                         sx={{
                           m: 0,
                           fontFamily: "var(--font-mono)",
-                          fontSize: "var(--lh-text-2xs)",
+                          fontSize: "var(--lh-text-xs)",
                           whiteSpace: "pre-wrap",
                           wordBreak: "break-all",
                           color: "text.primary",
@@ -453,7 +464,7 @@ export default function LogsTab() {
                               color: "common.white",
                               borderRadius: "var(--lh-radius-sm)",
                               fontFamily: "var(--font-mono)",
-                              fontSize: "var(--lh-text-2xs)",
+                              fontSize: "var(--lh-text-xs)",
                               whiteSpace: "pre-wrap",
                               wordBreak: "break-all",
                             }}
