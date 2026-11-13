@@ -11,9 +11,26 @@ export function diffIncidents(
   return { opened, closed };
 }
 
-export function formatIncidentKey(key: string): string {
-  if (key === "db") return "Cơ sở dữ liệu không trả lời";
-  if (key === "logdir") return "Thư mục log không ghi được";
+export function formatIncidentKey(
+  key: string,
+  t?: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (t) {
+    if (key === "db") return t("admin.health.incidents.db");
+    if (key === "logdir") return t("admin.health.incidents.logdir");
+    if (key.startsWith("cron:")) {
+      const parts = key.split(":");
+      const name = parts[1] ?? "";
+      const state = parts[2] ?? "";
+      if (state === "failed") return t("admin.health.incidents.cronFailed", { name });
+      if (state === "overdue") return t("admin.health.incidents.cronOverdue", { name });
+      if (state === "hung") return t("admin.health.incidents.cronHung", { name });
+      return `Cron ${name} (${state})`;
+    }
+    return key;
+  }
+  if (key === "db") return "Không kết nối được cơ sở dữ liệu";
+  if (key === "logdir") return "Ổ log không ghi được";
   if (key.startsWith("cron:")) {
     const parts = key.split(":");
     const name = parts[1] ?? "";

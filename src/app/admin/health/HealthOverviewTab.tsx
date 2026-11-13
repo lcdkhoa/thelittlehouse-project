@@ -17,7 +17,7 @@ import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CRON_JOBS } from "@/lib/cron/registry";
 import type { CronState } from "@/lib/cron/evaluate";
-import type { HealthSummary } from "@/lib/health";
+import { formatIncidentKey, type HealthSummary } from "@/lib/health";
 import { formatBytes, formatCronSchedule, formatNextRun, formatUptime } from "./health-helpers";
 
 interface HealthOverviewTabProps {
@@ -89,7 +89,9 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
               mt: 0.25,
             }}
           >
-            {hasIncidents ? summary.openIncidents.join(" · ") : t("admin.health.noRecentIncident")}
+            {hasIncidents
+              ? summary.openIncidents.map((k) => formatIncidentKey(k, t)).join(" · ")
+              : t("admin.health.noRecentIncident")}
           </Typography>
         </Box>
       </Box>

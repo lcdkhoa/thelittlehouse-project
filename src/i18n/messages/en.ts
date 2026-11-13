@@ -1504,6 +1504,13 @@ export const en: Messages = {
         hung: "Hung",
         never: "Never run",
       },
+      incidents: {
+        db: "Database unreachable",
+        logdir: "Log storage not writable",
+        cronFailed: "Cron {name} failed",
+        cronOverdue: "Cron {name} overdue",
+        cronHung: "Cron {name} hung",
+      },
       emptySummary: "No health check run recorded — check crontab on server",
       noAlertEmails: "Alert emails not configured (ALERT_EMAILS)",
       cron: {

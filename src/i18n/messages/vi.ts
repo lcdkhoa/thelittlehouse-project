@@ -1505,6 +1505,13 @@ export const vi = {
         hung: "Treo",
         never: "Chưa chạy",
       },
+      incidents: {
+        db: "Không kết nối được cơ sở dữ liệu",
+        logdir: "Ổ log không ghi được",
+        cronFailed: "Cron {name} hỏng",
+        cronOverdue: "Cron {name} quá giờ",
+        cronHung: "Cron {name} treo",
+      },
       emptySummary: "Chưa có lượt kiểm — kiểm tra crontab trên máy",
       noAlertEmails: "Chưa cấu hình email cảnh báo (ALERT_EMAILS)",
       cron: {
