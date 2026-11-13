@@ -14,6 +14,9 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
+    # Log của app (error.log/app.log, xoay 10 MB x 6) ghi ra máy để còn qua mỗi lần deploy (D-448). Thư mục phải thuộc uid 1001.
+    volumes:
+      - /var/log/littlehouse:/app/logs
     # Chỉ bind loopback của host — KHÔNG lộ ra Internet, iptables không phải đụng.
     # Cần cổng này để cron của host (Task 11) và deploy.sh gọi vào được.
     ports:
