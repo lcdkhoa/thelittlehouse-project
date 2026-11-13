@@ -388,11 +388,11 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                   never: { tone: "neutral", labelKey: "admin.health.cronState.never" },
                 };
 
-                const hasFailures =
-                  state === "ok" && typeof cronStatus?.failed === "number" && cronStatus.failed > 0;
+                const failedCount = typeof cronStatus?.failed === "number" ? cronStatus.failed : 0;
+                const hasFailures = state === "ok" && failedCount > 0;
                 const tone = hasFailures ? "warning" : (cronStateToneMap[state]?.tone ?? "neutral");
                 const label = hasFailures
-                  ? t("admin.health.cronState.okWithFailures", { count: cronStatus.failed })
+                  ? t("admin.health.cronState.okWithFailures", { count: failedCount })
                   : t(cronStateToneMap[state]?.labelKey ?? "admin.health.cronState.never");
 
                 return (
