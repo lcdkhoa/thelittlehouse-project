@@ -54,6 +54,31 @@ export async function getLatestHealthSummary(): Promise<HealthSummary | null> {
   }
 }
 
+interface CronRunRow {
+  name: string;
+  startedAt: Date;
+  finishedAt: Date | null;
+  ok: boolean | null;
+  durationMs?: number | null;
+  summary?: unknown;
+}
+
+async function findLatestCronRuns(jobNames: string[]): Promise<CronRunRow[]> {
+  try {
+    return await prisma.cronRun.findMany({
+      where: {
+        name: { in: jobNames },
+        OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
+      },
+      distinct: ["name"],
+      orderBy: { startedAt: "desc" },
+    });
+  } catch {
+    // DB might be down
+    return [];
+  }
+}
+
 export async function resolveLiveHealthSummary(
   snapshot: HealthSummary | null,
   now: Date = new Date(),
@@ -78,24 +103,7 @@ export async function resolveLiveHealthSummary(
     !snapshot || Number.isNaN(checkedAtMs) || now.getTime() - checkedAtMs > 30 * 60 * 1000;
 
   const jobNames = CRON_JOBS.map((j) => j.name);
-  type CronRunRow = {
-    name: string;
-    startedAt: Date;
-    finishedAt: Date | null;
-    ok: boolean | null;
-    durationMs?: number | null;
-    summary?: unknown;
-  };
-  let latestRuns: CronRunRow[] = [];
-  try {
-    latestRuns = await prisma.cronRun.findMany({
-      where: { name: { in: jobNames }, finishedAt: { not: null } },
-      distinct: ["name"],
-      orderBy: { startedAt: "desc" },
-    });
-  } catch {
-    // DB might be down
-  }
+  const latestRuns = await findLatestCronRuns(jobNames);
 
   const runMap = new Map<string, CronRunRow>();
   for (const r of latestRuns) {
@@ -153,24 +161,7 @@ export async function runHealthCheck(now: Date): Promise<HealthSummary> {
 
   // 3. Query latest cron runs for all registered cron jobs
   const jobNames = CRON_JOBS.map((j) => j.name);
-  type CronRunRow = {
-    name: string;
-    startedAt: Date;
-    finishedAt: Date | null;
-    ok: boolean | null;
-    durationMs?: number | null;
-    summary?: unknown;
-  };
-  let latestRuns: CronRunRow[] = [];
-  try {
-    latestRuns = await prisma.cronRun.findMany({
-      where: { name: { in: jobNames }, finishedAt: { not: null } },
-      distinct: ["name"],
-      orderBy: { startedAt: "desc" },
-    });
-  } catch {
-    // DB might be down
-  }
+  const latestRuns = await findLatestCronRuns(jobNames);
 
   const runMap = new Map<string, CronRunRow>();
   for (const r of latestRuns) {

@@ -19,6 +19,7 @@ import { groupErrors, readLogLinesWithMeta } from "@/lib/observability/log-reade
 import {
   getLatestHealthSummary,
   resetLastOpenIncidentsInMemoryForTest,
+  resolveLiveHealthSummary,
   runHealthCheck,
 } from "./run-health-check";
 
@@ -396,15 +397,71 @@ describe("runHealthCheck", () => {
     expect(loginWhereCapture?.createdAt?.lt?.getTime()).toBe(expectedThreshold.getTime());
   });
 
-  it("filters out in-progress cron runs when querying latest runs", async () => {
+  it("excludes only its own in-progress run when querying latest cron runs", async () => {
     await runHealthCheck(now);
 
     expect(prismaMock.cronRun.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
-          finishedAt: { not: null },
-        }),
+        where: {
+          name: { in: expect.any(Array) },
+          OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
+        },
       }),
     );
+  });
+});
+
+describe("resolveLiveHealthSummary", () => {
+  const now = new Date("2026-11-13T09:15:00.000Z");
+
+  const snapshot = {
+    checkedAt: now.toISOString(),
+    version: "dev",
+    db: { ok: true, ms: 1 },
+    logDir: { ok: true, usedBytes: 0, freeBytes: 0 },
+    crons: [],
+    openIncidents: [],
+    errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
+    alertEmailsConfigured: true,
+    bulletinSent: 0,
+    purged: { cronRuns: 0, loginEvents: 0 },
+  };
+
+  beforeEach(() => {
+    resetPrismaMock();
+    vi.clearAllMocks();
+    prismaMock.cronRun.findMany.mockResolvedValue([]);
+  });
+
+  it("excludes only its own in-progress run when querying latest cron runs", async () => {
+    await resolveLiveHealthSummary(snapshot, now);
+
+    expect(prismaMock.cronRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          name: { in: expect.any(Array) },
+          OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
+        },
+      }),
+    );
+  });
+
+  it("reports a hung job", async () => {
+    prismaMock.cronRun.findMany.mockResolvedValue([
+      {
+        name: "asr-sweep",
+        startedAt: new Date(now.getTime() - 40 * 60 * 1000),
+        finishedAt: null,
+        ok: null,
+        durationMs: null,
+        summary: null,
+      },
+    ]);
+
+    const summary = await resolveLiveHealthSummary(snapshot, now);
+    const asr = summary?.crons.find((c) => c.name === "asr-sweep");
+
+    expect(asr?.state).toBe("hung");
+    expect(summary?.openIncidents).toContain("cron:asr-sweep:hung");
   });
 });
