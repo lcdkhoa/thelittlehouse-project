@@ -418,7 +418,15 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
                 borderBottomColor: "divider",
               }}
             >
-              {data.latest?.url || data.latest?.route || "—"}
+              {(() => {
+                const method = data.latest?.method;
+                const target = data.latest?.url || data.latest?.route || "";
+                if (!target) return "—";
+                if (method && !target.startsWith(method)) {
+                  return `${method} ${target}`;
+                }
+                return target;
+              })()}
             </Box>
 
             {/* Row 3: Request id */}
@@ -562,7 +570,7 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
             color: "common.white",
             borderRadius: "var(--lh-radius-md)",
             fontFamily: "var(--font-mono)",
-            fontSize: "var(--lh-text-2xs)",
+            fontSize: "var(--lh-text-xs)",
             lineHeight: 1.6,
             overflow: "auto",
             maxHeight: 400,

@@ -70,6 +70,29 @@ describe("ErrorDetailView", () => {
     expect(screen.getByText("Ẩn 2 dòng thư viện")).toBeInTheDocument();
   });
 
+  it("displays METHOD url in Request row when method is provided", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          ...sampleDetail,
+          latest: {
+            ...sampleDetail.latest,
+            method: "POST",
+            url: "/api/courses/outline",
+          },
+        },
+      }),
+    });
+
+    renderWithProviders(<ErrorDetailView fp="0123456789abcdef" />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(screen.getByText("POST /api/courses/outline")).toBeInTheDocument();
+    });
+  });
+
   it("shows regressed banner when status is regressed", async () => {
     const regressedData = {
       ...sampleDetail,
