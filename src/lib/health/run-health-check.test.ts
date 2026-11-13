@@ -116,6 +116,8 @@ describe("runHealthCheck", () => {
       id: "run_hc_1",
       name: "health-check",
       ok: true,
+      startedAt: now,
+      finishedAt: now,
       summary: summary1,
     });
 
@@ -131,6 +133,8 @@ describe("runHealthCheck", () => {
       id: "run_hc_2",
       name: "health-check",
       ok: true,
+      startedAt: now,
+      finishedAt: now,
       summary: summary2,
     });
 
@@ -206,6 +210,8 @@ describe("runHealthCheck", () => {
       id: "run_hc_prev",
       name: "health-check",
       ok: true,
+      startedAt: now,
+      finishedAt: now,
       summary: { openIncidents: ["logdir"] },
     });
 
@@ -288,6 +294,8 @@ describe("runHealthCheck", () => {
       id: "run_t0",
       name: "health-check",
       ok: true,
+      startedAt: t0,
+      finishedAt: t0,
       summary: summaryT0,
     });
 
@@ -310,6 +318,8 @@ describe("runHealthCheck", () => {
       id: "run_t0",
       name: "health-check",
       ok: true,
+      startedAt: t0,
+      finishedAt: t0,
       summary: summaryT0, // stale summary from before crash!
     });
 
@@ -400,12 +410,14 @@ describe("runHealthCheck", () => {
   it("excludes only its own in-progress run when querying latest cron runs", async () => {
     await runHealthCheck(now);
 
-    expect(prismaMock.cronRun.findMany).toHaveBeenCalledWith(
+    expect(prismaMock.cronRun.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          name: { in: expect.any(Array) },
-          OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
-        },
+        where: { name: "health-check", finishedAt: { not: null } },
+      }),
+    );
+    expect(prismaMock.cronRun.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { name: "asr-sweep" },
       }),
     );
   });
@@ -430,39 +442,44 @@ describe("resolveLiveHealthSummary", () => {
   beforeEach(() => {
     resetPrismaMock();
     vi.clearAllMocks();
-    prismaMock.cronRun.findMany.mockResolvedValue([]);
+    prismaMock.cronRun.findFirst.mockResolvedValue(null);
   });
 
   it("resolves to null immediately without querying cron runs when snapshot is null", async () => {
     const res = await resolveLiveHealthSummary(null, now);
     expect(res).toBeNull();
-    expect(prismaMock.cronRun.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.cronRun.findFirst).not.toHaveBeenCalled();
   });
 
   it("excludes only its own in-progress run when querying latest cron runs", async () => {
     await resolveLiveHealthSummary(snapshot, now);
 
-    expect(prismaMock.cronRun.findMany).toHaveBeenCalledWith(
+    expect(prismaMock.cronRun.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          name: { in: expect.any(Array) },
-          OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
-        },
+        where: { name: "health-check", finishedAt: { not: null } },
+      }),
+    );
+    expect(prismaMock.cronRun.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { name: "asr-sweep" },
       }),
     );
   });
 
   it("reports a hung job", async () => {
-    prismaMock.cronRun.findMany.mockResolvedValue([
-      {
-        name: "asr-sweep",
-        startedAt: new Date(now.getTime() - 40 * 60 * 1000),
-        finishedAt: null,
-        ok: null,
-        durationMs: null,
-        summary: null,
-      },
-    ]);
+    prismaMock.cronRun.findFirst.mockImplementation(async ({ where }: any) => {
+      if (where?.name === "asr-sweep") {
+        return {
+          name: "asr-sweep",
+          startedAt: new Date(now.getTime() - 40 * 60 * 1000),
+          finishedAt: null,
+          ok: null,
+          durationMs: null,
+          summary: null,
+        } as any;
+      }
+      return null;
+    });
 
     const summary = await resolveLiveHealthSummary(snapshot, now);
     const asr = summary?.crons.find((c) => c.name === "asr-sweep");
@@ -494,16 +511,19 @@ describe("resolveLiveHealthSummary", () => {
   });
 
   it("keeps state as failed when health-check latest run failed even if snapshot is stale", async () => {
-    prismaMock.cronRun.findMany.mockResolvedValue([
-      {
-        name: "health-check",
-        startedAt: new Date(now.getTime() - 10 * 60 * 1000),
-        finishedAt: new Date(now.getTime() - 9 * 60 * 1000),
-        ok: false,
-        durationMs: 100,
-        summary: null,
-      },
-    ]);
+    prismaMock.cronRun.findFirst.mockImplementation(async ({ where }: any) => {
+      if (where?.name === "health-check") {
+        return {
+          name: "health-check",
+          startedAt: new Date(now.getTime() - 10 * 60 * 1000),
+          finishedAt: new Date(now.getTime() - 9 * 60 * 1000),
+          ok: false,
+          durationMs: 100,
+          summary: null,
+        } as any;
+      }
+      return null;
+    });
 
     const staleSnapshot = {
       ...snapshot,

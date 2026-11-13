@@ -65,14 +65,26 @@ interface CronRunRow {
 
 async function findLatestCronRuns(jobNames: string[]): Promise<CronRunRow[]> {
   try {
-    return await prisma.cronRun.findMany({
-      where: {
-        name: { in: jobNames },
-        OR: [{ finishedAt: { not: null } }, { name: { not: "health-check" } }],
-      },
-      distinct: ["name"],
-      orderBy: { startedAt: "desc" },
-    });
+    const results = await Promise.all(
+      jobNames.map((name) =>
+        prisma.cronRun.findFirst({
+          where:
+            name === "health-check"
+              ? { name: "health-check", finishedAt: { not: null } }
+              : { name },
+          orderBy: { startedAt: "desc" },
+          select: {
+            name: true,
+            startedAt: true,
+            finishedAt: true,
+            ok: true,
+            durationMs: true,
+            summary: true,
+          },
+        }),
+      ),
+    );
+    return results.filter((r): r is CronRunRow => r !== null);
   } catch {
     // DB might be down
     return [];
