@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
-import { RestoreIcon } from "@/components/icons";
+import { RotateRightIcon } from "@/components/icons";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -253,7 +253,7 @@ export default function LogsTab() {
             fontSize: "var(--lh-text-xs)",
           }}
         >
-          <RestoreIcon size={16} />
+          <RotateRightIcon size={16} />
           {t("admin.health.refresh")}
         </Button>
       </Box>

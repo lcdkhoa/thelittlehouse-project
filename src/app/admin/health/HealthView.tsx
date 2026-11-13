@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button, CircularProgress } from "@mui/material";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
-import { RestoreIcon } from "@/components/icons";
+import { RotateRightIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { HealthSummary } from "@/lib/health";
@@ -167,7 +167,7 @@ export default function HealthView({
             {isChecking ? (
               <CircularProgress size={16} sx={{ mr: 0.5 }} />
             ) : (
-              <RestoreIcon size={16} />
+              <RotateRightIcon size={16} />
             )}
             {t("admin.health.checkNow")}
           </Button>
