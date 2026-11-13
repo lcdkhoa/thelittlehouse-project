@@ -885,6 +885,31 @@ describe("UserActionsPanel", () => {
       expect(revokeAllBtn).toBeDisabled();
     });
 
+    it("disables sign out all devices inside warning box when isSelf and over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ isSelf: true });
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+      const revokeAllBtn = screen.getByRole("button", { name: "Sign out all devices" });
+      expect(revokeAllBtn).toBeDisabled();
+    });
+
     it("shows 409 error inside confirmation dialog and not as a toast", async () => {
       const u = userEvent.setup();
       vi.stubGlobal(
