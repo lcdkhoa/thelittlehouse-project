@@ -13,6 +13,10 @@ describe("redactUrl", () => {
     expect(redactUrl("/api/x/y")).toBe("/api/x/y");
     expect(redactUrl("/api/x/y?")).toBe("/api/x/y");
   });
+
+  it("vẫn che theo quy tắc chứa chuỗi trong query", () => {
+    expect(redactUrl("/x?orderCode=LH1&page=1")).toBe("/x?orderCode=***&page=1");
+  });
 });
 
 describe("maskEmails", () => {
@@ -27,6 +31,38 @@ describe("redactFields", () => {
     expect(
       redactFields({ password: "x", cookie: "y", authorization: "z", note: "a@b.vn" }),
     ).toEqual({ password: "***", cookie: "***", authorization: "***", note: "a***@b.vn" });
+  });
+
+  it("giữ nguyên các khoá không nhạy cảm dù chứa từ khoá con", () => {
+    expect(
+      redactFields({
+        orderCode: "LH123",
+        statusCode: 500,
+        errorCode: "E1",
+        providerKey: "momo",
+        token: "x",
+        apiKey: "y",
+        api_key: "z",
+        "access-token": "w",
+        code: "9",
+      }),
+    ).toEqual({
+      orderCode: "LH123",
+      statusCode: 500,
+      errorCode: "E1",
+      providerKey: "momo",
+      token: "***",
+      apiKey: "***",
+      api_key: "***",
+      "access-token": "***",
+      code: "***",
+    });
+  });
+
+  it("áp dụng quy tắc khớp chính xác cho field lồng nhau", () => {
+    expect(redactFields({ meta: { orderCode: "LH1", password: "p" } })).toEqual({
+      meta: { orderCode: "LH1", password: "***" },
+    });
   });
 });
 
