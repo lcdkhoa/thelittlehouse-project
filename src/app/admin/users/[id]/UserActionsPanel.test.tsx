@@ -834,6 +834,31 @@ describe("UserActionsPanel", () => {
       expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
     });
 
+    it("does not render send warning button when user is an admin even if over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ user: user({ role: "admin" }) });
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Send warning" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+    });
+
     it("renders only sign out all devices button without warning box when not over limit", async () => {
       vi.stubGlobal(
         "fetch",

@@ -907,18 +907,20 @@ export default function UserActionsPanel({
                   spacing={1}
                   sx={{ flexShrink: 0, ml: { xs: 0, md: "auto" }, flexWrap: "wrap" }}
                 >
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    disabled={busy}
-                    startIcon={<SendIcon size={16} />}
-                    onClick={() => {
-                      reset();
-                      setWarningDialog(true);
-                    }}
-                  >
-                    {t("admin.detail.sendWarning")}
-                  </Button>
+                  {user.role !== "admin" && (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={busy}
+                      startIcon={<SendIcon size={16} />}
+                      onClick={() => {
+                        reset();
+                        setWarningDialog(true);
+                      }}
+                    >
+                      {t("admin.detail.sendWarning")}
+                    </Button>
+                  )}
                   <Button
                     variant="outlined"
                     color="error"
