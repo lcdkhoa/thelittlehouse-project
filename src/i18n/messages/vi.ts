@@ -1038,8 +1038,11 @@ export const vi = {
         restore: "Khôi phục bản sao lưu",
         role_set: "Thiết lập vai trò",
         sessions_revoke: "Thu hồi phiên đăng nhập",
+        sessions_revoke_all: "Đăng xuất mọi thiết bị",
         user_ban: "Khoá người dùng",
+        user_create_demo_batch: "Tạo tài khoản demo theo lô",
         user_delete: "Xóa người dùng",
+        user_login_warning: "Gửi cảnh báo đăng nhập",
         user_seats: "Cấp thêm ghế học sinh",
         user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khoá người dùng",
@@ -1098,6 +1101,9 @@ export const vi = {
       colTitle: "Thông báo",
     },
     requestFailed: "Yêu cầu thất bại.",
+    loginWarning: {
+      tooSoon: "Đã gửi cảnh báo cho tài khoản này trong 24 giờ qua.",
+    },
     roles: { admin: "Admin", teacher: "Giáo viên", student: "Học sinh" },
     tiers: { free: "Gói Cơ bản", premium: "Gói Nâng cao", ultra: "Gói Cao Cấp" },
     users: {

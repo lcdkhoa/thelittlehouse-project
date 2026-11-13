@@ -1035,8 +1035,11 @@ export const en: Messages = {
         restore: "Restore backup",
         role_set: "Set role",
         sessions_revoke: "Revoke session",
+        sessions_revoke_all: "Sign out all devices",
         user_ban: "Ban user",
+        user_create_demo_batch: "Create demo accounts in batch",
         user_delete: "Delete user",
+        user_login_warning: "Send sign-in warning",
         user_seats: "Grant extra student seats",
         user_tier: "Change subscription",
         user_unban: "Unban user",
@@ -1095,6 +1098,9 @@ export const en: Messages = {
       colTitle: "Announcement",
     },
     requestFailed: "Request failed.",
+    loginWarning: {
+      tooSoon: "A warning was already sent to this account in the last 24 hours.",
+    },
     roles: { admin: "Admin", teacher: "Teacher", student: "Student" },
     tiers: { free: "Basic", premium: "Premium", ultra: "Ultra" },
     users: {

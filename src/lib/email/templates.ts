@@ -667,3 +667,53 @@ export function errorBulletinEmail(
     text: `${heading}\n\n${listText}\nQuản lý tại: ${appUrl}/admin/health?tab=errors`,
   };
 }
+
+/**
+ * Sent to a user when sign-ins across distinct IP addresses in 24 hours exceed
+ * their plan's device limit. Contains both Vietnamese and English copy and points
+ * to the password change page at /account/security.
+ */
+export function loginWarningEmail(
+  to: string,
+  data: { ipCount: number; limit: number; planName: string; appUrl: string },
+): EmailMessage {
+  const accountSecurityUrl = `${data.appUrl}/account/security`;
+  const safePlanName = escapeHtml(data.planName);
+  const subject = `[${BRAND}] Cảnh báo đăng nhập / Sign-in warning`;
+  const heading = "Cảnh báo đăng nhập tài khoản / Sign-in Warning";
+
+  const viText = `Tài khoản của bạn đăng nhập từ <strong>${data.ipCount} nơi trong 24 giờ</strong>, vượt giới hạn <strong>${data.limit} thiết bị</strong> của gói <strong>${safePlanName}</strong>. Nếu không phải bạn, hãy đổi mật khẩu ngay để bảo vệ tài khoản.`;
+  const enText = `Your account was signed in from <strong>${data.ipCount} different locations in the last 24 hours</strong>, exceeding the device limit of <strong>${data.limit}</strong> for the <strong>${safePlanName}</strong> plan. If this was not you, please change your password immediately to protect your account.`;
+
+  const detailsHtml = `
+    <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.6; color: ${C.strong};">
+      <div style="margin-bottom: 16px;">
+        <p style="margin: 0 0 8px 0; font-weight: 600; color: ${C.primary};">Tiếng Việt:</p>
+        <p style="margin: 0;">${viText}</p>
+      </div>
+      <div style="border-top: 1px dashed ${C.border}; padding-top: 16px;">
+        <p style="margin: 0 0 8px 0; font-weight: 600; color: ${C.primary};">English:</p>
+        <p style="margin: 0;">${enText}</p>
+      </div>
+    </div>
+  `;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: detailsHtml,
+      cta: { label: "Đổi mật khẩu / Change password", url: accountSecurityUrl },
+      outro:
+        "Nếu bạn vừa đăng nhập từ nhiều mạng hoặc thiết bị khác nhau, bạn có thể bỏ qua cảnh báo này.",
+      footnote: `© ${BRAND} Account Security`,
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
+    }),
+    text:
+      `CẢNH BÁO ĐĂNG NHẬP / SIGN-IN WARNING\n\n` +
+      `Tài khoản của bạn đăng nhập từ ${data.ipCount} nơi trong 24 giờ, vượt giới hạn ${data.limit} thiết bị của gói ${data.planName}. Nếu không phải bạn, hãy đổi mật khẩu ngay.\n\n` +
+      `Your account was signed in from ${data.ipCount} different locations in the last 24 hours, exceeding the device limit of ${data.limit} for the ${data.planName} plan. If this was not you, please change your password immediately.\n\n` +
+      `Đổi mật khẩu / Change password: ${accountSecurityUrl}`,
+  };
+}

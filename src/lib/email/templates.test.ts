@@ -7,6 +7,7 @@ import {
   adminOrderNotificationEmail,
   errorBulletinEmail,
   healthIncidentEmail,
+  loginWarningEmail,
   magicLinkEmail,
   resetPasswordEmail,
   verificationEmail,
@@ -391,5 +392,47 @@ describe("errorBulletinEmail", () => {
     expect(msg.html).not.toContain("<script>bad</script>");
     expect(msg.html).toContain("https://my-app.com/admin/health/errors/fp1234567890abcd");
     expect(msg.text).toContain("https://my-app.com/admin/health/errors/fp1234567890abcd");
+  });
+});
+
+describe("loginWarningEmail", () => {
+  it("renders bilingual content with ipCount, limit, planName and account security link", () => {
+    const msg = loginWarningEmail("user@example.com", {
+      ipCount: 4,
+      limit: 2,
+      planName: "Free",
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.to).toBe("user@example.com");
+    expect(msg.subject).toContain("Cảnh báo đăng nhập");
+    expect(msg.subject).toContain("Sign-in warning");
+
+    // Vietnamese section
+    expect(msg.html).toContain("4 nơi trong 24 giờ");
+    expect(msg.html).toContain("vượt giới hạn <strong>2 thiết bị</strong>");
+    expect(msg.html).toContain("gói <strong>Free</strong>");
+    expect(msg.html).toContain("đổi mật khẩu");
+
+    // English section
+    expect(msg.html).toContain("4 different locations in the last 24 hours");
+    expect(msg.html).toContain("device limit of <strong>2</strong>");
+    expect(msg.html).toContain("change your password");
+
+    // Account security link
+    expect(msg.html).toContain("https://my-app.com/account/security");
+    expect(msg.text).toContain("https://my-app.com/account/security");
+  });
+
+  it("escapes malicious planName in html", () => {
+    const msg = loginWarningEmail("user@example.com", {
+      ipCount: 3,
+      limit: 2,
+      planName: "<b>Ultra</b>",
+      appUrl: "https://my-app.com",
+    });
+
+    expect(msg.html).toContain("&lt;b&gt;Ultra&lt;/b&gt;");
+    expect(msg.html).not.toContain("<b>Ultra</b>");
   });
 });
