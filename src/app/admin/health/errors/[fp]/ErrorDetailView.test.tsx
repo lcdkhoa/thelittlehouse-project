@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { formatLastActive } from "@/lib/device-display";
 import { renderWithProviders } from "../../../../../../test/render";
 import ErrorDetailView from "./ErrorDetailView";
 
@@ -175,5 +176,52 @@ describe("ErrorDetailView", () => {
         }),
       );
     });
+  });
+
+  it("formats summary first/last seen with formatLastActive instead of raw dates", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-13T05:00:00.000Z"));
+    try {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            ...sampleDetail,
+            firstSeen: "2026-11-13T02:05:00.000Z",
+            lastSeen: "2026-11-13T02:12:00.000Z",
+          },
+        }),
+      });
+
+      renderWithProviders(<ErrorDetailView fp="0123456789abcdef" />, { locale: "vi" });
+
+      const expectedFirst = formatLastActive(
+        new Date("2026-11-13T02:05:00.000Z"),
+        new Date("2026-11-13T05:00:00.000Z"),
+        "vi",
+      );
+      const expectedLast = formatLastActive(
+        new Date("2026-11-13T02:12:00.000Z"),
+        new Date("2026-11-13T05:00:00.000Z"),
+        "vi",
+      );
+
+      const summary = await waitFor(() => {
+        return screen.getByText((_content, element) => {
+          if (!element) return false;
+          if (!element.textContent?.includes("lần đầu")) return false;
+          return !Array.from(element.children).some((child) =>
+            child.textContent?.includes("lần đầu"),
+          );
+        });
+      });
+
+      expect(summary.textContent).toContain(expectedFirst);
+      expect(summary.textContent).toContain(expectedLast);
+      expect(summary.textContent).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

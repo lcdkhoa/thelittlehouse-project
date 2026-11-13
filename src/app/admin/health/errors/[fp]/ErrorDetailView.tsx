@@ -9,10 +9,10 @@ import { CheckIcon, XIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { formatLastActive } from "@/lib/device-display";
 import type { DisplayStatus } from "@/lib/observability/issue-status";
 import type { ErrorGroup } from "@/lib/observability/log-reader";
 import { describeUserAgent } from "@/lib/user-agent";
-import { formatDate } from "@/utils/format";
 import { maskStackLines } from "../../health-helpers";
 
 const NOOP_SNACKBAR = {
@@ -181,6 +181,12 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
     }
   };
 
+  const formatSummaryDate = (value: string) => {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    return formatLastActive(d, new Date(), locale === "vi" ? "vi" : "en");
+  };
+
   return (
     <Box sx={{ p: { xs: 2, sm: 3 }, display: "flex", flexDirection: "column", gap: 2.5 }}>
       {/* Header & Breadcrumb */}
@@ -254,8 +260,8 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
             <Typography component="span" sx={{ fontSize: "var(--lh-text-xs)" }}>
               {t("admin.health.countStats", {
                 count: data.count,
-                firstSeen: formatDate(data.firstSeen, locale),
-                lastSeen: formatDate(data.lastSeen, locale),
+                firstSeen: formatSummaryDate(data.firstSeen),
+                lastSeen: formatSummaryDate(data.lastSeen),
               })}{" "}
               <Typography
                 component="span"
