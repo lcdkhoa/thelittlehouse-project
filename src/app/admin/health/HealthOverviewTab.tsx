@@ -2,7 +2,6 @@
 
 import {
   Box,
-  Chip,
   Table,
   TableBody,
   TableCell,
@@ -14,8 +13,10 @@ import {
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
+import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CRON_JOBS } from "@/lib/cron/registry";
+import type { CronState } from "@/lib/cron/evaluate";
 import type { HealthSummary } from "@/lib/health";
 import { formatBytes, formatCronSchedule, formatNextRun, formatUptime } from "./health-helpers";
 
@@ -367,27 +368,17 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                 const cronStatus = summary.crons?.find((c) => c.name === job.name);
                 const state = cronStatus?.state ?? "never";
 
-                let chipBg = "action.hover";
-                let chipColor = "text.secondary";
-                let labelKey = "admin.health.cronState.never";
-
-                if (state === "ok") {
-                  chipBg = "success.light";
-                  chipColor = "success.dark";
-                  labelKey = "admin.health.cronState.ok";
-                } else if (state === "failed") {
-                  chipBg = "error.light";
-                  chipColor = "error.dark";
-                  labelKey = "admin.health.cronState.failed";
-                } else if (state === "overdue") {
-                  chipBg = "warning.light";
-                  chipColor = "warning.dark";
-                  labelKey = "admin.health.cronState.overdue";
-                } else if (state === "hung") {
-                  chipBg = "error.light";
-                  chipColor = "error.dark";
-                  labelKey = "admin.health.cronState.hung";
-                }
+                const cronStateToneMap: Record<
+                  CronState,
+                  { tone: "success" | "error" | "warning" | "neutral"; labelKey: string }
+                > = {
+                  ok: { tone: "success", labelKey: "admin.health.cronState.ok" },
+                  failed: { tone: "error", labelKey: "admin.health.cronState.failed" },
+                  hung: { tone: "error", labelKey: "admin.health.cronState.hung" },
+                  overdue: { tone: "warning", labelKey: "admin.health.cronState.overdue" },
+                  never: { tone: "neutral", labelKey: "admin.health.cronState.never" },
+                };
+                const { tone, labelKey } = cronStateToneMap[state] ?? cronStateToneMap.never;
 
                 return (
                   <TableRow key={job.name} hover>
@@ -420,14 +411,13 @@ export default function HealthOverviewTab({ summary, version, uptimeSec }: Healt
                       {formatCronSchedule(job.schedule, t)}
                     </TableCell>
                     <TableCell>
-                      <Chip
+                      <ModernChip
+                        tone={tone}
                         label={t(labelKey)}
-                        size="small"
                         sx={{
-                          bgcolor: chipBg,
-                          color: chipColor,
                           fontWeight: 700,
                           fontSize: "var(--lh-text-2xs)",
+                          borderRadius: "var(--lh-radius-pill)",
                         }}
                       />
                     </TableCell>
