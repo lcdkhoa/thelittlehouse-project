@@ -1,0 +1,553 @@
+"use client";
+
+import { useCallback, useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
+import { RestoreIcon } from "@/components/icons";
+import ModernSearchBar from "@/components/ModernSearchBar";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import type { LogLevelFilter } from "@/lib/observability/log-reader";
+import type { LogLine } from "@/lib/observability/types";
+import { maskStackLines } from "./health-helpers";
+
+function useSafeSnackbar() {
+  try {
+    return useSnackbar();
+  } catch {
+    return {
+      show: () => {},
+      success: () => {},
+      error: () => {},
+      info: () => {},
+      warning: () => {},
+    };
+  }
+}
+
+type TimeRange = "1h" | "24h" | "7d" | "all";
+
+function formatLogTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const timeStr = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Ho_Chi_Minh",
+    }).format(d);
+    const ms = String(d.getMilliseconds()).padStart(3, "0");
+    return `${timeStr}.${ms}`;
+  } catch {
+    return iso;
+  }
+}
+
+export default function LogsTab() {
+  const { t } = useTranslation();
+  const snackbar = useSafeSnackbar();
+  const searchInputId = useId();
+
+  const [level, setLevel] = useState<LogLevelFilter>("info");
+  const [q, setQ] = useState("");
+  const [range, setRange] = useState<TimeRange>("all");
+  const [lines, setLines] = useState<LogLine[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [showLibraryStack, setShowLibraryStack] = useState<Record<number, boolean>>({});
+
+  const computeFromDate = useCallback((r: TimeRange): string | undefined => {
+    const now = Date.now();
+    if (r === "1h") return new Date(now - 3600 * 1000).toISOString();
+    if (r === "24h") return new Date(now - 24 * 3600 * 1000).toISOString();
+    if (r === "7d") return new Date(now - 7 * 24 * 3600 * 1000).toISOString();
+    return undefined;
+  }, []);
+
+  const fetchLogs = useCallback(
+    async (cursor: string | null = null, append = false) => {
+      if (append) setLoadingOlder(true);
+      else setLoading(true);
+
+      try {
+        const params = new URLSearchParams();
+        if (level !== "info") params.set("level", level);
+        if (q.trim()) params.set("q", q.trim());
+        const fromIso = computeFromDate(range);
+        if (fromIso) params.set("from", fromIso);
+        if (cursor) params.set("cursor", cursor);
+
+        const qs = params.toString();
+        const res = await fetch(`/api/admin/health/logs${qs ? `?${qs}` : ""}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || "Failed to fetch logs");
+        }
+
+        const newItems: LogLine[] = data.data.items || [];
+        setNextCursor(data.data.nextCursor ?? null);
+        if (append) {
+          setLines((prev) => [...prev, ...newItems]);
+        } else {
+          setLines(newItems);
+          setExpandedIndex(null);
+        }
+      } catch {
+        snackbar.error(t("admin.health.updateFailed"));
+      } finally {
+        setLoading(false);
+        setLoadingOlder(false);
+      }
+    },
+    [level, q, range, computeFromDate, snackbar, t],
+  );
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
+
+  const handleLoadOlder = () => {
+    if (nextCursor) {
+      fetchLogs(nextCursor, true);
+    }
+  };
+
+  const levelOptions: Array<{ key: LogLevelFilter; label: string }> = [
+    { key: "all", label: t("admin.health.filterLevelAll") },
+    { key: "info", label: t("admin.health.filterLevelInfo") },
+    { key: "warn", label: t("admin.health.filterLevelWarn") },
+    { key: "error", label: t("admin.health.filterLevelError") },
+  ];
+
+  const rangeLabels: Record<TimeRange, string> = {
+    "1h": t("admin.health.range1h"),
+    "24h": t("admin.health.range24h"),
+    "7d": t("admin.health.range7d"),
+    all: t("admin.health.rangeAll"),
+  };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+      {/* Toolbar */}
+      <Box
+        sx={{
+          display: "flex",
+          gap: 1.25,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        {/* Level buttons */}
+        <Box
+          sx={{
+            display: "inline-flex",
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "var(--lh-radius-sm)",
+            overflow: "hidden",
+            bgcolor: "background.paper",
+          }}
+        >
+          {levelOptions.map((opt, idx) => {
+            const active = level === opt.key;
+            return (
+              <Box
+                key={opt.key}
+                component="button"
+                type="button"
+                onClick={() => setLevel(opt.key)}
+                sx={{
+                  border: "none",
+                  borderRight: idx < levelOptions.length - 1 ? "1px solid" : "none",
+                  borderColor: "divider",
+                  bgcolor: active ? "action.selected" : "transparent",
+                  color: active ? "primary.main" : "text.secondary",
+                  fontWeight: active ? 700 : 500,
+                  fontSize: "var(--lh-text-xs)",
+                  px: 1.5,
+                  py: 0.85,
+                  cursor: "pointer",
+                  transition: "background-color 0.15s ease",
+                  "&:hover": {
+                    bgcolor: active ? "action.selected" : "action.hover",
+                  },
+                }}
+              >
+                {opt.label}
+              </Box>
+            );
+          })}
+        </Box>
+
+        {/* Search Bar */}
+        <ModernSearchBar
+          id={searchInputId}
+          aria-label={t("admin.health.searchLogsPlaceholder")}
+          placeholder={t("admin.health.searchLogsPlaceholder")}
+          value={q}
+          onChange={setQ}
+          onClear={() => setQ("")}
+          sx={{ width: 240 }}
+        />
+
+        {/* Range quick selection buttons */}
+        <Box
+          sx={{
+            display: "inline-flex",
+            gap: 0.5,
+            alignItems: "center",
+          }}
+        >
+          {(["1h", "24h", "7d"] as const).map((r) => {
+            const active = range === r;
+            return (
+              <Button
+                key={r}
+                size="small"
+                variant={active ? "contained" : "outlined"}
+                onClick={() => setRange(active ? "all" : r)}
+                sx={{
+                  fontSize: "var(--lh-text-2xs)",
+                  py: 0.5,
+                  px: 1,
+                  minWidth: "auto",
+                }}
+              >
+                {rangeLabels[r]}
+              </Button>
+            );
+          })}
+          {range !== "all" && (
+            <Chip
+              label={t("admin.health.rangeChip", { range: rangeLabels[range] })}
+              onDelete={() => setRange("all")}
+              size="small"
+              sx={{
+                bgcolor: "action.selected",
+                color: "primary.main",
+                fontWeight: 600,
+                fontSize: "var(--lh-text-2xs)",
+              }}
+            />
+          )}
+        </Box>
+
+        {/* Refresh button */}
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={() => fetchLogs()}
+          disabled={loading}
+          sx={{
+            ml: "auto",
+            display: "inline-flex",
+            gap: 0.75,
+            alignItems: "center",
+            fontSize: "var(--lh-text-xs)",
+          }}
+        >
+          <RestoreIcon size={16} />
+          {t("admin.health.refresh")}
+        </Button>
+      </Box>
+
+      {/* Logs View */}
+      {lines.length === 0 && !loading ? (
+        <AdminEmptyState
+          message={t("admin.health.logsEmpty")}
+          onClearFilters={
+            q || level !== "info" || range !== "all"
+              ? () => {
+                  setQ("");
+                  setLevel("info");
+                  setRange("all");
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <Box
+          sx={{
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "var(--lh-radius-md)",
+            overflow: "hidden",
+            fontFamily: "var(--font-mono)",
+            fontSize: "var(--lh-text-2xs)",
+          }}
+        >
+          {loading && lines.length === 0 ? (
+            <Box sx={{ p: 6, display: "flex", justifyContent: "center" }}>
+              <CircularProgress size={24} aria-label={t("common.loading")} />
+            </Box>
+          ) : (
+            lines.map((line, idx) => {
+              const isExpanded = expandedIndex === idx;
+              const isWarn = line.level === "warn";
+              const isErr = line.level === "error";
+
+              let rowBg = "transparent";
+              if (isExpanded) {
+                rowBg = "action.selected";
+              } else if (isErr) {
+                rowBg = "error.light";
+              } else if (isWarn) {
+                rowBg = "warning.light";
+              }
+
+              let lvColor = "info.main";
+              if (isErr) lvColor = "error.main";
+              if (isWarn) lvColor = "warning.dark";
+
+              const contextObj: Record<string, unknown> = {};
+              if (line.userId) contextObj.userId = line.userId;
+              if (line.method) contextObj.method = line.method;
+              if (line.route) contextObj.route = line.route;
+              if (line.url) contextObj.url = line.url;
+              if (line.status) contextObj.status = line.status;
+              if (line.requestId) contextObj.requestId = line.requestId;
+              if (line.version) contextObj.version = line.version;
+              if (line.ua) contextObj.ua = line.ua;
+              if (line.fields && Object.keys(line.fields).length > 0) {
+                contextObj.fields = line.fields;
+              }
+
+              const { displayedLines, hiddenCount } = maskStackLines(line.stack);
+              const isShowingLib = showLibraryStack[idx] ?? false;
+
+              return (
+                <Box
+                  key={`${line.ts}-${idx}`}
+                  sx={{ borderBottom: "1px solid", borderColor: "divider" }}
+                >
+                  {/* Line summary */}
+                  <Box
+                    component="div"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setExpandedIndex(isExpanded ? null : idx)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setExpandedIndex(isExpanded ? null : idx);
+                      }
+                    }}
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: {
+                        xs: "100px 50px 80px minmax(0, 1fr)",
+                        sm: "130px 60px 120px minmax(0, 1fr)",
+                      },
+                      alignItems: "center",
+                      bgcolor: rowBg,
+                      cursor: "pointer",
+                      transition: "background-color 0.1s ease",
+                      "&:hover": {
+                        bgcolor: "action.hover",
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        p: 0.75,
+                        px: 1.25,
+                        textAlign: "right",
+                        borderRight: "2px solid",
+                        borderColor: "error.light",
+                        color: "text.secondary",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {formatLogTime(line.ts)}
+                    </Box>
+                    <Box
+                      sx={{
+                        p: 0.75,
+                        px: 1,
+                        fontWeight: 700,
+                        color: lvColor,
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {line.level}
+                    </Box>
+                    <Box
+                      sx={{
+                        p: 0.75,
+                        px: 1,
+                        color: "text.secondary",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {line.source}
+                    </Box>
+                    <Box
+                      sx={{
+                        p: 0.75,
+                        px: 1,
+                        color: "text.primary",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {line.msg}
+                    </Box>
+                  </Box>
+
+                  {/* Expanded JSON Context */}
+                  {isExpanded && (
+                    <Box
+                      sx={{
+                        p: 2,
+                        pl: { xs: 2, sm: 8 },
+                        bgcolor: "action.hover",
+                        borderTop: "1px dashed",
+                        borderColor: "divider",
+                      }}
+                    >
+                      <Box
+                        component="pre"
+                        sx={{
+                          m: 0,
+                          fontFamily: "var(--font-mono)",
+                          fontSize: "var(--lh-text-2xs)",
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-all",
+                          color: "text.primary",
+                        }}
+                      >
+                        {JSON.stringify(contextObj, null, 2)}
+                      </Box>
+
+                      {/* Stack if present */}
+                      {line.stack && (
+                        <Box sx={{ mt: 1.5 }}>
+                          <Typography
+                            sx={{
+                              fontWeight: 700,
+                              fontSize: "var(--lh-text-2xs)",
+                              color: "text.secondary",
+                              mb: 0.5,
+                            }}
+                          >
+                            Stack:
+                          </Typography>
+                          <Box
+                            component="pre"
+                            sx={{
+                              m: 0,
+                              p: 1.5,
+                              bgcolor: (theme) => theme.palette.grey[900],
+                              color: "common.white",
+                              borderRadius: "var(--lh-radius-sm)",
+                              fontFamily: "var(--font-mono)",
+                              fontSize: "var(--lh-text-2xs)",
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-all",
+                            }}
+                          >
+                            {isShowingLib ? line.stack : displayedLines.join("\n")}
+                          </Box>
+                          {hiddenCount > 0 && (
+                            <Button
+                              size="small"
+                              onClick={() =>
+                                setShowLibraryStack((prev) => ({
+                                  ...prev,
+                                  [idx]: !isShowingLib,
+                                }))
+                              }
+                              sx={{
+                                mt: 0.5,
+                                fontSize: "var(--lh-text-2xs)",
+                                py: 0.25,
+                                px: 1,
+                              }}
+                            >
+                              {isShowingLib
+                                ? t("admin.health.hideLibraryLines", { count: hiddenCount })
+                                : t("admin.health.showLibraryLines", { count: hiddenCount })}
+                            </Button>
+                          )}
+                        </Box>
+                      )}
+
+                      {/* Deep links */}
+                      <Box sx={{ mt: 1.5, display: "flex", gap: 2, alignItems: "center" }}>
+                        {line.fp && (
+                          <Box
+                            component={Link}
+                            href={`/admin/health/errors/${line.fp}`}
+                            sx={{
+                              color: "primary.main",
+                              fontWeight: 600,
+                              fontSize: "var(--lh-text-xs)",
+                              textDecoration: "none",
+                              "&:hover": { textDecoration: "underline" },
+                            }}
+                          >
+                            → {t("admin.health.openGroupedError")}
+                          </Box>
+                        )}
+                        {line.requestId && (
+                          <Box
+                            component="button"
+                            type="button"
+                            onClick={() => setQ(line.requestId!)}
+                            sx={{
+                              border: "none",
+                              bgcolor: "transparent",
+                              p: 0,
+                              cursor: "pointer",
+                              color: "primary.main",
+                              fontWeight: 600,
+                              fontSize: "var(--lh-text-xs)",
+                              "&:hover": { textDecoration: "underline" },
+                            }}
+                          >
+                            → {t("admin.health.filterByRequestId", { id: line.requestId })}
+                          </Box>
+                        )}
+                      </Box>
+                    </Box>
+                  )}
+                </Box>
+              );
+            })
+          )}
+
+          {/* Load older button */}
+          {nextCursor && (
+            <Box sx={{ p: 1.5, textAlign: "center" }}>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={handleLoadOlder}
+                disabled={loadingOlder}
+                sx={{ fontSize: "var(--lh-text-xs)" }}
+              >
+                {loadingOlder ? <CircularProgress size={16} sx={{ mr: 1 }} /> : null}
+                {t("admin.health.loadOlder")}
+              </Button>
+            </Box>
+          )}
+        </Box>
+      )}
+
+      {/* Footnote */}
+      <Typography sx={{ fontSize: "var(--lh-text-2xs)", color: "text.secondary", mt: 0.5 }}>
+        {t("admin.health.logsFootnote")}
+      </Typography>
+    </Box>
+  );
+}

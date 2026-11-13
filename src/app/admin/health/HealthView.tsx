@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import { RestoreIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import type { HealthSummary } from "@/lib/health";
+import ErrorsTab from "./ErrorsTab";
+import HealthOverviewTab from "./HealthOverviewTab";
+import LogsTab from "./LogsTab";
+
+function useSafeSnackbar() {
+  try {
+    return useSnackbar();
+  } catch {
+    return {
+      show: () => {},
+      success: () => {},
+      error: () => {},
+      info: () => {},
+      warning: () => {},
+    };
+  }
+}
+
+export type HealthTab = "overview" | "errors" | "logs";
+
+interface HealthViewProps {
+  initialSummary: HealthSummary | null;
+  version: string;
+  uptimeSec: number;
+}
+
+export default function HealthView({
+  initialSummary,
+  version,
+  uptimeSec: initialUptimeSec,
+}: HealthViewProps) {
+  const { t, locale } = useTranslation();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const snackbar = useSafeSnackbar();
+
+  const [summary, setSummary] = useState<HealthSummary | null>(initialSummary);
+  const [uptimeSec, setUptimeSec] = useState(initialUptimeSec);
+  const [isChecking, setIsChecking] = useState(false);
+
+  const tabParam = searchParams?.get("tab");
+  const parsedTab: HealthTab = tabParam === "errors" || tabParam === "logs" ? tabParam : "overview";
+
+  const [activeTab, setActiveTab] = useState<HealthTab>(parsedTab);
+
+  useEffect(() => {
+    setActiveTab(parsedTab);
+  }, [parsedTab]);
+
+  const handleTabChange = (nextTab: HealthTab) => {
+    setActiveTab(nextTab);
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (nextTab === "overview") {
+      params.delete("tab");
+    } else {
+      params.set("tab", nextTab);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname);
+  };
+
+  const handleLiveCheck = async () => {
+    setIsChecking(true);
+    try {
+      const res = await fetch("/api/admin/health/check", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Check failed");
+      }
+
+      const { db, logDir, uptimeSec: newUptime } = json.data;
+      if (typeof newUptime === "number") setUptimeSec(newUptime);
+
+      setSummary((prev) => {
+        if (!prev) {
+          return {
+            checkedAt: new Date().toISOString(),
+            version,
+            db,
+            logDir,
+            crons: [],
+            openIncidents: [...(db.ok ? [] : ["db"]), ...(logDir.ok ? [] : ["logdir"])],
+            errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
+            alertEmailsConfigured: true,
+            bulletinSent: 0,
+            purged: { cronRuns: 0, loginEvents: 0 },
+          };
+        }
+
+        const openIncidents = [...prev.openIncidents.filter((i) => i !== "db" && i !== "logdir")];
+        if (!db.ok) openIncidents.push("db");
+        if (!logDir.ok) openIncidents.push("logdir");
+
+        return {
+          ...prev,
+          checkedAt: new Date().toISOString(),
+          db,
+          logDir,
+          openIncidents,
+        };
+      });
+
+      snackbar.success(t("admin.health.updateSuccess"));
+    } catch {
+      snackbar.error(t("admin.health.updateFailed"));
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  const formatHeaderTime = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      return new Intl.DateTimeFormat(locale === "vi" ? "vi" : "en", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Ho_Chi_Minh",
+      }).format(d);
+    } catch {
+      return iso;
+    }
+  };
+
+  const description = summary?.checkedAt
+    ? t("admin.health.checkDescription", { time: formatHeaderTime(summary.checkedAt) })
+    : t("admin.health.checkInterval");
+
+  const errorBadgeCount = summary?.errors24h?.needsAttention ?? 0;
+
+  return (
+    <Box sx={{ p: { xs: 2, sm: 3 } }}>
+      <AdminPageHeader
+        title={t("admin.health.title")}
+        description={description}
+        breadcrumbs={[
+          { label: t("admin.health.crumbSystem"), href: "/admin/audits" },
+          { label: t("admin.health.title") },
+        ]}
+        actions={
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={handleLiveCheck}
+            disabled={isChecking}
+            sx={{
+              display: "inline-flex",
+              gap: 0.75,
+              alignItems: "center",
+              fontSize: "var(--lh-text-xs)",
+              fontWeight: 600,
+            }}
+          >
+            {isChecking ? (
+              <CircularProgress size={16} sx={{ mr: 0.5 }} />
+            ) : (
+              <RestoreIcon size={16} />
+            )}
+            {t("admin.health.checkNow")}
+          </Button>
+        }
+      />
+
+      {/* 3 Tabs */}
+      <Box
+        component="div"
+        role="tablist"
+        aria-label={t("admin.health.title")}
+        sx={{
+          display: "flex",
+          gap: 0.5,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          mb: 2.5,
+        }}
+      >
+        {/* Tab 1: Overview */}
+        <Box
+          component="button"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          onClick={() => handleTabChange("overview")}
+          sx={{
+            border: "none",
+            bgcolor: "transparent",
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            px: 1.5,
+            py: 1,
+            color: activeTab === "overview" ? "primary.main" : "text.secondary",
+            fontWeight: activeTab === "overview" ? 700 : 500,
+            fontSize: "var(--lh-text-sm)",
+            borderBottom: activeTab === "overview" ? "2px solid" : "2px solid transparent",
+            borderColor: activeTab === "overview" ? "primary.main" : "transparent",
+            mb: "-1px",
+            transition: "all 0.15s ease",
+            "&:hover": {
+              color: "primary.main",
+            },
+          }}
+        >
+          {t("admin.health.tabOverview")}
+        </Box>
+
+        {/* Tab 2: Errors */}
+        <Box
+          component="button"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "errors"}
+          onClick={() => handleTabChange("errors")}
+          sx={{
+            border: "none",
+            bgcolor: "transparent",
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            px: 1.5,
+            py: 1,
+            color: activeTab === "errors" ? "primary.main" : "text.secondary",
+            fontWeight: activeTab === "errors" ? 700 : 500,
+            fontSize: "var(--lh-text-sm)",
+            borderBottom: activeTab === "errors" ? "2px solid" : "2px solid transparent",
+            borderColor: activeTab === "errors" ? "primary.main" : "transparent",
+            mb: "-1px",
+            transition: "all 0.15s ease",
+            "&:hover": {
+              color: "primary.main",
+            },
+          }}
+        >
+          {t("admin.health.tabErrors")}
+          {errorBadgeCount > 0 && (
+            <Box
+              component="span"
+              sx={{
+                fontSize: "var(--lh-text-2xs)",
+                fontWeight: 700,
+                bgcolor: "error.light",
+                color: "error.dark",
+                px: 0.85,
+                py: 0.1,
+                borderRadius: "var(--lh-radius-pill)",
+                lineHeight: 1.4,
+              }}
+            >
+              {errorBadgeCount}
+            </Box>
+          )}
+        </Box>
+
+        {/* Tab 3: Logs */}
+        <Box
+          component="button"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "logs"}
+          onClick={() => handleTabChange("logs")}
+          sx={{
+            border: "none",
+            bgcolor: "transparent",
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            px: 1.5,
+            py: 1,
+            color: activeTab === "logs" ? "primary.main" : "text.secondary",
+            fontWeight: activeTab === "logs" ? 700 : 500,
+            fontSize: "var(--lh-text-sm)",
+            borderBottom: activeTab === "logs" ? "2px solid" : "2px solid transparent",
+            borderColor: activeTab === "logs" ? "primary.main" : "transparent",
+            mb: "-1px",
+            transition: "all 0.15s ease",
+            "&:hover": {
+              color: "primary.main",
+            },
+          }}
+        >
+          {t("admin.health.tabLogs")}
+        </Box>
+      </Box>
+
+      {/* Tab Panels */}
+      {activeTab === "overview" && (
+        <HealthOverviewTab summary={summary} version={version} uptimeSec={uptimeSec} />
+      )}
+      {activeTab === "errors" && <ErrorsTab />}
+      {activeTab === "logs" && <LogsTab />}
+    </Box>
+  );
+}

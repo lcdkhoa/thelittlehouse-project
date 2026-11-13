@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "../../../../test/render";
+import LogsTab from "./LogsTab";
+
+const mockFetch = vi.fn();
+global.fetch = mockFetch;
+
+const sampleLog = {
+  ts: "2026-11-13T09:12:44.051Z",
+  level: "error",
+  source: "api",
+  msg: "GET /api/courses/[id]/outline 500 · Cannot read properties",
+  version: "prod-v1.11.0-2026",
+  fp: "abcd1234abcd1234",
+  route: "/api/courses/[id]/outline",
+  requestId: "req_7f3a9c",
+  stack: `TypeError: Cannot read properties
+    at buildOutline (src/lib/course-outline.ts:88:31)
+    at async doRender (node_modules/next/dist/server/base-server.js:1438:30)`,
+};
+
+describe("LogsTab", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("fetches logs on mount and renders lines", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [sampleLog],
+          nextCursor: null,
+        },
+      }),
+    });
+
+    renderWithProviders(<LogsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith("/api/admin/health/logs");
+    });
+
+    expect(screen.getByText(/GET \/api\/courses\/\[id\]\/outline 500/i)).toBeInTheDocument();
+  });
+
+  it("expands JSON context on click and toggles library stack lines", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [sampleLog],
+          nextCursor: null,
+        },
+      }),
+    });
+
+    renderWithProviders(<LogsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(screen.getByText(/GET \/api\/courses\/\[id\]\/outline 500/i)).toBeInTheDocument();
+    });
+
+    // Click the log line to expand
+    fireEvent.click(screen.getByText(/GET \/api\/courses\/\[id\]\/outline 500/i));
+
+    // Links should appear
+    expect(screen.getByText(/mở lỗi đã gộp/i)).toBeInTheDocument();
+    expect(screen.getByText(/lọc theo req_7f3a9c/i)).toBeInTheDocument();
+
+    // Library lines button should be visible (1 line hidden)
+    expect(screen.getByText(/Hiện 1 dòng thư viện/i)).toBeInTheDocument();
+
+    // Toggle library lines
+    fireEvent.click(screen.getByText(/Hiện 1 dòng thư viện/i));
+    expect(screen.getByText(/Ẩn 1 dòng thư viện/i)).toBeInTheDocument();
+  });
+
+  it("switches level filter and fetches with level parameter", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [], nextCursor: null },
+      }),
+    });
+
+    renderWithProviders(<LogsTab />, { locale: "vi" });
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [sampleLog], nextCursor: null },
+      }),
+    });
+
+    const errorBtn = screen.getByRole("button", { name: "Lỗi" });
+    fireEvent.click(errorBtn);
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith("/api/admin/health/logs?level=error");
+    });
+  });
+});

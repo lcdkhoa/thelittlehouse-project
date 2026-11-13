@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../../test/render";
+import HealthOverviewTab from "./HealthOverviewTab";
+import type { HealthSummary } from "@/lib/health";
+
+const sampleSummary: HealthSummary = {
+  checkedAt: "2026-11-13T09:42:00.000Z",
+  version: "prod-v1.11.0-2026",
+  db: { ok: true, ms: 42 },
+  logDir: { ok: true, usedBytes: 61 * 1024 * 1024, freeBytes: 50 * 1024 * 1024 * 1024 },
+  crons: [
+    {
+      name: "asr-sweep",
+      state: "ok",
+      lastStartedAt: "2026-11-13T09:40:00.000Z",
+      nextRunAt: "2026-11-13T09:50:00.000Z",
+    },
+    {
+      name: "health-check",
+      state: "ok",
+      lastStartedAt: "2026-11-13T09:30:00.000Z",
+      nextRunAt: "2026-11-13T09:45:00.000Z",
+    },
+  ],
+  openIncidents: [],
+  errors24h: { needsAttention: 2, regressed: 0, occurrences: 37, warnings: 1 },
+  alertEmailsConfigured: true,
+  bulletinSent: 0,
+  purged: { cronRuns: 0, loginEvents: 0 },
+};
+
+describe("HealthOverviewTab", () => {
+  it("renders empty state when summary is null", () => {
+    renderWithProviders(<HealthOverviewTab summary={null} version="dev" uptimeSec={100} />, {
+      locale: "vi",
+    });
+    expect(screen.getByText("Chưa có lượt kiểm — kiểm tra crontab trên máy")).toBeInTheDocument();
+  });
+
+  it("renders green band when openIncidents is empty", () => {
+    renderWithProviders(
+      <HealthOverviewTab summary={sampleSummary} version="prod-v1.11.0-2026" uptimeSec={3600} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Mọi thứ đang chạy bình thường")).toBeInTheDocument();
+    expect(screen.getByText("42 ms")).toBeInTheDocument();
+  });
+
+  it("renders red band and incident count when openIncidents has items", () => {
+    const summaryWithIncident: HealthSummary = {
+      ...sampleSummary,
+      openIncidents: ["cron:media-purge:failed", "cron:demo-accounts:overdue"],
+      crons: [
+        {
+          name: "media-purge",
+          state: "failed",
+          lastStartedAt: "2026-11-12T12:00:00.000Z",
+          nextRunAt: "2026-11-13T12:00:00.000Z",
+        },
+      ],
+    };
+
+    renderWithProviders(
+      <HealthOverviewTab
+        summary={summaryWithIncident}
+        version="prod-v1.11.0-2026"
+        uptimeSec={3600}
+      />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/2 vấn đề cần xem/i)).toBeInTheDocument();
+    expect(screen.getByText("Hỏng")).toBeInTheDocument();
+  });
+
+  it("shows note when alertEmailsConfigured is false", () => {
+    const summaryNoEmail: HealthSummary = {
+      ...sampleSummary,
+      alertEmailsConfigured: false,
+    };
+
+    renderWithProviders(
+      <HealthOverviewTab summary={summaryNoEmail} version="dev" uptimeSec={100} />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText("Chưa cấu hình email cảnh báo (ALERT_EMAILS)")).toBeInTheDocument();
+  });
+});
