@@ -15,7 +15,14 @@ export interface HealthSummary {
   version: string;
   db: { ok: boolean; ms: number | null };
   logDir: { ok: boolean; usedBytes: number | null; freeBytes: number | null };
-  crons: { name: CronName; state: CronState; lastStartedAt: string | null; nextRunAt: string }[];
+  crons: {
+    name: CronName;
+    state: CronState;
+    lastStartedAt: string | null;
+    nextRunAt: string;
+    durationMs?: number | null;
+    failed?: number;
+  }[];
   openIncidents: string[];
   errors24h: { needsAttention: number; regressed: number; occurrences: number; warnings: number };
   alertEmailsConfigured: boolean;
@@ -47,6 +54,96 @@ export async function getLatestHealthSummary(): Promise<HealthSummary | null> {
   }
 }
 
+export async function resolveLiveHealthSummary(
+  snapshot: HealthSummary | null,
+  now: Date = new Date(),
+): Promise<HealthSummary | null> {
+  const base: HealthSummary = snapshot
+    ? { ...snapshot, crons: [...snapshot.crons], openIncidents: [...snapshot.openIncidents] }
+    : {
+        checkedAt: "",
+        version: process.env.NEXT_PUBLIC_APP_VERSION ?? "dev",
+        db: { ok: false, ms: null },
+        logDir: { ok: false, usedBytes: null, freeBytes: null },
+        crons: [],
+        openIncidents: [],
+        errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
+        alertEmailsConfigured: false,
+        bulletinSent: 0,
+        purged: { cronRuns: 0, loginEvents: 0 },
+      };
+
+  const checkedAtMs = snapshot?.checkedAt ? Date.parse(snapshot.checkedAt) : NaN;
+  const isHealthCheckOverdue =
+    !snapshot || Number.isNaN(checkedAtMs) || now.getTime() - checkedAtMs > 30 * 60 * 1000;
+
+  const jobNames = CRON_JOBS.map((j) => j.name);
+  type CronRunRow = {
+    name: string;
+    startedAt: Date;
+    finishedAt: Date | null;
+    ok: boolean | null;
+    durationMs?: number | null;
+    summary?: unknown;
+  };
+  let latestRuns: CronRunRow[] = [];
+  try {
+    latestRuns = await prisma.cronRun.findMany({
+      where: { name: { in: jobNames }, finishedAt: { not: null } },
+      distinct: ["name"],
+      orderBy: { startedAt: "desc" },
+    });
+  } catch {
+    // DB might be down
+  }
+
+  const runMap = new Map<string, CronRunRow>();
+  for (const r of latestRuns) {
+    runMap.set(r.name, r);
+  }
+
+  const crons: HealthSummary["crons"] = [];
+  const cronIncidents: string[] = [];
+
+  for (const job of CRON_JOBS) {
+    const last = runMap.get(job.name) ?? null;
+    const { state: evaluatedState, nextRunAt } = evaluateCron(job, last, now);
+    let state = evaluatedState;
+    if (job.name === "health-check" && isHealthCheckOverdue) {
+      state = "overdue";
+    }
+
+    const lastSummary =
+      last?.summary && typeof last.summary === "object"
+        ? (last.summary as Record<string, unknown>)
+        : null;
+    const failed = typeof lastSummary?.failed === "number" ? lastSummary.failed : 0;
+    const durationMs = last?.durationMs ?? null;
+
+    crons.push({
+      name: job.name,
+      state,
+      lastStartedAt: last ? last.startedAt.toISOString() : null,
+      nextRunAt: nextRunAt.toISOString(),
+      durationMs,
+      failed,
+    });
+
+    if (state === "failed" || state === "overdue" || state === "hung") {
+      cronIncidents.push(`cron:${job.name}:${state}`);
+    }
+  }
+
+  const nonCronIncidents = base.openIncidents.filter((inc) => !inc.startsWith("cron:"));
+  const openIncidents = Array.from(new Set([...nonCronIncidents, ...cronIncidents]));
+
+  return {
+    ...base,
+    crons,
+    openIncidents,
+  };
+}
+
 export async function runHealthCheck(now: Date): Promise<HealthSummary> {
   // 1. Ping DB
   const db = await pingDb();
@@ -61,11 +158,13 @@ export async function runHealthCheck(now: Date): Promise<HealthSummary> {
     startedAt: Date;
     finishedAt: Date | null;
     ok: boolean | null;
+    durationMs?: number | null;
+    summary?: unknown;
   };
   let latestRuns: CronRunRow[] = [];
   try {
     latestRuns = await prisma.cronRun.findMany({
-      where: { name: { in: jobNames } },
+      where: { name: { in: jobNames }, finishedAt: { not: null } },
       distinct: ["name"],
       orderBy: { startedAt: "desc" },
     });
@@ -82,11 +181,20 @@ export async function runHealthCheck(now: Date): Promise<HealthSummary> {
   for (const job of CRON_JOBS) {
     const last = runMap.get(job.name) ?? null;
     const { state, nextRunAt } = evaluateCron(job, last, now);
+    const lastSummary =
+      last?.summary && typeof last.summary === "object"
+        ? (last.summary as Record<string, unknown>)
+        : null;
+    const failed = typeof lastSummary?.failed === "number" ? lastSummary.failed : 0;
+    const durationMs = last?.durationMs ?? null;
+
     crons.push({
       name: job.name,
       state,
       lastStartedAt: last ? last.startedAt.toISOString() : null,
       nextRunAt: nextRunAt.toISOString(),
+      durationMs,
+      failed,
     });
   }
 

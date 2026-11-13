@@ -11,6 +11,7 @@ import { actionLabelKey } from "@/configs/admin-audit-actions";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { AdminOverview, RecentSignup } from "@/lib/admin-overview";
 import { SIGNAL_ORDER, type SignalKey } from "@/lib/admin-overview-core";
+import { formatLastActive } from "@/lib/device-display";
 import { bcp47 } from "@/utils/format";
 
 function formatHeaderDate(
@@ -40,16 +41,15 @@ function formatHeaderDate(
   return t("admin.overview.updatedAt", { weekday, date, time });
 }
 
-function formatVNTime(isoStr: string | null | undefined): string {
+function formatVNTime(
+  isoStr: string | null | undefined,
+  locale: "vi" | "en" = "vi",
+  now: Date = new Date(),
+): string {
   if (!isoStr) return "—";
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
+  return formatLastActive(d, now, locale);
 }
 
 const chipBaseSx = {
@@ -1191,7 +1191,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
                   }}
                 >
                   {t("admin.overview.system.checkedAt", {
-                    time: formatVNTime(data.system.checkedAt),
+                    time: formatVNTime(data.system.checkedAt, locale === "vi" ? "vi" : "en"),
                   })}
                 </Typography>
 

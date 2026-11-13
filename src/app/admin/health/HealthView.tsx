@@ -7,6 +7,7 @@ import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import { RotateRightIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { formatLastActive } from "@/lib/device-display";
 import type { HealthSummary } from "@/lib/health";
 import ErrorsTab from "./ErrorsTab";
 import HealthOverviewTab from "./HealthOverviewTab";
@@ -34,12 +35,14 @@ interface HealthViewProps {
   initialSummary: HealthSummary | null;
   version: string;
   uptimeSec: number;
+  errorBadgeCount?: number;
 }
 
 export default function HealthView({
   initialSummary,
   version,
   uptimeSec: initialUptimeSec,
+  errorBadgeCount,
 }: HealthViewProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -124,12 +127,8 @@ export default function HealthView({
   const formatHeaderTime = (iso: string) => {
     try {
       const d = new Date(iso);
-      return new Intl.DateTimeFormat(locale === "vi" ? "vi" : "en", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Ho_Chi_Minh",
-      }).format(d);
+      if (Number.isNaN(d.getTime())) return iso;
+      return formatLastActive(d, new Date(), locale === "vi" ? "vi" : "en");
     } catch {
       return iso;
     }
@@ -139,7 +138,7 @@ export default function HealthView({
     ? t("admin.health.checkDescription", { time: formatHeaderTime(summary.checkedAt) })
     : t("admin.health.checkInterval");
 
-  const errorBadgeCount = summary?.errors24h?.needsAttention ?? 0;
+  const effectiveErrorBadgeCount = errorBadgeCount ?? summary?.errors24h?.needsAttention ?? 0;
 
   return (
     <Box sx={{ p: { xs: 2, sm: 3 } }}>
@@ -247,7 +246,7 @@ export default function HealthView({
           }}
         >
           {t("admin.health.tabErrors")}
-          {errorBadgeCount > 0 && (
+          {effectiveErrorBadgeCount > 0 && (
             <Box
               component="span"
               sx={{
@@ -261,7 +260,7 @@ export default function HealthView({
                 lineHeight: 1.4,
               }}
             >
-              {errorBadgeCount}
+              {effectiveErrorBadgeCount}
             </Box>
           )}
         </Box>

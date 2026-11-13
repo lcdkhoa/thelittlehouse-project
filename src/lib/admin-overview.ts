@@ -8,7 +8,7 @@ import {
   type SignalTone,
 } from "@/lib/admin-overview-core";
 import { getDeviceOverLimit } from "@/lib/device-signal";
-import { getLatestHealthSummary, type HealthSummary } from "@/lib/health";
+import { getLatestHealthSummary, resolveLiveHealthSummary, type HealthSummary } from "@/lib/health";
 import { getLogDir } from "@/lib/observability";
 import { deriveStatus, needsAttention } from "@/lib/observability/issue-status";
 import { groupErrors, readLogLinesWithMeta } from "@/lib/observability/log-reader";
@@ -368,7 +368,8 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
 
   let system: HealthSummary | null = null;
   try {
-    system = await getLatestHealthSummary();
+    const raw = await getLatestHealthSummary();
+    system = await resolveLiveHealthSummary(raw, now);
   } catch {
     system = null;
   }

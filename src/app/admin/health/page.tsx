@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { getLatestHealthSummary } from "@/lib/health";
+import { getAdminBadges } from "@/lib/admin-overview";
+import { getLatestHealthSummary, resolveLiveHealthSummary } from "@/lib/health";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import HealthView from "./HealthView";
 
@@ -12,13 +13,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminHealthPage() {
-  const summary = await getLatestHealthSummary();
+  const rawSummary = await getLatestHealthSummary();
+  const now = new Date();
+  const summary = await resolveLiveHealthSummary(rawSummary, now);
+  const badges = await getAdminBadges(now);
   const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
   const uptimeSec = Math.floor(process.uptime());
 
   return (
     <Suspense fallback={null}>
-      <HealthView initialSummary={summary} version={version} uptimeSec={uptimeSec} />
+      <HealthView
+        initialSummary={summary}
+        version={version}
+        uptimeSec={uptimeSec}
+        errorBadgeCount={badges.health}
+      />
     </Suspense>
   );
 }

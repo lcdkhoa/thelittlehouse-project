@@ -395,4 +395,16 @@ describe("runHealthCheck", () => {
     expect(cronWhereCapture?.startedAt?.lt?.getTime()).toBe(expectedThreshold.getTime());
     expect(loginWhereCapture?.createdAt?.lt?.getTime()).toBe(expectedThreshold.getTime());
   });
+
+  it("filters out in-progress cron runs when querying latest runs", async () => {
+    await runHealthCheck(now);
+
+    expect(prismaMock.cronRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          finishedAt: { not: null },
+        }),
+      }),
+    );
+  });
 });

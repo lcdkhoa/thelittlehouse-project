@@ -39,6 +39,8 @@ beforeEach(() => {
   prismaMock.certRevocationRequest.count.mockResolvedValue(0);
   prismaMock.mediaAsset.count.mockResolvedValue(0);
   prismaMock.errorIssue.findMany.mockResolvedValue([]);
+  prismaMock.cronRun.findMany.mockResolvedValue([]);
+  prismaMock.cronRun.findFirst.mockResolvedValue(null);
   mockGetDeviceOverLimit.mockResolvedValue({ count: 0, top: [] });
   mockReadLogLinesWithMeta.mockReturnValue({ lines: [], truncatedBefore: null });
 });
@@ -47,6 +49,41 @@ describe("getAdminOverview", () => {
   it("populates system from getLatestHealthSummary, or null on error", async () => {
     const res = await getAdminOverview(NOW);
     expect(res).toHaveProperty("system");
+  });
+
+  it("marks health-check overdue and adds incident when snapshot is 3 days old", async () => {
+    const threeDaysBefore = new Date(NOW.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString();
+    prismaMock.cronRun.findFirst.mockResolvedValueOnce({
+      id: "run-1",
+      name: "health-check",
+      ok: true,
+      startedAt: new Date(threeDaysBefore),
+      finishedAt: new Date(threeDaysBefore),
+      summary: {
+        checkedAt: threeDaysBefore,
+        version: "prod-v1.11.0",
+        db: { ok: true, ms: 10 },
+        logDir: { ok: true, usedBytes: 10, freeBytes: 100 },
+        crons: [
+          {
+            name: "health-check",
+            state: "ok",
+            lastStartedAt: threeDaysBefore,
+            nextRunAt: threeDaysBefore,
+          },
+        ],
+        openIncidents: [],
+        errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
+        alertEmailsConfigured: true,
+        bulletinSent: 0,
+        purged: { cronRuns: 0, loginEvents: 0 },
+      },
+    } as never);
+
+    const res = await getAdminOverview(NOW);
+    expect(res.system?.openIncidents).toContain("cron:health-check:overdue");
+    const hc = res.system?.crons.find((c) => c.name === "health-check");
+    expect(hc?.state).toBe("overdue");
   });
 
   it("signups exclude demo accounts", async () => {
