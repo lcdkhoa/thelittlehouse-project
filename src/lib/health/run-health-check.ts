@@ -23,10 +23,15 @@ export interface HealthSummary {
   purged: { cronRuns: number; loginEvents: number };
 }
 
-let lastOpenIncidentsInMemory: string[] = [];
+interface IncidentMemory {
+  at: number;
+  open: string[];
+}
+
+let lastOpenIncidentsInMemory: IncidentMemory | null = null;
 
 export function resetLastOpenIncidentsInMemoryForTest(): void {
-  lastOpenIncidentsInMemory = [];
+  lastOpenIncidentsInMemory = null;
 }
 
 export async function getLatestHealthSummary(): Promise<HealthSummary | null> {
@@ -102,8 +107,14 @@ export async function runHealthCheck(now: Date): Promise<HealthSummary> {
 
   // 5. Diff incidents against previous run
   const prevSummary = await getLatestHealthSummary();
-  const prevOpen = prevSummary?.openIncidents ?? lastOpenIncidentsInMemory;
-  lastOpenIncidentsInMemory = currentOpen;
+  const mem = lastOpenIncidentsInMemory;
+  let prevOpen: string[];
+  if (prevSummary && (!mem || Date.parse(prevSummary.checkedAt) >= mem.at)) {
+    prevOpen = prevSummary.openIncidents;
+  } else {
+    prevOpen = mem ? mem.open : [];
+  }
+  lastOpenIncidentsInMemory = { at: now.getTime(), open: currentOpen };
 
   const { opened, closed } = diffIncidents(prevOpen, currentOpen);
   const recipients = getAlertRecipients();

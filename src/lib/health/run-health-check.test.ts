@@ -269,4 +269,130 @@ describe("runHealthCheck", () => {
     expect(summary.purged.cronRuns).toBe(1001);
     expect(summary.purged.loginEvents).toBe(1);
   });
+
+  it("sends recovery incident email when DB recovers even if DB summary is stale from before crash", async () => {
+    const t0 = new Date("2026-11-13T09:00:00.000Z");
+    const t1 = new Date("2026-11-13T09:15:00.000Z");
+    const t2 = new Date("2026-11-13T09:30:00.000Z");
+
+    const summaryT0 = {
+      checkedAt: t0.toISOString(),
+      version: "v1.0",
+      openIncidents: [],
+    };
+
+    // Lượt A: DB ok, summary DB trả T0
+    prismaMock.$queryRaw.mockResolvedValue([{ 1: 1 }]);
+    prismaMock.cronRun.findFirst.mockResolvedValue({
+      id: "run_t0",
+      name: "health-check",
+      ok: true,
+      summary: summaryT0,
+    });
+
+    await runHealthCheck(t0);
+    mockedSendEmail.mockClear();
+
+    // Lượt B ở T1: pingDb lỗi + getLatestHealthSummary null => 1 email sự cố có "db"
+    prismaMock.$queryRaw.mockRejectedValue(new Error("DB crashed"));
+    prismaMock.cronRun.findFirst.mockResolvedValue(null);
+
+    await runHealthCheck(t1);
+    expect(mockedSendEmail).toHaveBeenCalledTimes(1);
+    const emailB = mockedSendEmail.mock.calls[0]?.[0];
+    expect(emailB?.html).toContain("Cơ sở dữ liệu không trả lời");
+    mockedSendEmail.mockClear();
+
+    // Lượt C ở T2: DB ok, findFirst vẫn trả summary T0 => phải có 1 email với closed chứa "db"
+    prismaMock.$queryRaw.mockResolvedValue([{ 1: 1 }]);
+    prismaMock.cronRun.findFirst.mockResolvedValue({
+      id: "run_t0",
+      name: "health-check",
+      ok: true,
+      summary: summaryT0, // stale summary from before crash!
+    });
+
+    const summaryC = await runHealthCheck(t2);
+    expect(summaryC.db.ok).toBe(true);
+    expect(mockedSendEmail).toHaveBeenCalledTimes(1);
+    const emailC = mockedSendEmail.mock.calls[0]?.[0];
+    expect(emailC?.subject).toContain("đã ổn lại");
+    expect(emailC?.html).toContain("Cơ sở dữ liệu không trả lời");
+  });
+
+  it("does not report an incident if health-check cron itself is overdue or failed", async () => {
+    const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+    const freshStartedAt = new Date(now.getTime() - 5 * 60 * 1000);
+
+    prismaMock.cronRun.findMany.mockImplementation(
+      (args?: { where?: { name?: { in?: string[] } } }) => {
+        if (args?.where?.name?.in) {
+          return Promise.resolve([
+            {
+              name: "subscriptions",
+              startedAt: freshStartedAt,
+              finishedAt: freshStartedAt,
+              ok: true,
+            },
+            {
+              name: "notifications-cleanup",
+              startedAt: freshStartedAt,
+              finishedAt: freshStartedAt,
+              ok: true,
+            },
+            {
+              name: "demo-accounts",
+              startedAt: freshStartedAt,
+              finishedAt: freshStartedAt,
+              ok: true,
+            },
+            {
+              name: "media-purge",
+              startedAt: freshStartedAt,
+              finishedAt: freshStartedAt,
+              ok: true,
+            },
+            { name: "asr-sweep", startedAt: freshStartedAt, finishedAt: freshStartedAt, ok: true },
+            { name: "health-check", startedAt: twoHoursAgo, finishedAt: twoHoursAgo, ok: true },
+          ]);
+        }
+        return Promise.resolve([]);
+      },
+    );
+
+    const summary = await runHealthCheck(now);
+    const hcIncident = summary.openIncidents.find((k) => k.startsWith("cron:health-check"));
+    expect(hcIncident).toBeUndefined();
+  });
+
+  it("uses exact now - 30 days timestamp for purging old records", async () => {
+    const fixedNow = new Date("2026-11-13T10:00:00.123Z");
+    const expectedThreshold = new Date(fixedNow.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    let cronWhereCapture: { startedAt?: { lt?: Date } } | null = null;
+    let loginWhereCapture: { createdAt?: { lt?: Date } } | null = null;
+
+    prismaMock.cronRun.findMany.mockImplementation(
+      (args?: { where?: { startedAt?: { lt?: Date } } }) => {
+        if (args?.where?.startedAt?.lt) {
+          cronWhereCapture = args.where;
+        }
+        return Promise.resolve([]);
+      },
+    );
+
+    prismaMock.loginEvent.findMany.mockImplementation(
+      (args?: { where?: { createdAt?: { lt?: Date } } }) => {
+        if (args?.where?.createdAt?.lt) {
+          loginWhereCapture = args.where;
+        }
+        return Promise.resolve([]);
+      },
+    );
+
+    await runHealthCheck(fixedNow);
+
+    expect(cronWhereCapture?.startedAt?.lt?.getTime()).toBe(expectedThreshold.getTime());
+    expect(loginWhereCapture?.createdAt?.lt?.getTime()).toBe(expectedThreshold.getTime());
+  });
 });
