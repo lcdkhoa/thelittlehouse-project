@@ -123,61 +123,69 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
  * Passed to databaseHooks.session.create.after via with-hooks (node_modules/better-auth/dist/db/with-hooks.mjs:8,39).
  */
 function extractDeviceIdFromContext(ctx: unknown): string | null {
-  if (!ctx || typeof ctx !== "object") return null;
-  const anyCtx = ctx as {
-    getCookie?: (key: string) => string | null | undefined;
-    getHeader?: (key: string) => string | null | undefined;
-    headers?: Headers | Record<string, string | string[] | undefined>;
-    request?: Request | { headers?: Headers };
-  };
+  try {
+    if (!ctx || typeof ctx !== "object") return null;
+    const anyCtx = ctx as {
+      getCookie?: (key: string) => string | null | undefined;
+      getHeader?: (key: string) => string | null | undefined;
+      headers?: Headers | Record<string, string | string[] | undefined>;
+      request?: Request | { headers?: Headers };
+    };
 
-  if (typeof anyCtx.getCookie === "function") {
-    const val = anyCtx.getCookie(DEVICE_COOKIE);
-    if (val) return parseDeviceId(val);
-  }
-
-  let cookieHeader: string | null | undefined;
-  if (typeof anyCtx.getHeader === "function") {
-    cookieHeader = anyCtx.getHeader("cookie");
-  }
-
-  if (!cookieHeader && anyCtx.headers) {
-    if (anyCtx.headers instanceof Headers) {
-      cookieHeader = anyCtx.headers.get("cookie");
-    } else if (
-      typeof (anyCtx.headers as unknown as { get?: (k: string) => string | null }).get ===
-      "function"
-    ) {
-      cookieHeader = (anyCtx.headers as unknown as { get: (k: string) => string | null }).get(
-        "cookie",
-      );
-    } else if (typeof anyCtx.headers === "object") {
-      const raw = (anyCtx.headers as Record<string, string | string[] | undefined>)["cookie"];
-      cookieHeader = Array.isArray(raw) ? raw.join("; ") : (raw ?? null);
+    if (typeof anyCtx.getCookie === "function") {
+      const val = anyCtx.getCookie(DEVICE_COOKIE);
+      if (val) return parseDeviceId(val);
     }
-  }
 
-  if (!cookieHeader && anyCtx.request?.headers) {
-    if (anyCtx.request.headers instanceof Headers) {
-      cookieHeader = anyCtx.request.headers.get("cookie");
-    } else if (
-      typeof (anyCtx.request.headers as unknown as { get?: (k: string) => string | null }).get ===
-      "function"
-    ) {
-      cookieHeader = (
-        anyCtx.request.headers as unknown as { get: (k: string) => string | null }
-      ).get("cookie");
+    let cookieHeader: string | null | undefined;
+    if (typeof anyCtx.getHeader === "function") {
+      cookieHeader = anyCtx.getHeader("cookie");
     }
-  }
 
-  if (cookieHeader) {
-    const match = cookieHeader.match(/(?:^|;\s*)lh_did=([^;]+)/);
-    if (match?.[1]) {
-      return parseDeviceId(decodeURIComponent(match[1].trim()));
+    if (!cookieHeader && anyCtx.headers) {
+      if (anyCtx.headers instanceof Headers) {
+        cookieHeader = anyCtx.headers.get("cookie");
+      } else if (
+        typeof (anyCtx.headers as unknown as { get?: (k: string) => string | null }).get ===
+        "function"
+      ) {
+        cookieHeader = (anyCtx.headers as unknown as { get: (k: string) => string | null }).get(
+          "cookie",
+        );
+      } else if (typeof anyCtx.headers === "object") {
+        const raw = (anyCtx.headers as Record<string, string | string[] | undefined>)["cookie"];
+        cookieHeader = Array.isArray(raw) ? raw.join("; ") : (raw ?? null);
+      }
     }
-  }
 
-  return null;
+    if (!cookieHeader && anyCtx.request?.headers) {
+      if (anyCtx.request.headers instanceof Headers) {
+        cookieHeader = anyCtx.request.headers.get("cookie");
+      } else if (
+        typeof (anyCtx.request.headers as unknown as { get?: (k: string) => string | null }).get ===
+        "function"
+      ) {
+        cookieHeader = (
+          anyCtx.request.headers as unknown as { get: (k: string) => string | null }
+        ).get("cookie");
+      }
+    }
+
+    if (cookieHeader) {
+      const match = cookieHeader.match(/(?:^|;\s*)lh_did=([^;]+)/);
+      if (match?.[1]) {
+        try {
+          return parseDeviceId(decodeURIComponent(match[1].trim()));
+        } catch {
+          return null;
+        }
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export const auth = betterAuth({

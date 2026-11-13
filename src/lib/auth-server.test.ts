@@ -637,6 +637,46 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
     });
   });
 
+  it("does not throw when cookie contains malformed URI encoding (e.g. lh_did=%E0) and writes LoginEvent with deviceId null", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.loginEvent.create.mockResolvedValue({ id: "le-1" });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    const headers = new Headers();
+    headers.set("cookie", "lh_did=%E0");
+    (ctx as Record<string, unknown>).headers = headers;
+    (ctx as Record<string, unknown>).path = "/sign-in/email";
+
+    await expect(
+      after(
+        {
+          userId: "u1",
+          ipAddress: "123.45.67.89",
+          userAgent: "TestBrowser/1.0",
+        },
+        ctx,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(prismaMock.loginEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: "u1",
+        ip: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+        deviceId: null,
+        method: "password",
+      },
+    });
+  });
+
   it("configures advanced.ipAddress.ipAddressHeaders with cf-connecting-ip and x-forwarded-for", async () => {
     const options = await loadAuthOptions();
     expect(
