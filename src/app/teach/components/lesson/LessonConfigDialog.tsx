@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Button, Typography } from "@mui/material";
+import { TrashIcon, UndoIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -145,10 +146,21 @@ export default function LessonConfigDialog({
         {t("teach.lesson.configUnsaved")}
       </Typography>
       <Box sx={{ display: "flex", gap: 1 }}>
-        <Button size="small" variant="outlined" onClick={() => setConfirmingDiscard(false)}>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<UndoIcon size={16} />}
+          onClick={() => setConfirmingDiscard(false)}
+        >
           {t("teach.lesson.continueEditing")}
         </Button>
-        <Button size="small" variant="contained" color="warning" onClick={handleDiscardAndClose}>
+        <Button
+          size="small"
+          variant="contained"
+          color="warning"
+          startIcon={<TrashIcon size={16} />}
+          onClick={handleDiscardAndClose}
+        >
           {t("teach.lesson.discardChanges")}
         </Button>
       </Box>
@@ -163,7 +175,7 @@ export default function LessonConfigDialog({
         gap: 1.5,
       }}
     >
-      <Button color="error" size="small" onClick={onDelete}>
+      <Button color="error" size="small" startIcon={<TrashIcon size={16} />} onClick={onDelete}>
         {t("teach.lesson.deleteButton")}
       </Button>
       <Box sx={{ display: "flex", gap: 1 }}>

@@ -3,7 +3,7 @@
 import { Box, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
-import { ArrowIcon, ChevronIcon, LockIcon } from "@/components/icons";
+import { ArrowIcon, ChevronIcon, LockIcon, PlusIcon } from "@/components/icons";
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -345,6 +345,7 @@ export default function LessonOutline({
                       component="a"
                       href={addLessonHref}
                       onClick={handleLink(addLessonHref)}
+                      startIcon={<PlusIcon size={16} />}
                     >
                       {t("teach.author.addLesson")}
                     </ModernButton>
@@ -374,6 +375,7 @@ export default function LessonOutline({
           component="a"
           href={addChapterHref}
           onClick={handleLink(addChapterHref)}
+          startIcon={<PlusIcon size={16} />}
           sx={{ width: "100%", justifyContent: "flex-start" }}
         >
           {t("teach.author.addChapter")}
