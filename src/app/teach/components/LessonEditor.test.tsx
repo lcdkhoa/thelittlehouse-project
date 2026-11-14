@@ -34,7 +34,7 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 
 // Stub the heavy content children — this batch restyles only the chrome around
 // them, so a trivial marker keeps the tests fast and focused.
-let stubReadingWords = 250;
+let stubReadingWords = 0;
 vi.mock("@/components/BlockEditor/BlockEditor", () => {
   function BlockEditorStub({
     onStats,
@@ -42,7 +42,9 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => {
     onStats?: (s: { words: number; blocks: number; minutes: number }) => void;
   }) {
     useEffect(() => {
-      onStats?.({ words: stubReadingWords, blocks: 1, minutes: Math.ceil(stubReadingWords / 200) });
+      if (stubReadingWords > 0) {
+        onStats?.({ words: stubReadingWords, blocks: 1, minutes: Math.ceil(stubReadingWords / 200) });
+      }
     }, [onStats]);
     return <div data-testid="block-editor" />;
   }
@@ -884,6 +886,7 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
   });
 
   it("M3b: auto-duration on READING lesson with estimatedMinutes=null does not mark top or dialog dirty", async () => {
+    stubReadingWords = 250;
     const user = userEvent.setup();
     renderEditor(
       lessonFixture({
@@ -903,6 +906,7 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
+    stubReadingWords = 0;
   });
 
   it("longWarning: shows in lesson-statusbar at >=30 min and hides below 30 min", () => {
@@ -916,7 +920,7 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     renderEditor();
     const bar30 = screen.getByTestId("lesson-statusbar");
     expect(within(bar30).getByText(/consider splitting/i)).toBeInTheDocument();
-    stubReadingWords = 250;
+    stubReadingWords = 0;
   });
 
   it("aria-orientation on LessonConfigDialog tablist matches >=sm (vertical) vs <sm (horizontal)", async () => {
