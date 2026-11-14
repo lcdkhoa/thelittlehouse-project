@@ -66,7 +66,7 @@ const flexTitleSx = {
   display: "flex",
   alignItems: "center",
   gap: 1,
-  flexWrap: "wrap",
+  flexWrap: "nowrap",
 } as const;
 
 export default function PageHeader({
@@ -116,6 +116,7 @@ export default function PageHeader({
         WebkitBoxOrient: "vertical",
         WebkitLineClamp: titleMaxLines,
         overflow: "hidden",
+        ...(flexTitle ? { flex: "0 1 auto", minWidth: 0 } : {}),
       }}
     >
       {title}
@@ -130,7 +131,7 @@ export default function PageHeader({
       sx={{
         display: "inline-flex",
         verticalAlign: "middle",
-        ...(flexTitle ? {} : { ml: 1 }),
+        ...(flexTitle ? { flexShrink: 0 } : { ml: 1 }),
       }}
     >
       {titleAdornment}

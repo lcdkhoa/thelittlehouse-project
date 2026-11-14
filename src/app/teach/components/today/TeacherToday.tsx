@@ -245,11 +245,11 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                       margin={
                         <Box>
                           <Typography
+                            variant="h4"
                             component="span"
                             sx={{
                               fontFamily: "var(--font-display)",
                               fontWeight: 600,
-                              color: "text.primary",
                               display: "block",
                               lineHeight: 1.2,
                             }}

@@ -62,49 +62,69 @@ export default function CourseMetaRow({
         <ModernCopyButton value={slugPath} />
       </Stack>
 
-      <Typography component="span" variant="body2" sx={{ fontSize: "inherit", color: "inherit" }}>
-        {t("teach.course.metaModules", { count: modules })}
-      </Typography>
-
-      <Typography component="span" variant="body2" sx={{ fontSize: "inherit", color: "inherit" }}>
-        {t("teach.course.metaLessons", { count: lessons })}
-      </Typography>
-
-      {locked > 0 ? (
-        <Typography component="span" variant="body2" sx={{ fontSize: "inherit", color: "inherit" }}>
-          {t("teach.course.metaLocked", { count: locked })}
-        </Typography>
-      ) : null}
-
-      {minutes > 0 ? (
-        <Typography component="span" variant="body2" sx={{ fontSize: "inherit", color: "inherit" }}>
-          {t("teach.builder.minutes", { count: minutes })}
-        </Typography>
-      ) : null}
-
-      {readiness && lessons > 0 ? (
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-          <LinearProgress
-            variant="determinate"
-            value={completionPct}
-            color={completionPct === 100 ? "success" : "primary"}
-            sx={{ width: 72, height: 6, borderRadius: "var(--lh-radius-pill)" }}
-          />
+      {modules > 0 ? (
+        <>
           <Typography
             component="span"
             variant="body2"
-            sx={{
-              fontSize: "inherit",
-              fontWeight: 600,
-              color: completionPct === 100 ? "success.main" : "text.primary",
-            }}
+            sx={{ fontSize: "inherit", color: "inherit" }}
           >
-            {t("teach.course.completenessDetail", {
-              ready: readiness.ready,
-              total: readiness.total,
-            })}
+            {t("teach.course.metaModules", { count: modules })}
           </Typography>
-        </Stack>
+
+          <Typography
+            component="span"
+            variant="body2"
+            sx={{ fontSize: "inherit", color: "inherit" }}
+          >
+            {t("teach.course.metaLessons", { count: lessons })}
+          </Typography>
+
+          {locked > 0 ? (
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ fontSize: "inherit", color: "inherit" }}
+            >
+              {t("teach.course.metaLocked", { count: locked })}
+            </Typography>
+          ) : null}
+
+          {minutes > 0 ? (
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ fontSize: "inherit", color: "inherit" }}
+            >
+              {t("teach.builder.minutes", { count: minutes })}
+            </Typography>
+          ) : null}
+
+          {readiness && lessons > 0 ? (
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              <LinearProgress
+                variant="determinate"
+                value={completionPct}
+                color={completionPct === 100 ? "success" : "primary"}
+                sx={{ width: 72, height: 6, borderRadius: "var(--lh-radius-pill)" }}
+              />
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{
+                  fontSize: "inherit",
+                  fontWeight: 600,
+                  color: completionPct === 100 ? "success.main" : "text.primary",
+                }}
+              >
+                {t("teach.course.completenessDetail", {
+                  ready: readiness.ready,
+                  total: readiness.total,
+                })}
+              </Typography>
+            </Stack>
+          ) : null}
+        </>
       ) : null}
 
       {activeClassCount > 0 ? (

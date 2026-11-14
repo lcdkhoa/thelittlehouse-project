@@ -175,6 +175,15 @@ describe("CourseEditor summary + readiness (Batch B)", () => {
     expect(meta.getByRole("progressbar")).toBeInTheDocument();
     expect(meta.getByText("0/1 lessons have content")).toBeInTheDocument();
   });
+
+  it("hides module/lesson/readiness counts when course has 0 modules, keeping slug", () => {
+    renderEditor(courseFixture({ modules: [] }));
+    const meta = within(screen.getByTestId("page-header-meta"));
+    expect(meta.getByText("/courses/dai-so-10")).toBeInTheDocument();
+    expect(meta.queryByText(/Chapters:/i)).not.toBeInTheDocument();
+    expect(meta.queryByText(/Lessons:/i)).not.toBeInTheDocument();
+    expect(meta.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
 });
 
 describe("CourseEditor module tree (Batch C)", () => {

@@ -162,8 +162,11 @@ describe("<PageHeader />", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     const chip = screen.getByTestId("chip");
     expect(heading).toContainElement(chip);
-    expect(heading.querySelector("span[title]")).not.toContainElement(chip);
+    const titleSpan = heading.querySelector("span[title]") as HTMLElement;
+    expect(titleSpan).not.toContainElement(chip);
     expect(getComputedStyle(heading).display).toBe("flex");
+    expect(getComputedStyle(heading).flexWrap).toBe("nowrap");
+    expect(getComputedStyle(titleSpan).minWidth).toMatch(/^0(px)?$/);
   });
 
   it("leaves the DOM exactly as before when none of the new props is passed", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Popover, Stack, Typography } from "@mui/material";
+import { Box, Divider, Popover, Stack, Typography } from "@mui/material";
 import { useId, useRef, useState, type ReactNode } from "react";
 import ModernButton from "@/components/ModernButton";
 import {
@@ -177,6 +177,17 @@ export default function CourseActionMenu({
             }
             onClick={pick(onOpenFiles)}
           />
+        </Box>
+
+        <Divider sx={{ my: 0.75 }} />
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+            gap: 0.5,
+          }}
+        >
           <Tile
             icon={<ChatIcon size={18} />}
             name={t("teach.classroom.title")}
@@ -190,7 +201,7 @@ export default function CourseActionMenu({
             }
             onClick={pick(onOpenClassroom)}
           />
-          {isOwner ? (
+          {isOwner && (
             <>
               <Tile
                 icon={<MedalIcon size={18} />}
@@ -216,6 +227,20 @@ export default function CourseActionMenu({
                 }
                 onClick={pick(onOpenProctor)}
               />
+            </>
+          )}
+        </Box>
+
+        {isOwner ? (
+          <>
+            <Divider sx={{ my: 0.75 }} />
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                gap: 0.5,
+              }}
+            >
               <Tile
                 icon={<RestoreIcon size={18} />}
                 name={t("teach.backup.sectionTitle")}
@@ -224,28 +249,27 @@ export default function CourseActionMenu({
                 state={t("teach.courseMenu.backupHint")}
                 onClick={pick(onOpenBackup)}
               />
-            </>
-          ) : (
-            <Stack
-              direction="row"
-              sx={{
-                gridColumn: "1 / -1",
-                alignItems: "center",
-                gap: 1,
-                m: 0.5,
-                px: 1.25,
-                py: 1,
-                borderRadius: "var(--lh-radius-sm)",
-                bgcolor: "action.hover",
-              }}
-            >
-              <LockIcon size={16} />
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("teach.courseMenu.ownerOnly")}
-              </Typography>
-            </Stack>
-          )}
-        </Box>
+            </Box>
+          </>
+        ) : (
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: "center",
+              gap: 1,
+              m: 0.5,
+              px: 1.25,
+              py: 1,
+              borderRadius: "var(--lh-radius-sm)",
+              bgcolor: "action.hover",
+            }}
+          >
+            <LockIcon size={16} />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("teach.courseMenu.ownerOnly")}
+            </Typography>
+          </Stack>
+        )}
       </Popover>
     </>
   );
