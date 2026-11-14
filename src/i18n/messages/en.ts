@@ -4,6 +4,13 @@
 import type { Messages } from "../index";
 
 export const en: Messages = {
+  shell: {
+    rail: {
+      collapse: "Collapse",
+      expand: "Expand",
+      openMenu: "Open navigation menu",
+    },
+  },
   common: {
     // Đ-7: names the hint tooltip that sits beside a field label. It must NOT
     // equal the field's own name — two elements answering to "Slug" makes a

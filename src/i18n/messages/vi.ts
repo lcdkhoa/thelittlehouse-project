@@ -4,6 +4,13 @@
 import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/features";
 
 export const vi = {
+  shell: {
+    rail: {
+      collapse: "Thu gọn",
+      expand: "Mở rộng",
+      openMenu: "Mở menu điều hướng",
+    },
+  },
   common: {
     // Đ-7: tên của tooltip gợi ý đứng cạnh nhãn trường. KHÔNG được trùng tên
     // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
