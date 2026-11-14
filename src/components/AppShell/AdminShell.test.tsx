@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname } from "next/navigation";
-import { fireEvent, renderWithProviders, screen, within } from "../../../test/render";
+import { fireEvent, renderWithProviders, screen, waitFor, within } from "../../../test/render";
 import AdminShell from "./AdminShell";
 import { adminRailGroups } from "./admin-nav-items";
 
@@ -204,5 +204,28 @@ describe("AdminShell", () => {
     expect(items.find((i) => i.href === "/admin/orders")?.badge).toBe(2);
     expect(items.find((i) => i.href === "/admin/health")?.badge).toBe(1);
     expect(items.find((i) => i.href === "/admin/users")?.badge).toBeUndefined();
+  });
+
+  it("closes mobile drawer on Esc and returns focus to menu button", async () => {
+    renderWithProviders(
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
+        <div>Content</div>
+      </AdminShell>,
+      { locale: "vi", device: "mobile" },
+    );
+
+    const menuBtn = screen.getByRole("button", { name: /mở menu|menu/i });
+    menuBtn.focus();
+    fireEvent.click(menuBtn);
+    const drawer = await screen.findByTestId("admin-rail-drawer");
+    fireEvent.keyDown(document.activeElement ?? drawer, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("admin-rail-drawer")).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(menuBtn);
   });
 });
