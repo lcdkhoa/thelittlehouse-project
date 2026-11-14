@@ -105,4 +105,27 @@ describe("@crumbs/courses/[id]/page", () => {
     expect(screen.getByText("Algebra 101")).toBeInTheDocument();
     expect(mockIsCourseTeacher).not.toHaveBeenCalled();
   });
+
+  it("omits course title for DECLINED invited teacher", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u-declined", role: "teacher" });
+    mockIsCourseTeacher.mockResolvedValue(false);
+    mockCourseTeacherFindUnique.mockResolvedValue({ status: "DECLINED" });
+    mockCourseFindUnique.mockResolvedValue({ title: "Algebra 101" });
+
+    const el = await CourseEditorCrumbsPage({ params: Promise.resolve({ id: "c1" }) });
+    render(el);
+
+    expect(screen.queryByText("Algebra 101")).not.toBeInTheDocument();
+  });
+
+  it("renders RailCrumb when course does not exist", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "u-admin", role: "admin" });
+    mockCourseFindUnique.mockResolvedValue(null);
+
+    const el = await CourseEditorCrumbsPage({ params: Promise.resolve({ id: "missing" }) });
+    render(el);
+
+    expect(screen.getByTestId("rail-crumb")).toBeInTheDocument();
+    expect(screen.queryByText("Algebra 101")).not.toBeInTheDocument();
+  });
 });

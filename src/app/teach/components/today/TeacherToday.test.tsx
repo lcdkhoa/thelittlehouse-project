@@ -379,4 +379,33 @@ describe("TeacherToday Component", () => {
     // Button screen reader en
     expect(screen.getByText(/(opens in a new tab)/i)).toBeInTheDocument();
   });
+
+  it("hiện đúng lessonTitle và courseTitle dạng LocalizedString { en, vi } theo locale", () => {
+    const data = makeData({
+      toGrade: {
+        total: 1,
+        lessons: [
+          {
+            lessonId: "les-loc",
+            lessonTitle: { vi: "Bài tập Tiếng Việt", en: "English Assignment" },
+            courseId: "c-loc",
+            courseTitle: { vi: "Khoá Tiếng Việt", en: "English Course" },
+            count: 1,
+            oldestSubmittedAt: new Date(FIXED_NOW.getTime() - 2 * 60 * 60 * 1000),
+          },
+        ],
+        firstTarget: { lessonId: "les-loc", count: 1 },
+      },
+    });
+    const { rerender } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
+      locale: "vi",
+    });
+    expect(screen.getByText("Bài tập Tiếng Việt")).toBeInTheDocument();
+    expect(screen.getByText(/Khoá Tiếng Việt/)).toBeInTheDocument();
+
+    rerender(<TeacherToday data={data} now={FIXED_NOW} />);
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
+    expect(screen.getByText("English Assignment")).toBeInTheDocument();
+    expect(screen.getByText(/English Course/)).toBeInTheDocument();
+  });
 });
