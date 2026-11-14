@@ -169,7 +169,7 @@ function BlockEditor({
       if (versionRef.current === sentVersion) {
         setDirty(false);
       }
-      setSavedAt(new Date().toLocaleTimeString());
+      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       if (!silent) snackbar.success(t("editor.block.saveSuccess"));
       return true;
     } catch (e) {

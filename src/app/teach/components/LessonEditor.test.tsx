@@ -915,4 +915,24 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     expect(await within(dialog).findByText(/Invalid lesson title/i)).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();
   });
+
+  it("m1: outline toggle has aria-pressed when author prop is provided", () => {
+    renderWithProviders(
+      <SnackbarProvider>
+        <LessonEditor
+          lesson={lessonFixture()}
+          sections={[]}
+          author={{
+            courseId: "c1",
+            courseSlug: "course-1",
+            courseTitle: "Course 1",
+            outline: [],
+            readiness: null,
+          }}
+        />
+      </SnackbarProvider>,
+    );
+    const toggleBtn = screen.getAllByRole("button", { name: /outline/i })[0];
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
+  });
 });

@@ -1896,6 +1896,7 @@ export default function LessonEditor({
                     <IconButton
                       size="small"
                       aria-label={t("teach.lesson.toggleOutline")}
+                      aria-pressed={outlineOpen}
                       onClick={toggleOutline}
                       sx={{ display: { xs: "none", lg: "inline-flex" } }}
                     >
@@ -2120,6 +2121,11 @@ export default function LessonEditor({
                   <Typography variant="caption" color="text.secondary">
                     {`${imageCount} ${t("teach.lesson.stats.images")}`}
                   </Typography>
+                  {readingMinutes >= 30 ? (
+                    <Typography variant="caption" color="warning.dark" sx={{ fontWeight: 600 }}>
+                      {t("teach.lesson.longWarning", { count: readingMinutes })}
+                    </Typography>
+                  ) : null}
                 </>
               ) : type === "VIDEO" ? (
                 <Typography variant="caption" color="text.secondary">
