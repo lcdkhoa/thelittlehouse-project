@@ -188,4 +188,41 @@ describe("LessonEditor with author prop (Task 4)", () => {
     renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
     expect(screen.queryByRole("button", { name: /Công khai khoá/i })).not.toBeInTheDocument();
   });
+
+  it("sửa lời thoại audio ⇒ bấm bài khác trên rail ⇒ hộp thoại rời trang mở", () => {
+    renderEditor(
+      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+    );
+    const transcriptInput = screen.getByLabelText(/Transcript của audio/i);
+    fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
+
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
+
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Cảnh báo chưa lưu dữ liệu/i)).toBeInTheDocument();
+  });
+
+  it("sửa lời thoại + đổi tên trong hộp thoại cấu hình + Bỏ thay đổi ⇒ lời thoại vẫn còn và vẫn chặn rời trang", () => {
+    renderEditor(
+      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+    );
+    const transcriptInput = screen.getByLabelText(/Transcript của audio/i) as HTMLInputElement;
+    fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
+
+    // Mở hộp thoại cấu hình, đổi tên bài, bấm đóng rồi bấm Bỏ thay đổi
+    fireEvent.click(screen.getByRole("button", { name: /Cấu hình/i }));
+    const titleInput = screen.getByDisplayValue("Bài học 1");
+    fireEvent.change(titleInput, { target: { value: "Tên mới" } });
+    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: /Bỏ thay đổi/i }));
+
+    // Lời thoại vẫn còn
+    expect(transcriptInput.value).toBe("Lời thoại mới");
+
+    // Vẫn chặn rời trang
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
 });

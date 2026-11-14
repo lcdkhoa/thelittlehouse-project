@@ -695,10 +695,18 @@ export default function LessonEditor({
       : null;
   const metaValid = !minutesError && !thresholdError;
 
+  const transcriptDirty =
+    (audioTranscript.trim() || null) !== (lesson.audioTranscript?.trim() || null);
+
   // Either the content editor, the assignment config, the video/audio
-  // instructions body, or *teacher-made* metadata edits have unsaved changes →
-  // drives the unload/leave guard and the badge.
-  const dirty = contentDirty || configDirty || instructionsDirty || (metaDirty && userTouchedMeta);
+  // instructions body, audio transcript, or *teacher-made* metadata edits have
+  // unsaved changes → drives the unload/leave guard and the badge.
+  const dirty =
+    contentDirty ||
+    configDirty ||
+    instructionsDirty ||
+    transcriptDirty ||
+    (metaDirty && userTouchedMeta);
   dirtyRef.current = dirty;
 
   // Breadcrumb navigation with the unsaved-changes guard: dirty → confirm
