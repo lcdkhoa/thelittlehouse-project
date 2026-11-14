@@ -1516,6 +1516,11 @@ export const en: Messages = {
         cronHung: "Cron {name} hung",
       },
       emptySummary: "No health check run recorded — check crontab on server",
+      liveCheckResult: "Live check at {time}: database {dbStatus} ({ms}) · log disk {logStatus}",
+      liveCheckDbOk: "ok",
+      liveCheckDbFail: "error",
+      liveCheckLogOk: "writable",
+      liveCheckLogFail: "not writable",
       noAlertEmails: "Alert emails not configured (ALERT_EMAILS)",
       cron: {
         subscriptions: "Downgrade expired subscriptions",

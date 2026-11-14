@@ -1517,6 +1517,12 @@ export const vi = {
         cronHung: "Cron {name} treo",
       },
       emptySummary: "Chưa có lượt kiểm — kiểm tra crontab trên máy",
+      liveCheckResult:
+        "Kiểm trực tiếp lúc {time}: cơ sở dữ liệu {dbStatus} ({ms}) · ổ log {logStatus}",
+      liveCheckDbOk: "ổn",
+      liveCheckDbFail: "lỗi",
+      liveCheckLogOk: "ghi được",
+      liveCheckLogFail: "không ghi được",
       noAlertEmails: "Chưa cấu hình email cảnh báo (ALERT_EMAILS)",
       cron: {
         subscriptions: "Hạ gói hết hạn",

@@ -125,7 +125,7 @@ describe("HealthView", () => {
     });
   });
 
-  it("uses alertEmailsConfigured from the live check when there is no snapshot", async () => {
+  it("keeps empty state and shows live check alert when there is no snapshot (both ok)", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: async () => ({
@@ -147,7 +147,35 @@ describe("HealthView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Kiểm lại ngay/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Chưa cấu hình email cảnh báo (ALERT_EMAILS)")).toBeInTheDocument();
+      expect(screen.getByText(/Kiểm trực tiếp lúc/i)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Mọi thứ đang chạy bình thường/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Chưa có lượt kiểm/i)).toBeInTheDocument();
+  });
+
+  it("shows error severity live check alert when there is no snapshot and db fails", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          db: { ok: false, ms: null },
+          logDir: { ok: true, usedBytes: 1, freeBytes: 1 },
+          uptimeSec: 10,
+        },
+      }),
+    });
+
+    renderWithProviders(
+      <HealthView initialSummary={null} version="prod-v1.11.0-2026" uptimeSec={3600} />,
+      { locale: "vi" },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Kiểm lại ngay/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/lỗi/i);
+    expect(screen.getByText(/Kiểm trực tiếp lúc/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa có lượt kiểm/i)).toBeInTheDocument();
   });
 });

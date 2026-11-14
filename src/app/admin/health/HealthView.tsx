@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button, CircularProgress } from "@mui/material";
 import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import ModernAlert from "@/components/ModernAlert";
 import { RotateRightIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -53,6 +54,11 @@ export default function HealthView({
   const [summary, setSummary] = useState<HealthSummary | null>(initialSummary);
   const [uptimeSec, setUptimeSec] = useState(initialUptimeSec);
   const [isChecking, setIsChecking] = useState(false);
+  const [liveCheck, setLiveCheck] = useState<{
+    checkedAt: string;
+    db: { ok: boolean; ms: number | null };
+    logDir: { ok: boolean };
+  } | null>(null);
 
   const tabParam = searchParams?.get("tab");
   const parsedTab: HealthTab = tabParam === "errors" || tabParam === "logs" ? tabParam : "overview";
@@ -92,38 +98,33 @@ export default function HealthView({
       } = json.data;
       if (typeof newUptime === "number") setUptimeSec(newUptime);
 
-      setSummary((prev) => {
-        if (!prev) {
-          return {
-            checkedAt: new Date().toISOString(),
-            version,
-            db,
-            logDir,
-            crons: [],
-            openIncidents: [...(db.ok ? [] : ["db"]), ...(logDir.ok ? [] : ["logdir"])],
-            errors24h: { needsAttention: 0, regressed: 0, occurrences: 0, warnings: 0 },
-            alertEmailsConfigured: Boolean(checkAlertEmailsConfigured),
-            bulletinSent: 0,
-            purged: { cronRuns: 0, loginEvents: 0 },
-          };
-        }
-
-        const openIncidents = [...prev.openIncidents.filter((i) => i !== "db" && i !== "logdir")];
-        if (!db.ok) openIncidents.push("db");
-        if (!logDir.ok) openIncidents.push("logdir");
-
-        return {
-          ...prev,
+      if (!summary) {
+        setLiveCheck({
           checkedAt: new Date().toISOString(),
           db,
           logDir,
-          openIncidents,
-          alertEmailsConfigured:
-            typeof checkAlertEmailsConfigured === "boolean"
-              ? checkAlertEmailsConfigured
-              : prev.alertEmailsConfigured,
-        };
-      });
+        });
+      } else {
+        setSummary((prev) => {
+          if (!prev) return null;
+
+          const openIncidents = [...prev.openIncidents.filter((i) => i !== "db" && i !== "logdir")];
+          if (!db.ok) openIncidents.push("db");
+          if (!logDir.ok) openIncidents.push("logdir");
+
+          return {
+            ...prev,
+            checkedAt: new Date().toISOString(),
+            db,
+            logDir,
+            openIncidents,
+            alertEmailsConfigured:
+              typeof checkAlertEmailsConfigured === "boolean"
+                ? checkAlertEmailsConfigured
+                : prev.alertEmailsConfigured,
+          };
+        });
+      }
 
       snackbar.success(t("admin.health.updateSuccess"));
     } catch {
@@ -308,7 +309,31 @@ export default function HealthView({
 
       {/* Tab Panels */}
       {activeTab === "overview" && (
-        <HealthOverviewTab summary={summary} version={version} uptimeSec={uptimeSec} />
+        <>
+          {!summary && liveCheck && (
+            <ModernAlert
+              severity={liveCheck.db.ok && liveCheck.logDir.ok ? "success" : "error"}
+              sx={{ mb: 2 }}
+            >
+              {t("admin.health.liveCheckResult", {
+                time: new Intl.DateTimeFormat("en-GB", {
+                  timeZone: "Asia/Ho_Chi_Minh",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hourCycle: "h23",
+                }).format(new Date(liveCheck.checkedAt)),
+                dbStatus: liveCheck.db.ok
+                  ? t("admin.health.liveCheckDbOk")
+                  : t("admin.health.liveCheckDbFail"),
+                ms: liveCheck.db.ms != null ? `${liveCheck.db.ms} ms` : "—",
+                logStatus: liveCheck.logDir.ok
+                  ? t("admin.health.liveCheckLogOk")
+                  : t("admin.health.liveCheckLogFail"),
+              })}
+            </ModernAlert>
+          )}
+          <HealthOverviewTab summary={summary} version={version} uptimeSec={uptimeSec} />
+        </>
       )}
       {activeTab === "errors" && <ErrorsTab />}
       {activeTab === "logs" && <LogsTab />}
