@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 
-export default function HeaderSearchBar() {
+export default function HeaderSearchBar({ width }: { width?: number } = {}) {
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -46,7 +46,7 @@ export default function HeaderSearchBar() {
         alignItems: "center",
         height: 36,
         px: 1.5,
-        width: { sm: 180, md: 260, lg: 320 },
+        width: width !== undefined ? { sm: width } : { sm: 180, md: 260, lg: 320 },
         borderRadius: "10px",
         border: "1px solid",
         borderColor: "divider",
