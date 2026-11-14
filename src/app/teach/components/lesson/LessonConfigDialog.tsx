@@ -48,6 +48,13 @@ export default function LessonConfigDialog({
   const { t } = useLocale();
   const theme = useTheme();
   const isSmUp = useMediaQuery(theme.breakpoints.up("sm"));
+  const errorBannerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) {
+      errorBannerRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [error]);
   const visibleSections = useMemo(() => sections.filter((s) => !s.hidden), [sections]);
   const [activeId, setActiveId] = useState<string>(() => visibleSections[0]?.id ?? "");
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -295,9 +302,11 @@ export default function LessonConfigDialog({
         }}
       >
         {error && (
-          <ModernAlert severity="error" onClose={onClearError}>
-            {error}
-          </ModernAlert>
+          <Box ref={errorBannerRef}>
+            <ModernAlert severity="error" onClose={onClearError}>
+              {error}
+            </ModernAlert>
+          </Box>
         )}
         {visibleSections.map((sec) => (
           <Box

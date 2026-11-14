@@ -79,7 +79,7 @@ import {
 } from "@/lib/lesson-completion";
 import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES } from "@/lib/validation";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { resolveFieldError, serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import AttachmentManager from "./AttachmentManager";
 import QuizEditor from "./QuizEditor";
@@ -177,6 +177,7 @@ export default function LessonEditor({
   const [lockTried, setLockTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [metaFieldErrors, setMetaFieldErrors] = useState<Record<string, string>>({});
   const [outlineOpen, setOutlineOpen] = useState<boolean>(true);
   useEffect(() => {
     try {
@@ -683,6 +684,8 @@ export default function LessonEditor({
     setLockValue(initialAccessLock(lesson));
     setLockTried(false);
     setUserTouchedMeta(false);
+    setError(null);
+    setMetaFieldErrors({});
   };
 
   // The API takes a positive int for both numbers; a 0 / negative / decimal used
@@ -765,13 +768,39 @@ export default function LessonEditor({
       // Chỉ lần LƯU CẤU HÌNH này gửi trường khoá; hai PATCH media (video/audio) thì không.
       Object.assign(body, accessLockBody(lockValue));
 
+      setMetaFieldErrors({});
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+      if (!res.ok || !json.success) {
+        const rawFields =
+          json.fields && typeof json.fields === "object"
+            ? (json.fields as Record<string, unknown>)
+            : typeof json.field === "string" && typeof json.error === "string"
+              ? { [json.field]: json.error }
+              : null;
+        if (rawFields) {
+          const resolved: Record<string, string> = {};
+          for (const [k, v] of Object.entries(rawFields)) {
+            if (typeof v === "string") resolved[k] = resolveFieldError(t, v);
+          }
+          if (Object.keys(resolved).length > 0) {
+            setMetaFieldErrors(resolved);
+            if (resolved.title) {
+              requestAnimationFrame(() => {
+                const el = document.getElementById("lesson-title");
+                el?.focus?.();
+                el?.scrollIntoView?.({ block: "nearest" });
+              });
+            }
+            return;
+          }
+        }
+        throw new Error(json.error ?? t("teach.lesson.saveError"));
+      }
       snackbar.success(t("teach.lesson.saved"));
       // Mật khẩu đã lưu: xoá ô để lần Lưu sau không gửi lại / băm lại.
       setLockValue((v) => ({ ...v, password: "", clearPassword: false }));
@@ -989,7 +1018,15 @@ export default function LessonEditor({
                     onChange={(e) => {
                       setUserTouchedMeta(true);
                       setTitle(e.target.value);
+                      setMetaFieldErrors((prev) => {
+                        if (!prev.title) return prev;
+                        const next = { ...prev };
+                        delete next.title;
+                        return next;
+                      });
                     }}
+                    error={!!metaFieldErrors.title}
+                    helperText={metaFieldErrors.title}
                     required
                     fullWidth
                     sx={title !== lesson.title ? dirtyFieldSx : undefined}

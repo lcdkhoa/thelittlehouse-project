@@ -978,6 +978,61 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     expect(dialog).toBeInTheDocument();
   });
 
+  it("M4a: server 400 with fields.title marks title input aria-invalid and shows helper text", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "errors.validation",
+          fields: { title: "errors.field.titleRequired" },
+        }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue("Updated")).toHaveAttribute("aria-invalid", "true");
+    });
+    expect(within(dialog).getByText(/Invalid data/i)).toBeInTheDocument();
+  });
+
+  it("M4c: discardDialogChanges clears error so no error banner remains", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ success: false, error: "Save failed" }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText(/Save failed/i)).toBeInTheDocument();
+
+    // Try to close -> triggers unsaved changes strip -> click "Discard changes"
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: /discard changes/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText(/Save failed/i)).not.toBeInTheDocument();
+  });
+
   it("m1: outline toggle has aria-pressed when author prop is provided", () => {
     renderWithProviders(
       <SnackbarProvider>
