@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppPage from "@/components/AppPage";
 import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
@@ -133,8 +134,10 @@ export default function GradingDesk({
     scores: number[];
   }>({ grade: 0, feedback: "", scores: [] });
   const feedbackInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const router = useRouter();
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [pendingTargetKey, setPendingTargetKey] = useState<string | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   // ── Reminders state ──
   const [remindingId, setRemindingId] = useState<string | "ALL" | null>(null);
@@ -322,8 +325,9 @@ export default function GradingDesk({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
 
-  useShellLeaveGuard(() => {
+  useShellLeaveGuard((href) => {
     if (!isDirty) return false;
+    setPendingHref(href);
     setConfirmLeaveOpen(true);
     return true;
   });
@@ -1313,6 +1317,7 @@ export default function GradingDesk({
                 onClick={() => {
                   setConfirmLeaveOpen(false);
                   setPendingTargetKey(null);
+                  setPendingHref(null);
                 }}
               >
                 {t("teach.grading.confirmLeaveStay")}
@@ -1321,7 +1326,11 @@ export default function GradingDesk({
                 buttonVariant="danger"
                 onClick={() => {
                   setConfirmLeaveOpen(false);
-                  if (pendingTargetKey) {
+                  if (pendingHref) {
+                    const href = pendingHref;
+                    setPendingHref(null);
+                    router.push(href);
+                  } else if (pendingTargetKey) {
                     selectStudentKey(pendingTargetKey);
                     setPendingTargetKey(null);
                   }

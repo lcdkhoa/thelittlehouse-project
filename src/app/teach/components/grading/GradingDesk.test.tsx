@@ -6,6 +6,11 @@ import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GradingDesk, { type GradingDeskProps } from "./GradingDesk";
 import type { SubmissionDetail, SubmissionRow } from "./types";
 
+const mockPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
 vi.mock("@/components/BlockEditor/render/renderDoc", () => ({
   isEmptyDoc: (doc: unknown) => !doc,
   renderDoc: () => <div>rendered content</div>,
@@ -1600,8 +1605,20 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     // Dirty: edit feedback, clicking GuardedLink opens confirm dialog
+    mockPush.mockClear();
     await u.type(feedbackBox, "Draft feedback");
     await u.click(link);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog");
+
+    // Click "Stay" -> closes dialog, does not navigate
+    await u.click(within(dialog).getByRole("button", { name: "Stay" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // Click GuardedLink again -> click "Leave" -> navigates to href
+    await u.click(link);
+    const dialog2 = await screen.findByRole("dialog");
+    await u.click(within(dialog2).getByRole("button", { name: "Leave" }));
+    expect(mockPush).toHaveBeenCalledWith("/teach/courses");
   });
 });
