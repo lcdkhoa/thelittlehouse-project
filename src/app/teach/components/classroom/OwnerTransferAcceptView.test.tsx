@@ -61,8 +61,10 @@ describe("OwnerTransferAcceptView", () => {
   it("keeps Take over disabled until acknowledge is checked", async () => {
     const user = userEvent.setup();
     apiClientMock.mockResolvedValue(pendingDetail);
-    renderView();
+    const { container } = renderView();
     expect(await screen.findByText("Khóa A")).toBeInTheDocument();
+    const main = container.querySelector('main[data-app-page="form"]');
+    expect(main?.querySelector("h1")).toHaveTextContent("Khóa A");
     const accept = screen.getByRole("button", { name: "Take over the course" });
     expect(accept).toBeDisabled();
     await user.click(screen.getByRole("checkbox"));

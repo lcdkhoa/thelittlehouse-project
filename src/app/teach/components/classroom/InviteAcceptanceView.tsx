@@ -44,7 +44,11 @@ export default function InviteAcceptanceView({
   };
 
   return (
-    <AppPage variant="form">
+    <AppPage
+      variant="form"
+      title={t("teach.classroom.coTeachers.inviteTitle")}
+      description={t("teach.classroom.coTeachers.inviteText", { course: courseTitle })}
+    >
       <Paper
         elevation={0}
         sx={(theme) => {
@@ -79,14 +83,6 @@ export default function InviteAcceptanceView({
         >
           <UsersIcon size={40} />
         </Box>
-
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
-          {t("teach.classroom.coTeachers.inviteTitle")}
-        </Typography>
-
-        <Typography variant="body1" color="text.secondary" sx={{ mb: 4, px: 2 }}>
-          {t("teach.classroom.coTeachers.inviteText", { course: courseTitle })}
-        </Typography>
 
         <Stack spacing={2} sx={{ width: "100%", maxWidth: 420, mb: 4 }}>
           {/* Can do list */}

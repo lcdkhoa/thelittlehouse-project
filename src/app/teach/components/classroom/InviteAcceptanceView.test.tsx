@@ -84,10 +84,12 @@ describe("<InviteAcceptanceView />", () => {
     release();
   });
 
-  it("wraps the screen in a single AppPage main (form variant)", () => {
+  it("wraps the screen in a single AppPage main (form variant) with an h1 title", () => {
     const { container } = render();
     const mains = container.querySelectorAll("main");
     expect(mains).toHaveLength(1);
     expect(mains[0]).toHaveAttribute("data-app-page", "form");
+    const h1 = mains[0].querySelector("h1");
+    expect(h1).toHaveTextContent("Co-teaching Invitation");
   });
 });
