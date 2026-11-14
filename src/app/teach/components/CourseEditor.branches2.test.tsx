@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { openCourseInfo } from "./courseEditorTestUtils";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -107,6 +108,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("CourseEditor — module delete", () => {
   it("DELETEs the module after confirming", async () => {
+    const user = userEvent.setup();
     const fetchMock = okFetch();
     renderEditor(moduleFixture(), { l1: true });
     await user.click(screen.getByRole("button", { name: "Delete module" }));
