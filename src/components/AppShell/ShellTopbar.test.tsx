@@ -3,7 +3,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { appTheme } from "@/styles/theme";
-import ShellTopbar from "./ShellTopbar";
+import ShellTopbar, { SHELL_TOPBAR_PAD_RIGHT } from "./ShellTopbar";
 
 vi.mock("@/components/Header/components/UtilityControls", () => ({
   default: () => <div data-testid="utility" />,
@@ -44,5 +44,11 @@ describe("ShellTopbar", () => {
     expect(screen.getByTestId("shell-topbar-crumbs")).toContainElement(
       screen.getByTestId("crumbs"),
     );
+  });
+
+  it("exposes the right padding constant used for the plan badge", () => {
+    expect(SHELL_TOPBAR_PAD_RIGHT.xs).toBe("32px");
+    expect(SHELL_TOPBAR_PAD_RIGHT.md).toBe("24px");
+    expect(SHELL_TOPBAR_PAD_RIGHT.lg).toBe("32px");
   });
 });
