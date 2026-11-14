@@ -120,6 +120,67 @@ describe("redactFields", () => {
       amount: 150000,
     });
   });
+
+  it("không che ít hơn quy tắc khớp chính xác cũ", () => {
+    const sensitive = {
+      privatekey: "v",
+      secretkey: "v",
+      clientsecret: "v",
+      sharetoken: "v",
+      idtoken: "v",
+      setcookie: "v",
+      SECRETKEY: "v",
+      accesstoken: "v",
+      refreshtoken: "v",
+      apikey: "v",
+      token: "v",
+      secret: "v",
+      password: "v",
+      passwd: "v",
+      cookie: "v",
+      authorization: "v",
+      otp: "v",
+      signature: "v",
+      sig: "v",
+      code: "v",
+      key: "v",
+      share: "v",
+    };
+
+    expect(redactFields(sensitive)).toEqual({
+      privatekey: "***",
+      secretkey: "***",
+      clientsecret: "***",
+      sharetoken: "***",
+      idtoken: "***",
+      setcookie: "***",
+      SECRETKEY: "***",
+      accesstoken: "***",
+      refreshtoken: "***",
+      apikey: "***",
+      token: "***",
+      secret: "***",
+      password: "***",
+      passwd: "***",
+      cookie: "***",
+      authorization: "***",
+      otp: "***",
+      signature: "***",
+      sig: "***",
+      code: "***",
+      key: "***",
+      share: "***",
+    });
+
+    expect(
+      redactFields({ orderCode: "v", statusCode: "v", errorCode: "v", providerKey: "v" }),
+    ).toEqual({
+      orderCode: "v",
+      statusCode: "v",
+      errorCode: "v",
+      providerKey: "v",
+    });
+  });
 });
 
 describe("truncate", () => {
