@@ -711,7 +711,8 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     return screen.getByRole("link", { name: "Courses" });
   }
 
-  it("navigates straight to /teach when there are no unsaved changes", () => {
+  it("navigates straight to /teach when there are no unsaved changes", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <SnackbarProvider>
         <ShellLeaveGuardProvider>
@@ -725,7 +726,8 @@ describe("CourseEditor — breadcrumb leave guard", () => {
       </SnackbarProvider>,
       { locale: "en" },
     );
-    expect(myCoursesCrumb()).toHaveAttribute("href", "/teach/courses");
+    await user.click(myCoursesCrumb());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("opens a confirm-leave dialog and shows the dirty badge when changes are unsaved", async () => {

@@ -124,24 +124,40 @@ describe("TeacherToday Component", () => {
   it("N = 0 bài chờ chấm: câu chưa có bài nào, KHÔNG có nút chính, ô Chờ chấm có Không có", () => {
     const data = makeData({
       toGrade: { total: 0, lessons: [], firstTarget: null },
+      returned: 1,
+      overdue: 2,
+      integrity: 3,
     });
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
     expect(screen.getByText(/chưa có bài nào chờ chấm/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /chấm bài chờ lâu nhất/i })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Không có").length).toBeGreaterThanOrEqual(1);
+    const tally = screen.getByTestId("today-tally");
+    const toGradeCell = within(tally).getByRole("link", { name: /chờ chấm/i });
+    expect(within(toGradeCell).getByText("Không có")).toBeInTheDocument();
   });
 
   it("dải 4 ô có href đúng tới /teach/classroom?inbox=...", () => {
     const data = makeData();
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
-    const links = screen.getAllByRole("link");
-    const hrefs = links.map((l) => l.getAttribute("href"));
-    expect(hrefs).toContain("/teach/classroom?inbox=toGrade");
-    expect(hrefs).toContain("/teach/classroom?inbox=returned");
-    expect(hrefs).toContain("/teach/classroom?inbox=overdue");
-    expect(hrefs).toContain("/teach/classroom?inbox=integrity");
+    const tally = screen.getByTestId("today-tally");
+    expect(within(tally).getByRole("link", { name: /chờ chấm/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=toGrade",
+    );
+    expect(within(tally).getByRole("link", { name: /đã trả/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=returned",
+    );
+    expect(within(tally).getByRole("link", { name: /quá hạn/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=overdue",
+    );
+    expect(within(tally).getByRole("link", { name: /cảnh báo liêm chính/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=integrity",
+    );
   });
 
   it("dòng hàng chờ hiện thời gian chờ (Chờ 2 ngày) + tên khoá và nút Chấm href đúng", () => {

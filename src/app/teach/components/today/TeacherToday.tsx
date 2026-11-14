@@ -128,6 +128,7 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
 
         {/* ── Dải 4 ô ── */}
         <Box
+          data-testid="today-tally"
           sx={{
             ...CARD_SX,
             display: "grid",
