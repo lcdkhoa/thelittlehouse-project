@@ -66,6 +66,26 @@ async function measureFrameMetrics(page: Page, railTestId: string) {
   }, railTestId);
 }
 
+async function resolveFirstTeacherCourseHref(page: Page): Promise<string> {
+  await gotoAndConfirm(page, "/teach/courses", /^\/teach\/courses/);
+  const href = await page.evaluate(() => {
+    const links = Array.from(document.querySelectorAll('main a[href^="/teach/courses/"]'));
+    for (const a of links) {
+      const h = a.getAttribute("href");
+      if (h && /^\/teach\/courses\/[^/?#]+$/.test(h)) {
+        return h;
+      }
+    }
+    return null;
+  });
+  if (!href) {
+    throw new Error(
+      'Không tìm thấy link soạn khoá học đầu tiên trong /teach/courses (main a[href^="/teach/courses/"])',
+    );
+  }
+  return href;
+}
+
 async function assertNoHorizontalOverflow390(page: Page, path: string) {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndConfirm(page, path, new RegExp(`^${path.replace(/\//g, "\\/")}`));
@@ -172,7 +192,14 @@ test.describe("khung làm việc v2", () => {
     const tPage = await teacherContext.newPage();
     try {
       await tPage.setViewportSize({ width: 1440, height: 900 });
-      const teacherPaths = ["/teach/courses", "/teach/classroom", "/teach/questions"];
+      const firstCourseHref = await resolveFirstTeacherCourseHref(tPage);
+      const teacherPaths = [
+        "/teach/courses",
+        "/teach",
+        firstCourseHref,
+        "/teach/classroom",
+        "/teach/questions",
+      ];
       const teacherResults = [];
       for (const p of teacherPaths) {
         await gotoAndConfirm(tPage, p, new RegExp(`^${p.replace(/\//g, "\\/")}`));
@@ -218,11 +245,13 @@ test.describe("khung làm việc v2", () => {
     }
   });
 
-  test("390px: app-scroll không cuộn ngang ở /teach, /teach/courses, /my-learning", async () => {
+  test("390px: app-scroll không cuộn ngang ở /teach, /teach/courses, trang soạn khoá, /my-learning", async () => {
     const tPage = await teacherContext.newPage();
     try {
+      const firstCourseHref = await resolveFirstTeacherCourseHref(tPage);
       await assertNoHorizontalOverflow390(tPage, "/teach");
       await assertNoHorizontalOverflow390(tPage, "/teach/courses");
+      await assertNoHorizontalOverflow390(tPage, firstCourseHref);
     } finally {
       await tPage.close();
     }
