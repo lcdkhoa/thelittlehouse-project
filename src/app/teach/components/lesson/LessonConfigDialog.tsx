@@ -60,7 +60,9 @@ export default function LessonConfigDialog({
       firstInput?.focus();
     }, 0);
     return () => clearTimeout(timer);
-  }, [open, visibleSections]);
+    // Chỉ focus ô đầu khi mới mở dialog, không chạy lại mỗi lần section re-render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const handleRequestClose = useCallback(() => {
     if (dirty) {

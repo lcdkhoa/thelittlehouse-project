@@ -119,9 +119,12 @@ function renderEditor(lesson: LessonProp = lessonFixture()) {
 
 // Helpers grouped at top so Task 6 only updates these if chrome changes.
 async function openConfig(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(
-    screen.getByRole("button", { name: /lesson configuration|settings|configure/i }),
-  );
+  const buttons = screen.getAllByRole("button", {
+    name: /lesson configuration|settings|configure/i,
+  });
+  await user.click(buttons[0]);
+  await screen.findByRole("dialog");
+  await waitFor(() => expect(screen.getByLabelText(/title/i)).toHaveFocus());
 }
 
 async function saveContent(user: ReturnType<typeof userEvent.setup>) {
@@ -248,11 +251,23 @@ describe("LessonEditor pin tests", () => {
 
   it("dirty + clicking GuardedLink opens leave-guard dialog and Leave navigates", async () => {
     const user = userEvent.setup();
-    renderEditor(lessonFixture({ id: "l-guard", type: "READING", courseId: "c-99" }));
+    const { GuardedLink } = await import("@/components/AppShell/leave-guard");
+    renderWithProviders(
+      withProviders(
+        <>
+          <GuardedLink href="/teach/courses/c-99">Back to course</GuardedLink>
+          <LessonEditor
+            lesson={lessonFixture({ id: "l-guard", type: "READING", courseId: "c-99" })}
+            sections={[]}
+          />
+        </>,
+      ),
+      { locale: "en" },
+    );
 
     await user.click(screen.getByRole("button", { name: "Mark block dirty" }));
 
-    await user.click(screen.getByRole("button", { name: /module 1/i }));
+    await user.click(screen.getByRole("link", { name: /back to course/i }));
 
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: /leave/i }));

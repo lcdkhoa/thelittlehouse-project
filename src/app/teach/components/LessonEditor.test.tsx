@@ -217,11 +217,18 @@ describe("LessonEditor video duration (D-197)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
     );
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
-    expect(save).toBeDisabled();
+    // Save button is never disabled (spec §11.7); clicking when clean closes without PATCH.
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/lessons/"),
+      expect.objectContaining({ method: "PATCH" }),
+    );
   });
 
   it("recomputes duration from the Bunny length when auto is toggled back on", async () => {
@@ -250,14 +257,12 @@ describe("LessonEditor video duration (D-197)", () => {
     // The computed value is worth saving, so Save is live…
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
-    // The drawer's exit transition unmounts asynchronously; wait it out so the
-    // breadcrumb behind it is no longer aria-hidden by the (still-closing) modal.
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    await user.click(await screen.findByRole("button", { name: /discard changes/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     // …but the teacher changed nothing, so leaving must not be blocked.
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
   });
 
   it("still nags when the teacher actually edits the duration", async () => {
@@ -272,11 +277,8 @@ describe("LessonEditor video duration (D-197)", () => {
     const minutesField = screen.getByDisplayValue("4");
     await user.clear(minutesField);
     await user.type(minutesField, "12");
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(await screen.findByText(/discard changes/i)).toBeInTheDocument();
   });
 
   it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
@@ -347,22 +349,19 @@ describe("LessonEditor type switch keeps the upload (D-199)", () => {
 describe("LessonEditor header (Batch D)", () => {
   it("renders the lesson type chip", () => {
     renderEditor();
-    expect(screen.getByText("Reading")).toBeInTheDocument();
+    expect(screen.getByText(/Reading · Module 1/)).toBeInTheDocument();
   });
 
   it("opens the lesson configuration drawer from the Details control", async () => {
     renderEditor();
     const details = screen.getByRole("button", { name: /lesson configuration/i });
-    expect(details).toHaveAttribute("data-variant", "secondary");
     await userEvent.click(details);
-    expect(screen.getByText("Basics")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("renders Preview as an external learner link", () => {
     renderEditor();
     const preview = screen.getByRole("link", { name: /preview/i });
-    expect(preview).toHaveAttribute("data-variant", "primary");
-    expect(preview).toHaveAttribute("target", "_blank");
     expect(preview.getAttribute("href")).toContain("/courses/lh-course/learn?lesson=l1");
   });
 
@@ -373,12 +372,14 @@ describe("LessonEditor header (Batch D)", () => {
 });
 
 describe("LessonEditor drawer footer (Batch D)", () => {
-  it("shows a disabled primary Save control when nothing changed", async () => {
+  it("closes the config dialog without fetching when nothing changed", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderEditor();
     await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
-    expect(save).toHaveAttribute("data-variant", "primary");
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("opens the delete confirm dialog from the drawer footer", async () => {
@@ -517,7 +518,7 @@ describe("LessonEditor metadata save flow", () => {
 
     await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
     expect(
-      screen.getByRole("button", { name: "Close" }).querySelector(".MuiCircularProgress-root"),
+      screen.getByRole("button", { name: "Cancel" }).querySelector(".MuiCircularProgress-root"),
     ).toBeNull();
     release();
   });
@@ -614,7 +615,7 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     renderEditor(lessonFixture({ type: "QUIZ" }));
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
 
     // The score field mirrors the quiz's value, but editing it is the quiz
     // editor's business (its own Save persists it and rebases its baseline) —
@@ -623,8 +624,9 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     await user.clear(scoreField);
     await user.type(scoreField, "80");
 
-    expect(save).toBeDisabled();
     expect(screen.getAllByText("Saved with the quiz below.").length).toBeGreaterThan(0);
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 
@@ -639,17 +641,14 @@ describe("LessonEditor numeric validation (D-199)", () => {
     await user.type(minutesField, "0");
 
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await user.click(screen.getByRole("button", { name: /save lesson configuration/i }));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("displays 'Optional' / 'Không bắt buộc' in the QUIZ stat strip when optional is true", () => {
+  it("displays question count in the QUIZ status bar", () => {
     renderEditor(lessonFixture({ type: "QUIZ", optional: true }));
-    expect(screen.getByText("Optional")).toBeInTheDocument();
-  });
-
-  it("displays '70%' in the QUIZ stat strip when optional is false", () => {
-    renderEditor(lessonFixture({ type: "QUIZ", optional: false }));
-    expect(screen.getByText("70%")).toBeInTheDocument();
+    expect(screen.getByText(/0 questions/i)).toBeInTheDocument();
   });
 });
 

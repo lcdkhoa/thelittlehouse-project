@@ -6,6 +6,7 @@ import {
   Box,
   Button,
   Chip,
+  Drawer,
   Fab,
   IconButton,
   InputAdornment,
@@ -15,8 +16,9 @@ import {
   Typography,
   Zoom,
 } from "@mui/material";
+import AppPage from "@/components/AppPage";
+import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
-import ModernChip from "@/components/ModernChip";
 import {
   ChevronIcon,
   ClipboardCheckIcon,
@@ -24,7 +26,6 @@ import {
   CopyIcon,
   ExternalLinkIcon,
   GearIcon,
-  ImageIcon,
   LockIcon,
   MedalIcon,
   PlayIcon,
@@ -40,12 +41,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { isOwnershipLost } from "@/utils/ownership-lost";
 import QualityMenu from "@/app/courses/components/QualityMenu";
-import BlockEditor from "@/components/BlockEditor/BlockEditor";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import BlockEditor, { type BlockSaveState } from "@/components/BlockEditor/BlockEditor";
 import ModernAlert from "@/components/ModernAlert";
-import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
-import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import LessonConfigDialog from "./lesson/LessonConfigDialog";
 import AccessLockFields, {
   accessLockBody,
   accessLockWindowInvalid,
@@ -53,12 +52,9 @@ import AccessLockFields, {
   initialAccessLock,
 } from "./AccessLockFields";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
-import StatStrip, { Stat } from "@/components/StatStrip";
-import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { SITE_NAME } from "@/configs/constants";
 import {
   AUTOSAVE_DEFAULT_ENABLED,
@@ -81,14 +77,14 @@ import {
   thresholdUnit,
 } from "@/lib/lesson-completion";
 import { estimateReadingMinutes } from "@/lib/reading-time";
-import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
+import { LESSON_TYPES } from "@/lib/validation";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import AttachmentManager from "./AttachmentManager";
 import QuizEditor from "./QuizEditor";
-import CourseAuthorBar from "./author/CourseAuthorBar";
-import CourseOutlineRail from "./author/CourseOutlineRail";
-import type { OutlineChapter } from "./author/outline";
+import LessonOutline from "./author/LessonOutline";
+import PrevNextLessons from "./author/PrevNextLessons";
+import { outlineNeighbors, type OutlineChapter } from "./author/outline";
 
 // Lesson types whose duration can be auto-derived (reading time, video/audio
 // length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
@@ -134,6 +130,7 @@ export interface LessonEditorAuthorProps {
   activeClassCount: number;
   isOwner: boolean;
   outline: OutlineChapter[];
+  readiness?: { ready: number; total: number } | null;
 }
 
 export default function LessonEditor({
@@ -155,7 +152,6 @@ export default function LessonEditor({
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
-  const [publishing, setPublishing] = useState(false);
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
@@ -180,6 +176,42 @@ export default function LessonEditor({
   const [lockTried, setLockTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outlineOpen, setOutlineOpen] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem("lh:lesson-outline-open");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
+  const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null);
+  const mainBlockSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const instructionsBlockSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [mainBlockState, setMainBlockState] = useState<BlockSaveState>({
+    dirty: false,
+    saving: false,
+    savedAt: null,
+    error: false,
+  });
+  const [instructionsBlockState, setInstructionsBlockState] = useState<BlockSaveState>({
+    dirty: false,
+    saving: false,
+    savedAt: null,
+    error: false,
+  });
+
+  const toggleOutline = () => {
+    setOutlineOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("lh:lesson-outline-open", String(next));
+      } catch {
+        // Bỏ qua lỗi localStorage.
+      }
+      return next;
+    });
+  };
 
   /**
    * A transfer may have landed while this tab was open (D-263): the writer is no
@@ -215,7 +247,6 @@ export default function LessonEditor({
   const [wordCount, setWordCount] = useState(0);
   const [imageCount, setImageCount] = useState(0);
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
-  const [videoProvider, setVideoProvider] = useState<"youtube" | "vimeo" | "direct" | null>(null);
   const [audioSeconds, setAudioSeconds] = useState<number | null>(null);
   const [quizStats, setQuizStats] = useState<{
     questions: number;
@@ -278,7 +309,6 @@ export default function LessonEditor({
     if (v) setCompletionEnforced(true);
   }, []);
 
-  const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
   // True once the teacher edits a metadata field themselves. The auto-duration
   // effect writes `minutes` on its own the moment a Bunny length arrives, which
   // is a real pending change (Save stays enabled for it) but is NOT a reason to
@@ -391,7 +421,6 @@ export default function LessonEditor({
   useEffect(() => {
     if (type !== "VIDEO" || !videoUrl) {
       setVideoSeconds(null);
-      setVideoProvider(null);
       return;
     }
     const provider = youTubeId(videoUrl)
@@ -399,7 +428,6 @@ export default function LessonEditor({
       : /vimeo\.com\/\d+/.test(videoUrl)
         ? "vimeo"
         : "direct";
-    setVideoProvider(provider);
     setVideoSeconds(null);
     let cancelled = false;
     if (provider === "direct") {
@@ -628,6 +656,33 @@ export default function LessonEditor({
   // Unsaved metadata, whatever produced it → drives the Save button.
   const metaDirty = changedCount > 0;
 
+  const basicChanged = changedFields.some((f) =>
+    ["title", "type", "optional", "estimatedMinutes", "sectionId"].includes(f),
+  );
+  const completionChanged = changedFields.some((f) =>
+    ["completionRule", "completionThreshold", "completionEnforced"].includes(f),
+  );
+  const accessChanged = changedFields.some((f) =>
+    ["password", "availableFrom", "availableUntil"].includes(f),
+  );
+  const dialogDirty = basicChanged || completionChanged || accessChanged;
+
+  const discardDialogChanges = () => {
+    setTitle(lesson.title);
+    setType(lesson.type);
+    setOptional(lesson.optional);
+    setMinutes(lesson.estimatedMinutes != null ? String(lesson.estimatedMinutes) : "");
+    setSectionId(lesson.sectionId ?? "");
+    setCompletionRule(lesson.completionRule);
+    setCompletionThreshold(
+      lesson.completionThreshold != null ? String(lesson.completionThreshold) : "",
+    );
+    setCompletionEnforced(lesson.completionEnforced);
+    setLockValue(initialAccessLock(lesson));
+    setLockTried(false);
+    setUserTouchedMeta(false);
+  };
+
   // The API takes a positive int for both numbers; a 0 / negative / decimal used
   // to bounce back as a generic 400 banner with nothing marked (D-199).
   const minutesError =
@@ -650,7 +705,6 @@ export default function LessonEditor({
   // dialog (remembering the target), clean → navigate straight away.
   const requestLeave = (href: string) => {
     if (dirty) {
-      setHasAttemptedLeave(true);
       setLeaveHref(href);
       setLeaveDialogOpen(true);
     } else {
@@ -663,36 +717,6 @@ export default function LessonEditor({
     requestLeave(href);
     return true;
   });
-
-  const handlePublish = async () => {
-    setPublishing(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/courses/${lesson.courseId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visibility: "PUBLIC" }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json.success === false) {
-        const message =
-          (json?.error && (t(json.error) !== json.error ? t(json.error) : json.error)) ||
-          t("teach.common.requestFailed");
-        if (res.status === 403) {
-          setError(message);
-        } else {
-          snackbar.error(message);
-        }
-        return;
-      }
-      snackbar.success(t("teach.course.metaSaved"));
-      router.refresh();
-    } catch {
-      snackbar.error(t("teach.common.genericError"));
-    } finally {
-      setPublishing(false);
-    }
-  };
 
   const saveMeta = async () => {
     // Cửa sổ lịch đảo ngược ⇒ báo ở ô, không gọi server (BR-7).
@@ -896,685 +920,563 @@ export default function LessonEditor({
         onDirtyChange={setInstructionsDirty}
         autosaveEnabled={autosaveOn}
         autosaveIntervalSec={autosave.intervalSec}
+        hideSaveBar
+        onSaveStateChange={setInstructionsBlockState}
+        saveRef={instructionsBlockSaveRef}
       />
     </Box>
   );
 
   const contentBody = (
     <>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{
-          alignItems: { xs: "stretch", sm: "center" },
-          justifyContent: "space-between",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
-            <Typography
-              variant="h3"
-              sx={{
-                fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
-                lineHeight: 1.2,
-                wordBreak: "break-word",
-              }}
-            >
-              {title || t("teach.lesson.editTitle")}
-            </Typography>
-            <ModernChip label={t(`teach.lessonType.${type.toLowerCase()}.label`)} />
-          </Stack>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {lesson.moduleTitle}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0, flexWrap: "wrap" }}>
-          <ModernButton
-            buttonVariant="secondary"
-            size="small"
-            startIcon={<GearIcon size={18} />}
-            onClick={() => setInfoOpen(true)}
-          >
-            {t("teach.lesson.details")}
-            {hasAttemptedLeave && changedCount > 0 ? (
-              <Box
-                component="span"
-                sx={{
-                  ml: 0.75,
-                  px: 0.5,
-                  minWidth: 16,
-                  display: "inline-block",
-                  textAlign: "center",
-                  borderRadius: "var(--lh-radius-pill)",
-                  bgcolor: "warning.main",
-                  color: "warning.contrastText",
-                  fontSize: 10,
-                  lineHeight: "16px",
-                }}
-              >
-                {changedCount}
-              </Box>
-            ) : null}
-          </ModernButton>
-          {!author ? (
-            <ModernButton
-              component={Link}
-              href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
-              target="_blank"
-              buttonVariant="primary"
-              size="small"
-              endIcon={<ExternalLinkIcon size={18} />}
-            >
-              {t("teach.common.preview")}
-            </ModernButton>
-          ) : null}
-        </Stack>
-      </Stack>
-
-      {/* ── Stats strip (per lesson type) ── */}
-      {type === "READING" ? (
-        <>
-          <StatStrip>
-            <Stat
-              icon={<TextIcon size={20} />}
-              palette="primary"
-              value={wordCount.toLocaleString()}
-              label={t("teach.lesson.stats.words")}
-            />
-            <Stat
-              icon={<ClockIcon size={20} />}
-              palette="info"
-              value={
-                readingMinutes > 0 ? t("teach.builder.minutes", { count: readingMinutes }) : "—"
-              }
-              label={t("teach.lesson.stats.readingTime")}
-            />
-            <Stat
-              icon={<ImageIcon size={20} />}
-              palette="success"
-              value={imageCount}
-              label={t("teach.lesson.stats.images")}
-            />
-          </StatStrip>
-          {readingMinutes >= 30 ? (
-            <ModernAlert severity="warning" sx={{ mb: 3 }}>
-              {t("teach.lesson.longWarning", { count: readingMinutes })}
-            </ModernAlert>
-          ) : null}
-        </>
-      ) : type === "VIDEO" ? (
-        <StatStrip>
-          <Stat
-            icon={<ClockIcon size={20} />}
-            palette="info"
-            value={
-              videoSeconds != null
-                ? formatDuration(videoSeconds)
-                : // Bunny HLS can't be probed natively — fall back to the
-                  // persisted/estimated minutes instead of an em dash.
-                  minutes
-                  ? t("teach.builder.minutes", { count: Number(minutes) })
-                  : "—"
-            }
-            label={t("teach.lesson.stats.duration")}
-          />
-          <Stat
-            icon={<PlayIcon size={20} />}
-            palette="error"
-            value={videoProvider ? t(`teach.lesson.provider.${videoProvider}`) : "—"}
-            label={t("teach.lesson.stats.source")}
-          />
-          {quizStats.questions > 0 ? (
-            <Stat
-              icon={<ClipboardCheckIcon size={20} />}
-              palette="secondary"
-              value={quizStats.questions}
-              label={t("teach.lesson.stats.videoQuestions")}
-            />
-          ) : null}
-        </StatStrip>
-      ) : type === "QUIZ" ? (
-        <StatStrip>
-          <Stat
-            icon={<ClipboardCheckIcon size={20} />}
-            palette="secondary"
-            value={quizStats.questions}
-            label={t("teach.lesson.stats.questions")}
-          />
-          <Stat
-            icon={<MedalIcon size={20} />}
-            palette="success"
-            value={optional ? t("teach.lesson.stats.passingScoreOptional") : `${passingScore}%`}
-            label={t("teach.lesson.stats.passingScore")}
-          />
-          {Number(minutes) > 0 ? (
-            <Stat
-              icon={<ClockIcon size={20} />}
-              palette="info"
-              value={t("teach.builder.minutes", { count: Number(minutes) })}
-              label={t("teach.lesson.stats.timeLimit")}
-            />
-          ) : null}
-          {/* Per-type distribution bar + legend */}
-          <QuizBreakdown byType={quizStats.byType} />
-        </StatStrip>
-      ) : null}
-
-      {/* ── Lesson details drawer (shared shell) ── */}
-      <ModernFormDrawer
+      {/* ── Lesson config dialog ── */}
+      <LessonConfigDialog
         open={infoOpen}
-        onClose={() => setInfoOpen(false)}
         title={t("teach.lesson.details")}
-        footer={
-          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
-            <Button
-              color="error"
-              variant="outlined"
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy}
-              sx={{ borderColor: "error.light" }}
-            >
-              {t("teach.lesson.deleteButton")}
-            </Button>
-            <Stack
-              direction="row"
-              spacing={1.5}
-              sx={{ pl: 2, ml: 1, borderLeft: "1px solid", borderColor: "divider" }}
-            >
-              <ModernButton
-                buttonVariant="ghost"
-                onClick={() => setInfoOpen(false)}
-                disabled={busy}
-              >
-                {t("common.close")}
-              </ModernButton>
-              <ModernButton
-                buttonVariant="primary"
-                onClick={saveMeta}
-                disabled={!metaDirty || !metaValid}
-                loading={busy}
-              >
-                {t("teach.lesson.saveMeta")}
-              </ModernButton>
-            </Stack>
-          </Stack>
-        }
-      >
-        {/* Basics */}
-        <DrawerSection title={t("teach.lesson.sectionBasic")}>
-          <Box>
-            <ModernTextField
-              id="lesson-title"
-              label={t("teach.fields.title")}
-              labelPlacement="above"
-              value={title}
-              onChange={(e) => {
-                setUserTouchedMeta(true);
-                setTitle(e.target.value);
-              }}
-              required
-              fullWidth
-              sx={title !== lesson.title ? dirtyFieldSx : undefined}
-            />
-          </Box>
-          <Box>
-            <ModernTextField
-              id="lesson-type"
-              label={t("teach.fields.lessonType")}
-              labelPlacement="above"
-              hint={t("teach.lesson.tips.type")}
-              select
-              value={type}
-              onChange={(e) => {
-                setUserTouchedMeta(true);
-                setType(e.target.value);
-              }}
-              fullWidth
-              sx={type !== lesson.type ? dirtyFieldSx : undefined}
-            >
-              {LESSON_TYPES.map((lt) => (
-                <MenuItem key={lt} value={lt}>
-                  {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
-                </MenuItem>
-              ))}
-            </ModernTextField>
-          </Box>
-          {/* Discussions are open-ended → no duration. */}
-          {type !== "DISCUSSION" ? (
-            <Box>
-              <ModernTextField
-                id="lesson-minutes"
-                label={t("teach.lesson.estimatedMinutes")}
-                labelPlacement="above"
-                hint={t("teach.lesson.tips.minutes")}
-                type="number"
-                value={minutes}
-                onChange={(e) => {
-                  setUserTouchedMeta(true);
-                  setMinutes(e.target.value);
-                }}
-                fullWidth
-                disabled={autoDuration && canAutoDuration}
-                error={!!minutesError}
-                helperText={minutesError ?? undefined}
-                sx={
-                  (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
-                    ? dirtyFieldSx
-                    : undefined
-                }
-              />
-              {canAutoDuration ? (
-                <ModernToggle
-                  size="small"
-                  labelSx={{ mt: 0.5 }}
-                  checked={autoDuration}
-                  onChange={(e) => {
-                    setUserTouchedMeta(true);
-                    setAutoDuration(e.target.checked);
-                  }}
-                  label={
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                      <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
-                      {type === "VIDEO"
-                        ? t("teach.lesson.autoDurationVideo")
-                        : t("teach.lesson.autoDuration")}
-                      <ModernHelpTooltip
-                        title={
-                          type === "VIDEO"
-                            ? t("teach.lesson.autoDurationVideoHint")
-                            : t("teach.lesson.autoDurationHint")
-                        }
-                        variant="info"
-                        bare
-                        ariaLabel={t("teach.lesson.autoDuration")}
-                      />
-                    </Stack>
-                  }
-                />
-              ) : null}
-            </Box>
-          ) : null}
-          {sections.length > 0 ? (
-            <Box>
-              <ModernTextField
-                id="lesson-section"
-                label={t("teach.lesson.section")}
-                labelPlacement="above"
-                hint={t("teach.lesson.tips.section")}
-                select
-                value={sectionId}
-                onChange={(e) => {
-                  setUserTouchedMeta(true);
-                  setSectionId(e.target.value);
-                }}
-                fullWidth
-                sx={(sectionId || null) !== lesson.sectionId ? dirtyFieldSx : undefined}
-              >
-                <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
-                {sections.map((s) => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.title}
-                  </MenuItem>
-                ))}
-              </ModernTextField>
-            </Box>
-          ) : null}
-          <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
-            <ModernToggle
-              checked={optional}
-              onChange={(e) => {
-                setUserTouchedMeta(true);
-                setOptional(e.target.checked);
-              }}
-              label={
-                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                  {t("teach.lesson.optional")}
-                  <ModernHelpTooltip
-                    title={t("teach.lesson.tips.optional")}
-                    variant="info"
-                    bare
-                    ariaLabel={t("teach.lesson.optional")}
-                  />
-                </Stack>
-              }
-            />
-          </Box>
-        </DrawerSection>
-
-        {/* Exam settings — QUIZ lessons only (D-259). Saved with the quiz. */}
-        {type === "QUIZ" ? (
-          <DrawerSection title={t("teach.quiz.exam.title")}>
-            <Box>
-              <ModernTextField
-                id="lesson-time-limit"
-                label={t("teach.quiz.exam.timeLimit")}
-                labelPlacement="above"
-                hint={t("teach.quiz.exam.timeLimitHint")}
-                type="number"
-                value={timeLimitMin}
-                onChange={(e) => {
-                  setTimeLimitMin(e.target.value);
-                  setExamValidationErrors((prev) => {
-                    if (!prev.timeLimit) return prev;
-                    const next = { ...prev };
-                    delete next.timeLimit;
-                    return next;
-                  });
-                }}
-                error={!!examValidationErrors.timeLimit}
-                helperText={examValidationErrors.timeLimit}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        {t("teach.quiz.exam.timeLimitUnit")}
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-                sx={{ width: 200 }}
-              />
-            </Box>
-            <Box>
-              <ModernTextField
-                id="lesson-pool-size"
-                label={t("teach.quiz.exam.poolSize")}
-                labelPlacement="above"
-                hint={t("teach.quiz.exam.poolSizeHint")}
-                type="number"
-                value={poolSize}
-                onChange={(e) => {
-                  setPoolSize(e.target.value);
-                  setExamValidationErrors((prev) => {
-                    if (!prev.poolSize) return prev;
-                    const next = { ...prev };
-                    delete next.poolSize;
-                    return next;
-                  });
-                }}
-                error={!!examValidationErrors.poolSize}
-                helperText={examValidationErrors.poolSize}
-                disabled={!canRandomPool}
-                sx={{ width: 200 }}
-              />
-            </Box>
-            <ModernToggle
-              checked={shuffleQuestions}
-              disabled={!canRandomPool}
-              onChange={(e) => setShuffleQuestions(e.target.checked)}
-              label={t("teach.quiz.exam.shuffleQuestions")}
-            />
-            <ModernToggle
-              checked={shuffleOptions}
-              disabled={!canRandomPool}
-              onChange={(e) => setShuffleOptions(e.target.checked)}
-              label={t("teach.quiz.exam.shuffleOptions")}
-            />
-            {!canRandomPool ? (
-              <Stack
-                direction="row"
-                sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
-                onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
-              >
-                <LockIcon size={16} />
-                <Typography variant="body2">{t("teach.quiz.exam.locked")}</Typography>
-              </Stack>
-            ) : null}
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-              {t("teach.quiz.exam.savedWithQuiz")}
-            </Typography>
-          </DrawerSection>
-        ) : null}
-
-        {/* Completion criteria — disabled for optional lessons. */}
-        <DrawerSection title={t("teach.lesson.completion.title")}>
-          {optional ? (
-            <Typography variant="body2" color="text.secondary">
-              {t("teach.lesson.completion.optionalNote")}
-            </Typography>
-          ) : null}
-          {type === "QUIZ" ? (
-            <Box>
-              <ModernTextField
-                id="lesson-passing-score"
-                label={t("teach.quiz.passingScore")}
-                labelPlacement="above"
-                hint={t("teach.lesson.completion.quizScoreHint")}
-                type="number"
-                value={passingScore}
-                onChange={(e) =>
-                  setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
-                }
-                disabled={optional}
-                sx={{ width: 160 }}
-              />
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ mt: 0.5, display: "block" }}
-              >
-                {t("teach.lesson.completion.quizScoreSavedWithQuiz")}
-              </Typography>
-
-              {/* Teacher-set attempt cap (D-226) — a management setting, not a
-                  paid gate. null = unlimited (default). */}
-              <Box sx={{ mt: 2.5 }}>
-                <ModernTextField
-                  id="lesson-max-attempts"
-                  label={t("teach.lesson.completion.maxAttempts")}
-                  labelPlacement="above"
-                  hint={t("teach.lesson.completion.maxAttemptsHint")}
-                  select
-                  value={
-                    attemptsCustomMode
-                      ? "custom"
-                      : maxAttempts == null
-                        ? "unlimited"
-                        : String(maxAttempts)
-                  }
-                  onChange={(e) => handleAttemptsMode(e.target.value)}
-                  disabled={optional}
-                  sx={{ width: 220 }}
-                >
-                  {ATTEMPT_PRESETS.map((n) => (
-                    <MenuItem key={n} value={String(n)}>
-                      {t("teach.lesson.completion.maxAttemptsOption", { n })}
-                    </MenuItem>
-                  ))}
-                  <MenuItem value="unlimited">
-                    {t("teach.lesson.completion.maxAttemptsUnlimited")}
-                  </MenuItem>
-                  <MenuItem value="custom">
-                    {t("teach.lesson.completion.maxAttemptsCustom")}
-                  </MenuItem>
-                </ModernTextField>
-                {attemptsCustomMode ? (
-                  <Box sx={{ mt: 1 }}>
-                    <ModernTextField
-                      id="lesson-max-attempts-custom"
-                      label={t("teach.lesson.completion.maxAttemptsCustomLabel")}
-                      labelPlacement="above"
-                      type="number"
-                      value={maxAttempts ?? ""}
-                      onChange={(e) => {
-                        setUserTouchedMeta(true);
-                        const n = Math.floor(Number(e.target.value));
-                        setMaxAttempts(Number.isFinite(n) && n >= 1 ? n : null);
-                      }}
-                      disabled={optional}
-                      slotProps={{ htmlInput: { min: 1 } }}
-                      sx={{ width: 220 }}
-                    />
-                  </Box>
-                ) : null}
-              </Box>
-            </Box>
-          ) : (
-            <>
-              <Box>
-                <ModernTextField
-                  id="lesson-completion-rule"
-                  label={t("teach.lesson.completion.rule")}
-                  labelPlacement="above"
-                  hint={t("teach.lesson.tips.completionRule")}
-                  select
-                  value={rule}
-                  onChange={(e) => {
-                    setUserTouchedMeta(true);
-                    setCompletionRule(e.target.value);
-                  }}
-                  fullWidth
-                  disabled={optional}
-                  sx={rule !== lesson.completionRule ? dirtyFieldSx : undefined}
-                >
-                  {availableRules.map((r) => (
-                    <MenuItem key={r} value={r}>
-                      {t(`teach.lesson.completion.rules.${r}`)}
-                    </MenuItem>
-                  ))}
-                </ModernTextField>
-              </Box>
-              {ruleHasThreshold(rule) ? (
+        subtitle={title}
+        dirty={dialogDirty}
+        saving={busy}
+        onClose={() => setInfoOpen(false)}
+        onSave={() => {
+          if (!dialogDirty && !metaDirty) {
+            setInfoOpen(false);
+            return;
+          }
+          if (!metaValid) {
+            if (minutesError) {
+              document
+                .getElementById("lesson-minutes")
+                ?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+              document.getElementById("lesson-minutes")?.focus();
+            } else if (thresholdError) {
+              document
+                .getElementById("lesson-threshold")
+                ?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+              document.getElementById("lesson-threshold")?.focus();
+            }
+            return;
+          }
+          void saveMeta();
+        }}
+        onDiscard={discardDialogChanges}
+        onDelete={() => setConfirmDelete(true)}
+        sections={[
+          {
+            id: "basic",
+            label: t("teach.lesson.sectionBasic"),
+            icon: <TextIcon size={16} />,
+            changed: basicChanged,
+            content: (
+              <Stack spacing={2}>
                 <Box>
-                  {/* Nhãn ĐỘNG theo `rule`: percent vs seconds. Chuyển nguyên
-                      xi, không hằng hoá một trong hai. */}
                   <ModernTextField
-                    id="lesson-completion-threshold"
-                    label={
-                      unit === "percent"
-                        ? t("teach.lesson.completion.thresholdPercent")
-                        : t("teach.lesson.completion.thresholdSeconds")
-                    }
+                    id="lesson-title"
+                    label={t("teach.fields.title")}
                     labelPlacement="above"
-                    type="number"
-                    value={completionThreshold}
+                    value={title}
                     onChange={(e) => {
                       setUserTouchedMeta(true);
-                      setCompletionThreshold(e.target.value);
+                      setTitle(e.target.value);
                     }}
-                    placeholder={String(effectiveThreshold(rule, null))}
+                    required
                     fullWidth
-                    disabled={optional}
-                    error={!!thresholdError}
-                    helperText={thresholdError ?? undefined}
-                    sx={
-                      (completionThreshold ? Number(completionThreshold) : null) !==
-                      lesson.completionThreshold
-                        ? dirtyFieldSx
-                        : undefined
+                    sx={title !== lesson.title ? dirtyFieldSx : undefined}
+                  />
+                </Box>
+                <Box>
+                  <ModernTextField
+                    id="lesson-type"
+                    label={t("teach.fields.lessonType")}
+                    labelPlacement="above"
+                    hint={t("teach.lesson.tips.type")}
+                    select
+                    value={type}
+                    onChange={(e) => {
+                      setUserTouchedMeta(true);
+                      setType(e.target.value);
+                    }}
+                    fullWidth
+                    sx={type !== lesson.type ? dirtyFieldSx : undefined}
+                  >
+                    {LESSON_TYPES.map((lt) => (
+                      <MenuItem key={lt} value={lt}>
+                        {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
+                      </MenuItem>
+                    ))}
+                  </ModernTextField>
+                </Box>
+                {/* Discussions are open-ended → no duration. */}
+                {type !== "DISCUSSION" ? (
+                  <Box>
+                    <ModernTextField
+                      id="lesson-minutes"
+                      label={t("teach.lesson.estimatedMinutes")}
+                      labelPlacement="above"
+                      hint={t("teach.lesson.tips.minutes")}
+                      type="number"
+                      value={minutes}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setMinutes(e.target.value);
+                      }}
+                      fullWidth
+                      disabled={autoDuration && canAutoDuration}
+                      error={!!minutesError}
+                      helperText={minutesError ?? undefined}
+                      sx={
+                        (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
+                          ? dirtyFieldSx
+                          : undefined
+                      }
+                    />
+                    {canAutoDuration ? (
+                      <ModernToggle
+                        size="small"
+                        labelSx={{ mt: 0.5 }}
+                        checked={autoDuration}
+                        onChange={(e) => {
+                          setUserTouchedMeta(true);
+                          setAutoDuration(e.target.checked);
+                        }}
+                        label={
+                          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                            <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
+                            {type === "VIDEO"
+                              ? t("teach.lesson.autoDurationVideo")
+                              : t("teach.lesson.autoDuration")}
+                            <ModernHelpTooltip
+                              title={
+                                type === "VIDEO"
+                                  ? t("teach.lesson.autoDurationVideoHint")
+                                  : t("teach.lesson.autoDurationHint")
+                              }
+                              variant="info"
+                              bare
+                              ariaLabel={t("teach.lesson.autoDuration")}
+                            />
+                          </Stack>
+                        }
+                      />
+                    ) : null}
+                  </Box>
+                ) : null}
+                {sections.length > 0 ? (
+                  <Box>
+                    <ModernTextField
+                      id="lesson-section"
+                      label={t("teach.lesson.section")}
+                      labelPlacement="above"
+                      hint={t("teach.lesson.tips.section")}
+                      select
+                      value={sectionId}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setSectionId(e.target.value);
+                      }}
+                      fullWidth
+                      sx={(sectionId || null) !== lesson.sectionId ? dirtyFieldSx : undefined}
+                    >
+                      <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
+                      {sections.map((s) => (
+                        <MenuItem key={s.id} value={s.id}>
+                          {s.title}
+                        </MenuItem>
+                      ))}
+                    </ModernTextField>
+                  </Box>
+                ) : null}
+                <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
+                  <ModernToggle
+                    checked={optional}
+                    onChange={(e) => {
+                      setUserTouchedMeta(true);
+                      setOptional(e.target.checked);
+                    }}
+                    label={
+                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                        {t("teach.lesson.optional")}
+                        <ModernHelpTooltip
+                          title={t("teach.lesson.tips.optional")}
+                          variant="info"
+                          bare
+                          ariaLabel={t("teach.lesson.optional")}
+                        />
+                      </Stack>
                     }
                   />
                 </Box>
-              ) : null}
-              <Box
-                sx={completionEnforced !== lesson.completionEnforced ? dirtySwitchSx : undefined}
-              >
+              </Stack>
+            ),
+          },
+          {
+            id: "exam",
+            label: t("teach.quiz.exam.title"),
+            icon: <ClipboardCheckIcon size={16} />,
+            changed: false,
+            hidden: type !== "QUIZ",
+            content: (
+              <Stack spacing={2}>
+                <Box>
+                  <ModernTextField
+                    id="lesson-time-limit"
+                    label={t("teach.quiz.exam.timeLimit")}
+                    labelPlacement="above"
+                    hint={t("teach.quiz.exam.timeLimitHint")}
+                    type="number"
+                    value={timeLimitMin}
+                    onChange={(e) => {
+                      setTimeLimitMin(e.target.value);
+                      setExamValidationErrors((prev) => {
+                        if (!prev.timeLimit) return prev;
+                        const next = { ...prev };
+                        delete next.timeLimit;
+                        return next;
+                      });
+                    }}
+                    error={!!examValidationErrors.timeLimit}
+                    helperText={examValidationErrors.timeLimit}
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            {t("teach.quiz.exam.timeLimitUnit")}
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                    sx={{ width: 200 }}
+                  />
+                </Box>
+                <Box>
+                  <ModernTextField
+                    id="lesson-pool-size"
+                    label={t("teach.quiz.exam.poolSize")}
+                    labelPlacement="above"
+                    hint={t("teach.quiz.exam.poolSizeHint")}
+                    type="number"
+                    value={poolSize}
+                    onChange={(e) => {
+                      setPoolSize(e.target.value);
+                      setExamValidationErrors((prev) => {
+                        if (!prev.poolSize) return prev;
+                        const next = { ...prev };
+                        delete next.poolSize;
+                        return next;
+                      });
+                    }}
+                    error={!!examValidationErrors.poolSize}
+                    helperText={examValidationErrors.poolSize}
+                    disabled={!canRandomPool}
+                    sx={{ width: 200 }}
+                  />
+                </Box>
                 <ModernToggle
-                  disabled={optional || quizRequired}
-                  checked={completionEnforced}
-                  onChange={(e) => {
+                  checked={shuffleQuestions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleQuestions(e.target.checked)}
+                  label={t("teach.quiz.exam.shuffleQuestions")}
+                />
+                <ModernToggle
+                  checked={shuffleOptions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleOptions(e.target.checked)}
+                  label={t("teach.quiz.exam.shuffleOptions")}
+                />
+                {!canRandomPool ? (
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "center",
+                      gap: 0.5,
+                      cursor: "pointer",
+                      color: "text.secondary",
+                    }}
+                    onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
+                  >
+                    <LockIcon size={16} />
+                    <Typography variant="body2">{t("teach.quiz.exam.locked")}</Typography>
+                  </Stack>
+                ) : null}
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                  {t("teach.quiz.exam.savedWithQuiz")}
+                </Typography>
+              </Stack>
+            ),
+          },
+          {
+            id: "completion",
+            label: t("teach.lesson.completion.title"),
+            icon: <MedalIcon size={16} />,
+            changed: completionChanged,
+            content: (
+              <Stack spacing={2}>
+                {optional ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {t("teach.lesson.completion.optionalNote")}
+                  </Typography>
+                ) : null}
+                {type === "QUIZ" ? (
+                  <Box>
+                    <ModernTextField
+                      id="lesson-passing-score"
+                      label={t("teach.quiz.passingScore")}
+                      labelPlacement="above"
+                      hint={t("teach.lesson.completion.quizScoreHint")}
+                      type="number"
+                      value={passingScore}
+                      onChange={(e) =>
+                        setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
+                      }
+                      disabled={optional}
+                      sx={{ width: 160 }}
+                    />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ mt: 0.5, display: "block" }}
+                    >
+                      {t("teach.lesson.completion.quizScoreSavedWithQuiz")}
+                    </Typography>
+
+                    {/* Teacher-set attempt cap (D-226) — a management setting, not a
+                  paid gate. null = unlimited (default). */}
+                    <Box sx={{ mt: 2.5 }}>
+                      <ModernTextField
+                        id="lesson-max-attempts"
+                        label={t("teach.lesson.completion.maxAttempts")}
+                        labelPlacement="above"
+                        hint={t("teach.lesson.completion.maxAttemptsHint")}
+                        select
+                        value={
+                          attemptsCustomMode
+                            ? "custom"
+                            : maxAttempts == null
+                              ? "unlimited"
+                              : String(maxAttempts)
+                        }
+                        onChange={(e) => handleAttemptsMode(e.target.value)}
+                        disabled={optional}
+                        sx={{ width: 220 }}
+                      >
+                        {ATTEMPT_PRESETS.map((n) => (
+                          <MenuItem key={n} value={String(n)}>
+                            {t("teach.lesson.completion.maxAttemptsOption", { n })}
+                          </MenuItem>
+                        ))}
+                        <MenuItem value="unlimited">
+                          {t("teach.lesson.completion.maxAttemptsUnlimited")}
+                        </MenuItem>
+                        <MenuItem value="custom">
+                          {t("teach.lesson.completion.maxAttemptsCustom")}
+                        </MenuItem>
+                      </ModernTextField>
+                      {attemptsCustomMode ? (
+                        <Box sx={{ mt: 1 }}>
+                          <ModernTextField
+                            id="lesson-max-attempts-custom"
+                            label={t("teach.lesson.completion.maxAttemptsCustomLabel")}
+                            labelPlacement="above"
+                            type="number"
+                            value={maxAttempts ?? ""}
+                            onChange={(e) => {
+                              setUserTouchedMeta(true);
+                              const n = Math.floor(Number(e.target.value));
+                              setMaxAttempts(Number.isFinite(n) && n >= 1 ? n : null);
+                            }}
+                            disabled={optional}
+                            slotProps={{ htmlInput: { min: 1 } }}
+                            sx={{ width: 220 }}
+                          />
+                        </Box>
+                      ) : null}
+                    </Box>
+                  </Box>
+                ) : (
+                  <>
+                    <Box>
+                      <ModernTextField
+                        id="lesson-completion-rule"
+                        label={t("teach.lesson.completion.rule")}
+                        labelPlacement="above"
+                        hint={t("teach.lesson.tips.completionRule")}
+                        select
+                        value={rule}
+                        onChange={(e) => {
+                          setUserTouchedMeta(true);
+                          setCompletionRule(e.target.value);
+                        }}
+                        fullWidth
+                        disabled={optional}
+                        sx={rule !== lesson.completionRule ? dirtyFieldSx : undefined}
+                      >
+                        {availableRules.map((r) => (
+                          <MenuItem key={r} value={r}>
+                            {t(`teach.lesson.completion.rules.${r}`)}
+                          </MenuItem>
+                        ))}
+                      </ModernTextField>
+                    </Box>
+                    {ruleHasThreshold(rule) ? (
+                      <Box>
+                        {/* Nhãn ĐỘNG theo `rule`: percent vs seconds. Chuyển nguyên
+                      xi, không hằng hoá một trong hai. */}
+                        <ModernTextField
+                          id="lesson-completion-threshold"
+                          label={
+                            unit === "percent"
+                              ? t("teach.lesson.completion.thresholdPercent")
+                              : t("teach.lesson.completion.thresholdSeconds")
+                          }
+                          labelPlacement="above"
+                          type="number"
+                          value={completionThreshold}
+                          onChange={(e) => {
+                            setUserTouchedMeta(true);
+                            setCompletionThreshold(e.target.value);
+                          }}
+                          placeholder={String(effectiveThreshold(rule, null))}
+                          fullWidth
+                          disabled={optional}
+                          error={!!thresholdError}
+                          helperText={thresholdError ?? undefined}
+                          sx={
+                            (completionThreshold ? Number(completionThreshold) : null) !==
+                            lesson.completionThreshold
+                              ? dirtyFieldSx
+                              : undefined
+                          }
+                        />
+                      </Box>
+                    ) : null}
+                    <Box
+                      sx={
+                        completionEnforced !== lesson.completionEnforced ? dirtySwitchSx : undefined
+                      }
+                    >
+                      <ModernToggle
+                        disabled={optional || quizRequired}
+                        checked={completionEnforced}
+                        onChange={(e) => {
+                          setUserTouchedMeta(true);
+                          setCompletionEnforced(e.target.checked);
+                        }}
+                        label={
+                          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                            {completionEnforced
+                              ? t("teach.lesson.completion.enforced")
+                              : t("teach.lesson.completion.soft")}
+                            <ModernHelpTooltip
+                              title={t(
+                                quizRequired
+                                  ? "teach.lesson.tips.completionEnforcedLocked"
+                                  : "teach.lesson.tips.completionEnforced",
+                              )}
+                              variant="info"
+                              bare
+                              ariaLabel={t("teach.lesson.completion.enforced")}
+                            />
+                          </Stack>
+                        }
+                      />
+                    </Box>
+                  </>
+                )}
+              </Stack>
+            ),
+          },
+          {
+            id: "access",
+            label: t("teach.module.accessSection"),
+            icon: <LockIcon size={16} />,
+            changed: accessChanged,
+            content: (
+              <Stack spacing={2}>
+                <AccessLockFields
+                  scope="lesson"
+                  hasPassword={!!lesson.hasPassword}
+                  value={lockValue}
+                  onChange={(v) => {
                     setUserTouchedMeta(true);
-                    setCompletionEnforced(e.target.checked);
+                    setLockValue(v);
                   }}
+                  busy={busy}
+                  showWindowError={lockTried}
+                  idPrefix="lesson-access"
+                />
+              </Stack>
+            ),
+          },
+          {
+            id: "autosave",
+            label: t("teach.lesson.autosave.title"),
+            icon: <ClockIcon size={16} />,
+            changed: false,
+            content: (
+              <Stack spacing={2}>
+                <ModernToggle
+                  checked={autosaveOn}
+                  disabled={!canAutosave}
+                  onChange={(e) => updateAutosave({ enabled: e.target.checked })}
                   label={
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                      {completionEnforced
-                        ? t("teach.lesson.completion.enforced")
-                        : t("teach.lesson.completion.soft")}
+                      {t("teach.lesson.autosave.toggle")}
                       <ModernHelpTooltip
-                        title={t(
-                          quizRequired
-                            ? "teach.lesson.tips.completionEnforcedLocked"
-                            : "teach.lesson.tips.completionEnforced",
-                        )}
+                        title={t("teach.lesson.autosave.toggleHint")}
                         variant="info"
                         bare
-                        ariaLabel={t("teach.lesson.completion.enforced")}
+                        ariaLabel={t("teach.lesson.autosave.toggle")}
                       />
                     </Stack>
                   }
                 />
-              </Box>
-            </>
-          )}
-        </DrawerSection>
-
-        {/* Khoá truy cập (D-410): mật khẩu + lịch mở/đóng riêng của bài. */}
-        <DrawerSection title={t("teach.module.accessSection")}>
-          <AccessLockFields
-            scope="lesson"
-            hasPassword={!!lesson.hasPassword}
-            value={lockValue}
-            onChange={(v) => {
-              setUserTouchedMeta(true);
-              setLockValue(v);
-            }}
-            busy={busy}
-            showWindowError={lockTried}
-            idPrefix="lesson-access"
-          />
-        </DrawerSection>
-
-        {/* Autosave — per-user preference; applies to every lesson type (all now
-            have a content editor, including DISCUSSION's intro body). */}
-        <DrawerSection title={t("teach.lesson.autosave.title")}>
-          <ModernToggle
-            checked={autosaveOn}
-            disabled={!canAutosave}
-            onChange={(e) => updateAutosave({ enabled: e.target.checked })}
-            label={
-              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                {t("teach.lesson.autosave.toggle")}
-                <ModernHelpTooltip
-                  title={t("teach.lesson.autosave.toggleHint")}
-                  variant="info"
-                  bare
-                  ariaLabel={t("teach.lesson.autosave.toggle")}
-                />
-              </Stack>
-            }
-          />
-          {!canAutosave ? (
-            <Stack
-              direction="row"
-              sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
-              onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
-            >
-              <LockIcon size={16} />
-              <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
-            </Stack>
-          ) : autosaveOn ? (
-            <Box>
-              {/* Nhãn chuyển vào chính ô, nên hàng canh theo ĐÁY (flex-end) để
+                {!canAutosave ? (
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: "center",
+                      gap: 0.5,
+                      cursor: "pointer",
+                      color: "text.secondary",
+                    }}
+                    onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
+                  >
+                    <LockIcon size={16} />
+                    <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
+                  </Stack>
+                ) : autosaveOn ? (
+                  <Box>
+                    {/* Nhãn chuyển vào chính ô, nên hàng canh theo ĐÁY (flex-end) để
                   chữ "giây" vẫn thẳng với ô chứ không thẳng với nhãn. */}
-              <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
-                <ModernTextField
-                  id="lesson-autosave-interval"
-                  label={t("teach.lesson.autosave.interval")}
-                  labelPlacement="above"
-                  type="number"
-                  value={autosave.intervalSec}
-                  onChange={(e) =>
-                    updateAutosave({ intervalSec: clampInterval(Number(e.target.value)) })
-                  }
-                  slotProps={{
-                    htmlInput: { min: AUTOSAVE_MIN_INTERVAL, max: AUTOSAVE_MAX_INTERVAL },
-                  }}
-                  sx={{ width: 120 }}
-                />
-                <Typography variant="body2" color="text.secondary">
-                  {t("teach.lesson.autosave.intervalUnit")}
-                </Typography>
+                    <Stack direction="row" sx={{ alignItems: "flex-end", gap: 1 }}>
+                      <ModernTextField
+                        id="lesson-autosave-interval"
+                        label={t("teach.lesson.autosave.interval")}
+                        labelPlacement="above"
+                        type="number"
+                        value={autosave.intervalSec}
+                        onChange={(e) =>
+                          updateAutosave({ intervalSec: clampInterval(Number(e.target.value)) })
+                        }
+                        slotProps={{
+                          htmlInput: { min: AUTOSAVE_MIN_INTERVAL, max: AUTOSAVE_MAX_INTERVAL },
+                        }}
+                        sx={{ width: 120 }}
+                      />
+                      <Typography variant="body2" color="text.secondary">
+                        {t("teach.lesson.autosave.intervalUnit")}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {t("teach.lesson.autosave.off")}
+                  </Typography>
+                )}
               </Stack>
-            </Box>
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              {t("teach.lesson.autosave.off")}
-            </Typography>
-          )}
-        </DrawerSection>
-      </ModernFormDrawer>
+            ),
+          },
+        ]}
+      />
 
       <ModernDialog
         open={confirmDelete}
@@ -1649,6 +1551,10 @@ export default function LessonEditor({
             onStats={handleStats}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
+            hideSaveBar
+            toolbarContainer={toolbarEl}
+            onSaveStateChange={setMainBlockState}
+            saveRef={mainBlockSaveRef}
           />
         </>
       ) : type === "QUIZ" ? (
@@ -1681,7 +1587,7 @@ export default function LessonEditor({
       ) : type === "VIDEO" ? (
         <>
           {instructionsBlock}
-          <Box sx={{ mb: 4, maxWidth: 640 }}>
+          <Box sx={{ mb: 4 }}>
             <Typography variant="h5" sx={{ mb: 1.5 }}>
               {t("teach.lesson.video")}
             </Typography>
@@ -1728,7 +1634,7 @@ export default function LessonEditor({
       ) : type === "AUDIO" ? (
         <>
           {instructionsBlock}
-          <Box sx={{ mb: 4, maxWidth: 640 }}>
+          <Box sx={{ mb: 4 }}>
             <Typography variant="h5" sx={{ mb: 1.5 }}>
               {t("teach.lesson.audioSource")}
             </Typography>
@@ -1807,6 +1713,10 @@ export default function LessonEditor({
             onStats={handleStats}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
+            hideSaveBar
+            toolbarContainer={toolbarEl}
+            onSaveStateChange={setMainBlockState}
+            saveRef={mainBlockSaveRef}
           />
         </>
       ) : /* v8 ignore start -- lesson.type is always one of the six LESSON_TYPES
@@ -1828,6 +1738,9 @@ export default function LessonEditor({
               onStats={handleStats}
               autosaveEnabled={autosaveOn}
               autosaveIntervalSec={autosave.intervalSec}
+              hideSaveBar
+              onSaveStateChange={setMainBlockState}
+              saveRef={mainBlockSaveRef}
             />
           </Box>
           <AssignmentConfigPanel
@@ -1873,73 +1786,336 @@ export default function LessonEditor({
     </>
   );
 
+  const anyBlockSaving = mainBlockState.saving || instructionsBlockState.saving || busy;
+  const anyBlockError = mainBlockState.error || instructionsBlockState.error;
+  const anyDirty = dirty || metaDirty || mainBlockState.dirty || instructionsBlockState.dirty;
+  const latestSavedAt = mainBlockState.savedAt ?? instructionsBlockState.savedAt ?? null;
+  const neighbors = author
+    ? outlineNeighbors(author.outline, lesson.id)
+    : { prev: null, next: null };
+
+  const handleWorkbenchSave = async () => {
+    const tasks: Promise<unknown>[] = [];
+    if (mainBlockState.dirty && mainBlockSaveRef.current) {
+      tasks.push(mainBlockSaveRef.current());
+    }
+    if (instructionsBlockState.dirty && instructionsBlockSaveRef.current) {
+      tasks.push(instructionsBlockSaveRef.current());
+    }
+    if (metaDirty) {
+      tasks.push(saveMeta());
+    }
+    await Promise.allSettled(tasks);
+  };
+
+  const outlineNode = author ? (
+    <LessonOutline
+      courseId={lesson.courseId}
+      courseTitle={author.courseTitle}
+      chapters={author.outline}
+      currentLessonId={lesson.id}
+      readiness={author.readiness ?? null}
+      onNavigate={(href) => {
+        setMobileOutlineOpen(false);
+        requestLeave(href);
+      }}
+    />
+  ) : null;
+
   return (
-    <Box
-      component="main"
-      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
-    >
-      <LoadingOverlay open={busy} />
-
-      {/* ── Top bar (mirrors the course editor) ── */}
-      {author ? (
-        <CourseAuthorBar
-          courseTitle={author.courseTitle}
-          visibility={author.visibility}
-          activeClassCount={author.activeClassCount}
-          canPublish={author.isOwner && author.visibility === "DRAFT"}
-          publishing={publishing}
-          onPublish={handlePublish}
-          onNavigate={requestLeave}
-          settings={{ href: `/teach/courses/${lesson.courseId}` }}
-          previewHref={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
-        />
-      ) : (
-        <ModernBreadcrumb
-          items={[
-            {
-              label: t("teach.dashboard.title"),
-              onClick: () => requestLeave("/teach/courses"),
-            },
-            {
-              label: lesson.moduleTitle,
-              onClick: () => requestLeave(`/teach/courses/${lesson.courseId}`),
-            },
-            { label: title || t("teach.lesson.editTitle") },
-          ]}
-          sx={{ mb: 1.5 }}
-        />
-      )}
-
-      {error ? (
-        <ModernAlert severity="error" sx={{ mt: 2, mb: 1 }} onClose={() => setError(null)}>
-          {error}
-        </ModernAlert>
-      ) : null}
-
-      {author ? (
-        <Box
-          sx={{
-            display: { md: "grid" },
-            gridTemplateColumns: { md: "300px minmax(0, 1fr)" },
-            gap: { md: 4 },
-            alignItems: "start",
-            mt: 3,
-          }}
-        >
-          <Box sx={{ mb: { xs: 3, md: 0 } }}>
-            <CourseOutlineRail
-              courseId={lesson.courseId}
-              chapters={author.outline}
-              currentLessonId={lesson.id}
-              onNavigate={requestLeave}
-            />
+    <AppPage variant="workbench">
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "minmax(0, 1fr)",
+            lg: author && outlineOpen ? "280px minmax(0, 1fr)" : "minmax(0, 1fr)",
+          },
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
+        {author && outlineOpen ? (
+          <Box
+            sx={{
+              display: { xs: "none", lg: "flex" },
+              flexDirection: "column",
+              minHeight: 0,
+              borderRight: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+            }}
+          >
+            {outlineNode}
           </Box>
-          <Box sx={{ minWidth: 0 }}>{contentBody}</Box>
+        ) : null}
+
+        {author ? (
+          <Drawer
+            open={mobileOutlineOpen}
+            onClose={() => setMobileOutlineOpen(false)}
+            slotProps={{ paper: { sx: { width: 280 } } }}
+            sx={{ display: { lg: "none" } }}
+          >
+            {outlineNode}
+          </Drawer>
+        ) : null}
+
+        <Box sx={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
+          {/* ── Workbench header (đầu bài) ── */}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1.5,
+              px: 2,
+              py: 1,
+              borderBottom: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              flexShrink: 0,
+            }}
+          >
+            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", minWidth: 0 }}>
+              {author ? (
+                <>
+                  <Tooltip title={t("teach.lesson.toggleOutline")}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("teach.lesson.toggleOutline")}
+                      onClick={toggleOutline}
+                      sx={{ display: { xs: "none", lg: "inline-flex" } }}
+                    >
+                      <ChevronIcon
+                        size={18}
+                        sx={{ transform: outlineOpen ? "rotate(90deg)" : "rotate(-90deg)" }}
+                      />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title={t("teach.lesson.toggleOutline")}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("teach.lesson.toggleOutline")}
+                      onClick={() => setMobileOutlineOpen(true)}
+                      sx={{ display: { xs: "inline-flex", lg: "none" } }}
+                    >
+                      <ChevronIcon size={18} sx={{ transform: "rotate(-90deg)" }} />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              ) : null}
+
+              <Box
+                sx={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  bgcolor: "action.hover",
+                  flexShrink: 0,
+                }}
+              >
+                <LessonTypeIcon type={type as LessonType} size={18} />
+              </Box>
+
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  component="h1"
+                  variant="h6"
+                  noWrap
+                  sx={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 600,
+                    lineHeight: 1.25,
+                  }}
+                >
+                  {title || t("teach.lesson.editTitle")}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  sx={{ display: "block" }}
+                >
+                  {`${t(`teach.lessonType.${type.toLowerCase()}.label`)} · ${lesson.moduleTitle}`}
+                </Typography>
+              </Box>
+            </Stack>
+
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+              <Typography
+                variant="caption"
+                color={anyBlockError ? "error.main" : "text.secondary"}
+                sx={{ display: { xs: "none", sm: "inline" } }}
+              >
+                {anyBlockError
+                  ? t("teach.lesson.saveError")
+                  : anyBlockSaving
+                    ? t("common.saving")
+                    : anyDirty
+                      ? t("teach.lesson.unsavedChanges")
+                      : latestSavedAt
+                        ? t("teach.lesson.savedAt", { time: latestSavedAt })
+                        : ""}
+              </Typography>
+
+              <ModernButton
+                buttonVariant={anyDirty || anyBlockError ? "primary" : "ghost"}
+                size="small"
+                loading={anyBlockSaving}
+                onClick={handleWorkbenchSave}
+              >
+                {anyBlockError ? t("common.retry") : t("common.save")}
+              </ModernButton>
+
+              <Box
+                sx={{
+                  width: 1,
+                  height: 20,
+                  bgcolor: "divider",
+                  display: { xs: "none", sm: "block" },
+                }}
+              />
+
+              <Button
+                component={Link}
+                href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
+                size="small"
+                variant="outlined"
+                startIcon={<ExternalLinkIcon size={16} />}
+                sx={{ display: { xs: "none", md: "inline-flex" } }}
+              >
+                {t("teach.lesson.preview")}
+              </Button>
+
+              <ModernButton
+                buttonVariant="secondary"
+                size="small"
+                aria-haspopup="dialog"
+                startIcon={<GearIcon size={16} />}
+                onClick={() => setInfoOpen(true)}
+              >
+                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+                  {t("teach.lesson.details")}
+                </Box>
+              </ModernButton>
+            </Stack>
+          </Box>
+
+          {/* ── Toolbar portal slot (READING / DISCUSSION) ── */}
+          {type === "READING" || type === "DISCUSSION" ? (
+            <Box
+              ref={setToolbarEl}
+              sx={{
+                borderBottom: 1,
+                borderColor: "divider",
+                bgcolor: "background.paper",
+                flexShrink: 0,
+              }}
+            />
+          ) : null}
+
+          {error ? (
+            <ModernAlert severity="error" sx={{ mx: 2, mt: 1.5 }} onClose={() => setError(null)}>
+              {error}
+            </ModernAlert>
+          ) : null}
+
+          {/* ── Scroll area + 960px paper ── */}
+          <Box
+            sx={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: "auto",
+              bgcolor: "background.body",
+              p: { xs: 1.5, sm: 3 },
+            }}
+          >
+            <Box
+              data-testid="lesson-paper"
+              sx={{
+                maxWidth: 960,
+                mx: "auto",
+                bgcolor: "background.paper",
+                borderRadius: "var(--lh-radius-sm)",
+                boxShadow: 1,
+                p: { xs: 2, sm: "40px 56px" },
+              }}
+            >
+              {contentBody}
+              {author ? (
+                <Box sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: "divider" }}>
+                  <PrevNextLessons
+                    courseId={lesson.courseId}
+                    prev={neighbors.prev}
+                    next={neighbors.next}
+                    onNavigate={requestLeave}
+                  />
+                </Box>
+              ) : null}
+            </Box>
+          </Box>
+
+          {/* ── 32px Status bar ── */}
+          <Box
+            data-testid="lesson-statusbar"
+            sx={{
+              height: 32,
+              px: 2,
+              borderTop: 1,
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 2,
+              flexShrink: 0,
+            }}
+          >
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
+              {type === "READING" ? (
+                <>
+                  <Typography variant="caption" color="text.secondary">
+                    {`${wordCount.toLocaleString()} ${t("teach.lesson.stats.words")}`}
+                  </Typography>
+                  {readingMinutes > 0 ? (
+                    <Typography
+                      variant="caption"
+                      color={readingMinutes >= 30 ? "warning.dark" : "text.secondary"}
+                    >
+                      {t("teach.builder.minutes", { count: readingMinutes })}
+                    </Typography>
+                  ) : null}
+                  <Typography variant="caption" color="text.secondary">
+                    {`${imageCount} ${t("teach.lesson.stats.images")}`}
+                  </Typography>
+                </>
+              ) : type === "VIDEO" ? (
+                <Typography variant="caption" color="text.secondary">
+                  {videoSeconds != null
+                    ? formatDuration(videoSeconds)
+                    : minutes
+                      ? t("teach.builder.minutes", { count: Number(minutes) })
+                      : "—"}
+                </Typography>
+              ) : type === "QUIZ" ? (
+                <Typography variant="caption" color="text.secondary">
+                  {`${quizStats.questions} ${t("teach.lesson.quizQuestions")}`}
+                </Typography>
+              ) : null}
+            </Stack>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {autosaveOn
+                ? `${t("teach.lesson.autosave.title")}: ${autosave.intervalSec}s`
+                : t("teach.lesson.autosave.off")}
+            </Typography>
+          </Box>
         </Box>
-      ) : (
-        contentBody
-      )}
-    </Box>
+      </Box>
+    </AppPage>
   );
 }
 
@@ -1963,59 +2139,6 @@ function youTubeId(url: string): string | null {
     if (m) return m[1];
   }
   return null;
-}
-
-/**
- * Quiz question-type breakdown: a segmented distribution bar (each type a
- * proportional colour band) + a colour-keyed legend with counts. Reads as an
- * at-a-glance stat instead of a row of bordered chips.
- */
-function QuizBreakdown({ byType }: { byType: Record<string, number> }) {
-  const { t } = useTranslation();
-  const present = QUESTION_TYPES.filter((qt) => byType[qt]);
-  const total = present.reduce((s, qt) => s + byType[qt], 0);
-  if (total === 0) return null;
-  return (
-    <Box sx={{ flexBasis: "100%", mt: 0.5 }}>
-      <Box
-        sx={{
-          display: "flex",
-          height: 8,
-          borderRadius: "var(--lh-radius-pill)",
-          overflow: "hidden",
-          bgcolor: "action.hover",
-          gap: "2px",
-        }}
-      >
-        {present.map((qt) => (
-          <Box
-            key={qt}
-            sx={{ flexGrow: byType[qt], bgcolor: `${QUESTION_TYPE_META[qt].palette}.main` }}
-          />
-        ))}
-      </Box>
-      <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 2.5, rowGap: 0.75, mt: 1.25 }}>
-        {present.map((qt) => (
-          <Stack key={qt} direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-            <Box
-              sx={{
-                width: 9,
-                height: 9,
-                borderRadius: "50%",
-                bgcolor: `${QUESTION_TYPE_META[qt].palette}.main`,
-              }}
-            />
-            <Typography variant="caption" color="text.secondary">
-              {t(`teach.quiz.types.${qt}`)}
-            </Typography>
-            <Typography variant="caption" sx={{ fontWeight: 700 }}>
-              {byType[qt]}
-            </Typography>
-          </Stack>
-        ))}
-      </Stack>
-    </Box>
-  );
 }
 
 /**
