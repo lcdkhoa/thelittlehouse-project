@@ -43,7 +43,11 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => {
   }) {
     useEffect(() => {
       if (stubReadingWords > 0) {
-        onStats?.({ words: stubReadingWords, blocks: 1, minutes: Math.ceil(stubReadingWords / 200) });
+        onStats?.({
+          words: stubReadingWords,
+          blocks: 1,
+          minutes: Math.ceil(stubReadingWords / 200),
+        });
       }
     }, [onStats]);
     return <div data-testid="block-editor" />;
@@ -1008,6 +1012,33 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
       expect(within(dialog).getByDisplayValue("Updated")).toHaveAttribute("aria-invalid", "true");
     });
     expect(within(dialog).getByText(/Invalid data/i)).toBeInTheDocument();
+  });
+
+  it("M4b: server 400 with non-title field error surfaces banner inside dialog", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "errors.validation",
+          fields: { estimatedMinutes: "Must be positive" },
+        }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => {
+      expect(within(dialog).getByRole("alert")).toHaveTextContent(/Invalid data/i);
+    });
   });
 
   it("M4c: discardDialogChanges clears error so no error banner remains", async () => {

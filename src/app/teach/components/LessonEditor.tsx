@@ -796,6 +796,12 @@ export default function LessonEditor({
                 el?.scrollIntoView?.({ block: "nearest" });
               });
             }
+            const unmapped = Object.entries(resolved)
+              .filter(([k]) => k !== "title")
+              .map(([, msg]) => msg);
+            if (unmapped.length > 0) {
+              setError(unmapped.join(" · "));
+            }
             return;
           }
         }
