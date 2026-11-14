@@ -1997,6 +1997,8 @@ export default function LessonEditor({
                 <Button
                   component={Link}
                   href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   size="small"
                   variant="outlined"
                   aria-label={t("teach.lesson.preview")}

@@ -846,4 +846,11 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await openDrawer(user);
     expect(screen.getByLabelText(/^Password/)).toBeDisabled();
   });
+
+  it("M1: Preview as student link opens in a new tab", () => {
+    renderEditor();
+    const previewLink = screen.getByRole("link", { name: /preview/i });
+    expect(previewLink).toHaveAttribute("target", "_blank");
+    expect(previewLink).toHaveAttribute("rel", "noopener noreferrer");
+  });
 });
