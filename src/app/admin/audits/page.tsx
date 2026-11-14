@@ -130,28 +130,32 @@ function AdminAuditsInner() {
   };
 
   return (
-    <AppPage title={t("admin.audits.title")} count={total} description={t("admin.audits.subtitle")}>
-      <Box
-        sx={{
-          mb: 2,
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          gap: 1.5,
-        }}
-      >
-        <ModernSearchBar
-          id="admin-audits-search"
-          aria-label={t("admin.audits.actorPlaceholder")}
-          placeholder={t("admin.audits.actorPlaceholder")}
-          value={actor}
-          onChange={setActor}
-          onClear={() => setActor("")}
-        />
-        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
-        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
-      </Box>
-
+    <AppPage
+      title={t("admin.audits.title")}
+      count={total}
+      description={t("admin.audits.subtitle")}
+      toolbar={
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            gap: 1.5,
+          }}
+        >
+          <ModernSearchBar
+            id="admin-audits-search"
+            aria-label={t("admin.audits.actorPlaceholder")}
+            placeholder={t("admin.audits.actorPlaceholder")}
+            value={actor}
+            onChange={setActor}
+            onClear={() => setActor("")}
+          />
+          <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+          <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
+        </Box>
+      }
+    >
       <AuditLogsTable
         logs={logs}
         page={currentPage}

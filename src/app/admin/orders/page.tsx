@@ -272,33 +272,33 @@ function AdminOrdersInner() {
       title={t("admin.orders.title")}
       count={!loading || orders.length > 0 ? total : undefined}
       description={t("admin.orders.subtitle")}
+      toolbar={
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            gap: 1.5,
+          }}
+        >
+          <ModernSearchBar
+            id="admin-orders-search"
+            aria-label={t("admin.orders.searchPlaceholder")}
+            placeholder={t("admin.orders.searchPlaceholder")}
+            value={q}
+            onChange={setQ}
+            onClear={() => setQ("")}
+          />
+          <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+          <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
+        </Box>
+      }
     >
       {formError && (
         <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
           {formError}
         </ModernAlert>
       )}
-
-      <Box
-        sx={{
-          mb: 2,
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          gap: 1.5,
-        }}
-      >
-        <ModernSearchBar
-          id="admin-orders-search"
-          aria-label={t("admin.orders.searchPlaceholder")}
-          placeholder={t("admin.orders.searchPlaceholder")}
-          value={q}
-          onChange={setQ}
-          onClear={() => setQ("")}
-        />
-        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
-        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
-      </Box>
 
       {orders.length === 0 && !loading ? (
         <AdminEmptyState

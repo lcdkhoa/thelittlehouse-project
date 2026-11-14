@@ -82,8 +82,7 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
       title={t("admin.courses.title")}
       count={total}
       description={t("admin.courses.subtitle")}
-    >
-      <Box sx={{ mb: 2 }}>
+      toolbar={
         <CoursesToolbar
           initialQuery={q}
           initialVisibility={visibility}
@@ -99,8 +98,8 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
           }))}
           owners={owners}
         />
-      </Box>
-
+      }
+    >
       <CoursesTable
         courses={courses.map((c) => ({
           id: c.id,

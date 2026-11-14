@@ -43,5 +43,8 @@ describe("AdminUsersPage", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent("admin.users.title");
     expect(heading).toHaveTextContent("42");
+    const toolbar = container.querySelector('[data-testid="app-page-toolbar"]');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.querySelector("input")).not.toBeNull();
   });
 });

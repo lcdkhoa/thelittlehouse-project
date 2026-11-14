@@ -74,8 +74,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       count={total}
       description={t("admin.users.subtitle")}
       actions={<CreateDemoAccountsButton />}
-    >
-      <Box sx={{ mb: 2 }}>
+      toolbar={
         <UsersToolbar
           initialQuery={q}
           initialRole={role}
@@ -84,8 +83,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
           initialTier={tier}
           showDemoButton={false}
         />
-      </Box>
-
+      }
+    >
       <UsersTable
         users={users.map((u) => ({
           ...u,
