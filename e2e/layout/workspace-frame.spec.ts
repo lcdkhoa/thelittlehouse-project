@@ -87,18 +87,38 @@ async function resolveFirstTeacherCourseHref(page: Page): Promise<string> {
 }
 
 async function resolveFirstTeacherLessonHref(page: Page): Promise<string> {
-  const courseHref = await resolveFirstTeacherCourseHref(page);
-  await gotoAndConfirm(page, courseHref, new RegExp(`^${courseHref.replace(/\//g, "\\/")}`));
-  const href = await page.evaluate(() => {
-    const a = document.querySelector('a[href^="/teach/lessons/"]');
-    return a?.getAttribute("href") ?? null;
+  await gotoAndConfirm(page, "/teach/courses", /^\/teach\/courses/);
+  const courseHrefs = await page.evaluate(() => {
+    const links = Array.from(document.querySelectorAll('main a[href^="/teach/courses/"]'));
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const a of links) {
+      const h = a.getAttribute("href");
+      if (h && /^\/teach\/courses\/[^/?#]+$/.test(h) && !seen.has(h)) {
+        seen.add(h);
+        out.push(h);
+      }
+    }
+    return out;
   });
-  if (!href) {
+  if (courseHrefs.length === 0) {
     throw new Error(
-      `Không tìm thấy link bài học đầu tiên trong ${courseHref} (a[href^="/teach/lessons/"])`,
+      'Không tìm thấy link soạn khoá học nào trong /teach/courses (main a[href^="/teach/courses/"])',
     );
   }
-  return href;
+  for (const courseHref of courseHrefs) {
+    await gotoAndConfirm(page, courseHref, new RegExp(`^${courseHref.replace(/\//g, "\\/")}`));
+    const href = await page.evaluate(() => {
+      const a = document.querySelector('a[href^="/teach/lessons/"]');
+      return a?.getAttribute("href") ?? null;
+    });
+    if (href) {
+      return href;
+    }
+  }
+  throw new Error(
+    `Không tìm thấy link bài học nào trong ${courseHrefs.length} khoá học đã duyệt (a[href^="/teach/lessons/"])`,
+  );
 }
 
 async function assertNoHorizontalOverflow390(page: Page, path: string) {
