@@ -1,5 +1,7 @@
 "use client";
 
+import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
+
 import {
   Box,
   Button,
@@ -655,6 +657,12 @@ export default function LessonEditor({
       router.push(href);
     }
   };
+
+  useShellLeaveGuard((href) => {
+    if (!dirty) return false;
+    requestLeave(href);
+    return true;
+  });
 
   const handlePublish = async () => {
     setPublishing(true);

@@ -1,5 +1,7 @@
 "use client";
 
+import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
+
 import {
   Box,
   Button,
@@ -299,6 +301,12 @@ export default function CourseEditor({
       router.push(href);
     }
   };
+
+  useShellLeaveGuard((href) => {
+    if (!metaDirty) return false;
+    requestLeave(href);
+    return true;
+  });
 
   // Group the subject categories for the picker (already ordered group → sortOrder).
   const categoryGroups = useMemo(() => {
