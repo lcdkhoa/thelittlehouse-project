@@ -2585,6 +2585,15 @@ export const vi = {
       lessonCount: "{count} bài",
       noContent: "Chưa có nội dung",
     },
+    outline: {
+      backToCourse: "Về trang khoá học",
+      readiness: "{ready}/{total} có nội dung",
+      chapterMeta: "Chương {n} · {count} bài",
+      locked: "Có khoá truy cập",
+      noContent: "Chưa có nội dung",
+      prevLesson: "Bài trước",
+      nextLesson: "Bài sau",
+    },
     dashboard: {
       title: "Khoá học của tôi",
       subtitle: "Sáng tạo và quản lý khoá học, chương, cùng các bài học của bạn.",
@@ -4416,6 +4425,11 @@ export const vi = {
 
   editor: {
     toolbar: {
+      textStyle: "Kiểu chữ",
+      paragraph: "Đoạn văn",
+      align: "Căn lề",
+      insert: "Chèn",
+      more: "Công cụ khác",
       undo: "Hoàn tác (Ctrl+Z)",
       redo: "Làm lại (Ctrl+Y)",
       heading1: "Đề mục 1 (Ctrl+Alt+1)",

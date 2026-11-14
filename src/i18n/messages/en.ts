@@ -2582,6 +2582,15 @@ export const en: Messages = {
       lessonCount: "Lessons: {count}",
       noContent: "No content yet",
     },
+    outline: {
+      backToCourse: "Back to course",
+      readiness: "{ready}/{total} with content",
+      chapterMeta: "Chapter {n} · {count} lessons",
+      locked: "Access restricted",
+      noContent: "No content yet",
+      prevLesson: "Previous lesson",
+      nextLesson: "Next lesson",
+    },
     dashboard: {
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
@@ -4421,6 +4430,11 @@ export const en: Messages = {
 
   editor: {
     toolbar: {
+      textStyle: "Text style",
+      paragraph: "Paragraph",
+      align: "Align",
+      insert: "Insert",
+      more: "More tools",
       undo: "Undo (Ctrl+Z)",
       redo: "Redo (Ctrl+Y)",
       heading1: "Heading 1 (Ctrl+Alt+1)",
