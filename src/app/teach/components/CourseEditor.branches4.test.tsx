@@ -711,7 +711,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     return screen.getByRole("link", { name: "Courses" });
   }
 
-  it("navigates straight to /teach when there are no unsaved changes", async () => {
+  it("navigates straight to /teach/courses when there are no unsaved changes", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <SnackbarProvider>
@@ -726,7 +726,18 @@ describe("CourseEditor — breadcrumb leave guard", () => {
       </SnackbarProvider>,
       { locale: "en" },
     );
+    // React attaches its click handler at the root container, so a listener on
+    // `document` runs *after* the leave-guard handler has had its say — it can
+    // observe whether the click was `preventDefault()`ed (blocked) or allowed
+    // through to the Link's navigation.
+    let prevented: boolean | null = null;
+    const onClick = (e: MouseEvent) => {
+      prevented = e.defaultPrevented;
+    };
+    document.addEventListener("click", onClick);
     await user.click(myCoursesCrumb());
+    document.removeEventListener("click", onClick);
+    expect(prevented).toBe(false); // click NOT blocked ⇒ Link navigates as usual
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
