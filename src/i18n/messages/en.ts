@@ -2374,7 +2374,6 @@ export const en: Messages = {
       bulkFailed: "That action failed. Please try again.",
     },
     usage: {
-      eyebrow: "Usage",
       title: "Usage",
       subtitle: "See seats, bandwidth and storage against your plan this period ({period}).",
       panelTitle: "Your plan allowances",
@@ -2392,7 +2391,6 @@ export const en: Messages = {
         "Bandwidth is an ESTIMATE (duration × video quality), not a provider measurement, and usually reads higher than reality. Going over only shows a warning — your students keep watching normally.",
     },
     media: {
-      eyebrow: "Media",
       title: "Media library",
       subtitle: "Manage the video, audio and images used in your course content.",
       listTitle: "Media files",
@@ -3240,7 +3238,6 @@ export const en: Messages = {
       viewSubmissions: "View submissions",
     },
     bank: {
-      eyebrow: "Question bank",
       title: "Question bank",
       subtitle:
         'A reusable pool of questions across courses. Add them to a quiz with "Add from bank".',
@@ -3407,7 +3404,6 @@ export const en: Messages = {
     hub: {
       navLabel: "Classes",
       title: "My classes",
-      eyebrow: "Teaching hub",
       subtitle: "{courses} classes · {students} students",
       courseMeta: "{students} learners in course · {modules} modules · {lessons} lessons",
       studentSearch: {

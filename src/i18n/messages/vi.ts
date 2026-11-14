@@ -2372,7 +2372,6 @@ export const vi = {
       bulkFailed: "Không thực hiện được thao tác. Hãy thử lại.",
     },
     usage: {
-      eyebrow: "Hạn mức",
       title: "Mức sử dụng",
       subtitle: "Xem ghế, băng thông và dung lượng so với hạn mức gói trong kỳ {period}.",
       panelTitle: "Hạn mức gói của bạn",
@@ -2390,7 +2389,6 @@ export const vi = {
         "Băng thông là số ƯỚC TÍNH (thời lượng × chất lượng video), không phải số đo từ nhà cung cấp, và thường cao hơn thực tế. Vượt hạn mức chỉ hiện cảnh báo — học sinh của bạn vẫn xem bài bình thường.",
     },
     media: {
-      eyebrow: "Media",
       title: "Thư viện media",
       subtitle: "Quản lý video, âm thanh và hình ảnh dùng trong nội dung khoá học.",
       listTitle: "Tệp media",
@@ -3238,7 +3236,6 @@ export const vi = {
       viewSubmissions: "Xem danh sách bài nộp",
     },
     bank: {
-      eyebrow: "Ngân hàng câu hỏi",
       title: "Ngân hàng câu hỏi",
       subtitle:
         'Kho lưu trữ có thể tái sử dụng qua nhiều khoá học. Thêm nhanh vào bài kiểm tra bằng nút "Lấy từ ngân hàng".',
@@ -3402,7 +3399,6 @@ export const vi = {
     hub: {
       navLabel: "Lớp học",
       title: "Lớp học của tôi",
-      eyebrow: "Khu quản lý",
       subtitle: "{courses} khoá đang dạy · {students} học sinh",
       courseMeta: "{students} học sinh toàn khoá · {modules} chương · {lessons} bài",
       studentSearch: {
