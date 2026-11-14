@@ -46,7 +46,7 @@ export default function HeaderSearchBar({ width }: { width?: number } = {}) {
         alignItems: "center",
         height: 36,
         px: 1.5,
-        width: width !== undefined ? { sm: width } : { sm: 180, md: 260, lg: 320 },
+        width: width !== undefined ? { sm: 180, md: width } : { sm: 180, md: 260, lg: 320 },
         borderRadius: "10px",
         border: "1px solid",
         borderColor: "divider",
