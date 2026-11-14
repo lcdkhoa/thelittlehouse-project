@@ -11,8 +11,7 @@ export function openCourseMenuTile(name: string | RegExp) {
 
 export function openCourseInfo() {
   openSettingsMenu();
-  const matches = screen.getAllByText(/^(Settings|Course settings|Cài đặt chung)$/i);
-  fireEvent.click(matches[matches.length - 1]);
+  fireEvent.click(screen.getByText(/^(General settings|Cài đặt chung)$/i));
 }
 
 export function openCourseFiles() {

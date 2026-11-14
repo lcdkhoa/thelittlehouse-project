@@ -372,7 +372,7 @@ describe("TeacherToday Component", () => {
     const data = makeData();
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
 
-    expect(screen.getByText(/3 submissions waiting to be graded\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Submissions waiting to be graded: 3\./i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Grade the oldest/i })).toBeInTheDocument();
     // Overdue label en
     expect(screen.getAllByText("Overdue submissions").length).toBeGreaterThanOrEqual(1);

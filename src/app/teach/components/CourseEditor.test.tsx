@@ -165,8 +165,8 @@ describe("CourseEditor summary + readiness (Batch B)", () => {
   it("renders the module and lesson summary stats", () => {
     renderEditor(moduleFixture(), { l1: true });
     const meta = within(screen.getByTestId("page-header-meta"));
-    expect(meta.getByText("1 chapters")).toBeInTheDocument();
-    expect(meta.getByText("1 lessons")).toBeInTheDocument();
+    expect(meta.getByText("Chapters: 1")).toBeInTheDocument();
+    expect(meta.getByText("Lessons: 1")).toBeInTheDocument();
   });
 
   it("renders the readiness meter reflecting ready/total lessons", () => {
