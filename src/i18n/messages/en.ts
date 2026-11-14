@@ -740,6 +740,7 @@ export const en: Messages = {
   },
   myLearning: {
     title: "My Learning",
+    navGroup: "Learning",
     subtitle: "Pick up where you left off and track your progress.",
     completedSubtitle: "Courses you've finished. Revisit the material any time.",
     certificatesSubtitle: "Download the certificates you've earned by completing courses.",

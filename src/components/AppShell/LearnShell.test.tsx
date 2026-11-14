@@ -29,7 +29,7 @@ describe("LearnShell", () => {
 
   it("gốc khung có data-mode='learn'", () => {
     const { container } = renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
     );
@@ -37,9 +37,9 @@ describe("LearnShell", () => {
     expect(root).toBeInTheDocument();
   });
 
-  it("thanh trên (<header>) chứa 5 mục điều hướng, ô tìm kiếm, nút tài khoản", () => {
+  it("thanh trên (<header>) chứa 5 mục điều hướng trong vùng shell-topbar-mobile, ô tìm kiếm, nút tài khoản", () => {
     renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -47,7 +47,8 @@ describe("LearnShell", () => {
     const header = screen.getByRole("banner");
     expect(header).toBeInTheDocument();
 
-    const links = within(header).getAllByRole("link");
+    const mobileTopbar = within(header).getByTestId("shell-topbar-mobile");
+    const links = within(mobileTopbar).getAllByRole("link");
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/my-learning");
     expect(hrefs).toContain("/courses");
@@ -61,7 +62,7 @@ describe("LearnShell", () => {
   it("mục đang ở trên thanh trên có aria-current='page'", () => {
     vi.mocked(usePathname).mockReturnValue("/my-learning/notes");
     renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -76,7 +77,7 @@ describe("LearnShell", () => {
 
   it("thanh tab đáy (<nav> với aria-label riêng) có đúng 4 mục", () => {
     renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -93,7 +94,7 @@ describe("LearnShell", () => {
   it("mục đang ở trên thanh tab đáy có aria-current='page'", () => {
     vi.mocked(usePathname).mockReturnValue("/courses");
     renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -108,7 +109,7 @@ describe("LearnShell", () => {
 
   it("không bọc nội dung bằng thẻ main để tránh lồng landmark khi con có main (F1)", () => {
     const { container } = renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <main>Child main</main>
       </LearnShell>,
     );
@@ -117,7 +118,7 @@ describe("LearnShell", () => {
 
   it("thanh tab đáy có data-tabbar và không còn phần tử tabbar-spacer (F2)", () => {
     const { container } = renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
     );
@@ -128,7 +129,7 @@ describe("LearnShell", () => {
   it("dưới breakpoint sm có dải chip ngang 4 mục điều hướng góc học tập với longest-prefix", () => {
     vi.mocked(usePathname).mockReturnValue("/my-learning/schedule");
     const { container } = renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -153,7 +154,7 @@ describe("LearnShell", () => {
   it("tab đáy 'Hôm nay' không sáng khi đang ở /my-learning/schedule hoặc /my-learning/certificates", () => {
     vi.mocked(usePathname).mockReturnValue("/my-learning/schedule");
     const { unmount } = renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -165,7 +166,7 @@ describe("LearnShell", () => {
 
     vi.mocked(usePathname).mockReturnValue("/my-learning/certificates");
     renderWithProviders(
-      <LearnShell>
+      <LearnShell initialRail="expanded">
         <div>Content</div>
       </LearnShell>,
       { locale: "vi" },
@@ -173,5 +174,47 @@ describe("LearnShell", () => {
     const bottomNav2 = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
     const todayLink2 = within(bottomNav2).getByRole("link", { name: /hôm nay/i });
     expect(todayLink2).not.toHaveAttribute("aria-current");
+  });
+
+  it("hiển thị learn-rail với 4 mục học tập và liên kết Thư viện khoá học", () => {
+    vi.mocked(usePathname).mockReturnValue("/my-learning");
+    renderWithProviders(
+      <LearnShell initialRail="expanded">
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    const rail = screen.getByTestId("learn-rail");
+    expect(rail).toBeInTheDocument();
+    expect(rail).toHaveAttribute("data-rail", "expanded");
+
+    const links = within(rail).getAllByRole("link");
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/",
+      "/my-learning",
+      "/my-learning/schedule",
+      "/my-learning/notes",
+      "/my-learning/certificates",
+      "/courses",
+    ]);
+    expect(within(rail).getByRole("link", { name: /thư viện khoá học/i })).toHaveAttribute(
+      "href",
+      "/courses",
+    );
+    expect(within(rail).getByRole("link", { name: /hôm nay/i })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("initialRail='collapsed' truyền xuống data-rail='collapsed' trên learn-rail", () => {
+    renderWithProviders(
+      <LearnShell initialRail="collapsed">
+        <div>Content</div>
+      </LearnShell>,
+      { locale: "vi" },
+    );
+    expect(screen.getByTestId("learn-rail")).toHaveAttribute("data-rail", "collapsed");
   });
 });

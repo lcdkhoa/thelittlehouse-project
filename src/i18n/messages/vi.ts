@@ -741,6 +741,7 @@ export const vi = {
   },
   myLearning: {
     title: "Góc học tập",
+    navGroup: "Học tập",
     subtitle: "Tiếp tục bài học và theo dõi tiến độ của bạn.",
     completedSubtitle: "Các khoá học đã hoàn thành. Bạn có thể ôn tập lại bất kỳ lúc nào.",
     certificatesSubtitle: "Tải xuống các chứng chỉ bạn đã đạt được.",
