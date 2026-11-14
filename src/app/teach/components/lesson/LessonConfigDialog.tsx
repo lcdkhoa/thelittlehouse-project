@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Button, Typography, useMediaQuery, useTheme } from "@mui/material";
-import { TrashIcon, UndoIcon } from "@/components/icons";
+import { PencilIcon, TrashIcon, UndoIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -160,7 +160,7 @@ export default function LessonConfigDialog({
         <Button
           size="small"
           variant="outlined"
-          startIcon={<UndoIcon size={16} />}
+          startIcon={<PencilIcon size={16} />}
           onClick={() => setConfirmingDiscard(false)}
         >
           {t("teach.lesson.continueEditing")}
@@ -169,7 +169,7 @@ export default function LessonConfigDialog({
           size="small"
           variant="contained"
           color="warning"
-          startIcon={<TrashIcon size={16} />}
+          startIcon={<UndoIcon size={16} />}
           onClick={handleDiscardAndClose}
         >
           {t("teach.lesson.discardChanges")}
