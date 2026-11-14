@@ -224,4 +224,11 @@ describe("ErrorDetailView", () => {
       vi.useRealTimers();
     }
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
+    const { container } = renderWithProviders(<ErrorDetailView fp="fp-1" />);
+    await screen.findByRole("heading", { level: 1 });
+    expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });

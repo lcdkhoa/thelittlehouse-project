@@ -84,4 +84,14 @@ describe("AdminCourseProgressPage", () => {
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFoundMock).toHaveBeenCalled();
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
+    courseFindUnique.mockResolvedValue(baseCourse);
+    const { container } = renderWithProviders(
+      await AdminCourseProgressPage({ params: Promise.resolve({ id: "c1" }) }),
+    );
+    expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Khoá React");
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });

@@ -1133,4 +1133,11 @@ describe("UserActionsPanel", () => {
       expect(formatIp("::/64")).toBe("::/64");
     });
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+    const { container } = renderPanel();
+    expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Jane Doe");
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });
