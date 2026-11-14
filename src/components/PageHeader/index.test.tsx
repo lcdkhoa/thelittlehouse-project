@@ -42,4 +42,38 @@ describe("<PageHeader />", () => {
     expect(screen.queryByTestId("emblem")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Toán học" })).toBeInTheDocument();
   });
+
+  it("renders the count right after the title, inside the h1", () => {
+    renderWithProviders(<PageHeader title="Khoá học" count={5} />);
+    const heading = screen.getByRole("heading", { level: 1, name: /Khoá học/ });
+    expect(heading.textContent).toContain("5");
+    expect(heading.querySelector("span")?.textContent).toBe("5");
+  });
+
+  it("keeps the h1 to just the title when no count is given", () => {
+    renderWithProviders(<PageHeader title="Khoá học" />);
+    const heading = screen.getByRole("heading", { level: 1, name: "Khoá học" });
+    expect(heading.textContent).toBe("Khoá học");
+  });
+
+  it("aligns the action row to the end by default", () => {
+    renderWithProviders(
+      <PageHeader title="Khoá học" action={<button type="button">Tạo</button>} />,
+    );
+    const row = screen.getByTestId("page-header-row");
+    expect(getComputedStyle(row).alignItems).toBe("flex-end");
+  });
+
+  // §7: đầu trang phải là nhóm nút hành động CĂN ĐỈNH.
+  it("aligns the action row to the top when actionAlign is start", () => {
+    renderWithProviders(
+      <PageHeader
+        title="Khoá học"
+        action={<button type="button">Tạo</button>}
+        actionAlign="start"
+      />,
+    );
+    const row = screen.getByTestId("page-header-row");
+    expect(getComputedStyle(row).alignItems).toBe("flex-start");
+  });
 });

@@ -17,11 +17,19 @@ export type { Crumb };
 interface PageHeaderProps {
   title: string;
   subtitle?: string;
+  /** Optional count rendered right after the title, inside the same h1. */
+  count?: number | string;
   /** Small mono kicker above the title (e.g. a section/category label). */
   eyebrow?: string;
   breadcrumbs?: Crumb[];
   /** Primary action(s) shown on the right — a Button or cluster. */
   action?: React.ReactNode;
+  /**
+   * Vertical alignment of the action cluster against the title block.
+   * Defaults to `"end"` (the historical look); `"start"` pins the actions to
+   * the top edge — the §7 "đầu trang là nhóm nút hành động căn đỉnh" rule.
+   */
+  actionAlign?: "end" | "start";
   /**
    * Emblem rendered INLINE to the left of the title (e.g. a subject icon).
    * Deliberately not `action`: that slot is pinned to the right edge, so on a
@@ -41,12 +49,30 @@ const monoLabelSx = {
 export default function PageHeader({
   title,
   subtitle,
+  count,
   eyebrow,
   breadcrumbs,
   action,
+  actionAlign = "end",
   icon,
   sx,
 }: PageHeaderProps) {
+  const hasCount = count !== undefined && count !== null && count !== "";
+  const countNode = hasCount ? (
+    <Box
+      component="span"
+      sx={{
+        ml: 1,
+        fontSize: "var(--lh-text-sm)",
+        fontWeight: 500,
+        color: "text.secondary",
+        fontFamily: "var(--font-body)",
+      }}
+    >
+      {count}
+    </Box>
+  ) : null;
+
   return (
     <Box component="header" sx={{ mb: 4, ...sx }}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
@@ -55,8 +81,9 @@ export default function PageHeader({
 
       <Stack
         direction="row"
+        data-testid="page-header-row"
         sx={{
-          alignItems: "flex-end",
+          alignItems: actionAlign === "start" ? "flex-start" : "flex-end",
           justifyContent: "space-between",
           gap: 2,
           flexWrap: "wrap",
@@ -84,11 +111,13 @@ export default function PageHeader({
               <Box sx={{ display: "flex", flexShrink: 0 }}>{icon}</Box>
               <Typography variant="h3" component="h1">
                 {title}
+                {countNode}
               </Typography>
             </Stack>
           ) : (
             <Typography variant="h3" component="h1">
               {title}
+              {countNode}
             </Typography>
           )}
         </Box>
