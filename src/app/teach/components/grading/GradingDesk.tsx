@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AppPage from "@/components/AppPage";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -22,6 +23,7 @@ import { ChevronIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { resolveFieldError, serverErrorMessage, serverErrorText } from "@/lib/resolve-field-error";
+import { CHROME } from "@/styles/chrome";
 import { formatDate } from "@/utils/format";
 import type { AssignmentQuestion } from "@/lib/assignment-questions";
 import type {
@@ -647,663 +649,685 @@ export default function GradingDesk({
     : null;
 
   return (
-    <Box sx={{ maxWidth: 1400, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 } }}>
-      {/* ── Top Header ── */}
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
+    <AppPage variant="workbench">
+      <Box
         sx={{
-          justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
-          gap: 2,
-          pb: 2,
-          mb: 3,
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          px: {
+            xs: `${CHROME.pagePad.xs}px`,
+            md: `${CHROME.pagePad.md}px`,
+            lg: `${CHROME.pagePad.lg}px`,
+          },
+          py: { xs: 2, md: 3 },
         }}
       >
-        <Box>
-          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-            {courseTitle}
-          </Typography>
-          <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
-            {lessonTitle}
-          </Typography>
-          <Stack direction="row" spacing={2} sx={{ mt: 0.5, alignItems: "center" }}>
-            <Typography variant="caption" color="text.secondary">
-              {dueAt
-                ? t("teach.grading.due", {
-                    date: formatDate(dueAt, locale, { withTime: true }),
-                  })
-                : t("teach.grading.noDueDate")}
-            </Typography>
-            <Typography variant="caption" sx={{ fontWeight: 600, color: "primary.main" }}>
-              {t("teach.grading.gradedProgress", { graded: gradedCount, total: totalCount })}
-            </Typography>
-          </Stack>
-        </Box>
-        <ModernButton
-          component={Link}
-          href="/teach"
-          buttonVariant="ghost"
-          size="small"
-          startIcon={<ChevronIcon size={16} sx={{ transform: "rotate(90deg)" }} />}
+        {/* ── Top Header ── */}
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          sx={{
+            justifyContent: "space-between",
+            alignItems: { xs: "flex-start", sm: "center" },
+            gap: 2,
+            pb: 2,
+            mb: 3,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+          }}
         >
-          {t("teach.grading.backToToday")}
-        </ModernButton>
-      </Stack>
-
-      {/* ── Three Columns (Desktop) / Vertical Stack (< 900px) ── */}
-      <Grid container spacing={3}>
-        {/* ── Left Column: Student List ── */}
-        <Grid size={{ xs: 12, md: 3.5, lg: 3 }}>
-          <Box
-            sx={{
-              p: 2,
-              borderRadius: "var(--lh-radius-lg)",
-              border: "1px solid",
-              borderColor: "divider",
-              backgroundColor: "background.paper",
-            }}
-          >
-            {classFilter && (
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}
-              >
-                <Typography variant="body2" color="text.secondary">
-                  {t("teach.grading.classFilter", {
-                    title: classFilter.title ?? t("teach.class.openClassLabel"),
-                  })}
-                </Typography>
-                <MuiLink component="a" href={showAllHref} variant="body2" sx={{ fontWeight: 600 }}>
-                  {t("teach.grading.showAll")}
-                </MuiLink>
-              </Stack>
-            )}
-
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
-              {t("teach.grading.submittedGroup")} ({sortedSubmissions.length})
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              {courseTitle}
             </Typography>
-
-            <Stack
-              direction={{ xs: "row", md: "column" }}
-              spacing={1}
-              sx={{
-                overflowX: { xs: "auto", md: "hidden" },
-                overflowY: { xs: "hidden", md: "auto" },
-                maxHeight: { xs: "none", md: 450 },
-                pb: { xs: 1, md: 0 },
-                pr: { xs: 0, md: 0.5 },
-              }}
-            >
-              {sortedSubmissions.map((sub) => {
-                const isSelected = selectedKey === `sub:${sub.id}`;
-                return (
-                  <ButtonBase
-                    key={sub.id}
-                    component="div"
-                    role="button"
-                    tabIndex={0}
-                    aria-current={isSelected ? "true" : undefined}
-                    onClick={() => requestSelectStudentKey(`sub:${sub.id}`)}
-                    sx={{
-                      display: "block",
-                      textAlign: "left",
-                      width: { xs: "auto", md: "100%" },
-                      minWidth: { xs: 180, md: "auto" },
-                      maxWidth: { xs: 240, md: "none" },
-                      flexShrink: { xs: 0, md: 1 },
-                      p: 1.25,
-                      borderRadius: "var(--lh-radius-md)",
-                      cursor: "pointer",
-                      border: "1px solid",
-                      borderColor: isSelected ? "primary.main" : "divider",
-                      backgroundColor: isSelected ? "action.selected" : "background.paper",
-                      transition: "all 0.15s ease",
-                      "&:hover": {
-                        backgroundColor: "action.hover",
-                      },
-                    }}
-                  >
-                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                      <Avatar src={sub.user.image ?? undefined} sx={{ width: 28, height: 28 }}>
-                        {sub.user.name?.[0]?.toUpperCase() ?? "U"}
-                      </Avatar>
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                          {sub.user.name || sub.user.email || t("teach.grading.unnamedStudent")}
-                        </Typography>
-                        <Stack
-                          direction="row"
-                          spacing={0.5}
-                          sx={{ alignItems: "center", mt: 0.25 }}
-                        >
-                          <ModernChip
-                            size="small"
-                            tone={STATUS_TONE[sub.status]}
-                            label={t(`teach.grading.status${sub.status}`)}
-                          />
-                          {sub.grade != null && (
-                            <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                              {sub.grade}/{maxPoints}
-                            </Typography>
-                          )}
-                        </Stack>
-                      </Box>
-                    </Stack>
-                  </ButtonBase>
-                );
-              })}
+            <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>
+              {lessonTitle}
+            </Typography>
+            <Stack direction="row" spacing={2} sx={{ mt: 0.5, alignItems: "center" }}>
+              <Typography variant="caption" color="text.secondary">
+                {dueAt
+                  ? t("teach.grading.due", {
+                      date: formatDate(dueAt, locale, { withTime: true }),
+                    })
+                  : t("teach.grading.noDueDate")}
+              </Typography>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: "primary.main" }}>
+                {t("teach.grading.gradedProgress", { graded: gradedCount, total: totalCount })}
+              </Typography>
             </Stack>
-
-            {/* ── Unsubmitted (Overdue) Group ── */}
-            {overdueStudents.length > 0 && (
-              <Box sx={{ mt: 3, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center", mb: 1.5 }}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "text.secondary" }}>
-                    {t("teach.grading.unsubmittedGroup")} ({overdueStudents.length})
-                  </Typography>
-                  <ModernButton
-                    size="small"
-                    buttonVariant="secondary"
-                    loading={remindingId === "ALL"}
-                    disabled={remindingId !== null}
-                    onClick={() =>
-                      void handleSendReminder(
-                        classFilter ? overdueStudents.map((s) => s.userId) : undefined,
-                        { all: true },
-                      )
-                    }
-                  >
-                    {t("teach.grading.remindAll", { count: overdueStudents.length })}
-                  </ModernButton>
-                </Stack>
-
-                {remindAllResult && (
-                  <Box sx={{ mb: 1.5 }}>
-                    <ReminderResultNotice result={remindAllResult} variant="caption" />
-                  </Box>
-                )}
-
-                <Stack
-                  direction={{ xs: "row", md: "column" }}
-                  spacing={1}
-                  sx={{
-                    overflowX: { xs: "auto", md: "hidden" },
-                    overflowY: { xs: "hidden", md: "auto" },
-                    maxHeight: { xs: "none", md: 240 },
-                    pb: { xs: 1, md: 0 },
-                    pr: { xs: 0, md: 0.5 },
-                  }}
-                >
-                  {overdueStudents.map((ov) => {
-                    const isSelected = selectedKey === `overdue:${ov.userId}`;
-                    return (
-                      <ButtonBase
-                        key={ov.userId}
-                        component="div"
-                        role="button"
-                        tabIndex={0}
-                        aria-current={isSelected ? "true" : undefined}
-                        onClick={() => requestSelectStudentKey(`overdue:${ov.userId}`)}
-                        sx={{
-                          display: "block",
-                          textAlign: "left",
-                          width: { xs: "auto", md: "100%" },
-                          minWidth: { xs: 160, md: "auto" },
-                          maxWidth: { xs: 220, md: "none" },
-                          flexShrink: { xs: 0, md: 1 },
-                          p: 1.25,
-                          borderRadius: "var(--lh-radius-md)",
-                          cursor: "pointer",
-                          border: "1px solid",
-                          borderColor: isSelected ? "primary.main" : "divider",
-                          backgroundColor: isSelected ? "action.selected" : "background.paper",
-                          "&:hover": {
-                            backgroundColor: "action.hover",
-                          },
-                        }}
-                      >
-                        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                          {ov.name || t("teach.grading.unnamedStudent")}
-                        </Typography>
-                        <ModernChip
-                          size="small"
-                          tone="warning"
-                          label={t("teach.grading.statusOVERDUE")}
-                        />
-                      </ButtonBase>
-                    );
-                  })}
-                </Stack>
-              </Box>
-            )}
-
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", mt: 2, textAlign: "center" }}
-            >
-              {t("teach.grading.shortcutHint")}
-            </Typography>
           </Box>
-        </Grid>
-
-        {/* ── Middle Column: Submission Content / Unsubmitted State ── */}
-        <Grid size={{ xs: 12, md: 5, lg: 5.5 }}>
-          <Box
-            sx={{
-              p: 2.5,
-              borderRadius: "var(--lh-radius-lg)",
-              border: "1px solid",
-              borderColor: "divider",
-              backgroundColor: "background.paper",
-              minHeight: 450,
-            }}
+          <ModernButton
+            component={Link}
+            href="/teach"
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<ChevronIcon size={16} sx={{ transform: "rotate(90deg)" }} />}
           >
-            {!loadingSubmissions &&
-            sortedSubmissions.length === 0 &&
-            overdueStudents.length === 0 ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  py: 8,
-                  textAlign: "center",
-                }}
-              >
-                <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
-                  {t("teach.grading.emptyDesk")}
-                </Typography>
-              </Box>
-            ) : activeOverdue ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  py: 6,
-                  textAlign: "center",
-                }}
-              >
-                <Typography variant="body1" sx={{ fontWeight: 500, mb: 2 }}>
-                  {t("teach.grading.unsubmittedMessage")}
-                </Typography>
-                <ModernButton
-                  buttonVariant="secondary"
-                  loading={remindingId === activeOverdue.userId}
-                  disabled={remindingId !== null}
-                  onClick={() => void handleSendReminder([activeOverdue.userId])}
-                >
-                  {t("teach.grading.remindOne")}
-                </ModernButton>
-                {singleReminderResult && (
-                  <Box sx={{ mt: 2 }}>
-                    <ReminderResultNotice result={singleReminderResult} variant="body2" />
-                  </Box>
-                )}
-              </Box>
-            ) : (
-              <SubmissionContentView
-                detail={activeDetail}
-                questions={questions}
-                loading={loadingDetail}
-              />
-            )}
-          </Box>
-        </Grid>
+            {t("teach.grading.backToToday")}
+          </ModernButton>
+        </Stack>
 
-        {/* ── Right Column: Grading Controls ── */}
-        <Grid size={{ xs: 12, md: 3.5, lg: 3.5 }}>
-          {bannerError && (
-            <ModernAlert severity="error" sx={{ mb: 2 }}>
-              {bannerError}
-            </ModernAlert>
-          )}
-          {isCurrentDetailActive && activeDetail ? (
+        {/* ── Three Columns (Desktop) / Vertical Stack (< 900px) ── */}
+        <Grid container spacing={3}>
+          {/* ── Left Column: Student List ── */}
+          <Grid size={{ xs: 12, md: 3.5, lg: 3 }}>
             <Box
               sx={{
-                p: 2.5,
-                borderRadius: "var(--lh-radius-md)",
+                p: 2,
+                borderRadius: "var(--lh-radius-lg)",
                 border: "1px solid",
                 borderColor: "divider",
                 backgroundColor: "background.paper",
               }}
             >
-              {allDoneMessage && (
-                <ModernAlert severity="success" sx={{ mb: 2 }}>
-                  {t("teach.grading.allDone")}
-                </ModernAlert>
-              )}
-              {templateLimitBanner && (
-                <ModernAlert severity="warning" sx={{ mb: 2 }}>
-                  {t("teach.grading.templateLimitReached")}
-                </ModernAlert>
-              )}
-
-              {/* ── Scoring section ── */}
-              {questions?.length ? (
-                <Box sx={{ mb: 2.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    {questions.map((q, i) => (
-                      <ModernTextField
-                        key={q.id}
-                        id={`question-score-${q.id}`}
-                        label={t("teach.grading.questionScore", {
-                          index: i + 1,
-                          prompt: q.prompt,
-                          max: q.maxPoints,
-                        })}
-                        type="number"
-                        size="small"
-                        value={scores[i] ?? 0}
-                        onChange={(e) => {
-                          const val = Math.max(
-                            0,
-                            Math.min(q.maxPoints, Number(e.target.value) || 0),
-                          );
-                          setScores((prev) => {
-                            const next = [...prev];
-                            next[i] = val;
-                            return next;
-                          });
-                        }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              ) : rubric ? (
-                <Box sx={{ mb: 2.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    {rubric.criteria.map((c, i) => (
-                      <ModernTextField
-                        key={c.title}
-                        id={`rubric-score-${i}`}
-                        label={t("teach.grading.criteriaScore", {
-                          title: c.title,
-                          max: c.maxPoints,
-                        })}
-                        type="number"
-                        size="small"
-                        value={scores[i] ?? 0}
-                        onChange={(e) => {
-                          const val = Math.max(
-                            0,
-                            Math.min(c.maxPoints, Number(e.target.value) || 0),
-                          );
-                          setScores((prev) => {
-                            const next = [...prev];
-                            next[i] = val;
-                            return next;
-                          });
-                        }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              ) : (
-                <Box sx={{ mb: 2.5 }}>
-                  <ModernTextField
-                    id="submission-grade-input"
-                    label={t("teach.grading.gradeWithMax", { max: maxPoints })}
-                    type="number"
-                    size="small"
-                    value={grade}
-                    error={Boolean(gradeFieldError)}
-                    helperText={gradeFieldError}
-                    onChange={(e) => {
-                      const val = Math.max(0, Math.min(maxPoints, Number(e.target.value) || 0));
-                      setGrade(val);
-                      if (gradeFieldError) setGradeFieldError(null);
-                    }}
-                  />
-                </Box>
-              )}
-
-              {pointsDrift && (
-                <ModernAlert severity="warning" sx={{ mb: 2 }}>
-                  {t("teach.grading.pointsDrift")}
-                </ModernAlert>
-              )}
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* ── Feedback Textarea ── */}
-              <Box sx={{ mb: 2 }}>
-                <ModernTextField
-                  id="submission-feedback-input"
-                  label={t("teach.grading.feedback")}
-                  multiline
-                  rows={3}
-                  inputRef={feedbackInputRef}
-                  value={feedback}
-                  onChange={(e) => {
-                    setFeedback(e.target.value);
-                    if (feedbackFieldError) setFeedbackFieldError(null);
-                  }}
-                  placeholder={t("teach.grading.feedbackPlaceholder")}
-                  error={Boolean(feedbackFieldError)}
-                  helperText={feedbackFieldError}
-                />
-              </Box>
-
-              {/* ── Comment templates ── */}
-              <Box sx={{ mb: 2 }}>
+              {classFilter && (
                 <Stack
                   direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}
+                  spacing={1}
+                  sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}
                 >
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
-                    {t("teach.grading.templates")}
+                  <Typography variant="body2" color="text.secondary">
+                    {t("teach.grading.classFilter", {
+                      title: classFilter.title ?? t("teach.class.openClassLabel"),
+                    })}
                   </Typography>
-                  <ModernButton
-                    size="small"
-                    buttonVariant="ghost"
-                    loading={savingTemplate}
-                    onClick={() => void handleSaveAsTemplate()}
+                  <MuiLink
+                    component="a"
+                    href={showAllHref}
+                    variant="body2"
+                    sx={{ fontWeight: 600 }}
                   >
-                    {t("teach.grading.saveAsTemplate")}
-                  </ModernButton>
+                    {t("teach.grading.showAll")}
+                  </MuiLink>
                 </Stack>
+              )}
 
-                {templatesError ? (
-                  <Typography variant="caption" color="text.secondary">
-                    {t("teach.grading.templatesLoadError")}
-                  </Typography>
-                ) : (
-                  <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
-                    {templates.map((tpl) => (
-                      <Box
-                        key={tpl.id}
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          borderRadius: "var(--lh-radius-md)",
-                          border: "1px solid",
-                          borderColor: "divider",
-                          backgroundColor: "background.paper",
-                          maxWidth: 220,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <ButtonBase
-                          component="button"
-                          type="button"
-                          tabIndex={0}
-                          onClick={() => handleInsertTemplate(tpl.text)}
-                          sx={{
-                            px: 1,
-                            py: 0.5,
-                            textAlign: "left",
-                            minWidth: 0,
-                            flex: 1,
-                            "&:hover": { backgroundColor: "action.hover" },
-                          }}
-                        >
-                          <Typography variant="caption" noWrap>
-                            {tpl.text}
-                          </Typography>
-                        </ButtonBase>
-                        <IconButton
-                          size="small"
-                          aria-label={t("teach.grading.deleteTemplate")}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget(tpl);
-                          }}
-                          sx={{ p: 0.25, mr: 0.5 }}
-                        >
-                          <TrashIcon size={12} />
-                        </IconButton>
-                      </Box>
-                    ))}
-                  </Stack>
-                )}
-              </Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
+                {t("teach.grading.submittedGroup")} ({sortedSubmissions.length})
+              </Typography>
 
-              {/* ── Feedback Preview (Hand font) ── */}
-              <Box
-                data-hand="feedback-preview"
+              <Stack
+                direction={{ xs: "row", md: "column" }}
+                spacing={1}
                 sx={{
-                  p: 1.5,
-                  borderRadius: "var(--lh-radius-md)",
-                  border: "1px dashed",
-                  borderColor: "divider",
-                  backgroundColor: "background.paper",
-                  minHeight: 50,
-                  fontFamily: "var(--lh-font-hand)",
-                  lineHeight: 1.4,
-                  whiteSpace: "pre-wrap",
-                  mb: 2.5,
+                  overflowX: { xs: "auto", md: "hidden" },
+                  overflowY: { xs: "hidden", md: "auto" },
+                  maxHeight: { xs: "none", md: 450 },
+                  pb: { xs: 1, md: 0 },
+                  pr: { xs: 0, md: 0.5 },
                 }}
               >
-                {feedback || (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontStyle: "italic", fontFamily: "inherit" }}
-                  >
-                    {t("teach.grading.feedbackPreview")}
-                  </Typography>
-                )}
-              </Box>
-
-              {/* ── Action Buttons ── */}
-              {/* "Trả bài, sang em tiếp theo" is the ONLY primary button on the screen */}
-              <Stack spacing={1}>
-                <ModernButton
-                  buttonVariant="primary"
-                  loading={savingGrade}
-                  disabled={
-                    savingGrade ||
-                    returningGrade ||
-                    loadingDetail ||
-                    !activeDetail ||
-                    activeDetail.id !== currentSubId
-                  }
-                  onClick={() => void handleSaveGrade("GRADED")}
-                  fullWidth
-                >
-                  {t("teach.grading.returnAndNext")}
-                </ModernButton>
-
-                <ModernButton
-                  buttonVariant="secondary"
-                  loading={returningGrade}
-                  disabled={
-                    savingGrade ||
-                    returningGrade ||
-                    loadingDetail ||
-                    !activeDetail ||
-                    activeDetail.id !== currentSubId
-                  }
-                  onClick={() => void handleSaveGrade("RETURNED")}
-                  fullWidth
-                >
-                  {t("teach.grading.returnForRevision")}
-                </ModernButton>
+                {sortedSubmissions.map((sub) => {
+                  const isSelected = selectedKey === `sub:${sub.id}`;
+                  return (
+                    <ButtonBase
+                      key={sub.id}
+                      component="div"
+                      role="button"
+                      tabIndex={0}
+                      aria-current={isSelected ? "true" : undefined}
+                      onClick={() => requestSelectStudentKey(`sub:${sub.id}`)}
+                      sx={{
+                        display: "block",
+                        textAlign: "left",
+                        width: { xs: "auto", md: "100%" },
+                        minWidth: { xs: 180, md: "auto" },
+                        maxWidth: { xs: 240, md: "none" },
+                        flexShrink: { xs: 0, md: 1 },
+                        p: 1.25,
+                        borderRadius: "var(--lh-radius-md)",
+                        cursor: "pointer",
+                        border: "1px solid",
+                        borderColor: isSelected ? "primary.main" : "divider",
+                        backgroundColor: isSelected ? "action.selected" : "background.paper",
+                        transition: "all 0.15s ease",
+                        "&:hover": {
+                          backgroundColor: "action.hover",
+                        },
+                      }}
+                    >
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                        <Avatar src={sub.user.image ?? undefined} sx={{ width: 28, height: 28 }}>
+                          {sub.user.name?.[0]?.toUpperCase() ?? "U"}
+                        </Avatar>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                            {sub.user.name || sub.user.email || t("teach.grading.unnamedStudent")}
+                          </Typography>
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
+                            sx={{ alignItems: "center", mt: 0.25 }}
+                          >
+                            <ModernChip
+                              size="small"
+                              tone={STATUS_TONE[sub.status]}
+                              label={t(`teach.grading.status${sub.status}`)}
+                            />
+                            {sub.grade != null && (
+                              <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                                {sub.grade}/{maxPoints}
+                              </Typography>
+                            )}
+                          </Stack>
+                        </Box>
+                      </Stack>
+                    </ButtonBase>
+                  );
+                })}
               </Stack>
+
+              {/* ── Unsubmitted (Overdue) Group ── */}
+              {overdueStudents.length > 0 && (
+                <Box sx={{ mt: 3, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
+                  <Stack
+                    direction="row"
+                    sx={{ justifyContent: "space-between", alignItems: "center", mb: 1.5 }}
+                  >
+                    <Typography
+                      variant="subtitle2"
+                      sx={{ fontWeight: 700, color: "text.secondary" }}
+                    >
+                      {t("teach.grading.unsubmittedGroup")} ({overdueStudents.length})
+                    </Typography>
+                    <ModernButton
+                      size="small"
+                      buttonVariant="secondary"
+                      loading={remindingId === "ALL"}
+                      disabled={remindingId !== null}
+                      onClick={() =>
+                        void handleSendReminder(
+                          classFilter ? overdueStudents.map((s) => s.userId) : undefined,
+                          { all: true },
+                        )
+                      }
+                    >
+                      {t("teach.grading.remindAll", { count: overdueStudents.length })}
+                    </ModernButton>
+                  </Stack>
+
+                  {remindAllResult && (
+                    <Box sx={{ mb: 1.5 }}>
+                      <ReminderResultNotice result={remindAllResult} variant="caption" />
+                    </Box>
+                  )}
+
+                  <Stack
+                    direction={{ xs: "row", md: "column" }}
+                    spacing={1}
+                    sx={{
+                      overflowX: { xs: "auto", md: "hidden" },
+                      overflowY: { xs: "hidden", md: "auto" },
+                      maxHeight: { xs: "none", md: 240 },
+                      pb: { xs: 1, md: 0 },
+                      pr: { xs: 0, md: 0.5 },
+                    }}
+                  >
+                    {overdueStudents.map((ov) => {
+                      const isSelected = selectedKey === `overdue:${ov.userId}`;
+                      return (
+                        <ButtonBase
+                          key={ov.userId}
+                          component="div"
+                          role="button"
+                          tabIndex={0}
+                          aria-current={isSelected ? "true" : undefined}
+                          onClick={() => requestSelectStudentKey(`overdue:${ov.userId}`)}
+                          sx={{
+                            display: "block",
+                            textAlign: "left",
+                            width: { xs: "auto", md: "100%" },
+                            minWidth: { xs: 160, md: "auto" },
+                            maxWidth: { xs: 220, md: "none" },
+                            flexShrink: { xs: 0, md: 1 },
+                            p: 1.25,
+                            borderRadius: "var(--lh-radius-md)",
+                            cursor: "pointer",
+                            border: "1px solid",
+                            borderColor: isSelected ? "primary.main" : "divider",
+                            backgroundColor: isSelected ? "action.selected" : "background.paper",
+                            "&:hover": {
+                              backgroundColor: "action.hover",
+                            },
+                          }}
+                        >
+                          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                            {ov.name || t("teach.grading.unnamedStudent")}
+                          </Typography>
+                          <ModernChip
+                            size="small"
+                            tone="warning"
+                            label={t("teach.grading.statusOVERDUE")}
+                          />
+                        </ButtonBase>
+                      );
+                    })}
+                  </Stack>
+                </Box>
+              )}
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block", mt: 2, textAlign: "center" }}
+              >
+                {t("teach.grading.shortcutHint")}
+              </Typography>
             </Box>
-          ) : null}
+          </Grid>
+
+          {/* ── Middle Column: Submission Content / Unsubmitted State ── */}
+          <Grid size={{ xs: 12, md: 5, lg: 5.5 }}>
+            <Box
+              sx={{
+                p: 2.5,
+                borderRadius: "var(--lh-radius-lg)",
+                border: "1px solid",
+                borderColor: "divider",
+                backgroundColor: "background.paper",
+                minHeight: 450,
+              }}
+            >
+              {!loadingSubmissions &&
+              sortedSubmissions.length === 0 &&
+              overdueStudents.length === 0 ? (
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    py: 8,
+                    textAlign: "center",
+                  }}
+                >
+                  <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    {t("teach.grading.emptyDesk")}
+                  </Typography>
+                </Box>
+              ) : activeOverdue ? (
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    py: 6,
+                    textAlign: "center",
+                  }}
+                >
+                  <Typography variant="body1" sx={{ fontWeight: 500, mb: 2 }}>
+                    {t("teach.grading.unsubmittedMessage")}
+                  </Typography>
+                  <ModernButton
+                    buttonVariant="secondary"
+                    loading={remindingId === activeOverdue.userId}
+                    disabled={remindingId !== null}
+                    onClick={() => void handleSendReminder([activeOverdue.userId])}
+                  >
+                    {t("teach.grading.remindOne")}
+                  </ModernButton>
+                  {singleReminderResult && (
+                    <Box sx={{ mt: 2 }}>
+                      <ReminderResultNotice result={singleReminderResult} variant="body2" />
+                    </Box>
+                  )}
+                </Box>
+              ) : (
+                <SubmissionContentView
+                  detail={activeDetail}
+                  questions={questions}
+                  loading={loadingDetail}
+                />
+              )}
+            </Box>
+          </Grid>
+
+          {/* ── Right Column: Grading Controls ── */}
+          <Grid size={{ xs: 12, md: 3.5, lg: 3.5 }}>
+            {bannerError && (
+              <ModernAlert severity="error" sx={{ mb: 2 }}>
+                {bannerError}
+              </ModernAlert>
+            )}
+            {isCurrentDetailActive && activeDetail ? (
+              <Box
+                sx={{
+                  p: 2.5,
+                  borderRadius: "var(--lh-radius-md)",
+                  border: "1px solid",
+                  borderColor: "divider",
+                  backgroundColor: "background.paper",
+                }}
+              >
+                {allDoneMessage && (
+                  <ModernAlert severity="success" sx={{ mb: 2 }}>
+                    {t("teach.grading.allDone")}
+                  </ModernAlert>
+                )}
+                {templateLimitBanner && (
+                  <ModernAlert severity="warning" sx={{ mb: 2 }}>
+                    {t("teach.grading.templateLimitReached")}
+                  </ModernAlert>
+                )}
+
+                {/* ── Scoring section ── */}
+                {questions?.length ? (
+                  <Box sx={{ mb: 2.5 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                      {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
+                    </Typography>
+                    <Stack spacing={1.5}>
+                      {questions.map((q, i) => (
+                        <ModernTextField
+                          key={q.id}
+                          id={`question-score-${q.id}`}
+                          label={t("teach.grading.questionScore", {
+                            index: i + 1,
+                            prompt: q.prompt,
+                            max: q.maxPoints,
+                          })}
+                          type="number"
+                          size="small"
+                          value={scores[i] ?? 0}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              0,
+                              Math.min(q.maxPoints, Number(e.target.value) || 0),
+                            );
+                            setScores((prev) => {
+                              const next = [...prev];
+                              next[i] = val;
+                              return next;
+                            });
+                          }}
+                        />
+                      ))}
+                    </Stack>
+                  </Box>
+                ) : rubric ? (
+                  <Box sx={{ mb: 2.5 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                      {t("teach.grading.gradeWithMax", { max: maxPoints })}: {effectiveGrade}
+                    </Typography>
+                    <Stack spacing={1.5}>
+                      {rubric.criteria.map((c, i) => (
+                        <ModernTextField
+                          key={c.title}
+                          id={`rubric-score-${i}`}
+                          label={t("teach.grading.criteriaScore", {
+                            title: c.title,
+                            max: c.maxPoints,
+                          })}
+                          type="number"
+                          size="small"
+                          value={scores[i] ?? 0}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              0,
+                              Math.min(c.maxPoints, Number(e.target.value) || 0),
+                            );
+                            setScores((prev) => {
+                              const next = [...prev];
+                              next[i] = val;
+                              return next;
+                            });
+                          }}
+                        />
+                      ))}
+                    </Stack>
+                  </Box>
+                ) : (
+                  <Box sx={{ mb: 2.5 }}>
+                    <ModernTextField
+                      id="submission-grade-input"
+                      label={t("teach.grading.gradeWithMax", { max: maxPoints })}
+                      type="number"
+                      size="small"
+                      value={grade}
+                      error={Boolean(gradeFieldError)}
+                      helperText={gradeFieldError}
+                      onChange={(e) => {
+                        const val = Math.max(0, Math.min(maxPoints, Number(e.target.value) || 0));
+                        setGrade(val);
+                        if (gradeFieldError) setGradeFieldError(null);
+                      }}
+                    />
+                  </Box>
+                )}
+
+                {pointsDrift && (
+                  <ModernAlert severity="warning" sx={{ mb: 2 }}>
+                    {t("teach.grading.pointsDrift")}
+                  </ModernAlert>
+                )}
+
+                <Divider sx={{ my: 2 }} />
+
+                {/* ── Feedback Textarea ── */}
+                <Box sx={{ mb: 2 }}>
+                  <ModernTextField
+                    id="submission-feedback-input"
+                    label={t("teach.grading.feedback")}
+                    multiline
+                    rows={3}
+                    inputRef={feedbackInputRef}
+                    value={feedback}
+                    onChange={(e) => {
+                      setFeedback(e.target.value);
+                      if (feedbackFieldError) setFeedbackFieldError(null);
+                    }}
+                    placeholder={t("teach.grading.feedbackPlaceholder")}
+                    error={Boolean(feedbackFieldError)}
+                    helperText={feedbackFieldError}
+                  />
+                </Box>
+
+                {/* ── Comment templates ── */}
+                <Box sx={{ mb: 2 }}>
+                  <Stack
+                    direction="row"
+                    sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}
+                  >
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
+                      {t("teach.grading.templates")}
+                    </Typography>
+                    <ModernButton
+                      size="small"
+                      buttonVariant="ghost"
+                      loading={savingTemplate}
+                      onClick={() => void handleSaveAsTemplate()}
+                    >
+                      {t("teach.grading.saveAsTemplate")}
+                    </ModernButton>
+                  </Stack>
+
+                  {templatesError ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {t("teach.grading.templatesLoadError")}
+                    </Typography>
+                  ) : (
+                    <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                      {templates.map((tpl) => (
+                        <Box
+                          key={tpl.id}
+                          sx={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            borderRadius: "var(--lh-radius-md)",
+                            border: "1px solid",
+                            borderColor: "divider",
+                            backgroundColor: "background.paper",
+                            maxWidth: 220,
+                            overflow: "hidden",
+                          }}
+                        >
+                          <ButtonBase
+                            component="button"
+                            type="button"
+                            tabIndex={0}
+                            onClick={() => handleInsertTemplate(tpl.text)}
+                            sx={{
+                              px: 1,
+                              py: 0.5,
+                              textAlign: "left",
+                              minWidth: 0,
+                              flex: 1,
+                              "&:hover": { backgroundColor: "action.hover" },
+                            }}
+                          >
+                            <Typography variant="caption" noWrap>
+                              {tpl.text}
+                            </Typography>
+                          </ButtonBase>
+                          <IconButton
+                            size="small"
+                            aria-label={t("teach.grading.deleteTemplate")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(tpl);
+                            }}
+                            sx={{ p: 0.25, mr: 0.5 }}
+                          >
+                            <TrashIcon size={12} />
+                          </IconButton>
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
+                </Box>
+
+                {/* ── Feedback Preview (Hand font) ── */}
+                <Box
+                  data-hand="feedback-preview"
+                  sx={{
+                    p: 1.5,
+                    borderRadius: "var(--lh-radius-md)",
+                    border: "1px dashed",
+                    borderColor: "divider",
+                    backgroundColor: "background.paper",
+                    minHeight: 50,
+                    fontFamily: "var(--lh-font-hand)",
+                    lineHeight: 1.4,
+                    whiteSpace: "pre-wrap",
+                    mb: 2.5,
+                  }}
+                >
+                  {feedback || (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ fontStyle: "italic", fontFamily: "inherit" }}
+                    >
+                      {t("teach.grading.feedbackPreview")}
+                    </Typography>
+                  )}
+                </Box>
+
+                {/* ── Action Buttons ── */}
+                {/* "Trả bài, sang em tiếp theo" is the ONLY primary button on the screen */}
+                <Stack spacing={1}>
+                  <ModernButton
+                    buttonVariant="primary"
+                    loading={savingGrade}
+                    disabled={
+                      savingGrade ||
+                      returningGrade ||
+                      loadingDetail ||
+                      !activeDetail ||
+                      activeDetail.id !== currentSubId
+                    }
+                    onClick={() => void handleSaveGrade("GRADED")}
+                    fullWidth
+                  >
+                    {t("teach.grading.returnAndNext")}
+                  </ModernButton>
+
+                  <ModernButton
+                    buttonVariant="secondary"
+                    loading={returningGrade}
+                    disabled={
+                      savingGrade ||
+                      returningGrade ||
+                      loadingDetail ||
+                      !activeDetail ||
+                      activeDetail.id !== currentSubId
+                    }
+                    onClick={() => void handleSaveGrade("RETURNED")}
+                    fullWidth
+                  >
+                    {t("teach.grading.returnForRevision")}
+                  </ModernButton>
+                </Stack>
+              </Box>
+            ) : null}
+          </Grid>
         </Grid>
-      </Grid>
 
-      {/* ── Delete Template Confirmation Dialog ── */}
-      <ModernDialog
-        open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        title={t("teach.grading.deleteTemplate")}
-        footer={
-          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-            <ModernButton
-              buttonVariant="ghost"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deletingTemplate}
-            >
-              {t("common.cancel")}
-            </ModernButton>
-            <ModernButton
-              buttonVariant="danger"
-              loading={deletingTemplate}
-              onClick={() => void handleDeleteTemplate()}
-            >
-              {t("common.delete")}
-            </ModernButton>
-          </Stack>
-        }
-      >
-        <Typography variant="body2">{t("teach.grading.deleteTemplateConfirm")}</Typography>
-      </ModernDialog>
+        {/* ── Delete Template Confirmation Dialog ── */}
+        <ModernDialog
+          open={Boolean(deleteTarget)}
+          onClose={() => setDeleteTarget(null)}
+          title={t("teach.grading.deleteTemplate")}
+          footer={
+            <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+              <ModernButton
+                buttonVariant="ghost"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingTemplate}
+              >
+                {t("common.cancel")}
+              </ModernButton>
+              <ModernButton
+                buttonVariant="danger"
+                loading={deletingTemplate}
+                onClick={() => void handleDeleteTemplate()}
+              >
+                {t("common.delete")}
+              </ModernButton>
+            </Stack>
+          }
+        >
+          <Typography variant="body2">{t("teach.grading.deleteTemplateConfirm")}</Typography>
+        </ModernDialog>
 
-      {/* ── Unsaved Changes Confirmation Dialog ── */}
-      <ModernDialog
-        open={confirmLeaveOpen}
-        onClose={() => {
-          setConfirmLeaveOpen(false);
-          setPendingTargetKey(null);
-        }}
-        title={t("teach.grading.confirmLeaveTitle")}
-        footer={
-          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-            <ModernButton
-              buttonVariant="ghost"
-              onClick={() => {
-                setConfirmLeaveOpen(false);
-                setPendingTargetKey(null);
-              }}
-            >
-              {t("teach.grading.confirmLeaveStay")}
-            </ModernButton>
-            <ModernButton
-              buttonVariant="danger"
-              onClick={() => {
-                setConfirmLeaveOpen(false);
-                if (pendingTargetKey) {
-                  selectStudentKey(pendingTargetKey);
+        {/* ── Unsaved Changes Confirmation Dialog ── */}
+        <ModernDialog
+          open={confirmLeaveOpen}
+          onClose={() => {
+            setConfirmLeaveOpen(false);
+            setPendingTargetKey(null);
+          }}
+          title={t("teach.grading.confirmLeaveTitle")}
+          footer={
+            <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+              <ModernButton
+                buttonVariant="ghost"
+                onClick={() => {
+                  setConfirmLeaveOpen(false);
                   setPendingTargetKey(null);
-                }
-              }}
-            >
-              {t("teach.grading.confirmLeaveAction")}
-            </ModernButton>
-          </Stack>
-        }
-      >
-        <Typography variant="body2">{t("teach.grading.confirmLeaveMessage")}</Typography>
-      </ModernDialog>
-    </Box>
+                }}
+              >
+                {t("teach.grading.confirmLeaveStay")}
+              </ModernButton>
+              <ModernButton
+                buttonVariant="danger"
+                onClick={() => {
+                  setConfirmLeaveOpen(false);
+                  if (pendingTargetKey) {
+                    selectStudentKey(pendingTargetKey);
+                    setPendingTargetKey(null);
+                  }
+                }}
+              >
+                {t("teach.grading.confirmLeaveAction")}
+              </ModernButton>
+            </Stack>
+          }
+        >
+          <Typography variant="body2">{t("teach.grading.confirmLeaveMessage")}</Typography>
+        </ModernDialog>
+      </Box>
+    </AppPage>
   );
 }

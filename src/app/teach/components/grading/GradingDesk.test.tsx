@@ -1560,4 +1560,15 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(href).toContain("submission=sub-1-early");
     expect(href).toContain("student=u-1");
   });
+
+  it("bọc trong AppPage workbench và không còn maxWidth 1400", async () => {
+    const { container } = renderDesk();
+    await screen.findByPlaceholderText("Write feedback for the student…");
+
+    const mains = container.querySelectorAll('main[data-app-page="workbench"]');
+    expect(mains).toHaveLength(1);
+    const scrollBox = mains[0].firstElementChild as HTMLElement | null;
+    expect(scrollBox).not.toBeNull();
+    expect(getComputedStyle(scrollBox!).maxWidth).not.toBe("1400px");
+  });
 });
