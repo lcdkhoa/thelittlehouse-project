@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { TEACH_RAIL_WIDTH } from "@/components/AppShell/TeachShell";
+import { CHROME } from "./chrome";
 import { createBrandTheme, createThemeSkin } from "./theme";
 
 describe("skin themes", () => {
@@ -127,17 +127,54 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     expect(learn["--lh-gutter"]).toBe("40px");
   });
 
-  it("khai báo biến dải hoa văn mặc định và độ dịch rail cho khu giáo viên", () => {
+  it("khai báo hệ biến khung và dải hoa văn mặc định ở :root", () => {
     const root = overrides()[":root"];
-    expect(root["--lh-pattern-band"]).toBe("1328px");
+    expect(root["--lh-pattern-band"]).toBe("calc(var(--lh-page-max) + 2 * var(--lh-page-pad))");
     expect(root["--lh-pattern-shift"]).toBe("0px");
+    expect(root["--lh-page-max"]).toBe("1440px");
+    expect(root["--lh-rail-w"]).toBe("248px");
+    expect(root["--lh-rail-w-collapsed"]).toBe("72px");
+    expect(root["--lh-topbar-h"]).toBe("64px");
+    expect(root["--lh-control-h"]).toBe("36px");
+    expect(root["--lh-nav-row"]).toBe("40px");
+    expect(root["--lh-page-pad"]).toBe("16px");
+  });
 
-    const teachBody = overrides()['body:has([data-mode="teach"])'];
-    expect(teachBody).toBeDefined();
-    expect(teachBody["--lh-pattern-shift"]).toBe("120px");
-    // TEACH_RAIL_WIDTH (240px) phải khớp với --lh-pattern-shift (120px = 240/2) trong theme
-    const shift = parseInt(teachBody["--lh-pattern-shift"] as string, 10);
-    expect(TEACH_RAIL_WIDTH).toBe(shift * 2);
+  it("nới --lh-page-pad theo bề rộng: 900px → 24px, 1200px → 32px", () => {
+    const md = overrides()["@media (min-width: 900px)"] as Record<string, Record<string, unknown>>;
+    expect(md).toBeDefined();
+    expect(md[":root"]["--lh-page-pad"]).toBe("24px");
+
+    const lg = overrides()["@media (min-width: 1200px)"] as Record<string, Record<string, unknown>>;
+    expect(lg).toBeDefined();
+    expect(lg[":root"]["--lh-page-pad"]).toBe("32px");
+  });
+
+  it("dịch dải hoa văn nửa bề rộng rail đang mở", () => {
+    const expanded = overrides()['body:has([data-rail="expanded"])'];
+    const collapsed = overrides()['body:has([data-rail="collapsed"])'];
+    expect(expanded).toBeDefined();
+    expect(collapsed).toBeDefined();
+    expect(expanded["--lh-pattern-shift"]).toBe("124px");
+    expect(collapsed["--lh-pattern-shift"]).toBe("36px");
+    // Nửa bề rộng rail — cùng nguồn CHROME, không gõ số lần hai.
+    expect(expanded["--lh-pattern-shift"]).toBe(`${CHROME.railWidth / 2}px`);
+    expect(collapsed["--lh-pattern-shift"]).toBe(`${CHROME.railWidthCollapsed / 2}px`);
+  });
+
+  it("trả dải hoa văn về giữa dưới 900px bất kể data-rail", () => {
+    const media = overrides()["@media (max-width: 899.95px)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media).toBeDefined();
+    const selector = Object.keys(media).find((k) => k.includes("data-rail"));
+    expect(selector).toBeDefined();
+    expect(media[selector as string]["--lh-pattern-shift"]).toBe("0px");
+  });
+
+  it("không còn luật dịch dải hoa văn riêng cho khu giáo viên", () => {
+    expect(overrides()['body:has([data-mode="teach"])']).toBeUndefined();
   });
 
   it("lớp body::before có mask-image (và WebkitMaskImage) chứa band và shift", () => {
