@@ -134,7 +134,8 @@ describe("LessonEditor — completion criteria save", () => {
     const threshold = await screen.findByPlaceholderText("30");
     await user.type(threshold, "0");
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /save lesson configuration/i }));
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it("saves the completionEnforced toggle", async () => {

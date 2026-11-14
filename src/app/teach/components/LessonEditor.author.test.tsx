@@ -156,7 +156,7 @@ describe("LessonEditor with author prop (Task 4)", () => {
 
   it("không thay đổi ⇒ bấm bài khác trên rail push đúng href", () => {
     renderEditor();
-    fireEvent.click(screen.getByText("Bài học 2"));
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
     expect(routerMock.push).toHaveBeenCalledWith("/teach/lessons/l2");
   });
 
@@ -165,7 +165,7 @@ describe("LessonEditor with author prop (Task 4)", () => {
     // Tạo thay đổi qua BlockEditor onDirtyChange
     fireEvent.click(screen.getByText("make-dirty"));
 
-    fireEvent.click(screen.getByText("Bài học 2"));
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
 
     // Chưa được điều hướng ngay
     expect(routerMock.push).not.toHaveBeenCalled();
@@ -184,89 +184,8 @@ describe("LessonEditor with author prop (Task 4)", () => {
     expect(screen.queryByRole("button", { name: /Công khai khoá/i })).not.toBeInTheDocument();
   });
 
-  it("chủ khoá DRAFT có nút và bấm ⇒ PATCH /api/courses/<id> { visibility: 'PUBLIC' }", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ success: true }),
-    } as Response);
-
+  it("chủ khoá DRAFT cũng không còn nút Công khai trên trang soạn bài", () => {
     renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    const publishBtn = screen.getByRole("button", { name: /Công khai khoá/i });
-    expect(publishBtn).toBeInTheDocument();
-
-    fireEvent.click(publishBtn);
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "/api/courses/c1",
-        expect.objectContaining({
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visibility: "PUBLIC" }),
-        }),
-      );
-    });
-
-    expect(routerMock.refresh).toHaveBeenCalled();
-    fetchSpy.mockRestore();
-  });
-
-  it("handlePublish gặp lỗi 403 ⇒ hiện banner role alert mang thông điệp lỗi, không toast", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: false,
-      status: 403,
-      json: async () => ({ success: false, error: "Chỉ chủ khoá mới được công khai" }),
-    } as Response);
-
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
-
-    await waitFor(() => {
-      const alert = screen.getByRole("alert");
-      expect(alert).toBeInTheDocument();
-      expect(alert).toHaveTextContent("Chỉ chủ khoá mới được công khai");
-    });
-
-    expect(snackbarErrorMock).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
-  });
-
-  it("handlePublish gặp lỗi 500 ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      json: async () => ({ success: false, error: "Lỗi máy chủ nội bộ" }),
-    } as Response);
-
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
-
-    await waitFor(() => {
-      expect(snackbarErrorMock).toHaveBeenCalledWith("Lỗi máy chủ nội bộ");
-    });
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fetchSpy.mockRestore();
-  });
-
-  it("handlePublish gặp lỗi mạng (fetch reject) ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockRejectedValueOnce(new Error("Mất kết nối mạng"));
-
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
-
-    await waitFor(() => {
-      expect(snackbarErrorMock).toHaveBeenCalled();
-    });
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fetchSpy.mockRestore();
+    expect(screen.queryByRole("button", { name: /Công khai khoá/i })).not.toBeInTheDocument();
   });
 });

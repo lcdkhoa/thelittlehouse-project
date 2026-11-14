@@ -203,6 +203,7 @@ describe("LessonEditor — validation guards (D-199)", () => {
     await openDetails(user);
     fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "0" } });
     // Inline validation error, not a generic toast; Save is disabled.
-    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
