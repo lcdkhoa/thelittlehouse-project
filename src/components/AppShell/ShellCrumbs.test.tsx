@@ -13,13 +13,20 @@ vi.mock("next/link", () => ({
     children,
     onClick,
     className,
+    title,
   }: {
     href?: unknown;
     children?: ReactNode;
     onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
     className?: string;
+    title?: string;
   }) => (
-    <a href={typeof href === "string" ? href : "#"} onClick={onClick} className={className}>
+    <a
+      href={typeof href === "string" ? href : "#"}
+      onClick={onClick}
+      className={className}
+      title={title}
+    >
       {children}
     </a>
   ),
