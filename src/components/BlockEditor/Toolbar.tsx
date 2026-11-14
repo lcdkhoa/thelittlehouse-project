@@ -14,6 +14,7 @@ import {
   ItalicIcon,
   LightbulbIcon,
   LockIcon,
+  MoreVertIcon,
   NumberedListIcon,
   QuoteIcon,
   RedoIcon,
@@ -24,7 +25,17 @@ import {
   UndoIcon,
   VideoIcon,
 } from "@/components/icons";
-import { Box, Divider, IconButton, ToggleButton, Tooltip } from "@mui/material";
+import {
+  Box,
+  Button,
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useState } from "react";
@@ -44,6 +55,10 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
   const router = useRouter();
   const [, force] = useReducer((x) => x + 1, 0);
   const [media, setMedia] = useState<null | "image" | "video" | "embed">(null);
+  const [textStyleAnchor, setTextStyleAnchor] = useState<null | HTMLElement>(null);
+  const [alignAnchor, setAlignAnchor] = useState<null | HTMLElement>(null);
+  const [insertAnchor, setInsertAnchor] = useState<null | HTMLElement>(null);
+  const [moreAnchor, setMoreAnchor] = useState<null | HTMLElement>(null);
   // Gate THƯƠNG MẠI, resolve trên tier CHỦ KHOÁ (D-219) — không phải actor, nếu
   // không thì co-teacher tier khác chủ khoá sẽ thấy ổ khoá sai. Server KHÔNG
   // kiểm key này (quyết định owner, spec 2026-08-04 §6.2/§9.6); server chỉ kiểm
@@ -95,11 +110,26 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
     </Tooltip>
   );
 
+  const currentTextStyleLabel = editor.isActive("heading", { level: 1 })
+    ? "H1"
+    : editor.isActive("heading", { level: 2 })
+      ? "H2"
+      : editor.isActive("heading", { level: 3 })
+        ? "H3"
+        : t("editor.toolbar.paragraph");
+
+  const AlignCurrentIcon = editor.isActive({ textAlign: "center" })
+    ? AlignCenterIcon
+    : editor.isActive({ textAlign: "right" })
+      ? AlignRightIcon
+      : AlignLeftIcon;
+
   return (
     <Box
       sx={{
         display: "flex",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
+        overflowX: "auto",
         alignItems: "center",
         gap: 0.25,
         p: 1,
@@ -113,6 +143,7 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         top: 0,
         bgcolor: "background.paper",
         zIndex: 2,
+        "& > *": { flexShrink: 0 },
       }}
     >
       <Btn
@@ -131,20 +162,55 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       </Btn>
       <Sep />
 
-      {([1, 2, 3] as const).map((level) => (
-        <Tooltip key={level} title={t(`editor.toolbar.heading${level}`)}>
-          <ToggleButton
-            value={`h${level}`}
-            size="small"
+      <Tooltip title={t("editor.toolbar.textStyle")}>
+        <Button
+          size="small"
+          aria-label={t("editor.toolbar.textStyle")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => setTextStyleAnchor(e.currentTarget)}
+          sx={{
+            color: "text.primary",
+            fontWeight: 600,
+            minWidth: 0,
+            px: 1,
+            whiteSpace: "nowrap",
+            textTransform: "none",
+          }}
+        >
+          {currentTextStyleLabel} ▾
+        </Button>
+      </Tooltip>
+      <Menu
+        anchorEl={textStyleAnchor}
+        open={Boolean(textStyleAnchor)}
+        onClose={() => setTextStyleAnchor(null)}
+      >
+        <MenuItem
+          selected={
+            !editor.isActive("heading", { level: 1 }) &&
+            !editor.isActive("heading", { level: 2 }) &&
+            !editor.isActive("heading", { level: 3 })
+          }
+          onClick={() => {
+            editor.chain().focus().setParagraph().run();
+            setTextStyleAnchor(null);
+          }}
+        >
+          <ListItemText>{t("editor.toolbar.paragraph")}</ListItemText>
+        </MenuItem>
+        {([1, 2, 3] as const).map((level) => (
+          <MenuItem
+            key={level}
             selected={editor.isActive("heading", { level })}
-            onMouseDown={(e) => e.preventDefault()}
-            onChange={() => editor.chain().focus().toggleHeading({ level }).run()}
-            sx={{ border: 0, px: 1, py: 0.25, fontSize: "var(--lh-text-sm)", fontWeight: 700 }}
+            onClick={() => {
+              editor.chain().focus().toggleHeading({ level }).run();
+              setTextStyleAnchor(null);
+            }}
           >
-            H{level}
-          </ToggleButton>
-        </Tooltip>
-      ))}
+            <ListItemText>{t(`editor.toolbar.heading${level}`)}</ListItemText>
+          </MenuItem>
+        ))}
+      </Menu>
       <Sep />
 
       <Btn
@@ -175,22 +241,6 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       >
         <CodeIcon size={20} />
       </Btn>
-      <Btn
-        title={t("editor.toolbar.subscript")}
-        active={editor.isActive("subscript")}
-        onClick={() => editor.chain().focus().toggleSubscript().run()}
-      >
-        <SubscriptIcon size={20} />
-      </Btn>
-      <Btn
-        title={t("editor.toolbar.superscript")}
-        active={editor.isActive("superscript")}
-        onClick={() => editor.chain().focus().toggleSuperscript().run()}
-      >
-        <SuperscriptIcon size={20} />
-      </Btn>
-      <Sep />
-
       <ColorMenu editor={editor} kind="text" />
       <ColorMenu editor={editor} kind="highlight" />
       <SymbolPicker editor={editor} />
@@ -218,80 +268,213 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       >
         <QuoteIcon size={20} />
       </Btn>
-      <Btn
-        title={t("editor.toolbar.codeBlock")}
-        active={editor.isActive("codeBlock")}
-        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-      >
-        <BracesIcon size={20} />
-      </Btn>
+      <Tooltip title={t("editor.toolbar.align")}>
+        <Button
+          size="small"
+          aria-label={t("editor.toolbar.align")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => setAlignAnchor(e.currentTarget)}
+          sx={{
+            color: "text.secondary",
+            minWidth: 0,
+            px: 0.75,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <AlignCurrentIcon size={20} /> ▾
+        </Button>
+      </Tooltip>
+      <Menu anchorEl={alignAnchor} open={Boolean(alignAnchor)} onClose={() => setAlignAnchor(null)}>
+        <MenuItem
+          selected={editor.isActive({ textAlign: "left" })}
+          onClick={() => {
+            editor.chain().focus().setTextAlign("left").run();
+            setAlignAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <AlignLeftIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.alignLeft")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          selected={editor.isActive({ textAlign: "center" })}
+          onClick={() => {
+            editor.chain().focus().setTextAlign("center").run();
+            setAlignAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <AlignCenterIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.alignCenter")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          selected={editor.isActive({ textAlign: "right" })}
+          onClick={() => {
+            editor.chain().focus().setTextAlign("right").run();
+            setAlignAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <AlignRightIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.alignRight")}</ListItemText>
+        </MenuItem>
+      </Menu>
       <Sep />
 
-      <Btn
-        title={t("editor.toolbar.alignLeft")}
-        active={editor.isActive({ textAlign: "left" })}
-        onClick={() => editor.chain().focus().setTextAlign("left").run()}
-      >
-        <AlignLeftIcon size={20} />
-      </Btn>
-      <Btn
-        title={t("editor.toolbar.alignCenter")}
-        active={editor.isActive({ textAlign: "center" })}
-        onClick={() => editor.chain().focus().setTextAlign("center").run()}
-      >
-        <AlignCenterIcon size={20} />
-      </Btn>
-      <Btn
-        title={t("editor.toolbar.alignRight")}
-        active={editor.isActive({ textAlign: "right" })}
-        onClick={() => editor.chain().focus().setTextAlign("right").run()}
-      >
-        <AlignRightIcon size={20} />
-      </Btn>
-      <Sep />
-
-      <Btn
-        title={t("editor.toolbar.callout")}
-        onClick={() =>
-          editor
-            .chain()
-            .focus()
-            .insertContent({
-              type: "callout",
-              attrs: { type: "info" },
-              content: [{ type: "paragraph" }],
-            })
-            .run()
-        }
-      >
-        <LightbulbIcon size={20} />
-      </Btn>
       <Btn title={t("editor.toolbar.image")} onClick={() => setMedia("image")}>
         <ImageIcon size={20} />
       </Btn>
-      <Btn title={t("editor.toolbar.video")} onClick={() => setMedia("video")}>
-        <VideoIcon size={20} />
-      </Btn>
-      <Btn
-        title={t("editor.toolbar.table")}
-        onClick={() =>
-          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-        }
+      <Tooltip title={t("editor.toolbar.insert")}>
+        <Button
+          size="small"
+          aria-label={t("editor.toolbar.insert")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => setInsertAnchor(e.currentTarget)}
+          sx={{
+            color: "text.primary",
+            fontWeight: 600,
+            minWidth: 0,
+            px: 1,
+            whiteSpace: "nowrap",
+            textTransform: "none",
+          }}
+        >
+          {t("editor.toolbar.insert")} ▾
+        </Button>
+      </Tooltip>
+      <Menu
+        anchorEl={insertAnchor}
+        open={Boolean(insertAnchor)}
+        onClose={() => setInsertAnchor(null)}
       >
-        <TableIcon size={20} />
-      </Btn>
-      <Btn
-        title={t("editor.toolbar.horizontalRule")}
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-      >
-        <DividerIcon size={20} />
-      </Btn>
-      <Btn
-        title={canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
-        onClick={() => (canEmbed ? setMedia("embed") : router.push("/upgrade"))}
-      >
-        {canEmbed ? <ExternalLinkIcon size={20} /> : <LockIcon size={20} />}
-      </Btn>
+        <MenuItem
+          onClick={() => {
+            setInsertAnchor(null);
+            setMedia("video");
+          }}
+        >
+          <ListItemIcon>
+            <VideoIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.video")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+            setInsertAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <TableIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.table")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: "callout",
+                attrs: { type: "info" },
+                content: [{ type: "paragraph" }],
+              })
+              .run();
+            setInsertAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <LightbulbIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.callout")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          selected={editor.isActive("codeBlock")}
+          onClick={() => {
+            editor.chain().focus().toggleCodeBlock().run();
+            setInsertAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <BracesIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.codeBlock")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            editor.chain().focus().setHorizontalRule().run();
+            setInsertAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <DividerIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.horizontalRule")}</ListItemText>
+        </MenuItem>
+        <Divider />
+        <MenuItem
+          onClick={() => {
+            setInsertAnchor(null);
+            if (canEmbed) {
+              setMedia("embed");
+            } else {
+              router.push("/upgrade");
+            }
+          }}
+        >
+          <ListItemIcon>
+            {canEmbed ? <ExternalLinkIcon size={20} /> : <LockIcon size={20} />}
+          </ListItemIcon>
+          <ListItemText>
+            {canEmbed ? t("editor.embed.dialogTitle") : t("editor.embed.locked")}
+          </ListItemText>
+        </MenuItem>
+      </Menu>
+
+      <Box sx={{ flex: 1 }} />
+
+      <Tooltip title={t("editor.toolbar.more")}>
+        <span>
+          <IconButton
+            size="small"
+            aria-label={t("editor.toolbar.more")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => setMoreAnchor(e.currentTarget)}
+            sx={{ color: "text.secondary" }}
+          >
+            <MoreVertIcon size={20} />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Menu anchorEl={moreAnchor} open={Boolean(moreAnchor)} onClose={() => setMoreAnchor(null)}>
+        <MenuItem
+          selected={editor.isActive("subscript")}
+          onClick={() => {
+            editor.chain().focus().toggleSubscript().run();
+            setMoreAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <SubscriptIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.subscript")}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          selected={editor.isActive("superscript")}
+          onClick={() => {
+            editor.chain().focus().toggleSuperscript().run();
+            setMoreAnchor(null);
+          }}
+        >
+          <ListItemIcon>
+            <SuperscriptIcon size={20} />
+          </ListItemIcon>
+          <ListItemText>{t("editor.toolbar.superscript")}</ListItemText>
+        </MenuItem>
+      </Menu>
 
       <ImagePickerDialog
         open={media === "image"}
