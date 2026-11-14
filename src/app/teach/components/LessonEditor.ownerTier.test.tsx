@@ -135,9 +135,8 @@ describe("LessonEditor — owner-tier gate for quiz pool in Config dialog (D-213
     const poolInput = dialog.querySelector("#lesson-pool-size") as HTMLInputElement;
     expect(poolInput).toBeDisabled();
 
-    const checkboxes = dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    expect(checkboxes[1]).toBeDisabled();
-    expect(checkboxes[2]).toBeDisabled();
+    expect(within(dialog).getByRole("switch", { name: /shuffle question order/i })).toBeDisabled();
+    expect(within(dialog).getByRole("switch", { name: /shuffle option order/i })).toBeDisabled();
   });
 
   it("(b) actor does NOT have QUIZ_RANDOM_POOL, owner DOES => poolSize & shuffle switches are enabled", async () => {
@@ -150,8 +149,7 @@ describe("LessonEditor — owner-tier gate for quiz pool in Config dialog (D-213
     const poolInput = dialog.querySelector("#lesson-pool-size") as HTMLInputElement;
     expect(poolInput).toBeEnabled();
 
-    const checkboxes = dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    expect(checkboxes[1]).toBeEnabled();
-    expect(checkboxes[2]).toBeEnabled();
+    expect(within(dialog).getByRole("switch", { name: /shuffle question order/i })).toBeEnabled();
+    expect(within(dialog).getByRole("switch", { name: /shuffle option order/i })).toBeEnabled();
   });
 });
