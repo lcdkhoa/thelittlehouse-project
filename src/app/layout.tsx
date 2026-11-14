@@ -78,7 +78,7 @@ const fontBricolage = Bricolage_Grotesque({
 const monoFont = IBM_Plex_Mono({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600"],
-  variable: "--font-mono",
+  variable: "--font-plex-mono",
   display: "swap",
 });
 

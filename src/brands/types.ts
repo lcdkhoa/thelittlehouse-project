@@ -110,10 +110,11 @@ export interface BrandConfig {
   shadowRgbLight: string;
 
   /**
-   * Font family stacks. All brands expose the SAME CSS variables
-   * (`--font-display/--font-body/--font-mono`); layout.tsx applies only the
-   * active brand's next/font classes, so stacks differ per brand without the
-   * theme knowing (and the inactive brand's fonts are never downloaded).
+   * Font family stacks. Each next/font declaration uses its own per-font CSS
+   * variable (e.g. `--font-plex-mono` for IBM Plex Mono), while the active-skin
+   * aliases (`--font-display`/`--font-body`/`--font-mono`) are emitted at `:root`
+   * and per-subtree. Never share a name between a next/font `variable` and an
+   * active-skin alias (self-reference ⇒ empty var).
    */
   fonts: { display: string; body: string; mono: string };
 

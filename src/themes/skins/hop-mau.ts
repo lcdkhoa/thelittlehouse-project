@@ -173,6 +173,6 @@ export const hopMau: ThemeSkin = {
   fonts: {
     display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
     body: "var(--font-nunito), 'Nunito', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 };

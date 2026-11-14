@@ -171,6 +171,6 @@ export const tiaSang: ThemeSkin = {
   fonts: {
     display: "var(--font-space-grotesk), 'Space Grotesk', sans-serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 };

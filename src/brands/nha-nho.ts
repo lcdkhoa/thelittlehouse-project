@@ -196,7 +196,7 @@ export const nhaNho: BrandConfig = {
   fonts: {
     display: "var(--font-bricolage), 'Bricolage Grotesque', system-ui, sans-serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 
   assets: {
