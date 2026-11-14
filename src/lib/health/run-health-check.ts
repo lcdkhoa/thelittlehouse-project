@@ -84,7 +84,7 @@ async function findLatestCronRuns(jobNames: string[]): Promise<CronRunRow[]> {
         }),
       ),
     );
-    return results.filter((r): r is CronRunRow => r !== null);
+    return results.filter((r): r is NonNullable<(typeof results)[number]> => r !== null);
   } catch {
     // DB might be down
     return [];

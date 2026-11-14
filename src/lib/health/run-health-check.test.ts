@@ -467,19 +467,21 @@ describe("resolveLiveHealthSummary", () => {
   });
 
   it("reports a hung job", async () => {
-    prismaMock.cronRun.findFirst.mockImplementation(async ({ where }: any) => {
-      if (where?.name === "asr-sweep") {
-        return {
-          name: "asr-sweep",
-          startedAt: new Date(now.getTime() - 40 * 60 * 1000),
-          finishedAt: null,
-          ok: null,
-          durationMs: null,
-          summary: null,
-        } as any;
-      }
-      return null;
-    });
+    prismaMock.cronRun.findFirst.mockImplementation(
+      async ({ where }: { where?: { name?: string } }) => {
+        if (where?.name === "asr-sweep") {
+          return {
+            name: "asr-sweep",
+            startedAt: new Date(now.getTime() - 40 * 60 * 1000),
+            finishedAt: null,
+            ok: null,
+            durationMs: null,
+            summary: null,
+          } as unknown as Awaited<ReturnType<typeof prismaMock.cronRun.findFirst>>;
+        }
+        return null;
+      },
+    );
 
     const summary = await resolveLiveHealthSummary(snapshot, now);
     const asr = summary?.crons.find((c) => c.name === "asr-sweep");
@@ -511,19 +513,21 @@ describe("resolveLiveHealthSummary", () => {
   });
 
   it("keeps state as failed when health-check latest run failed even if snapshot is stale", async () => {
-    prismaMock.cronRun.findFirst.mockImplementation(async ({ where }: any) => {
-      if (where?.name === "health-check") {
-        return {
-          name: "health-check",
-          startedAt: new Date(now.getTime() - 10 * 60 * 1000),
-          finishedAt: new Date(now.getTime() - 9 * 60 * 1000),
-          ok: false,
-          durationMs: 100,
-          summary: null,
-        } as any;
-      }
-      return null;
-    });
+    prismaMock.cronRun.findFirst.mockImplementation(
+      async ({ where }: { where?: { name?: string } }) => {
+        if (where?.name === "health-check") {
+          return {
+            name: "health-check",
+            startedAt: new Date(now.getTime() - 10 * 60 * 1000),
+            finishedAt: new Date(now.getTime() - 9 * 60 * 1000),
+            ok: false,
+            durationMs: 100,
+            summary: null,
+          } as unknown as Awaited<ReturnType<typeof prismaMock.cronRun.findFirst>>;
+        }
+        return null;
+      },
+    );
 
     const staleSnapshot = {
       ...snapshot,
