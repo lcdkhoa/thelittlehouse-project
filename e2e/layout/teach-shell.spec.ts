@@ -123,9 +123,7 @@ test.describe("khung giáo viên", () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await gotoAndConfirm(page, "/teach", /^\/teach$/);
       await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-      await page
-        .locator('.MuiDrawer-paper [data-testid="teach-rail"]')
-        .waitFor({ state: "visible" });
+      await page.locator('[data-testid="teach-rail-drawer"]').waitFor({ state: "visible" });
 
       // 2. T3: assert avatar trong header có nhãn gói (PREM hoặc ULTRA hiển thị)
       const badge = page.locator("header .MuiBadge-badge", { hasText: /^(PREM|ULTRA)$/ });
@@ -151,9 +149,7 @@ test.describe("khung giáo viên", () => {
       // 4. T2: Khẳng định mọi mục trong rail (trong drawer) hiển thị đúng thứ tự và không mục nào xuống dòng
       const { itemHeights, visibleHrefs, labelLines } = await page.evaluate(() => {
         const links = Array.from(
-          document.querySelectorAll<HTMLAnchorElement>(
-            '.MuiDrawer-paper [data-testid="teach-rail"] a',
-          ),
+          document.querySelectorAll<HTMLAnchorElement>('[data-testid="teach-rail-drawer"] a'),
         );
         // Bỏ qua link logo (href="/") và link bị ẩn (height = 0)
         const visibleLinks = links.filter(
