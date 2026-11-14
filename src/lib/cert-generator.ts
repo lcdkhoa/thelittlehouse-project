@@ -56,9 +56,24 @@ export interface CertRenderConfig {
 }
 
 const FONT_PATHS = {
-  script: path.join(process.cwd(), "public", "fonts", "DancingScript-Bold.ttf"),
-  sans: path.join(process.cwd(), "public", "fonts", "BeVietnamPro-Regular.ttf"),
-  sansBold: path.join(process.cwd(), "public", "fonts", "BeVietnamPro-Bold.ttf"),
+  script: path.join(
+    /*turbopackIgnore: true*/ process.cwd(),
+    "public",
+    "fonts",
+    "DancingScript-Bold.ttf",
+  ),
+  sans: path.join(
+    /*turbopackIgnore: true*/ process.cwd(),
+    "public",
+    "fonts",
+    "BeVietnamPro-Regular.ttf",
+  ),
+  sansBold: path.join(
+    /*turbopackIgnore: true*/ process.cwd(),
+    "public",
+    "fonts",
+    "BeVietnamPro-Bold.ttf",
+  ),
 } as const;
 
 export type FontKey = keyof typeof FONT_PATHS;
@@ -73,7 +88,7 @@ export interface CertFonts {
 export async function embedFonts(pdf: PDFDocument): Promise<CertFonts> {
   const entries = await Promise.all(
     (Object.keys(FONT_PATHS) as FontKey[]).map(async (k) => {
-      const bytes = fs.readFileSync(FONT_PATHS[k]);
+      const bytes = fs.readFileSync(/*turbopackIgnore: true*/ FONT_PATHS[k]);
       return [k, await pdf.embedFont(bytes, { subset: true })] as const;
     }),
   );

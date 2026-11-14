@@ -86,7 +86,7 @@ function parseLine(raw: string): LogLine | null {
 function readFileNewestFirst(absPath: string): LogLine[] {
   let key: string;
   try {
-    const stat = fs.statSync(absPath);
+    const stat = fs.statSync(/*turbopackIgnore: true*/ absPath);
     key = `${stat.size}:${stat.mtimeMs}`;
   } catch {
     cache.delete(absPath);
@@ -97,7 +97,7 @@ function readFileNewestFirst(absPath: string): LogLine[] {
 
   const lines: LogLine[] = [];
   try {
-    const raw = fs.readFileSync(absPath, "utf8");
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ absPath, "utf8");
     const parts = raw.split("\n");
     for (let index = parts.length - 1; index >= 0; index -= 1) {
       const parsed = parseLine(parts[index] ?? "");
@@ -118,7 +118,7 @@ export interface LogLinesWithMeta {
 // Mới → cũ: error.log, error.log.1 … error.log.5
 export function readLogLinesWithMeta(dir: string | undefined, file: LogFileName): LogLinesWithMeta {
   if (!dir) return { lines: [], truncatedBefore: null };
-  const base = path.resolve(dir);
+  const base = path.resolve(/*turbopackIgnore: true*/ dir);
   const names: string[] = [file];
   for (let index = 1; index <= MAX_ROTATIONS; index += 1) {
     names.push(`${file}.${index}`);
@@ -127,7 +127,7 @@ export function readLogLinesWithMeta(dir: string | undefined, file: LogFileName)
   const lines: LogLine[] = [];
   let oldestNewest: LogLine | undefined;
   for (const [index, name] of names.entries()) {
-    const chunk = readFileNewestFirst(path.join(base, name));
+    const chunk = readFileNewestFirst(path.join(/*turbopackIgnore: true*/ base, name));
     if (index === names.length - 1) oldestNewest = chunk[0];
     for (const line of chunk) lines.push(line);
   }

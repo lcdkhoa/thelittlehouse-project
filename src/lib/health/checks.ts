@@ -36,7 +36,7 @@ export function checkLogDir(dir: string | undefined): {
   }
 
   try {
-    const probeFile = path.join(dir, ".health-probe");
+    const probeFile = path.join(/*turbopackIgnore: true*/ dir, ".health-probe");
     fs.writeFileSync(probeFile, "probe", "utf8");
     try {
       fs.unlinkSync(probeFile);
@@ -44,12 +44,12 @@ export function checkLogDir(dir: string | undefined): {
       // ignore unlink failure if already gone
     }
 
-    const files = fs.readdirSync(dir);
+    const files = fs.readdirSync(/*turbopackIgnore: true*/ dir);
     let usedBytes = 0;
     for (const file of files) {
       if (file.includes(".log")) {
         try {
-          const stat = fs.statSync(path.join(dir, file));
+          const stat = fs.statSync(path.join(/*turbopackIgnore: true*/ dir, file));
           if (stat.isFile()) {
             usedBytes += stat.size;
           }
@@ -61,7 +61,7 @@ export function checkLogDir(dir: string | undefined): {
 
     let freeBytes: number | null = null;
     if (typeof fs.statfsSync === "function") {
-      const statfs = fs.statfsSync(dir);
+      const statfs = fs.statfsSync(/*turbopackIgnore: true*/ dir);
       freeBytes = Number(BigInt(statfs.bavail) * BigInt(statfs.bsize));
     }
 
