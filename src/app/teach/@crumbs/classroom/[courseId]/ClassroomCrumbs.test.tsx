@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ClassroomCrumbsPage from "./page";
+import ClassroomCrumbs from "./ClassroomCrumbs";
 
 const mockNotFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
@@ -35,7 +35,7 @@ vi.mock("@/components/AppShell/ShellCrumbs", () => ({
   ),
 }));
 
-describe("ClassroomCrumbsPage", () => {
+describe("ClassroomCrumbs", () => {
   beforeEach(() => {
     mockNotFound.mockClear();
     mockRequireClassroomAccess.mockReset();
@@ -47,7 +47,7 @@ describe("ClassroomCrumbsPage", () => {
       course: { id: "c1", title: "Toán 101" },
     });
 
-    const ui = await ClassroomCrumbsPage({ params: Promise.resolve({ courseId: "c1" }) });
+    const ui = await ClassroomCrumbs({ courseId: "c1" });
     render(ui as ReactNode);
 
     const link = screen.getByRole("link", { name: "Lớp học" });
@@ -58,9 +58,7 @@ describe("ClassroomCrumbsPage", () => {
   it("calls notFound and does not render course title when unauthorized", async () => {
     mockRequireClassroomAccess.mockImplementation(() => mockNotFound());
 
-    await expect(
-      ClassroomCrumbsPage({ params: Promise.resolve({ courseId: "c1" }) }),
-    ).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ClassroomCrumbs({ courseId: "c1" })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(mockNotFound).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Toán 101")).not.toBeInTheDocument();
   });
@@ -71,7 +69,7 @@ describe("ClassroomCrumbsPage", () => {
       course: { id: "c1", title: "Vật lý 202" },
     });
 
-    const ui = await ClassroomCrumbsPage({ params: Promise.resolve({ courseId: "c1" }) });
+    const ui = await ClassroomCrumbs({ courseId: "c1" });
     render(ui as ReactNode);
 
     expect(screen.getByText("Vật lý 202")).toBeInTheDocument();
