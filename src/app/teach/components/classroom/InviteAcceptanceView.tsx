@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Paper, Stack, Typography } from "@mui/material";
-import PageContainer from "@/components/PageContainer";
+import AppPage from "@/components/AppPage";
 import ModernButton from "@/components/ModernButton";
 import { UsersIcon, CheckCircleIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -44,7 +44,7 @@ export default function InviteAcceptanceView({
   };
 
   return (
-    <PageContainer tier="reading">
+    <AppPage variant="form">
       <Paper
         elevation={0}
         sx={(theme) => {
@@ -164,6 +164,6 @@ export default function InviteAcceptanceView({
           </ModernButton>
         </Stack>
       </Paper>
-    </PageContainer>
+    </AppPage>
   );
 }

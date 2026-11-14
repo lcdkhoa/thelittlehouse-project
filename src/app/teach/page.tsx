@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import PageContainer from "@/components/PageContainer";
+import AppPage from "@/components/AppPage";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getTeacherToday } from "@/lib/teacher-today";
@@ -52,8 +52,8 @@ export default async function TeachPage({
   const data = await getTeacherToday(user, now);
 
   return (
-    <PageContainer tier="wide">
+    <AppPage>
       <TeacherToday data={data} now={now} />
-    </PageContainer>
+    </AppPage>
   );
 }

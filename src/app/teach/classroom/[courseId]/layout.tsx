@@ -6,8 +6,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { listClasses } from "@/lib/class-roster";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AppPage from "@/components/AppPage";
 import { PencilIcon } from "@/components/icons";
 import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
@@ -63,29 +62,31 @@ export default async function ClassroomCourseLayout({
   ]);
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        title={course.title}
-        subtitle={t("teach.hub.courseMeta", { students, modules, lessons })}
-        action={
-          <HubLinkButton href={`/teach/courses/${course.id}`} startIcon={<PencilIcon size={18} />}>
-            {t("teach.hub.overview.authorContent")}
-          </HubLinkButton>
-        }
-        sx={{ mb: 2 }}
-      />
-      <Suspense fallback={null}>
-        {/* `canManage` luôn true là ĐÚNG: chỉ chủ khóa, co-teacher ACCEPTED và admin qua
-            được `requireClassroomAccess`, và cả ba đều được server cho tạo/sửa/kết thúc/
-            xóa lớp (`/api/courses/[id]/classes` + `/api/classes/[id]` dùng
-            `requirePermission({ courseId })`, không `requireOwner`). Ẩn menu với co-teacher
-            sẽ làm UI hẹp hơn quyền thật. */}
-        <ClassBar courseId={courseId} classes={classes} canManage />
-      </Suspense>
-      <Suspense fallback={null}>
-        <ClassroomTabs courseId={courseId} pendingCount={counts.total} sx={{ mb: 3 }} />
-      </Suspense>
+    <AppPage
+      title={course.title}
+      description={t("teach.hub.courseMeta", { students, modules, lessons })}
+      actions={
+        <HubLinkButton href={`/teach/courses/${course.id}`} startIcon={<PencilIcon size={18} />}>
+          {t("teach.hub.overview.authorContent")}
+        </HubLinkButton>
+      }
+      toolbar={
+        <>
+          <Suspense fallback={null}>
+            {/* `canManage` luôn true là ĐÚNG: chỉ chủ khóa, co-teacher ACCEPTED và admin qua
+                được `requireClassroomAccess`, và cả ba đều được server cho tạo/sửa/kết thúc/
+                xóa lớp (`/api/courses/[id]/classes` + `/api/classes/[id]` dùng
+                `requirePermission({ courseId })`, không `requireOwner`). Ẩn menu với co-teacher
+                sẽ làm UI hẹp hơn quyền thật. */}
+            <ClassBar courseId={courseId} classes={classes} canManage />
+          </Suspense>
+          <Suspense fallback={null}>
+            <ClassroomTabs courseId={courseId} pendingCount={counts.total} sx={{ mb: 3 }} />
+          </Suspense>
+        </>
+      }
+    >
       {children}
-    </PageContainer>
+    </AppPage>
   );
 }

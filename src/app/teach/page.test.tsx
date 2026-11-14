@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../../test/render";
 
 const redirectMock = vi.fn();
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => redirectMock(url),
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/teach",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -37,6 +46,10 @@ vi.mock("@/lib/teacher-today", () => ({
     integrity: 0,
     live: [],
   })),
+}));
+
+vi.mock("./components/today/TeacherToday", () => ({
+  default: () => <div data-testid="teacher-today" />,
 }));
 
 import TeachPage from "./page";
@@ -110,5 +123,13 @@ describe("TeachPage redirect", () => {
     const { generateMetadata } = await import("./page");
     const meta = await generateMetadata();
     expect(meta.title).toBe("teach.nav.today");
+  });
+
+  it("renders TeacherToday inside a single AppPage main (list variant)", async () => {
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    const { container } = renderWithProviders(<>{res}</>);
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
   });
 });

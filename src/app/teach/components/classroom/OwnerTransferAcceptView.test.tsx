@@ -9,10 +9,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-vi.mock("@/components/PageContainer", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
 const apiClientMock = vi.hoisted(() => vi.fn());
 vi.mock("@/utils/api-client", () => ({
   apiClient: (...args: unknown[]) => apiClientMock(...args),
@@ -118,5 +114,14 @@ describe("OwnerTransferAcceptView", () => {
       });
       expect(pushMock).toHaveBeenCalledWith("/teach");
     });
+  });
+
+  it("wraps every branch in a single AppPage main (form variant)", async () => {
+    apiClientMock.mockResolvedValue(pendingDetail);
+    const { container } = renderView();
+    await screen.findByText("Khóa A");
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "form");
   });
 });
