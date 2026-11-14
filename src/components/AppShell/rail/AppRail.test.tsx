@@ -105,6 +105,9 @@ describe("AppRail", () => {
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip).toHaveTextContent("nav.today");
 
+    expect(screen.getByRole("link", { name: "nav.courses, 3" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Teach rail")).toHaveLength(1);
+
     const toggleBtn = screen.getByRole("button", { name: "shell.rail.expand" });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
   });

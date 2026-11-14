@@ -53,7 +53,7 @@ export default function AppRail({
         key={item.href}
         href={item.href}
         aria-current={isActive ? "page" : undefined}
-        aria-label={isCollapsed ? label : undefined}
+        aria-label={isCollapsed ? (hasBadge ? `${label}, ${item.badge}` : label) : undefined}
         onClick={onItemClick}
         style={{ textDecoration: "none", color: "inherit", display: "block" }}
       >
@@ -248,7 +248,6 @@ export default function AppRail({
 
       <Box
         component="nav"
-        aria-label={ariaLabel}
         sx={{
           flex: 1,
           overflowY: "auto",
