@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { GuardedLink, ShellLeaveGuardProvider } from "@/components/AppShell/leave-guard";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
@@ -258,7 +259,7 @@ describe("CourseEditor header pin (Task 3)", () => {
   it("chủ khoá mở được đủ 6 hộp thoại: thông tin chung, tệp, lớp học, chứng chỉ, giám sát, sao lưu", async () => {
     // 1. Tệp
     renderEditor(courseFixture({ ownerId: "owner-1" }));
-    fireEvent.click(screen.getByRole("button", { name: /Tệp/i }));
+    openFiles();
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
     // 2. Lớp học
@@ -337,7 +338,20 @@ describe("CourseEditor header pin (Task 3)", () => {
       } as Response;
     });
 
-    renderEditor(courseFixture());
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/classroom">Lớp học</GuardedLink>
+          <CourseEditor
+            course={courseFixture()}
+            categories={[]}
+            readiness={{ l1: true, l2: false }}
+            activeClassCount={1}
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+      { locale: "vi" },
+    );
 
     // Chờ ops.attachments = 4 hiện trong menu Cài đặt
     openSettings();
@@ -353,7 +367,9 @@ describe("CourseEditor header pin (Task 3)", () => {
     closeOverlay();
 
     // Thử rời trang để kích hoạt hasAttemptedLeave
-    fireEvent(window, new Event("beforeunload"));
+    closeOverlay();
+    fireEvent.click(await screen.findByRole("link", { name: "Lớp học" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ở lại/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Cài đặt.*1/i })).toBeInTheDocument();
@@ -369,10 +385,11 @@ describe("CourseEditor header pin (Task 3)", () => {
     };
     renderEditor(courseFixture(), readiness);
 
-    expect(screen.getByText("/courses/khoa-hoc-mau")).toBeInTheDocument();
-    expect(screen.getByText("2 chương")).toBeInTheDocument();
-    expect(screen.getByText("2 bài học")).toBeInTheDocument(); // 2 chương & 2 bài
-    expect(screen.getByText("45 phút")).toBeInTheDocument(); // 15 + 30
-    expect(screen.getByText("1/2 bài học đã có nội dung")).toBeInTheDocument(); // readiness 1/2
+    const meta = within(screen.getByTestId("page-header-meta"));
+    expect(meta.getByText("/courses/khoa-hoc-mau")).toBeInTheDocument();
+    expect(meta.getByText("2 chương")).toBeInTheDocument();
+    expect(meta.getByText("2 bài học")).toBeInTheDocument(); // 2 chương & 2 bài
+    expect(meta.getByText("45 phút")).toBeInTheDocument(); // 15 + 30
+    expect(meta.getByText("1/2 bài học đã có nội dung")).toBeInTheDocument(); // readiness 1/2
   });
 });
