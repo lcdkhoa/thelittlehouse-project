@@ -231,7 +231,7 @@ export default function LessonConfigDialog({
                 py: 1,
                 borderRadius: "var(--lh-radius-sm)",
                 cursor: "pointer",
-                whiteSpace: "nowrap",
+                whiteSpace: { xs: "nowrap", sm: "normal" },
                 bgcolor: active ? "background.paper" : "transparent",
                 border: "1px solid",
                 borderColor: active ? "divider" : "transparent",
@@ -240,7 +240,7 @@ export default function LessonConfigDialog({
               }}
             >
               <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0 }}>{sec.icon}</Box>
-              <Typography variant="body2" sx={{ flex: 1, fontWeight: "inherit" }}>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: "inherit" }}>
                 {sec.label}
               </Typography>
               {sec.changed && (
