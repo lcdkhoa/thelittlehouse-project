@@ -34,6 +34,7 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 
 // Stub the heavy content children — this batch restyles only the chrome around
 // them, so a trivial marker keeps the tests fast and focused.
+let stubReadingWords = 250;
 vi.mock("@/components/BlockEditor/BlockEditor", () => {
   function BlockEditorStub({
     onStats,
@@ -41,7 +42,7 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => {
     onStats?: (s: { words: number; blocks: number; minutes: number }) => void;
   }) {
     useEffect(() => {
-      onStats?.({ words: 250, blocks: 1, minutes: 2 });
+      onStats?.({ words: stubReadingWords, blocks: 1, minutes: Math.ceil(stubReadingWords / 200) });
     }, [onStats]);
     return <div data-testid="block-editor" />;
   }
@@ -902,6 +903,57 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
+  });
+
+  it("longWarning: shows in lesson-statusbar at >=30 min and hides below 30 min", () => {
+    stubReadingWords = 5800; // 29 min
+    const { unmount } = renderEditor();
+    const bar29 = screen.getByTestId("lesson-statusbar");
+    expect(within(bar29).queryByText(/consider splitting/i)).not.toBeInTheDocument();
+    unmount();
+
+    stubReadingWords = 6000; // 30 min
+    renderEditor();
+    const bar30 = screen.getByTestId("lesson-statusbar");
+    expect(within(bar30).getByText(/consider splitting/i)).toBeInTheDocument();
+    stubReadingWords = 250;
+  });
+
+  it("aria-orientation on LessonConfigDialog tablist matches >=sm (vertical) vs <sm (horizontal)", async () => {
+    const user = userEvent.setup();
+    const origMatchMedia = window.matchMedia;
+    const mockMatchMedia = (matches: boolean) =>
+      vi.fn().mockImplementation((query: string) => ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+
+    try {
+      window.matchMedia = mockMatchMedia(true);
+      const { unmount } = renderEditor();
+      await openDrawer(user);
+      expect(within(screen.getByRole("dialog")).getByRole("tablist")).toHaveAttribute(
+        "aria-orientation",
+        "vertical",
+      );
+      unmount();
+
+      window.matchMedia = mockMatchMedia(false);
+      renderEditor();
+      await openDrawer(user);
+      expect(within(screen.getByRole("dialog")).getByRole("tablist")).toHaveAttribute(
+        "aria-orientation",
+        "horizontal",
+      );
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 
   it("M4: server 400 when saving config shows error inside dialog and keeps dialog open", async () => {
