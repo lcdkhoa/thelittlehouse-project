@@ -119,9 +119,7 @@ function BlockEditor({
       } finally {
         if (active) {
           setLoading(false);
-          if (versionRef.current === sentVersion) {
-        setDirty(false);
-      }
+          setDirty(false);
           // Only after the initial content is in place do edits count as real.
           ready.current = true;
         }
