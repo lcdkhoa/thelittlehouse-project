@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ShellNavProvider } from "@/components/AppShell/shell-nav-context";
+import { renderWithProviders, screen } from "../../../../../../test/render";
 import AdminUserCrumbsPage from "./page";
 
 const mockGetCurrentUser = vi.fn();
@@ -17,14 +18,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 vi.mock("@/i18n/server", () => ({
-  getT: async () => (key: string) => (key === "admin.nav.users" ? "Người dùng" : key),
-}));
-
-vi.mock("@/components/AppShell/ShellCrumbs", () => ({
-  RailCrumb: () => <span data-testid="rail-crumb">rail</span>,
-  TrailCrumbs: ({ trail }: { trail: { label: string; href?: string }[] }) => (
-    <nav data-testid="trail-crumbs" data-trail={JSON.stringify(trail)} />
-  ),
+  getT: async () => (key: string) => (key === "admin.nav.users" ? "Users" : key),
 }));
 
 describe("AdminUserCrumbsPage", () => {
@@ -37,22 +31,21 @@ describe("AdminUserCrumbsPage", () => {
     mockFindUnique.mockResolvedValue({ name: "Nguyễn Văn A" });
 
     const ui = await AdminUserCrumbsPage({ params: Promise.resolve({ id: "u1" }) });
-    render(ui);
+    renderWithProviders(<ShellNavProvider activeLabelKey="admin.nav.users">{ui}</ShellNavProvider>);
 
-    const trail = JSON.parse(screen.getByTestId("trail-crumbs").getAttribute("data-trail") ?? "[]");
-    expect(trail).toEqual([
-      { label: "Người dùng", href: "/admin/users" },
-      { label: "Nguyễn Văn A" },
-    ]);
+    const link = screen.getByRole("link", { name: "Users" });
+    expect(link).toHaveAttribute("href", "/admin/users");
+    expect(screen.getByText("Nguyễn Văn A")).toBeInTheDocument();
   });
 
   it("renders RailCrumb and does NOT query prisma for non-admin (teacher)", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "t1", role: "teacher" });
 
     const ui = await AdminUserCrumbsPage({ params: Promise.resolve({ id: "u1" }) });
-    render(ui);
+    renderWithProviders(<ShellNavProvider activeLabelKey="admin.nav.users">{ui}</ShellNavProvider>);
 
-    expect(screen.getByTestId("rail-crumb")).toBeInTheDocument();
+    expect(screen.getByText("Users")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
     expect(mockFindUnique).not.toHaveBeenCalled();
   });
 
@@ -61,8 +54,9 @@ describe("AdminUserCrumbsPage", () => {
     mockFindUnique.mockResolvedValue(null);
 
     const ui = await AdminUserCrumbsPage({ params: Promise.resolve({ id: "missing" }) });
-    render(ui);
+    renderWithProviders(<ShellNavProvider activeLabelKey="admin.nav.users">{ui}</ShellNavProvider>);
 
-    expect(screen.getByTestId("rail-crumb")).toBeInTheDocument();
+    expect(screen.getByText("Users")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
   });
 });

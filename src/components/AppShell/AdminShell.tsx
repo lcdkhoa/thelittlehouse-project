@@ -43,9 +43,9 @@ export default function AdminShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const { collapsed, toggle } = useRailCollapsed({ initial: initialRail });
+  const { collapsed, toggle } = useRailCollapsed({ initial: initialRail, forceCollapsed: false });
 
-  const activeHref = adminActiveHref(pathname);
+  const activeHref = adminActiveHref(pathname) ?? null;
   const activeItem = ADMIN_NAV_GROUPS.flatMap((g) => g.items).find((it) => it.href === activeHref);
   const activeLabelKey = activeItem?.labelKey ?? null;
   const groups = adminRailGroups(badges);

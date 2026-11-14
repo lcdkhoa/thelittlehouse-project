@@ -1,4 +1,4 @@
-import { RailCrumb, TrailCrumbs } from "@/components/AppShell/ShellCrumbs";
+import { RailCrumb, ShellCrumbs } from "@/components/AppShell/ShellCrumbs";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -24,8 +24,8 @@ export default async function AdminCourseCrumbsPage({
 
   const t = await getT();
   return (
-    <TrailCrumbs
-      trail={[{ label: t("admin.nav.courses"), href: "/admin/courses" }, { label: course.title }]}
+    <ShellCrumbs
+      items={[{ label: t("admin.nav.courses"), href: "/admin/courses" }, { label: course.title }]}
     />
   );
 }
