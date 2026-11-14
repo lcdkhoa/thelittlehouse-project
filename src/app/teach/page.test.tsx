@@ -105,8 +105,7 @@ describe("TeachPage redirect", () => {
       expect.any(Date),
     );
     const passedNow = vi.mocked(getTeacherToday).mock.calls[0][1];
-    const teacherTodayElement = res?.props?.children;
-    expect(teacherTodayElement?.props?.now).toBe(passedNow);
+    expect(res?.props?.now).toBe(passedNow);
   });
   it("preserves repeating query parameters using params.append", async () => {
     redirectMock.mockClear();
@@ -125,11 +124,9 @@ describe("TeachPage redirect", () => {
     expect(meta.title).toBe("teach.nav.today");
   });
 
-  it("renders TeacherToday inside a single AppPage main (list variant)", async () => {
+  it("delegates AppPage rendering to TeacherToday without wrapping", async () => {
     const res = await TeachPage({ searchParams: Promise.resolve({}) });
     const { container } = renderWithProviders(<>{res}</>);
-    const mains = container.querySelectorAll("main");
-    expect(mains).toHaveLength(1);
-    expect(mains[0]).toHaveAttribute("data-app-page", "list");
+    expect(container.querySelector('[data-testid="teacher-today"]')).toBeInTheDocument();
   });
 });
