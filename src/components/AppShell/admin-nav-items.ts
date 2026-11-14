@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { RailGroup } from "@/components/AppShell/rail/types";
 import {
   ActivityIcon,
   BookOpenIcon,
@@ -13,6 +14,7 @@ import {
 } from "@/components/icons";
 
 export type AdminBadgeKey = "certificates" | "orders" | "health";
+export type AdminBadges = Record<AdminBadgeKey, number>;
 
 export interface AdminNavItemDef {
   href: string;
@@ -114,4 +116,24 @@ export function isAdminNavActive(item: AdminNavItemDef, pathname: string): boole
     return pathname === item.href;
   }
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+export function adminActiveHref(pathname: string): string | undefined {
+  for (const group of ADMIN_NAV_GROUPS) {
+    const match = group.items.find((item) => isAdminNavActive(item, pathname));
+    if (match) return match.href;
+  }
+  return undefined;
+}
+
+export function adminRailGroups(badges: AdminBadges): RailGroup[] {
+  return ADMIN_NAV_GROUPS.map((group) => ({
+    labelKey: group.labelKey,
+    items: group.items.map((item) => ({
+      href: item.href,
+      labelKey: item.labelKey,
+      icon: item.icon,
+      badge: item.badgeKey ? badges[item.badgeKey] : undefined,
+    })),
+  }));
 }

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const mockCookies = vi.fn();
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/admin-overview", () => ({ getAdminBadges: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Map([["x-pathname", "/admin"]])),
+  cookies: () => mockCookies(),
 }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
@@ -23,12 +25,13 @@ const mockedRedirect = vi.mocked(redirect);
 describe("AdminLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCookies.mockResolvedValue({ get: () => undefined });
   });
 
   it("redirects an unauthenticated visitor to /login and getAdminBadges is never called", async () => {
     mockedUser.mockResolvedValue(null as never);
 
-    const el = AdminLayout({ children: "CONTENT" }) as {
+    const el = AdminLayout({ children: "CONTENT", crumbs: "CRUMBS" }) as {
       type: (props: unknown) => Promise<unknown>;
       props: unknown;
     };
@@ -40,7 +43,7 @@ describe("AdminLayout", () => {
   it("redirects a non-admin user (student) and getAdminBadges is never called", async () => {
     mockedUser.mockResolvedValue({ id: "u1", role: "student" } as never);
 
-    const el = AdminLayout({ children: "CONTENT" }) as {
+    const el = AdminLayout({ children: "CONTENT", crumbs: "CRUMBS" }) as {
       type: (props: unknown) => Promise<unknown>;
       props: unknown;
     };
@@ -52,7 +55,7 @@ describe("AdminLayout", () => {
   it("redirects a non-admin user (teacher) and getAdminBadges is never called", async () => {
     mockedUser.mockResolvedValue({ id: "u2", role: "teacher" } as never);
 
-    const el = AdminLayout({ children: "CONTENT" }) as {
+    const el = AdminLayout({ children: "CONTENT", crumbs: "CRUMBS" }) as {
       type: (props: unknown) => Promise<unknown>;
       props: unknown;
     };
@@ -65,7 +68,7 @@ describe("AdminLayout", () => {
     mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
     mockedGetBadges.mockResolvedValue({ certificates: 4, orders: 1, health: 3 });
 
-    const el = AdminLayout({ children: "ADMIN_CHILDREN" }) as {
+    const el = AdminLayout({ children: "ADMIN_CHILDREN", crumbs: "CRUMBS" }) as {
       type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
       props: { children: unknown };
     };
@@ -94,7 +97,7 @@ describe("AdminLayout", () => {
     mockedGetBadges.mockRejectedValue(new Error("Database connection error"));
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const el = AdminLayout({ children: "ADMIN_CHILDREN" }) as {
+    const el = AdminLayout({ children: "ADMIN_CHILDREN", crumbs: "CRUMBS" }) as {
       type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
       props: { children: unknown };
     };
@@ -113,5 +116,48 @@ describe("AdminLayout", () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith("[admin] badges failed", expect.any(Error));
 
     consoleErrorSpy.mockRestore();
+  });
+
+  it("passes initialRail='collapsed' when lh_rail cookie is collapsed and forwards crumbs", async () => {
+    mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
+    mockedGetBadges.mockResolvedValue({ certificates: 0, orders: 0, health: 0 });
+    mockCookies.mockResolvedValue({
+      get: (name: string) => (name === "lh_rail" ? { value: "collapsed" } : undefined),
+    });
+
+    const el = AdminLayout({ children: "ADMIN_CHILDREN", crumbs: "ADMIN_CRUMBS" }) as {
+      type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
+      props: { children: unknown };
+    };
+    const guardResult = await el.type(el.props);
+    const kids = Array.isArray(guardResult.props.children)
+      ? guardResult.props.children
+      : [guardResult.props.children];
+    const shellWithBadgesElement = kids.find(
+      (k: { type?: { name?: string } }) => k?.type?.name === "AdminShellWithBadges",
+    );
+    const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
+    expect(shell.props.initialRail).toBe("collapsed");
+    expect(shell.props.crumbs).toBe("ADMIN_CRUMBS");
+  });
+
+  it("passes initialRail='expanded' when lh_rail cookie is absent", async () => {
+    mockedUser.mockResolvedValue({ id: "u3", role: "admin" } as never);
+    mockedGetBadges.mockResolvedValue({ certificates: 0, orders: 0, health: 0 });
+    mockCookies.mockResolvedValue({ get: () => undefined });
+
+    const el = AdminLayout({ children: "ADMIN_CHILDREN", crumbs: "ADMIN_CRUMBS" }) as {
+      type: (props: { children: unknown }) => Promise<{ props: { children: unknown } }>;
+      props: { children: unknown };
+    };
+    const guardResult = await el.type(el.props);
+    const kids = Array.isArray(guardResult.props.children)
+      ? guardResult.props.children
+      : [guardResult.props.children];
+    const shellWithBadgesElement = kids.find(
+      (k: { type?: { name?: string } }) => k?.type?.name === "AdminShellWithBadges",
+    );
+    const shell = await shellWithBadgesElement.type(shellWithBadgesElement.props);
+    expect(shell.props.initialRail).toBe("expanded");
   });
 });

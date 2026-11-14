@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname } from "next/navigation";
 import { fireEvent, renderWithProviders, screen, within } from "../../../test/render";
 import AdminShell from "./AdminShell";
+import { adminRailGroups } from "./admin-nav-items";
 
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -29,7 +30,11 @@ describe("AdminShell", () => {
 
   it("renders group labels and items", () => {
     const { container } = renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
         <div>Admin Dashboard Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -65,7 +70,11 @@ describe("AdminShell", () => {
 
   it("shows the badge only when count > 0", () => {
     renderWithProviders(
-      <AdminShell badges={{ certificates: 3, orders: 0, health: 2 }}>
+      <AdminShell
+        badges={{ certificates: 3, orders: 0, health: 2 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -84,7 +93,11 @@ describe("AdminShell", () => {
   it("marks the active item with aria-current", () => {
     vi.mocked(usePathname).mockReturnValue("/admin");
     const { unmount } = renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -101,7 +114,11 @@ describe("AdminShell", () => {
 
     vi.mocked(usePathname).mockReturnValue("/admin/users/123");
     renderWithProviders(
-      <AdminShell badges={{ certificates: 0, orders: 0, health: 0 }}>
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
@@ -117,18 +134,75 @@ describe("AdminShell", () => {
 
   it("opens mobile drawer when menu button is clicked", () => {
     renderWithProviders(
-      <AdminShell badges={{ certificates: 2, orders: 1, health: 0 }}>
+      <AdminShell
+        badges={{ certificates: 2, orders: 1, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
         <div>Content</div>
       </AdminShell>,
       { locale: "vi" },
     );
 
-    const menuBtn = screen.getByRole("button", { name: /menu|điều hướng|nav/i });
+    const menuBtn = screen.getByRole("button", { name: /menu|mở/i });
     expect(menuBtn).toBeInTheDocument();
 
     fireEvent.click(menuBtn);
 
     const drawers = screen.getAllByRole("presentation");
     expect(drawers.length).toBeGreaterThan(0);
+  });
+
+  it("does not render a <main> landmark (AppPage owns <main>)", () => {
+    const { container } = renderWithProviders(
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
+        <div>Content</div>
+      </AdminShell>,
+      { locale: "vi" },
+    );
+    expect(container.querySelector("main")).toBeNull();
+  });
+
+  it("renders group labels without uppercase transform", () => {
+    renderWithProviders(
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="expanded"
+      >
+        <div>Content</div>
+      </AdminShell>,
+      { locale: "vi" },
+    );
+    const rail = screen.getByTestId("admin-rail");
+    const groupLabel = within(rail).getByText("Tổng quan");
+    expect(getComputedStyle(groupLabel).textTransform).not.toBe("uppercase");
+  });
+
+  it("applies initialRail='collapsed' to admin-rail data-rail attribute", () => {
+    renderWithProviders(
+      <AdminShell
+        badges={{ certificates: 0, orders: 0, health: 0 }}
+        crumbs={<span>Admin Crumb</span>}
+        initialRail="collapsed"
+      >
+        <div>Content</div>
+      </AdminShell>,
+      { locale: "vi" },
+    );
+    expect(screen.getByTestId("admin-rail")).toHaveAttribute("data-rail", "collapsed");
+  });
+
+  it("adminRailGroups maps badges to the right items", () => {
+    const groups = adminRailGroups({ certificates: 5, orders: 2, health: 1 });
+    const items = groups.flatMap((g) => g.items);
+    expect(items.find((i) => i.href === "/admin/certificates")?.badge).toBe(5);
+    expect(items.find((i) => i.href === "/admin/orders")?.badge).toBe(2);
+    expect(items.find((i) => i.href === "/admin/health")?.badge).toBe(1);
+    expect(items.find((i) => i.href === "/admin/users")?.badge).toBeUndefined();
   });
 });
