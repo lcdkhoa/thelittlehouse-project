@@ -19,22 +19,6 @@ vi.mock("@/i18n/server", () => ({
   getT: async () => (key: string) => (key === "teach.hub.navLabel" ? "Lớp học" : key),
 }));
 
-vi.mock("@/components/AppShell/ShellCrumbs", () => ({
-  ShellCrumbs: ({ items }: { items: Array<{ label: string; href?: string }> }) => (
-    <nav aria-label="breadcrumb">
-      {items.map((item, idx) =>
-        item.href ? (
-          <a key={idx} href={item.href}>
-            {item.label}
-          </a>
-        ) : (
-          <span key={idx}>{item.label}</span>
-        ),
-      )}
-    </nav>
-  ),
-}));
-
 describe("ClassroomCrumbs", () => {
   beforeEach(() => {
     mockNotFound.mockClear();
@@ -50,6 +34,7 @@ describe("ClassroomCrumbs", () => {
     const ui = await ClassroomCrumbs({ courseId: "c1" });
     render(ui as ReactNode);
 
+    expect(mockRequireClassroomAccess).toHaveBeenCalledWith("c1");
     const link = screen.getByRole("link", { name: "Lớp học" });
     expect(link).toHaveAttribute("href", "/teach/classroom");
     expect(screen.getByText("Toán 101")).toBeInTheDocument();

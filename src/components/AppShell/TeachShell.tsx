@@ -35,7 +35,6 @@ export default function TeachShell({
   const { user } = useAuth();
   const { t } = useTranslation();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const forceCollapsed = pathname.startsWith("/teach/lessons/");
   const { collapsed, toggle } = useRailCollapsed({ initial: initialRail, forceCollapsed });
@@ -52,17 +51,9 @@ export default function TeachShell({
       : []),
   ];
 
-  const closeDrawer = (returnFocus = false) => {
-    setDrawerOpen(false);
-    if (returnFocus) {
-      requestAnimationFrame(() => menuBtnRef.current?.focus());
-    }
-  };
-
   const mobileStart = (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
       <IconButton
-        ref={menuBtnRef}
         aria-label={t("shell.rail.openMenu")}
         onClick={() => setDrawerOpen(true)}
         size="small"
@@ -151,7 +142,7 @@ export default function TeachShell({
           <Drawer
             anchor="left"
             open={drawerOpen}
-            onClose={() => closeDrawer(true)}
+            onClose={() => setDrawerOpen(false)}
             slotProps={{ paper: { sx: { width: CHROME.railWidth } } }}
           >
             <AppRail
@@ -160,7 +151,7 @@ export default function TeachShell({
               activeHref={activeHref}
               collapsed={false}
               variant="drawer"
-              onItemClick={() => closeDrawer(false)}
+              onItemClick={() => setDrawerOpen(false)}
               ariaLabel={t("teach.nav.ariaLabel")}
               testId="teach-rail-drawer"
             />

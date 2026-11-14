@@ -322,26 +322,31 @@ describe("TeachShell", () => {
       { locale: "vi" },
     );
     const menuBtn = screen.getByRole("button", { name: /mở menu|open menu/i });
+    menuBtn.focus();
     fireEvent.click(menuBtn);
 
     const drawer = await screen.findByRole("presentation");
     const drawerRail = within(drawer).getByTestId("teach-rail-drawer");
     const links = within(drawerRail).getAllByRole("link");
     const hrefs = links.map((l) => l.getAttribute("href"));
-    expect(hrefs).toContain("/teach");
-    expect(hrefs).toContain("/teach/courses");
-    expect(hrefs).toContain("/teach/classroom");
-    expect(hrefs).toContain("/teach/questions");
-    expect(hrefs).toContain("/teach/multimedia");
-    expect(hrefs).toContain("/teach/usage");
-    expect(hrefs).toContain("/courses");
-    expect(hrefs).toContain("/pricing");
+    expect(hrefs).toEqual([
+      "/",
+      "/teach",
+      "/teach/courses",
+      "/teach/classroom",
+      "/teach/questions",
+      "/teach/multimedia",
+      "/teach/usage",
+      "/courses",
+      "/pricing",
+    ]);
 
     fireEvent.click(within(drawerRail).getByRole("link", { name: /^khoá học$/i }));
     await waitFor(() => {
       expect(screen.queryByTestId("teach-rail-drawer")).not.toBeInTheDocument();
     });
 
+    menuBtn.focus();
     fireEvent.click(menuBtn);
     await screen.findByTestId("teach-rail-drawer");
     fireEvent.keyDown(document.activeElement ?? drawer, { key: "Escape" });
