@@ -229,7 +229,7 @@ describe("TeacherToday Component", () => {
     expect(viewAll).toHaveAttribute("href", "/teach/classroom?inbox=toGrade");
   });
 
-  it("khối Chờ chấm: không hiện 'Xem tất cả' khi total bằng tổng các dòng", () => {
+  it("khối Chờ chấm: hiện 'Xem tất cả' tới /teach/classroom?inbox=toGrade khi có bài chờ chấm", () => {
     const data = makeData({
       toGrade: {
         total: 3, // total 3 === 2 + 1

@@ -407,7 +407,7 @@ describe("course management menu (D-330)", () => {
     expect(screen.queryByRole("button", { name: /Backup & Restore/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the 3 everyday entry points outside the menu (Gradebook left in D-406)", () => {
+  it("keeps Gradebook outside the menu and places Course files inside the menu", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View as student" })).toBeInTheDocument();
