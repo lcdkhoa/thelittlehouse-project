@@ -342,8 +342,11 @@ export default function AppRail({
               <Box
                 sx={{
                   display: "inline-flex",
-                  transform: isCollapsed ? "rotate(180deg)" : "none",
+                  transform: isCollapsed ? "rotate(-90deg)" : "rotate(90deg)",
                   transition: "transform 200ms ease",
+                  "@media (prefers-reduced-motion: reduce)": {
+                    transition: "none",
+                  },
                 }}
               >
                 <ChevronDoubleIcon size={18} />

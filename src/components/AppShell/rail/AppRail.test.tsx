@@ -208,4 +208,50 @@ describe("AppRail", () => {
     fireEvent.mouseOver(toggleBtn);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("shell.rail.expand");
   });
+
+  it("rotates the collapse toggle icon with the rail state", () => {
+    const { rerender } = renderWithTheme(
+      <AppRail
+        groups={GROUPS}
+        footerItems={FOOTER_ITEMS}
+        activeHref="/teach"
+        collapsed={false}
+        onToggle={vi.fn()}
+        variant="docked"
+        ariaLabel="Teach rail"
+        testId="teach-rail"
+      />,
+    );
+
+    const expandedSvg = screen
+      .getByRole("button", { name: "shell.rail.collapse" })
+      .querySelector("svg");
+    expect(expandedSvg).not.toBeNull();
+    expect(getComputedStyle(expandedSvg!.parentElement as HTMLElement).transform).toBe(
+      "rotate(90deg)",
+    );
+
+    rerender(
+      <ThemeProvider theme={createThemeSkin("nha-nho")}>
+        <AppRail
+          groups={GROUPS}
+          footerItems={FOOTER_ITEMS}
+          activeHref="/teach"
+          collapsed={true}
+          onToggle={vi.fn()}
+          variant="docked"
+          ariaLabel="Teach rail"
+          testId="teach-rail"
+        />
+      </ThemeProvider>,
+    );
+
+    const collapsedSvg = screen
+      .getByRole("button", { name: "shell.rail.expand" })
+      .querySelector("svg");
+    expect(collapsedSvg).not.toBeNull();
+    expect(getComputedStyle(collapsedSvg!.parentElement as HTMLElement).transform).toBe(
+      "rotate(-90deg)",
+    );
+  });
 });
