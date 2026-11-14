@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
 import PlansManager from "./PlansManager";
 
 export const runtime = "nodejs";
@@ -38,35 +37,33 @@ export default async function AdminPlansPage() {
   }
 
   return (
-    <PageContainer tier="wide">
-      <PlansManager
-        plans={plans.map((p) => ({
-          id: p.id,
-          key: p.key,
-          name: p.name,
-          rank: p.rank,
-          description: p.description,
-          prices: p.prices.map((pr) => ({
-            interval: pr.interval,
-            amount: pr.amount,
-            isActive: pr.isActive,
-            savingPct: pr.savingPct,
-            showSaving: pr.showSaving,
-          })),
-          badge: p.badge,
-          order: p.order,
-          isActive: p.isActive,
-        }))}
-        features={features.map((f) => ({
-          id: f.id,
-          key: f.key,
-          valueType: f.valueType as "boolean" | "number" | "enum",
-          enumOptions: f.enumOptions,
-          unit: f.unit,
-        }))}
-        enabledCells={[...enabled]}
-        cellValues={cellValues}
-      />
-    </PageContainer>
+    <PlansManager
+      plans={plans.map((p) => ({
+        id: p.id,
+        key: p.key,
+        name: p.name,
+        rank: p.rank,
+        description: p.description,
+        prices: p.prices.map((pr) => ({
+          interval: pr.interval,
+          amount: pr.amount,
+          isActive: pr.isActive,
+          savingPct: pr.savingPct,
+          showSaving: pr.showSaving,
+        })),
+        badge: p.badge,
+        order: p.order,
+        isActive: p.isActive,
+      }))}
+      features={features.map((f) => ({
+        id: f.id,
+        key: f.key,
+        valueType: f.valueType as "boolean" | "number" | "enum",
+        enumOptions: f.enumOptions,
+        unit: f.unit,
+      }))}
+      enabledCells={[...enabled]}
+      cellValues={cellValues}
+    />
   );
 }

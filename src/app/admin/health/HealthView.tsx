@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button, CircularProgress } from "@mui/material";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import ModernAlert from "@/components/ModernAlert";
 import { RotateRightIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -155,38 +155,32 @@ export default function HealthView({
   const effectiveErrorBadgeCount = errorBadgeCount ?? summary?.errors24h?.needsAttention ?? 0;
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 } }}>
-      <AdminPageHeader
-        title={t("admin.health.title")}
-        description={description}
-        breadcrumbs={[
-          { label: t("admin.health.crumbSystem"), href: "/admin/audits" },
-          { label: t("admin.health.title") },
-        ]}
-        actions={
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={handleLiveCheck}
-            disabled={isChecking}
-            sx={{
-              display: "inline-flex",
-              gap: 0.75,
-              alignItems: "center",
-              fontSize: "var(--lh-text-xs)",
-              fontWeight: 600,
-            }}
-          >
-            {isChecking ? (
-              <CircularProgress size={16} sx={{ mr: 0.5 }} />
-            ) : (
-              <RotateRightIcon size={16} />
-            )}
-            {t("admin.health.checkNow")}
-          </Button>
-        }
-      />
-
+    <AppPage
+      title={t("admin.health.title")}
+      description={description}
+      actions={
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={handleLiveCheck}
+          disabled={isChecking}
+          sx={{
+            display: "inline-flex",
+            gap: 0.75,
+            alignItems: "center",
+            fontSize: "var(--lh-text-xs)",
+            fontWeight: 600,
+          }}
+        >
+          {isChecking ? (
+            <CircularProgress size={16} sx={{ mr: 0.5 }} />
+          ) : (
+            <RotateRightIcon size={16} />
+          )}
+          {t("admin.health.checkNow")}
+        </Button>
+      }
+    >
       {/* 3 Tabs */}
       <Box
         component="div"
@@ -347,6 +341,6 @@ export default function HealthView({
       )}
       {activeTab === "errors" && <ErrorsTab />}
       {activeTab === "logs" && <LogsTab />}
-    </Box>
+    </AppPage>
   );
 }

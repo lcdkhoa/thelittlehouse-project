@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import RevocationQueue from "./RevocationQueue";
 
 export const runtime = "nodejs";
@@ -49,13 +48,12 @@ export default async function AdminCertificatesPage() {
 
   const t = await getT();
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        title={t("admin.certificates.title")}
-        count={items.length}
-        description={t("admin.certificates.subtitle")}
-      />
+    <AppPage
+      title={t("admin.certificates.title")}
+      count={items.length}
+      description={t("admin.certificates.subtitle")}
+    >
       <RevocationQueue items={items} />
-    </PageContainer>
+    </AppPage>
   );
 }

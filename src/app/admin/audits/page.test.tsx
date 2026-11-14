@@ -231,4 +231,13 @@ describe("/admin/audits — GET hỏng", () => {
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
     expect(snackbar.error).not.toHaveBeenCalled();
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
+    const { container } = renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    const mains = container.querySelectorAll("main[data-app-page='list']");
+    expect(mains).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Nhật ký hệ thống");
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });

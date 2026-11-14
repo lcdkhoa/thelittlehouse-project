@@ -6,7 +6,6 @@ import { auth } from "@/lib/auth-server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
 import UserActionsPanel from "./UserActionsPanel";
 
 export const runtime = "nodejs";
@@ -71,36 +70,34 @@ export default async function AdminUserDetailPage({ params }: Params) {
   });
 
   return (
-    <PageContainer tier="wide">
-      <Suspense fallback={null}>
-        <UserActionsPanel
-          user={{
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: (user.role as "admin" | "teacher" | "student" | null) ?? "student",
-            tier: user.tier ?? "free",
-            tierStartedAt: user.tierStartedAt?.toISOString() ?? null,
-            tierExpiresAt: user.tierExpiresAt?.toISOString() ?? null,
-            bonusSeats: user.bonusSeats,
-            bonusSeatsExpiresAt: user.bonusSeatsExpiresAt?.toISOString() ?? null,
-            banned: Boolean(user.banned),
-            banReason: user.banReason,
-            emailVerified: Boolean(user.emailVerified),
-            createdAt: user.createdAt.toISOString(),
-            isDemo: Boolean(user.isDemo),
-            demoFirstLoginAt: user.demoFirstLoginAt?.toISOString() ?? null,
-          }}
-          sessions={sessions}
-          audit={audit.map((a) => ({
-            id: a.id,
-            action: a.action,
-            actorEmail: a.actorEmail,
-            createdAt: a.createdAt.toISOString(),
-          }))}
-          isSelf={me?.id === user.id}
-        />
-      </Suspense>
-    </PageContainer>
+    <Suspense fallback={null}>
+      <UserActionsPanel
+        user={{
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: (user.role as "admin" | "teacher" | "student" | null) ?? "student",
+          tier: user.tier ?? "free",
+          tierStartedAt: user.tierStartedAt?.toISOString() ?? null,
+          tierExpiresAt: user.tierExpiresAt?.toISOString() ?? null,
+          bonusSeats: user.bonusSeats,
+          bonusSeatsExpiresAt: user.bonusSeatsExpiresAt?.toISOString() ?? null,
+          banned: Boolean(user.banned),
+          banReason: user.banReason,
+          emailVerified: Boolean(user.emailVerified),
+          createdAt: user.createdAt.toISOString(),
+          isDemo: Boolean(user.isDemo),
+          demoFirstLoginAt: user.demoFirstLoginAt?.toISOString() ?? null,
+        }}
+        sessions={sessions}
+        audit={audit.map((a) => ({
+          id: a.id,
+          action: a.action,
+          actorEmail: a.actorEmail,
+          createdAt: a.createdAt.toISOString(),
+        }))}
+        isSelf={me?.id === user.id}
+      />
+    </Suspense>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
 import DiscountsManager from "./DiscountsManager";
 
 export const runtime = "nodejs";
@@ -27,30 +26,28 @@ export default async function AdminDiscountsPage() {
   ]);
 
   return (
-    <PageContainer tier="wide">
-      <DiscountsManager
-        discounts={discounts.map((d) => ({
-          id: d.id,
-          kind: d.kind as "CODE" | "AUTO",
-          code: d.code,
-          name: d.name,
-          type: d.type as "PERCENT" | "FIXED",
-          value: d.value,
-          maxDiscountAmount: d.maxDiscountAmount,
-          minOrderAmount: d.minOrderAmount,
-          planKeys: d.planKeys,
-          intervals: d.intervals,
-          startsAt: d.startsAt?.toISOString() ?? null,
-          endsAt: d.endsAt?.toISOString() ?? null,
-          maxRedemptions: d.maxRedemptions,
-          maxRedemptionsPerUser: d.maxRedemptionsPerUser,
-          redemptionCount: d.redemptionCount,
-          isActive: d.isActive,
-          orderCount: d._count.orders,
-          createdAt: d.createdAt.toISOString(),
-        }))}
-        plans={plans}
-      />
-    </PageContainer>
+    <DiscountsManager
+      discounts={discounts.map((d) => ({
+        id: d.id,
+        kind: d.kind as "CODE" | "AUTO",
+        code: d.code,
+        name: d.name,
+        type: d.type as "PERCENT" | "FIXED",
+        value: d.value,
+        maxDiscountAmount: d.maxDiscountAmount,
+        minOrderAmount: d.minOrderAmount,
+        planKeys: d.planKeys,
+        intervals: d.intervals,
+        startsAt: d.startsAt?.toISOString() ?? null,
+        endsAt: d.endsAt?.toISOString() ?? null,
+        maxRedemptions: d.maxRedemptions,
+        maxRedemptionsPerUser: d.maxRedemptionsPerUser,
+        redemptionCount: d.redemptionCount,
+        isActive: d.isActive,
+        orderCount: d._count.orders,
+        createdAt: d.createdAt.toISOString(),
+      }))}
+      plans={plans}
+    />
   );
 }

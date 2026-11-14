@@ -5,8 +5,7 @@ import { listOverSeatOwnerIds } from "@/lib/class-seats";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import UsersToolbar, { CreateDemoAccountsButton } from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 import { buildUsersWhere, isDemoOnlyFilter, isOverSeatsFilter } from "./build-where";
@@ -70,14 +69,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   ]);
 
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        title={t("admin.users.title")}
-        count={total}
-        description={t("admin.users.subtitle")}
-        actions={<CreateDemoAccountsButton />}
-      />
-
+    <AppPage
+      title={t("admin.users.title")}
+      count={total}
+      description={t("admin.users.subtitle")}
+      actions={<CreateDemoAccountsButton />}
+    >
       <Box sx={{ mb: 2 }}>
         <UsersToolbar
           initialQuery={q}
@@ -108,6 +105,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         tier={tier}
         currentUserId={me?.id}
       />
-    </PageContainer>
+    </AppPage>
   );
 }

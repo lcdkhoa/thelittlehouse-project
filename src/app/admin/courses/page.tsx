@@ -3,8 +3,7 @@ import { Box } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import CoursesToolbar from "./CoursesToolbar";
 import CoursesTable from "./CoursesTable";
 import { BASE_VISIBILITIES, buildCoursesWhere } from "./build-where";
@@ -79,13 +78,11 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
   ]);
 
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        title={t("admin.courses.title")}
-        count={total}
-        description={t("admin.courses.subtitle")}
-      />
-
+    <AppPage
+      title={t("admin.courses.title")}
+      count={total}
+      description={t("admin.courses.subtitle")}
+    >
       <Box sx={{ mb: 2 }}>
         <CoursesToolbar
           initialQuery={q}
@@ -122,6 +119,6 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
         category={category}
         owner={owner}
       />
-    </PageContainer>
+    </AppPage>
   );
 }
