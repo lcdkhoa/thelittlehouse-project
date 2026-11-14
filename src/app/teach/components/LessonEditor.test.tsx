@@ -34,9 +34,19 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 
 // Stub the heavy content children — this batch restyles only the chrome around
 // them, so a trivial marker keeps the tests fast and focused.
-vi.mock("@/components/BlockEditor/BlockEditor", () => ({
-  default: () => <div data-testid="block-editor" />,
-}));
+vi.mock("@/components/BlockEditor/BlockEditor", () => {
+  function BlockEditorStub({
+    onStats,
+  }: {
+    onStats?: (s: { words: number; blocks: number; minutes: number }) => void;
+  }) {
+    useEffect(() => {
+      onStats?.({ words: 250, blocks: 1, minutes: 2 });
+    }, [onStats]);
+    return <div data-testid="block-editor" />;
+  }
+  return { default: BlockEditorStub };
+});
 // QuizEditor reports its loaded stats through `onStats` — that's the only channel
 // the editor has for learning the quiz's passing score. Mirror it so the drawer's
 // score field holds a realistic value. Named (not inline-anonymous) so
@@ -887,7 +897,8 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
 
     expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("spinbutton")).toHaveValue(1);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
