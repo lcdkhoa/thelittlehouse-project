@@ -885,7 +885,7 @@ export default function UserActionsPanel({
                 <Box sx={{ color: "warning.main", display: "flex", flexShrink: 0 }}>
                   <AlertIcon size={24} />
                 </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Box sx={{ flex: { xs: "1 1 calc(100% - 40px)", md: 1 }, minWidth: 0 }}>
                   <Typography variant="body2" sx={{ color: "text.primary" }}>
                     <Box component="strong" sx={{ color: "warning.dark" }}>
                       {t("admin.detail.deviceWarningSummary", {
@@ -909,8 +909,7 @@ export default function UserActionsPanel({
                 </Box>
                 <Stack
                   direction="row"
-                  spacing={1}
-                  sx={{ flexShrink: 0, ml: { xs: 0, md: "auto" }, flexWrap: "wrap" }}
+                  sx={{ flexShrink: 0, ml: { xs: 5, md: "auto" }, flexWrap: "wrap", gap: 1 }}
                 >
                   {user.role !== "admin" && (
                     <Button
