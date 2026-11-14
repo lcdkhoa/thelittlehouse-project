@@ -1621,4 +1621,58 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     await u.click(within(dialog2).getByRole("button", { name: "Leave" }));
     expect(mockPush).toHaveBeenCalledWith("/teach/courses");
   });
+
+  it("clears mutually exclusive pendingHref and pendingTargetKey on Esc and new leave request", async () => {
+    const { ShellLeaveGuardProvider, GuardedLink } =
+      await import("@/components/AppShell/leave-guard");
+    const { SnackbarProvider } = await import("@/contexts/SnackbarContext");
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Back to courses</GuardedLink>
+          <GradingDesk
+            lessonId="l1"
+            lessonTitle="Assignment 1"
+            courseTitle="Course 1"
+            courseSlug="course-1"
+            backHref="/teach/courses/course-1"
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+    );
+
+    const feedbackBox = await screen.findByPlaceholderText("Write feedback for the student…");
+    const link = screen.getByRole("link", { name: "Back to courses" });
+    const bobButton = await screen.findByText(/^Bob /);
+
+    // Direction 1: GuardedLink -> Esc -> switch student -> Leave => switches student, no push
+    await u.type(feedbackBox, "Draft feedback");
+    mockPush.mockClear();
+    await u.click(link);
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await u.click(bobButton);
+    const dialogStudent = await screen.findByRole("dialog");
+    await u.click(within(dialogStudent).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // Direction 2: switch student -> Esc -> GuardedLink -> Leave => pushes href, does not switch
+    const feedbackBox2 = await screen.findByPlaceholderText("Write feedback for the student…");
+    await u.type(feedbackBox2, "Another draft");
+    const aliceButton = await screen.findByText("Alice Early");
+    mockPush.mockClear();
+    await u.click(aliceButton);
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await u.click(link);
+    const dialogLink = await screen.findByRole("dialog");
+    await u.click(within(dialogLink).getByRole("button", { name: "Leave" }));
+    expect(mockPush).toHaveBeenCalledWith("/teach/courses");
+  });
 });

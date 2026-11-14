@@ -328,6 +328,7 @@ export default function GradingDesk({
   useShellLeaveGuard((href) => {
     if (!isDirty) return false;
     setPendingHref(href);
+    setPendingTargetKey(null);
     setConfirmLeaveOpen(true);
     return true;
   });
@@ -338,6 +339,7 @@ export default function GradingDesk({
       if (key === selectedKey) return;
       if (isDirty) {
         setPendingTargetKey(key);
+        setPendingHref(null);
         setConfirmLeaveOpen(true);
         return;
       }
@@ -1308,6 +1310,7 @@ export default function GradingDesk({
           onClose={() => {
             setConfirmLeaveOpen(false);
             setPendingTargetKey(null);
+            setPendingHref(null);
           }}
           title={t("teach.grading.confirmLeaveTitle")}
           footer={
