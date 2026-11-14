@@ -667,7 +667,7 @@ export default function LessonEditor({
   const accessChanged = changedFields.some((f) =>
     ["password", "availableFrom", "availableUntil"].includes(f),
   );
-  const dialogDirty = basicChanged || completionChanged || accessChanged;
+  const dialogDirty = userTouchedMeta && (basicChanged || completionChanged || accessChanged);
 
   const discardDialogChanges = () => {
     setTitle(lesson.title);
@@ -1798,7 +1798,7 @@ export default function LessonEditor({
 
   const anyBlockSaving = mainBlockState.saving || instructionsBlockState.saving || busy;
   const anyBlockError = mainBlockState.error || instructionsBlockState.error;
-  const anyDirty = dirty || metaDirty || mainBlockState.dirty || instructionsBlockState.dirty;
+  const anyDirty = (metaDirty && userTouchedMeta) || mainBlockState.dirty || instructionsBlockState.dirty;
   const latestSavedAt = mainBlockState.savedAt ?? instructionsBlockState.savedAt ?? null;
   const neighbors = author
     ? outlineNeighbors(author.outline, lesson.id)

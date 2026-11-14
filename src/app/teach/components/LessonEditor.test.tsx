@@ -44,17 +44,25 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => ({
 vi.mock("./QuizEditor", () => {
   function QuizEditorStub({
     onStats,
+    onDirtyChange,
   }: {
     onStats?: (s: {
       questions: number;
       passingScore: number;
       byType: Record<string, number>;
     }) => void;
+    onDirtyChange?: (dirty: boolean) => void;
   }) {
     useEffect(() => {
       onStats?.({ questions: 0, passingScore: 70, byType: {} });
     }, [onStats]);
-    return <div data-testid="quiz-editor" />;
+    return (
+      <div data-testid="quiz-editor">
+        <button type="button" onClick={() => onDirtyChange?.(true)}>
+          Simulate quiz edit
+        </button>
+      </div>
+    );
   }
   return { default: QuizEditorStub };
 });
@@ -852,5 +860,37 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     const previewLink = screen.getByRole("link", { name: /preview/i });
     expect(previewLink).toHaveAttribute("target", "_blank");
     expect(previewLink).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("M3a: quiz contentDirty does not light up top-of-lesson unsaved status, but still triggers beforeunload", async () => {
+    const user = userEvent.setup();
+    renderEditor(lessonFixture({ type: "QUIZ" }));
+    await user.click(screen.getByRole("button", { name: "Simulate quiz edit" }));
+
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    const evt = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(evt);
+    expect(evt.defaultPrevented).toBe(true);
+  });
+
+  it("M3b: auto-duration on READING lesson with estimatedMinutes=null does not mark top or dialog dirty", async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      lessonFixture({
+        type: "READING",
+        estimatedMinutes: null,
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "word ".repeat(250) }] }],
+        },
+      }),
+    );
+
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
   });
 });
