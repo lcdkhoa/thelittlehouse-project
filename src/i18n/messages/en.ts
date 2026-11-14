@@ -2730,7 +2730,6 @@ export const en: Messages = {
       preview: "Preview as learner",
       info: "Course settings",
       settings: "General settings",
-      completeness: "Completeness",
       completenessDetail: "{ready}/{total} lessons have content",
       metaModules: "Chapters: {count}",
       metaLessons: "Lessons: {count}",
