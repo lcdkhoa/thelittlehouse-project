@@ -3,7 +3,7 @@
 import { Box, Drawer, IconButton } from "@mui/material";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type JSX, type ReactNode } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import { GuardedLink, ShellLeaveGuardProvider } from "@/components/AppShell/leave-guard";
 import AppRail from "@/components/AppShell/rail/AppRail";

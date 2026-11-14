@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Box } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Box } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { listOverSeatOwnerIds } from "@/lib/class-seats";
 import { getCurrentUser } from "@/lib/auth";
