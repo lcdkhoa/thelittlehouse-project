@@ -86,6 +86,21 @@ async function resolveFirstTeacherCourseHref(page: Page): Promise<string> {
   return href;
 }
 
+async function resolveFirstTeacherLessonHref(page: Page): Promise<string> {
+  const courseHref = await resolveFirstTeacherCourseHref(page);
+  await gotoAndConfirm(page, courseHref, new RegExp(`^${courseHref.replace(/\//g, "\\/")}`));
+  const href = await page.evaluate(() => {
+    const a = document.querySelector('a[href^="/teach/lessons/"]');
+    return a?.getAttribute("href") ?? null;
+  });
+  if (!href) {
+    throw new Error(
+      `Không tìm thấy link bài học đầu tiên trong ${courseHref} (a[href^="/teach/lessons/"])`,
+    );
+  }
+  return href;
+}
+
 async function assertNoHorizontalOverflow390(page: Page, path: string) {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoAndConfirm(page, path, new RegExp(`^${path.replace(/\//g, "\\/")}`));
@@ -261,6 +276,94 @@ test.describe("khung làm việc v2", () => {
       await assertNoHorizontalOverflow390(sPage, "/my-learning");
     } finally {
       await sPage.close();
+    }
+  });
+
+  test("1440px bàn soạn bài: rail thu gọn (không ghi cookie), giấy 960±1, Cấu hình 780±1, ẩn mục lục vẫn 960±1", async ({
+    baseURL,
+  }) => {
+    const page = await teacherContext.newPage();
+    const origin = baseURL ?? "http://localhost:3000";
+    try {
+      await teacherContext.addCookies([{ name: "lh_rail", value: "expanded", url: origin }]);
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      const lessonHref = await resolveFirstTeacherLessonHref(page);
+      await gotoAndConfirm(page, lessonHref, /^\/teach\/lessons\//);
+
+      const rail = page.locator('[data-testid="teach-rail"]:visible').first();
+      await rail.waitFor({ state: "visible" });
+      await expect(rail).toHaveAttribute("data-rail", "collapsed");
+
+      const paper = page.locator('[data-testid="lesson-paper"]');
+      await paper.waitFor({ state: "visible" });
+      const paperWidth = await paper.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+      console.log("[đo] lesson-paper", paperWidth);
+      expect(Math.abs(paperWidth - 960)).toBeLessThanOrEqual(1);
+
+      const configBtn = page.locator('button[aria-haspopup="dialog"]:visible').first();
+      await configBtn.click();
+      const dialog = page.locator('[role="dialog"]').first();
+      await dialog.waitFor({ state: "visible" });
+      const dialogWidth = await dialog.evaluate((el) =>
+        Math.round(el.getBoundingClientRect().width),
+      );
+      console.log("[đo] lesson-config-dialog", dialogWidth);
+      expect(Math.abs(dialogWidth - 780)).toBeLessThanOrEqual(1);
+
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+
+      const toggleOutlineBtn = page
+        .getByRole("button", { name: /mục lục|outline/i })
+        .locator("visible=true")
+        .first();
+      await toggleOutlineBtn.click();
+      const paperWidthAfterToggle = await paper.evaluate((el) =>
+        Math.round(el.getBoundingClientRect().width),
+      );
+      console.log("[đo] lesson-paper sau ẩn mục lục", paperWidthAfterToggle);
+      expect(Math.abs(paperWidthAfterToggle - 960)).toBeLessThanOrEqual(1);
+
+      await gotoAndConfirm(page, "/teach/courses", /^\/teach\/courses/);
+      await rail.waitFor({ state: "visible" });
+      await expect(rail).toHaveAttribute("data-rail", "expanded");
+    } finally {
+      await teacherContext.addCookies([{ name: "lh_rail", value: "expanded", url: origin }]);
+      await page.close();
+    }
+  });
+
+  test("390px: app-scroll không cuộn ngang ở trang soạn bài", async () => {
+    const page = await teacherContext.newPage();
+    try {
+      const lessonHref = await resolveFirstTeacherLessonHref(page);
+      await assertNoHorizontalOverflow390(page, lessonHref);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("390px bàn chấm: không cuộn ngang và có main[data-app-page=workbench]", async () => {
+    const page = await teacherContext.newPage();
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await gotoAndConfirm(page, "/teach", /^\/teach/);
+      const gradingHref = await page.evaluate(() => {
+        const a = document.querySelector('a[href^="/teach/grading/"]');
+        return a?.getAttribute("href") ?? null;
+      });
+      if (!gradingHref) {
+        test.info().annotations.push({
+          type: "skip-reason",
+          description: "giáo viên test không có bài chờ chấm",
+        });
+        return;
+      }
+      await assertNoHorizontalOverflow390(page, gradingHref);
+      await expect(page.locator('main[data-app-page="workbench"]')).toBeVisible();
+    } finally {
+      await page.close();
     }
   });
 });
