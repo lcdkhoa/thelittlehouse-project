@@ -1571,4 +1571,38 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(scrollBox).not.toBeNull();
     expect(getComputedStyle(scrollBox!).maxWidth).not.toBe("1400px");
   });
+
+  it("m4: registers useShellLeaveGuard when draft is dirty and allows navigation when clean", async () => {
+    const { ShellLeaveGuardProvider, GuardedLink } = await import(
+      "@/components/AppShell/leave-guard"
+    );
+    const { SnackbarProvider } = await import("@/contexts/SnackbarContext");
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Back to courses</GuardedLink>
+          <GradingDesk
+            lessonId="l1"
+            lessonTitle="Assignment 1"
+            courseTitle="Course 1"
+            courseSlug="course-1"
+            backHref="/teach/courses/course-1"
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+    );
+
+    const feedbackBox = await screen.findByPlaceholderText("Write feedback for the student…");
+    const link = screen.getByRole("link", { name: "Back to courses" });
+
+    // Clean: clicking GuardedLink does not open confirm dialog
+    await u.click(link);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Dirty: edit feedback, clicking GuardedLink opens confirm dialog
+    await u.type(feedbackBox, "Draft feedback");
+    await u.click(link);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
 });

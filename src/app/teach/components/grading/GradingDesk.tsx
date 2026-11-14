@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppPage from "@/components/AppPage";
+import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -320,6 +321,12 @@ export default function GradingDesk({
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
+
+  useShellLeaveGuard(() => {
+    if (!isDirty) return false;
+    setConfirmLeaveOpen(true);
+    return true;
+  });
 
   const requestSelectStudentKey = useCallback(
     (key: string) => {
