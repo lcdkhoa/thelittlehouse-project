@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getAdminBadges } from "@/lib/admin-overview";
 import { getLatestHealthSummary, resolveLiveHealthSummary } from "@/lib/health";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { prisma } from "@/lib/prisma";
 import HealthView from "./HealthView";
 
 export const runtime = "nodejs";
@@ -26,6 +27,24 @@ export default async function AdminHealthPage() {
   const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
   const uptimeSec = Math.floor(process.uptime());
 
+  let emptyReason: "never" | "failing" = "never";
+  let lastFailedAt: string | undefined;
+  if (!summary) {
+    try {
+      const lastRun = await prisma.cronRun.findFirst({
+        where: { name: "health-check", finishedAt: { not: null } },
+        orderBy: { startedAt: "desc" },
+        select: { startedAt: true, ok: true },
+      });
+      if (lastRun && lastRun.ok === false) {
+        emptyReason = "failing";
+        lastFailedAt = lastRun.startedAt.toISOString();
+      }
+    } catch {
+      // keep "never" on DB error
+    }
+  }
+
   return (
     <Suspense fallback={null}>
       <HealthView
@@ -33,6 +52,8 @@ export default async function AdminHealthPage() {
         version={version}
         uptimeSec={uptimeSec}
         errorBadgeCount={errorBadgeCount}
+        emptyReason={emptyReason}
+        lastFailedAt={lastFailedAt}
       />
     </Suspense>
   );

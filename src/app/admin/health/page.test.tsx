@@ -8,6 +8,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     cronRun: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   },
 }));
@@ -23,6 +24,7 @@ vi.mock("@/lib/health", async (importOriginal) => {
 import AdminHealthPage, { generateMetadata } from "./page";
 import { getAdminBadges } from "@/lib/admin-overview";
 import { getLatestHealthSummary, type HealthSummary } from "@/lib/health";
+import { prisma } from "@/lib/prisma";
 
 const mockedGetSummary = vi.mocked(getLatestHealthSummary);
 const mockedGetAdminBadges = vi.mocked(getAdminBadges);
@@ -114,5 +116,26 @@ describe("AdminHealthPage", () => {
       errorBadgeCount: number;
     };
     expect(healthViewProps.errorBadgeCount).toBe(5);
+  });
+
+  it("sets emptyReason to failing when there is no snapshot and latest health-check failed", async () => {
+    mockedGetSummary.mockResolvedValueOnce(null);
+    const failedAt = new Date("2026-11-14T00:30:00.000Z");
+    vi.mocked(prisma.cronRun.findFirst).mockResolvedValueOnce({
+      startedAt: failedAt,
+      ok: false,
+    } as never);
+
+    const jsx = await AdminHealthPage();
+    expect(jsx).toBeDefined();
+    const suspenseChildren = (jsx.props as { children: React.ReactElement }).children;
+    const healthViewProps = suspenseChildren.props as {
+      initialSummary: HealthSummary | null;
+      emptyReason?: string;
+      lastFailedAt?: string;
+    };
+    expect(healthViewProps.initialSummary).toBeNull();
+    expect(healthViewProps.emptyReason).toBe("failing");
+    expect(healthViewProps.lastFailedAt).toBe(failedAt.toISOString());
   });
 });

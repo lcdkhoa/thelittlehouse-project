@@ -17,6 +17,7 @@ import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CRON_JOBS } from "@/lib/cron/registry";
 import type { CronState } from "@/lib/cron/evaluate";
+import { formatLastActive } from "@/lib/device-display";
 import { formatIncidentKey } from "@/lib/health/incidents";
 import type { HealthSummary } from "@/lib/health/run-health-check";
 import {
@@ -31,14 +32,33 @@ interface HealthOverviewTabProps {
   summary: HealthSummary | null;
   version: string;
   uptimeSec: number;
+  emptyReason?: "never" | "failing";
+  lastFailedAt?: string;
 }
 
 const ringShadow = (color: string) => `0 0 0 4px ${color}`;
 
-export default function HealthOverviewTab({ summary, version, uptimeSec }: HealthOverviewTabProps) {
+export default function HealthOverviewTab({
+  summary,
+  version,
+  uptimeSec,
+  emptyReason = "never",
+  lastFailedAt,
+}: HealthOverviewTabProps) {
   const { t, locale } = useTranslation();
 
   if (!summary) {
+    if (emptyReason === "failing" && lastFailedAt) {
+      const formattedTime = formatLastActive(
+        new Date(lastFailedAt),
+        new Date(),
+        locale === "vi" ? "vi" : "en",
+        "Asia/Ho_Chi_Minh",
+      );
+      return (
+        <AdminEmptyState message={t("admin.health.emptySummaryFailing", { time: formattedTime })} />
+      );
+    }
     return <AdminEmptyState message={t("admin.health.emptySummary")} />;
   }
 

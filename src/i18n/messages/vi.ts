@@ -1517,6 +1517,8 @@ export const vi = {
         cronHung: "Cron {name} treo",
       },
       emptySummary: "Chưa có lượt kiểm — kiểm tra crontab trên máy",
+      emptySummaryFailing:
+        "health-check đang lỗi — lượt gần nhất lúc {time} không thành công. Xem tab Lỗi và Log.",
       liveCheckResult:
         "Kiểm trực tiếp lúc {time}: cơ sở dữ liệu {dbStatus} ({ms}) · ổ log {logStatus}",
       liveCheckDbOk: "ổn",

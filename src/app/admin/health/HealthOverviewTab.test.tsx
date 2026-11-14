@@ -144,4 +144,29 @@ describe("HealthOverviewTab", () => {
     expect(screen.getByText("Thành công · 3 mục lỗi")).toBeInTheDocument();
     expect(screen.getByText("2,1 s")).toBeInTheDocument();
   });
+
+  it("renders never empty state by default when summary is null", () => {
+    renderWithProviders(
+      <HealthOverviewTab summary={null} version="dev" uptimeSec={100} emptyReason="never" />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Chưa có lượt kiểm — kiểm tra crontab trên máy/)).toBeInTheDocument();
+  });
+
+  it("renders failing empty state when emptyReason is failing", () => {
+    renderWithProviders(
+      <HealthOverviewTab
+        summary={null}
+        version="dev"
+        uptimeSec={100}
+        emptyReason="failing"
+        lastFailedAt="2026-11-14T00:30:00.000Z"
+      />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/health-check đang lỗi/i)).toBeInTheDocument();
+    expect(screen.getByText(/07:30/)).toBeInTheDocument();
+  });
 });

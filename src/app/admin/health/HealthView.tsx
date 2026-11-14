@@ -37,6 +37,8 @@ interface HealthViewProps {
   version: string;
   uptimeSec: number;
   errorBadgeCount?: number;
+  emptyReason?: "never" | "failing";
+  lastFailedAt?: string;
 }
 
 export default function HealthView({
@@ -44,6 +46,8 @@ export default function HealthView({
   version,
   uptimeSec: initialUptimeSec,
   errorBadgeCount,
+  emptyReason = "never",
+  lastFailedAt,
 }: HealthViewProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -332,7 +336,13 @@ export default function HealthView({
               })}
             </ModernAlert>
           )}
-          <HealthOverviewTab summary={summary} version={version} uptimeSec={uptimeSec} />
+          <HealthOverviewTab
+            summary={summary}
+            version={version}
+            uptimeSec={uptimeSec}
+            emptyReason={emptyReason}
+            lastFailedAt={lastFailedAt}
+          />
         </>
       )}
       {activeTab === "errors" && <ErrorsTab />}
