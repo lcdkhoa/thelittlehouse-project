@@ -65,7 +65,7 @@ function getPartsInZone(date: Date, timeZone: string): ZoneParts {
     year: get("year"),
     month: get("month"),
     day: get("day"),
-    hour: get("hour"),
+    hour: get("hour") % 24,
     minute: get("minute"),
   };
 }

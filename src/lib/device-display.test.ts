@@ -66,5 +66,24 @@ describe("formatLastActive", () => {
       const now = new Date("2026-11-12T17:30:00.000Z");
       expect(formatLastActive(at, now, "vi", "Asia/Ho_Chi_Minh")).toBe("01/11, 10:00");
     });
+
+    it("normalizes VN midnight to 00:00", () => {
+      expect(
+        formatLastActive(
+          new Date("2026-11-13T17:00:00.000Z"),
+          new Date("2026-11-13T17:30:00.000Z"),
+          "vi",
+          "Asia/Ho_Chi_Minh",
+        ),
+      ).toBe("Hôm nay, 00:00");
+      expect(
+        formatLastActive(
+          new Date("2026-11-13T16:59:00.000Z"),
+          new Date("2026-11-13T17:30:00.000Z"),
+          "vi",
+          "Asia/Ho_Chi_Minh",
+        ),
+      ).toBe("Hôm qua, 23:59");
+    });
   });
 });
