@@ -19,6 +19,21 @@ interface PageHeaderProps {
   subtitle?: string;
   /** Optional count rendered right after the title, inside the same h1. */
   count?: number | string;
+  /**
+   * Chip/badge drawn right after the title (after `count` when both are given),
+   * inside the same `h1` — e.g. a "Bản nháp" status chip.
+   */
+  titleAdornment?: React.ReactNode;
+  /**
+   * Extra line under the title block (date, owner, status…). Rendered after
+   * `subtitle` when both are given.
+   */
+  meta?: React.ReactNode;
+  /**
+   * Clamp the title text to N lines. Only the words are clamped — `count` and
+   * `titleAdornment` stay whole, and the full string stays in the `title` attr.
+   */
+  titleMaxLines?: number;
   /** Small mono kicker above the title (e.g. a section/category label). */
   eyebrow?: string;
   breadcrumbs?: Crumb[];
@@ -46,10 +61,21 @@ const monoLabelSx = {
   letterSpacing: "0.04em",
 } as const;
 
+// h1 as a flex row: keeps `count` + chip beside a clamped title block.
+const flexTitleSx = {
+  display: "flex",
+  alignItems: "center",
+  gap: 1,
+  flexWrap: "wrap",
+} as const;
+
 export default function PageHeader({
   title,
   subtitle,
   count,
+  titleAdornment,
+  meta,
+  titleMaxLines,
   eyebrow,
   breadcrumbs,
   action,
@@ -72,6 +98,52 @@ export default function PageHeader({
       {count}
     </Box>
   ) : null;
+
+  const hasAdornment = titleAdornment !== undefined && titleAdornment !== null;
+  const clampTitle = titleMaxLines !== undefined && titleMaxLines !== null;
+  // Chip + clamped text: the h1 turns into a flex row so the chip sits beside
+  // the truncated block (and its `ml` gives way to the flex `gap`).
+  const flexTitle = clampTitle && hasAdornment;
+
+  // Only the words are clamped — `count`/`titleAdornment` stay whole, and the
+  // full title survives in the `title` attribute (hover tooltip).
+  const titleText: React.ReactNode = clampTitle ? (
+    <Box
+      component="span"
+      title={title}
+      sx={{
+        display: "-webkit-box",
+        WebkitBoxOrient: "vertical",
+        WebkitLineClamp: titleMaxLines,
+        overflow: "hidden",
+      }}
+    >
+      {title}
+    </Box>
+  ) : (
+    title
+  );
+
+  const adornmentNode = hasAdornment ? (
+    <Box
+      component="span"
+      sx={{
+        display: "inline-flex",
+        verticalAlign: "middle",
+        ...(flexTitle ? {} : { ml: 1 }),
+      }}
+    >
+      {titleAdornment}
+    </Box>
+  ) : null;
+
+  const heading = (
+    <Typography variant="h3" component="h1" sx={flexTitle ? flexTitleSx : undefined}>
+      {titleText}
+      {countNode}
+      {adornmentNode}
+    </Typography>
+  );
 
   return (
     <Box component="header" sx={{ mb: 4, ...sx }}>
@@ -109,16 +181,10 @@ export default function PageHeader({
           {icon ? (
             <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, minWidth: 0 }}>
               <Box sx={{ display: "flex", flexShrink: 0 }}>{icon}</Box>
-              <Typography variant="h3" component="h1">
-                {title}
-                {countNode}
-              </Typography>
+              {heading}
             </Stack>
           ) : (
-            <Typography variant="h3" component="h1">
-              {title}
-              {countNode}
-            </Typography>
+            heading
           )}
         </Box>
         {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
@@ -130,6 +196,11 @@ export default function PageHeader({
         <Typography variant="body2" sx={{ color: "text.secondary", mt: 1, maxWidth: "68ch" }}>
           {subtitle}
         </Typography>
+      ) : null}
+      {meta !== undefined && meta !== null ? (
+        <Box data-testid="page-header-meta" sx={{ mt: 1.25 }}>
+          {meta}
+        </Box>
       ) : null}
     </Box>
   );

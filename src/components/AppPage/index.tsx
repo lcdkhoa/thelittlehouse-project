@@ -15,6 +15,12 @@ export interface AppPageProps {
   title?: string;
   description?: string;
   count?: number | string;
+  /** Chip/badge ngay sau tiêu đề, trong cùng `h1` (vd. "Bản nháp"). */
+  titleAdornment?: ReactNode;
+  /** Dòng meta dưới khối tiêu đề (ngày, người phụ trách, trạng thái…). */
+  meta?: ReactNode;
+  /** Cắt tiêu đề còn N dòng; chuỗi đầy đủ vẫn nằm trong `title`. */
+  titleMaxLines?: number;
   actions?: ReactNode;
   toolbar?: ReactNode;
   children: ReactNode;
@@ -25,6 +31,9 @@ export default function AppPage({
   title,
   description,
   count,
+  titleAdornment,
+  meta,
+  titleMaxLines,
   actions,
   toolbar,
   children,
@@ -73,6 +82,9 @@ export default function AppPage({
           title={title}
           subtitle={description}
           count={count}
+          titleAdornment={titleAdornment}
+          meta={meta}
+          titleMaxLines={titleMaxLines}
           actionAlign="start"
           action={
             actions ? (

@@ -149,4 +149,44 @@ describe("<AppPage />", () => {
     expect(header.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  // Ba prop đầu trang mới phải đi qua AppPage tới DOM — chỉ ở list/form.
+  it("forwards the title chip, the meta line and the clamp to the header", () => {
+    renderPage(
+      <AppPage
+        title="Khoá học"
+        titleAdornment={<span data-testid="chip">Bản nháp</span>}
+        meta={<span>meta</span>}
+        titleMaxLines={2}
+      >
+        <p>Nội dung</p>
+      </AppPage>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toContainElement(screen.getByTestId("chip"));
+    expect(screen.getByTestId("page-header-meta")).toHaveTextContent("meta");
+    const clamped = heading.querySelector("span[title]") as HTMLElement | null;
+    expect(clamped).not.toBeNull();
+    expect(clamped).toHaveAttribute("title", "Khoá học");
+  });
+
+  it("ignores the title chip, the meta line and the clamp in the workbench variant", () => {
+    const { container } = renderPage(
+      <AppPage
+        variant="workbench"
+        title="Bảng làm việc"
+        titleAdornment={<span data-testid="chip">Bản nháp</span>}
+        meta={<span>meta</span>}
+        titleMaxLines={2}
+      >
+        <div>Workbench</div>
+      </AppPage>,
+    );
+
+    expect(container.querySelector("h1")).toBeNull();
+    expect(screen.queryByTestId("chip")).toBeNull();
+    expect(screen.queryByTestId("page-header-meta")).toBeNull();
+    expect(container.querySelector("span[title]")).toBeNull();
+  });
 });
