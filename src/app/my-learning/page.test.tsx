@@ -166,4 +166,44 @@ describe("MyLearningPage", () => {
 
     expect(screen.getByText("Bắt đầu học trong 3 bước")).toBeInTheDocument();
   });
+
+  it("dùng AppPage: đúng một main với data-app-page='list'", async () => {
+    mockedFindUnique.mockResolvedValue({ name: "Minh Hà" } as { name: string });
+    mockedGetCurrentUser.mockResolvedValue({
+      id: "u1",
+      email: "ha@example.com",
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+      themePreset: null,
+      patternIntensity: null,
+      roleChosenAt: new Date(),
+    });
+
+    mockedGetMyLearning.mockResolvedValue({
+      completedLessonIds: [],
+      completedAt: [],
+      certificateCount: 0,
+      enrollments: [],
+    });
+
+    mockedGetStudentToday.mockResolvedValue({
+      overdue: [],
+      overdueTotal: 0,
+      upcoming: [],
+      remarks: [],
+      dueTodayCount: 0,
+    });
+
+    const jsx = await MyLearningPage();
+    const { container } = render(
+      <ThemeProvider theme={appTheme}>
+        <LocaleProvider initialLocale="vi">{jsx}</LocaleProvider>
+      </ThemeProvider>,
+    );
+
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
+  });
 });

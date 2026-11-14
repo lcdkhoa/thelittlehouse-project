@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
+import AppPage from "@/components/AppPage";
 import ModernPanel from "@/components/ModernPanel";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -29,11 +28,7 @@ export default async function MyLearningSchedulePage() {
     : { overdue: [], overdueTotal: 0, upcoming: [], remarks: [], dueTodayCount: 0 };
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        title={t("myLearning.schedule.title")}
-        subtitle={t("myLearning.schedule.subtitle")}
-      />
+    <AppPage title={t("myLearning.schedule.title")} description={t("myLearning.schedule.subtitle")}>
       <ModernPanel>
         <ScheduleList
           overdue={data.overdue}
@@ -42,6 +37,6 @@ export default async function MyLearningSchedulePage() {
           now={now}
         />
       </ModernPanel>
-    </PageContainer>
+    </AppPage>
   );
 }
