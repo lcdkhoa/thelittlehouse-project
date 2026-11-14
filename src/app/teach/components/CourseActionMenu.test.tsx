@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
@@ -142,5 +142,18 @@ describe("CourseActionMenu", () => {
     expect(await screen.findByText("Cài đặt chung")).toBeInTheDocument();
     expect(screen.getByText("Quản lí tệp của khoá học")).toBeInTheDocument();
     expect(screen.queryByText("Chứng chỉ")).not.toBeInTheDocument();
+  });
+
+  it("đếm vạch ngăn nhóm khi mở menu: chủ khoá = 2, đồng giáo viên = 1", async () => {
+    render({ isOwner: true });
+    await userEvent.click(screen.getByRole("button", { name: /Cài đặt/ }));
+    await screen.findByText("Chứng chỉ");
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+    cleanup();
+
+    render({ isOwner: false });
+    await userEvent.click(screen.getByRole("button", { name: /Cài đặt/ }));
+    await screen.findByText("Cài đặt chung");
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
   });
 });
