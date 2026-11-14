@@ -225,4 +225,15 @@ describe("LessonEditor with author prop (Task 4)", () => {
     expect(routerMock.push).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("[cầu chì] cột soạn có minWidth: 0 và khe toolbar có overflowX: auto để không tràn ngang ở 1024px", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/teach/components/LessonEditor.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(/gridTemplateColumns[\s\S]*?minWidth:\s*0/);
+    expect(src).toMatch(/ref=\{setToolbarEl\}[\s\S]*?minWidth:\s*0[\s\S]*?overflowX:\s*"auto"/);
+  });
 });

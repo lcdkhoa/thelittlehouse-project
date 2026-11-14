@@ -1841,6 +1841,7 @@ export default function LessonEditor({
             lg: author && outlineOpen ? "280px minmax(0, 1fr)" : "minmax(0, 1fr)",
           },
           flex: 1,
+          minWidth: 0,
           minHeight: 0,
         }}
       >
@@ -2034,6 +2035,8 @@ export default function LessonEditor({
                 borderColor: "divider",
                 bgcolor: "background.paper",
                 flexShrink: 0,
+                minWidth: 0,
+                overflowX: "auto",
               }}
             />
           ) : null}
