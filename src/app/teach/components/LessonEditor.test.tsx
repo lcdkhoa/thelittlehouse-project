@@ -776,6 +776,7 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
   });
   afterEach(() => {
     ownerGate.allowed = false;
+    stubReadingWords = 0;
     vi.unstubAllGlobals();
   });
 
@@ -910,7 +911,6 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
-    stubReadingWords = 0;
   });
 
   it("longWarning: shows in lesson-statusbar at >=30 min and hides below 30 min", () => {
@@ -924,7 +924,6 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     renderEditor();
     const bar30 = screen.getByTestId("lesson-statusbar");
     expect(within(bar30).getByText(/consider splitting/i)).toBeInTheDocument();
-    stubReadingWords = 0;
   });
 
   it("aria-orientation on LessonConfigDialog tablist matches >=sm (vertical) vs <sm (horizontal)", async () => {
