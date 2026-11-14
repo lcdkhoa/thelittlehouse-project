@@ -3098,6 +3098,9 @@ export const vi = {
       copyUrl: "Sao chép đường dẫn",
       urlCopied: "Đã sao chép đường dẫn",
       saveMeta: "Lưu cấu hình bài học",
+      configUnsaved: "Có thay đổi chưa lưu.",
+      continueEditing: "Tiếp tục sửa",
+      discardChanges: "Bỏ thay đổi",
       autosave: {
         title: "Tự động lưu",
         toggle: "Bật lưu tự động",

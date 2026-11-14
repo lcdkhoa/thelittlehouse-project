@@ -3098,6 +3098,9 @@ export const en: Messages = {
       copyUrl: "Copy link",
       urlCopied: "Link copied",
       saveMeta: "Save lesson configuration",
+      configUnsaved: "You have unsaved changes.",
+      continueEditing: "Continue editing",
+      discardChanges: "Discard changes",
       autosave: {
         title: "Autosave",
         toggle: "Autosave changes",

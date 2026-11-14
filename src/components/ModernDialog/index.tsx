@@ -1,6 +1,16 @@
 "use client";
 
-import { Box, Dialog, IconButton, Typography, type Breakpoint } from "@mui/material";
+import {
+  Box,
+  Dialog,
+  IconButton,
+  Typography,
+  useMediaQuery,
+  useTheme,
+  type Breakpoint,
+  type SxProps,
+  type Theme,
+} from "@mui/material";
 import { XIcon } from "@/components/icons";
 
 interface ModernDialogProps {
@@ -17,6 +27,14 @@ interface ModernDialogProps {
   /** Show the close (×) button in the header. Defaults to true. */
   showClose?: boolean;
   maxWidth?: Breakpoint;
+  /** Optional fixed width in px (clamped to `min(<width>px, 100% - 48px)`). */
+  width?: number;
+  /** Optional fixed height in px (clamped to `min(<height>px, 100% - 48px)`). */
+  height?: number;
+  /** Switch to fullScreen below this breakpoint. */
+  fullScreenBelow?: "sm" | "md";
+  /** Optional sx overrides for the scrollable content wrapper. */
+  contentSx?: SxProps<Theme>;
 }
 
 /**
@@ -33,25 +51,38 @@ export default function ModernDialog({
   footer,
   showClose = false,
   maxWidth = "xs",
+  width,
+  height,
+  fullScreenBelow,
+  contentSx,
 }: ModernDialogProps) {
+  const theme = useTheme();
+  const belowBreakpoint = useMediaQuery(theme.breakpoints.down(fullScreenBelow ?? "sm"), {
+    noSsr: true,
+  });
+  const isFullScreen = Boolean(fullScreenBelow && belowBreakpoint);
+
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth={maxWidth}
-      fullWidth
+      maxWidth={width ? false : maxWidth}
+      fullWidth={!width}
+      fullScreen={isFullScreen}
       slotProps={{
         paper: {
-          sx: (theme) => {
-            const p = (theme.vars || theme).palette;
+          sx: (t) => {
+            const p = (t.vars || t).palette;
             return {
               position: "relative",
               overflow: "hidden",
               display: "flex",
               flexDirection: "column",
-              maxHeight: "calc(100% - 64px)",
-              borderRadius: "var(--lh-radius-lg)",
-              border: `1px solid ${p.divider}`,
+              ...(width && !isFullScreen ? { width: `min(${width}px, 100% - 48px)` } : {}),
+              ...(height && !isFullScreen ? { height: `min(${height}px, 100% - 48px)` } : {}),
+              maxHeight: isFullScreen ? "100%" : height ? "calc(100% - 48px)" : "calc(100% - 64px)",
+              borderRadius: isFullScreen ? 0 : "var(--lh-radius-lg)",
+              border: isFullScreen ? "none" : `1px solid ${p.divider}`,
               backgroundImage: "none",
               background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,
               boxShadow: `0 12px 40px rgba(${p.primary.mainChannel} / 0.18)`,
@@ -97,7 +128,12 @@ export default function ModernDialog({
       </Box>
 
       {/* ── Content ── */}
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <Box
+        sx={[
+          { px: { xs: 2, sm: 3 }, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" },
+          ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
+        ]}
+      >
         {children}
       </Box>
 
