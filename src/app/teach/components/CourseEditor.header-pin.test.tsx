@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { GuardedLink, ShellLeaveGuardProvider } from "@/components/AppShell/leave-guard";
+import { openCourseFiles, openCourseInfo, openSettingsMenu } from "./courseEditorTestUtils";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
@@ -180,17 +181,15 @@ function renderEditor(
  * Task 4 chỉ cần sửa helper này nếu nút mở đổi nhãn.
  */
 function openSettings() {
-  fireEvent.click(screen.getByRole("button", { name: /^Cài đặt/i }));
+  openSettingsMenu();
 }
 
 function openInfo() {
-  openSettings();
-  fireEvent.click(screen.getByText(/Cài đặt chung/i));
+  openCourseInfo();
 }
 
 function openFiles() {
-  openSettings();
-  fireEvent.click(screen.getByText(/Quản l[iíý] tệp/i));
+  openCourseFiles();
 }
 
 function closeOverlay() {

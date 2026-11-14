@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { GuardedLink, ShellLeaveGuardProvider } from "@/components/AppShell/leave-guard";
+import { openCourseInfo, openSettingsMenu } from "./courseEditorTestUtils";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -259,7 +261,6 @@ describe("CourseEditor — category grouping", () => {
       { id: "c2", slug: "b", name: "Biology", group: "sci", groupName: "Science" },
       { id: "c3", slug: "c", name: "Chemistry", group: "sci", groupName: "Science" },
     ];
-    const user = userEvent.setup();
     renderWithProviders(
       withSnackbar(
         <CourseEditor
@@ -270,7 +271,7 @@ describe("CourseEditor — category grouping", () => {
       ),
       { locale: "en" },
     );
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const combo = (await screen.findAllByRole("combobox"))[0];
     fireEvent.mouseDown(combo);
     expect(await screen.findByText("Math")).toBeInTheDocument();
@@ -284,7 +285,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("detects a slug change and PATCHes it", async () => {
     const fetchMock = okFetch([]);
     renderEditor(courseFixture({ ownerId: null, slug: "old-slug" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.change(screen.getByDisplayValue("old-slug"), { target: { value: "new-slug" } });
     const save = screen.getByRole("button", { name: "Save details" });
     expect(save).toBeEnabled();
@@ -314,7 +315,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
       ),
       { locale: "en" },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const combo = (await screen.findAllByRole("combobox"))[0];
     fireEvent.mouseDown(combo);
     fireEvent.click(await screen.findByRole("option", { name: "Algebra" }));
@@ -324,7 +325,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("detects a level change", async () => {
     okFetch([]);
     renderEditor(courseFixture({ ownerId: null, level: "TIEU_HOC" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const combos = await screen.findAllByRole("combobox");
     fireEvent.mouseDown(combos[1]);
     fireEvent.click(await screen.findByRole("option", { name: "Upper secondary" }));
@@ -334,7 +335,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("detects a tags change", async () => {
     okFetch([]);
     renderEditor(courseFixture({ ownerId: null, tags: ["algebra"] }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.change(screen.getByDisplayValue("algebra"), {
       target: { value: "algebra, geometry" },
     });
@@ -344,7 +345,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("detects an accent change and PATCHes accentKey", async () => {
     const fetchMock = okFetch([]);
     renderEditor(courseFixture({ ownerId: null, accentKey: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.click(await screen.findByRole("button", { name: "Vermillion" }));
     const save = screen.getByRole("button", { name: "Save details" });
     expect(save).toBeEnabled();
@@ -361,7 +362,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     renderEditor(
       courseFixture({ ownerId: null, outcomes: ["Understand basics", "Solve equations"] }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const input = await screen.findByDisplayValue("Understand basics");
     fireEvent.change(input, { target: { value: "Understand vectors" } });
     expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
@@ -377,7 +378,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     renderEditor(
       courseFixture({ ownerId: null, outcomes: undefined, seriesId: "s1", seriesOrder: undefined }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     // Renders with no outcome rows and doesn't crash — the `?? []` / `?? 0`
     // fallbacks kicked in for the initial meta state and the dirty checks.
     expect(await screen.findByLabelText("Order")).toHaveValue(0);
@@ -402,7 +403,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
         coverPosition: "10% 20%",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.change(screen.getByDisplayValue("Đại số 10"), { target: { value: "Đại số 11" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     await waitFor(() =>
@@ -429,7 +430,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const combos = await screen.findAllByRole("combobox");
     const seriesCombo = combos[combos.length - 1];
     fireEvent.mouseDown(seriesCombo);
@@ -453,7 +454,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("resyncs meta from a fresh course prop after a save round-trip, clearing false-positive dirty (BUG #6)", async () => {
     const fetchMock = okFetch();
     const { rerender } = renderEditor(courseFixture({ ownerId: null, tags: ["a", "b"] }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
 
     // Type an un-normalized tags string (extra space + trailing comma).
     fireEvent.change(screen.getByDisplayValue("a, b"), { target: { value: "a,  b," } });
@@ -482,7 +483,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("falls back seriesOrder to 0 when the typed value doesn't parse", async () => {
     okFetch([{ id: "s1", title: "Series A" }]);
     renderEditor(courseFixture({ ownerId: null, seriesId: "s1", seriesOrder: 5 }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const orderInput = await screen.findByLabelText("Order");
     fireEvent.change(orderInput, { target: { value: "not-a-number" } });
     expect(orderInput).toHaveValue(0);
@@ -491,7 +492,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
   it("omits seriesId/seriesOrder from the PATCH body for a non-owner (co-teacher) save", async () => {
     const fetchMock = okFetch([]);
     renderEditor(courseFixture({ ownerId: "the-owner", title: "Đại số 10" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const titleInput = screen.getByDisplayValue("Đại số 10");
     fireEvent.change(titleInput, { target: { value: "Đại số 11" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
@@ -515,7 +516,7 @@ describe("CourseEditor — dirty-field detection & save body", () => {
         coverPosition: "",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     const save = screen.getByRole("button", { name: "Save details" });
     expect(save).toBeEnabled();
@@ -551,7 +552,7 @@ describe("CourseEditor — create series", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     fireEvent.click(await screen.findByRole("button", { name: "Create new series" }));
     await screen.findByRole("heading", { name: "Create a new series" });
     // `required` adds a literal " *" to the label text — match loosely.
@@ -578,7 +579,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
     renderEditor(courseFixture({ ownerId: "other-teacher", visibility: "DRAFT" }));
     expect(screen.getByRole("button", { name: "Publish course" })).toBeInTheDocument();
     // D-330: cert/proctor/backup moved off the flat bar into the "Manage course" menu.
-    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
     expect(screen.getByText("Quiz proctoring")).toBeInTheDocument();
     expect(screen.getByText("Backup & Restore")).toBeInTheDocument();
@@ -588,7 +589,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
     authState.user = { id: "u1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "u1", visibility: "DRAFT" }));
     expect(screen.getByRole("button", { name: "Publish course" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     expect(await screen.findByText("Completion certificate")).toBeInTheDocument();
   });
 
@@ -596,7 +597,7 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
     authState.user = { id: "co-1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "the-owner", visibility: "DRAFT" }));
     expect(screen.queryByRole("button", { name: "Publish course" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
     expect(screen.queryByText("Completion certificate")).not.toBeInTheDocument();
     expect(screen.queryByText("Quiz proctoring")).not.toBeInTheDocument();
@@ -617,7 +618,7 @@ describe("CourseEditor — classroom tabs", () => {
     renderEditor(courseFixture({ ownerId: null }));
     // D-330: "Announcements & co-teachers" is a tile inside the "Manage course"
     // popover now, not a flat toolbar button.
-    fireEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     fireEvent.click(await screen.findByText("Announcements & co-teachers"));
     const dialog = (
       await screen.findByRole("heading", { name: "Announcements & co-teachers" })
@@ -651,7 +652,7 @@ describe("CourseEditor — summary stats & readiness edge cases", () => {
       ],
     });
     renderEditor(course, { l1: true });
-    expect(screen.getByText("Total length")).toBeInTheDocument();
+    expect(within(screen.getByTestId("page-header-meta")).getByText(/min/i)).toBeInTheDocument();
     expect(screen.getByText(/Reading · 15 min/)).toBeInTheDocument();
   });
 
@@ -673,7 +674,9 @@ describe("CourseEditor — summary stats & readiness edge cases", () => {
       ],
     });
     renderEditor(course, { l1: true });
-    expect(screen.queryByText("Total length")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("page-header-meta")).queryByText(/min/i),
+    ).not.toBeInTheDocument();
   });
 
   it("treats readiness=null as incomplete=false for every lesson (no readiness meter, no warning chip)", () => {
@@ -709,16 +712,39 @@ describe("CourseEditor — breadcrumb leave guard", () => {
   }
 
   it("navigates straight to /teach when there are no unsaved changes", () => {
-    renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(myCoursesCrumb());
-    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses");
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Courses</GuardedLink>
+          <CourseEditor
+            course={courseFixture({ ownerId: null })}
+            readiness={null}
+            categories={[]}
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    expect(myCoursesCrumb()).toHaveAttribute("href", "/teach/courses");
   });
 
   it("opens a confirm-leave dialog and shows the dirty badge when changes are unsaved", async () => {
     okFetch([]);
     const user = userEvent.setup();
-    renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Courses</GuardedLink>
+          <CourseEditor
+            course={courseFixture({ ownerId: null, title: "Đại số 10" })}
+            readiness={null}
+            categories={[]}
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+      { locale: "en" },
+    );
+    openCourseInfo();
     const drawer = await screen.findByRole("dialog");
     const titleField = within(drawer).getByDisplayValue("Đại số 10");
     await user.clear(titleField);
@@ -755,7 +781,7 @@ describe("CourseEditor — visibility selector gating", () => {
   it("disables all visibility cards for a non-owner (keyboard + click are no-ops)", () => {
     authState.user = { id: "co-1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "the-owner", visibility: "DRAFT" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const priv = screen.getByRole("radio", { name: /private/i });
     expect(priv).toHaveAttribute("tabIndex", "-1");
     fireEvent.click(priv);
@@ -767,7 +793,7 @@ describe("CourseEditor — visibility selector gating", () => {
   it("opens the upgrade prompt instead of switching when Private is plan-limit-locked", () => {
     entState.privateLimit = 0;
     renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const priv = screen.getByRole("radio", { name: /private/i });
     fireEvent.click(priv);
     expect(openUpgradeMock).toHaveBeenCalledWith(FEATURES.MAX_PRIVATE_COURSES);
@@ -777,7 +803,7 @@ describe("CourseEditor — visibility selector gating", () => {
 
   it("selects a visibility option via keyboard (Enter and Space) when unlocked", () => {
     renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const pub = screen.getByRole("radio", { name: /public/i });
     fireEvent.keyDown(pub, { key: "x" }); // neither Enter nor Space: no-op
     expect(pub).toHaveAttribute("aria-checked", "false");
@@ -991,7 +1017,7 @@ describe("CourseEditor — cover reposition drag math", () => {
         coverPosition: "",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     await screen.findByRole("button", { name: "Change cover" });
     // The draggable frame is the parent of the (statically-classed) drag-hint
     // overlay — sx-generated classes aren't selectable, so anchor on this.
@@ -1170,7 +1196,7 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
     });
     vi.stubGlobal("fetch", fetchMock);
     renderPrivateOwnerCourse();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     expect(await screen.findByText("Loading…")).toBeInTheDocument();
     await act(async () => {
       resolveInvites({ ok: true, json: async () => ({ success: true, data: [] }) });
@@ -1181,7 +1207,7 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
   it("does nothing when Enter is pressed with a blank (whitespace-only) email", async () => {
     const fetchMock = okFetch([]);
     renderPrivateOwnerCourse();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const emailInput = await screen.findByLabelText("Email to invite");
     fireEvent.change(emailInput, { target: { value: "   " } });
     fireEvent.keyDown(emailInput, { key: "Enter" });
@@ -1192,7 +1218,7 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
   it("does not submit on a non-Enter keydown, even with a valid email typed", async () => {
     const fetchMock = okFetch([]);
     renderPrivateOwnerCourse();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const emailInput = await screen.findByLabelText("Email to invite");
     fireEvent.change(emailInput, { target: { value: "a@b.com" } });
     fireEvent.keyDown(emailInput, { key: "a" });
@@ -1225,7 +1251,7 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
     });
     vi.stubGlobal("fetch", fetchMock);
     renderPrivateOwnerCourse();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const emailInput = await screen.findByLabelText("Email to invite");
 
     fireEvent.change(emailInput, { target: { value: "a@b.com" } });
@@ -1274,7 +1300,7 @@ describe("CourseEditor — bảng Quản lí khoá tải lại sau khi đóng ng
       fetchMock.mock.calls.filter((c) => String(c[0]).includes("ops-summary")).length;
     await waitFor(() => expect(opsCalls()).toBe(1));
 
-    await user.click(screen.getByRole("button", { name: "Manage course" }));
+    openSettingsMenu();
     await user.click(await screen.findByRole("button", { name: /Completion certificate/ }));
     await user.click(await screen.findByRole("button", { name: "Close" }));
 
@@ -1288,7 +1314,7 @@ describe("CourseEditor — không ghi đè phần đang gõ dở khi router.refr
     const { rerender } = renderEditor(
       courseFixture({ ownerId: null, title: "Khoá gốc", tags: ["a", "b"] }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
 
     fireEvent.change(screen.getByDisplayValue("Khoá gốc"), { target: { value: "Khoá đã lưu" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));

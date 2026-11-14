@@ -6,6 +6,7 @@ import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import { ShellLeaveGuardProvider, GuardedLink } from "@/components/AppShell/leave-guard";
+import { openCourseInfo } from "./courseEditorTestUtils";
 import CourseEditor from "./CourseEditor";
 
 const pushMock = vi.fn();
@@ -99,7 +100,7 @@ describe("CourseEditor leave guard", () => {
     const user = userEvent.setup();
     renderGuardedEditor();
 
-    await user.click(screen.getByRole("button", { name: /course settings/i }));
+    openCourseInfo();
     await screen.findByRole("heading", { name: "Course settings" });
     const titleInput = screen.getByLabelText(/^Title/);
     await user.clear(titleInput);
