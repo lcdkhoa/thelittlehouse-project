@@ -1202,7 +1202,7 @@ describe("LessonEditor — error banner dismiss", () => {
     fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     await screen.findByText("Save failed hard");
     const dialog = screen.getByRole("dialog");
-    const closeBtn = dialog.querySelector('button[aria-label="close"]') as HTMLElement;
+    const closeBtn = dialog.querySelector('button[aria-label="close" i]') as HTMLElement;
     fireEvent.click(closeBtn);
     expect(screen.queryByText("Save failed hard")).not.toBeInTheDocument();
   });

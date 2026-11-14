@@ -266,7 +266,6 @@ describe("LessonEditor video duration (D-197)", () => {
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: /^cancel$/i }));
-    await user.click(await screen.findByRole("button", { name: /discard changes/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     // …but the teacher changed nothing, so leaving must not be blocked.
