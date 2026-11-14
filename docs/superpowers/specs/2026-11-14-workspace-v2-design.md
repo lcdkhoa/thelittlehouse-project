@@ -1,7 +1,7 @@
 # Khung làm việc v2: rail thu gọn, khung trang chung, Hôm nay giáo viên, soạn khoá, Bàn soạn bài
 
 - **Ngày:** 2026-11-14
-- **Trạng thái:** bản nháp, chờ owner duyệt. Owner đã trả lời mọi câu hỏi thiết kế ngày 2026-11-14 (§2).
+- **Trạng thái:** **owner duyệt 2026-11-14** (đã qua builder check; câu §17 đã chốt).
 - **Nhánh:** `feat/workspace-v2` (tạo từ `master` sau khi Lề vở lên `prod-v1.11.0-2026`). Chỉ merge khi xong cả epic.
 - **Mockup chuẩn (owner đã xem 2026-11-14):** HTML tĩnh trong `docs/superpowers/specs/assets/2026-11-14-workspace-v2/`.
   - `khung-lam-viec.html`: token, nút đăng nhập, rail mở/thu gọn, Hôm nay giáo viên, tiêu đề soạn khoá, trang Người dùng
@@ -166,8 +166,9 @@ TS đọc chung một nguồn (vị trí hằng số do builder chọn, ví dụ
 - Component mới (ví dụ `src/components/AppPage/`) cho **mọi trang trong ba shell**. Dựng trên `PageHeader` hiện có thay vì
   viết header mới (luật dùng lại component). Nếu `PageHeader` thiếu thứ cần, **mở rộng nó** (owner duyệt spec này = duyệt mở
   rộng `PageHeader`). `AdminPageHeader.tsx` (136 dòng) gộp vào `PageHeader`/`AppPage`, không giữ hai header.
-- `AppPage` **không vẽ `<main>`**; shell vẽ `<main>` đúng một lần. Hiện trang admin có hai `<main>` lồng nhau vì
-  `AdminShell.tsx:398` và `PageContainer` cùng vẽ.
+- **`AppPage` vẽ `<main>`; shell không vẽ.** (Sửa khi viết plan đợt 1: `TeachShell` và `LearnShell` hôm nay cố ý không bọc
+  `<main>`, có test F1 chốt; trang tự vẽ qua `PageContainer`/`<Box component="main">`. Giữ quy ước đó.) Chỉ `AdminShell`
+  phải bỏ `<Box component="main">` ở `AdminShell.tsx:397-406`, vì nó cùng `PageContainer` tạo hai `<main>` lồng nhau.
 - `PageContainer` giữ nguyên cho các trang ngoài shell.
 
 ### 7.1 Biến thể
@@ -179,7 +180,8 @@ TS đọc chung một nguồn (vị trí hằng số do builder chọn, ví dụ
 | `workbench` | tràn hết bề ngang cột nội dung, cao = màn hình trừ thanh trên        | không có đầu trang chung   | từng vùng cuộn riêng | `/teach/lessons/[id]`, `/teach/grading/[lessonId]`                                                                   |
 
 - **Đầu trang (`list`, `form`):** padding trên 28px, dưới 48px. Đầu trang cao tối thiểu 64px: trái là tiêu đề (Bricolage
-  600, 26px, `text-wrap: balance`) và mô tả (14px, `text.secondary`, tối đa 72ch); phải là nhóm nút hành động căn đỉnh.
+  600, dùng biến thể `h3` của theme — 27px, mockup vẽ 26px; không viết cỡ chữ cứng — `text-wrap: balance`; **không eyebrow**,
+  vì dòng eyebrow có/không làm tiêu đề lệch độ cao giữa các trang) và mô tả (14px, `text.secondary`, tối đa 72ch); phải là nhóm nút hành động căn đỉnh.
   Hàng công cụ (tìm, lọc, tab) nếu có thì cách đầu trang 20px.
 - Thứ tự route và biến thể đầy đủ ở bảng route trong `khung-lam-viec.html` (mục "73 route"). Bốn route chuyển hướng không
   đổi. Trong `classroom/[courseId]/layout.tsx`, khung trang đặt **một lần** ở layout.
@@ -298,7 +300,7 @@ khoảng trống | **"⋯"** (Chỉ số dưới, Chỉ số trên).
   - **Bài đọc:** `BlockEditor` nội dung bài.
   - **Video:** ô Hướng dẫn · Video (trình xem 16:9 **tràn giấy**, bỏ `maxWidth: 640` ở `LessonEditor.tsx:1676`; hàng nguồn:
     chip nguồn, URL dạng mã, "Sao chép", "Đổi video") · Câu hỏi trong video: **`QuizEditor videoMode` giữ nguyên**
-    (`LessonEditor.tsx:1709`), chỉ đặt vào giấy dưới tiêu đề mục. Trục thời gian trong mockup: xem §17. Các nút gọi đúng hàm
+    (`LessonEditor.tsx:1709`), chỉ đặt vào giấy dưới tiêu đề mục. Không làm trục thời gian trong mockup (§17). Các nút gọi đúng hàm
     hiện có.
   - **Audio:** ô Hướng dẫn · Tệp âm thanh (bỏ `maxWidth: 640` ở `:1723`) · Lời thoại · Câu hỏi khi nghe.
   - **Bài kiểm tra:** `QuizEditor` giữ nguyên bên trong giấy.
@@ -463,9 +465,7 @@ Mỗi đợt một plan riêng (`docs/superpowers/plans/2026-11-14-workspace-v2-
 Tên file/component/prop mới, tên cookie, cơ chế đường dẫn trên thanh trên (trong ràng buộc §6), cách tách `LessonEditor.tsx`,
 cách gộp nút lưu nhiều ô (trong ràng buộc §11.6), icon cho nhãn mục cấu hình, vị trí hằng số TS của token bố cục.
 
-## 17. Câu hỏi còn mở (sau builder check 2026-11-14)
+## 17. Câu hỏi sau builder check — đã chốt
 
-- **Trục thời gian của câu hỏi trong video.** Mockup vẽ trục có mốc và danh sách câu theo giờ với lề đỏ. Hôm nay
-  `QuizEditor videoMode` vẽ các câu này và không có trục. Hai cách: (a) giữ `QuizEditor` nguyên như hiện tại, không có trục
-  (khớp §3, ít rủi ro); (b) thêm một trục **chỉ đọc** phía trên `QuizEditor` (không vẽ câu hỏi, nên không phạm luật "một
-  renderer"), cần đưa mốc giờ từ state của `QuizEditor` ra ngoài. Người viết spec đề xuất (a) cho epic này. _Chờ owner._
+- **Trục thời gian của câu hỏi trong video: KHÔNG làm** (owner chốt 2026-11-14). Giữ `QuizEditor videoMode` nguyên như hiện
+  tại. Trục thời gian trong `ban-soan-bai.html` không thuộc phạm vi; khi so mockup, bỏ qua phần đó.
