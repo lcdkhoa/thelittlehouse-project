@@ -148,7 +148,7 @@ export default function ModuleRoutePanel({
                       zIndex: 1,
                       fontFamily: "var(--font-display)",
                       fontWeight: 700,
-                      fontSize: "0.8125rem",
+                      fontSize: "var(--lh-text-sm)",
                       color: isBottleneck ? "warning.contrastText" : "primary.dark",
                       backgroundColor: isBottleneck
                         ? "warning.main"

@@ -2,7 +2,6 @@
 
 import { Box, Dialog, IconButton, Typography, type Breakpoint } from "@mui/material";
 import { XIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 
 interface ModernDialogProps {
   open: boolean;
@@ -51,7 +50,7 @@ export default function ModernDialog({
               display: "flex",
               flexDirection: "column",
               maxHeight: "calc(100% - 64px)",
-              borderRadius: `${radius.lg}px`,
+              borderRadius: "var(--lh-radius-lg)",
               border: `1px solid ${p.divider}`,
               backgroundImage: "none",
               background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,

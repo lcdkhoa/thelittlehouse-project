@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/messages/en";
 import { vi as viMessages } from "@/i18n/messages/vi";
 import { THEME_IDS } from "@/themes/registry";
-import { LEVEL_FILTERS, THEME_LEVEL, matchesLevel, type LevelFilter } from "./theme-catalog";
+import {
+  LEVEL_FILTERS,
+  THEME_LEVEL,
+  displayFontName,
+  matchesLevel,
+  type LevelFilter,
+} from "./theme-catalog";
 
 describe("theme-catalog", () => {
   // Thêm bộ giao diện thứ 6 mà quên khai cấp học ⇒ nó rơi khỏi mọi bộ lọc trừ
@@ -59,5 +65,31 @@ describe("theme-catalog", () => {
     ["hoc-vui", "primary", true],
   ] as const)("matchesLevel(%s, %s) === %s", (id, filter, expected) => {
     expect(matchesLevel(id, filter as LevelFilter)).toBe(expected);
+  });
+
+  it("displayFontName reads the first quoted family", () => {
+    const cases = [
+      [
+        "var(--font-bricolage), 'Bricolage Grotesque', system-ui, sans-serif",
+        "Bricolage Grotesque",
+      ],
+      ["var(--font-literata), 'Literata', serif", "Literata"],
+      ["var(--font-roboto-slab), 'Roboto Slab', serif", "Roboto Slab"],
+      ["var(--font-baloo2), 'Baloo 2', system-ui, sans-serif", "Baloo 2"],
+      ["var(--font-space-grotesk), 'Space Grotesk', sans-serif", "Space Grotesk"],
+      [
+        "var(--font-comfortaa), 'Comfortaa', var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
+        "Comfortaa",
+      ],
+    ] as const;
+
+    for (const [stack, name] of cases) {
+      expect(displayFontName(stack)).toBe(name);
+    }
+  });
+
+  it("displayFontName falls back to the first plain family", () => {
+    expect(displayFontName("var(--x), Georgia, serif")).toBe("Georgia");
+    expect(displayFontName("")).toBe("");
   });
 });

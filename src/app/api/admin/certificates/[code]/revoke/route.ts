@@ -64,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await createTransactionalNotification({
         userId: cert.userId,
         title: "Chứng chỉ đã bị thu hồi",
-        body: `Chứng chỉ khóa học "${cert.courseTitle}" đã bị thu hồi.`,
+        body: `Chứng chỉ khoá học "${cert.courseTitle}" đã bị thu hồi.`,
         icon: "GppBad",
         data: { code: cert.code },
       });
@@ -89,6 +89,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ code: cert.code, action });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/certificates/[code]/revoke");
+    return handleApiError(error, "PATCH /api/admin/certificates/[code]/revoke", req);
   }
 }

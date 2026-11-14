@@ -2,9 +2,11 @@ import type { NextRequest } from "next/server";
 import { Prisma, type ProgressStatus } from "@prisma/client";
 import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonGate } from "@/lib/course-access";
 import { verifyShareToken } from "@/lib/share-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { verifyGuest } from "@/lib/guest-sign";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
@@ -13,7 +15,7 @@ import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcrip
 import { isAttemptOverdue, isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { summarizeIntegrity, type ProctorReport } from "@/lib/quiz-proctor";
-import { RateLimitError } from "@/lib/rate-limit";
+import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -32,24 +34,43 @@ export async function POST(req: NextRequest, { params }: Params) {
     const user = ctx.user;
     // Mô phỏng học sinh chặt (D-349): khoá module phải chặn được cả đường chấm
     // bài, nếu không giáo viên vẫn nộp được đề của module lẽ ra đang khoá.
-    const simulate = req.nextUrl.searchParams.get("simulate") === "1";
-    const gate = await getLessonGate(id, user, { simulate });
+    const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
+    const shareToken = req.nextUrl?.searchParams?.get("share");
+    const anon = !user;
+
+    if (anon) {
+      await enforceRateLimit("guest-quiz-submit:" + clientIp(req), {
+        name: "quiz-submit",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, {
+      simulate,
+      guestToken: shareToken ?? undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
 
-    // Share token access (D-233): grades through the same path but persists
+    // Share token access (D-233, D-443, D-444): grades through the same path but persists
     // nothing (mirrors preview). The token grants access in place of canView.
-    const shareToken = req.nextUrl.searchParams.get("share");
-    const needsToken = !user || !gate.canView;
-    const validShareToken =
-      needsToken && shareToken ? await verifyShareToken(gate.courseId, shareToken) : false;
-    if (!user && !validShareToken) return jsonError(401, "Authentication required");
-    if (!gate.canView && !validShareToken) return jsonError(404, "Lesson not found");
+    const hasShareAccess =
+      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
+    if (!user && !hasShareAccess) return jsonError(401, "Authentication required");
+    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
 
-    const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
-      quizSubmitSchema.parse(await req.json());
+    const {
+      answers,
+      attemptId,
+      integrity,
+      questionTimes,
+      durationSeconds,
+      servedQuestionIds,
+      guestTicket,
+    } = quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -68,7 +89,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // share token access without direct canView (D-233) OR anonymous guest.
     // All grade the served subset and return before any DB write.
     const preview0 =
-      (req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin) ||
+      (req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin) ||
       !gate.canView ||
       !user;
     let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
@@ -108,6 +129,45 @@ export async function POST(req: NextRequest, { params }: Params) {
         });
         throw new DomainError("QUIZ_TIME_EXPIRED", 409);
       }
+    } else if (exam && anon && hasShareAccess) {
+      // Guest exam submission (D-443 #20/#21, D-444): guestTicket is required, cryptographically signed
+      if (!guestTicket) {
+        return jsonError(400, "Missing guest ticket for timed/pooled quiz");
+      }
+      const ticket = verifyGuest<{
+        lessonId: string;
+        courseId?: string;
+        startedAt: string;
+        served: string[];
+        token?: string;
+      }>(guestTicket, "quiz");
+      if (!ticket || ticket.lessonId !== id || !Array.isArray(ticket.served)) {
+        return jsonError(400, "Invalid guest ticket");
+      }
+      if (ticket.courseId && ticket.courseId !== gate.courseId) {
+        return jsonError(400, "Invalid guest ticket");
+      }
+      if (ticket.token && ticket.token !== shareToken) {
+        return jsonError(400, "Invalid guest ticket");
+      }
+
+      // If client echoed servedQuestionIds, ensure exact match
+      if (
+        servedQuestionIds &&
+        servedQuestionIds.length > 0 &&
+        (servedQuestionIds.length !== ticket.served.length ||
+          servedQuestionIds.some((qid, idx) => qid !== ticket.served[idx]))
+      ) {
+        return jsonError(400, "Served questions mismatch");
+      }
+
+      // Overdue check identical to students
+      if (isAttemptOverdue(new Date(ticket.startedAt), quiz.timeLimitSeconds, new Date())) {
+        throw new DomainError("QUIZ_TIME_EXPIRED", 409);
+      }
+
+      const servedIds = new Set(ticket.served);
+      gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
     } else if (exam && preview0 && servedQuestionIds && servedQuestionIds.length > 0) {
       // Preview of a pooled/shuffled exam (D-227): there is no persisted attempt to
       // read the served set from, so grade only the questions the client was served
@@ -318,6 +378,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       durationSeconds: attemptDurationSeconds,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/submit");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/submit", req);
   }
 }

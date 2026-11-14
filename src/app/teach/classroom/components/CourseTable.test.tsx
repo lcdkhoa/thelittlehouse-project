@@ -105,8 +105,12 @@ describe("CourseTable", () => {
 
     it("header counts ALL courses, not the rows of this page", () => {
       renderWithProviders(<CourseTable courses={[course()]} pager={pager} />, { locale: "en" });
-      expect(screen.getByText("20")).toBeInTheDocument();
-      expect(screen.getByText("9–16 / 20")).toBeInTheDocument();
+      expect(screen.getByRole("heading").parentElement).toHaveTextContent("20");
+      expect(
+        screen.getByText(
+          (_, el) => el?.tagName === "P" && el?.textContent === "Showing 9–16 of 20",
+        ),
+      ).toBeInTheDocument();
     });
 
     it("page links keep the other table's state and use their own param names", () => {

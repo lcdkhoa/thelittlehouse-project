@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, LinearProgress, Stack, Typography } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
@@ -8,9 +9,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import {
   ArrowIcon,
   CalendarIcon,
-  CheckCircleIcon,
   ChevronIcon,
-  CircleIcon,
   HomeIcon,
   KeyIcon,
   LockIcon,
@@ -20,7 +19,6 @@ import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { hoverScrollbarSx, PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
-import { tokens } from "@/styles/color";
 import type { PlayerGroup, PlayerModule } from "@/utils/get-course-player";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -58,6 +56,7 @@ export default function PlayerRail({
   notesActive = false,
   backHref = "/courses",
   backLabel,
+  trial,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -75,6 +74,8 @@ export default function PlayerRail({
   backHref?: string;
   /** Label for the back arrow. Defaults to `courses.player.backToCourses`. */
   backLabel?: string;
+  /** Chế độ học thử bài đầu (D-444): bài khác bài học thử hiện khoá và trỏ enrollHref. */
+  trial?: { lessonId: string; enrollHref: string } | null;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
@@ -177,7 +178,7 @@ export default function PlayerRail({
               width: "100%",
               px: 1.5,
               py: 0.875,
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               border: "1px solid",
               borderColor: "divider",
               color: "text.secondary",
@@ -289,7 +290,10 @@ export default function PlayerRail({
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      {done}/{total}
+                      <span>
+                        {done}/{total}
+                      </span>{" "}
+                      {t("courses.player.lessonShortUnit")}
                     </Typography>
                   ) : null}
                   <ChevronIcon
@@ -389,11 +393,15 @@ export default function PlayerRail({
                       {group.lessons.map((lesson) => {
                         const active = lesson.id === currentLessonId;
                         const lessonDone = lesson.status === "COMPLETED";
+                        const isTrialLocked = Boolean(trial && lesson.id !== trial.lessonId);
+                        const lessonHref = isTrialLocked
+                          ? trial!.enrollHref
+                          : `/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`;
                         return (
                           <Box
                             key={lesson.id}
                             component={Link}
-                            href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`}
+                            href={lessonHref}
                             sx={{
                               display: "flex",
                               alignItems: "center",
@@ -408,13 +416,68 @@ export default function PlayerRail({
                               "&:hover": { bgcolor: "action.hover" },
                             }}
                           >
-                            {lesson.lock.locked ? (
-                              <LockIcon size={18} sx={{ color: "text.disabled" }} />
-                            ) : lessonDone ? (
-                              <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
-                            ) : (
-                              <CircleIcon size={18} sx={{ color: "text.disabled" }} />
-                            )}
+                            <Box
+                              component="span"
+                              data-testid="rail-lesson-status"
+                              sx={{
+                                width: 20,
+                                flexShrink: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                lineHeight: 1,
+                                color:
+                                  isTrialLocked || lesson.lock.locked
+                                    ? "text.disabled"
+                                    : lessonDone
+                                      ? "success.main"
+                                      : active
+                                        ? "primary.main"
+                                        : "text.disabled",
+                              }}
+                            >
+                              {isTrialLocked ? (
+                                <>
+                                  <LockIcon size={16} sx={{ color: "text.disabled" }} />
+                                  <Box component="span" sx={visuallyHidden}>
+                                    {t("courses.player.trialLocked")}
+                                  </Box>
+                                </>
+                              ) : lesson.lock.locked ? (
+                                <>
+                                  <LockIcon size={16} sx={{ color: "text.disabled" }} />
+                                  <Box component="span" sx={visuallyHidden}>
+                                    {t("courses.player.statusLocked")}
+                                  </Box>
+                                </>
+                              ) : lessonDone ? (
+                                <Box
+                                  component="span"
+                                  role="img"
+                                  sx={{ fontWeight: 700 }}
+                                  aria-label={t("courses.player.statusCompleted")}
+                                >
+                                  ✓
+                                </Box>
+                              ) : active ? (
+                                <Box
+                                  component="span"
+                                  role="img"
+                                  sx={{ fontWeight: 700 }}
+                                  aria-label={t("courses.player.statusCurrent")}
+                                >
+                                  ●
+                                </Box>
+                              ) : (
+                                <Box
+                                  component="span"
+                                  role="img"
+                                  aria-label={t("courses.player.statusIncomplete")}
+                                >
+                                  ○
+                                </Box>
+                              )}
+                            </Box>
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                               <Typography
                                 variant="body2"
@@ -499,7 +562,7 @@ function RailIconTile({
         width: 32,
         height: 32,
         flexShrink: 0,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         display: "grid",
         placeItems: "center",
         bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,

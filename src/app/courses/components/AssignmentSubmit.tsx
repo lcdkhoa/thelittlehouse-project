@@ -38,7 +38,6 @@ import {
   splitPrompt,
   type PublicAssignmentQuestion,
 } from "@/lib/assignment-questions";
-import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentAnswerKey from "./AssignmentAnswerKey";
 import AssignmentAnswerView from "./AssignmentAnswerView";
@@ -102,12 +101,19 @@ export default function AssignmentSubmit({
   isAuthenticated,
   preview,
   simulate = false,
+  isGuest = false,
+  shareToken,
+  onComplete,
 }: {
   lessonId: string;
   isAuthenticated: boolean;
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349) — form mở ra, "nộp thử" không gọi mạng. */
   simulate?: boolean;
+  /** Khách xem qua link chia sẻ (D-443 #1/#2) — nộp thử không lưu, đánh dấu xong cục bộ. */
+  isGuest?: boolean;
+  shareToken?: string | null;
+  onComplete?: () => void;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -167,11 +173,13 @@ export default function AssignmentSubmit({
     lessonId,
     answerKeyEnabled,
     submission?.submittedAt ?? null,
+    isGuest ? shareToken : undefined,
   );
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/submissions`);
+      const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+      const res = await fetch(`/api/lessons/${lessonId}/submissions${qs}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRole(json.data.role);
@@ -194,21 +202,21 @@ export default function AssignmentSubmit({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t]);
+  }, [lessonId, isGuest, shareToken, t]);
 
   // Preview used to skip the fetch entirely and render a one-line stub, so an
   // author could never see the questions/deadline/limits they had just written
   // (D-276). It now loads like any other view and renders the real surface
   // read-only — same fix D-227 made for quizzes.
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated && !isGuest) {
       setLoading(false);
       return;
     }
     void load();
-  }, [isAuthenticated, load]);
+  }, [isAuthenticated, isGuest, load]);
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isGuest) {
     return (
       <ModernAlert severity="info" sx={{ mt: 2 }}>
         {t("courses.assignment.signInToSubmit")}
@@ -277,15 +285,15 @@ export default function AssignmentSubmit({
     if (!list?.length) return;
     // `submissions/upload` chỉ có `requireAuth` (KHÔNG có assertLearner), nên nếu
     // để nguyên thì một lượt mô phỏng sẽ ghi file THẬT lên R2 — phá đúng lời hứa
-    // "không lưu gì" (D-349). Đính kèm giả lập, không upload.
-    if (simulate) {
+    // "không lưu gì" (D-349). Khách (D-443) cũng không tải tệp lên server.
+    if (simulate || isGuest) {
       const room = Math.max(assignment.maxFiles - files.length, 0);
       setFiles((f) => [
         ...f,
         ...Array.from(list)
           .slice(0, room)
           .map((file) => ({
-            key: `sim-${file.name}`,
+            key: `${isGuest ? "guest" : "sim"}-${file.name}`,
             name: file.name,
             size: file.size,
             mime: file.type,
@@ -343,8 +351,8 @@ export default function AssignmentSubmit({
       }
       return;
     }
-    // Nộp thử: dựng trạng thái "đã nộp" từ state cục bộ, KHÔNG một request nào.
-    if (simulate) {
+    // Nộp thử / Khách (D-443 #2): dựng trạng thái "đã nộp" từ state cục bộ, KHÔNG một request nào.
+    if (simulate || isGuest) {
       setSubmission({
         status: "SUBMITTED",
         grade: null,
@@ -356,6 +364,7 @@ export default function AssignmentSubmit({
         submittedAt: new Date().toISOString(),
       });
       setEditing(false);
+      onComplete?.();
       return;
     }
     setBusy(true);
@@ -413,6 +422,7 @@ export default function AssignmentSubmit({
           assignment={assignment}
           canEdit={canEdit}
           selfCheckOnly={selfCheckOnly}
+          isGuest={isGuest}
           onEdit={() => setEditing(true)}
           answerKeys={answerKeys}
           answerKeyPending={answerKeyPending}
@@ -550,6 +560,7 @@ function StatusCard({
   assignment,
   canEdit,
   selfCheckOnly,
+  isGuest = false,
   onEdit,
   answerKeys,
   answerKeyPending,
@@ -561,6 +572,7 @@ function StatusCard({
   /** The route keeps free-learner work out of the grading queue (Đ9/§5.9), so
    *  "awaiting grading" would be a promise nobody keeps (D-424). */
   selfCheckOnly: boolean;
+  isGuest?: boolean;
   onEdit: () => void;
   answerKeys: AnswerKeyMap;
   answerKeyPending: boolean;
@@ -574,7 +586,7 @@ function StatusCard({
       sx={{
         p: { xs: 2, md: 3 },
         mb: 2,
-        borderRadius: `${tokens.radius.lg}px`,
+        borderRadius: "var(--lh-radius-lg)",
         borderColor: graded ? "success.light" : returned ? "warning.light" : "divider",
       }}
     >
@@ -584,7 +596,7 @@ function StatusCard({
             flexShrink: 0,
             width: 40,
             height: 40,
-            borderRadius: "12px",
+            borderRadius: "var(--lh-radius-sm)",
             display: "grid",
             placeItems: "center",
             bgcolor: graded ? "success.main" : returned ? "warning.main" : "info.50",
@@ -607,7 +619,8 @@ function StatusCard({
         {graded && submission.grade != null ? (
           <ModernChip
             tone="success"
-            sx={{ ml: "auto", fontWeight: 700 }}
+            data-hand="grade"
+            sx={{ ml: "auto", fontWeight: 600, fontFamily: "var(--lh-font-hand)" }}
             label={t("courses.assignment.gradeLabel", {
               grade: submission.grade,
               max: assignment.maxPoints,
@@ -623,9 +636,11 @@ function StatusCard({
             ? t("courses.assignment.submittedAt", {
                 date: format(new Date(submission.submittedAt), "HH:mm dd/MM/yyyy"),
               })
-            : selfCheckOnly
-              ? t("courses.assignment.selfCheckNote")
-              : t("courses.assignment.awaitingGrade")}
+            : isGuest
+              ? t("courses.assignment.guestSubmittedNote")
+              : selfCheckOnly
+                ? t("courses.assignment.selfCheckNote")
+                : t("courses.assignment.awaitingGrade")}
       </Typography>
 
       {/* Rubric breakdown */}
@@ -652,7 +667,11 @@ function StatusCard({
       {/* Feedback */}
       {submission.feedback ? (
         <GroupCard label={t("courses.assignment.feedbackLabel")} sx={{ my: 1.5 }}>
-          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+          <Typography
+            variant="body2"
+            data-hand="feedback"
+            sx={{ whiteSpace: "pre-wrap", fontFamily: "var(--lh-font-hand)" }}
+          >
             {submission.feedback}
           </Typography>
         </GroupCard>
@@ -752,7 +771,7 @@ function FileList({
             gap: 1,
             px: 1.25,
             py: 0.75,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "action.hover",
           }}
         >

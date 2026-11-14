@@ -111,7 +111,7 @@ describe("HeaderExploreMenu", () => {
     await user.click(screen.getByRole("button", { name: "Khám phá" }));
     const panel = screen.getByRole("navigation", { name: "Khám phá" });
     expect(within(panel).getByText("Chưa có môn học nào để khám phá.")).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "Xem tất cả khóa học" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Xem tất cả khoá học" })).toHaveAttribute(
       "href",
       "/courses",
     );

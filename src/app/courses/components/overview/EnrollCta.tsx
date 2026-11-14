@@ -29,6 +29,8 @@ export default function EnrollCta({
   isOwnerOrAdmin,
   progressPercent,
   canUnenroll,
+  shareToken,
+  trialHref,
 }: {
   courseId: string;
   courseSlug: string;
@@ -41,6 +43,10 @@ export default function EnrollCta({
   progressPercent: number | null;
   /** Server-computed unenroll eligibility — mirrors the DELETE guard (D-151). */
   canUnenroll: boolean;
+  /** Guest share token (D-443 Guest #9) */
+  shareToken?: string | null;
+  /** Link học thử bài đầu (D-444) */
+  trialHref?: string | null;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -52,11 +58,11 @@ export default function EnrollCta({
   // is enough — no module/lesson query needed (D-224).
   const learnHref = `/courses/${courseSlug}/learn`;
 
-  const ctaSx = { px: 4, py: 1.25, fontSize: "1rem" } as const;
+  const ctaSx = { px: 4, py: 1.25, fontSize: "var(--lh-text-lg)" } as const;
 
   if (isOwnerOrAdmin) {
     return (
-      <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
         <ModernButton
           component={Link}
           href={`${learnHref}?preview=1`}
@@ -132,15 +138,40 @@ export default function EnrollCta({
   }
 
   if (!isAuthenticated) {
-    return (
+    if (shareToken) {
+      return (
+        <ModernButton
+          component={Link}
+          href={`/courses/${courseSlug}/learn?share=${encodeURIComponent(shareToken)}`}
+          withArrow
+          sx={ctaSx}
+        >
+          {t("courses.overview.continueLearning")}
+        </ModernButton>
+      );
+    }
+    const enrollBtn = (
       <ModernButton
         component={Link}
         href={`/login?next=${encodeURIComponent(`/courses/${courseSlug}`)}`}
         sx={ctaSx}
       >
-        {t("courses.overview.signInToEnroll")}
+        {t("courses.overview.enrollFree")}
       </ModernButton>
     );
+
+    if (trialHref) {
+      return (
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
+          {enrollBtn}
+          <ModernButton component={Link} href={trialHref} buttonVariant="secondary" sx={ctaSx}>
+            {t("courses.overview.trialCta")}
+          </ModernButton>
+        </Stack>
+      );
+    }
+
+    return enrollBtn;
   }
 
   const enroll = async () => {

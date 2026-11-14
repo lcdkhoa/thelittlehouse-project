@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     ]);
     const data: CertRenderData = {
       studentName: language === "en" ? "Jane Doe" : "Nguyễn Văn A",
-      courseTitle: language === "en" ? "Sample Course Title" : "Tên khóa học mẫu",
+      courseTitle: language === "en" ? "Sample Course Title" : "Tên khoá học mẫu",
       issuerName: c.issuerName ?? null,
       issuerTitle: c.issuerTitle ?? null,
       completionDate: new Date(),
@@ -64,6 +64,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/certificate/preview");
+    return handleApiError(error, "POST /api/courses/[id]/certificate/preview", req);
   }
 }

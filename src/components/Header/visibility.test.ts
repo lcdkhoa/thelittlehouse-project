@@ -33,8 +33,36 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/courses/algebra-101/learning")).toBe(false);
   });
 
+  it("hides on teacher area routes (/teach and sub-routes)", () => {
+    expect(isHeaderHidden("/teach")).toBe(true);
+    expect(isHeaderHidden("/teach/classroom")).toBe(true);
+  });
+
+  it("hides on learner area routes (/my-learning and sub-routes)", () => {
+    expect(isHeaderHidden("/my-learning")).toBe(true);
+    expect(isHeaderHidden("/my-learning/notes")).toBe(true);
+  });
+
+  it("hides on admin area routes (/admin and sub-routes)", () => {
+    expect(isHeaderHidden("/admin")).toBe(true);
+    expect(isHeaderHidden("/admin/users")).toBe(true);
+  });
+
+  it("hides on landing routes (/teaching, /learning)", () => {
+    expect(isHeaderHidden("/teaching")).toBe(true);
+    expect(isHeaderHidden("/learning")).toBe(true);
+  });
+
+  it("SHOWS on routes that merely share a prefix with landing, teach, or my-learning", () => {
+    expect(isHeaderHidden("/teachingx")).toBe(false);
+    expect(isHeaderHidden("/learning/x")).toBe(false);
+    expect(isHeaderHidden("/teachers")).toBe(false);
+    expect(isHeaderHidden("/my-learningx")).toBe(false);
+    expect(isHeaderHidden("/adminx")).toBe(false);
+    expect(isHeaderHidden("/courses")).toBe(false);
+  });
+
   it("SHOWS on other app routes", () => {
-    expect(isHeaderHidden("/teach")).toBe(false);
     expect(isHeaderHidden("/account")).toBe(false);
     expect(isHeaderHidden("/learn")).toBe(false); // not under /courses/<slug>/
   });

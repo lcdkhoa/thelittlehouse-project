@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const user = await requireAuth(req);
     return jsonOk(await getPreference(user.id));
   } catch (error) {
-    return handleApiError(error, "GET /api/notifications/preferences");
+    return handleApiError(error, "GET /api/notifications/preferences", req);
   }
 }
 
@@ -28,6 +28,6 @@ export async function PATCH(req: NextRequest) {
     await setPreference(user.id, marketingOptIn);
     return jsonOk({ marketingOptIn });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/notifications/preferences");
+    return handleApiError(error, "PATCH /api/notifications/preferences", req);
   }
 }

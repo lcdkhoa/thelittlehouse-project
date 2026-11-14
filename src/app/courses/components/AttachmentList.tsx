@@ -1,11 +1,10 @@
 "use client";
 
-import { Box, Link as MuiLink, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { DownloadIcon, FileIcon, LockIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
 import type { AttachmentTone } from "@/lib/attachment-display";
-import { tokens } from "@/styles/color";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 
 const TONE_COLOR: Record<AttachmentTone, string> = {
@@ -31,19 +30,17 @@ export default function AttachmentList({
   courseFiles,
   locked = false,
   isGuest = false,
-  loginHref,
+  shareToken,
 }: {
   lessonFiles: PlayerAttachment[];
   courseFiles: PlayerAttachment[];
   locked?: boolean;
   /**
-   * Khách xem qua share-link (M5, audit 2026-08-05): dòng vẫn hiện tên/dung
-   * lượng, nhưng nút tải khoá lại và trỏ sang `loginHref` — server
-   * (`canDownloadAttachment`, lesson-attachments.ts) đòi phiên thật, nên một
-   * link sống ở đây chỉ để nhận 403 thô.
+   * Khách xem qua share-link (D-443 #7): khi có shareToken, link tải sống và mang
+   * query ?share=.
    */
   isGuest?: boolean;
-  loginHref?: string;
+  shareToken?: string | null;
 }) {
   const { t } = useTranslation();
 
@@ -78,7 +75,7 @@ export default function AttachmentList({
           title={t("courses.notes.filesLesson")}
           files={lessonFiles}
           isGuest={isGuest}
-          loginHref={loginHref}
+          shareToken={shareToken}
         />
       ) : null}
       {courseFiles.length > 0 ? (
@@ -86,7 +83,7 @@ export default function AttachmentList({
           title={t("courses.notes.filesCourse")}
           files={courseFiles}
           isGuest={isGuest}
-          loginHref={loginHref}
+          shareToken={shareToken}
         />
       ) : null}
     </Stack>
@@ -97,12 +94,12 @@ function Group({
   title,
   files,
   isGuest,
-  loginHref,
+  shareToken,
 }: {
   title: string;
   files: PlayerAttachment[];
   isGuest?: boolean;
-  loginHref?: string;
+  shareToken?: string | null;
 }) {
   return (
     <Box>
@@ -114,7 +111,7 @@ function Group({
       </Typography>
       <Stack sx={{ gap: 0.5 }}>
         {files.map((f) => (
-          <Row key={f.id} file={f} isGuest={isGuest} loginHref={loginHref} />
+          <Row key={f.id} file={f} isGuest={isGuest} shareToken={shareToken} />
         ))}
       </Stack>
     </Box>
@@ -124,20 +121,21 @@ function Group({
 function Row({
   file,
   isGuest,
-  loginHref,
+  shareToken,
 }: {
   file: PlayerAttachment;
   isGuest?: boolean;
-  loginHref?: string;
+  shareToken?: string | null;
 }) {
   const { t } = useTranslation();
-  // M5 (audit 2026-08-05): a share-link guest sees the row (name/size), but
-  // the link goes to login instead of the real download — `canDownloadAttachment`
-  // (lesson-attachments.ts) requires a real session, so a live link here
-  // would only ever 403 for them.
-  const row = (
+  const downloadUrl =
+    isGuest && shareToken
+      ? `/api/attachments/${file.id}/download?share=${encodeURIComponent(shareToken)}`
+      : `/api/attachments/${file.id}/download`;
+
+  return (
     <MuiLink
-      href={isGuest ? (loginHref ?? "/login") : `/api/attachments/${file.id}/download`}
+      href={downloadUrl}
       underline="none"
       sx={{
         display: "flex",
@@ -145,7 +143,7 @@ function Row({
         gap: 1,
         px: 1.25,
         py: 0.85,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "action.hover",
         color: "text.primary",
         "&:hover": { bgcolor: "action.selected" },
@@ -159,7 +157,7 @@ function Row({
           flexShrink: 0,
           display: "grid",
           placeItems: "center",
-          borderRadius: `${tokens.radius.xs}px`,
+          borderRadius: "var(--lh-radius-xs)",
           bgcolor: "background.paper",
           color: TONE_COLOR[attachmentTone(file.mime)],
           fontSize: 8.5,
@@ -176,12 +174,7 @@ function Row({
           {formatSize(file.sizeBytes, t)}
         </Typography>
       </Box>
-      {isGuest ? (
-        <LockIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
-      ) : (
-        <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
-      )}
+      <DownloadIcon size={16} sx={{ color: "text.secondary", flexShrink: 0 }} />
     </MuiLink>
   );
-  return isGuest ? <Tooltip title={t("courses.notes.filesGuestLocked")}>{row}</Tooltip> : row;
 }

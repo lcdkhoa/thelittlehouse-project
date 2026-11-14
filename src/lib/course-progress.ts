@@ -80,7 +80,9 @@ export async function getCourseProgress(
           where: { courseId, ...(userIds ? { userId: { in: userIds } } : {}) },
           select: { userId: true, lastLessonId: true },
         });
-  const ids = enrollments.map((e) => e.userId);
+  // Có classId: phạm vi là thành viên lớp, không chỉ người còn Enrollment —
+  // học sinh đã rời khoá vẫn còn ClassMembership để giữ hồ sơ.
+  const ids = opts.classId ? (userIds ?? []) : enrollments.map((e) => e.userId);
 
   const rows =
     ids.length && lessonIds.length
@@ -97,10 +99,14 @@ export async function getCourseProgress(
     doneByUser.set(r.userId, set);
   }
 
+  const lastLessonByUser = new Map(enrollments.map((e) => [e.userId, e.lastLessonId] as const));
   const byUser = new Map<string, UserProgress>(
-    enrollments.map((e) => [
-      e.userId,
-      { completed: doneByUser.get(e.userId)?.size ?? 0, lastLessonId: e.lastLessonId },
+    ids.map((id) => [
+      id,
+      {
+        completed: doneByUser.get(id)?.size ?? 0,
+        lastLessonId: lastLessonByUser.get(id) ?? null,
+      },
     ]),
   );
 
@@ -126,7 +132,7 @@ export async function getCourseProgress(
   return {
     totalLessons: lessonIds.length,
     lessonIds,
-    totalStudents: enrollments.length,
+    totalStudents: opts.classId ? ids.length : enrollments.length,
     byUser,
     byModule,
   };

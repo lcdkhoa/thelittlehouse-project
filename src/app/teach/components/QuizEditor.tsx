@@ -38,7 +38,6 @@ import {
   FileIcon,
   HeadphonesIcon,
 } from "@/components/icons";
-import { tokens } from "@/styles/color";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import MediaSourceDialog from "@/components/Media/MediaSourceDialog";
@@ -780,7 +779,7 @@ const QuestionEditorItem = memo(
         sx={{
           p: 2,
           pl: 2.25,
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           position: "relative",
           overflow: "hidden",
           // Coloured accent stripe + icon give each question type its own identity.
@@ -814,7 +813,7 @@ const QuestionEditorItem = memo(
               component="span"
               sx={{
                 display: "block",
-                fontSize: 11,
+                fontSize: "var(--lh-text-2xs)",
                 fontWeight: 700,
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -978,7 +977,7 @@ function FillBlankFields({
           py: 0.5,
           mt: 1.5,
           width: "fit-content",
-          borderRadius: `${tokens.radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: "primary.50",
         }}
       >
@@ -1090,7 +1089,7 @@ function BlankCard({
       sx={{
         border: 1,
         borderColor: "divider",
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         p: 1.75,
         display: "flex",
         flexDirection: "column",
@@ -1383,7 +1382,7 @@ function MatchingFields({
             sx={{
               border: 1,
               borderColor: "divider",
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               p: 1.75,
               display: "flex",
               flexDirection: "column",
@@ -1582,7 +1581,7 @@ function MatchingFields({
             gap: 0.5,
             px: 1.5,
             py: 0.5,
-            borderRadius: `${tokens.radius.sm}px`,
+            borderRadius: "var(--lh-radius-sm)",
             bgcolor: "primary.50",
           }}
         >
@@ -1683,7 +1682,7 @@ function ClassificationFields({
             sx={{
               border: 1,
               borderColor: "divider",
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               p: 1.25,
             }}
           >
@@ -1808,7 +1807,7 @@ function ClassificationFields({
           gap: 0.5,
           px: 1.5,
           py: 0.5,
-          borderRadius: `${tokens.radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: "primary.50",
         }}
       >
@@ -1947,7 +1946,7 @@ function OrderingFields({
           gap: 0.5,
           px: 1.5,
           py: 0.5,
-          borderRadius: `${tokens.radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: "primary.50",
         }}
       >
@@ -2201,7 +2200,7 @@ function GroupFields({
               sx={{
                 border: 1,
                 borderColor: "divider",
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 p: 1.5,
                 display: "flex",
                 flexDirection: "column",
@@ -3416,12 +3415,12 @@ function QuizEditor({
               parent does not own them (standalone / tests), keep a compact
               fallback so save/validation still has inputs to drive. */}
           {!videoMode && !examControlled ? (
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: `${tokens.radius.md}px` }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: "var(--lh-radius-md)" }}>
               <Typography
                 component="span"
                 sx={{
                   display: "block",
-                  fontSize: 11,
+                  fontSize: "var(--lh-text-2xs)",
                   fontWeight: 700,
                   textTransform: "uppercase",
                   letterSpacing: "0.1em",

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { renderWithProviders, userEvent } from "../../../../test/render";
 import UsersTable from "./UsersTable";
 
@@ -24,16 +25,18 @@ function user(over: Partial<React.ComponentProps<typeof UsersTable>["users"][num
 
 function renderTable(over: Partial<React.ComponentProps<typeof UsersTable>> = {}) {
   return renderWithProviders(
-    <UsersTable
-      users={[user()]}
-      page={1}
-      total={1}
-      pageSize={20}
-      q=""
-      role=""
-      status=""
-      {...over}
-    />,
+    <SnackbarProvider>
+      <UsersTable
+        users={[user()]}
+        page={1}
+        total={1}
+        pageSize={20}
+        q=""
+        role=""
+        status=""
+        {...over}
+      />
+    </SnackbarProvider>,
   );
 }
 
@@ -42,6 +45,10 @@ const rowFor = (name: string) => screen.getByText(name).closest("tr") as HTMLEle
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
+  );
 });
 
 describe("UsersTable — rows", () => {
@@ -89,7 +96,7 @@ describe("UsersTable — role labels", () => {
 
 describe("UsersTable — status", () => {
   it("marks an active user", () => {
-    renderTable({ users: [user({ banned: false })] });
+    renderTable({ users: [user({ banned: false, emailVerified: true })] });
 
     expect(within(rowFor("Khoa")).getByText("Active")).toBeInTheDocument();
   });
@@ -98,6 +105,34 @@ describe("UsersTable — status", () => {
     renderTable({ users: [user({ banned: true })] });
 
     expect(within(rowFor("Khoa")).getByText("Banned")).toBeInTheDocument();
+  });
+
+  it("marks an unverified user", () => {
+    renderTable({ users: [user({ banned: false, emailVerified: false })] });
+
+    expect(within(rowFor("Khoa")).getByText("Unverified")).toBeInTheDocument();
+  });
+
+  it("applies status chip tones (success for active, warning for unverified, error for banned)", () => {
+    renderTable({
+      users: [
+        user({ id: "u1", name: "User1", banned: false, emailVerified: true }),
+        user({ id: "u2", name: "User2", banned: false, emailVerified: false }),
+        user({ id: "u3", name: "User3", banned: true, emailVerified: true }),
+      ],
+    });
+
+    expect(within(rowFor("User1")).getByText("Active").closest(".MuiChip-root")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(
+      within(rowFor("User2")).getByText("Unverified").closest(".MuiChip-root"),
+    ).toHaveAttribute("data-tone", "warning");
+    expect(within(rowFor("User3")).getByText("Banned").closest(".MuiChip-root")).toHaveAttribute(
+      "data-tone",
+      "error",
+    );
   });
 });
 
@@ -110,6 +145,14 @@ describe("UsersTable — plan (tier)", () => {
     renderTable({ users: [user({ tier })] });
 
     expect(within(rowFor("Khoa")).getByText(label)).toBeInTheDocument();
+  });
+
+  it("shows tier name with expiry date when tierExpiresAt is provided", () => {
+    renderTable({
+      users: [user({ tier: "premium", tierExpiresAt: "2026-12-04T00:00:00.000Z" })],
+    });
+
+    expect(within(rowFor("Khoa")).getByText("Premium · exp 12/04")).toBeInTheDocument();
   });
 
   it("falls back to Basic when tier is missing from the row shape used by older callers", () => {
@@ -166,5 +209,170 @@ describe("UsersTable — demo badge", () => {
   it("does not show a Demo chip for a regular account", () => {
     renderTable({ users: [user({ isDemo: false })] });
     expect(screen.queryByText("Demo")).not.toBeInTheDocument();
+  });
+});
+
+describe("UsersTable — row actions menu", () => {
+  it("menu change tier calls the tier endpoint", async () => {
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /đổi gói|update subscription|change tier|gói/i,
+      }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: /cập nhật gói|update subscription|đổi gói|subscription/i,
+      }),
+    ).toBeInTheDocument();
+    await ue.click(
+      screen.getByRole("button", { name: /cập nhật gói|update subscription|lưu|save/i }),
+    );
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/users/u1/tier",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+  });
+
+  it("menu send reset calls reset-password", async () => {
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /gửi đặt lại mật khẩu|send password reset|gửi liên kết đổi mật khẩu/i,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/users/u1/reset-password",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+  });
+
+  it("menu ban asks for confirmation then posts ban", async () => {
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1", banned: false })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(await screen.findByRole("menuitem", { name: /khoá tài khoản|ban/i }));
+
+    expect(await screen.findByText(/khoá tài khoản này\?|ban this user\?/i)).toBeInTheDocument();
+    await ue.click(screen.getByRole("button", { name: /khoá tài khoản|ban/i }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/users/u1/ban",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+  });
+
+  it("menu has no ban item for the current admin", async () => {
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })], currentUserId: "u1" });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /khoá tài khoản|ban|unban|mở khoá/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides time and secondary columns on xs and puts time in secondary line under name while keeping status and actions visible", () => {
+    renderTable();
+
+    // Secondary line under name contains TimeMargin
+    expect(screen.getByTestId("user-time-secondary-u1")).toBeInTheDocument();
+
+    // Status chip is present and not hidden
+    const row = rowFor("Khoa");
+    expect(within(row).getByText(/hoạt động|active/i)).toBeInTheDocument();
+
+    // Row actions menu (⋯) is present and not hidden
+    expect(within(row).getByRole("button", { name: /actions for Khoa/i })).toBeInTheDocument();
+  });
+
+  it("shows the API error inside the tier dialog when changing the plan fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "User not found" }, { status: 404 }),
+      ),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /đổi gói|update subscription|change tier|gói/i,
+      }),
+    );
+
+    await ue.click(
+      screen.getByRole("button", { name: /cập nhật gói|update subscription|lưu|save/i }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("User not found");
+    expect(
+      screen.getByRole("heading", {
+        name: /cập nhật gói|update subscription|đổi gói|subscription/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a failed reset link through the snackbar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: false, error: "Forbidden" }, { status: 403 })),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /gửi đặt lại mật khẩu|send password reset|gửi liên kết đổi mật khẩu/i,
+      }),
+    );
+
+    expect(await screen.findByText("Forbidden")).toBeInTheDocument();
+  });
+
+  it("does not open the plan dialog while another row action is in flight", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+    const ue = userEvent.setup();
+    renderTable({ users: [user({ id: "u1" })] });
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /gửi đặt lại mật khẩu|send password reset|gửi liên kết đổi mật khẩu/i,
+      }),
+    );
+
+    await ue.click(screen.getByRole("button", { name: /actions for Khoa/i }));
+    await ue.click(
+      await screen.findByRole("menuitem", {
+        name: /đổi gói|update subscription|change tier|gói/i,
+      }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

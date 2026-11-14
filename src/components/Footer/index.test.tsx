@@ -115,4 +115,9 @@ describe("SiteFooter — structure", () => {
     render({ siteName: "Trường Của Tôi" });
     expect(screen.getAllByText("Trường Của Tôi").length).toBeGreaterThan(0);
   });
+
+  it("prints the copyright line with the brand's site name", () => {
+    render({ siteName: "Trường Của Tôi" });
+    expect(screen.getByText(`© ${new Date().getFullYear()} Trường Của Tôi`)).toBeInTheDocument();
+  });
 });

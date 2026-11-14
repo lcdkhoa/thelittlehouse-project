@@ -39,7 +39,6 @@ import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { tokens } from "@/styles/color";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type SubmissionType = "TEXT" | "FILE";
@@ -71,6 +70,20 @@ const DEFAULT_CONFIG: AssignmentConfig = {
   questions: [],
 };
 
+// Trả về chỉ số tiêu chí trùng tên (đã trim) với một tiêu chí ĐỨNG TRƯỚC.
+// Tiêu đề rỗng không tính là trùng — để luật "bắt buộc nhập tên" xử lý.
+function duplicateCriterionIndexes(criteria: { title: string }[]): number[] {
+  const seen = new Set<string>();
+  const duplicates: number[] = [];
+  criteria.forEach((criterion, index) => {
+    const title = criterion.title.trim();
+    if (!title) return;
+    if (seen.has(title)) duplicates.push(index);
+    else seen.add(title);
+  });
+  return duplicates;
+}
+
 /**
  * Assignment settings panel shown under the instructions editor for ASSIGNMENT
  * lessons: max points, due date, submission types, file limits and (premium+)
@@ -78,7 +91,7 @@ const DEFAULT_CONFIG: AssignmentConfig = {
  * reports its dirty state to the parent editor so the leave-guard fires.
  */
 export default function AssignmentConfigPanel({
-  courseId,
+  courseId: _courseId,
   lessonId,
   onDirtyChange,
 }: {
@@ -104,6 +117,7 @@ export default function AssignmentConfigPanel({
   const [initial, setInitial] = useState<string>("");
   const [cfg, setCfg] = useState<AssignmentConfig>(DEFAULT_CONFIG);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [criterionErrors, setCriterionErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -145,6 +159,13 @@ export default function AssignmentConfigPanel({
   }, [dirty, onDirtyChange]);
 
   const patch = useCallback((p: Partial<AssignmentConfig>) => setCfg((c) => ({ ...c, ...p })), []);
+  // Đưa ô tiêu chí lỗi vào tầm nhìn và focus để giáo viên sửa ngay.
+  const focusCriterion = (index: number) => {
+    const input = document.getElementById(`assignment-criterion-${index}-title`);
+    if (!input) return;
+    input.focus();
+    input.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  };
 
   const rubricSum = cfg.rubric?.criteria.reduce((s, c) => s + (c.maxPoints || 0), 0) ?? 0;
   const rubricValid = !cfg.rubric || rubricSum === cfg.maxPoints;
@@ -161,6 +182,7 @@ export default function AssignmentConfigPanel({
   const selected = selectedIndex >= 0 ? cfg.questions[selectedIndex] : null;
 
   const save = async () => {
+    setCriterionErrors({});
     if (!hasQuestions && cfg.rubric && !rubricValid) {
       setError(t("teach.assignment.rubricSumError", { max: cfg.maxPoints }));
       return;
@@ -221,6 +243,23 @@ export default function AssignmentConfigPanel({
         return;
       }
     }
+    // Chặn trùng tên tiêu chí ngay trên client để lỗi nằm đúng ô nhập,
+    // không để server trả 400 rồi chỉ hiện banner chung.
+    if (!hasQuestions && cfg.rubric) {
+      // Tiêu đề rỗng do luật "bắt buộc nhập tên" xử lý, không báo trùng.
+      const duplicates = duplicateCriterionIndexes(cfg.rubric.criteria);
+      if (duplicates.length > 0) {
+        const message = t("errors.rubric.duplicateCriterion");
+        const next: Record<number, string> = {};
+        duplicates.forEach((i) => {
+          next[i] = message;
+        });
+        setCriterionErrors(next);
+        setError(null);
+        focusCriterion(duplicates[0]);
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
@@ -242,6 +281,26 @@ export default function AssignmentConfigPanel({
         }),
       });
       const json = await res.json();
+      // Lỗi field từ server phải nằm đúng ô tiêu chí, không biến thành banner chung.
+      if (!res.ok) {
+        const fields = json?.fields as Record<string, string> | undefined;
+        const next: Record<number, string> = {};
+        if (fields) {
+          Object.entries(fields).forEach(([key, value]) => {
+            const match = /^rubric\.criteria\.(\d+)\.title$/.exec(key);
+            if (!match) return;
+            const index = Number(match[1]);
+            const translated = t(value);
+            next[index] = translated === value ? t("errors.validation") : translated;
+          });
+        }
+        const indexes = Object.keys(next).map(Number);
+        if (indexes.length > 0) {
+          setCriterionErrors(next);
+          focusCriterion(Math.min(...indexes));
+          return;
+        }
+      }
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.assignment.saveError"));
       const saved: AssignmentConfig = {
         maxPoints: json.data.maxPoints,
@@ -354,7 +413,7 @@ export default function AssignmentConfigPanel({
         variant="outlined"
         sx={{
           p: { xs: 2, md: 3 },
-          borderRadius: `${tokens.radius.lg}px`,
+          borderRadius: "var(--lh-radius-lg)",
           display: "flex",
           justifyContent: "center",
         }}
@@ -367,7 +426,7 @@ export default function AssignmentConfigPanel({
   return (
     <Paper
       variant="outlined"
-      sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.lg}px`, position: "relative" }}
+      sx={{ p: { xs: 2, md: 3 }, borderRadius: "var(--lh-radius-lg)", position: "relative" }}
     >
       <LoadingOverlay open={busy} />
       <Stack
@@ -383,7 +442,7 @@ export default function AssignmentConfigPanel({
         <Typography variant="h6">{t("teach.assignment.configTitle")}</Typography>
         <ModernButton
           component={Link}
-          href={`/teach/classroom/${courseId}/lessons/${lessonId}`}
+          href={`/teach/grading/${lessonId}`}
           size="small"
           buttonVariant="secondary"
           endIcon={<ExternalLinkIcon size={18} />}
@@ -417,7 +476,7 @@ export default function AssignmentConfigPanel({
                     display: "flex",
                     alignItems: "center",
                     bgcolor: "action.hover",
-                    borderRadius: `${tokens.radius.sm}px`,
+                    borderRadius: "var(--lh-radius-sm)",
                     fontWeight: 600,
                   }}
                 >
@@ -586,13 +645,14 @@ export default function AssignmentConfigPanel({
                   size="small"
                   labelSx={{ ml: 1 }}
                   checked={!!cfg.rubric}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setCriterionErrors({});
                     patch({
                       rubric: e.target.checked
                         ? { criteria: [{ title: "", maxPoints: cfg.maxPoints }] }
                         : null,
-                    })
-                  }
+                    });
+                  }}
                   label={t("teach.assignment.enableRubric")}
                 />
               ) : (
@@ -630,7 +690,27 @@ export default function AssignmentConfigPanel({
                       aria-label={t("teach.assignment.criterionTitle")}
                       placeholder={t("teach.assignment.criterionTitle")}
                       value={cr.title}
-                      onChange={(e) => updateCriterion(i, { title: e.target.value })}
+                      error={!!criterionErrors[i]}
+                      helperText={criterionErrors[i]}
+                      onChange={(e) => {
+                        const title = e.target.value;
+                        updateCriterion(i, { title });
+                        // Sau lần lưu đầu, ô đang đỏ phải được kiểm tra lại trên TOÀN BỘ
+                        // danh sách (không chỉ xoá lỗi của ô đang gõ): sửa ô khác có thể
+                        // làm ô này hết trùng.
+                        if (Object.keys(criterionErrors).length > 0) {
+                          const criteria = (cfg.rubric?.criteria ?? []).map((cr, idx) =>
+                            idx === i ? { ...cr, title } : cr,
+                          );
+                          const duplicates = duplicateCriterionIndexes(criteria);
+                          const message = t("errors.rubric.duplicateCriterion");
+                          const next: Record<number, string> = {};
+                          duplicates.forEach((index) => {
+                            next[index] = message;
+                          });
+                          setCriterionErrors(next);
+                        }
+                      }}
                       sx={{ flex: 2 }}
                     />
                     <ModernTextField
@@ -654,7 +734,8 @@ export default function AssignmentConfigPanel({
                       // Trước đây là chuỗi "remove" hardcode tiếng Anh — vi phạm
                       // luật i18n, và không nói rõ xoá hàng nào.
                       aria-label={t("teach.assignment.removeCriterion", { n: i + 1 })}
-                      onClick={() =>
+                      onClick={() => {
+                        setCriterionErrors({});
                         setCfg((c) => {
                           /* v8 ignore next -- defensive: this button only renders inside the
                            cfg.rubric-truthy block, so c.rubric is always set here. */
@@ -663,8 +744,8 @@ export default function AssignmentConfigPanel({
                             ...c,
                             rubric: { criteria: c.rubric.criteria.filter((_, idx) => idx !== i) },
                           };
-                        })
-                      }
+                        });
+                      }}
                     >
                       <TrashIcon size={20} />
                     </IconButton>
@@ -678,7 +759,8 @@ export default function AssignmentConfigPanel({
                     size="small"
                     buttonVariant="ghost"
                     startIcon={<PlusIcon size={18} />}
-                    onClick={() =>
+                    onClick={() => {
+                      setCriterionErrors({});
                       setCfg((c) => {
                         /* v8 ignore next -- defensive: this button only renders inside the
                          cfg.rubric-truthy block, so c.rubric is always set here. */
@@ -689,8 +771,8 @@ export default function AssignmentConfigPanel({
                             criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
                           },
                         };
-                      })
-                    }
+                      });
+                    }}
                   >
                     {t("teach.assignment.addCriterion")}
                   </ModernButton>

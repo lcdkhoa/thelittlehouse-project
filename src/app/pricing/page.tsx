@@ -107,6 +107,11 @@ export default async function PricingPage({
       <PricingTable
         isAuthenticated={!!user}
         currentPlanKey={currentPlanKey}
+        currentExpiresAt={
+          user && currentPlanKey !== "free" && user.tierExpiresAt
+            ? user.tierExpiresAt.toISOString()
+            : null
+        }
         highlightKey={highlight ?? null}
         plans={plans.map((p) => ({
           id: p.id,
@@ -146,6 +151,7 @@ export default async function PricingPage({
         enabledCells={[...enabled]}
         cellValues={cellValues}
         promos={promos}
+        showYourPlan={user?.role === "teacher"}
       />
     </PageContainer>
   );

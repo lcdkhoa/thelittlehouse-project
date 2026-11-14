@@ -94,7 +94,7 @@ describe("QrLogin", () => {
     await waitFor(() => expect(verify).toHaveBeenCalledWith({ token: "tok-1" }), {
       timeout: 4000,
     });
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
   }, 10000);
 

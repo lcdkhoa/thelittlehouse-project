@@ -85,7 +85,9 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
         >
           {resolveLocale(group.title, locale)}
         </Typography>
-        <Typography sx={{ fontSize: 16, color: "text.secondary", mb: 4, lineHeight: 1.6 }}>
+        <Typography
+          sx={{ fontSize: "var(--lh-text-lg)", color: "text.secondary", mb: 4, lineHeight: 1.6 }}
+        >
           {resolveLocale(group.description, locale)}
         </Typography>
 

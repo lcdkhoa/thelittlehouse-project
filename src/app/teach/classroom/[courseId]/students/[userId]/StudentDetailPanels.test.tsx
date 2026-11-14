@@ -63,10 +63,10 @@ describe("StudentItemsTable", () => {
     const gradeBtns = screen.getAllByRole("button", { name: /grade|chấm/i });
     expect(gradeBtns).toHaveLength(2); // SUBMITTED + RETURNED
     fireEvent.click(gradeBtns[0]!);
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/s?student=u1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/s?student=u1");
 
     fireEvent.click(screen.getByRole("button", { name: /view|xem/i }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/g?student=u1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/g?student=u1");
 
     expect(screen.getByText("80")).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);

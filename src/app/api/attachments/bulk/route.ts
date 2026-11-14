@@ -71,6 +71,6 @@ export async function POST(req: NextRequest) {
     const res = await prisma.lessonAttachment.deleteMany({ where: { id: { in: ids } } });
     return jsonOk({ affected: res.count });
   } catch (error) {
-    return handleApiError(error, "POST /api/attachments/bulk");
+    return handleApiError(error, "POST /api/attachments/bulk", req);
   }
 }

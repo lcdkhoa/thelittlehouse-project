@@ -1,9 +1,8 @@
 "use client";
 
-import { Box, MenuItem, Stack } from "@mui/material";
+import { Box, ButtonBase, Stack, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
@@ -14,6 +13,13 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
 
 type Status = { kind: "idle" } | { kind: "ok" };
+
+type BroadcastType = "MARKETING" | "SYSTEM";
+
+const TYPE_OPTIONS: { value: BroadcastType; labelKey: string }[] = [
+  { value: "MARKETING", labelKey: "admin.notifications.typeMarketing" },
+  { value: "SYSTEM", labelKey: "admin.notifications.typeSystem" },
+];
 
 /**
  * Compose + send a broadcast (MARKETING or SYSTEM). MARKETING reaches only
@@ -96,32 +102,96 @@ export default function BroadcastForm() {
   };
 
   return (
-    <ModernPanel title={t("admin.notifications.compose")} sx={{ mb: 4 }}>
-      <Stack spacing={2.5}>
+    <Box
+      sx={{
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: "var(--lh-radius-md)",
+        px: 2,
+        py: 1.75,
+      }}
+    >
+      <Stack spacing={1.75}>
+        <Typography
+          component="h2"
+          sx={{ fontWeight: 700, fontSize: "var(--lh-text-sm)", mb: 1.25 }}
+        >
+          {t("admin.notifications.compose")}
+        </Typography>
         {/* Spec §2: the form banner sits at the TOP of the form. */}
         {formError ? (
           <ModernAlert severity="error" {...formErrorProps}>
             {formError}
           </ModernAlert>
         ) : null}
-        <ModernTextField
-          select
-          label={t("admin.notifications.type")}
-          value={type}
-          {...fieldProps("type")}
-          onChange={(e) => {
-            setType(e.target.value as "MARKETING" | "SYSTEM");
-            clearField("type");
-          }}
-          size="small"
-          sx={{ maxWidth: 240 }}
-        >
-          <MenuItem value="MARKETING">{t("admin.notifications.typeMarketing")}</MenuItem>
-          <MenuItem value="SYSTEM">{t("admin.notifications.typeSystem")}</MenuItem>
-        </ModernTextField>
+        <Box>
+          <Typography
+            component="div"
+            aria-hidden
+            sx={{
+              fontSize: "var(--lh-text-xs)",
+              color: "text.secondary",
+              fontWeight: 600,
+              mb: 0.5,
+            }}
+          >
+            {t("admin.notifications.type")}
+          </Typography>
+          <Box
+            role="radiogroup"
+            aria-label={t("admin.notifications.type")}
+            sx={{
+              display: "inline-flex",
+              alignSelf: "flex-start",
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "var(--lh-radius-sm)",
+              overflow: "hidden",
+            }}
+          >
+            {TYPE_OPTIONS.map((option, index) => {
+              const selected = type === option.value;
+              return (
+                <ButtonBase
+                  key={option.value}
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setType(option.value);
+                    clearField("type");
+                  }}
+                  sx={(theme) => {
+                    const p = (theme.vars || theme).palette;
+                    return {
+                      px: 1.25,
+                      py: 0.75,
+                      fontSize: "var(--lh-text-xs)",
+                      ...(index > 0 ? { borderLeft: "1px solid", borderColor: "divider" } : {}),
+                      ...(selected
+                        ? {
+                            bgcolor: `rgba(${p.primary.mainChannel} / 0.12)`,
+                            color: "primary.main",
+                            fontWeight: 700,
+                          }
+                        : {
+                            bgcolor: "background.paper",
+                            color: "text.secondary",
+                            fontWeight: 500,
+                          }),
+                    };
+                  }}
+                >
+                  {t(option.labelKey)}
+                </ButtonBase>
+              );
+            })}
+          </Box>
+        </Box>
         <ModernTextField
           label={t("admin.notifications.titleField")}
           value={title}
+          labelPlacement="above"
           {...fieldProps("title")}
           onChange={(e) => {
             const next = e.target.value;
@@ -141,6 +211,7 @@ export default function BroadcastForm() {
         <ModernTextField
           label={t("admin.notifications.bodyField")}
           value={body}
+          labelPlacement="above"
           {...fieldProps("body")}
           onChange={(e) => {
             const next = e.target.value;
@@ -162,6 +233,7 @@ export default function BroadcastForm() {
         <ModernTextField
           label={t("admin.notifications.ctaField")}
           value={ctaUrl}
+          labelPlacement="above"
           {...fieldProps("ctaUrl", t("admin.notifications.ctaHint"))}
           onChange={(e) => {
             const next = e.target.value;
@@ -192,6 +264,6 @@ export default function BroadcastForm() {
           </ModernButton>
         </Box>
       </Stack>
-    </ModernPanel>
+    </Box>
   );
 }

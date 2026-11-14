@@ -96,3 +96,13 @@ describe("semanticCssVars — màu loại bài (D-383)", () => {
     }
   });
 });
+
+describe("semanticCssVars — skin shape tokens (D-433)", () => {
+  it("emits radius and text scale CSS variables from skin shape", () => {
+    const skin = THEMES["nha-nho"].skin;
+    const vars = semanticCssVars(skin);
+    expect(vars["--lh-radius-md"]).toBe("18px");
+    expect(vars["--lh-radius-pill"]).toBe("9999px");
+    expect(vars["--lh-text-2xs"]).toBe("0.6875rem");
+  });
+});

@@ -29,10 +29,12 @@ vi.mock("@/contexts/LocaleContext", () => ({
   }),
 }));
 
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
+    push: mockPush,
+    refresh: mockRefresh,
   }),
 }));
 
@@ -63,6 +65,33 @@ describe("RoleSwitchModal", () => {
       expect(mockRefetchSession).toHaveBeenCalled();
       expect(mockSuccess).toHaveBeenCalledWith("account.roleSwitch.successTeacher");
       expect(onClose).toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith("/teach");
+    });
+  });
+
+  it("handles switching to student successfully and redirects to /my-learning (D-433)", async () => {
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce({
+        json: async () => ({ success: true, data: { createdCoursesCount: 0, classesCount: 0 } }),
+      } as Response)
+      .mockResolvedValueOnce({
+        json: async () => ({ success: true, data: { id: "u1", role: "student" } }),
+      } as Response);
+
+    const onClose = vi.fn();
+    render(<RoleSwitchModal open={true} onClose={onClose} targetRole="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("account.roleSwitch.confirmStudent")).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByText("account.roleSwitch.confirmStudent"));
+
+    await waitFor(() => {
+      expect(mockRefetchSession).toHaveBeenCalled();
+      expect(mockSuccess).toHaveBeenCalledWith("account.roleSwitch.successStudent");
+      expect(onClose).toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith("/my-learning");
     });
   });
 

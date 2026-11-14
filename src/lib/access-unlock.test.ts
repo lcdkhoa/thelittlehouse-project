@@ -7,6 +7,10 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
  * với test route chương cũ; mật khẩu thật (module-password) là pure nên không mock.
  */
 
+const learner = { id: "u1", email: "s@x.com", role: "student" };
+const teacher = { id: "t1", email: "t@x.com", role: "teacher" };
+const storedHash = hashModulePassword("correct-horse");
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
 vi.mock("@/lib/auth", () => {
@@ -19,8 +23,17 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn(), assertLearner: vi.fn() };
+  return {
+    AuthError,
+    requireAuth: vi.fn(),
+    getAuthContext: vi.fn(async () => ({ user: { id: "u1", email: "s@x.com", role: "student" } })),
+    assertLearner: vi.fn(),
+  };
 });
+
+vi.mock("@/lib/share-access", () => ({
+  verifyShareToken: vi.fn(async () => true),
+}));
 
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
 
@@ -35,14 +48,18 @@ vi.mock("@/lib/class-schedule", () => ({ loadViewerTargetOverride: vi.fn(async (
 
 import { handleUnlock } from "./access-unlock";
 import { loadViewerTargetOverride } from "@/lib/class-schedule";
-import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
+import { AuthError, assertLearner, getAuthContext, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { verifyShareToken } from "@/lib/share-access";
+import { guestUnlockCookieName, signGuest, verifyGuest } from "@/lib/guest-sign";
 import { hashModulePassword } from "@/lib/module-password";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(body?: unknown, url = "http://localhost/api/x/t1/unlock"): NextRequest {
   return {
@@ -51,13 +68,22 @@ function makeReq(body?: unknown, url = "http://localhost/api/x/t1/unlock"): Next
     nextUrl: new URL(url),
   } as unknown as NextRequest;
 }
-const learner = { id: "u1", email: "s@x.com", role: "student" };
-const teacher = { id: "t1", email: "t@x.com", role: "teacher" };
-const storedHash = hashModulePassword("correct-horse");
 
 beforeEach(() => {
+  process.env.BETTER_AUTH_SECRET = "super-secret-better-auth-key-for-tests-12345";
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.mocked(loadViewerTargetOverride).mockResolvedValue(null);
+  mockedRequireAuth.mockResolvedValue(learner as never);
+  mockedGetAuthContext.mockImplementation(async () => {
+    try {
+      const user = await mockedRequireAuth();
+      return { user: user ?? null };
+    } catch {
+      return { user: null };
+    }
+  });
+  mockedVerifyShareToken.mockResolvedValue(true);
 });
 
 const CASES = [
@@ -181,7 +207,7 @@ describe.each(CASES)("handleUnlock — $scope", (c) => {
   describe("?simulate=1 (D-349)", () => {
     const SIM = "http://localhost/api/x/t1/unlock?simulate=1";
     function armStaff() {
-      mockedRequireAuth.mockResolvedValue(teacher as never);
+      mockedGetAuthContext.mockResolvedValue({ user: teacher as never });
       mockedAssertLearner.mockImplementation((u: { role: string }) => {
         if (u.role === "teacher") throw new AuthError(403, "Teachers cannot learn");
       });
@@ -281,7 +307,7 @@ describe("handleUnlock — mật khẩu của lớp (P3-5)", () => {
   });
 
   it("CHỦ KHOÁ mô phỏng ⇒ dùng mật khẩu KHOÁ, không đọc ghi đè", async () => {
-    mockedRequireAuth.mockResolvedValue(teacher as never);
+    mockedGetAuthContext.mockResolvedValue({ user: teacher as never });
     mockedGetCourseViewAccess.mockResolvedValue({
       canViewContent: true,
       isOwnerOrAdmin: true,
@@ -293,5 +319,135 @@ describe("handleUnlock — mật khẩu của lớp (P3-5)", () => {
     );
     expect(res.status).toBe(200);
     expect(loadViewerTargetOverride).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleUnlock — nhánh khách (Guest #8, D-443)", () => {
+  const GUEST_URL = "http://localhost/api/modules/m1/unlock?share=valid-share-token";
+
+  beforeEach(() => {
+    mockedGetAuthContext.mockResolvedValue({ user: null });
+    prismaMock.module.findUnique.mockResolvedValue({
+      passwordHash: storedHash,
+      courseId: "course-guest-1",
+    } as never);
+    cookieStore.get.mockReturnValue(undefined);
+  });
+
+  it("khách token hợp lệ + đúng mật khẩu ⇒ 200, đặt cookie ký HMAC, KHÔNG ghi DB", async () => {
+    mockedVerifyShareToken.mockResolvedValue(true);
+
+    const res = await handleUnlock(
+      makeReq({ password: "correct-horse" }, GUEST_URL),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data).toEqual({ unlocked: true });
+
+    // KHÔNG ghi DB
+    expect(prismaMock.moduleUnlock.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.sectionUnlock.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.lessonUnlock.upsert).not.toHaveBeenCalled();
+
+    // Đặt cookie ký HMAC
+    expect(cookieStore.set).toHaveBeenCalledTimes(1);
+    const [cookieName, signedValue, options] = cookieStore.set.mock.calls[0];
+    expect(cookieName).toBe(guestUnlockCookieName("course-guest-1"));
+    expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+
+    const verified = verifyGuest<{ courseId: string; token: string; ids: string[] }>(
+      signedValue,
+      "unlock",
+    );
+    expect(verified).toMatchObject({
+      courseId: "course-guest-1",
+      token: "valid-share-token",
+      ids: ["m1"],
+    });
+  });
+
+  it("khách gộp id cũ khi mở thêm mục mới", async () => {
+    mockedVerifyShareToken.mockResolvedValue(true);
+    const oldCookie = signGuest(
+      { courseId: "course-guest-1", token: "valid-share-token", ids: ["m0"] },
+      "unlock",
+    );
+    cookieStore.get.mockReturnValue({ value: oldCookie });
+
+    const res = await handleUnlock(
+      makeReq({ password: "correct-horse" }, GUEST_URL),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(200);
+
+    const [, signedValue] = cookieStore.set.mock.calls[0];
+    const verified = verifyGuest<{ ids: string[] }>(signedValue, "unlock");
+    expect(verified?.ids).toEqual(["m0", "m1"]);
+  });
+
+  it("khách token sai ⇒ 404 không lộ khoá", async () => {
+    mockedVerifyShareToken.mockResolvedValue(false);
+
+    const res = await handleUnlock(
+      makeReq(
+        { password: "correct-horse" },
+        "http://localhost/api/modules/m1/unlock?share=invalid",
+      ),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(404);
+    expect(cookieStore.set).not.toHaveBeenCalled();
+    expect(prismaMock.moduleUnlock.upsert).not.toHaveBeenCalled();
+  });
+
+  it("khách sai mật khẩu ⇒ 403 UNLOCK_PASSWORD_INCORRECT", async () => {
+    mockedVerifyShareToken.mockResolvedValue(true);
+
+    const res = await handleUnlock(
+      makeReq({ password: "wrong-password" }, GUEST_URL),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toBe("UNLOCK_PASSWORD_INCORRECT");
+    expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("chưa đăng nhập và không có share token ⇒ 401", async () => {
+    const res = await handleUnlock(
+      makeReq({ password: "correct-horse" }, "http://localhost/api/modules/m1/unlock"),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("người đã đăng nhập gửi kèm share token KHÔNG đi nhánh khách (ghi DB của người đó)", async () => {
+    mockedRequireAuth.mockResolvedValue(learner as never);
+    mockedGetAuthContext.mockResolvedValue({ user: learner as never });
+    mockedGetCourseViewAccess.mockResolvedValue({
+      canViewContent: true,
+      isOwnerOrAdmin: false,
+    } as never);
+
+    const res = await handleUnlock(
+      makeReq({ password: "correct-horse" }, GUEST_URL),
+      "module",
+      "m1",
+    );
+    expect(res.status).toBe(200);
+    // Ghi DB cho learner
+    expect(prismaMock.moduleUnlock.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: { moduleId: "m1", userId: "u1" },
+      }),
+    );
+    // Không ghi cookie khách
+    expect(cookieStore.set).not.toHaveBeenCalled();
   });
 });

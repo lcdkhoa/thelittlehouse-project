@@ -11,7 +11,6 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import { COURSE_LEVELS } from "@/lib/validation";
-import { radius } from "@/styles/brand.config";
 import { resolveLocale } from "@/utils/resolve-locale";
 import { HEADER_HEIGHT } from "../visibility";
 
@@ -119,7 +118,7 @@ export default function HeaderExploreMenu({
                   component={Link}
                   href="/courses"
                   onClick={() => onOpenChange(false)}
-                  sx={{ color: "primary.main", fontWeight: 600, fontSize: "0.875rem" }}
+                  sx={{ color: "primary.main", fontWeight: 600, fontSize: "var(--lh-text-md)" }}
                 >
                   {t("header.exploreEmptyCta")}
                 </Box>
@@ -166,7 +165,7 @@ export default function HeaderExploreMenu({
                               px: 0.875,
                               ml: "-7px",
                               py: 0.625,
-                              borderRadius: `${radius.xs}px`,
+                              borderRadius: "var(--lh-radius-xs)",
                               fontSize: "0.855rem",
                               color: "text.primary",
                               textDecoration: "none",
@@ -228,7 +227,7 @@ export default function HeaderExploreMenu({
                     fontWeight: 600,
                     px: 1.625,
                     py: 0.75,
-                    borderRadius: `${radius.pill}px`,
+                    borderRadius: "var(--lh-radius-pill)",
                     border: "1px solid",
                     borderColor: "divider",
                     color: "text.primary",

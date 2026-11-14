@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { Box } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
-import ModernPanel from "@/components/ModernPanel";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
 import CoursesToolbar from "./CoursesToolbar";
 import CoursesTable from "./CoursesTable";
 import { BASE_VISIBILITIES, buildCoursesWhere } from "./build-where";
@@ -57,6 +57,7 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
         slug: true,
         title: true,
         visibility: true,
+        updatedAt: true,
         owner: { select: { email: true } },
       },
     }),
@@ -79,47 +80,48 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
 
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("admin.courses.title")} subtitle={t("admin.courses.subtitle")} />
-      <ModernPanel
-        title={t("admin.courses.listTitle")}
+      <AdminPageHeader
+        title={t("admin.courses.title")}
         count={total}
-        toolbar={
-          <CoursesToolbar
-            initialQuery={q}
-            initialVisibility={visibility}
-            initialLevel={level}
-            initialCategory={category}
-            initialOwner={owner}
-            initialPageSize={sp.pageSize ?? ""}
-            categories={categories.map((c) => ({
-              id: c.id,
-              // Category.name is Json (LocalizedString) — resolve on the client
-              // so switching locale updates chip labels without a server round-trip.
-              name: c.name as LocalizedString | string,
-            }))}
-            owners={owners}
-          />
-        }
-        bodyPadding={false}
-      >
-        <CoursesTable
-          courses={courses.map((c) => ({
+        description={t("admin.courses.subtitle")}
+      />
+
+      <Box sx={{ mb: 2 }}>
+        <CoursesToolbar
+          initialQuery={q}
+          initialVisibility={visibility}
+          initialLevel={level}
+          initialCategory={category}
+          initialOwner={owner}
+          initialPageSize={sp.pageSize ?? ""}
+          categories={categories.map((c) => ({
             id: c.id,
-            slug: c.slug,
-            title: c.title,
-            visibility: c.visibility,
-            ownerEmail: c.owner?.email ?? null,
+            // Category.name is Json (LocalizedString) — resolve on the client
+            // so switching locale updates chip labels without a server round-trip.
+            name: c.name as LocalizedString | string,
           }))}
-          page={page}
-          total={total}
-          pageSize={pageSize}
-          q={q}
-          visibility={visibility}
-          level={level}
-          category={category}
-          owner={owner}
+          owners={owners}
         />
-      </ModernPanel>
+      </Box>
+
+      <CoursesTable
+        courses={courses.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          title: c.title,
+          visibility: c.visibility,
+          ownerEmail: c.owner?.email ?? null,
+          updatedAt: c.updatedAt.toISOString(),
+        }))}
+        page={page}
+        total={total}
+        pageSize={pageSize}
+        q={q}
+        visibility={visibility}
+        level={level}
+        category={category}
+        owner={owner}
+      />
     </PageContainer>
   );
 }

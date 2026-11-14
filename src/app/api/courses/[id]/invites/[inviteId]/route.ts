@@ -25,6 +25,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (count === 0) return jsonError(404, "Invite not found");
     return jsonOk({ id: inviteId });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/invites/[inviteId]");
+    return handleApiError(error, "DELETE /api/courses/[id]/invites/[inviteId]", req);
   }
 }

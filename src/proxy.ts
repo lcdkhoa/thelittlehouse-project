@@ -2,6 +2,23 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { resolveBrandIdFromHost } from "@/brands/registry";
 
+const DEVICE_COOKIE = "lh_did";
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function withDeviceCookie(request: NextRequest, response: NextResponse): NextResponse {
+  const existing = request.cookies?.get?.(DEVICE_COOKIE)?.value;
+  if (!existing || !UUID_REGEX.test(existing)) {
+    response.cookies.set(DEVICE_COOKIE, crypto.randomUUID(), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 400 * 24 * 60 * 60,
+    });
+  }
+  return response;
+}
+
 // Public, signed-out-accessible routes. Everything else under the matcher
 // requires a session. The public read surface (D-147) additionally covers the
 // course overview + instructor profile pages below; row-level access (PRIVATE/
@@ -27,13 +44,23 @@ const PUBLIC_PATHS = new Set<string>([
   "/privacy",
   // Ô nhập mã chứng chỉ, cho người cầm tờ chứng chỉ in ra (D-388).
   "/verify",
+  // Thư viện khoá học mở cho khách (D-443).
+  "/courses",
+  // Hai cánh cửa landing cho khách (D-444).
+  "/teaching",
+  "/learning",
+  // Metadata cho bot và công cụ tìm kiếm (D-444 F5).
+  "/sitemap.xml",
+  "/robots.txt",
 ]);
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
   // D-147: /courses/[slug] (overview) + /instructor/[id] are public. The
-  // /courses index and /courses/[slug]/learn have a missing/extra segment, so
-  // they don't match ([^/]+ can't span a "/") and stay session-gated.
+  // /courses/[slug]/learn has an extra segment, so it doesn't match
+  // ([^/]+ can't span a "/") and stays session-gated.
+  // D-443: mở thêm thư viện khoá học (/courses, /courses/category/[slug],
+  // /courses/level/[level]) cho khách chưa đăng nhập.
   // /help/[slug] (one page per teacher-guide group) is public for the same
   // reason the /help overview is: readable before signing up.
   // `/verify/[code]`: chứng chỉ được quảng cáo là "quét mã QR tra cứu công
@@ -43,6 +70,7 @@ function isPublicPath(pathname: string): boolean {
   // trên tờ chứng chỉ, nên mở ra không lộ thêm gì.
   return (
     /^\/courses\/[^/]+$/.test(pathname) ||
+    /^\/courses\/(category|level)\/[^/]+$/.test(pathname) ||
     /^\/instructor\/[^/]+$/.test(pathname) ||
     /^\/help\/[^/]+$/.test(pathname) ||
     /^\/verify\/[^/]+$/.test(pathname)
@@ -90,7 +118,7 @@ export function proxy(request: NextRequest) {
   // Before anything else, so every later rule (payment interception, auth gate,
   // brand header) runs on the canonical host and never bounces twice.
   const canonical = canonicalHostRedirect(request);
-  if (canonical) return NextResponse.redirect(canonical, 308);
+  if (canonical) return withDeviceCookie(request, NextResponse.redirect(canonical, 308));
 
   // Intercept payment gateway redirects on any route and forward to /payment/result page
   const hasPaymentQuery =
@@ -98,7 +126,7 @@ export function proxy(request: NextRequest) {
   if (hasPaymentQuery && pathname !== "/payment/result") {
     const url = nextUrl.clone();
     url.pathname = "/payment/result";
-    return NextResponse.redirect(url);
+    return withDeviceCookie(request, NextResponse.redirect(url));
   }
 
   // Extract real client IP and Geo metadata from Cloudflare / proxy headers.
@@ -132,17 +160,19 @@ export function proxy(request: NextRequest) {
   // Optimistic auth gate: a protected route with no session cookie redirects to
   // sign-in, remembering the destination. This only checks for cookie presence
   // (edge-safe); <AuthGuard> does the authoritative session/role validation.
-  // A shared course link (D-233) lets an anonymous guest into the player. The
-  // token is only VALIDATED in the loader — middleware just widens the gate.
+  // A shared course link (D-233) or trial parameter (D-444) lets an
+  // anonymous guest into the player. The token is only VALIDATED in the loader
+  // — middleware just widens the gate.
   const sharedLearn =
-    /^\/courses\/[^/]+\/learn$/.test(pathname) && nextUrl.searchParams.has("share");
+    /^\/courses\/[^/]+\/learn$/.test(pathname) &&
+    (nextUrl.searchParams.has("share") || nextUrl.searchParams.has("trial"));
 
   if (!isPublicPath(pathname) && !sharedLearn && !getSessionCookie(request)) {
     const url = nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", `${pathname}${search}`);
-    return NextResponse.redirect(url);
+    return withDeviceCookie(request, NextResponse.redirect(url));
   }
 
   // Forward the current path so Server Components can build the post-login
@@ -157,7 +187,7 @@ export function proxy(request: NextRequest) {
     "x-brand",
     resolveBrandIdFromHost(headers.get("x-forwarded-host") ?? headers.get("host")),
   );
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return withDeviceCookie(request, NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 // Run middleware for all non-static, non-API frontend paths.

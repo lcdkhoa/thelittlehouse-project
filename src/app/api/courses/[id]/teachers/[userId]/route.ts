@@ -29,6 +29,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ removed: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/teachers/[userId]");
+    return handleApiError(error, "DELETE /api/courses/[id]/teachers/[userId]", req);
   }
 }

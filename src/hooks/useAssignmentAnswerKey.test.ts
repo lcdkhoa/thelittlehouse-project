@@ -61,4 +61,22 @@ describe("useAssignmentAnswerKey", () => {
     rerender({ k: "b" });
     await waitFor(() => expect(f).toHaveBeenCalledTimes(2));
   });
+
+  it("shareToken được gửi qua query param ?share= khi có (D-443)", async () => {
+    const f = vi.fn(async () =>
+      ok({
+        available: true,
+        locked: false,
+        hints: [{ questionId: "q1", prompt: "P", sample: "Mẫu", explanation: null }],
+      }),
+    );
+    vi.stubGlobal("fetch", f);
+    const { result } = renderHook(() =>
+      useAssignmentAnswerKey("l1", true, "t1", "guest-share-token"),
+    );
+    await waitFor(() =>
+      expect(result.current).toEqual({ q1: { sample: "Mẫu", explanation: null } }),
+    );
+    expect(f).toHaveBeenCalledWith("/api/lessons/l1/assignment/hints?share=guest-share-token");
+  });
 });

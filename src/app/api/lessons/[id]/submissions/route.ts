@@ -10,14 +10,16 @@ import {
   sanitizeAnswer,
   stripQuestionHints,
 } from "@/lib/assignment-questions";
-import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, getAuthContext, requireAuth } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { DomainError } from "@/lib/domain-error";
-import { getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
+import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   getSubmissionFileUrl,
   isSubmissionFileKey,
@@ -39,20 +41,59 @@ type Attachment = { key: string; name: string; size: number; mime: string };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const user = await requireAuth(req);
-    const gate = await getLessonGate(id, user);
-    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    const { user } = await getAuthContext(req);
+    const shareToken = req.nextUrl?.searchParams.get("share");
+    const anon = !user;
+
+    if (anon) {
+      await enforceRateLimit("guest-submissions:" + clientIp(req), {
+        name: "submissions",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, { guestToken: shareToken ?? undefined });
+    if (!gate) return jsonError(404, "Lesson not found");
+    if (!user && !gate.canView) throw new AuthError(401, "Authentication required");
+    if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
     if (!assignment)
       return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
 
+    if (anon) {
+      // Nhánh khách (Guest #1, D-444): trả publicAssignment, submission: null, không ghi gì DB
+      const questions = parseQuestions(assignment.questions);
+      const publicAssignment = {
+        ...assignment,
+        dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
+        questions: stripQuestionHints(questions),
+      };
+      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
+    }
+
+    if (!user) throw new AuthError(401, "Authentication required");
+
     if (gate.isOwnerOrAdmin) {
       // Đ9/§5.9 — free-learner submissions stay out of the grading queue. Without
       // this filter a teacher sees a row they cannot grade (no gradebook cell)
       // while the learner sees "submitted, awaiting grade" forever.
-      const memberIds = await getManagedMemberIds(gate.courseId);
+      // Lọc theo lớp: chỉ bài nộp của học viên thuộc lớp `?class=` trong khoá.
+      // Lớp của khoá khác ⇒ 404, không lộ thành viên lớp lạ.
+      // `?class=` rỗng ⇒ coi như không lọc.
+      const classId = req.nextUrl?.searchParams.get("class") || null;
+      let memberIds = await getManagedMemberIds(gate.courseId);
+      if (classId) {
+        const cls = await prisma.class.findFirst({
+          where: { id: classId, courseId: gate.courseId },
+          select: { id: true },
+        });
+        if (!cls) return jsonError(404, "Class not found");
+        const classMembers = new Set(await getClassMemberIds(classId));
+        memberIds = memberIds.filter((u) => classMembers.has(u));
+      }
       const submissions = memberIds.length
         ? await prisma.submission.findMany({
             where: { assignmentId: assignment.id, userId: { in: memberIds } },
@@ -107,7 +148,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       selfCheckOnly,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/submissions");
+    return handleApiError(error, "GET /api/lessons/[id]/submissions", req);
   }
 }
 
@@ -268,7 +309,7 @@ export async function POST(req: NextRequest, { params }: Params) {
               userId,
               title: "Có bài nộp mới cần chấm",
               body: `${user.email} vừa nộp bài "${lesson?.title ?? ""}".`,
-              ctaUrl: `/teach/classroom/${gate.courseId}/lessons/${id}`,
+              ctaUrl: `/teach/grading/${id}`,
               icon: "Assignment",
               data: { courseId: gate.courseId, lessonId: id, userId: user.id },
             }),
@@ -281,7 +322,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ok: true, selfCheckOnly: !isMember }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/submissions");
+    return handleApiError(error, "POST /api/lessons/[id]/submissions", req);
   }
 }
 

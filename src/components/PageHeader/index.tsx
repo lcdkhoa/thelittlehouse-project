@@ -33,7 +33,7 @@ interface PageHeaderProps {
 
 const monoLabelSx = {
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--lh-text-2xs)",
   fontWeight: 600,
   letterSpacing: "0.04em",
 } as const;

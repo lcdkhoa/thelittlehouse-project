@@ -34,7 +34,17 @@ describe("BroadcastList", () => {
     renderT([item(), item({ id: "n2", type: "MARKETING", title: "Summer sale" })]);
     expect(screen.getByText("Maintenance tonight")).toBeInTheDocument();
     expect(screen.getByText("Summer sale")).toBeInTheDocument();
-    expect(screen.getByText("SYSTEM")).toBeInTheDocument();
-    expect(screen.getByText("MARKETING")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.typeSystem")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.typeMarketing")).toBeInTheDocument();
+  });
+
+  it("renders a table with the three column headers", () => {
+    renderT([item()]);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.colSentAt")).toBeInTheDocument();
+    expect(screen.getByText("admin.notifications.colTitle")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "admin.notifications.type" }),
+    ).toBeInTheDocument();
   });
 });

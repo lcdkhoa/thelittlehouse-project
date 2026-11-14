@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Box, Divider, Stack, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { apiFetch } from "@/lib/api-fetch";
 import type { RiskLevel } from "@/lib/quiz-proctor";
 import type { GradebookCell } from "@/lib/gradebook";
+import { serverErrorText } from "@/lib/resolve-field-error";
+import { formatDate } from "@/utils/format";
 
 const TONE: Record<RiskLevel, "success" | "warning" | "error"> = {
   low: "success",
@@ -70,11 +76,18 @@ export default function IntegrityDetailDialog({
   lessonId?: string | null;
 }) {
   const { t, locale } = useTranslation();
+  const router = useRouter();
+  const snackbar = useSnackbar();
   const report = cell?.integrity ?? null;
   const hasListen = (cell?.audio?.limited ?? 0) > 0;
+  // Đúng những lượt cảnh báo mà server đã dựng cho ô này — gửi lại nguyên danh sách.
+  const pendingIds = cell?.integrityAttemptIds ?? [];
 
   const [listen, setListen] = useState<AudioPlayQuestion[] | null>(null);
   const [listenError, setListenError] = useState(false);
+  const [reviewedAt, setReviewedAt] = useState<Date | null>(cell?.integrityReviewedAt ?? null);
+  const [reviewPending, setReviewPending] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   // Lazy: the timeline is only fetched once the teacher actually opens a cell that
   // has a budgeted audio question — it is deliberately absent from the gradebook
@@ -101,6 +114,43 @@ export default function IntegrityDetailDialog({
       cancelled = true;
     };
   }, [open, hasListen, courseId, userId, lessonId]);
+
+  // Re-sync when the dialog switches to another cell; router.refresh() brings the
+  // server's stored value back through `cell`.
+  useEffect(() => {
+    setReviewedAt(cell?.integrityReviewedAt ?? null);
+    setReviewError(null);
+  }, [cell]);
+
+  async function handleMarkReviewed() {
+    if (!lessonId || pendingIds.length === 0) return;
+    setReviewPending(true);
+    setReviewError(null);
+    try {
+      const res = await apiFetch(`/api/lessons/${lessonId}/integrity-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attemptIds: pendingIds }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+        data?: { reviewed?: number };
+      } | null;
+      if (res.ok) {
+        // reviewed === 0 ⇒ người khác đã duyệt trước; chỉ làm mới, không tự đóng dấu đã xem.
+        if (json?.data?.reviewed !== 0) setReviewedAt(new Date());
+        router.refresh();
+      } else if (res.status === 403) {
+        setReviewError(serverErrorText(t, json?.error, t("errors.forbidden")));
+      } else {
+        snackbar.error(t("errors.network"));
+      }
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setReviewPending(false);
+    }
+  }
 
   // Nothing to show at all — neither a proctoring report nor a listening budget.
   if (!report && !hasListen) return null;
@@ -129,6 +179,30 @@ export default function IntegrityDetailDialog({
             />
           ) : null}
         </Stack>
+
+        {report && lessonId ? (
+          reviewedAt ? (
+            <Typography variant="caption" color="text.secondary">
+              {t("teach.gradebook.integrity.reviewedAt", {
+                time: formatDate(reviewedAt, locale, { withTime: true }),
+              })}
+            </Typography>
+          ) : pendingIds.length > 0 ? (
+            <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
+              <ModernButton
+                buttonVariant="secondary"
+                size="small"
+                loading={reviewPending}
+                onClick={() => void handleMarkReviewed()}
+              >
+                {pendingIds.length > 1
+                  ? t("teach.gradebook.integrity.markReviewedCount", { count: pendingIds.length })
+                  : t("teach.gradebook.integrity.markReviewed")}
+              </ModernButton>
+              {reviewError ? <ModernAlert severity="error">{reviewError}</ModernAlert> : null}
+            </Stack>
+          ) : null
+        ) : null}
 
         {report ? (
           <>

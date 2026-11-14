@@ -120,13 +120,29 @@ describe("DevicesSection — session list", () => {
     expect(await screen.findByText("Chrome")).toBeInTheDocument();
   });
 
-  it("shows the IP address and last-active time when present", async () => {
+  it("shows the masked IP address and last-active time when present", async () => {
     listSessions.mockResolvedValue({ data: [session()], error: null });
     renderWithProviders(<DevicesSection />);
-    expect(await screen.findByText(/1\.2\.3\.4/)).toBeInTheDocument();
-    // Formatted in the runner's local timezone, not UTC — assert the shape
-    // rather than a hardcoded UTC-derived hour/date.
-    expect(screen.getByText(/active \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
+    // The full address never reaches the DOM — only the masked network does.
+    expect(await screen.findByText("1.2.x.x")).toBeInTheDocument();
+    expect(screen.queryByText(/1\.2\.3\.4/)).not.toBeInTheDocument();
+    // "Today, HH:mm" / "MM/DD, HH:mm" depend on the runner's clock; the time
+    // shape is stable, a hardcoded hour is not.
+    expect(screen.getByText(/\d{2}:\d{2}$/)).toBeInTheDocument();
+  });
+
+  it("masks the ip", async () => {
+    listSessions.mockResolvedValue({ data: [session({ ipAddress: "14.231.5.9" })], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("14.231.x.x")).toBeInTheDocument();
+    expect(screen.queryByText(/14\.231\.5\.9/)).not.toBeInTheDocument();
+  });
+
+  it("current session has no sign-out button", async () => {
+    listSessions.mockResolvedValue({ data: [session({ token: "tok-1" })], error: null });
+    renderWithProviders(<DevicesSection />);
+    await screen.findByText("This device");
+    expect(screen.queryByRole("button", { name: /sign out/i })).not.toBeInTheDocument();
   });
 
   it("omits the IP/time line when ipAddress and updatedAt are both absent", async () => {

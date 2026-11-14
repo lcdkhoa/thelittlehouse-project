@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from "react";
  * buộc đó. Chế độ mô phỏng dùng tiền tố `sim-` riêng để hai phiên không đè nhau.
  */
 
-export type SimulationMode = "guest" | "simulate";
+export type SimulationMode = "guest" | "simulate" | "trial";
 
 export type GuestQuizScore = { score: number; total: number };
 
@@ -27,7 +27,12 @@ type Progress = {
   audioPlaysUsed: Record<string, number>;
 };
 
-const prefix = (mode: SimulationMode) => (mode === "guest" ? "guest" : "sim");
+export const prefix = (mode?: SimulationMode | null | boolean): string => {
+  if (typeof mode === "boolean") return mode ? "trial" : "guest";
+  if (mode === "trial") return "trial";
+  if (mode === "simulate") return "sim";
+  return "guest";
+};
 const nameKey = (courseId: string, mode: SimulationMode) => `${prefix(mode)}-name:${courseId}`;
 const progressKey = (courseId: string, mode: SimulationMode) =>
   `${prefix(mode)}-progress:${courseId}`;

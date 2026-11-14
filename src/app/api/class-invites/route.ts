@@ -51,6 +51,6 @@ export async function GET(req: NextRequest) {
       })),
     );
   } catch (error) {
-    return handleApiError(error, "GET /api/class-invites");
+    return handleApiError(error, "GET /api/class-invites", req);
   }
 }

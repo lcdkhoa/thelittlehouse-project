@@ -16,7 +16,7 @@ const baseSx: SxProps<Theme> = {
   borderRadius: "10px",
   textTransform: "none",
   fontWeight: 700,
-  fontSize: "0.875rem",
+  fontSize: "var(--lh-text-md)",
   px: 2.5,
   py: 0.85,
 };

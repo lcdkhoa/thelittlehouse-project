@@ -94,8 +94,8 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
 
     // 5. Snapshot data.
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-    const studentName = user?.name?.trim() || "Học viên";
-    const courseTitle = course.title?.trim() || "Khóa học";
+    const studentName = user?.name?.trim() || "Học sinh";
+    const courseTitle = course.title?.trim() || "Khoá học";
     const language = config.language === "en" ? "en" : "vi";
 
     // 6. Unique code (retry on collision).
@@ -162,7 +162,7 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
     await createTransactionalNotification({
       userId,
       title: "🎓 Chứng chỉ của bạn đã sẵn sàng!",
-      body: `Chúc mừng! Bạn đã hoàn thành khóa học "${courseTitle}". Nhấn vào đây để tải chứng chỉ.`,
+      body: `Chúc mừng! Bạn đã hoàn thành khoá học "${courseTitle}". Nhấn vào đây để tải chứng chỉ.`,
       ctaUrl: `/my-learning/certificates`,
       icon: "EmojiEvents",
       data: { courseId, code },

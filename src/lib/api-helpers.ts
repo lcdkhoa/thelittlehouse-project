@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { APIError } from "better-auth/api";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { reportError } from "@/lib/observability";
 import { AuthError } from "./auth";
 import { DomainError } from "./domain-error";
 import { FeatureError } from "./entitlements-core";
@@ -63,7 +64,7 @@ export function flattenZodFields(error: z.ZodError): Record<string, string> {
  *  - Prisma P2002 (unique)  → 409; form-visible column → `field`, else tier-2 key
  *  - everything else        → 500 (logged, message hidden)
  */
-export function handleApiError(error: unknown, context: string) {
+export function handleApiError(error: unknown, context: string, req?: Request) {
   if (error instanceof FeatureError) {
     return NextResponse.json(
       {
@@ -138,7 +139,12 @@ export function handleApiError(error: unknown, context: string) {
     }
   }
 
-  console.error(`[${context}]`, error);
+  reportError(error, {
+    source: context.includes("/api/cron/") ? "cron" : "api",
+    status: 500,
+    route: context,
+    req,
+  });
   // An i18n KEY, not the English sentence this used to send. The stopgap
   // classifies a server string by SHAPE, so "Internal server error" read as real
   // prose written for the user and was passed through untouched — a Vietnamese

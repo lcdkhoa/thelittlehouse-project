@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ token, url: shareUrl(course.slug, token!) });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/share");
+    return handleApiError(error, "POST /api/courses/[id]/share", req);
   }
 }
 
@@ -81,6 +81,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ disabled: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/share");
+    return handleApiError(error, "DELETE /api/courses/[id]/share", req);
   }
 }

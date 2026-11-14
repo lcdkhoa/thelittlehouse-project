@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { nhaNho } from "@/brands/nha-nho";
+import { DEFAULT_SHAPE } from "./default-shape";
 
 // ── Default-brand primitives (back-compat; see header note) ─────────────────
 
@@ -24,14 +25,7 @@ export const fonts = nhaNho.fonts;
 
 // ── Design scales (brand-agnostic) ───────────────────────────────────────────
 
-export const radius = {
-  xs: 8, // chips, tags, small controls
-  sm: 12, // buttons, inputs
-  md: 18, // cards (theme default)
-  lg: 24, // modals, large panels
-  xl: 34, // hero containers, feature blocks
-  pill: 9999, // pills, avatars, toggles
-} as const;
+export const radius = DEFAULT_SHAPE.radius;
 
 // 4px base scale (named). NOTE: MUI's spacing(1) = 8px is left at its default so
 // existing `sx` layouts don't rescale; use this scale as the design reference.

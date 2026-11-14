@@ -316,6 +316,18 @@ describe("createTransactionalNotification / createCourseAnnouncement", () => {
     expect(prismaMock.notification.create.mock.calls[0][0].data.data).toEqual({ foo: "bar" });
   });
 
+  it("client giả được dùng thay cho prisma toàn cục", async () => {
+    const fakeClient = {
+      notification: { create: vi.fn().mockResolvedValue({}) },
+    };
+    await createTransactionalNotification(
+      { userId: "u1", title: "t", body: "b" },
+      fakeClient as never,
+    );
+    expect(fakeClient.notification.create).toHaveBeenCalledOnce();
+    expect(prismaMock.notification.create).not.toHaveBeenCalled();
+  });
+
   it("creates a COURSE-audience announcement and returns its id", async () => {
     prismaMock.notification.create.mockResolvedValue({ id: "n1" });
     const id = await createCourseAnnouncement({

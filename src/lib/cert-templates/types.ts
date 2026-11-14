@@ -16,7 +16,7 @@ export const CERT_LABELS = {
   vi: {
     heading: "CHỨNG NHẬN HOÀN THÀNH",
     intro: "Chứng nhận rằng",
-    completed: "đã hoàn thành khóa học",
+    completed: "đã hoàn thành khoá học",
     on: "vào ngày",
     idLabel: "Mã chứng chỉ",
   },

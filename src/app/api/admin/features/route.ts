@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const features = await prisma.feature.findMany({ orderBy: { order: "asc" } });
     return jsonOk(features);
   } catch (error) {
-    return handleApiError(error, "GET /api/admin/features");
+    return handleApiError(error, "GET /api/admin/features", req);
   }
 }
 
@@ -35,6 +35,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk(feature, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/features");
+    return handleApiError(error, "POST /api/admin/features", req);
   }
 }

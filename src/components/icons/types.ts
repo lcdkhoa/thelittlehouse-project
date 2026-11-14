@@ -17,6 +17,7 @@ export interface IconProps {
 }
 
 export type IconName =
+  | "activity"
   | "book-open"
   | "book"
   | "play"

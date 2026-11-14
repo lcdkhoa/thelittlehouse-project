@@ -67,4 +67,27 @@ describe("SimulationSessionProvider (D-237, mở rộng D-349)", () => {
     await waitFor(() => expect(result.current?.hydrated).toBe(true));
     expect(result.current?.completedLessonIds).toEqual([]);
   });
+
+  it("khách học thử hoàn thành bài ⇒ không có khoá guest-progress:<courseId>; khách share ⇒ vẫn có (D-444 M2)", async () => {
+    // Khách share: ghi vào guest-progress:c1
+    const { result: shareResult } = renderHook(() => useSimulationSessionContext(), {
+      wrapper: wrapper("guest"),
+    });
+    await waitFor(() => expect(shareResult.current?.hydrated).toBe(true));
+    act(() => shareResult.current?.markCompleted("lesson-share"));
+    expect(localStorage.getItem("guest-progress:c1")).toContain("lesson-share");
+
+    // Khách học thử: ghi vào trial-progress:c2, KHÔNG bao giờ ghi guest-progress:c2
+    const { result: trialResult } = renderHook(() => useSimulationSessionContext(), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <SimulationSessionProvider courseId="c2" mode="trial">
+          {children}
+        </SimulationSessionProvider>
+      ),
+    });
+    await waitFor(() => expect(trialResult.current?.hydrated).toBe(true));
+    act(() => trialResult.current?.markCompleted("lesson-trial"));
+    expect(localStorage.getItem("guest-progress:c2")).toBeNull();
+    expect(localStorage.getItem("trial-progress:c2")).toContain("lesson-trial");
+  });
 });

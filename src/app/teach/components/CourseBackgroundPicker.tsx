@@ -139,7 +139,7 @@ export default function CourseBackgroundPicker({
             sx={{
               width: 28,
               height: 28,
-              borderRadius: "8px",
+              borderRadius: "var(--lh-radius-xs)",
               bgcolor: value.bgColor ?? "transparent",
               border: "2px solid",
               borderColor: "primary.main",
@@ -154,7 +154,7 @@ export default function CourseBackgroundPicker({
               sx={{
                 width: 28,
                 height: 28,
-                borderRadius: "8px",
+                borderRadius: "var(--lh-radius-xs)",
                 bgcolor: c,
                 cursor: "pointer",
                 border: "2px solid",
@@ -176,7 +176,7 @@ export default function CourseBackgroundPicker({
                 width: 72,
                 height: 48,
                 objectFit: "cover",
-                borderRadius: "8px",
+                borderRadius: "var(--lh-radius-xs)",
                 border: "1px solid",
                 borderColor: "divider",
               }}

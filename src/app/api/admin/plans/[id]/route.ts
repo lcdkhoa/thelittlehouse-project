@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk(plan);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/plans/[id]");
+    return handleApiError(error, "PATCH /api/admin/plans/[id]", req);
   }
 }
 
@@ -55,6 +55,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/admin/plans/[id]");
+    return handleApiError(error, "DELETE /api/admin/plans/[id]", req);
   }
 }

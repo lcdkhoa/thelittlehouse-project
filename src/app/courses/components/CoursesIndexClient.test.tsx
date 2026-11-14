@@ -660,3 +660,35 @@ describe("CoursesIndexClient · sau khi gỡ chip lọc", () => {
     expect(screen.queryByText("Toán học")).not.toBeInTheDocument();
   });
 });
+
+describe("CoursesIndexClient — Thư viện mở cho khách (D-443)", () => {
+  it("renders level navigation chips in the catalog hero", () => {
+    renderWithProviders(<CoursesIndexClient {...baseProps} />);
+    const group = screen.getByRole("group", { name: /level/i });
+    expect(group).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /all grades/i })).toHaveAttribute("href", "/courses");
+    expect(screen.getByRole("link", { name: /high school/i })).toHaveAttribute(
+      "href",
+      "/courses/level/thpt",
+    );
+  });
+
+  it("renders view all courses link in group section header", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[
+          course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } }),
+          course({ id: "c2", title: "Art 101", category: { slug: "art", name: "Art" } }),
+        ]}
+        categories={[
+          { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
+          { slug: "art", name: "Art", group: "humanities", groupName: "Humanities" },
+        ]}
+      />,
+    );
+    const viewAllLinks = screen.getAllByRole("link", { name: /view all 1 courses/i });
+    expect(viewAllLinks.length).toBeGreaterThan(0);
+    expect(viewAllLinks[0]).toHaveAttribute("href", "/courses/category/math");
+  });
+});

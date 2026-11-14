@@ -43,4 +43,25 @@ describe("AccountNav", () => {
     const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/account/theme");
   });
+
+  it("lists the tabs in order", () => {
+    flags = { billing: true };
+    renderT();
+    const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/account",
+      "/account/subscription",
+      "/account/theme",
+      "/account/communications",
+      "/account/security",
+    ]);
+  });
+
+  it("security tab is shown when billing is off", () => {
+    flags = { billing: false };
+    renderT();
+    const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/account/security");
+    expect(hrefs).not.toContain("/account/subscription");
+  });
 });

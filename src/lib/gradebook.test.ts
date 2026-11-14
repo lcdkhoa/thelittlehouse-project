@@ -8,7 +8,13 @@ vi.mock("./class-roster", () => ({
 }));
 
 import { getClassMemberIds } from "./class-roster";
-import { buildGradebook, Gradebook, getGradebookItems, gradebookToCsv } from "./gradebook";
+import {
+  buildGradebook,
+  getClassPendingGrading,
+  Gradebook,
+  getGradebookItems,
+  gradebookToCsv,
+} from "./gradebook";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -130,6 +136,8 @@ describe("buildGradebook", () => {
       score: 80,
       integrity: null,
       questionTimes: null,
+      integrityReviewedAt: null,
+      integrityAttemptIds: [],
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
     expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
@@ -260,6 +268,8 @@ describe("buildGradebook", () => {
       score: null,
       integrity: null,
       questionTimes: null,
+      integrityReviewedAt: null,
+      integrityAttemptIds: [],
       audio: { limited: 0, exhausted: 0, exceeded: false },
     });
   });
@@ -268,7 +278,7 @@ describe("buildGradebook", () => {
   function armProctoredCourse() {
     prismaMock.lesson.findMany.mockResolvedValue([
       {
-        id: "lq",
+        id: "l1",
         title: "Quiz",
         type: "QUIZ",
         sortOrder: 0,
@@ -282,7 +292,7 @@ describe("buildGradebook", () => {
       { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
     ]);
     prismaMock.quizAttempt.groupBy.mockResolvedValue([
-      { userId: "u1", lessonId: "lq", _max: { score: 90 } },
+      { userId: "u1", lessonId: "l1", _max: { score: 90 } },
     ]);
     prismaMock.question.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([]);
@@ -295,20 +305,20 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "high", awayCount: 4, copyCount: 6 },
         questionTimes: { q1: 3_000 },
       },
       {
         userId: "u1",
-        lessonId: "lq",
+        lessonId: "l1",
         integrity: { risk: "low", awayCount: 0, copyCount: 0 },
         questionTimes: { q1: 90_000 },
       },
     ]);
 
     const gb = await buildGradebook("c1");
-    const cell = gb.students[0].cells.lq;
+    const cell = gb.students[0].cells.l1;
     expect(cell.integrity).toMatchObject({ risk: "high", awayCount: 4 });
     expect(cell.questionTimes).toEqual({ q1: 3_000 });
   });
@@ -318,10 +328,59 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);
 
     const gb = await buildGradebook("c1");
-    const cell = gb.students[0].cells.lq;
+    const cell = gb.students[0].cells.l1;
     expect(cell.score).toBe(90);
     expect(cell.integrity).toBeNull();
     expect(cell.questionTimes).toBeNull();
+  });
+
+  it("carries the review timestamp of the latest proctored attempt", async () => {
+    armProctoredCourse();
+    const reviewedAt = new Date("2026-11-09T03:00:00Z");
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "high", awayCount: 2, copyCount: 1 },
+        questionTimes: { q1: 3_000 },
+        integrityReviewedAt: reviewedAt,
+      },
+      {
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "low", awayCount: 0, copyCount: 0 },
+        questionTimes: { q1: 90_000 },
+        integrityReviewedAt: null,
+      },
+    ]);
+    // The stamp must describe the SAME sitting that supplied `integrity`.
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells.l1.integrityReviewedAt).toEqual(reviewedAt);
+  });
+
+  it("collects the ids of every unreviewed attempt, not just the latest", async () => {
+    armProctoredCourse();
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        id: "att-new",
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "high", awayCount: 2, copyCount: 1 },
+        questionTimes: { q1: 3_000 },
+        integrityReviewedAt: new Date("2026-11-09T03:00:00Z"),
+      },
+      {
+        id: "att-old",
+        userId: "u1",
+        lessonId: "l1",
+        integrity: { risk: "low", awayCount: 0, copyCount: 0 },
+        questionTimes: { q1: 90_000 },
+        integrityReviewedAt: null,
+      },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells.l1.integrityAttemptIds).toEqual(["att-old"]);
   });
 });
 
@@ -516,6 +575,58 @@ describe("buildGradebook — phạm vi lớp (ClassMembership)", () => {
     expect(prismaMock.enrollment.findMany).toHaveBeenCalled();
     expect(getClassMemberIds).not.toHaveBeenCalled();
   });
+
+  // F2a: hồ sơ một học sinh đã rời lớp vẫn phải thấy điểm của chính mình.
+  function armLeftStudentCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u9", name: "Cũ", email: "u9@x", image: null },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u9", assignmentId: "a1", grade: 7, status: "GRADED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+  }
+
+  it("keepLeft ⇒ giữ đúng userIds đã truyền, không lọc lại theo thành viên hiện tại", async () => {
+    armLeftStudentCourse();
+    const now = new Date("2026-11-09T00:00:00Z");
+
+    const gb = await buildGradebook("c1", {
+      classId: "k1",
+      userIds: ["u9"],
+      keepLeft: true,
+      now,
+    });
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["u9"] } } }),
+    );
+    expect(gb.students).toHaveLength(1);
+    expect(gb.students[0].user.id).toBe("u9");
+    expect(gb.students[0].cells.l1.score).toBe(7);
+  });
+
+  it("không có keepLeft ⇒ giữ hành vi cũ: giao với thành viên lớp ⇒ không có dòng nào", async () => {
+    armLeftStudentCourse();
+    const now = new Date("2026-11-09T00:00:00Z");
+
+    const gb = await buildGradebook("c1", { classId: "k1", userIds: ["u9"], now });
+
+    expect(gb.students).toEqual([]);
+  });
 });
 
 describe("gradebookToCsv", () => {
@@ -551,5 +662,213 @@ describe("gradebookToCsv", () => {
       ],
     });
     expect(csv.split("\n")[1]).toContain('"Bob ""The"" Builder"');
+  });
+});
+
+// ── Cờ `missing` (2c-1) ──
+describe("buildGradebook — missing (2c-1)", () => {
+  const now = new Date("2026-11-09T00:00:00Z");
+
+  /** Một khóa chỉ có bài tập `l1` (assignment `a1`) và một thành viên lớp. */
+  function armAssignmentCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+    ]);
+  }
+
+  it("quá hạn, không có bài nộp, không override ⇒ missing = true", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBe(true);
+  });
+
+  it("hạn nộp đúng bằng `now` ⇒ chưa missing (hạn phải TRƯỚC now)", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([{ id: "a1", dueAt: now }]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("đã có bài nộp (kể cả chưa chấm) ⇒ không có missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: null, status: "RETURNED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("override dời hạn về sau `now` ⇒ không missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      { lessonId: "l1", dueSet: true, dueAt: new Date("2026-11-20T00:00:00Z") },
+    ]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("override dueSet + dueAt null (lớp không có hạn) ⇒ không bao giờ missing", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      { lessonId: "l1", dueSet: true, dueAt: null },
+    ]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+  });
+
+  it("không có classId ⇒ không xét missing và không đọc override", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "An", email: "a@x", image: null } },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { now });
+    expect(gb.students[0].cells.l1.missing).toBeUndefined();
+    expect(prismaMock.classScheduleOverride.findMany).not.toHaveBeenCalled();
+  });
+
+  it("ô QUIZ không bao giờ có missing", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+      {
+        id: "l1",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x", image: null },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([]);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.question.findMany.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: new Date("2026-11-01T00:00:00Z") },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(gb.students[0].cells.l1.missing).toBe(true);
+    expect("missing" in gb.students[0].cells.lq).toBe(false);
+  });
+
+  it("chỉ đọc override của đúng lớp đang xét", async () => {
+    armAssignmentCourse();
+    prismaMock.submission.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    await buildGradebook("c1", { classId: "k1", now });
+
+    expect(prismaMock.classScheduleOverride.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ classId: "k1", lessonId: { in: ["l1"] } }),
+      }),
+    );
+  });
+});
+
+describe("getClassPendingGrading", () => {
+  it("đếm bài SUBMITTED của thành viên, lọc đúng khóa", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2"]);
+    prismaMock.submission.count.mockResolvedValue(3);
+    prismaMock.submission.findFirst.mockResolvedValue({ assignment: { lessonId: "l9" } });
+
+    const res = await getClassPendingGrading("c1", "k1");
+
+    expect(res).toEqual({ count: 3, firstLessonId: "l9" });
+    const arg = prismaMock.submission.count.mock.calls[0][0];
+    expect(arg.where.status).toBe("SUBMITTED");
+    expect(arg.where.assignment.lesson.module.courseId).toBe("c1");
+    expect(arg.where.userId).toEqual({ in: ["u1", "u2"] });
+    expect(prismaMock.submission.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { submittedAt: "asc" },
+        where: expect.objectContaining({ userId: { in: ["u1", "u2"] } }),
+      }),
+    );
+  });
+
+  it("không còn bài nào ⇒ firstLessonId null", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.submission.count.mockResolvedValue(0);
+    prismaMock.submission.findFirst.mockResolvedValue(null);
+
+    expect(await getClassPendingGrading("c1", "k1")).toEqual({
+      count: 0,
+      firstLessonId: null,
+    });
+  });
+
+  it("lớp rỗng ⇒ trả sớm, không gọi Prisma", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue([]);
+
+    expect(await getClassPendingGrading("c1", "k1")).toEqual({
+      count: 0,
+      firstLessonId: null,
+    });
+    expect(prismaMock.submission.count).not.toHaveBeenCalled();
   });
 });

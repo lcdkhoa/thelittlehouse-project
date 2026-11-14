@@ -41,7 +41,7 @@ const NAV: NavCategoryGroup[] = [
 
 const setPath = (p: string) => vi.mocked(usePathname).mockReturnValue(p);
 
-beforeEach(() => setPath("/teach"));
+beforeEach(() => setPath("/courses"));
 afterEach(() => vi.clearAllMocks());
 
 describe("Header visibility", () => {

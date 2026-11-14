@@ -26,6 +26,15 @@ vi.mock("@/components/ModernShareButton", () => ({
 vi.mock("./CourseSettingsDialog", () => ({
   default: ({ open }: { open: boolean }) => (open ? <div>settings-dialog-open</div> : null),
 }));
+vi.mock("@/contexts/SnackbarContext", () => ({
+  useSnackbar: () => ({
+    show: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  }),
+}));
 
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal(

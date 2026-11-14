@@ -35,6 +35,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ tracked: count > 0 });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/resume");
+    return handleApiError(error, "POST /api/lessons/[id]/resume", req);
   }
 }

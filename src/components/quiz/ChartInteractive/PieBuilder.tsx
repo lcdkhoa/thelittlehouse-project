@@ -6,7 +6,6 @@ import { useCallback } from "react";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useBrand } from "@/brands/BrandContext";
-import { radius } from "@/styles/brand.config";
 import { snap } from "./chart-math";
 import { seriesColor } from "./palette";
 import PieSvg from "./PieSvg";
@@ -213,7 +212,7 @@ export default function PieBuilder({
               key={i}
               sx={{
                 p: 1.25,
-                borderRadius: `${radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor:
                   st === "correct" ? "success.main" : st === "wrong" ? "error.main" : "divider",

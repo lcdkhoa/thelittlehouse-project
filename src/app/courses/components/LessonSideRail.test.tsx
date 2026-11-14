@@ -160,7 +160,7 @@ describe("LessonSideRail", () => {
   });
 });
 
-describe("LessonSideRail — khách xem qua share-link (M5, audit 2026-08-05)", () => {
+describe("LessonSideRail — khách xem qua share-link (D-443 #6/#7/#10)", () => {
   const FILE = {
     id: "a1",
     name: "Đề cương",
@@ -169,7 +169,20 @@ describe("LessonSideRail — khách xem qua share-link (M5, audit 2026-08-05)", 
     sizeBytes: 1024,
   };
 
-  it("chỉ hiện tab Tệp — ẩn Ghi chú/Gợi ý/Phụ đề khi isGuest", () => {
+  it("mở mọi tab Ghi chú/Gợi ý/Phụ đề/Tệp khi isGuest (D-443)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            available: true,
+            hints: [{ questionId: "q1", sample: "Mẫu", explanation: null }],
+          },
+        }),
+      })),
+    );
     setup({
       isGuest: true,
       courseFiles: [FILE],
@@ -177,16 +190,23 @@ describe("LessonSideRail — khách xem qua share-link (M5, audit 2026-08-05)", 
       transcript: "một đoạn phụ đề",
     });
     expect(screen.getByRole("button", { name: "Files" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Notes" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Transcript" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Hints" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Notes" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Transcript" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Hints" })).toBeInTheDocument());
   });
 
-  it("mở tab Tệp cho khách thì tên tệp vẫn hiện, link tải trỏ về loginHref", async () => {
+  it("mở tab Tệp cho khách có shareToken thì có link tải sống mang ?share=", async () => {
     const user = userEvent.setup();
-    setup({ isGuest: true, courseFiles: [FILE], loginHref: "/login?next=%2Ffoo" });
+    setup({
+      isGuest: true,
+      shareToken: "tok-abc",
+      courseFiles: [FILE],
+    });
     await user.click(screen.getByRole("button", { name: "Files" }));
     expect(screen.getByText("Đề cương")).toBeInTheDocument();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/login?next=%2Ffoo");
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "/api/attachments/a1/download?share=tok-abc",
+    );
   });
 });

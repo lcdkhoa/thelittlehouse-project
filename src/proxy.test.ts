@@ -9,12 +9,39 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * behave like production.
  */
 
-vi.mock("next/server", () => ({
-  NextResponse: {
-    redirect: vi.fn((url: URL, status?: number) => ({ kind: "redirect", url, status })),
-    next: vi.fn((opts?: unknown) => ({ kind: "next", opts })),
-  },
-}));
+vi.mock("next/server", () => {
+  class MockResponseCookies {
+    private map = new Map<string, { value: string; options?: unknown }>();
+    set(name: string, value: string, options?: unknown) {
+      this.map.set(name, { value, options });
+      return this;
+    }
+    get(name: string) {
+      return this.map.get(name);
+    }
+    has(name: string) {
+      return this.map.has(name);
+    }
+    delete(name: string) {
+      this.map.delete(name);
+    }
+  }
+  return {
+    NextResponse: {
+      redirect: vi.fn((url: URL, status?: number) => ({
+        kind: "redirect",
+        url,
+        status,
+        cookies: new MockResponseCookies(),
+      })),
+      next: vi.fn((opts?: unknown) => ({
+        kind: "next",
+        opts,
+        cookies: new MockResponseCookies(),
+      })),
+    },
+  };
+});
 
 vi.mock("better-auth/cookies", () => ({
   getSessionCookie: vi.fn(),
@@ -33,15 +60,32 @@ function makeReq(opts?: {
   search?: string;
   query?: Record<string, string>;
   headers?: Record<string, string>;
+  cookies?: Record<string, string>;
   method?: string;
   ip?: string;
 }): NextRequest {
-  const { path = "/", search = "", query = {}, headers = {}, method = "GET", ip } = opts ?? {};
+  const {
+    path = "/",
+    search = "",
+    query = {},
+    headers = {},
+    cookies = {},
+    method = "GET",
+    ip,
+  } = opts ?? {};
   const url = new URL(`https://app.test${path}${search}`);
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  const cookieMap = new Map<string, { name: string; value: string }>(
+    Object.entries(cookies).map(([k, v]) => [k, { name: k, value: v }]),
+  );
   const req: Record<string, unknown> = {
     method,
     headers: new Headers(headers),
+    cookies: {
+      get: (name: string) => cookieMap.get(name),
+      getAll: () => Array.from(cookieMap.values()),
+      has: (name: string) => cookieMap.has(name),
+    },
     nextUrl: {
       pathname: url.pathname,
       search: url.search,
@@ -149,26 +193,53 @@ describe("proxy middleware", () => {
   });
 
   describe("public-path allowlist", () => {
-    const publicStatic = ["/", "/login", "/signup", "/pricing", "/help", "/verify-email"];
+    const publicStatic = [
+      "/",
+      "/login",
+      "/signup",
+      "/pricing",
+      "/help",
+      "/verify-email",
+      "/teaching",
+      "/learning",
+      "/sitemap.xml",
+      "/robots.txt",
+    ];
     it.each(publicStatic)("allows anonymous access to %s", (path) => {
       const res = proxy(makeReq({ path }));
       expect(mockedRedirect).not.toHaveBeenCalled();
       expect((res as { kind: string }).kind).toBe("next");
     });
 
-    it("allows /courses/[slug] overview but gates /courses index and /learn", () => {
+    it("allows /courses, /courses/[slug], /courses/category/[slug], and /courses/level/[level] for guests, but gates /learn", () => {
+      // D-443: Thư viện mở cho khách: /courses, /courses/[slug], môn, cấp học
+      proxy(makeReq({ path: "/courses" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+
+      vi.clearAllMocks();
+      mockedGetSessionCookie.mockReturnValue(null);
       proxy(makeReq({ path: "/courses/intro-to-x" }));
       expect(mockedRedirect).not.toHaveBeenCalled();
 
       vi.clearAllMocks();
       mockedGetSessionCookie.mockReturnValue(null);
-      proxy(makeReq({ path: "/courses" }));
-      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      proxy(makeReq({ path: "/courses/category/toan" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
 
+      vi.clearAllMocks();
+      mockedGetSessionCookie.mockReturnValue(null);
+      proxy(makeReq({ path: "/courses/level/tieu-hoc" }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+
+      // /learn KHÔNG mở cho khách nếu không có link chia sẻ
       vi.clearAllMocks();
       mockedGetSessionCookie.mockReturnValue(null);
       proxy(makeReq({ path: "/courses/intro-to-x/learn" }));
       expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(mockedRedirect.mock.calls[0][0].pathname).toBe("/login");
+      expect(mockedRedirect.mock.calls[0][0].searchParams.get("next")).toBe(
+        "/courses/intro-to-x/learn",
+      );
     });
 
     it("lets ANYONE check a certificate — that is what the QR on it is for", () => {
@@ -210,7 +281,13 @@ describe("proxy middleware", () => {
       expect((res as { kind: string }).kind).toBe("next");
     });
 
-    it("still redirects anonymous /learn with no share token", () => {
+    it("lets an anonymous /learn?trial=1 request through (trial mode, D-444)", () => {
+      const res = proxy(makeReq({ path: "/courses/my-course/learn", query: { trial: "1" } }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect((res as { kind: string }).kind).toBe("next");
+    });
+
+    it("still redirects anonymous /learn with no share token or trial parameter", () => {
       proxy(makeReq({ path: "/courses/my-course/learn" }));
       expect(mockedRedirect).toHaveBeenCalledTimes(1);
     });
@@ -273,6 +350,63 @@ describe("proxy middleware", () => {
           geo: { country: "VN", region: "HC", city: "Ho Chi Minh City" },
         }),
       );
+    });
+  });
+
+  describe("device cookie (lh_did)", () => {
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    it("sets lh_did cookie with UUID when missing on page request", () => {
+      const res = proxy(makeReq({ path: "/courses" })) as unknown as {
+        cookies: { get: (name: string) => { value: string; options: unknown } | undefined };
+      };
+      const cookie = res.cookies.get("lh_did");
+      expect(cookie).toBeDefined();
+      expect(cookie?.value).toMatch(UUID_REGEX);
+      expect(cookie?.options).toMatchObject({
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 400 * 24 * 60 * 60,
+      });
+    });
+
+    it("does NOT set lh_did cookie when a valid UUID cookie is already present", () => {
+      const validUuid = "12345678-1234-4234-8234-123456789abc";
+      const res = proxy(
+        makeReq({
+          path: "/courses",
+          cookies: { lh_did: validUuid },
+        }),
+      ) as unknown as {
+        cookies: { get: (name: string) => { value: string; options: unknown } | undefined };
+      };
+      expect(res.cookies.get("lh_did")).toBeUndefined();
+    });
+
+    it("replaces garbage or non-UUID lh_did cookie with a new valid UUID", () => {
+      const res = proxy(
+        makeReq({
+          path: "/courses",
+          cookies: { lh_did: "not-a-valid-uuid" },
+        }),
+      ) as unknown as {
+        cookies: { get: (name: string) => { value: string; options: unknown } | undefined };
+      };
+      const cookie = res.cookies.get("lh_did");
+      expect(cookie).toBeDefined();
+      expect(cookie?.value).toMatch(UUID_REGEX);
+      expect(cookie?.value).not.toBe("not-a-valid-uuid");
+    });
+
+    it("sets lh_did cookie on auth-gate redirect to /login", () => {
+      const res = proxy(makeReq({ path: "/teach" })) as unknown as {
+        cookies: { get: (name: string) => { value: string; options: unknown } | undefined };
+      };
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      const cookie = res.cookies.get("lh_did");
+      expect(cookie).toBeDefined();
+      expect(cookie?.value).toMatch(UUID_REGEX);
     });
   });
 });

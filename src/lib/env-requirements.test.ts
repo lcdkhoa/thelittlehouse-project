@@ -27,6 +27,8 @@ function fullEnv(): EnvLike {
     UPSTASH_REDIS_REST_URL: "https://redis.example.com",
     UPSTASH_REDIS_REST_TOKEN: "token",
     SUPABASE_JWT_SECRET: "jwt",
+    LOG_DIR: "/var/log/littlehouse",
+    ALERT_EMAILS: "alerts@example.com",
   };
 }
 
@@ -126,6 +128,24 @@ describe("checkEnv", () => {
     expect(result.missing.map((r) => r.id)).toContain("cron.secret");
     expect(result.missingCritical.map((r) => r.id)).not.toContain("cron.secret");
     expect(result.ok).toBe(false);
+  });
+
+  it("treats LOG_DIR and ALERT_EMAILS as non-critical feature variables", () => {
+    const env = fullEnv();
+    delete env.LOG_DIR;
+    delete env.ALERT_EMAILS;
+
+    const result = checkEnv(env, fullBuildTime());
+
+    expect(result.missing.map((r) => r.id)).toContain("observability.logDir");
+    expect(result.missing.map((r) => r.id)).toContain("observability.alertEmails");
+    expect(result.missingCritical.map((r) => r.id)).not.toContain("observability.logDir");
+    expect(result.missingCritical.map((r) => r.id)).not.toContain("observability.alertEmails");
+
+    const alertReq = result.missing.find((r) => r.id === "observability.alertEmails");
+    expect(alertReq?.breaks).toBe(
+      "Không đặt ⇒ cron health-check không gửi email cảnh báo sự cố và bản tin lỗi — src/lib/health/bulletin.ts.",
+    );
   });
 
   it("reports a client var present at runtime but absent from the build", () => {

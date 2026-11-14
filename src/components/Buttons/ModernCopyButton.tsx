@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
+import { Button, IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
 import { CheckIcon, CopyIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -13,6 +13,8 @@ interface ModernCopyButtonProps {
   className?: string;
   size?: "small" | "medium" | "large";
   sx?: SxProps<Theme>;
+  /** Optional visible text — renders an outlined Button instead of the icon button. */
+  label?: string;
 }
 
 export default function ModernCopyButton({
@@ -22,6 +24,7 @@ export default function ModernCopyButton({
   className,
   size = "small",
   sx,
+  label,
 }: ModernCopyButtonProps) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -39,6 +42,26 @@ export default function ModernCopyButton({
       snackbar.error(t("common.copyFailed"));
     }
   };
+
+  if (label) {
+    return (
+      <Button
+        onClick={handleCopy}
+        variant="outlined"
+        size="small"
+        className={className}
+        startIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+        sx={{
+          borderRadius: "var(--lh-radius-sm)",
+          textTransform: "none",
+          fontWeight: 600,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
 
   return (
     <Tooltip title={copied ? t("common.copied") : tooltipText || t("common.copy")} placement="top">

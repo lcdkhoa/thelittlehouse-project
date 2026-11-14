@@ -173,6 +173,20 @@ export const ENV_REQUIREMENTS: EnvRequirement[] = [
       "Chuông thông báo tụt về polling — src/app/api/notifications/realtime-token/route.ts trả 503.",
   },
   {
+    id: "observability.logDir",
+    anyOf: ["LOG_DIR"],
+    level: "feature",
+    breaks:
+      "Log không ghi ra file được, admin không xem được lịch sử lỗi — src/lib/observability/index.ts:20.",
+  },
+  {
+    id: "observability.alertEmails",
+    anyOf: ["ALERT_EMAILS"],
+    level: "feature",
+    breaks:
+      "Không đặt ⇒ cron health-check không gửi email cảnh báo sự cố và bản tin lỗi — src/lib/health/bulletin.ts.",
+  },
+  {
     id: "auth.googleId",
     anyOf: ["GOOGLE_CLIENT_ID"],
     level: "critical",

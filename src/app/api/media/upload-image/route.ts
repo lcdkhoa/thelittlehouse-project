@@ -73,6 +73,6 @@ export async function POST(req: NextRequest) {
       height: result.height,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/upload-image");
+    return handleApiError(error, "POST /api/media/upload-image", req);
   }
 }

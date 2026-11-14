@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, userEvent } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import UsersToolbar from "./UsersToolbar";
+import UsersToolbar, { CreateDemoAccountsButton } from "./UsersToolbar";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("nextjs-toploader/app", () => ({
@@ -106,6 +106,16 @@ describe("UsersToolbar — searching", () => {
   });
 });
 
+describe("UsersToolbar — demo accounts button", () => {
+  it("the demo-accounts button carries an icon", () => {
+    renderToolbar();
+
+    const button = screen.getByRole("button", { name: /create demo accounts/i });
+
+    expect(button.querySelector("svg")).toBeInTheDocument();
+  });
+});
+
 describe("UsersToolbar — ModernFilter", () => {
   it("Apply đẩy filter nhiều giá trị lên URL dạng CSV", async () => {
     const user = userEvent.setup();
@@ -150,7 +160,19 @@ describe("UsersToolbar — ModernFilter", () => {
     const user = userEvent.setup();
     renderToolbar({ initialRole: "teacher", initialStatus: "banned" });
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: /xoá lọc|clear/i }));
+    await user.click(screen.getByRole("button", { name: /xoá lọc|clear|đặt lại|reset/i }));
+    expect(push).toHaveBeenCalledWith("/admin/users");
+  });
+});
+
+describe("UsersToolbar — ActiveFilterChips", () => {
+  it("filter chip removes role filter", async () => {
+    const user = userEvent.setup();
+    renderToolbar({ initialRole: "teacher" });
+
+    const removeBtn = screen.getByRole("button", { name: /remove.*role|gỡ.*vai trò/i });
+    await user.click(removeBtn);
+
     expect(push).toHaveBeenCalledWith("/admin/users");
   });
 });
@@ -164,5 +186,18 @@ describe("UsersToolbar — tên khả truy cập (Đ-7)", () => {
   it("hộp tìm kiếm tìm được bằng nhãn, và đó chính là cái <input>", () => {
     renderToolbar();
     expect(screen.getByLabelText("Search by name or email")).toBeInstanceOf(HTMLInputElement);
+  });
+});
+
+describe("CreateDemoAccountsButton — mobile collapse", () => {
+  it("renders with aria-label and collapsed text span on xs", () => {
+    renderWithProviders(
+      <SnackbarProvider>
+        <CreateDemoAccountsButton />
+      </SnackbarProvider>,
+    );
+    const btn = screen.getByRole("button", { name: /tạo tài khoản demo|create demo/i });
+    expect(btn).toBeInTheDocument();
+    expect(btn.querySelector(".lh-admin-btn-label")).toBeInTheDocument();
   });
 });

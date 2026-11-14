@@ -10,7 +10,6 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import { COURSE_LEVELS } from "@/lib/validation";
-import { radius } from "@/styles/brand.config";
 import { resolveLocale } from "@/utils/resolve-locale";
 
 /**
@@ -106,7 +105,7 @@ export default function HeaderMobileNav({ groups }: { groups: NavCategoryGroup[]
                   fontWeight: 600,
                   px: 1.5,
                   py: 0.625,
-                  borderRadius: `${radius.pill}px`,
+                  borderRadius: "var(--lh-radius-pill)",
                   border: "1px solid",
                   borderColor: "divider",
                   color: "text.primary",

@@ -25,6 +25,8 @@ interface AuthGuardProps {
   signInPath?: string;
   /** Where to send a signed-in user who lacks the required role. */
   noAccessPath?: string;
+  /** Cho phép khách (chưa đăng nhập) đi qua: render children trực tiếp không redirect (D-443). */
+  allowAnonymous?: boolean;
 }
 
 export default async function AuthGuard({
@@ -32,10 +34,14 @@ export default async function AuthGuard({
   roles,
   signInPath = "/login",
   noAccessPath = "/courses",
+  allowAnonymous = false,
 }: AuthGuardProps) {
   const user = await getCurrentUser();
 
   if (!user) {
+    if (allowAnonymous) {
+      return <>{children}</>;
+    }
     const path = (await headers()).get("x-pathname");
     const next = path ? `?next=${encodeURIComponent(path)}` : "";
     redirect(`${signInPath}${next}`);

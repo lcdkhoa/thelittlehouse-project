@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { renderWithProviders as renderBase } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -9,15 +8,20 @@ import type { OverviewData } from "./types";
 
 vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-// EnrollCta owns a 5-state enroll/unenroll flow with its own fetch calls and
-// dialogs — deserves independent coverage. Stub it here so this suite stays
-// focused on CourseOverview's own hero/stats/tabs/sidebar composition.
+// EnrollCta owns its own 5-state enroll/unenroll flow with fetch calls and
+// dialogs — covered in its own test suite. Stub it here so this suite stays
+// focused on CourseOverview's single-page vertical composition (D-443).
 vi.mock("./EnrollCta", () => ({
-  default: ({ enrolled }: { enrolled: boolean }) => <div>enroll-cta:{String(enrolled)}</div>,
+  default: ({ enrolled, shareToken }: { enrolled: boolean; shareToken?: string | null }) => (
+    <div>
+      <span>enroll-cta:{String(enrolled)}</span>
+      {shareToken ? <span>share:{shareToken}</span> : null}
+    </div>
+  ),
 }));
 
 function renderWithProviders(ui: ReactElement) {
-  return renderBase(<SnackbarProvider>{ui}</SnackbarProvider>);
+  return renderBase(<SnackbarProvider>{ui}</SnackbarProvider>, { locale: "en" });
 }
 
 function overview(overrides: Partial<OverviewData> = {}): OverviewData {
@@ -57,7 +61,7 @@ const baseProps = { data: overview(), isAuthenticated: false, viewerRole: null a
 describe("CourseOverview — hero", () => {
   it("renders the title, excerpt, and breadcrumb", () => {
     renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.getByRole("heading", { name: "Intro to Algebra" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Intro to Algebra" })).toBeInTheDocument();
     expect(screen.getByText("Learn the basics")).toBeInTheDocument();
     expect(screen.getByText("Courses")).toBeInTheDocument(); // breadcrumb crumb
   });
@@ -80,9 +84,9 @@ describe("CourseOverview — hero", () => {
     expect(screen.queryByText("Private")).not.toBeInTheDocument();
   });
 
-  it("shows the instructor row + link only when an instructor is present", () => {
+  it("shows the instructor row in hero meta only when an instructor is present", () => {
     const { rerender } = renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.queryByText(/instructor:/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ms. Lan" })).not.toBeInTheDocument();
 
     rerender(
       <SnackbarProvider>
@@ -92,18 +96,9 @@ describe("CourseOverview — hero", () => {
         />
       </SnackbarProvider>,
     );
-    const link = screen.getByRole("link", { name: "Ms. Lan" });
-    expect(link).toHaveAttribute("href", "/instructor/u1");
-  });
-
-  it("shows a cover image column only when coverImage is set", () => {
-    renderWithProviders(
-      <CourseOverview
-        {...baseProps}
-        data={overview({ course: { ...overview().course, coverImage: "https://x/cover.jpg" } })}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: "Intro to Algebra" })).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: "Ms. Lan" });
+    expect(links.length).toBeGreaterThan(0);
+    expect(links[0]).toHaveAttribute("href", "/instructor/u1");
   });
 
   it("shows the favorite button only when the viewer is authenticated", () => {
@@ -120,16 +115,24 @@ describe("CourseOverview — hero", () => {
     expect(screen.getByRole("button", { name: /favorite/i })).toBeInTheDocument();
   });
 
-  it("passes enrolled state through to the enroll CTA", () => {
-    renderWithProviders(<CourseOverview {...baseProps} data={overview({ enrolled: true })} />);
+  it("passes enrolled state and shareToken through to the enroll CTA", () => {
+    renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        shareToken="guest-tok-123"
+        data={overview({ enrolled: true })}
+      />,
+    );
     expect(screen.getByText("enroll-cta:true")).toBeInTheDocument();
+    expect(screen.getByText("share:guest-tok-123")).toBeInTheDocument();
   });
 });
 
-describe("CourseOverview — stat card", () => {
+describe("CourseOverview — metadata & stats", () => {
   it("hides the duration stat when totalMinutes is 0", () => {
     renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.queryByText("Total length")).not.toBeInTheDocument();
+    expect(screen.queryByText(/hours/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mins/i)).not.toBeInTheDocument();
   });
 
   it("shows the duration stat when totalMinutes > 0", () => {
@@ -139,41 +142,65 @@ describe("CourseOverview — stat card", () => {
         data={overview({ stats: { moduleCount: 1, lessonCount: 1, totalMinutes: 45 } })}
       />,
     );
-    expect(screen.getByText("Total length")).toBeInTheDocument();
+    expect(screen.getByText(/45 min/i)).toBeInTheDocument();
   });
 
-  it("shows a category stat only when the course has one", () => {
-    // "Subject" also labels a details-tab row (About panel), so it's present
-    // once (details row) without a category and twice (+ the stat chip) with one.
-    const { rerender } = renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.queryAllByText("Subject")).toHaveLength(0);
-
-    rerender(
-      <SnackbarProvider>
-        <CourseOverview
-          {...baseProps}
-          data={overview({
-            course: {
-              ...overview().course,
-              category: { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
-            },
-          })}
-        />
-      </SnackbarProvider>,
+  it("shows category chip when the course has one", () => {
+    renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            category: { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
+          },
+        })}
+      />,
     );
-    expect(screen.getAllByText("Subject").length).toBe(2);
+    expect(screen.getAllByText("Math").length).toBeGreaterThan(0);
+  });
+
+  it("renders aside dl metadata list (level, language, certificate)", () => {
+    renderWithProviders(<CourseOverview {...baseProps} />);
+    expect(screen.getByText("Level")).toBeInTheDocument();
+    expect(screen.getByText("Language")).toBeInTheDocument();
+    expect(screen.getByText("Certificate")).toBeInTheDocument();
   });
 });
 
-describe("CourseOverview — tabs", () => {
-  it("shows only About/Content when there is no multi-course series", () => {
-    renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.getByRole("button", { name: "About" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Content" })).toBeInTheDocument();
+describe("CourseOverview — single vertical page layout (no tabs, D-443)", () => {
+  it("renders curriculum ledger section and about section without tab buttons", () => {
+    renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          modules: [
+            {
+              id: "m1",
+              title: "Chapter 1: Basics",
+              summary: "Basic concepts",
+              sections: [],
+              lessons: [],
+            },
+          ],
+        })}
+      />,
+    );
+    // No tab buttons exist
+    expect(screen.queryByRole("button", { name: "About" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Content" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Courses" })).not.toBeInTheDocument();
+
+    // Curriculum section and About section are both rendered vertically
+    expect(screen.getByRole("heading", { level: 2, name: "Curriculum" })).toBeInTheDocument();
+    expect(screen.getByText("Chapter 1: Basics")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "About this course" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Full description here")).toBeInTheDocument();
   });
 
-  it("adds a Series tab once the series carries 2+ courses", () => {
+  it("renders series section when series carries >1 courses", () => {
     renderWithProviders(
       <CourseOverview
         {...baseProps}
@@ -181,7 +208,7 @@ describe("CourseOverview — tabs", () => {
           series: {
             id: "s1",
             slug: "series-1",
-            title: "Series",
+            title: "Math Series",
             excerpt: null,
             courses: [
               {
@@ -209,10 +236,12 @@ describe("CourseOverview — tabs", () => {
         })}
       />,
     );
-    expect(screen.getByRole("button", { name: "Courses" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: /Series: Math Series/i }),
+    ).toBeInTheDocument();
   });
 
-  it("does not add a Series tab for a series with only 1 course", () => {
+  it("does not render series section when series has only 1 course", () => {
     renderWithProviders(
       <CourseOverview
         {...baseProps}
@@ -220,7 +249,7 @@ describe("CourseOverview — tabs", () => {
           series: {
             id: "s1",
             slug: "series-1",
-            title: "Series",
+            title: "Solo",
             excerpt: null,
             courses: [
               {
@@ -238,23 +267,7 @@ describe("CourseOverview — tabs", () => {
         })}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Courses" })).not.toBeInTheDocument();
-  });
-
-  it("switches panels when a different tab is clicked", async () => {
-    const u = userEvent.setup();
-    renderWithProviders(
-      <CourseOverview
-        {...baseProps}
-        data={overview({
-          modules: [{ id: "m1", title: "Module 1", summary: null, sections: [], lessons: [] }],
-        })}
-      />,
-    );
-    expect(screen.getByText("Full description here")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Content" }));
-    expect(screen.queryByText("Full description here")).not.toBeInTheDocument();
-    expect(screen.getByText("Module 1")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: /Series:/i })).not.toBeInTheDocument();
   });
 
   it("shows an outcomes card only when the course has outcomes", () => {
@@ -273,7 +286,7 @@ describe("CourseOverview — tabs", () => {
     expect(screen.getByText("Solve equations")).toBeInTheDocument();
   });
 
-  it("shows a tags card only when the course has tags", () => {
+  it("shows tags only when the course has tags", () => {
     const { rerender } = renderWithProviders(<CourseOverview {...baseProps} />);
     expect(screen.queryByText("Tags")).not.toBeInTheDocument();
 
@@ -289,7 +302,7 @@ describe("CourseOverview — tabs", () => {
     expect(screen.getByText("algebra")).toBeInTheDocument();
   });
 
-  it("falls back to the excerpt when description is null", () => {
+  it("falls back to excerpt when description is null", () => {
     renderWithProviders(
       <CourseOverview
         {...baseProps}
@@ -302,10 +315,10 @@ describe("CourseOverview — tabs", () => {
   });
 });
 
-describe("CourseOverview — sidebar", () => {
-  it("shows the instructor sidebar card (with a View profile link) only when an instructor is present", () => {
+describe("CourseOverview — teacher card", () => {
+  it("renders teacher card with profile link only when instructor is present", () => {
     const { rerender } = renderWithProviders(<CourseOverview {...baseProps} />);
-    expect(screen.queryByRole("link", { name: /view profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /view teacher profile/i })).not.toBeInTheDocument();
 
     rerender(
       <SnackbarProvider>
@@ -317,7 +330,7 @@ describe("CourseOverview — sidebar", () => {
         />
       </SnackbarProvider>,
     );
-    const profileLink = screen.getByRole("link", { name: /view profile/i });
+    const profileLink = screen.getByRole("link", { name: /view teacher profile/i });
     expect(profileLink).toHaveAttribute("href", "/instructor/u1");
     expect(screen.getByText("Loves math")).toBeInTheDocument();
   });

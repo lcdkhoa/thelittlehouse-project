@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
-import CourseCommunicationsSection from "@/components/Auth/CourseCommunicationsSection";
 import NotificationPreferencesSection from "@/components/Auth/NotificationPreferencesSection";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -23,7 +22,6 @@ export default async function AccountCommunicationsPage() {
       />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <NotificationPreferencesSection />
-        <CourseCommunicationsSection />
       </Box>
     </PageContainer>
   );

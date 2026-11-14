@@ -43,7 +43,7 @@ describe("PlanBenefits", () => {
 
   it("localizes the unit into Vietnamese", () => {
     renderWithProviders(<PlanBenefits tier="ultra" benefits={benefits} />, { locale: "vi" });
-    expect(screen.getByText("1000 khóa")).toBeInTheDocument();
+    expect(screen.getByText("1000 khoá")).toBeInTheDocument();
   });
 
   it("marks a disabled boolean feature as not included", () => {
@@ -60,5 +60,21 @@ describe("PlanBenefits", () => {
   it("links to the pricing comparison", () => {
     renderWithProviders(<PlanBenefits tier="free" benefits={benefits} />, { locale: "en" });
     expect(screen.getByRole("link", { name: /Compare plans/ })).toHaveAttribute("href", "/pricing");
+  });
+
+  it("shows in-use count on the student row", () => {
+    const seatBenefit: PlanBenefit[] = [
+      {
+        key: "max_active_students",
+        category: "teaching",
+        valueType: "number",
+        unit: "student",
+        value: 50,
+      },
+    ];
+    renderWithProviders(<PlanBenefits tier="premium" benefits={seatBenefit} seatsUsed={3} />, {
+      locale: "en",
+    });
+    expect(screen.getByText(/3 in use/)).toBeInTheDocument();
   });
 });

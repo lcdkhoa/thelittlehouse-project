@@ -105,7 +105,10 @@ export default function CourseList({
                   >
                     {e.course.owner?.name || t("courses.index.title")}
                   </Typography>
-                  <Typography variant="h6" sx={{ fontSize: "1rem", fontWeight: 700, mb: 1 }}>
+                  <Typography
+                    variant="h6"
+                    sx={{ fontSize: "var(--lh-text-lg)", fontWeight: 700, mb: 1 }}
+                  >
                     {e.course.title}
                   </Typography>
                   {e.class ? (

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { getThemeSkin, THEME_IDS } from "../registry";
 import { bangXanh } from "./bang-xanh";
 import { hocVui } from "./hoc-vui";
 import { hopMau } from "./hop-mau";
@@ -73,8 +74,13 @@ const SKINS = [
   { id: "tia-sang", skin: tiaSang, name: "tiaSang" },
 ] as const;
 
+const STRUCTURE_SKINS = [
+  { id: "nha-nho", skin: getThemeSkin("nha-nho"), name: "nhaNho" },
+  ...SKINS,
+] as const;
+
 describe("Theme Skins (Pha 3 - D-356)", () => {
-  for (const { skin, name } of SKINS) {
+  for (const { skin, name } of STRUCTURE_SKINS) {
     it(`${name} skin satisfies all ramp and contrast ratio requirements`, () => {
       verifySkinStructure(skin, name);
     });
@@ -131,6 +137,14 @@ describe("Theme Skin Font Stacks (D-181)", () => {
     }
   });
 
+  it("nha-nho uses bricolage display font (D-433)", () => {
+    expect(getThemeSkin("nha-nho").fonts.display).toContain("var(--font-bricolage)");
+  });
+
+  it("hop-mau retains baloo2 display font", () => {
+    expect(hopMau.fonts.display).toContain("var(--font-baloo2)");
+  });
+
   it("bang-xanh uses roboto-slab display font", () => {
     expect(bangXanh.fonts.display).toContain("var(--font-roboto-slab)");
   });
@@ -142,4 +156,35 @@ describe("Theme Skin Font Stacks (D-181)", () => {
   it("tia-sang uses space-grotesk display font", () => {
     expect(tiaSang.fonts.display).toContain("var(--font-space-grotesk)");
   });
+});
+
+const TINT_PAIRS = [
+  { semanticKey: "primary", rampKey: "primary" },
+  { semanticKey: "secondary", rampKey: "accent" },
+  { semanticKey: "success", rampKey: "success" },
+  { semanticKey: "warning", rampKey: "premium" },
+  { semanticKey: "error", rampKey: "error" },
+  { semanticKey: "info", rampKey: "info" },
+] as const;
+
+describe("text on a tint (D-433)", () => {
+  for (const id of THEME_IDS) {
+    it(`${id}: semantic dark text on tint 50 and 100 achieves >= 4.5:1 contrast`, () => {
+      const skin = getThemeSkin(id);
+      for (const { semanticKey, rampKey } of TINT_PAIRS) {
+        const darkColor = skin.semantic[semanticKey].dark;
+        const ramp = skin.ramps[rampKey] as Ramp;
+        const ratio50 = calculateContrastRatio(darkColor, ramp[50]);
+        const ratio100 = calculateContrastRatio(darkColor, ramp[100]);
+        expect(
+          ratio50,
+          `${id} ${semanticKey}.dark (${darkColor}) on ${rampKey}[50] (${ramp[50]}) ratio ${ratio50.toFixed(2)}:1 is below 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          ratio100,
+          `${id} ${semanticKey}.dark (${darkColor}) on ${rampKey}[100] (${ramp[100]}) ratio ${ratio100.toFixed(2)}:1 is below 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 });

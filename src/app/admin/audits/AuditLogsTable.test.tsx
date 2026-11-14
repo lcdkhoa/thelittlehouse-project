@@ -66,4 +66,13 @@ describe("AuditLogsTable", () => {
       expect(screen.queryByText("admin.audits.detailTitle")).not.toBeInTheDocument(),
     );
   });
+
+  it("row menu runs the existing view detail action", () => {
+    renderTable([row()]);
+    const moreBtn = screen.getByRole("button", { name: /admin.rowActions.more.*admin@x.com/i });
+    fireEvent.click(moreBtn);
+    const viewItem = screen.getByText("admin.audits.viewDetail");
+    fireEvent.click(viewItem);
+    expect(screen.getByText("admin.audits.detailTitle")).toBeInTheDocument();
+  });
 });

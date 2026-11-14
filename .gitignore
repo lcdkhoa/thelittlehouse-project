@@ -52,3 +52,6 @@ tsconfig.tsbuildinfo
 /.playwright
 # dummy files
 next-env.d.ts
+
+# Board thiết kế tải từ canvas — riêng tư, không được phục vụ công khai qua public/
+/public/artifacts/

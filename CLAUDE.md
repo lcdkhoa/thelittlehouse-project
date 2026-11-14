@@ -132,7 +132,7 @@ Write routes follow a consistent contract using shared helpers in `src/lib/`:
 
 ### Frontend conventions
 
-- **Design system — "Nhà Nhỏ"** (warm, friendly EdTech; D-125→129), now **runtime multi-brand** (D-154) and **light-only** (dark mode fully removed, D-157). Tier-1 ramps live in `src/styles/color.ts`; **per-brand semantic values** come from the brand registry (`src/brands/*`) through `src/styles/semantic.ts` (`buildSemantic(brand)`), and `src/styles/theme.ts`'s `createBrandTheme(brandId)` (memoized) maps them into a single `light` MUI `cssVariables` theme. Since D-181 (**teacher-selectable theme skins**) the **union** of all theme fonts is declared in `layout.tsx` via `next/font/google`, each behind a stable per-font var (`--font-baloo2`/`--font-bevn`/`--font-nunito`/`--font-mono`), and **all** are attached to `<html>` (a scoped reversal of the old "only the active brand's font loads" rule); each skin's `fonts` stacks reference the specific vars it needs, and the active-skin aliases `--font-display`/`--font-body`/`--font-mono` are emitted at `:root` (host) and re-scoped per subtree. Nhà Nhỏ = **Baloo 2 + Be Vietnam Pro + IBM Plex Mono**; Học Vui Online = **Baloo 2 + Nunito**. The design spec is `docs/design_philosophy.md`. **Don't hardcode colors/sizes**; pull from `theme.palette.*` / `theme.typography.*` (which resolve to the active brand). There is no dark mode — do not add `theme.applyStyles("dark", …)` or `[data-color-scheme]` selectors.
+- **Design system — "Nhà Nhỏ"** (warm, friendly EdTech; D-125→129), now **runtime multi-brand** (D-154) and **light-only** (dark mode fully removed, D-157). Tier-1 ramps live in `src/styles/color.ts`; **per-brand semantic values** come from the brand registry (`src/brands/*`) through `src/styles/semantic.ts` (`buildSemantic(brand)`), and `src/styles/theme.ts`'s `createBrandTheme(brandId)` (memoized) maps them into a single `light` MUI `cssVariables` theme. Since D-181 (**teacher-selectable theme skins**) the **union** of all theme fonts is declared in `layout.tsx` via `next/font/google`, each behind a stable per-font var (`--font-baloo2`/`--font-bevn`/`--font-nunito`/`--font-plex-mono`), and **all** are attached to `<html>` (a scoped reversal of the old "only the active brand's font loads" rule); each skin's `fonts` stacks reference the specific vars it needs, and the active-skin aliases `--font-display`/`--font-body`/`--font-mono` are emitted at `:root` (host) and re-scoped per subtree — the active-skin alias `--font-mono` must never share a name with a next/font `variable` (self-reference ⇒ empty var; D-449). Nhà Nhỏ = **Baloo 2 + Be Vietnam Pro + IBM Plex Mono**; Học Vui Online = **Baloo 2 + Nunito**. The design spec is `docs/design_philosophy.md`. **Don't hardcode colors/sizes**; pull from `theme.palette.*` / `theme.typography.*` (which resolve to the active brand). There is no dark mode — do not add `theme.applyStyles("dark", …)` or `[data-color-scheme]` selectors.
 - **Theme skins (D-181).** A **theme** (`src/themes/`) is a swappable visual **skin** (color+font+shadow+shape) decoupled from host brand **identity**. Premium+ teachers pick one from the avatar menu (`HeaderAuth`, gated on `customize_appearance`). The **root `ThemeRegistry`** (client) builds the MUI theme from the signed-in user's own resolved skin (`resolveSkinId`, fail-closed via `ThemePreferenceContext`), so the switch re-skins the **whole app** for them — header, catalog, `/teach`, page background — like light/dark. Course pages **additionally** wrap in `SkinThemeProvider` to show the **course-owner's** skin to students (overrides MUI/`--lh-*` CSS vars on the subtree). Stored on `User.themePreset` (null = host skin). `theme.ts` builds from a skin (`buildSkinTheme`/`createThemeSkin`; `createBrandTheme` is a thin wrapper). Brand **identity** (logo/name/billing/domain) always stays host.
 - **MUI 9 + Emotion**. `next.config.ts` enables the Emotion compiler; `ThemeRegistry` provides the MUI `ThemeProvider` (a single light theme from `createBrandTheme` — no `ThemeContext`/toggle since D-157). Per-request brand comes from `BrandProvider` (`src/brands/BrandContext.tsx`); locale/device are React contexts in `src/contexts/` (`LocaleContext`, `DeviceContext`). Note (MUI 9): system props are removed from `Box`/`Grid`/`Stack`/`Typography`/`Link` — pass layout/style via `sx`, not shorthand props; `Drawer` uses `slotProps.paper` (not `PaperProps`); icon names ending in `Outline` were dropped in favor of `Outlined`.
 - The root `layout.tsx` renders a sticky `Header` (`src/components/Header`) above a `ClientWrapper` scroll container, wrapped in the live `AuthProvider`. The header has **no nav menu**: logo + `HeaderClockWidget` (clock-only — the old weather widget and `/api/weather` proxy are gone) + `HeaderSearchBar` + `HeaderMyLearningLink` + `HeaderNotificationBell` + `HeaderLanguageToggle` + `HeaderAuth` (composed via `UtilityControls`). **There is no theme toggle** (D-157). There is no `sections` concept: `/` renders a per-brand `Landing` for anonymous visitors and redirects signed-in users to `DEFAULT_ROUTE` (`/courses`). `ClientWrapper` sets the default `document.title` via `usePageTitle` (off `SITE_TITLE`) and offsets content by the 64px header height. Header visibility rules live in `src/components/Header/visibility.ts`.
@@ -207,7 +207,8 @@ trong khi trang học bài hỏng hoàn toàn trên production.
 Danh sách máy đọc được nằm ở `scripts/check-layout-guard.ts`; hiện gồm `ClientWrapper/index.tsx`,
 `app/Providers.tsx`, `app/layout.tsx`, `styles/css/index.css`, `lib/player-route.ts`,
 `Header/visibility.ts`, `Footer/visibility.ts`, `Footer/index.tsx`, `PlayerShell.tsx`,
-`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`.
+`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`, `AppShell/TeachShell.tsx`,
+`AppShell/LearnShell.tsx`, `styles/theme.ts` (ba file cuối thêm ở đợt 1 "Lề vở", D-437).
 
 Đụng vào bất kỳ file nào trong đó ⇒ **bắt buộc** ba việc:
 
@@ -251,34 +252,57 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
   (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
   im lặng cho qua là vi phạm quy tắc này.
-- **LUÔN thi hành plan bằng Inline Execution — KHÔNG dùng subagent.** Khi một plan đã viết xong và
-  tới lúc làm, dùng `superpowers:executing-plans` (làm tuần tự trong phiên, dừng ở checkpoint để
-  owner xem). **Không** dùng `superpowers:subagent-driven-development`, và **đừng hỏi lại "chọn cách
-  nào"** — mặc định là Inline. Lý do: subagent bắt đầu từ ngữ cảnh trắng nên phải suy lại những thứ
-  phiên này đã **xác minh tận mắt**; nó không biết chứng cứ nào đã đọc, nên đúng cái nó dễ làm nhất
-  là **bịa code** và bỏ sót nhánh vai trò — hai thứ hai quy tắc trên tồn tại để chặn.
 - **Hai quy tắc trên áp cho TỪNG TASK khi thi hành, không phải chỉ khi viết plan.** Mỗi task xong,
   trước khi commit: tự soi hành vi **ẩn** + **edge case** + **đủ 4 vai** (student / teacher-owner /
   co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
   cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
   trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
-- **Model theo vai khi thi hành plan (owner chốt 2026-10-07, D-409).** Quy tắc Inline Execution ở
-  trên vẫn giữ; quy tắc này chỉ chọn **model** cho từng giai đoạn.
-  - **Implement = Sonnet mới nhất, effort `medium`.** Phiên thi hành plan
-    (`superpowers:executing-plans`) chạy trên model Sonnet mới nhất của họ Claude, mức effort
-    medium. Owner chuyển bằng `/model sonnet` + `/effort medium`. Agent bắt đầu thi hành mà thấy
-    mình **không** chạy đúng model và effort đó ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
-  - **Review = Opus mới nhất, đủ 4 vai.** Implement xong (trước merge), owner chuyển sang model Opus
-    mới nhất (`/model opus`) để review toàn nhánh (`git diff master...HEAD` + spec + plan) với 4 vai:
+- **Làm việc theo vai: agy viết code, mọi vai của Claude dùng Opus effort `high` (owner chốt
+  2026-11-03, D-435, thay D-409).** Mục đích là giảm token Claude: Claude không viết code sản phẩm.
+  - **Implementer = agy (Antigravity), vai Senior Developer.** Mọi việc implement và sửa lỗi sau
+    review đều giao cho agy, không cần hỏi owner trước. Không dùng Sonnet hay subagent Claude để
+    implement, và đừng hỏi lại "chọn cách nào". agy đọc `docs/agent-handbook/ANTIGRAVITY.md`.
+  - **OrcaRouter thay agy khi chạy được (owner 2026-11-09, D-440).** Đầu việc gọi thử model free
+    (`deepseek/deepseek-v4.1-flash-free`, dự phòng `z-ai/glm-5.3-flash-free`); trả lời được ⇒
+    OrcaRouter là implementer, không được ⇒ quay về agy. OrcaRouter chỉ nhận một tin nhắn, không đọc
+    repo, không chạy lệnh: controller gửi brief + toàn bộ file cần sửa, nhận unified diff, áp bằng
+    `git apply --check --recount` (diff hỏng khung ⇒ thêm dòng `diff --git`, lệch thụt lề ⇒
+    `--ignore-whitespace` rồi prettier), rồi tự chạy mọi cổng và đột biến. Controller không tự sửa
+    code; diff hoặc test hỏng thì gửi lỗi lại cho OrcaRouter. Không gửi `.env*`, khoá, dữ liệu học
+    sinh thật. Cách gọi bằng script đọc file từ đĩa: xem D-440.
+  - **Controller = phiên Claude Opus mới nhất, effort `high`.** Controller viết spec, plan và brief,
+    gọi agy, kiểm kết quả, ghi Decision Log và memory. Controller **không tự viết code sản phẩm**.
+    Owner chuyển bằng `/model opus` + `/effort high`. Phiên không chạy đúng model và effort đó mà
+    tới việc gọi agy ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
+  - **Reviewer = một subagent độc lập, model `opus`, effort `high`, đủ 4 vai.** Controller gọi nó
+    sau khi cả nhánh qua cổng, trước merge, để review `git diff master...HEAD` + spec + plan với 4 vai:
     **Tech Lead/SA** (kiến trúc, nhất quán với Decision Log, bảo mật, hiệu năng, migration);
     **PM** (đúng phạm vi đã chốt — không thiếu, không thừa; rủi ro release/deploy);
     **BA** (quy tắc nghiệp vụ + tiêu chí chấp nhận cho từng vai student / teacher-owner / co-teacher
     ACCEPTED / admin, khách `?share=`, chế độ mô phỏng); **QA** (edge case, test theo hành vi đủ vai,
     đột biến chứng minh test đỏ được, cổng layout nếu đụng file chịu lực). Mỗi finding ghi mức độ,
-    `file:line` và kịch bản lỗi. Sửa finding chặn rồi review lại tới khi sạch.
-  - Quy tắc không quy định effort của bước review. Agent không phải Claude: dùng model tầm trung
-    tương đương để implement và model mạnh nhất của nhà cung cấp để review, hoặc nói rõ là không áp
-    được.
+    `file:line` và kịch bản lỗi. Finding chặn quay lại agy. Tối đa **3 vòng** review; từ vòng 2 chỉ
+    review diff vừa sửa (`git diff FIX_BASE..HEAD`), gom finding theo nguyên nhân gốc, không báo lại
+    finding cũ. Hết vòng 3 mà chưa sạch ⇒ dừng, báo owner.
+  - **Chuẩn bị:** agy chạy trên nhánh việc tạo từ `master`, từ cây sạch, vì agy có thể ghi đè thay
+    đổi chưa commit. Commit spec và plan đã duyệt trước; commit đó là `FIX_BASE`.
+  - **Gọi agy:** dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
+    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`). `agy-doctor`
+    phải báo `All checks passed`. Luôn dùng `--dir <repo-root> --yolo --digest --timeout <theo cỡ
+task>`, chạy nền. Mặc định `--tier flash`, và chỉ dùng tier hoặc model có trong `agy models`.
+    Brief trỏ tới file spec và plan, không chép nội dung. Ghi model, tier, conversation id vào ledger.
+  - **Luật cứng trong mọi brief, vì `--yolo` tự duyệt mọi lệnh:** không đọc hoặc in `.env*`; không
+    chạy lệnh ghi DB (`db:migrate:deploy`, `db:push`, seed, script ghi DB), vì `.env.local` trỏ tới
+    database thật dùng chung; không merge, push, tag; không đụng `deploy/*`; không `npm run format`;
+    không chạy `next dev`. Việc cần app chạy thật (`npm run test:layout`, Playwright, đọc dữ liệu
+    thật) do controller làm. Luật này là lời dặn, không phải cơ chế chặn, nên controller phải soát
+    lại bằng `agy-trace`.
+  - **Không tin digest của agy.** Controller kiểm bằng `agy-trace --audit <conversationId>`,
+    `git status`, `git diff FIX_BASE`, rồi tự chạy lại các cổng và đột biến cho test mới. Thay đổi
+    chỉ khác khoảng trắng hoặc xuống dòng ở file ngoài phạm vi thì hoàn tác. Cổng đỏ ⇒ gửi lỗi lại
+    cho agy (`--conversation <id>`), controller không tự sửa tay. Mục đích của bước này là chặn bịa
+    code: agy bắt đầu từ ngữ cảnh trắng, nên digest của nó không phải chứng cứ.
+  - agy hết quota (exit 10) hoặc không hoàn thành được ⇒ dừng, báo owner, không tự chuyển implementer.
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - **Báo lỗi form = 3 tầng, không bao giờ dồn hết vào toast** (thiết kế đầy đủ:
   `docs/superpowers/specs/2026-08-03-form-error-handling-design.md`). **Tầng 1 — field**: lỗi thuộc
@@ -294,6 +318,10 @@ không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai
   nút submit** để "chặn" lỗi (disable giấu mất ô nào sai) — submit rồi hiện lỗi + focus/`scrollIntoView`
   tới ô sai đầu tiên; validate lần đầu khi submit, sau đó re-validate khi gõ với ô đã đỏ. Client
   **không được** vứt body lỗi (`if (!res.ok) throw new Error("save failed")` là đúng cái bug này).
+- **Route là tiếng Anh không dấu (owner chốt 2026-11-03, D-434).** Mọi đoạn tĩnh trong `src/app/**`,
+  khoá query và hash viết bằng tiếng Anh, chữ thường, nối gạch ngang: `/learning`, không phải
+  `/hoc-tap`. Tiếng Việt chỉ nằm ở nhãn hiển thị qua i18n. Slug do người dùng đặt
+  (`/courses/[slug]`) là dữ liệu, không thuộc quy tắc này.
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.

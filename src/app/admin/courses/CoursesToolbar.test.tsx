@@ -151,4 +151,14 @@ describe("CoursesToolbar", () => {
     expect(screen.getByRole("button", { name: /^bob$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^alice$/i })).toBeNull();
   });
+
+  it("gỡ chip bộ lọc đang áp dụng gọi push với URL đã bỏ nhóm đó", async () => {
+    const user = userEvent.setup();
+    renderToolbar({ initialVisibility: "PUBLIC" });
+    const removeBtn = screen.getByRole("button", {
+      name: /gỡ bộ lọc|remove.*visibility/i,
+    });
+    await user.click(removeBtn);
+    expect(push).toHaveBeenCalledWith("/admin/courses");
+  });
 });

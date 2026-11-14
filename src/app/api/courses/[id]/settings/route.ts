@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(normalizeCourseSettings(row));
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/settings");
+    return handleApiError(error, "GET /api/courses/[id]/settings", req);
   }
 }
 
@@ -64,6 +64,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     return jsonOk(normalizeCourseSettings(saved));
   } catch (error) {
-    return handleApiError(error, "PUT /api/courses/[id]/settings");
+    return handleApiError(error, "PUT /api/courses/[id]/settings", req);
   }
 }

@@ -124,4 +124,5 @@ export { default as DumbbellIcon } from "./DumbbellIcon";
 export { default as FlaskIcon } from "./FlaskIcon";
 export { default as LanguageIcon } from "./LanguageIcon";
 export { default as MusicIcon } from "./MusicIcon";
+export { default as ActivityIcon } from "./ActivityIcon";
 export { default as ScalesIcon } from "./ScalesIcon";

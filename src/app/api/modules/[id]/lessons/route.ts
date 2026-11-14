@@ -59,6 +59,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     return jsonOk(serializeLockable(created), 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/modules/[id]/lessons");
+    return handleApiError(error, "POST /api/modules/[id]/lessons", req);
   }
 }

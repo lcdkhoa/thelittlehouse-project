@@ -48,6 +48,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ url: result.secure_url });
   } catch (error) {
-    return handleApiError(error, "POST /api/account/avatar");
+    return handleApiError(error, "POST /api/account/avatar", req);
   }
 }

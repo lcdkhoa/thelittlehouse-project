@@ -1004,6 +1004,7 @@ export function questionsUseChart(questions: { type?: string }[]): boolean {
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
   attemptId: z.string().min(1).optional(),
+  guestTicket: z.string().optional(),
   // Proctoring signals (D-182). Sent only when the course is proctored; the server
   // ignores them otherwise, and ALWAYS recomputes `risk` itself (the schema strips
   // any client-sent risk level).
@@ -1145,7 +1146,7 @@ export const SUBMISSION_STATUSES = ["SUBMITTED", "GRADED", "RETURNED"] as const;
 
 // A grading rubric: named criteria each worth some points. The criteria points
 // must sum to the assignment's maxPoints (checked in the route against maxPoints).
-const rubricSchema = z.object({
+export const rubricSchema = z.object({
   criteria: z
     .array(
       z.object({
@@ -1155,7 +1156,21 @@ const rubricSchema = z.object({
       }),
     )
     .min(1, "at least 1 criterion required")
-    .max(20),
+    .max(20)
+    .superRefine((criteria, ctx) => {
+      const seen = new Set<string>();
+      criteria.forEach((criterion, index) => {
+        const title = criterion.title.trim();
+        if (seen.has(title)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "errors.rubric.duplicateCriterion",
+            path: [index, "title"],
+          });
+        }
+        seen.add(title);
+      });
+    }),
 });
 
 // One option of a CHOICE question (D-420). `id` is client-generated and must
@@ -1290,6 +1305,12 @@ export const submissionCreateSchema = z.object({
 export const gradebookQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// POST /api/lessons/[id]/integrity-review — đánh dấu đã xem (D-441).
+// Server trả về đúng id các lượt cảnh báo đã hiển thị; client gửi lại đúng danh sách đó.
+export const integrityReviewSchema = z.object({
+  attemptIds: z.array(z.string().trim().min(1).max(64)).min(1).max(500),
 });
 
 // PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must
@@ -1871,4 +1892,17 @@ export const certRevokeResolveSchema = z.object({
 export const audioPlaysQuerySchema = z.object({
   userId: z.string().min(1),
   lessonId: z.string().min(1),
+});
+
+// ─── Comment templates (Phase 2b, D-433) ──────────────────────────────────────
+export const commentTemplateCreateSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "errors.field.required")
+    .max(500, "errors.field.commentTemplateTooLong"),
+});
+
+export const lessonReminderSchema = z.object({
+  userIds: z.array(z.string().min(1)).optional(),
 });

@@ -73,6 +73,25 @@ describe("CalloutNode", () => {
     editor.destroy();
   });
 
+  it("labels the type picker and lists the translated types", async () => {
+    const user = userEvent.setup();
+    const { editor } = mountEditor();
+    await screen.findByText("Heads up");
+
+    const picker = screen.getByRole("combobox", { name: "Block type" });
+    await user.click(picker);
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Tip",
+      "Note",
+      "Warning",
+      "Note",
+      "Reminder",
+    ]);
+    editor.destroy();
+  });
+
   it("updates the node's type attribute when a new type is picked", async () => {
     const user = userEvent.setup();
     const { editor } = mountEditor({ type: "info" });
@@ -80,7 +99,7 @@ describe("CalloutNode", () => {
     expect(calloutType(editor)).toBe("info");
 
     await user.click(screen.getByRole("combobox"));
-    await user.click(await screen.findByRole("option", { name: "warning" }));
+    await user.click(await screen.findByRole("option", { name: "Warning" }));
     await waitFor(() => expect(calloutType(editor)).toBe("warning"));
     editor.destroy();
   });

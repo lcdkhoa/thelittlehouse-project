@@ -41,6 +41,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     else if (status === 5) await completeMediaAsset(id, { status: "FAILED" });
     return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
   } catch (error) {
-    return handleApiError(error, "GET /api/media/video/[id]/status");
+    return handleApiError(error, "GET /api/media/video/[id]/status", req);
   }
 }

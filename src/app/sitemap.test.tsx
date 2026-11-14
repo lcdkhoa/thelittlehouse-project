@@ -20,16 +20,26 @@ afterEach(() => {
 });
 
 describe("sitemap", () => {
-  it("always includes the static /courses route, even with zero public courses", async () => {
+  it("always includes static routes (/courses, /teaching, /learning), even with zero public courses", async () => {
     prismaMock.course.findMany.mockResolvedValue([]);
 
     const entries = await sitemap();
 
-    expect(entries).toHaveLength(1);
+    expect(entries).toHaveLength(3);
     expect(entries[0]).toMatchObject({
       url: "http://thelittlehouse.lcdkhoa.com/courses",
       changeFrequency: "daily",
       priority: 1.0,
+    });
+    expect(entries[1]).toMatchObject({
+      url: "http://thelittlehouse.lcdkhoa.com/teaching",
+      changeFrequency: "daily",
+      priority: 0.9,
+    });
+    expect(entries[2]).toMatchObject({
+      url: "http://thelittlehouse.lcdkhoa.com/learning",
+      changeFrequency: "daily",
+      priority: 0.9,
     });
   });
 
@@ -43,8 +53,8 @@ describe("sitemap", () => {
     const entries = await sitemap();
 
     expect(prismaMock.course.findMany.mock.calls[0][0].where).toEqual({ visibility: "PUBLIC" });
-    expect(entries).toHaveLength(3);
-    expect(entries[1]).toEqual({
+    expect(entries).toHaveLength(5);
+    expect(entries[3]).toEqual({
       url: "http://thelittlehouse.lcdkhoa.com/courses/course-a",
       lastModified: updatedAt,
       changeFrequency: "weekly",
@@ -77,7 +87,7 @@ describe("sitemap", () => {
 
     const entries = await sitemap();
 
-    expect(entries).toHaveLength(1);
+    expect(entries).toHaveLength(3);
     expect(entries[0].url).toBe("http://thelittlehouse.lcdkhoa.com/courses");
     expect(consoleError).toHaveBeenCalled();
   });

@@ -5,7 +5,6 @@ import ModernButton from "@/components/ModernButton";
 import { PlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { splitPrompt, type AssignmentQuestion } from "@/lib/assignment-questions";
-import { tokens } from "@/styles/color";
 
 const KIND_KEY: Record<AssignmentQuestion["inputKind"], string> = {
   SHORT: "teach.assignment.inputKindShort",
@@ -45,7 +44,7 @@ export default function AssignmentQuestionList({
               gap: 1.25,
               textAlign: "left",
               p: 1.5,
-              borderRadius: `${tokens.radius.md}px`,
+              borderRadius: "var(--lh-radius-md)",
               border: 2,
               borderColor: on ? "primary.main" : "divider",
               bgcolor: on ? "primary.50" : "background.paper",

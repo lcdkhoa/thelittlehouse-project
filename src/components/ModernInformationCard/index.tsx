@@ -3,7 +3,6 @@
 import { Box, Paper, Stack, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
-import { tokens } from "@/styles/color";
 
 export interface ModernInformationCardProps {
   /** Nhãn eyebrow (uppercase, letter-spacing, primary.main). */
@@ -34,7 +33,7 @@ export default function ModernInformationCard({
   return (
     <Paper
       elevation={0}
-      sx={[{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
+      sx={[{ borderRadius: "var(--lh-radius-md)", p: 2.5 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         {icon}

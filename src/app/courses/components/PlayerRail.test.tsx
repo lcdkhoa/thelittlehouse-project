@@ -69,9 +69,22 @@ describe("PlayerRail", () => {
     expect(scroll).toContainElement(screen.getByRole("button", { name: /module one/i }));
   });
 
-  it("shows a no-content chip when there are zero modules", () => {
-    renderWithProviders(<PlayerRail {...baseProps} modules={[]} />);
-    expect(screen.getByText(/no content yet/i)).toBeInTheDocument();
+  it("renders status indicator icons with role=img (N1)", () => {
+    const mod = unlockedModule({
+      lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2", status: null })],
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2", status: null })],
+        },
+      ],
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} currentLessonId="l2" />);
+    // Completed lesson has role="img" with statusCompleted label
+    expect(screen.getByRole("img", { name: /completed/i })).toBeInTheDocument();
+    // Current active lesson has role="img" with statusCurrent label
+    expect(screen.getByRole("img", { name: /current/i })).toBeInTheDocument();
   });
 
   it("shows the My notes entry only when its flag is set", () => {
@@ -379,5 +392,106 @@ describe("PlayerRail — icon loại bài GIỮ MỜ có chủ ý (D-383)", () =
     const icons = screen.getAllByTestId("rail-lesson-type-icon");
     expect(icons.length).toBeGreaterThanOrEqual(2);
     expect(getComputedStyle(icons[0]).color).toBe(getComputedStyle(icons[1]).color);
+  });
+});
+
+describe("PlayerRail — dòng lề trạng thái bài học (D-443)", () => {
+  it("hiện ký hiệu trạng thái đúng cho đủ 4 vai/trạng thái: xong (✓), đang (●), chưa (○), khoá", () => {
+    const lCompleted = lesson({ id: "l-done", title: "Bài đã xong", status: "COMPLETED" });
+    const lCurrent = lesson({ id: "l-curr", title: "Bài đang học", status: null });
+    const lIncomplete = lesson({ id: "l-next", title: "Bài chưa học", status: null });
+    const lLocked = lesson({
+      id: "l-locked",
+      title: "Bài bị khoá",
+      status: null,
+      lock: { ...OPEN_LESSON_LOCK, locked: true, reasons: ["password"] },
+    });
+
+    const mod = unlockedModule({
+      lessons: [lCompleted, lCurrent, lIncomplete, lLocked],
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [lCompleted, lCurrent, lIncomplete, lLocked],
+        },
+      ],
+    });
+
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} currentLessonId="l-curr" />);
+
+    // Xong: ✓
+    expect(screen.getByText("✓")).toBeInTheDocument();
+    // Đang: ●
+    expect(screen.getByText("●")).toBeInTheDocument();
+    // Chưa: ○
+    expect(screen.getByText("○")).toBeInTheDocument();
+    // Khoá: chữ ẩn "khoá" và icon khoá
+    expect(screen.getByText(/khoá/i)).toBeInTheDocument();
+    const lockedRow = screen.getByText("Bài bị khoá").closest("a") as HTMLElement;
+    expect(lockIcons(lockedRow)).toHaveLength(1);
+  });
+});
+
+describe("PlayerRail — chế độ học thử (D-444)", () => {
+  it("bài học thử có link bình thường, các bài khác hiện icon khoá và link tới enrollHref", () => {
+    const lTrial = lesson({ id: "l-trial", title: "Bài học thử" });
+    const lOther1 = lesson({ id: "l-other1", title: "Bài thứ hai" });
+    const lOther2 = lesson({ id: "l-other2", title: "Bài thứ ba" });
+
+    const mod = unlockedModule({
+      lessons: [lTrial, lOther1, lOther2],
+      groups: [{ id: null, title: null, lessons: [lTrial, lOther1, lOther2] }],
+    });
+
+    renderWithProviders(
+      <PlayerRail
+        {...baseProps}
+        modules={[mod]}
+        currentLessonId="l-trial"
+        trial={{ lessonId: "l-trial", enrollHref: "/login?next=%2Fcourses%2Fcourse-1" }}
+      />,
+      { locale: "vi" },
+    );
+
+    // Bài học thử: link tới player bài l-trial, không có icon khoá
+    const trialLink = screen.getByText("Bài học thử").closest("a");
+    expect(trialLink).toHaveAttribute("href", "/courses/course-1/learn?lesson=l-trial");
+    expect(lockIcons(trialLink!)).toHaveLength(0);
+
+    // Bài thứ hai và ba: link tới enrollHref, có icon khoá và nhãn ẩn trialLocked
+    const other1Link = screen.getByText("Bài thứ hai").closest("a");
+    expect(other1Link).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
+    expect(lockIcons(other1Link!)).toHaveLength(1);
+
+    const other2Link = screen.getByText("Bài thứ ba").closest("a");
+    expect(other2Link).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
+    expect(lockIcons(other2Link!)).toHaveLength(1);
+
+    // Nhãn màn hình đọc được (i18n): Ghi danh để học bài này
+    expect(screen.getAllByText("Ghi danh để học bài này")).toHaveLength(2);
+  });
+
+  it("không có trial ⇒ mọi bài link bình thường theo slug khoá", () => {
+    const l1 = lesson({ id: "l1", title: "Bài một" });
+    const l2 = lesson({ id: "l2", title: "Bài hai" });
+
+    const mod = unlockedModule({
+      lessons: [l1, l2],
+      groups: [{ id: null, title: null, lessons: [l1, l2] }],
+    });
+
+    renderWithProviders(
+      <PlayerRail {...baseProps} modules={[mod]} currentLessonId="l1" trial={null} />,
+    );
+
+    expect(screen.getByText("Bài một").closest("a")).toHaveAttribute(
+      "href",
+      "/courses/course-1/learn?lesson=l1",
+    );
+    expect(screen.getByText("Bài hai").closest("a")).toHaveAttribute(
+      "href",
+      "/courses/course-1/learn?lesson=l2",
+    );
   });
 });

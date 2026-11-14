@@ -47,9 +47,33 @@ describe("isFooterHidden", () => {
     expect(isFooterHidden("/verify/LH-7K3D-9QX2")).toBe(false);
   });
 
+  it("hides on the teacher area (/teach and sub-routes)", () => {
+    expect(isFooterHidden("/teach")).toBe(true);
+    expect(isFooterHidden("/teach/classroom")).toBe(true);
+  });
+
+  it("hides on the admin area (/admin and sub-routes)", () => {
+    expect(isFooterHidden("/admin")).toBe(true);
+    expect(isFooterHidden("/admin/users")).toBe(true);
+  });
+
+  it("hides on landing routes (/teaching, /learning)", () => {
+    expect(isFooterHidden("/teaching")).toBe(true);
+    expect(isFooterHidden("/learning")).toBe(true);
+  });
+
+  it("SHOWS on routes that merely share a prefix with landing (/teachingx, /learning/x)", () => {
+    expect(isFooterHidden("/teachingx")).toBe(false);
+    expect(isFooterHidden("/learning/x")).toBe(false);
+    expect(isFooterHidden("/adminx")).toBe(false);
+  });
+
+  it("SHOWS on /my-learning", () => {
+    expect(isFooterHidden("/my-learning")).toBe(false);
+    expect(isFooterHidden("/my-learning/notes")).toBe(false);
+  });
+
   it.each([
-    "/teach",
-    "/teach/courses/abc",
     "/account",
     "/account/subscription",
     "/pricing",
@@ -58,7 +82,6 @@ describe("isFooterHidden", () => {
     "/my-learning",
     "/terms",
     "/privacy",
-    "/admin",
   ])("shows it on %s", (path) => {
     expect(isFooterHidden(path)).toBe(false);
   });

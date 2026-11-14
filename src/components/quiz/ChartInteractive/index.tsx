@@ -7,7 +7,6 @@ import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { ChartKind } from "@/lib/chart-question";
 import { useBrand } from "@/brands/BrandContext";
-import { radius } from "@/styles/brand.config";
 import AreaSvg from "./AreaSvg";
 import BarSvg from "./BarSvg";
 import { clampBar, setValueTrade } from "./chart-math";
@@ -384,7 +383,7 @@ export default function ChartInteractive({
                 gap: 1,
                 flexWrap: "wrap",
                 p: 0.75,
-                borderRadius: `${radius.xs}px`,
+                borderRadius: "var(--lh-radius-xs)",
                 border: "1px solid",
                 borderColor:
                   st === "correct" ? "success.main" : st === "wrong" ? "error.main" : "divider",

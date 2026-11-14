@@ -263,13 +263,33 @@ describe("BroadcastForm — sending", () => {
     renderWithProviders(<BroadcastForm />);
     await compose(u);
     await u.type(field.cta(), "  /courses/toan-6  ");
-    await u.click(screen.getByLabelText("Type"));
-    await u.click(screen.getByRole("option", { name: "System" }));
+    await u.click(screen.getByRole("radio", { name: /System/ }));
 
     await u.click(sendBtn());
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(sentBody(fetchMock)).toMatchObject({ type: "SYSTEM", ctaUrl: "/courses/toan-6" });
+  });
+
+  it("type segmented control submits the chosen type", async () => {
+    const u = userEvent.setup();
+    const fetchMock = mockSend({});
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+
+    expect(screen.getByRole("radiogroup", { name: "Type" })).toBeInTheDocument();
+    const marketing = screen.getByRole("radio", { name: /Marketing/ });
+    const system = screen.getByRole("radio", { name: /System/ });
+    expect(marketing).toHaveAttribute("aria-checked", "true");
+    expect(system).toHaveAttribute("aria-checked", "false");
+
+    await u.click(system);
+    expect(system).toHaveAttribute("aria-checked", "true");
+
+    await u.click(sendBtn());
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sentBody(fetchMock)).toMatchObject({ type: "SYSTEM" });
   });
 
   it("confirms, clears the form and refreshes the list on success", async () => {

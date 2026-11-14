@@ -97,7 +97,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id: updated.id });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/sessions/[id]");
+    return handleApiError(error, "PATCH /api/sessions/[id]", req);
   }
 }
 
@@ -119,6 +119,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/sessions/[id]");
+    return handleApiError(error, "DELETE /api/sessions/[id]", req);
   }
 }

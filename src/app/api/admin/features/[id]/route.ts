@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk(feature);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/features/[id]");
+    return handleApiError(error, "PATCH /api/admin/features/[id]", req);
   }
 }
 
@@ -60,6 +60,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/admin/features/[id]");
+    return handleApiError(error, "DELETE /api/admin/features/[id]", req);
   }
 }

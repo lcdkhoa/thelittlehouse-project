@@ -24,6 +24,6 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!url) return jsonError(404, "Template not found");
     return jsonOk({ url });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/certificate/template-url");
+    return handleApiError(error, "GET /api/courses/[id]/certificate/template-url", req);
   }
 }

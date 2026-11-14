@@ -6,7 +6,16 @@ import type { InboxFilter } from "@/lib/classroom-pagination";
 import WorkInbox, { requiredWorkCount } from "./WorkInbox";
 
 const push = vi.fn();
-vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push }) }));
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("@/contexts/SnackbarContext", () => ({
+  useSnackbar: () => ({
+    show: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  }),
+}));
 beforeEach(() => push.mockClear());
 
 const q = (over: Partial<QueueRow> = {}): QueueRow => ({
@@ -137,7 +146,9 @@ describe("WorkInbox", () => {
     );
     expect(screen.getByText(/Page Two — Essay/)).toBeInTheDocument();
     // 20 rows / 8 per page = 3 pages; the pager shows the real range of page 3.
-    expect(screen.getByText("17–20 / 20")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === "P" && el?.textContent === "Showing 17–20 of 20"),
+    ).toBeInTheDocument();
   });
 
   it("pager links keep scope, the other table's page and the chosen inbox", () => {
@@ -203,7 +214,7 @@ describe("WorkInbox", () => {
       { locale: "en" },
     );
     fireEvent.click(screen.getByRole("button", { name: "Grade" }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c1/lessons/l1?submission=s1");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l1?submission=s1");
     unmount();
 
     const second = renderWithProviders(
@@ -231,7 +242,7 @@ describe("WorkInbox", () => {
       { locale: "en" },
     );
     fireEvent.click(screen.getByRole("button", { name: /See who is missing/ }));
-    expect(push).toHaveBeenCalledWith("/teach/classroom/c2/lessons/l3");
+    expect(push).toHaveBeenCalledWith("/teach/grading/l3");
   });
 
   it("shows one calm empty state when there is nothing at all", () => {

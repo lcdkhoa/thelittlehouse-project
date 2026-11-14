@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { CourseSettingsProvider } from "@/contexts/CourseSettingsContext";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
@@ -25,7 +26,6 @@ const controllerReady = vi.hoisted(() => ({
 
 vi.mock("./AssignmentSubmit", () => ({ default: () => <div data-testid="assignment-submit" /> }));
 vi.mock("./DiscussionThread", () => ({ default: () => <div data-testid="discussion-thread" /> }));
-vi.mock("./LessonActions", () => ({ default: () => <div data-testid="lesson-actions" /> }));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
@@ -62,7 +62,7 @@ function renderPane(ui: ReactElement) {
             initial={DEFAULT_COURSE_SETTINGS}
             resetDefaults={DEFAULT_COURSE_SETTINGS}
           >
-            {children}
+            <SnackbarProvider>{children}</SnackbarProvider>
           </CourseSettingsProvider>
         </LocaleProvider>
       </ThemeProvider>

@@ -3,7 +3,6 @@
 import { Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
-import { radius } from "@/styles/brand.config";
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -81,14 +80,14 @@ export default function ModernTabs<T extends string | number>({
         // Rounded "track" that hosts the segments.
         p: 0.5,
         gap: 0.5,
-        borderRadius: `${radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         border: "1px solid",
         borderColor: "divider",
         backgroundColor: "action.hover",
         "& .MuiToggleButtonGroup-grouped": {
           m: 0,
           border: 0,
-          borderRadius: `${radius.xs}px !important`,
+          borderRadius: "var(--lh-radius-xs) !important",
         },
         "& .MuiToggleButton-root": {
           textTransform: "none",
@@ -132,7 +131,10 @@ export default function ModernTabs<T extends string | number>({
               spacing={0.75}
               sx={{ alignItems: "center", justifyContent: "center" }}
             >
-              <Stack component="span" sx={{ "& svg": { fontSize: 18, display: "block" } }}>
+              <Stack
+                component="span"
+                sx={{ "& svg": { fontSize: "var(--lh-text-xl)", display: "block" } }}
+              >
                 {item.icon}
               </Stack>
               <span>{item.label}</span>

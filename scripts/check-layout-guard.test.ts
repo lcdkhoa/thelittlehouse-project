@@ -14,6 +14,13 @@ describe("check-layout-guard", () => {
     expect(isLoadBearing("src\\components\\ClientWrapper\\index.tsx")).toBe(true);
   });
 
+  it("nhận diện các file khung và theme mới bổ sung vào danh sách chịu lực (F8)", () => {
+    expect(isLoadBearing("src/components/AppShell/TeachShell.tsx")).toBe(true);
+    expect(isLoadBearing("src/components/AppShell/LearnShell.tsx")).toBe(true);
+    expect(isLoadBearing("src/components/AppShell/AdminShell.tsx")).toBe(true);
+    expect(isLoadBearing("src/styles/theme.ts")).toBe(true);
+  });
+
   it("KHÔNG báo động với file thường", () => {
     // Cảnh báo cho mọi thứ thì chẳng khác gì không cảnh báo — người ta sẽ tắt hook.
     expect(isLoadBearing("src/app/courses/components/QuizRunner.tsx")).toBe(false);

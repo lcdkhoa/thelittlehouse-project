@@ -59,6 +59,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       effects: evaluation?.effects ?? [],
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/owner-transfers/[id]");
+    return handleApiError(error, "GET /api/owner-transfers/[id]", req);
   }
 }

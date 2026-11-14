@@ -58,6 +58,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ deleted: count });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/courses/[id]/reset-progress");
+    return handleApiError(error, "POST /api/admin/courses/[id]/reset-progress", req);
   }
 }

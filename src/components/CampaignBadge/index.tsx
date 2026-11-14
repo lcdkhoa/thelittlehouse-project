@@ -13,7 +13,6 @@ import type { SxProps, Theme } from "@mui/material";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { HourglassIcon, TagIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 export interface CampaignBadgeProps {
   /** Internal campaign name shown to the buyer (e.g. "Hè 2026"). */
@@ -59,7 +58,7 @@ export default function CampaignBadge({ name, label, endsAt, sx }: CampaignBadge
           alignSelf: "flex-start",
           px: 1,
           py: 0.5,
-          borderRadius: `${tokens.radius.xs}px`,
+          borderRadius: "var(--lh-radius-xs)",
           bgcolor: "primary.50",
           color: "primary.main",
           border: `1px solid ${theme.palette.primary.main}`,

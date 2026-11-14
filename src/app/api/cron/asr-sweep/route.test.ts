@@ -36,10 +36,12 @@ describe("GET /api/cron/asr-sweep", () => {
 
     expect(res.status).toBe(401);
     expect(prismaMock.mediaAsset.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
   it("sai bearer ⇒ 401", async () => {
     expect((await GET(makeReq("Bearer nhamroi"))).status).toBe(401);
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
   // Không bao giờ để một endpoint chạy nền mở toang chỉ vì biến môi trường bị quên.
@@ -47,6 +49,7 @@ describe("GET /api/cron/asr-sweep", () => {
     delete process.env.CRON_SECRET;
 
     expect((await GET(makeReq("Bearer bat-ky"))).status).toBe(401);
+    expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
   it("không có job kẹt ⇒ 200, restarted = 0", async () => {
@@ -54,6 +57,7 @@ describe("GET /api/cron/asr-sweep", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true, data: { restarted: 0 } });
+    expect(prismaMock.cronRun.create).toHaveBeenCalled();
   });
 
   it("chạy lại đúng những job kẹt tìm được", async () => {

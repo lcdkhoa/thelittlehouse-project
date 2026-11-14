@@ -9,10 +9,10 @@ import { useRouter } from "nextjs-toploader/app";
 import { useRef, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import AuthTextField from "@/components/Auth/AuthTextField";
-import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
+import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import TermsConsent from "@/components/Auth/TermsConsent";
-import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { AUTH, HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
@@ -60,7 +60,7 @@ export default function SignupPage() {
         // allowed). Sent as `intendedRole` because the admin plugin rejects a
         // literal `role` signup input.
         intendedRole: role,
-        callbackURL: DEFAULT_ROUTE,
+        callbackURL: HOME,
       } as Parameters<typeof authClient.signUp.email>[0]);
       if (error) throw new Error(error.message ?? t("auth.signup.signUpFailed"));
       // Email verification is required → no session yet. Guide the user to verify.
@@ -151,6 +151,7 @@ export default function SignupPage() {
                   onSelect={(next) => setRole(next as SignupRole)}
                   title={t(`auth.signup.${r}`)}
                   description={t(`auth.signup.${r}Hint`)}
+                  steps={ROLE_STEP_KEYS[r].map((key) => t(key))}
                 />
               ))}
             </Box>

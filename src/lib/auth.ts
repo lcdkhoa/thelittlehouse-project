@@ -52,6 +52,7 @@ export type Resource =
   | "lesson"
   | "quiz"
   | "bank_question"
+  | "comment_template"
   | "assignment"
   | "submission"
   | "discussion"

@@ -51,6 +51,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       tierStartedAt: result.tierStartedAt?.toISOString() ?? null,
     });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/users/[id]/tier");
+    return handleApiError(error, "PATCH /api/admin/users/[id]/tier", req);
   }
 }

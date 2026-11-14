@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../test/render";
+import ActivityIcon from "./ActivityIcon";
 import BookOpenIcon from "./BookOpenIcon";
 import AtomIcon from "./AtomIcon";
 import BriefcaseIcon from "./BriefcaseIcon";
@@ -750,6 +751,7 @@ describe("icon batch R (feedback/status)", () => {
 });
 
 const BATCH_S: Array<[string, IconComp, string]> = [
+  ["activity", ActivityIcon, "M22 12h-4l-3 9L9 3l-3 9H2"],
   ["trending-up", TrendingUpIcon, "M4 17 9.5 12 13 14.5 20 7"],
   ["trophy", TrophyIcon, "M6 4h12v5a6 6 0 0 1-12 0V4Z"],
   ["list-check", ListCheckIcon, "M2.5 12.8 5 15 8.5 8.5"],
@@ -786,6 +788,6 @@ describe("icon batch S (marketing/misc)", () => {
         BATCH_R.length +
         BATCH_S.length +
         BATCH_T.length,
-    ).toBe(120);
+    ).toBe(121);
   });
 });

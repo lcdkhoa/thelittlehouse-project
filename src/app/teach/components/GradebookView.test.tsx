@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GradebookView from "./GradebookView";
@@ -27,22 +27,27 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u1", role: flags.role } }),
 }));
 
-function renderGradebook(overrides: Partial<Parameters<typeof GradebookView>[0]> = {}) {
+function renderGradebook(
+  overrides: Partial<Parameters<typeof GradebookView>[0]> = {},
+  locale: "en" | "vi" = "en",
+) {
   const defaults = {
     courseId: "c1",
-    courseTitle: "Test Course",
     items: [],
     students: [],
     page: 1,
     pageSize: 20,
     total: 0,
     basePath: "/teach/classroom/c1/gradebook",
+    studentLinkBase: "/teach/classroom/c1/students",
+    progress: {},
+    gradeTarget: null,
   };
   return renderWithProviders(
     <SnackbarProvider>
       <GradebookView {...defaults} {...overrides} />
     </SnackbarProvider>,
-    { locale: "en" },
+    { locale },
   );
 }
 
@@ -55,14 +60,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe("GradebookView eyebrow (Batch A)", () => {
-  it("renders the eyebrow label above the title", () => {
-    renderGradebook();
-    const eyebrow = screen.getByText("Gradebook", { selector: "span" });
-    expect(eyebrow).toBeInTheDocument();
-  });
 });
 
 describe("GradebookView export button (owner-tier gate, D-219/D-407)", () => {
@@ -213,19 +210,17 @@ describe("GradebookView export download (D-407)", () => {
   it("FEATURE_LOCKED ⇒ no error toast (apiFetch opens the upgrade modal)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json(
-            {
-              success: false,
-              error: "locked",
-              code: "FEATURE_LOCKED",
-              feature: "gradebook_export",
-            },
-            { status: 403 },
-          ),
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            success: false,
+            error: "locked",
+            code: "FEATURE_LOCKED",
+            feature: "gradebook_export",
+          },
+          { status: 403 },
         ),
+      ),
     );
     const locked = vi.fn();
     window.addEventListener("feature-locked", locked);
@@ -249,27 +244,237 @@ describe("GradebookView export download (D-407)", () => {
   });
 });
 
-describe("GradebookView status chip (Batch A)", () => {
-  it("renders SUBMITTED status as a ModernChip with tone warning", () => {
+describe("GradebookView table (Task 2)", () => {
+  it("formats a score on the locale scale and keeps /max out of the cell", () => {
+    renderGradebook(
+      {
+        items: [{ lessonId: "l1", assignmentId: null, title: "Bài tập 1", type: "QUIZ", max: 10 }],
+        students: [
+          {
+            user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+            cells: { l1: { score: 8.5, status: "GRADED" } },
+          },
+        ],
+        total: 1,
+      },
+      "vi",
+    );
+
+    expect(screen.getByText("Bài tập 1 (/10)")).toBeInTheDocument();
+    const scores = screen.getAllByText("8,5");
+    expect(scores.length).toBeGreaterThan(0);
+    expect(scores[0]).not.toHaveTextContent("/10");
+  });
+
+  it("renders SUBMITTED as a link to the student's submission", () => {
     renderGradebook({
-      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "Essay", type: "ASSIGNMENT", max: 10 }],
       students: [
         {
           user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
           cells: { l1: { score: null, status: "SUBMITTED" } },
         },
       ],
+      cellLinkBase: "/teach/grading",
       total: 1,
     });
-    const chip = screen.getByText("Submitted");
-    expect(chip.closest("[data-tone]")).toHaveAttribute("data-tone", "warning");
-  });
-});
 
-describe("GradebookView scored cells + average + integrity", () => {
+    const link = screen.getByRole("link", { name: "Waiting to be graded" });
+    expect(link).toHaveAttribute("href", "/teach/grading/l1?student=u1");
+  });
+
+  it("renders RETURNED as a link to the student's submission", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "Essay", type: "ASSIGNMENT", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: { l1: { score: null, status: "RETURNED" } },
+        },
+      ],
+      cellLinkBase: "/teach/grading",
+      total: 1,
+    });
+
+    const link = screen.getByRole("link", { name: "Returned" });
+    expect(link).toHaveAttribute("href", "/teach/grading/l1?student=u1");
+  });
+
+  it("shows missing work as text, not a link", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", assignmentId: "a1", title: "Essay", type: "ASSIGNMENT", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: { l1: { score: null, missing: true } },
+        },
+      ],
+      cellLinkBase: "/teach/grading",
+      total: 1,
+    });
+
+    const missing = screen.getByText("Missing");
+    expect(missing).toBeInTheDocument();
+    expect(missing.closest("a")).toBeNull();
+  });
+
+  it("computes the average on ten", () => {
+    renderGradebook(
+      {
+        items: [
+          { lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 10 },
+          { lessonId: "l2", assignmentId: null, title: "Quiz 2", type: "QUIZ", max: 50 },
+        ],
+        students: [
+          {
+            user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+            cells: { l1: { score: 8 }, l2: { score: 45 } },
+          },
+        ],
+        total: 1,
+      },
+      "vi",
+    );
+
+    expect(screen.getByText("8,5")).toBeInTheDocument();
+  });
+
+  it("explains what the average counts when the table has students", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {},
+        },
+      ],
+      total: 1,
+    });
+
+    expect(
+      screen.getByText("The average counts graded work only. Missing work is not counted."),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the average note when there are no students", () => {
+    renderGradebook({ items: [], students: [], total: 0 });
+
+    expect(
+      screen.queryByText("The average counts graded work only. Missing work is not counted."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a dash in the average column when nothing is scored", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u2", name: "Bob", email: "b@b.com", image: null },
+          cells: {},
+        },
+      ],
+      total: 1,
+    });
+
+    const bobRow = screen.getByText("Bob").closest("tr");
+    expect(bobRow).not.toBeNull();
+    expect(within(bobRow as HTMLElement).getByText("—")).toBeInTheDocument();
+  });
+
+  it("shows completion progress with an accessible progressbar", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {},
+        },
+      ],
+      progress: { u1: 62 },
+      total: 1,
+    });
+
+    expect(screen.getByText("62%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Progress 62%" })).toBeInTheDocument();
+  });
+
+  it("links the student name to the class roster", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {},
+        },
+      ],
+      paginationParams: { class: "k1" },
+      total: 1,
+    });
+
+    expect(screen.getByRole("link", { name: "Alice" })).toHaveAttribute(
+      "href",
+      "/teach/classroom/c1/students/u1?class=k1",
+    );
+  });
+
+  it("falls back to the email when the name is only whitespace", () => {
+    renderGradebook({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "   ", email: "x@y.z", image: null },
+          cells: {},
+        },
+      ],
+      total: 1,
+    });
+
+    expect(screen.getByRole("link", { name: "x@y.z" })).toBeInTheDocument();
+  });
+
+  it("shows the grade-target button when a class and target are present", () => {
+    renderGradebook({
+      items: [],
+      students: [],
+      paginationParams: { class: "k1" },
+      gradeTarget: { count: 3, href: "/teach/grading/l9" },
+    });
+
+    const link = screen
+      .getAllByRole("link")
+      .find((el) => el.getAttribute("href") === "/teach/grading/l9?class=k1");
+    expect(link).toBeDefined();
+    expect(link).toHaveTextContent("3");
+  });
+
+  it("no grade target and no cell links ⇒ nothing points into the grading page", () => {
+    renderGradebook({
+      items: [],
+      students: [],
+      paginationParams: { class: "k1" },
+      gradeTarget: null,
+    });
+
+    const gradingLinks = screen
+      .queryAllByRole("link")
+      .filter((el) => el.getAttribute("href")?.startsWith("/teach/grading/"));
+    expect(gradingLinks).toHaveLength(0);
+  });
+
+  it("hides both the export button and the grade link without a class", () => {
+    renderGradebook({
+      items: [],
+      students: [],
+      gradeTarget: { count: 3, href: "/teach/grading/l9" },
+    });
+
+    expect(screen.queryByRole("button", { name: /export excel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /3/ })).not.toBeInTheDocument();
+  });
+
   it("renders a scored cell, computes the average, and opens the integrity dialog on chip click", () => {
     renderGradebook({
-      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      items: [{ lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 10 }],
       students: [
         {
           user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
@@ -292,9 +497,7 @@ describe("GradebookView scored cells + average + integrity", () => {
     });
 
     expect(screen.getByText("8")).toBeInTheDocument();
-    // 8/10 = 80% average column.
-    expect(screen.getByText("80%")).toBeInTheDocument();
-    // High-risk integrity chip → tone error, clickable → opens the detail dialog.
+    expect(screen.getByText("8.0")).toBeInTheDocument();
     const chip = document.querySelector('[data-tone="error"]') as HTMLElement;
     expect(chip).toBeTruthy();
     fireEvent.click(chip);
@@ -303,31 +506,15 @@ describe("GradebookView scored cells + average + integrity", () => {
 
   it("shows a dash for an ungraded cell and a dash average when nothing is scored", () => {
     renderGradebook({
-      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      items: [{ lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 10 }],
       students: [
         {
           user: { id: "u1", name: "Bob", email: "b@b.com", image: null },
-          cells: {}, // no cell for l1 → dash, and no scores → dash average
+          cells: {},
         },
       ],
       total: 1,
     });
-    // Two dashes: the empty cell and the empty average.
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("colours a low score in the error range", () => {
-    renderGradebook({
-      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
-      students: [
-        {
-          user: { id: "u1", name: "Cara", email: "c@b.com", image: null },
-          cells: { l1: { score: 3, status: "GRADED" } }, // 30% → error color, avg 30%
-        },
-      ],
-      total: 1,
-    });
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("30%")).toBeInTheDocument();
   });
 });

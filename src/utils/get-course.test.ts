@@ -9,6 +9,7 @@ import {
   getCourseDetailBySlug,
   serializeLockable,
   serializeModule,
+  toSafeCourse,
 } from "./get-course";
 
 const admin = { id: "u-admin", email: "a@x.com", role: "admin" };
@@ -216,6 +217,26 @@ describe("khoá nhóm/bài trong cây editor (D-410)", () => {
   it("khoá `teachers` chỉ dùng để kiểm nhân sự, không có trong output", async () => {
     prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedTree()], [{ id: "x" }]));
     expect(await getCourseDetailById("c1", user)).not.toHaveProperty("teachers");
+  });
+
+  it("toSafeCourse loại bỏ shareToken khỏi output (D-444 R2-C1)", () => {
+    const raw = {
+      ...baseCourse(),
+      shareToken: "secret-share-token",
+    };
+    const safe = toSafeCourse(raw as never, null, new Map());
+    expect("shareToken" in safe).toBe(false);
+    expect((safe as { shareToken?: unknown }).shareToken).toBeUndefined();
+  });
+
+  it("getCourseDetailById không trả shareToken của khoá cho người xem (D-444 R2-C1)", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ...baseCourse(),
+      shareToken: "secret-share-token",
+    } as never);
+    const result = await getCourseDetailById("c1", user);
+    expect(result).not.toBeNull();
+    expect("shareToken" in (result ?? {})).toBe(false);
   });
 
   it("fetch: unlock của người xem được lọc ở nhóm và bài; teachers lọc ACCEPTED theo người xem", async () => {

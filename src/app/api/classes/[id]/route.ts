@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await updateClass(classId, classUpdateSchema.parse(body));
     return jsonOk({ updated: true });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/classes/[id]");
+    return handleApiError(error, "PATCH /api/classes/[id]", req);
   }
 }
 
@@ -54,6 +54,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await deleteClass(classId);
     return jsonOk({ deleted: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/classes/[id]");
+    return handleApiError(error, "DELETE /api/classes/[id]", req);
   }
 }

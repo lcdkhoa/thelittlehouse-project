@@ -4,7 +4,6 @@ import { Box, Checkbox, Radio, Typography } from "@mui/material";
 import MathText from "@/components/BlockEditor/render/MathText";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 
 /**
  * The one answer card for a SINGLE_CHOICE / MULTIPLE_CHOICE option (D-187), shared
@@ -72,7 +71,7 @@ export default function ChoiceOptionCard({
           p: 1.25,
           border: "1.5px solid",
           borderColor: edge,
-          borderRadius: `${radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: tint,
           cursor: disabled ? "default" : "pointer",
           transition: "border-color 0.15s ease, background-color 0.15s ease",

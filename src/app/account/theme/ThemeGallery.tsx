@@ -36,7 +36,7 @@ function GroupTitle({ icon, children }: { icon: React.ReactNode; children: React
         m: 0,
         mb: 1.5,
         fontFamily: "var(--font-mono)",
-        fontSize: 11,
+        fontSize: "var(--lh-text-2xs)",
         fontWeight: 700,
         letterSpacing: "0.1em",
         textTransform: "uppercase",

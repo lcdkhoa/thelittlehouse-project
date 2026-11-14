@@ -17,7 +17,6 @@ import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import { BookOpenIcon, BookIcon, StackIcon, ClockIcon, CheckCircleIcon } from "@/components/icons";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
-import { radius } from "@/styles/brand.config";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 
 /**
@@ -135,7 +134,7 @@ export default function CourseCard({
         elevation={1}
         style={accent ? ({ "--card-accent": accent.main } as React.CSSProperties) : undefined}
         sx={{
-          borderRadius: `${radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
           height: "100%",
           display: "flex",
@@ -229,7 +228,7 @@ export default function CourseCard({
                   <ModernChip
                     tone="brand"
                     label={categoryName}
-                    sx={{ fontSize: "0.75rem", minWidth: 0 }}
+                    sx={{ fontSize: "var(--lh-text-xs)", minWidth: 0 }}
                   />
                 </Box>
               </Tooltip>
@@ -245,7 +244,7 @@ export default function CourseCard({
               sx={{
                 ml: "auto",
                 flexShrink: 0,
-                fontSize: "0.75rem",
+                fontSize: "var(--lh-text-xs)",
                 bgcolor: "var(--lh-card-glass)",
                 boxShadow: 1,
               }}
@@ -276,7 +275,7 @@ export default function CourseCard({
                   // real edge instead.
                   sx={{
                     minWidth: 0,
-                    fontSize: "0.75rem",
+                    fontSize: "var(--lh-text-xs)",
                     bgcolor: "var(--lh-card-glass)",
                     color: "text.primary",
                     boxShadow: 1,

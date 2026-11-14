@@ -98,7 +98,9 @@ describe("/admin/orders — filter → query param", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const url = lastFetchUrl();
@@ -112,7 +114,8 @@ describe("/admin/orders — filter → query param", () => {
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "7 ngày qua" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    await user.click(await screen.findByRole("button", { name: "7 ngày qua" }));
     await apply(user);
 
     const url = lastFetchUrl();
@@ -120,14 +123,13 @@ describe("/admin/orders — filter → query param", () => {
     expect(url).not.toContain("to=");
   });
 
-  // Bấm "Tuỳ chỉnh" chỉ mở ô chọn khoảng. Chưa chọn ngày ⇒ không có mốc nào, nên
+  // Hai ô ngày mở sẵn nhưng chưa chọn ngày ⇒ không có mốc nào, nên
   // không được sinh from/to và cũng không được coi là đã đổi bộ lọc.
-  it("'Tuỳ chỉnh' chưa chọn ngày thì không thêm mốc nào vào query", async () => {
+  it("khoảng ngày chưa chọn mốc thì không thêm mốc nào vào query", async () => {
     const user = userEvent.setup();
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     const url = lastFetchUrl();
@@ -150,16 +152,15 @@ describe("/admin/orders — đổi filter thì về trang 1", () => {
     expect(replace).toHaveBeenCalledWith(expect.stringContaining("page=1"));
   });
 
-  // Bấm "Tuỳ chỉnh" rồi Apply mà chưa chọn ngày thì bộ lọc KHÔNG đổi, nên không
+  // Mở bộ lọc rồi Apply mà chưa chọn ngày thì bộ lọc KHÔNG đổi, nên không
   // được đá người dùng khỏi trang đang xem (bug: nhảy về trang 1 + refetch mà
   // danh sách y nguyên).
-  it("'Tuỳ chỉnh' rỗng không làm mất trang đang xem", async () => {
+  it("khoảng ngày rỗng không làm mất trang đang xem", async () => {
     setUrl("page=2");
     const user = userEvent.setup();
     renderPage();
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     expect(replace).not.toHaveBeenCalled();
@@ -228,6 +229,53 @@ describe("/admin/orders — lỗi GET và PATCH", () => {
     expect(await screen.findByText("Only administrators can update orders.")).toBeInTheDocument();
   });
 
+  it("row menu runs activate action on a PENDING order", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).startsWith("/api/admin/orders?")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: { orders: [pendingOrder], total: 1 } }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: {} }),
+      } as Response;
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("ORD-001");
+    const moreBtn = screen.getByRole("button", {
+      name: /thao tác cho.*ORD-001|hành động khác.*ORD-001|more.*ORD-001/i,
+    });
+    await user.click(moreBtn);
+
+    const activateItem = screen.getByRole("menuitem", { name: /kích hoạt|activate/i });
+    await user.click(activateItem);
+
+    // Confirm dialog opened
+    expect(screen.getByText("Xác nhận kích hoạt")).toBeInTheDocument();
+  });
+
+  it("gỡ chip bộ lọc đang áp dụng cập nhật bộ lọc", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "VIETQR" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("provider=VIETQR");
+
+    const removeChipBtn = screen.getByRole("button", { name: /gỡ lọc.*phương thức/i });
+    await user.click(removeChipBtn);
+
+    expect(lastFetchUrl()).not.toContain("provider=VIETQR");
+  });
+
   it("routes a PATCH 500 response to the system snackbar", async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       if (String(input).startsWith("/api/admin/orders?")) {
@@ -248,5 +296,31 @@ describe("/admin/orders — lỗi GET và PATCH", () => {
     await openActivateConfirmation(user);
 
     await waitFor(() => expect(screen.getByText("Đã có lỗi xảy ra.")).toBeInTheDocument());
+  });
+});
+
+describe("/admin/orders — loading indicator & viewHref", () => {
+  it("renders loading spinner and hides 0 count while initial fetch is in flight", () => {
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    expect(screen.getByRole("progressbar", { name: "Đang tải…" })).toBeInTheDocument();
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+  });
+
+  it("preserves searchParams in row viewHref", async () => {
+    setUrl("page=3&status=PAID");
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { orders: [pendingOrder], total: 10 } }),
+    } as Response);
+    renderPage();
+
+    await screen.findByText("ORD-001");
+    const viewLinks = screen.getAllByRole("link", { name: /chi tiết.*ORD-001|chi tiết đơn/i });
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("page=3"));
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("status=PAID"));
+    expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("id=o1"));
   });
 });

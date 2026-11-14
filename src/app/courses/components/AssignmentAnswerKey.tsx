@@ -4,7 +4,6 @@ import { Box, Stack, Typography } from "@mui/material";
 import { BookOpenIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { AnswerKeyEntry } from "@/hooks/useAssignmentAnswerKey";
-import { tokens } from "@/styles/color";
 
 /** The teacher's reference answer for ONE question, under the learner's own answer. */
 export default function AssignmentAnswerKey({ entry }: { entry: AnswerKeyEntry | undefined }) {
@@ -15,7 +14,7 @@ export default function AssignmentAnswerKey({ entry }: { entry: AnswerKeyEntry |
   return (
     <Box
       component="section"
-      sx={{ mt: 1.5, p: 2, bgcolor: "action.hover", borderRadius: `${tokens.radius.md}px` }}
+      sx={{ mt: 1.5, p: 2, bgcolor: "action.hover", borderRadius: "var(--lh-radius-md)" }}
     >
       <Stack
         component="h4"

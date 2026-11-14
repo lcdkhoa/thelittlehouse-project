@@ -78,7 +78,7 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await user.type(screen.getByLabelText(/^Full name/), "Khoa");
     await user.type(screen.getByLabelText(/^Email/), "a@test.dev");
     await user.type(screen.getByLabelText(/^Password/), "supersecret");
-    if (role === "teacher") await user.click(screen.getByRole("radio", { name: /teacher/i }));
+    if (role === "teacher") await user.click(screen.getByRole("radio", { name: /^Teacher/ }));
     // Cổng điều khoản (D-389) chặn mọi lần gửi chưa tick — mọi test về luồng
     // đăng ký phải đi qua nó, đúng như người dùng thật.
     await user.click(screen.getByRole("checkbox"));
@@ -86,11 +86,11 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     return user;
   }
 
-  it("mặc định gửi intendedRole=student — form ĐÃ hỏi, nên server đóng dấu ngay", async () => {
+  it("mặc định gửi intendedRole=student và callbackURL là HOME (/) để server chọn trang theo vai", async () => {
     await fillAndSubmit();
     await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
     expect(signUpEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ intendedRole: "student", email: "a@test.dev" }),
+      expect.objectContaining({ intendedRole: "student", email: "a@test.dev", callbackURL: "/" }),
     );
   });
 
@@ -145,9 +145,9 @@ describe("SignupPage — cặp thẻ vai trò", () => {
   it("bấm thẻ giáo viên thì đổi thẻ được đánh dấu — chỉ một thẻ được chọn", async () => {
     const user = userEvent.setup();
     renderWithProviders(<SignupPage />);
-    await user.click(screen.getByRole("radio", { name: /teacher/i }));
-    expect(screen.getByRole("radio", { name: /teacher/i })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /student/i })).not.toBeChecked();
+    await user.click(screen.getByRole("radio", { name: /^Teacher/ }));
+    expect(screen.getByRole("radio", { name: /^Teacher/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Student/ })).not.toBeChecked();
   });
 });
 
@@ -208,5 +208,36 @@ describe("SignupPage — cổng chấp nhận điều khoản (D-389)", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByTestId("social-buttons"));
     expect(socialStarted).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SignupPage — 3 bước khởi đầu trong mỗi thẻ vai trò", () => {
+  /** Thẻ là một <label> bọc radio; thứ tự render là học sinh → giáo viên. */
+  function cardLabels() {
+    const labels = screen
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label") as HTMLElement);
+    expect(labels).toHaveLength(2);
+    return { student: labels[0], teacher: labels[1] };
+  }
+
+  it("thẻ giáo viên kể 3 bước của giáo viên, không kể bước của học sinh", () => {
+    renderWithProviders(<SignupPage />);
+    const { teacher } = cardLabels();
+    expect(within(teacher).getByTestId("role-steps").children).toHaveLength(3);
+    expect(
+      within(teacher).getByText(/^(?:Mở lớp và gửi link|Open a class and share the link)$/),
+    ).toBeInTheDocument();
+    expect(within(teacher).queryByText(/^(?:Học bài đầu tiên|Take your first lesson)$/)).toBeNull();
+  });
+
+  it("thẻ học sinh kể 3 bước của học sinh, không kể bước của giáo viên", () => {
+    renderWithProviders(<SignupPage />);
+    const { student } = cardLabels();
+    expect(within(student).getByTestId("role-steps").children).toHaveLength(3);
+    expect(
+      within(student).getByText(/^(?:Học bài đầu tiên|Take your first lesson)$/),
+    ).toBeInTheDocument();
+    expect(within(student).queryByText(/^(?:Tạo khoá học|Create a course)$/)).toBeNull();
   });
 });

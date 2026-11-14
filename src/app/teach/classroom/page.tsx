@@ -219,6 +219,7 @@ export default async function ClassroomHubPage({
             dueAt: a.dueAt ? a.dueAt.toISOString() : null,
             awayCount: a.awayCount,
             copyCount: a.copyCount,
+            attemptIds: a.attemptIds,
           }))}
           page={inboxPage}
           pageSize={INBOX_PAGE_SIZE}

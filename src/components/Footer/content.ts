@@ -29,7 +29,6 @@ export interface FooterStrings {
   /** Chú thích cho kênh mạng xã hội chưa có URL. */
   socialsSoon: string;
   columns: { heading: string; links: { id: FooterLinkId; label: string }[] }[];
-  rights: string;
   terms: string;
   privacy: string;
 }
@@ -67,7 +66,6 @@ export const FOOTER_COPY: Record<Locale, FooterStrings> = {
         ],
       },
     ],
-    rights: "Ngôi Nhà Nhỏ",
     terms: "Terms of service",
     privacy: "Privacy policy",
   },
@@ -103,7 +101,6 @@ export const FOOTER_COPY: Record<Locale, FooterStrings> = {
         ],
       },
     ],
-    rights: "Ngôi Nhà Nhỏ",
     terms: "Điều khoản dịch vụ",
     privacy: "Chính sách bảo mật",
   },

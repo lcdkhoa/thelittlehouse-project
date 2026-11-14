@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import DiscountsManager from "./DiscountsManager";
 
 export const runtime = "nodejs";
@@ -16,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 // Admin discount-code console (D-153). Guarded by the admin layout's AuthGuard;
 // every write re-checks requireAdmin server-side.
 export default async function AdminDiscountsPage() {
-  const t = await getT();
   const [discounts, plans] = await Promise.all([
     prisma.discount.findMany({
       orderBy: { createdAt: "desc" },
@@ -31,7 +28,6 @@ export default async function AdminDiscountsPage() {
 
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("admin.discounts.title")} subtitle={t("admin.discounts.subtitle")} />
       <DiscountsManager
         discounts={discounts.map((d) => ({
           id: d.id,
@@ -51,6 +47,7 @@ export default async function AdminDiscountsPage() {
           redemptionCount: d.redemptionCount,
           isActive: d.isActive,
           orderCount: d._count.orders,
+          createdAt: d.createdAt.toISOString(),
         }))}
         plans={plans}
       />

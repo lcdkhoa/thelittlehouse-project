@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import {
   Baloo_2,
   Be_Vietnam_Pro,
+  Bricolage_Grotesque,
   Comfortaa,
   IBM_Plex_Mono,
   Literata,
   Nunito,
+  Playpen_Sans,
   Roboto_Slab,
 } from "next/font/google";
 import { Suspense } from "react";
@@ -66,15 +68,28 @@ const fontLiterata = Literata({
   variable: "--font-literata",
   display: "swap",
 });
+const fontBricolage = Bricolage_Grotesque({
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
 // Mono is shared by all skins (code, IDs, data labels — has a vietnamese subset).
 const monoFont = IBM_Plex_Mono({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600"],
-  variable: "--font-mono",
+  variable: "--font-plex-mono",
   display: "swap",
 });
 
-const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${monoFont.variable}`;
+const fontPlaypen = Playpen_Sans({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "600"],
+  variable: "--font-hand",
+  display: "swap",
+});
+
+const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable}`;
 
 // Title template + favicon follow the request's brand (host-resolved).
 export async function generateMetadata(): Promise<Metadata> {

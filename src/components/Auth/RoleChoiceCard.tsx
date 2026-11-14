@@ -17,10 +17,25 @@ import { alpha, useTheme, type SxProps, type Theme } from "@mui/material/styles"
 
 export type ChoosableRole = "student" | "teacher";
 
+export const ROLE_STEP_KEYS = {
+  teacher: [
+    "auth.roleSteps.teacher.step1",
+    "auth.roleSteps.teacher.step2",
+    "auth.roleSteps.teacher.step3",
+  ],
+  student: [
+    "auth.roleSteps.student.step1",
+    "auth.roleSteps.student.step2",
+    "auth.roleSteps.student.step3",
+  ],
+} as const;
+
 export interface RoleChoiceCardProps {
   role: ChoosableRole;
   title: string;
   description: string;
+  /** Ordered starter steps rendered under the description; omit or [] for none. */
+  steps?: string[];
   /** "sm" = the two-up signup row; "lg" = the stacked onboarding list. */
   size?: "sm" | "lg";
   /** Render as one option of a radio group (signup) instead of an action button. */
@@ -36,6 +51,7 @@ export default function RoleChoiceCard({
   role,
   title,
   description,
+  steps,
   size = "sm",
   selectable = false,
   name = "role",
@@ -50,6 +66,7 @@ export default function RoleChoiceCard({
   // the same two identities used for tier chrome elsewhere.
   const tone = role === "student" ? theme.palette.info : theme.palette.warning;
   const iconBox = large ? 48 : 36;
+  const stepList = steps ?? [];
 
   const surfaceSx: SxProps<Theme> = {
     width: "100%",
@@ -125,11 +142,33 @@ export default function RoleChoiceCard({
         <Typography
           variant="caption"
           color="text.secondary"
-          component="div"
-          sx={{ mt: 0.25, lineHeight: 1.35 }}
+          component="span"
+          sx={{ display: "block", mt: 0.25, lineHeight: 1.35 }}
         >
           {description}
         </Typography>
+        {stepList.length > 0 ? (
+          <Box
+            component="span"
+            data-testid="role-steps"
+            sx={{ display: "flex", flexDirection: "column", gap: 0.25, mt: 0.75 }}
+          >
+            {stepList.map((step, index) => (
+              <Box key={step} component="span" sx={{ display: "flex", gap: 0.75 }}>
+                <Typography
+                  variant="caption"
+                  component="span"
+                  sx={{ fontWeight: 600, color: "text.secondary" }}
+                >
+                  {`${index + 1}.`}
+                </Typography>
+                <Typography variant="caption" component="span">
+                  {step}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        ) : null}
       </Box>
     </>
   );

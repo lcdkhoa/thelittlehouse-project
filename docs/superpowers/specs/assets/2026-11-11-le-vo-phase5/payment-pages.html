@@ -1,0 +1,171 @@
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .pp { --paper:#FBFAF7; --ink:#17241F; --ink2:#5A6862; --ink3:#7B8681; --pine:#1E5B47; --pine-d:#123A2E; --pine-t:#E8F1EC; --rule:#E7A796; --line:#E5E8E5;
+        --foil1:#EED9A2; --foil2:#C49A45; --ok:#1E7A52; --red:#B4432F;
+        font-family:"Be Vietnam Pro",system-ui,sans-serif; color:var(--ink); }
+  .pp * { box-sizing:border-box; }
+  .pp svg.i { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .pp .stage { background:var(--paper); border:1px solid #ECEBE6; border-radius:14px; padding:28px 32px 34px; margin-bottom:30px; }
+  .pp .url { font-size:12px; color:var(--ink3); font-family:ui-monospace,monospace; margin-bottom:10px; }
+  .pp h1 { font-family:"Bricolage Grotesque"; font-weight:700; font-size:28px; letter-spacing:-.02em; margin:0; }
+  .pp .sub { color:var(--ink2); font-size:14px; margin:6px 0 0; }
+  .pp h3 { font-family:"Bricolage Grotesque"; font-weight:600; font-size:16px; margin:28px 0 8px; }
+  .pp .seg { display:inline-flex; background:#EEF1EE; border-radius:12px; padding:4px; gap:2px; font-size:13px; margin-top:18px; }
+  .pp .seg span { padding:7px 14px; border-radius:9px; color:var(--ink2); }
+  .pp .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .pp .seg em { font-style:normal; font-size:11px; font-weight:700; color:var(--ok); margin-left:4px; }
+
+  /* pricing columns */
+  .pp .plans { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:20px; }
+  .pp .pl { border:1px solid var(--line); border-radius:18px; background:#fff; padding:22px; display:flex; flex-direction:column; gap:12px; }
+  .pp .pl.hi { background:var(--pine-d); color:#F3EFE3; border-color:var(--pine-d); background-image:repeating-radial-gradient(circle at 115% -20%, rgba(255,255,255,.055) 0 1px, transparent 1px 9px); }
+  .pp .pl .nm { display:flex; justify-content:space-between; align-items:center; font-family:"Bricolage Grotesque"; font-weight:700; font-size:20px; }
+  .pp .pl .tag { font-family:"Be Vietnam Pro"; font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--pine-t); color:var(--pine); }
+  .pp .pl.hi .tag { background:linear-gradient(90deg,var(--foil1),var(--foil2)); color:#3A2A08; }
+  .pp .pl .pr { font-family:"Bricolage Grotesque"; font-weight:700; font-size:30px; }
+  .pp .pl .pr small { font-family:"Be Vietnam Pro"; font-size:12.5px; font-weight:500; opacity:.7; }
+  .pp .pl .who { font-size:13px; opacity:.8; }
+  .pp .pl ul { list-style:none; margin:0; padding:0; display:grid; gap:7px; font-size:13px; }
+  .pp .pl li { display:flex; gap:8px; }
+  .pp .pl li svg { width:14px; height:14px; margin-top:2px; color:var(--pine); }
+  .pp .pl.hi li svg { color:var(--foil1); }
+  .pp .btn { margin-top:auto; display:inline-flex; gap:7px; justify-content:center; align-items:center; font-size:13px; font-weight:700; padding:10px 14px; border-radius:11px; border:1px solid #D5E2DC; color:var(--pine); background:#fff; }
+  .pp .btn.pri { background:var(--pine); color:#fff; border-color:var(--pine); }
+  .pp .pl.hi .btn { background:linear-gradient(160deg,var(--foil1),var(--foil2)); color:#3A2A08; border:0; }
+  .pp .btn.ghost { color:var(--ink2); }
+
+  /* compare table */
+  .pp .tb { display:flex; gap:10px; align-items:center; margin:6px 0 10px; }
+  .pp .search { width:240px; height:34px; display:inline-flex; align-items:center; gap:6px; padding:0 8px; border:1px solid #DFE3E0; border-radius:8px; background:#FAFBFA; font-size:12.5px; color:#A3ADA8; }
+  .pp .kbd { margin-left:auto; font-size:11px; color:var(--ink3); border:1px solid #E3E6E4; border-bottom-width:2px; border-radius:5px; padding:0 5px; line-height:17px; background:#fff; }
+  .pp .tgl { display:inline-flex; gap:8px; align-items:center; font-size:12.5px; color:var(--ink2); }
+  .pp .tgl i { width:32px; height:18px; border-radius:999px; background:var(--pine); position:relative; display:inline-block; }
+  .pp .tgl i::after { content:""; position:absolute; top:3px; left:17px; width:12px; height:12px; border-radius:50%; background:#fff; }
+  .pp table { width:100%; border-collapse:collapse; font-size:13px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .pp th { text-align:left; font-weight:600; font-size:12.5px; padding:10px 14px; border-bottom:1px solid var(--line); background:#FAFBFA; }
+  .pp td { padding:10px 14px; border-bottom:1px solid #F0F2F0; }
+  .pp td.grp { font-weight:700; font-size:12px; color:var(--ink2); background:#FBFBFA; }
+  .pp td.cur, .pp th.cur { background:#F2F7F4; }
+  .pp .yes { color:var(--ok); } .pp .no { color:#B7BFBB; }
+
+  /* checkout receipt */
+  .pp .co { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:26px; align-items:start; margin-top:20px; }
+  .pp .rc { display:grid; grid-template-columns:minmax(0,1fr) 220px; border-radius:18px; overflow:hidden; box-shadow:0 22px 40px -26px rgba(18,58,46,.45), 0 2px 6px -2px rgba(18,58,46,.16); background:#fff; border:1px solid var(--line); }
+  .pp .rc .bd { padding:22px 24px; }
+  .pp .rc .row { display:grid; grid-template-columns:130px minmax(0,1fr); gap:0 16px; padding:9px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .pp .rc .row .k { color:var(--ink2); font-size:12.5px; border-right:1.5px solid var(--rule); padding-right:12px; margin:-9px 0; display:flex; align-items:center; }
+  .pp .rc .row .v small { color:var(--ink3); font-size:12px; margin-left:6px; }
+  .pp .rc .row .v .minus { color:var(--ok); font-weight:600; }
+  .pp .rc .st { position:relative; background:linear-gradient(160deg,var(--foil1),#E2C27A 48%,var(--foil2)); color:#3A2A08; padding:22px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:14px; }
+  .pp .rc .st::before { content:""; position:absolute; left:-1px; top:12px; bottom:12px; border-left:2px dashed rgba(18,58,46,.35); }
+  .pp .rc .st .lbl { font-size:12px; opacity:.8; }
+  .pp .rc .st .tot { font-family:"Bricolage Grotesque"; font-weight:700; font-size:28px; letter-spacing:-.01em; }
+  .pp .rc .st .was { font-size:12px; text-decoration:line-through; opacity:.6; }
+  .pp .rc .st .pay { display:inline-flex; gap:7px; align-items:center; justify-content:center; font-weight:700; font-size:13.5px; padding:11px 14px; border-radius:11px; background:var(--pine-d); color:#F3EFE3; }
+  .pp .side { display:grid; gap:14px; }
+  .pp .box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .pp .box .t { font-weight:700; font-size:13.5px; margin-bottom:8px; display:flex; gap:7px; align-items:center; }
+  .pp .code { display:flex; gap:8px; }
+  .pp .code .inp { flex:1; height:36px; border:1px solid #CFD8D3; border-radius:9px; padding:0 10px; display:flex; align-items:center; font-size:13px; color:var(--ink); font-family:ui-monospace,monospace; letter-spacing:.04em; }
+  .pp .code .ap { display:inline-flex; gap:6px; align-items:center; font-size:12.5px; font-weight:700; padding:0 12px; border-radius:9px; border:1px solid #D5E2DC; color:var(--pine); }
+  .pp .okline { display:flex; gap:6px; align-items:center; color:var(--ok); font-size:12.5px; margin-top:8px; font-weight:600; }
+  .pp .meth { display:grid; gap:8px; }
+  .pp .meth div { display:flex; justify-content:space-between; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; }
+  .pp .meth .on { border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); font-weight:600; }
+  .pp .meth .soon { color:var(--ink3); }
+
+  /* result */
+  .pp .res { max-width:640px; margin:10px auto 0; text-align:center; }
+  .pp .stamp { width:76px; height:76px; border-radius:50%; margin:0 auto 14px; display:grid; place-items:center; border:2.5px solid var(--ok); color:var(--ok); transform:rotate(-8deg); }
+  .pp .stamp svg { width:34px; height:34px; stroke-width:2.4; }
+  .pp .res .rc { text-align:left; margin-top:20px; }
+  .pp .three { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; }
+  .pp .mini { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; text-align:center; font-size:13px; color:var(--ink2); }
+  .pp .mini .stamp { width:52px; height:52px; margin-bottom:8px; }
+  .pp .mini .stamp svg { width:24px; height:24px; }
+  .pp .mini b { display:block; color:var(--ink); font-size:14.5px; margin-bottom:4px; }
+</style>
+
+<div class="pp">
+  <h2>Ba trang thanh toán</h2>
+  <p class="subtitle">Bảng giá giữ cấu trúc hiện có (thẻ gói + công tắc kỳ + bảng so sánh có ô tìm). Thanh toán và Kết quả dùng "biên lai có cuống": cuống ghi số tiền phải trả. Mọi nút có icon.</p>
+
+  <!-- ===================== /pricing ===================== -->
+  <div class="stage">
+    <div class="url">/pricing — giáo viên đang ở Premium</div>
+    <h1>Chọn gói theo số học sinh bạn dạy</h1>
+    <p class="sub">Học sinh luôn học miễn phí. Gói chỉ áp cho giáo viên mở lớp.</p>
+    <div class="seg"><span class="on">Hằng tháng</span><span>Hằng quý</span><span>Hằng năm <em>tiết kiệm đến 20%</em></span></div>
+    <div class="plans">
+      <div class="pl"><div class="nm">Free</div><div class="pr">0 đ</div><div class="who">Thử nền tảng với một lớp nhỏ.</div>
+        <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>15 học sinh</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>1 khoá riêng tư</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>150 câu hỏi</li></ul>
+        <span class="btn ghost"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>Hạ về Free</span></div>
+      <div class="pl hi"><div class="nm">Premium <span class="tag">Gói của bạn</span></div><div class="pr">179.000 đ <small>/ tháng</small></div><div class="who">Cho giáo viên dạy vài lớp.</div>
+        <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>60 học sinh</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>10 khoá riêng tư</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>Giao diện riêng, buổi học trực tuyến</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>1 giáo viên phụ mỗi khoá</li></ul>
+        <span class="btn"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Gia hạn · hết hạn 17/11</span></div>
+      <div class="pl"><div class="nm">Ultra</div><div class="pr">529.000 đ <small>/ tháng</small></div><div class="who">Cho trung tâm, tổ bộ môn.</div>
+        <ul><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>200 học sinh</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>40 khoá riêng tư</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>Xuất Sổ điểm Excel</li><li><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>5 giáo viên phụ mỗi khoá</li></ul>
+        <span class="btn pri"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nâng lên Ultra</span></div>
+    </div>
+    <h3>So sánh chi tiết</h3>
+    <div class="tb"><div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Tìm tính năng<span class="kbd">/</span></div><span class="tgl"><i></i>Chỉ hiện điểm khác nhau</span></div>
+    <table><thead><tr><th>Tính năng</th><th>Free</th><th class="cur">Premium</th><th>Ultra</th></tr></thead>
+      <tbody><tr><td class="grp" colspan="4">Giảng dạy</td></tr>
+      <tr><td>Học sinh hoạt động</td><td>15</td><td class="cur">60</td><td>200</td></tr>
+      <tr><td>Khoá riêng tư</td><td>1</td><td class="cur">10</td><td>40</td></tr>
+      <tr><td>Giáo viên phụ mỗi khoá</td><td>0</td><td class="cur">1</td><td>5</td></tr>
+      <tr><td class="grp" colspan="4">Chấm điểm</td></tr>
+      <tr><td>Xuất Sổ điểm Excel</td><td class="no">—</td><td class="cur no">—</td><td class="yes">✓</td></tr></tbody></table>
+  </div>
+
+  <!-- ===================== /upgrade ===================== -->
+  <div class="stage">
+    <div class="url">/upgrade?plan=ultra — nâng từ Premium lên Ultra giữa kỳ</div>
+    <h1>Xác nhận nâng lên Ultra</h1>
+    <p class="sub">Số ngày còn lại của gói Premium được quy đổi thành tiền giảm.</p>
+    <div class="co">
+      <div class="rc">
+        <div class="bd">
+          <div class="row"><span class="k">Gói</span><span class="v"><b>Ultra</b> · hằng tháng</span></div>
+          <div class="row"><span class="k">Giá gói</span><span class="v">529.000 đ</span></div>
+          <div class="row"><span class="k">Quy đổi Premium</span><span class="v"><span class="minus">− 35.800 đ</span><small>6 ngày còn lại</small></span></div>
+          <div class="row"><span class="k">Mã giảm giá</span><span class="v"><span class="minus">− 50.000 đ</span><small>THAYCO50</small></span></div>
+          <div class="row"><span class="k">Hiệu lực</span><span class="v">11/11/2026 → 11/12/2026</span></div>
+        </div>
+        <div class="st"><div><div class="lbl">Cần thanh toán</div><div class="was">529.000 đ</div><div class="tot">443.200 đ</div></div>
+          <span class="pay"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M20 20h.01M17 17h3v3"/></svg>Thanh toán bằng VietQR</span></div>
+      </div>
+      <div class="side">
+        <div class="box"><div class="t"><svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.5 13.5V3.5h10l7.1 7.1a2 2 0 0 1 0 2.8Z"/><circle cx="8" cy="8" r="1.4"/></svg>Mã giảm giá</div>
+          <div class="code"><span class="inp">THAYCO50</span><span class="ap"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>Bỏ</span></div>
+          <div class="okline"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>Đã áp dụng: giảm 50.000 đ</div></div>
+        <div class="box"><div class="t"><svg class="i" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M2.5 10h19"/></svg>Phương thức</div>
+          <div class="meth"><div class="on">VietQR (chuyển khoản)<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg></div><div class="soon">MoMo <small>sắp có</small></div><div class="soon">VNPay <small>sắp có</small></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== /payment/result ===================== -->
+  <div class="stage">
+    <div class="url">/payment/result — thành công</div>
+    <div class="res">
+      <div class="stamp"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg></div>
+      <h1>Đã nâng lên Ultra</h1>
+      <p class="sub">Gói có hiệu lực ngay. Bạn có thể mở thêm lớp và xuất Sổ điểm Excel.</p>
+      <div class="rc">
+        <div class="bd">
+          <div class="row"><span class="k">Mã đơn</span><span class="v">LH1795121803</span></div>
+          <div class="row"><span class="k">Gói</span><span class="v">Ultra · hằng tháng</span></div>
+          <div class="row"><span class="k">Phương thức</span><span class="v">VietQR</span></div>
+          <div class="row"><span class="k">Hiệu lực đến</span><span class="v">11/12/2026</span></div>
+        </div>
+        <div class="st"><div><div class="lbl">Đã thanh toán</div><div class="tot">443.200 đ</div></div>
+          <span class="pay"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Về Bàn giáo viên</span></div>
+      </div>
+      <div class="three">
+        <div class="mini"><div class="stamp" style="border-color:#9A5A10;color:#9A5A10"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div><b>Đang chờ xác nhận</b>Chuyển khoản đã ghi nhận, admin đang đối soát. Trang tự cập nhật.</div>
+        <div class="mini"><div class="stamp" style="border-color:#B4432F;color:#B4432F"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></div><b>Thanh toán chưa thành công</b>Không có khoản nào bị trừ. <span style="color:#1E5B47;font-weight:700">↻ Thử lại</span></div>
+      </div>
+    </div>
+  </div>
+</div>

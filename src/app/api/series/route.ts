@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     });
     return jsonOk(series);
   } catch (error) {
-    return handleApiError(error, "GET /api/series");
+    return handleApiError(error, "GET /api/series", req);
   }
 }
 
@@ -66,6 +66,6 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch (error) {
-    return handleApiError(error, "POST /api/series");
+    return handleApiError(error, "POST /api/series", req);
   }
 }

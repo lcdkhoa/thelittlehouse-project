@@ -3,6 +3,7 @@ import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { getStudentDetail } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
+import ModernAlert from "@/components/ModernAlert";
 import RemoveStudentButton from "../RemoveStudentButton";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { ChartBarIcon, ClipboardCheckIcon, ClockIcon, GradeIcon } from "@/components/icons";
@@ -37,6 +38,11 @@ export default async function ClassroomStudentPage({
 
   return (
     <>
+      {detail.leftCourse ? (
+        <ModernAlert severity="info" sx={{ mb: 2 }}>
+          {t("teach.hub.student.leftCourse")}
+        </ModernAlert>
+      ) : null}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 2, mb: 3 }}
@@ -55,14 +61,16 @@ export default async function ClassroomStudentPage({
             </Typography>
           </Box>
         </Stack>
-        <RemoveStudentButton
-          courseId={courseId}
-          studentId={detail.user.id}
-          studentName={detail.user.name}
-          courseTitle={course.title}
-          label={t("teach.hub.student.removeFromClass")}
-          redirectTo={`/teach/classroom/${courseId}/students`}
-        />
+        {detail.leftCourse ? null : (
+          <RemoveStudentButton
+            courseId={courseId}
+            studentId={detail.user.id}
+            studentName={detail.user.name}
+            courseTitle={course.title}
+            label={t("teach.hub.student.removeFromClass")}
+            redirectTo={`/teach/classroom/${courseId}/students`}
+          />
+        )}
       </Stack>
 
       <StatStrip>

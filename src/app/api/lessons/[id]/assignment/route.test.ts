@@ -30,20 +30,31 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 vi.mock("@/configs/features", () => ({ FEATURES: { GRADING_RUBRIC: "grading_rubric" } }));
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
 
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedRequireFeature = vi.mocked(requireFeatureForTier);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
-function makeReq(body?: unknown): NextRequest {
-  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+function makeReq(body?: unknown, search = ""): NextRequest {
+  const url = `http://localhost/api/lessons/l1/assignment${search}`;
+  return {
+    headers: new Headers(),
+    nextUrl: new URL(url),
+    json: async () => body,
+  } as unknown as NextRequest;
 }
 
 const params = { params: Promise.resolve({ id: "l1" }) };
@@ -67,6 +78,75 @@ beforeEach(() => {
 });
 
 describe("GET /api/lessons/[id]/assignment", () => {
+  // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
+  it("khách không token + bài học thử: 200, stripped question hints, rate limit guest-assignment, không ghi DB", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, canView: true }));
+    prismaMock.assignment.findUnique.mockResolvedValue({
+      id: "a1",
+      maxPoints: 100,
+      questions: [
+        {
+          id: "q1",
+          prompt: "Explain",
+          sample: "Secret sample",
+          explanation: "Secret expl",
+          points: 100,
+        },
+      ],
+    });
+
+    const req = makeReq();
+    req.headers.set("x-forwarded-for", "198.51.100.33");
+    const res = await GET(req, params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.questions[0].sample).toBeUndefined();
+    expect(body.data.questions[0].explanation).toBeUndefined();
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-assignment:198.51.100.33", {
+      name: "assignment",
+      limit: 60,
+      windowSec: 60,
+    });
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+      guestToken: undefined,
+    });
+    expect(prismaMock.assignment.create).not.toHaveBeenCalled();
+    expect(prismaMock.assignment.update).not.toHaveBeenCalled();
+    expect(prismaMock.assignment.delete).not.toHaveBeenCalled();
+  });
+
+  it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, canView: false }));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("khách share hợp lệ + bài thứ hai PUBLIC: 200, truyền guestToken", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, canView: true }));
+    prismaMock.assignment.findUnique.mockResolvedValue({ id: "a1", maxPoints: 100 });
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    expect(res.status).toBe(200);
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+      guestToken: "valid-share",
+    });
+  });
+
+  it("học sinh ghi danh: 200 như cũ, không gọi rate limit khách", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, canView: true }));
+    prismaMock.assignment.findUnique.mockResolvedValue({ id: "a1", maxPoints: 100 });
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedEnforceRateLimit).not.toHaveBeenCalled();
+  });
+
   it("returns the assignment config", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false }));

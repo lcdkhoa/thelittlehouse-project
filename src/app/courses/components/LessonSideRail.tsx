@@ -14,6 +14,7 @@ import {
 } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { usePlayerSideRail } from "@/contexts/PlayerSideRailContext";
 import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import type { PlayerAttachment } from "@/utils/get-course-player";
 import AttachmentList from "./AttachmentList";
@@ -55,7 +56,7 @@ export default function LessonSideRail({
   lessonFiles = [],
   courseFiles = [],
   isGuest = false,
-  loginHref,
+  shareToken,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -80,19 +81,19 @@ export default function LessonSideRail({
   /** Tệp cấp khoá học — hiện ở mọi bài. */
   courseFiles?: PlayerAttachment[];
   /**
-   * Anonymous share-link guest (M5, audit 2026-08-05). Narrows the strip to
-   * ONLY the Files tab (Notes/Hints/Transcript stay authenticated-only, D-145)
-   * and tells `AttachmentList` to render locked downloads instead of live links.
+   * Anonymous share-link guest (D-443 #6/#7/#10): mọi tab đều mở, tải tệp qua
+   * shareToken, ghi chú cục bộ.
    */
   isGuest?: boolean;
-  /** Where a guest's locked download link sends them. Forwarded to AttachmentList. */
-  loginHref?: string;
+  shareToken?: string | null;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  // Khách không có tab Ghi chú (bị lọc khỏi `visibleTabs` dưới) — mở thẳng
-  // Tệp thay vì một tab họ không chạm tới được.
-  const [tab, setTab] = useState<TabKey>(isGuest ? "files" : "notes");
+  const sideRail = usePlayerSideRail();
+  const [localTab, setLocalTab] = useState<TabKey>("notes");
+  const tab = sideRail ? sideRail.tab : localTab;
+  const setTab = sideRail ? sideRail.setTab : setLocalTab;
+
   const [hints, setHints] = useState<HintsPayload | null>(null);
 
   useEffect(() => {
@@ -103,7 +104,8 @@ export default function LessonSideRail({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
+        const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
+        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints${qs}`);
         const json = await res.json();
         if (!cancelled && res.ok && json.success) setHints(json.data);
       } catch {
@@ -113,10 +115,12 @@ export default function LessonSideRail({
     return () => {
       cancelled = true;
     };
-  }, [hintsLessonId]);
+  }, [hintsLessonId, isGuest, shareToken]);
   // Closed by default (D-224): the rail starts as just the icon strip; clicking
   // a strip icon opens it, clicking the active icon (or the X) closes it again.
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = sideRail ? sideRail.open : localOpen;
+  const setOpen = sideRail ? sideRail.setOpen : setLocalOpen;
 
   // Newest first; a note on this lesson keeps its timestamp chip (seek in place).
   const sorted = useMemo(
@@ -157,9 +161,8 @@ export default function LessonSideRail({
     },
   ];
 
-  // M5 (audit 2026-08-05): khách chỉ được thấy Tệp — Ghi chú/Gợi ý/Phụ đề vẫn
-  // chỉ dành người đã đăng nhập (D-145).
-  const visibleTabs = isGuest ? TABS.filter((it) => it.key === "files") : TABS;
+  // D-443 #6/#7/#10: mọi tab đều mở cho khách
+  const visibleTabs = TABS;
 
   return (
     <Box
@@ -193,7 +196,7 @@ export default function LessonSideRail({
                   direction="row"
                   sx={{ alignItems: "center", justifyContent: "space-between" }}
                 >
-                  <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                     {t("courses.notes.fabLabel")}
                   </Typography>
                   <IconButton
@@ -255,7 +258,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.assignment.hintsTab")}
                 </Typography>
                 <IconButton
@@ -316,7 +319,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.notes.transcript")}
                 </Typography>
                 <IconButton
@@ -340,7 +343,7 @@ export default function LessonSideRail({
                 direction="row"
                 sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
               >
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                   {t("courses.notes.files")}
                 </Typography>
                 <IconButton
@@ -355,7 +358,7 @@ export default function LessonSideRail({
                 lessonFiles={lessonFiles}
                 courseFiles={courseFiles}
                 isGuest={isGuest}
-                loginHref={loginHref}
+                shareToken={shareToken}
               />
             </>
           ) : (
@@ -369,7 +372,10 @@ export default function LessonSideRail({
                   <XIcon size={16} />
                 </IconButton>
               </Stack>
-              <Typography variant="h6" sx={{ fontSize: "1rem", color: "text.primary", mb: 1 }}>
+              <Typography
+                variant="h6"
+                sx={{ fontSize: "var(--lh-text-lg)", color: "text.primary", mb: 1 }}
+              >
                 {tab === "transcript" ? t("courses.notes.transcript") : t("courses.notes.files")}
               </Typography>
               <Typography variant="body2">
@@ -419,7 +425,7 @@ export default function LessonSideRail({
                 background: selected ? "action.selected" : "transparent",
                 bgcolor: selected ? "primary.50" : "transparent",
                 color: selected ? "primary.main" : "text.secondary",
-                borderRadius: "12px",
+                borderRadius: "var(--lh-radius-sm)",
                 py: 1,
                 display: "flex",
                 flexDirection: "column",

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderWithProviders, screen, userEvent, waitFor } from "../../../test/render";
+import ModernDialog from "@/components/ModernDialog";
 import MediaLibraryPicker from "./MediaLibraryPicker";
 
 /** A single READY-ish asset row as returned by GET /api/media/assets. */
@@ -245,6 +246,7 @@ describe("MediaLibraryPicker — ModernFilter", () => {
     await screen.findByText("song.mp3");
 
     await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
+    await user.click(screen.getByLabelText("Từ ngày"));
     await user.click(await screen.findByRole("button", { name: "7 ngày qua" }));
     await user.click(screen.getByRole("button", { name: /áp dụng/i }));
 
@@ -282,5 +284,50 @@ describe("MediaLibraryPicker — ModernFilter", () => {
 
     await user.click(await screen.findByRole("button", { name: /bộ lọc/i }));
     expect(screen.getByRole("button", { name: /chưa dùng/i })).toBeInTheDocument();
+  });
+
+  describe("MediaLibraryPicker dialog keyboard behavior", () => {
+    it("Escape in the search with text keeps the dialog open", async () => {
+      stubAssets([asset({ name: "song.mp3" })]);
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderWithProviders(
+        <ModernDialog open onClose={onClose} title="Media Dialog">
+          <MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />
+        </ModernDialog>,
+        { locale: "en" },
+      );
+      await screen.findByText("song.mp3");
+
+      const searchInput = screen.getByRole("searchbox");
+      await user.type(searchInput, "test");
+      expect(searchInput).toHaveValue("test");
+
+      await user.keyboard("{Escape}");
+
+      expect(searchInput).toHaveValue("");
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByText("Media Dialog")).toBeInTheDocument();
+    });
+
+    it("Escape when the search is empty closes the dialog", async () => {
+      stubAssets([asset({ name: "song.mp3" })]);
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderWithProviders(
+        <ModernDialog open onClose={onClose} title="Media Dialog">
+          <MediaLibraryPicker kind="AUDIO" onPick={vi.fn()} />
+        </ModernDialog>,
+        { locale: "en" },
+      );
+      await screen.findByText("song.mp3");
+
+      const searchInput = screen.getByRole("searchbox");
+      await user.click(searchInput);
+
+      await user.keyboard("{Escape}");
+
+      expect(onClose).toHaveBeenCalled();
+    });
   });
 });

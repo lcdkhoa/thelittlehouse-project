@@ -51,6 +51,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ requestId, expiresAt }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/device-link");
+    return handleApiError(error, "POST /api/device-link", req);
   }
 }

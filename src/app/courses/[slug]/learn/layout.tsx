@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import AuthGuard from "@/components/AuthGuard";
 import { getCurrentUser } from "@/lib/auth";
+import { getTrialLesson } from "@/lib/course-trial";
 import { resolveShareGuest } from "@/lib/share-access";
 import ShareLinkNotice from "../../components/ShareLinkNotice";
 
@@ -59,5 +61,17 @@ export default async function LearnLayout({
     // giải thích). Một token đã xoay vòng KHÔNG được cướp quyền mà họ vốn có
     // bằng đường khác — đã ghi danh, chủ khoá, trợ giảng, admin.
   }
+
+  // Khách học thử bài đầu (D-444): không phiên, không share, có trial=1
+  const search = new URLSearchParams(path.split("?")[1] ?? "");
+  if (search.has("trial")) {
+    if (!(await getCurrentUser())) {
+      const { slug } = await params;
+      const trial = await getTrialLesson({ slug });
+      if (trial) return <>{children}</>;
+      redirect(`/courses/${slug}`);
+    }
+  }
+
   return <AuthGuard>{children}</AuthGuard>;
 }

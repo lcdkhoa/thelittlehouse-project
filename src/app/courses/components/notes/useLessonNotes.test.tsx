@@ -263,4 +263,118 @@ describe("useLessonNotes", () => {
     });
     expect(result.current.error).toBeNull();
   });
+
+  describe("guest mode (D-443 #10)", () => {
+    it("đọc, tạo, sửa, xoá trong localStorage guest-notes:{courseId} và không gọi API mạng", async () => {
+      const storedNote = {
+        id: "guest-1",
+        lessonId: "lesson-1",
+        courseId: "course-1",
+        body: "Ghi chú cũ",
+        anchor: null,
+        color: null,
+        timestampSec: null,
+        createdAt: "2026-07-15T00:00:00.000Z",
+        updatedAt: "2026-07-15T00:00:00.000Z",
+      };
+      localStorage.setItem("guest-notes:course-1", JSON.stringify([storedNote]));
+
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, courseId: "course-1" }),
+      );
+
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+      expect(result.current.notes).toEqual([storedNote]);
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Create
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Ghi chú mới" });
+      });
+      expect(created).toBeTruthy();
+      expect(created?.body).toBe("Ghi chú mới");
+      expect(result.current.notes).toHaveLength(2);
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Update
+      await act(async () => {
+        await result.current.update("guest-1", { body: "Đã sửa" });
+      });
+      expect(result.current.notes.find((n) => n.id === "guest-1")?.body).toBe("Đã sửa");
+      expect(fetch).not.toHaveBeenCalled();
+
+      // Remove
+      await act(async () => {
+        await result.current.remove("guest-1");
+      });
+      expect(result.current.notes.find((n) => n.id === "guest-1")).toBeUndefined();
+      expect(fetch).not.toHaveBeenCalled();
+
+      // LocalStorage should reflect the deletion
+      const raw = localStorage.getItem("guest-notes:course-1");
+      const list = JSON.parse(raw!);
+      expect((list as LessonNoteDto[]).find((n) => n.id === "guest-1")).toBeUndefined();
+    });
+
+    it("khách học thử ghi trial-notes, khách share ghi guest-notes (D-444 R2-M2)", async () => {
+      // 1. Khách share
+      const { result: shareResult } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, isTrial: false, courseId: "course-1" }),
+      );
+      await waitFor(() => expect(shareResult.current.loaded).toBe(true));
+      await act(async () => {
+        await shareResult.current.create({ body: "Share note" });
+      });
+      expect(localStorage.getItem("guest-notes:course-1")).toContain("Share note");
+      expect(localStorage.getItem("trial-notes:course-1")).toBeNull();
+
+      // 2. Khách học thử
+      const { result: trialResult } = renderHook(() =>
+        useLessonNotes("lesson-1", true, { isGuest: true, isTrial: true, courseId: "course-1" }),
+      );
+      await waitFor(() => expect(trialResult.current.loaded).toBe(true));
+      await act(async () => {
+        await trialResult.current.create({ body: "Trial note" });
+      });
+      expect(localStorage.getItem("trial-notes:course-1")).toContain("Trial note");
+      expect(localStorage.getItem("guest-notes:course-1")).not.toContain("Trial note");
+    });
+
+    it("tạo ghi chú học thử có id bắt đầu bằng trial-", async () => {
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, {
+          isGuest: true,
+          isTrial: true,
+          courseId: "course-trial-id",
+        }),
+      );
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Trial note" });
+      });
+
+      expect(created?.id).toMatch(/^trial-[^\s(){}=>]+$/);
+    });
+
+    it("tạo ghi chú khách share có id bắt đầu bằng guest-", async () => {
+      const { result } = renderHook(() =>
+        useLessonNotes("lesson-1", true, {
+          isGuest: true,
+          isTrial: false,
+          courseId: "course-share-id",
+        }),
+      );
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+
+      let created: LessonNoteDto | null = null;
+      await act(async () => {
+        created = await result.current.create({ body: "Share note" });
+      });
+
+      expect(created?.id).toMatch(/^guest-[^\s(){}=>]+$/);
+    });
+  });
 });

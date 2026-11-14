@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id: lessonId } = await params;
     const user = await requireAuth(req);
     // Teachers author, they don't learn (D-150). Owner preview never posts here
-    // (LessonActions keeps preview completion local).
+    // (LessonPane keeps preview completion local).
     assertLearner(user);
 
     const gate = await getLessonGate(lessonId, user);
@@ -64,6 +64,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk(progress);
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/progress");
+    return handleApiError(error, "POST /api/lessons/[id]/progress", req);
   }
 }

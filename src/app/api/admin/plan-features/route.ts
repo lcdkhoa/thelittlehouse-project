@@ -50,6 +50,6 @@ export async function PUT(req: NextRequest) {
     });
     return jsonOk(cell);
   } catch (error) {
-    return handleApiError(error, "PUT /api/admin/plan-features");
+    return handleApiError(error, "PUT /api/admin/plan-features", req);
   }
 }

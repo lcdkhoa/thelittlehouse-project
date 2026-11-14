@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const config = await prisma.courseProctorConfig.findUnique({ where: { courseId } });
     return jsonOk(config);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/proctor");
+    return handleApiError(error, "GET /api/courses/[id]/proctor", req);
   }
 }
 
@@ -39,6 +39,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     return jsonOk(saved);
   } catch (error) {
-    return handleApiError(error, "PUT /api/courses/[id]/proctor");
+    return handleApiError(error, "PUT /api/courses/[id]/proctor", req);
   }
 }

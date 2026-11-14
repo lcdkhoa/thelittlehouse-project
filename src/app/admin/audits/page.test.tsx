@@ -103,11 +103,11 @@ describe("/admin/audits — filter → query param", () => {
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.type(screen.getByPlaceholderText("Tìm trong nhóm…"), "Khóa người dùng");
+    await user.type(screen.getByPlaceholderText("Tìm trong nhóm…"), "Khoá người dùng");
 
     expect(screen.queryByRole("button", { name: "Tạo gói" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Khóa người dùng" }));
+    await user.click(screen.getByRole("button", { name: "Khoá người dùng" }));
     await apply(user);
 
     expect(lastFetchUrl()).toContain("action=user.ban");
@@ -118,7 +118,9 @@ describe("/admin/audits — filter → query param", () => {
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const url = lastFetchUrl();
@@ -127,17 +129,32 @@ describe("/admin/audits — filter → query param", () => {
     expect(url).toContain("to=");
   });
 
-  it("'Tuỳ chỉnh' chưa chọn ngày thì không thêm mốc nào", async () => {
+  it("khoảng ngày chưa chọn mốc thì không thêm mốc nào", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
 
     await openFilter(user);
-    await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh" }));
     await apply(user);
 
     const url = lastFetchUrl();
     expect(url).not.toContain("from=");
     expect(url).not.toContain("created=");
+  });
+
+  it("gỡ chip bộ lọc đang áp dụng cập nhật bộ lọc", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
+
+    await openFilter(user);
+    await user.click(screen.getByRole("button", { name: "Người dùng" }));
+    await apply(user);
+
+    expect(lastFetchUrl()).toContain("resource=user");
+
+    const removeChipBtn = screen.getByRole("button", { name: /gỡ lọc.*đối tượng/i });
+    await user.click(removeChipBtn);
+
+    expect(lastFetchUrl()).not.toContain("resource=user");
   });
 });
 
@@ -151,7 +168,9 @@ describe("/admin/audits — phân trang giữ filter", () => {
 
     await openFilter(user);
     await user.click(screen.getByRole("button", { name: "Người dùng" }));
-    await user.click(screen.getByRole("button", { name: "Hôm nay" }));
+    await user.click(screen.getByLabelText(/từ ngày/i));
+    const todayBtns = await screen.findAllByRole("button", { name: "Hôm nay" });
+    await user.click(todayBtns[0]);
     await apply(user);
 
     const hrefs = screen

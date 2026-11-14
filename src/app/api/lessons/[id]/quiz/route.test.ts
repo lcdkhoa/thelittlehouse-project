@@ -30,6 +30,11 @@ vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureFo
 
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
+
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
 vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
@@ -40,6 +45,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { verifyShareToken } from "@/lib/share-access";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -49,10 +55,15 @@ const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
-function makeReq(body?: unknown, url = "http://localhost/api/lessons/l1/quiz"): NextRequest {
+function makeReq(
+  body?: unknown,
+  url = "http://localhost/api/lessons/l1/quiz",
+  headers: Record<string, string> = {},
+): NextRequest {
   return {
-    headers: new Headers(),
+    headers: new Headers(headers),
     method: "PUT",
     url,
     nextUrl: new URL(url),
@@ -174,6 +185,85 @@ describe("GET /api/lessons/[id]/quiz", () => {
   // Đây là cổng ADMISSION, không phải cổng nội dung: token thay cho `canView`,
   // KHÔNG thay cho quyền nhân sự. Khách vẫn phải đi đường học sinh bên dưới.
   describe("guest via share token (D-233)", () => {
+    // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
+    it("khách không token + bài học thử: 200, stripped answers, rate limit theo IP, không ghi DB", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: true,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const req = makeReq();
+      req.headers.set("x-forwarded-for", "198.51.100.22");
+      const res = await GET(req, params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
+      expect(body.data.questions[0].explanation).toBeNull();
+      expect(enforceRateLimit).toHaveBeenCalledWith("guest-quiz:198.51.100.22", {
+        name: "quiz",
+        limit: 60,
+        windowSec: 60,
+      });
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        simulate: false,
+        guestToken: undefined,
+      });
+      expect(prismaMock.quiz.create).not.toHaveBeenCalled();
+      expect(prismaMock.quiz.update).not.toHaveBeenCalled();
+      expect(prismaMock.quiz.delete).not.toHaveBeenCalled();
+    });
+
+    it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: false,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(404);
+    });
+
+    it("khách share hợp lệ + bài thứ hai PUBLIC: 200", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue({
+        courseId: "c1",
+        ownerId: "u-owner",
+        canView: true,
+        isOwnerOrAdmin: false,
+        lock: { locked: false, reasons: [] },
+      } as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+      const res = await GET(makeReq(undefined, SHARE_URL), params);
+      expect(res.status).toBe(200);
+      expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
+        simulate: false,
+        guestToken: "tok",
+      });
+    });
+
+    it("học sinh ghi danh: 200 như cũ, không gọi rate limit khách", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-stu", role: "student" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      expect(res.status).toBe(200);
+      expect(enforceRateLimit).not.toHaveBeenCalled();
+    });
     it("phát đề cho khách có token hợp lệ trên khoá không xem được", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(sharedGate as never);
@@ -441,17 +531,27 @@ describe("GET /api/lessons/[id]/quiz", () => {
       expect(body.data.questions[0].audioMaxPlays).toBe(0);
     });
 
-    it("a guest gets NO budget at all (nothing to count against)", async () => {
+    it("a guest gets audio budget with audioPlaysUsed: 0 (D-443 #18)", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(learnerGate as never);
       prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
 
-      const res = await GET(makeReq(), params);
+      const res = await GET(
+        makeReq(undefined, "http://localhost/api/lessons/l1/quiz?share=tok", {
+          "x-forwarded-for": "198.51.100.99",
+        }),
+        params,
+      );
       const body = await res.json();
 
-      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+      expect(body.data.questions[0].audioMaxPlays).toBe(2);
+      expect(body.data.questions[0].audioPlaysUsed).toBe(0);
       // …and no pointless budget query is issued for them either.
       expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+        "guest-quiz:198.51.100.99",
+        expect.objectContaining({ name: "quiz", limit: 60, windowSec: 60 }),
+      );
     });
 
     it("the owner's preview gets no budget (the full record has no top-level budget fields)", async () => {

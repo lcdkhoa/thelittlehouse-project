@@ -49,6 +49,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonError(400, "Invalid kind");
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/certificate/upload");
+    return handleApiError(error, "POST /api/courses/[id]/certificate/upload", req);
   }
 }

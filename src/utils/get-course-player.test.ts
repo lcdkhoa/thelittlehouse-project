@@ -339,6 +339,28 @@ describe("getCoursePlayerData", () => {
     ]);
   });
 
+  it("(C-1) computes requiredTotal and requiredCompleted excluding optional lessons", async () => {
+    const l1 = lesson({ id: "l1", type: "READING", optional: false });
+    const l2 = lesson({ id: "l2", type: "READING", optional: false });
+    const l3 = lesson({ id: "l3", type: "READING", optional: false });
+    const lOpt1 = lesson({ id: "lo1", type: "READING", optional: true });
+    const lOpt2 = lesson({ id: "lo2", type: "READING", optional: true });
+    const mod = moduleRow({ lessons: [l1, l2, l3, lOpt1, lOpt2] });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [mod] }));
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([
+      { lessonId: "lo1", status: "COMPLETED" },
+      { lessonId: "lo2", status: "COMPLETED" },
+      { lessonId: "l1", status: "COMPLETED" },
+    ]);
+
+    const result = await getCoursePlayerData("course-1", student);
+    expect(result!.progress.total).toBe(5);
+    expect(result!.progress.completed).toBe(3);
+    expect(result!.progress.requiredTotal).toBe(3);
+    expect(result!.progress.requiredCompleted).toBe(1);
+  });
+
   it("does not flag hasRequiredQuiz when quiz has no questions", async () => {
     const videoLesson = lesson({
       id: "l2",

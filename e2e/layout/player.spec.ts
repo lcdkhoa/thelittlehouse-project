@@ -113,12 +113,12 @@ test.describe("trang học bài", () => {
         ).scrollTop > 400,
     );
 
-    const before = await page.locator("h2").first().textContent();
+    const before = await page.getByRole("heading", { level: 1 }).textContent();
     await page
       .getByRole("link", { name: /bài tiếp|next/i })
       .first()
       .click();
-    await expect(page.locator("h2").first()).not.toHaveText(before ?? "");
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(before ?? "");
 
     expect((await measure(page, "[data-testid='lesson-scroll']")).scrollTop).toBe(0);
     expect((await measure(page, APP_SCROLL)).scrollTop).toBe(0);

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
+import { getRequestBrand } from "@/brands/server";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getAllGroups } from "@/lib/help-content";
@@ -16,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Public help guide overview. Statically renderable for performance.
 export default async function HelpPage() {
   const t = await getT();
+  const brand = await getRequestBrand();
   const teacherGroups = getAllGroups("teacher");
   const studentGroups = getAllGroups("student");
 
@@ -24,7 +26,7 @@ export default async function HelpPage() {
       <PageHeader
         breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("help.title") }]}
         title={t("help.title")}
-        subtitle={t("help.subtitle")}
+        subtitle={t("help.subtitle", { brand: brand.siteName })}
       />
       <HelpOverviewGrid teacherGroups={teacherGroups} studentGroups={studentGroups} />
     </Box>

@@ -61,6 +61,6 @@ export async function GET(req: NextRequest) {
 
     return jsonOk({ orders, total });
   } catch (err) {
-    return handleApiError(err, "admin:list-orders");
+    return handleApiError(err, "admin:list-orders", req);
   }
 }

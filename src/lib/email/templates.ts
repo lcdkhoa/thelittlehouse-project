@@ -1,5 +1,7 @@
 import { getBrand } from "@/brands/registry";
 import type { BrandConfig } from "@/brands/types";
+import { deriveStatus } from "@/lib/observability/issue-status";
+import type { ErrorGroup } from "@/lib/observability/log-reader";
 import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
@@ -368,7 +370,7 @@ export function adminOrderNotificationEmail(
 ): EmailMessage {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const adminUrl = `${appUrl}/admin/orders?status=PENDING`;
-  const subject = `[Ngôi Nhà Nhỏ] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
+  const subject = `[${BRAND}] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
   const heading = "Yêu cầu thanh toán đơn hàng mới";
   const safeName = escapeHtml(user.name || "Chưa đặt tên");
   const safeEmail = escapeHtml(user.email);
@@ -391,7 +393,7 @@ export function adminOrderNotificationEmail(
       cta: { label: "Xem & Duyệt Đơn Hàng", url: adminUrl },
       outro:
         "💡 Hãy chắc chắn rằng bạn đã nhận được tiền trong tài khoản ngân hàng trước khi kích hoạt gói thành viên.",
-      footnote: "© Ngôi Nhà Nhỏ Admin System",
+      footnote: `© ${BRAND} Admin System`,
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
     text: `Đơn hàng mới: ${order.orderCode}\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nXem và duyệt tại: ${adminUrl}`,
@@ -411,7 +413,7 @@ export function adminOrderAutoActivatedEmail(
 ): EmailMessage {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const adminUrl = `${appUrl}/admin/orders?q=${order.orderCode}`;
-  const subject = `[Ngôi Nhà Nhỏ] Đơn hàng ${order.orderCode} đã tự động kích hoạt`;
+  const subject = `[${BRAND}] Đơn hàng ${order.orderCode} đã tự động kích hoạt`;
   const heading = "Đơn hàng đã tự động kích hoạt";
   const safeName = escapeHtml(user.name || "Chưa đặt tên");
   const safeEmail = escapeHtml(user.email);
@@ -434,7 +436,7 @@ export function adminOrderAutoActivatedEmail(
       cta: { label: "Xem Đơn Hàng", url: adminUrl },
       outro:
         "🔍 Hãy đối chiếu giao dịch này với sao kê ngân hàng. Nếu bạn KHÔNG thấy khoản tiền tương ứng, kiểm tra lại webhook ngay — có thể secret đã bị lộ.",
-      footnote: "© Ngôi Nhà Nhỏ Admin System",
+      footnote: `© ${BRAND} Admin System`,
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
     text: `Đơn hàng ${order.orderCode} đã TỰ ĐỘNG kích hoạt qua webhook VietQR.\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nĐối chiếu sao kê và xem chi tiết tại: ${adminUrl}`,
@@ -456,10 +458,10 @@ export function ownerTransferInviteEmail(
   const deadline = input.expiresAt.toLocaleDateString("vi-VN");
   return {
     to,
-    subject: `[${brand.email.name}] Lời mời nhận quyền sở hữu khóa học "${input.courseTitle}"`,
+    subject: `[${brand.email.name}] Lời mời nhận quyền sở hữu khoá học "${input.courseTitle}"`,
     html: layout({
-      heading: "Lời mời nhận quyền sở hữu khóa học",
-      intro: `<strong>${from}</strong> muốn chuyển quyền sở hữu khóa học <strong>${course}</strong> cho bạn. Hãy xem kỹ những thay đổi sẽ xảy ra trước khi đồng ý — sau khi nhận, khóa học thuộc về bạn và các tính năng của khóa sẽ được tính theo gói của bạn. Lời mời hết hạn ngày ${deadline}.`,
+      heading: "Lời mời nhận quyền sở hữu khoá học",
+      intro: `<strong>${from}</strong> muốn chuyển quyền sở hữu khoá học <strong>${course}</strong> cho bạn. Hãy xem kỹ những thay đổi sẽ xảy ra trước khi đồng ý — sau khi nhận, khoá học thuộc về bạn và các tính năng của khoá sẽ được tính theo gói của bạn. Lời mời hết hạn ngày ${deadline}.`,
       cta: { label: "Xem lời mời", url: input.url },
       outro: "Nếu bạn không mong đợi lời mời này, hãy bỏ qua email — lời mời sẽ tự hết hạn.",
       footnote: `© ${brand.email.name}`,
@@ -467,7 +469,7 @@ export function ownerTransferInviteEmail(
       brandName: brand.email.name,
       brandPrimary: brand.ramps.primary[600],
     }),
-    text: `${input.fromName} muốn chuyển quyền sở hữu khóa học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
+    text: `${input.fromName} muốn chuyển quyền sở hữu khoá học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
   };
 }
 
@@ -480,15 +482,15 @@ export function ownerTransferResultEmail(
   const course = escapeHtml(input.courseTitle);
   const who = escapeHtml(input.toName);
   const heading = input.accepted
-    ? "Khóa học đã được chuyển giao"
+    ? "Khoá học đã được chuyển giao"
     : "Lời mời chuyển giao bị từ chối";
   const intro = input.accepted
-    ? `<strong>${who}</strong> đã nhận quyền sở hữu khóa học <strong>${course}</strong>. ${
+    ? `<strong>${who}</strong> đã nhận quyền sở hữu khoá học <strong>${course}</strong>. ${
         input.keepAsCoTeacher
-          ? "Bạn vẫn ở lại khóa học với vai trò trợ giảng."
-          : "Bạn không còn quyền truy cập khóa học này."
+          ? "Bạn vẫn ở lại khoá học với vai trò giáo viên phụ."
+          : "Bạn không còn quyền truy cập khoá học này."
       }`
-    : `<strong>${who}</strong> đã từ chối nhận quyền sở hữu khóa học <strong>${course}</strong>. Khóa học vẫn thuộc về bạn.`;
+    : `<strong>${who}</strong> đã từ chối nhận quyền sở hữu khoá học <strong>${course}</strong>. Khoá học vẫn thuộc về bạn.`;
   return {
     to,
     subject: `[${brand.email.name}] ${heading}: "${input.courseTitle}"`,
@@ -496,12 +498,222 @@ export function ownerTransferResultEmail(
       heading,
       intro,
       outro: input.accepted
-        ? "Lưu ý: ảnh bạn đã tải lên vẫn nằm trong thư viện của bạn — nếu xoá, ảnh trong bài học của khóa sẽ hỏng."
+        ? "Lưu ý: ảnh bạn đã tải lên vẫn nằm trong thư viện của bạn — nếu xoá, ảnh trong bài học của khoá sẽ hỏng."
         : "Bạn có thể gửi lại lời mời cho một giáo viên khác bất cứ lúc nào.",
       footnote: `© ${brand.email.name}`,
       brandName: brand.email.name,
       brandPrimary: brand.ramps.primary[600],
     }),
     text: `${heading}: "${input.courseTitle}" — ${input.toName}`,
+  };
+}
+
+function formatIncidentLabel(key: string): string {
+  if (key === "db") return "Cơ sở dữ liệu không trả lời";
+  if (key === "logdir") return "Thư mục log không ghi được";
+  if (key.startsWith("cron:")) {
+    const parts = key.split(":");
+    const name = parts[1] ?? "";
+    const state = parts[2] ?? "";
+    if (state === "failed") return `Cron ${name} hỏng`;
+    if (state === "overdue") return `Cron ${name} quá giờ`;
+    if (state === "hung") return `Cron ${name} treo`;
+    return `Cron ${name} (${state})`;
+  }
+  return key;
+}
+
+export function healthIncidentEmail(
+  to: string,
+  opts: { opened: string[]; closed: string[]; appUrl?: string },
+): EmailMessage {
+  const appUrl = opts.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const healthUrl = `${appUrl}/admin/health`;
+
+  const opened = opts.opened;
+  const closed = opts.closed;
+
+  const isRecoveredOnly = opened.length === 0 && closed.length > 0;
+  const subject = isRecoveredOnly
+    ? `[${BRAND}] Sự cố hệ thống đã được xử lý (đã ổn lại)`
+    : `[${BRAND}] Cảnh báo sự cố hệ thống (${opened.length} sự cố)`;
+
+  const heading = isRecoveredOnly ? "Sự cố hệ thống đã ổn lại" : "Cảnh báo sự cố hệ thống";
+
+  let bodyHtml = "";
+  let bodyText = "";
+
+  if (opened.length > 0) {
+    bodyHtml += `<p style="font-size: 15px; line-height: 1.6; color: ${C.heading}; margin: 0 0 8px 0; font-weight: 600;">Phát hiện sự cố mới:</p><ul style="margin: 0 0 16px 0; padding-left: 20px; color: ${C.body}; font-size: 14px; line-height: 1.6;">`;
+    bodyText += "Sự cố mới:\n";
+    for (const key of opened) {
+      const label = formatIncidentLabel(key);
+      bodyHtml += `<li><strong>${escapeHtml(label)}</strong></li>`;
+      bodyText += `- ${label}\n`;
+    }
+    bodyHtml += `</ul>`;
+  }
+
+  if (closed.length > 0) {
+    bodyHtml += `<p style="font-size: 15px; line-height: 1.6; color: ${C.heading}; margin: 0 0 8px 0; font-weight: 600;">Sự cố đã được xử lý (đã ổn lại):</p><ul style="margin: 0 0 16px 0; padding-left: 20px; color: ${C.body}; font-size: 14px; line-height: 1.6;">`;
+    bodyText += "Sự cố đã ổn lại:\n";
+    for (const key of closed) {
+      const label = formatIncidentLabel(key);
+      bodyHtml += `<li>${escapeHtml(label)}</li>`;
+      bodyText += `- ${label}\n`;
+    }
+    bodyHtml += `</ul>`;
+  }
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: bodyHtml,
+      cta: { label: "Xem tình trạng hệ thống", url: healthUrl },
+      outro: "Thông báo tự động từ cron health-check mỗi 15 phút.",
+      footnote: `© ${BRAND} System Health`,
+      fallbackLabel: "Xem chi tiết tại link dưới đây:",
+    }),
+    text: `${heading}\n\n${bodyText}\nXem chi tiết tại: ${healthUrl}`,
+  };
+}
+
+export function errorBulletinEmail(
+  to: string,
+  opts: {
+    groups: ErrorGroup[];
+    issues?: Map<
+      string,
+      {
+        status: "OPEN" | "RESOLVED" | "IGNORED";
+        resolvedAt: Date | null;
+        resolvedVersion?: string | null;
+      }
+    >;
+    appUrl?: string;
+  },
+): EmailMessage {
+  const appUrl = opts.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const { groups, issues } = opts;
+
+  const subject = `[${BRAND}] Bản tin lỗi hệ thống (${groups.length} lỗi cần xem)`;
+  const heading = "Bản tin lỗi hệ thống (500)";
+
+  let listHtml = `<div style="margin: 20px 0;">`;
+  let listText = "";
+
+  for (const group of groups) {
+    const issue = issues?.get(group.fp) ?? null;
+    const status = deriveStatus(issue, new Date(group.lastSeen));
+
+    let statusText = "Mới";
+    let extraVersionInfo = "";
+
+    if (status === "regressed") {
+      statusText = "Tái phát";
+      const resolvedV = issue?.resolvedVersion;
+      const currentV = group.latest?.version;
+      if (resolvedV && currentV) {
+        extraVersionInfo = ` (đã sửa ở ${resolvedV}, tái phát ở ${currentV})`;
+      } else if (resolvedV) {
+        extraVersionInfo = ` (đã sửa ở ${resolvedV})`;
+      }
+    }
+
+    const detailUrl = `${appUrl}/admin/health/errors/${group.fp}`;
+    const safeMsg = escapeHtml(group.msg);
+    const safeRoute = group.route ? escapeHtml(group.route) : null;
+    const safeExtra = escapeHtml(extraVersionInfo);
+
+    listHtml += `
+      <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 16px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; color: ${C.strong};">
+        <div style="margin-bottom: 6px;">
+          <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; background-color: ${status === "regressed" ? "#fee2e2" : "#fef3c7"}; color: ${status === "regressed" ? "#991b1b" : "#92400e"};">
+            ${statusText}${safeExtra}
+          </span>
+          <span style="color: ${C.muted}; font-size: 12px; margin-left: 8px;">${group.count} lần</span>
+          ${safeRoute ? `<span style="color: ${C.muted}; font-size: 12px; margin-left: 8px; font-family: monospace;">${safeRoute}</span>` : ""}
+        </div>
+        <div style="font-family: monospace; font-size: 13px; color: ${C.heading}; margin-bottom: 8px; word-break: break-all;">
+          ${safeMsg}
+        </div>
+        <div style="font-size: 12px;">
+          <a href="${detailUrl}" style="color: ${C.primary}; text-decoration: none; font-weight: 600;">Xem chi tiết lỗi &rarr;</a>
+        </div>
+      </div>
+    `;
+
+    listText += `- [${statusText}${extraVersionInfo}] ${group.msg} (${group.count} lần, route: ${group.route ?? "N/A"})\n  Chi tiết: ${detailUrl}\n\n`;
+  }
+
+  listHtml += `</div>`;
+
+  const intro = `<p style="font-size: 15px; line-height: 1.6; color: ${C.body}; margin: 0 0 16px 0;">Hệ thống ghi nhận <strong>${groups.length}</strong> lỗi mới hoặc tái phát cần kiểm tra:</p>${listHtml}`;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro,
+      cta: { label: "Mở danh sách lỗi", url: `${appUrl}/admin/health?tab=errors` },
+      outro:
+        "Bản tin tự động gửi từ cron health-check mỗi 15 phút khi có lỗi 500 mới hoặc tái phát.",
+      footnote: `© ${BRAND} System Health`,
+      fallbackLabel: "Xem danh sách lỗi tại link dưới đây:",
+    }),
+    text: `${heading}\n\n${listText}\nQuản lý tại: ${appUrl}/admin/health?tab=errors`,
+  };
+}
+
+/**
+ * Sent to a user when sign-ins across distinct IP addresses in 24 hours exceed
+ * their plan's device limit. Contains both Vietnamese and English copy and points
+ * to the password change page at /account/security.
+ */
+export function loginWarningEmail(
+  to: string,
+  data: { deviceCount: number; limit: number; planName: string; appUrl: string },
+): EmailMessage {
+  const accountSecurityUrl = `${data.appUrl}/account/security`;
+  const safePlanName = escapeHtml(data.planName);
+  const subject = `[${BRAND}] Cảnh báo đăng nhập / Sign-in warning`;
+  const heading = "Cảnh báo đăng nhập tài khoản / Sign-in Warning";
+
+  const viText = `Tài khoản của bạn đăng nhập từ <strong>${data.deviceCount} thiết bị trong 24 giờ</strong>, vượt giới hạn <strong>${data.limit} thiết bị</strong> của gói <strong>${safePlanName}</strong>. Nếu không phải bạn, hãy đổi mật khẩu ngay để bảo vệ tài khoản.`;
+  const enText = `Your account was signed in from <strong>${data.deviceCount} devices in the last 24 hours</strong>, exceeding the device limit of <strong>${data.limit}</strong> for the <strong>${safePlanName}</strong> plan. If this was not you, please change your password immediately to protect your account.`;
+
+  const detailsHtml = `
+    <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.6; color: ${C.strong};">
+      <div style="margin-bottom: 16px;">
+        <p style="margin: 0 0 8px 0; font-weight: 600; color: ${C.primary};">Tiếng Việt:</p>
+        <p style="margin: 0;">${viText}</p>
+      </div>
+      <div style="border-top: 1px dashed ${C.border}; padding-top: 16px;">
+        <p style="margin: 0 0 8px 0; font-weight: 600; color: ${C.primary};">English:</p>
+        <p style="margin: 0;">${enText}</p>
+      </div>
+    </div>
+  `;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: detailsHtml,
+      cta: { label: "Đổi mật khẩu / Change password", url: accountSecurityUrl },
+      outro:
+        "Nếu bạn vừa đăng nhập từ nhiều mạng hoặc thiết bị khác nhau, bạn có thể bỏ qua cảnh báo này.",
+      footnote: `© ${BRAND} Account Security`,
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
+    }),
+    text:
+      `CẢNH BÁO ĐĂNG NHẬP / SIGN-IN WARNING\n\n` +
+      `Tài khoản của bạn đăng nhập từ ${data.deviceCount} thiết bị trong 24 giờ, vượt giới hạn ${data.limit} thiết bị của gói ${data.planName}. Nếu không phải bạn, hãy đổi mật khẩu ngay.\n\n` +
+      `Your account was signed in from ${data.deviceCount} devices in the last 24 hours, exceeding the device limit of ${data.limit} for the ${data.planName} plan. If this was not you, please change your password immediately.\n\n` +
+      `Đổi mật khẩu / Change password: ${accountSecurityUrl}`,
   };
 }

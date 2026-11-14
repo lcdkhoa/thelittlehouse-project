@@ -46,6 +46,13 @@ export interface DateTimePreset {
   get: () => Date;
 }
 
+export interface DateRangePreset {
+  /** key dưới `datetimePicker.rangePreset.*` */
+  labelKey: string;
+  /** Mốc khoảng, tính lúc bấm. `to` có thể null (khoảng mở đến hôm nay). */
+  getRange: () => [Date, Date | null];
+}
+
 export interface ModernDateTimePickerProps {
   mode?: DateTimePickerMode;
   value?: DateTimePickerValue;
@@ -81,6 +88,10 @@ export interface ModernDateTimePickerProps {
   numberOfMonths?: 1 | 2;
   /** Future-scheduling quick picks. `false` hides the rail. */
   presets?: DateTimePreset[] | false;
+  /** Quick range presets (e.g. filter presets). When non-empty in mode="date", replaces `presets`. */
+  rangePresets?: DateRangePreset[];
+  /** Callback invoked when a range preset is clicked. Closes the popover without firing `onChange`. */
+  onRangePreset?: (range: [Date, Date | null], preset: DateRangePreset) => void;
   /** display format; defaults by mode. */
   format?: string;
   size?: "small" | "medium";
@@ -337,6 +348,8 @@ export default function ModernDateTimePicker({
   weekStartsOn = 1,
   numberOfMonths = 2,
   presets,
+  rangePresets,
+  onRangePreset,
   format,
   size = "medium",
   placeholder,
@@ -473,8 +486,10 @@ export default function ModernDateTimePicker({
     return false;
   };
 
+  const hasRangePresets = mode === "date" && Boolean(rangePresets && rangePresets.length > 0);
   const presetList = presets === false ? [] : (presets ?? DEFAULT_PRESETS);
-  const showPresets = presetList.length > 0 && mode !== "range" && mode !== "time";
+  const showPresets =
+    hasRangePresets || (presetList.length > 0 && mode !== "range" && mode !== "time");
 
   // ── styles ──
   const dow = useMemo(() => {
@@ -501,7 +516,7 @@ export default function ModernDateTimePicker({
             key={i}
             sx={{
               textAlign: "center",
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
               color: "text.disabled",
               pb: 0.75,
@@ -533,7 +548,7 @@ export default function ModernDateTimePicker({
                 cursor: dis ? "not-allowed" : "pointer",
                 display: "grid",
                 placeItems: "center",
-                fontSize: 13,
+                fontSize: "var(--lh-text-sm)",
                 fontWeight: s.dim ? 500 : 600,
                 fontVariantNumeric: "tabular-nums",
                 fontFamily: "var(--font-body)",
@@ -591,7 +606,9 @@ export default function ModernDateTimePicker({
   const timeBlock = (standalone: boolean) => (
     <Box sx={{ px: 1.75, py: 1, display: "flex", flexDirection: "column", position: "relative" }}>
       {standalone ? (
-        <Typography sx={{ textAlign: "center", fontWeight: 800, fontSize: 14, mb: 1 }}>
+        <Typography
+          sx={{ textAlign: "center", fontWeight: 800, fontSize: "var(--lh-text-md)", mb: 1 }}
+        >
           {t("datetimePicker.selectTime")}
         </Typography>
       ) : (
@@ -699,7 +716,12 @@ export default function ModernDateTimePicker({
       }}
     >
       <Typography
-        sx={{ flex: 1, fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+        sx={{
+          flex: 1,
+          fontSize: "var(--lh-text-xs)",
+          color: "text.secondary",
+          fontVariantNumeric: "tabular-nums",
+        }}
       >
         {displayText ? (
           <>
@@ -765,7 +787,9 @@ export default function ModernDateTimePicker({
   );
 
   const monthTitle = (m: Date) => (
-    <Typography sx={{ fontWeight: 800, fontSize: 14, textAlign: "center", flex: 1 }}>
+    <Typography
+      sx={{ fontWeight: 800, fontSize: "var(--lh-text-md)", textAlign: "center", flex: 1 }}
+    >
       {fmtDate(m, "LLLL yyyy", { locale: dfLocale })}
     </Typography>
   );
@@ -824,7 +848,7 @@ export default function ModernDateTimePicker({
             // small: py 1 + 15px line + 1.5px borders measured 44px, over the 40px minHeight
             // that `size="small"` promises — 4px lands the trigger on 40.
             py: size === "small" ? "4px" : 1,
-            fontSize: 15,
+            fontSize: "var(--lh-text-base)",
             fontFamily: "var(--font-body)",
             fontVariantNumeric: "tabular-nums",
             color: displayText ? "text.primary" : "text.disabled",
@@ -848,7 +872,7 @@ export default function ModernDateTimePicker({
               transform: "translateY(-50%)",
               px: 0.75,
               background: th.palette.background.paper,
-              fontSize: 12,
+              fontSize: "var(--lh-text-xs)",
               fontWeight: 700,
               color: error ? "error.main" : open ? "primary.main" : "text.secondary",
               pointerEvents: "none",
@@ -861,7 +885,12 @@ export default function ModernDateTimePicker({
       {helperText && (
         <Typography
           id={helperId}
-          sx={{ mt: 0.5, ml: 0.5, fontSize: 12, color: error ? "error.main" : "text.disabled" }}
+          sx={{
+            mt: 0.5,
+            ml: 0.5,
+            fontSize: "var(--lh-text-xs)",
+            color: error ? "error.main" : "text.disabled",
+          }}
         >
           {helperText}
         </Typography>
@@ -908,7 +937,7 @@ export default function ModernDateTimePicker({
                       flex: 1,
                       py: 1,
                       px: 1.25,
-                      fontSize: 13,
+                      fontSize: "var(--lh-text-sm)",
                       fontWeight: d ? 700 : 600,
                       fontVariantNumeric: "tabular-nums",
                       textAlign: "center",
@@ -996,29 +1025,63 @@ export default function ModernDateTimePicker({
                   >
                     {t("datetimePicker.quickPick")}
                   </Typography>
-                  {presetList
-                    .filter(
-                      (p) =>
-                        mode !== "date" || !["now", "todayEnd", "tomorrow9"].includes(p.labelKey),
-                    )
-                    .map((p) => (
-                      <Button
-                        key={p.labelKey}
-                        onClick={() => applyPreset(p)}
-                        sx={{
-                          justifyContent: "flex-start",
-                          textTransform: "none",
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: "text.secondary",
-                          px: 1.25,
-                          py: 1,
-                          "&:hover": { color: "text.primary", bgcolor: "action.hover" },
-                        }}
-                      >
-                        {t(`datetimePicker.${p.labelKey}`, undefined) || p.labelKey}
-                      </Button>
-                    ))}
+                  {hasRangePresets
+                    ? rangePresets!.map((rp) => {
+                        const fullKey = rp.labelKey.startsWith("datetimePicker.")
+                          ? rp.labelKey
+                          : rp.labelKey.startsWith("rangePreset.")
+                            ? `datetimePicker.${rp.labelKey}`
+                            : `datetimePicker.rangePreset.${rp.labelKey}`;
+                        const translated = t(fullKey, undefined);
+                        const label = translated !== fullKey ? translated : rp.labelKey;
+                        return (
+                          <Button
+                            key={rp.labelKey}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const r = rp.getRange();
+                              onRangePreset?.(r, rp);
+                              closePop();
+                            }}
+                            sx={{
+                              justifyContent: "flex-start",
+                              textTransform: "none",
+                              fontSize: "var(--lh-text-sm)",
+                              fontWeight: 600,
+                              color: "text.secondary",
+                              px: 1.25,
+                              py: 1,
+                              "&:hover": { color: "text.primary", bgcolor: "action.hover" },
+                            }}
+                          >
+                            {label}
+                          </Button>
+                        );
+                      })
+                    : presetList
+                        .filter(
+                          (p) =>
+                            mode !== "date" ||
+                            !["now", "todayEnd", "tomorrow9"].includes(p.labelKey),
+                        )
+                        .map((p) => (
+                          <Button
+                            key={p.labelKey}
+                            onClick={() => applyPreset(p)}
+                            sx={{
+                              justifyContent: "flex-start",
+                              textTransform: "none",
+                              fontSize: "var(--lh-text-sm)",
+                              fontWeight: 600,
+                              color: "text.secondary",
+                              px: 1.25,
+                              py: 1,
+                              "&:hover": { color: "text.primary", bgcolor: "action.hover" },
+                            }}
+                          >
+                            {t(`datetimePicker.${p.labelKey}`, undefined) || p.labelKey}
+                          </Button>
+                        ))}
                 </Stack>
               )}
               <Box>

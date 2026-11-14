@@ -2,7 +2,6 @@
 
 import { Box } from "@mui/material";
 import type { ComponentType } from "react";
-import { radius } from "@/styles/brand.config";
 import { toQuestionType, type QuestionType } from "@/lib/validation";
 import {
   RadioDotIcon,
@@ -54,7 +53,7 @@ export function QuestionTypeIcon({ type, size = 34 }: { type: string; size?: num
       sx={(theme) => ({
         width: size,
         height: size,
-        borderRadius: `${radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         display: "grid",
         placeItems: "center",
         flexShrink: 0,

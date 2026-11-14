@@ -38,6 +38,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/audit");
+    return handleApiError(error, "POST /api/admin/audit", req);
   }
 }
