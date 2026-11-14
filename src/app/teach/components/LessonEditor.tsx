@@ -177,6 +177,7 @@ export default function LessonEditor({
   const [lockTried, setLockTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorTick, setErrorTick] = useState(0);
   const [metaFieldErrors, setMetaFieldErrors] = useState<Record<string, string>>({});
   const [outlineOpen, setOutlineOpen] = useState<boolean>(true);
   useEffect(() => {
@@ -228,6 +229,7 @@ export default function LessonEditor({
       return;
     }
     setError(serverErrorMessage(t, e, t("teach.common.genericError")));
+    setErrorTick((n) => n + 1);
   };
   // Metadata now lives in a right-side drawer (mirrors the Course details
   // drawer) so the content editor gets the full working area.
@@ -801,6 +803,7 @@ export default function LessonEditor({
               .map(([, msg]) => msg);
             if (unmapped.length > 0) {
               setError(unmapped.join(" · "));
+              setErrorTick((n) => n + 1);
             }
             return;
           }
@@ -982,6 +985,7 @@ export default function LessonEditor({
         dirty={dialogDirty}
         saving={busy}
         error={error}
+        errorTick={errorTick}
         onClearError={() => setError(null)}
         onClose={() => setInfoOpen(false)}
         onSave={() => {

@@ -28,6 +28,7 @@ export interface LessonConfigDialogProps {
   dirty: boolean;
   saving: boolean;
   error?: string | null;
+  errorTick?: number;
   onClearError?: () => void;
 }
 
@@ -43,6 +44,7 @@ export default function LessonConfigDialog({
   dirty,
   saving,
   error,
+  errorTick,
   onClearError,
 }: LessonConfigDialogProps) {
   const { t } = useLocale();
@@ -54,7 +56,7 @@ export default function LessonConfigDialog({
     if (error) {
       errorBannerRef.current?.scrollIntoView?.({ block: "nearest" });
     }
-  }, [error]);
+  }, [error, errorTick]);
   const visibleSections = useMemo(() => sections.filter((s) => !s.hidden), [sections]);
   const [activeId, setActiveId] = useState<string>(() => visibleSections[0]?.id ?? "");
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);

@@ -1040,6 +1040,42 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     });
   });
 
+  it("M4d: saving twice with the same error string re-scrolls the error banner", async () => {
+    const user = userEvent.setup();
+    const scrollSpy = vi.fn();
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollSpy;
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({
+          ok: false,
+          status: 400,
+          json: async () => ({ success: false, error: "Same error" }),
+        })),
+      );
+      renderEditor();
+      await openDrawer(user);
+      const titleInput = screen.getByDisplayValue("Reading lesson");
+      await user.clear(titleInput);
+      await user.type(titleInput, "Updated");
+
+      await user.click(save());
+      const dialog = screen.getByRole("dialog");
+      await waitFor(() => {
+        expect(within(dialog).getByRole("alert")).toBeInTheDocument();
+      });
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      await user.click(save());
+      await waitFor(() => {
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      Element.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
   it("M4c: discardDialogChanges clears error so no error banner remains", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
