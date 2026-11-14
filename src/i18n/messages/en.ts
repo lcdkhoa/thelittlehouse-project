@@ -2324,7 +2324,7 @@ export const en: Messages = {
       settings: "Settings",
       heading: "Set up & run the course",
       pendingChanges: "Unsaved changes: {count}",
-      filesState: "{count} files",
+      filesState: "Files: {count}",
       coTeachersState: "{teachers} co-teachers · {posts} announcements",
       certOn: "On · {count} certificates issued",
       certOff: "Off",
