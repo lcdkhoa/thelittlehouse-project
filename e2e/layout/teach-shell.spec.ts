@@ -119,9 +119,10 @@ test.describe("khung giáo viên", () => {
 
   for (const vp of VIEWPORTS) {
     test(`dải rail ở ${vp.name} không làm trang tràn ngang và không xuống dòng`, async () => {
-      // 1. Đặt viewport và mở /teach
+      // 1. Đặt viewport và mở /teach, sau đó mở drawer điều hướng (dưới 900px rail ẩn trong drawer)
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await gotoAndConfirm(page, "/teach", /^\/teach$/);
+      await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
       await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
 
       // 2. T3: assert avatar trong header có nhãn gói (PREM hoặc ULTRA hiển thị)
