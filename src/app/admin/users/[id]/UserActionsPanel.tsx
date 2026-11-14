@@ -894,12 +894,17 @@ export default function UserActionsPanel({
                         limit: loginsData.stats.limit,
                         tier: t(`admin.tiers.${loginsData.stats.tier}`),
                       })}
-                    </Box>{" "}
-                    {t("admin.detail.deviceWarningLastSent", {
-                      time: loginsData.stats.lastWarningAt
-                        ? formatDate(loginsData.stats.lastWarningAt, locale, { withTime: true })
-                        : t("admin.detail.warningNeverSent"),
-                    })}
+                    </Box>
+                    {user.role !== "admin" && (
+                      <>
+                        {" "}
+                        {t("admin.detail.deviceWarningLastSent", {
+                          time: loginsData.stats.lastWarningAt
+                            ? formatDate(loginsData.stats.lastWarningAt, locale, { withTime: true })
+                            : t("admin.detail.warningNeverSent"),
+                        })}
+                      </>
+                    )}
                   </Typography>
                 </Box>
                 <Stack

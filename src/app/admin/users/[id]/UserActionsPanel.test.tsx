@@ -856,6 +856,7 @@ describe("UserActionsPanel", () => {
 
       expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Send warning" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Last warning:/i)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
     });
 
