@@ -53,6 +53,7 @@ export const LOAD_BEARING = [
   "src/components/AppPage/index.tsx",
   // Rail dùng chung (khung làm việc v2).
   "src/components/AppShell/rail/AppRail.tsx",
+  "src/components/AppShell/ShellTopbar.tsx",
 ] as const;
 
 /** Chuẩn hoá đường dẫn Windows → POSIX để so khớp. */

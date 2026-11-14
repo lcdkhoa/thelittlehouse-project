@@ -11,15 +11,15 @@ import UtilityControls from "@/components/Header/components/UtilityControls";
 import { MenuIcon } from "@/components/icons";
 import { HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { CHROME } from "@/styles/chrome";
 import {
   ADMIN_NAV_GROUPS,
   isAdminNavActive,
   type AdminBadgeKey,
   type AdminNavItemDef,
 } from "./admin-nav-items";
-import { TEACH_RAIL_WIDTH } from "./TeachShell";
 
-export const ADMIN_RAIL_WIDTH = TEACH_RAIL_WIDTH;
+export const ADMIN_RAIL_WIDTH = CHROME.railWidth;
 
 export type AdminBadges = Record<AdminBadgeKey, number>;
 

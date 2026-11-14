@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname } from "next/navigation";
-import { renderWithProviders, screen, within } from "../../../test/render";
-import TeachShell, { TEACH_RAIL_WIDTH } from "./TeachShell";
+import { fireEvent, renderWithProviders, screen, waitFor, within } from "../../../test/render";
+import TeachShell from "./TeachShell";
 
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -41,13 +41,9 @@ describe("TeachShell", () => {
     vi.mocked(usePathname).mockReturnValue("/teach");
   });
 
-  it("exports TEACH_RAIL_WIDTH as 240px", () => {
-    expect(TEACH_RAIL_WIDTH).toBe(240);
-  });
-
   it("renders a root container with data-mode='teach'", () => {
     const { container } = renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Child content</div>
       </TeachShell>,
     );
@@ -58,7 +54,7 @@ describe("TeachShell", () => {
 
   it("renders an aside with aria-label from i18n containing the 6 teach items", () => {
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -82,7 +78,7 @@ describe("TeachShell", () => {
   it("marks exact /teach as active for Hôm nay, not for Khoá học", () => {
     vi.mocked(usePathname).mockReturnValue("/teach");
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -100,7 +96,7 @@ describe("TeachShell", () => {
   it("marks /teach/courses/abc as active for Khoá học, not for Hôm nay", () => {
     vi.mocked(usePathname).mockReturnValue("/teach/courses/abc");
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -118,7 +114,7 @@ describe("TeachShell", () => {
   it("activates Khoá học for /teach/lessons/x but leaves Hôm nay inactive", () => {
     vi.mocked(usePathname).mockReturnValue("/teach/lessons/les-1");
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -135,7 +131,7 @@ describe("TeachShell", () => {
   it("does not activate any rail item for /teach/transfers/x", () => {
     vi.mocked(usePathname).mockReturnValue("/teach/transfers/x");
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -151,7 +147,7 @@ describe("TeachShell", () => {
   it("marks longest-prefix active item with aria-current='page'", () => {
     vi.mocked(usePathname).mockReturnValue("/teach/classroom/abc");
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -179,7 +175,7 @@ describe("TeachShell", () => {
 
     brandStore.billing = false;
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -189,7 +185,7 @@ describe("TeachShell", () => {
 
   it("renders search box and account utility controls in header", () => {
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -224,7 +220,7 @@ describe("TeachShell", () => {
 
     brandStore.billing = true;
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -253,7 +249,7 @@ describe("TeachShell", () => {
 
     brandStore.billing = false;
     renderWithProviders(
-      <TeachShell>
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
       { locale: "vi" },
@@ -262,17 +258,96 @@ describe("TeachShell", () => {
   });
 
   it("rail giáo viên cho phép cuộn dọc trên desktop (overflowY: auto) khi màn thấp (F14)", () => {
-    const { container } = renderWithProviders(
-      <TeachShell>
+    renderWithProviders(
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
         <div>Content</div>
       </TeachShell>,
     );
-    const aside = container.querySelector("aside");
-    expect(aside).toBeTruthy();
-    // Emotion generates styles in document.head
-    const styles = Array.from(document.querySelectorAll("style"))
-      .map((s) => s.textContent || "")
-      .join("\n");
-    expect(styles).toMatch(/@media \(min-width:\s*900px\)[^{]*\{[^}]*overflow-y:\s*auto/);
+    const aside = screen.getByTestId("teach-rail");
+    const nav = within(aside).getByRole("navigation");
+    expect(["auto", "scroll"]).toContain(getComputedStyle(nav).overflowY);
+  });
+
+  it("renders 3 group labels in order", () => {
+    renderWithProviders(
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const aside = screen.getByTestId("teach-rail");
+    const text = aside.textContent ?? "";
+    const i1 = text.indexOf("Dạy học");
+    const i2 = text.indexOf("Học liệu");
+    const i3 = text.indexOf("Gói của tôi");
+    expect(i1).toBeGreaterThan(-1);
+    expect(i2).toBeGreaterThan(i1);
+    expect(i3).toBeGreaterThan(i2);
+  });
+
+  it("respects initialRail='collapsed'", () => {
+    renderWithProviders(
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="collapsed">
+        <div>Content</div>
+      </TeachShell>,
+    );
+    expect(screen.getByTestId("teach-rail")).toHaveAttribute("data-rail", "collapsed");
+  });
+
+  it("forces collapsed on /teach/lessons/x even when initialRail='expanded'", () => {
+    vi.mocked(usePathname).mockReturnValue("/teach/lessons/x");
+    renderWithProviders(
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
+        <div>Content</div>
+      </TeachShell>,
+    );
+    expect(screen.getByTestId("teach-rail")).toHaveAttribute("data-rail", "collapsed");
+  });
+
+  it("renders crumbs prop inside header", () => {
+    renderWithProviders(
+      <TeachShell crumbs={<span data-testid="my-crumbs">My Crumb</span>} initialRail="expanded">
+        <div>Content</div>
+      </TeachShell>,
+    );
+    const header = screen.getByRole("banner");
+    expect(within(header).getByTestId("my-crumbs")).toBeInTheDocument();
+  });
+
+  it("opens mobile drawer with 6 items + library (+ pricing), closes on item click and on Escape", async () => {
+    renderWithProviders(
+      <TeachShell crumbs={<span>Crumb</span>} initialRail="expanded">
+        <div>Content</div>
+      </TeachShell>,
+      { locale: "vi" },
+    );
+    const menuBtn = screen.getByRole("button", { name: /mở menu|open menu/i });
+    fireEvent.click(menuBtn);
+
+    const drawer = await screen.findByRole("presentation");
+    const drawerRail = within(drawer).getByTestId("teach-rail-drawer");
+    const links = within(drawerRail).getAllByRole("link");
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("/teach");
+    expect(hrefs).toContain("/teach/courses");
+    expect(hrefs).toContain("/teach/classroom");
+    expect(hrefs).toContain("/teach/questions");
+    expect(hrefs).toContain("/teach/multimedia");
+    expect(hrefs).toContain("/teach/usage");
+    expect(hrefs).toContain("/courses");
+    expect(hrefs).toContain("/pricing");
+
+    fireEvent.click(within(drawerRail).getByRole("link", { name: /^khoá học$/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("teach-rail-drawer")).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(menuBtn);
+    await screen.findByTestId("teach-rail-drawer");
+    fireEvent.keyDown(document.activeElement ?? drawer, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("teach-rail-drawer")).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(menuBtn);
   });
 });

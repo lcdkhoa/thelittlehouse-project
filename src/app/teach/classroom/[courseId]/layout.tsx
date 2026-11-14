@@ -65,10 +65,6 @@ export default async function ClassroomCourseLayout({
   return (
     <PageContainer tier="wide">
       <PageHeader
-        breadcrumbs={[
-          { label: t("teach.hub.navLabel"), href: "/teach/classroom" },
-          { label: course.title },
-        ]}
         title={course.title}
         subtitle={t("teach.hub.courseMeta", { students, modules, lessons })}
         action={

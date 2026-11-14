@@ -2299,6 +2299,11 @@ export const vi = {
       media: "Thư viện media",
       ariaLabel: "Bảng điều hướng giảng dạy",
       library: "Thư viện khoá học",
+      group: {
+        teaching: "Dạy học",
+        materials: "Học liệu",
+        plan: "Gói của tôi",
+      },
     },
     courseMenu: {
       trigger: "Quản lí khoá học",

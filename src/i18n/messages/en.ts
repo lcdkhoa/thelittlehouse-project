@@ -2302,6 +2302,11 @@ export const en: Messages = {
       media: "Media library",
       ariaLabel: "Teacher navigation",
       library: "Course library",
+      group: {
+        teaching: "Teaching",
+        materials: "Materials",
+        plan: "My plan",
+      },
     },
     courseMenu: {
       trigger: "Manage course",
