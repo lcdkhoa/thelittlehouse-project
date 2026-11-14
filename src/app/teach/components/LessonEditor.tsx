@@ -177,14 +177,15 @@ export default function LessonEditor({
   const [lockTried, setLockTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [outlineOpen, setOutlineOpen] = useState<boolean>(() => {
+  const [outlineOpen, setOutlineOpen] = useState<boolean>(true);
+  useEffect(() => {
     try {
       const saved = window.localStorage.getItem("lh:lesson-outline-open");
-      return saved === null ? true : saved === "true";
+      if (saved !== null) setOutlineOpen(saved === "true");
     } catch {
-      return true;
+      // ignore storage errors
     }
-  });
+  }, []);
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
   const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null);
   const mainBlockSaveRef = useRef<(() => Promise<boolean>) | null>(null);

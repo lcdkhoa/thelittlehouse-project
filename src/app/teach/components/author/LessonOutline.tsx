@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { ArrowIcon, ChevronIcon, LockIcon } from "@/components/icons";
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
@@ -60,9 +60,10 @@ export default function LessonOutline({
     ch.groups.some((g) => g.lessons.some((l) => l.id === currentLessonId)),
   )?.id;
 
-  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
-    readCollapsedSet(courseId, currentChapterId),
-  );
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    setCollapsed(readCollapsedSet(courseId, currentChapterId));
+  }, [courseId, currentChapterId]);
 
   const toggleChapter = (chapterId: string) => {
     setCollapsed((prev) => {

@@ -189,4 +189,34 @@ describe("LessonOutline", () => {
     expect(toggleMod1).toHaveAttribute("aria-expanded", "false");
     expect(localStorage.getItem("lh:outline-collapsed:course-1")).toContain("mod-1");
   });
+
+  it("M2: initial render uses default collapsed state even when localStorage has saved state, then applies localStorage after mount", async () => {
+    const { render } = await import("@testing-library/react");
+    const { renderToString } = await import("react-dom/server");
+    localStorage.setItem("lh:outline-collapsed:course-1", JSON.stringify(["mod-1"]));
+    const html = renderToString(
+      <LessonOutline
+        courseId="course-1"
+        courseTitle="Course 1"
+        chapters={chapters}
+        currentLessonId="other-les"
+        readiness={null}
+        onNavigate={vi.fn()}
+      />,
+    );
+    expect(html).toContain('aria-expanded="true"');
+
+    render(
+      <LessonOutline
+        courseId="course-1"
+        courseTitle="Course 1"
+        chapters={chapters}
+        currentLessonId="other-les"
+        readiness={null}
+        onNavigate={vi.fn()}
+      />,
+    );
+    const toggleMod1 = screen.getByRole("button", { name: /Foundations/i });
+    expect(toggleMod1).toHaveAttribute("aria-expanded", "false");
+  });
 });
