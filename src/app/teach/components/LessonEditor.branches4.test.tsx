@@ -1201,9 +1201,8 @@ describe("LessonEditor — error banner dismiss", () => {
     fireEvent.change(titleInput, { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     await screen.findByText("Save failed hard");
-    // The drawer stays open on a failed save, so the top-level alert (rendered
-    // behind it) sits under an aria-hidden ancestor — query by attribute, not role.
-    const closeBtn = container.querySelector('button[aria-label="close"]') as HTMLElement;
+    const dialog = screen.getByRole("dialog");
+    const closeBtn = dialog.querySelector('button[aria-label="close"]') as HTMLElement;
     fireEvent.click(closeBtn);
     expect(screen.queryByText("Save failed hard")).not.toBeInTheDocument();
   });

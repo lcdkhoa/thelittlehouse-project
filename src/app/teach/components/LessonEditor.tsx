@@ -947,6 +947,7 @@ export default function LessonEditor({
         dirty={dialogDirty}
         saving={busy}
         error={error}
+        onClearError={() => setError(null)}
         onClose={() => setInfoOpen(false)}
         onSave={() => {
           if (!dialogDirty && !metaDirty) {
@@ -1799,7 +1800,11 @@ export default function LessonEditor({
 
   const anyBlockSaving = mainBlockState.saving || instructionsBlockState.saving || busy;
   const anyBlockError = mainBlockState.error || instructionsBlockState.error;
-  const anyDirty = (metaDirty && userTouchedMeta) || mainBlockState.dirty || instructionsBlockState.dirty;
+  const anyDirty =
+    (metaDirty && userTouchedMeta) ||
+    transcriptDirty ||
+    mainBlockState.dirty ||
+    instructionsBlockState.dirty;
   const latestSavedAt = mainBlockState.savedAt ?? instructionsBlockState.savedAt ?? null;
   const neighbors = author
     ? outlineNeighbors(author.outline, lesson.id)
@@ -1889,7 +1894,11 @@ export default function LessonEditor({
               flexShrink: 0,
             }}
           >
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
+            <Stack
+              direction="row"
+              spacing={1.25}
+              sx={{ alignItems: "center", flex: 1, minWidth: 0 }}
+            >
               {author ? (
                 <>
                   <Tooltip title={t("teach.lesson.toggleOutline")}>
@@ -2047,7 +2056,7 @@ export default function LessonEditor({
             />
           ) : null}
 
-          {error ? (
+          {error && !infoOpen ? (
             <ModernAlert severity="error" sx={{ mx: 2, mt: 1.5 }} onClose={() => setError(null)}>
               {error}
             </ModernAlert>

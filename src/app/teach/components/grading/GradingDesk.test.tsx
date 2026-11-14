@@ -1573,9 +1573,8 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
   });
 
   it("m4: registers useShellLeaveGuard when draft is dirty and allows navigation when clean", async () => {
-    const { ShellLeaveGuardProvider, GuardedLink } = await import(
-      "@/components/AppShell/leave-guard"
-    );
+    const { ShellLeaveGuardProvider, GuardedLink } =
+      await import("@/components/AppShell/leave-guard");
     const { SnackbarProvider } = await import("@/contexts/SnackbarContext");
     const u = userEvent.setup();
     renderWithProviders(

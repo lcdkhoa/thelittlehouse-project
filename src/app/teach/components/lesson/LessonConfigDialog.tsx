@@ -28,6 +28,7 @@ export interface LessonConfigDialogProps {
   dirty: boolean;
   saving: boolean;
   error?: string | null;
+  onClearError?: () => void;
 }
 
 export default function LessonConfigDialog({
@@ -42,6 +43,7 @@ export default function LessonConfigDialog({
   dirty,
   saving,
   error,
+  onClearError,
 }: LessonConfigDialogProps) {
   const { t } = useLocale();
   const theme = useTheme();
@@ -292,7 +294,11 @@ export default function LessonConfigDialog({
           gap: 3,
         }}
       >
-        {error && <ModernAlert severity="error">{error}</ModernAlert>}
+        {error && (
+          <ModernAlert severity="error" onClose={onClearError}>
+            {error}
+          </ModernAlert>
+        )}
         {visibleSections.map((sec) => (
           <Box
             key={sec.id}
