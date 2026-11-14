@@ -123,7 +123,9 @@ test.describe("khung giáo viên", () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await gotoAndConfirm(page, "/teach", /^\/teach$/);
       await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-      await page.locator('[data-testid="teach-rail"]').waitFor({ state: "visible" });
+      await page
+        .locator('.MuiDrawer-paper [data-testid="teach-rail"]')
+        .waitFor({ state: "visible" });
 
       // 2. T3: assert avatar trong header có nhãn gói (PREM hoặc ULTRA hiển thị)
       const badge = page.locator("header .MuiBadge-badge", { hasText: /^(PREM|ULTRA)$/ });
@@ -146,13 +148,17 @@ test.describe("khung giáo viên", () => {
         `app-scroll tràn ngang: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
       ).toBeLessThanOrEqual(metrics.clientWidth);
 
-      // 4. T2: Khẳng định mọi mục trong rail hiển thị đúng thứ tự và không mục nào xuống dòng
+      // 4. T2: Khẳng định mọi mục trong rail (trong drawer) hiển thị đúng thứ tự và không mục nào xuống dòng
       const { itemHeights, visibleHrefs, labelLines } = await page.evaluate(() => {
         const links = Array.from(
-          document.querySelectorAll<HTMLAnchorElement>('[data-testid="teach-rail"] a'),
+          document.querySelectorAll<HTMLAnchorElement>(
+            '.MuiDrawer-paper [data-testid="teach-rail"] a',
+          ),
         );
-        // Bỏ qua link logo bị ẩn (display: none ở xs/sm nên height = 0)
-        const visibleLinks = links.filter((a) => a.getBoundingClientRect().height > 0);
+        // Bỏ qua link logo (href="/") và link bị ẩn (height = 0)
+        const visibleLinks = links.filter(
+          (a) => a.getBoundingClientRect().height > 0 && a.getAttribute("href") !== "/",
+        );
         return {
           itemHeights: visibleLinks.map((a) => Math.round(a.getBoundingClientRect().height)),
           visibleHrefs: visibleLinks.map((a) => a.getAttribute("href")),

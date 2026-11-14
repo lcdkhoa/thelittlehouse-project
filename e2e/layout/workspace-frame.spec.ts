@@ -119,7 +119,7 @@ test.describe("khung làm việc v2", () => {
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await gotoAndConfirm(page, "/teach/courses", /^\/teach\/courses/);
-      const rail = page.locator('[data-testid="teach-rail"]');
+      const rail = page.locator('[data-testid="teach-rail"]:visible').first();
       await rail.waitFor({ state: "visible" });
 
       const expandedWidth = await rail.evaluate((el) =>
@@ -130,8 +130,14 @@ test.describe("khung làm việc v2", () => {
 
       await page.getByRole("button", { name: "Thu gọn" }).click();
       await page
-        .locator('[data-testid="teach-rail"][data-rail="collapsed"]')
+        .locator('[data-testid="teach-rail"][data-rail="collapsed"]:visible')
+        .first()
         .waitFor({ state: "visible" });
+      await expect
+        .poll(() => rail.evaluate((el) => Math.round(el.getBoundingClientRect().width)), {
+          timeout: 3000,
+        })
+        .toBeLessThanOrEqual(73);
 
       const collapsedWidth = await rail.evaluate((el) =>
         Math.round(el.getBoundingClientRect().width),
@@ -141,6 +147,11 @@ test.describe("khung làm việc v2", () => {
 
       await page.reload({ waitUntil: "networkidle" });
       await rail.waitFor({ state: "visible" });
+      await expect
+        .poll(() => rail.evaluate((el) => Math.round(el.getBoundingClientRect().width)), {
+          timeout: 3000,
+        })
+        .toBeLessThanOrEqual(73);
       const reloadedWidth = await rail.evaluate((el) =>
         Math.round(el.getBoundingClientRect().width),
       );
@@ -223,7 +234,9 @@ test.describe("khung làm việc v2", () => {
       await sPage.close();
     }
   });
+});
 
+test.describe("nút đăng nhập (ẩn danh)", () => {
   test("1440px chưa đăng nhập: nút Đăng nhập và ô VI/EN thẳng hàng top/bottom ±1px", async ({
     browser,
   }) => {

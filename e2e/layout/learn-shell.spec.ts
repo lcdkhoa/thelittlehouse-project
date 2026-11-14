@@ -147,7 +147,7 @@ test.describe("khung học sinh", () => {
         document.querySelectorAll<HTMLAnchorElement>('[data-testid="learn-rail"] a'),
       );
       return links
-        .filter((a) => a.getBoundingClientRect().height > 0)
+        .filter((a) => a.getBoundingClientRect().height > 0 && a.getAttribute("href") !== "/")
         .map((a) => a.getAttribute("href"));
     });
 
