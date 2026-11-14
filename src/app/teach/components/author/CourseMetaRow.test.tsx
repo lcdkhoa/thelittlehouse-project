@@ -22,8 +22,8 @@ describe("CourseMetaRow", () => {
 
     expect(screen.getByText("/courses/intro-to-math")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /copy/i })).toBeInTheDocument();
-    expect(screen.getByText(/3 chapters/i)).toBeInTheDocument();
-    expect(screen.getByText("12 lessons")).toBeInTheDocument();
+    expect(screen.getByText(/Chapters: 3/i)).toBeInTheDocument();
+    expect(screen.getByText("Lessons: 12")).toBeInTheDocument();
     expect(screen.getByText("2 locked")).toBeInTheDocument();
     expect(screen.getByText(/45 min/i)).toBeInTheDocument();
     expect(screen.getByText("8/12 lessons have content")).toBeInTheDocument();
@@ -46,8 +46,8 @@ describe("CourseMetaRow", () => {
     );
 
     expect(screen.getByText("/courses/empty-course")).toBeInTheDocument();
-    expect(screen.getByText(/0 chapters/i)).toBeInTheDocument();
-    expect(screen.getByText(/0 lessons/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Chapters:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lessons:/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/locked/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/min/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/ready/i)).not.toBeInTheDocument();
