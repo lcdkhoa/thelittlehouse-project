@@ -1195,7 +1195,7 @@ describe("LessonEditor — error banner dismiss", () => {
         json: async () => ({ success: false, error: "Save failed hard" }),
       })),
     );
-    const { container } = renderEditor();
+    renderEditor();
     openDetails();
     const titleInput = screen.getByDisplayValue("Reading lesson");
     fireEvent.change(titleInput, { target: { value: "Renamed" } });

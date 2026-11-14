@@ -191,7 +191,7 @@ describe("LessonOutline", () => {
   });
 
   it("M2: initial render uses default collapsed state even when localStorage has saved state, then applies localStorage after mount", async () => {
-    const { render } = await import("@testing-library/react");
+    const { render, within } = await import("@testing-library/react");
     const { renderToString } = await import("react-dom/server");
     localStorage.setItem("lh:outline-collapsed:course-1", JSON.stringify(["mod-1"]));
     const html = renderToString(
@@ -204,7 +204,12 @@ describe("LessonOutline", () => {
         onNavigate={vi.fn()}
       />,
     );
-    expect(html).toContain('aria-expanded="true"');
+    const ssrRoot = document.createElement("div");
+    ssrRoot.innerHTML = html;
+    expect(within(ssrRoot).getByRole("button", { name: /Foundations/i })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
 
     render(
       <LessonOutline

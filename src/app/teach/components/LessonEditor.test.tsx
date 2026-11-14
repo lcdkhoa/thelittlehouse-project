@@ -934,4 +934,44 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     const toggleBtn = screen.getAllByRole("button", { name: /outline/i })[0];
     expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("M2: initial render keeps outline open even when localStorage has lh:lesson-outline-open=false, then applies localStorage after mount", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { LocaleProvider } = await import("@/contexts/LocaleContext");
+    const { BrandProvider } = await import("@/brands/BrandContext");
+    const { DEFAULT_BRAND_ID } = await import("@/brands/registry");
+    localStorage.setItem("lh:lesson-outline-open", "false");
+    const authorProp = {
+      courseId: "c1",
+      courseSlug: "course-1",
+      courseTitle: "Course 1",
+      outline: [],
+      readiness: null,
+    };
+    const html = renderToString(
+      <BrandProvider brandId={DEFAULT_BRAND_ID}>
+        <LocaleProvider>
+          <SnackbarProvider>
+            <LessonEditor lesson={lessonFixture()} sections={[]} author={authorProp} />
+          </SnackbarProvider>
+        </LocaleProvider>
+      </BrandProvider>,
+    );
+    const ssrRoot = document.createElement("div");
+    ssrRoot.innerHTML = html;
+    expect(within(ssrRoot).getAllByRole("button", { name: /outline|mục lục/i })[0]).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    renderWithProviders(
+      <SnackbarProvider>
+        <LessonEditor lesson={lessonFixture()} sections={[]} author={authorProp} />
+      </SnackbarProvider>,
+    );
+    expect(screen.getAllByRole("button", { name: /outline/i })[0]).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
 });
