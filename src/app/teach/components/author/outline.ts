@@ -8,12 +8,14 @@ export interface OutlineLesson {
   type: string;
   number: number;
   hasContent: boolean;
+  locked: boolean;
 }
 
 export interface OutlineGroup {
   id: string | null;
   title: string | null;
   lessons: OutlineLesson[];
+  locked: boolean;
 }
 
 export interface OutlineChapter {
@@ -22,18 +24,42 @@ export interface OutlineChapter {
   number: number;
   lessonCount: number;
   groups: OutlineGroup[];
+  locked: boolean;
 }
 
 /** Bài học thô từ API: chưa có số thứ tự hiển thị và trạng thái nội dung. */
-type RawLesson = { id: string; title: string; type: string; sectionId: string | null };
+/** Các cờ khoá truy cập có thể có trên module, section hoặc bài học. */
+type LockFields = {
+  hasPassword?: boolean | null;
+  availableFrom?: Date | string | null;
+  availableUntil?: Date | string | null;
+};
+
+/** Bài học thô từ API: chưa có số thứ tự hiển thị và trạng thái nội dung. */
+type RawLesson = {
+  id: string;
+  title: string;
+  type: string;
+  sectionId: string | null;
+} & LockFields;
+
+type RawSection = {
+  id: string;
+  title: string;
+} & LockFields;
+
+type RawModule = {
+  id: string;
+  title: string;
+  lessons: RawLesson[];
+  sections: RawSection[];
+} & LockFields;
+
+const isLocked = (item: LockFields): boolean =>
+  item.hasPassword === true || item.availableFrom != null || item.availableUntil != null;
 
 export function buildCourseOutline(
-  modules: {
-    id: string;
-    title: string;
-    lessons: { id: string; title: string; type: string; sectionId: string | null }[];
-    sections: { id: string; title: string }[];
-  }[],
+  modules: RawModule[],
   readiness: Record<string, boolean> | null,
 ): OutlineChapter[] {
   return modules.map((mod, index) => {
@@ -62,12 +88,18 @@ export function buildCourseOutline(
         number,
         // Chưa có dữ liệu "đã soạn nội dung" thì mặc định coi như đã có.
         hasContent: readiness ? readiness[lesson.id] !== false : true,
+        locked: isLocked(lesson),
       };
     };
 
     const groups: OutlineGroup[] = [];
     if (unsectioned.length > 0) {
-      groups.push({ id: null, title: null, lessons: unsectioned.map(toOutlineLesson) });
+      groups.push({
+        id: null,
+        title: null,
+        lessons: unsectioned.map(toOutlineLesson),
+        locked: false,
+      });
     }
     for (const section of mod.sections) {
       const lessons = bySection.get(section.id) ?? [];
@@ -76,6 +108,7 @@ export function buildCourseOutline(
         id: section.id,
         title: section.title,
         lessons: lessons.map(toOutlineLesson),
+        locked: isLocked(section),
       });
     }
 
@@ -85,6 +118,24 @@ export function buildCourseOutline(
       number: index + 1,
       lessonCount: mod.lessons.length,
       groups,
+      locked: isLocked(mod),
     };
   });
+}
+
+export function flattenOutline(chapters: OutlineChapter[]): OutlineLesson[] {
+  return chapters.flatMap((chapter) => chapter.groups.flatMap((group) => group.lessons));
+}
+
+export function outlineNeighbors(
+  chapters: OutlineChapter[],
+  lessonId: string,
+): { prev: OutlineLesson | null; next: OutlineLesson | null } {
+  const lessons = flattenOutline(chapters);
+  const index = lessons.findIndex((lesson) => lesson.id === lessonId);
+  if (index === -1) return { prev: null, next: null };
+  return {
+    prev: index > 0 ? (lessons[index - 1] ?? null) : null,
+    next: index < lessons.length - 1 ? (lessons[index + 1] ?? null) : null,
+  };
 }
