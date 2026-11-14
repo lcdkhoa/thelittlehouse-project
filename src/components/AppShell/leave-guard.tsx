@@ -44,9 +44,11 @@ export function useShellLeaveGuard(handler: LeaveHandler | null): void {
   const latestRef = useRef<LeaveHandler | null>(handler);
   latestRef.current = handler;
 
+  const enabled = handler !== null;
+
   useEffect(() => {
     if (!ctx) return;
-    if (!handler) {
+    if (!enabled) {
       ctx.setHandler(null);
       return;
     }
@@ -57,7 +59,7 @@ export function useShellLeaveGuard(handler: LeaveHandler | null): void {
         ctx.setHandler(null);
       }
     };
-  }, [ctx, Boolean(handler)]);
+  }, [ctx, enabled]);
 }
 
 function hrefToString(href: ComponentProps<typeof Link>["href"]): string {
