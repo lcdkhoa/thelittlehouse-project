@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Button, Typography } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useLocale } from "@/contexts/LocaleContext";
 
@@ -25,6 +26,7 @@ export interface LessonConfigDialogProps {
   onDelete: () => void;
   dirty: boolean;
   saving: boolean;
+  error?: string | null;
 }
 
 export default function LessonConfigDialog({
@@ -38,6 +40,7 @@ export default function LessonConfigDialog({
   onDelete,
   dirty,
   saving,
+  error,
 }: LessonConfigDialogProps) {
   const { t } = useLocale();
   const visibleSections = useMemo(() => sections.filter((s) => !s.hidden), [sections]);
@@ -275,6 +278,7 @@ export default function LessonConfigDialog({
           gap: 3,
         }}
       >
+        {error && <ModernAlert severity="error">{error}</ModernAlert>}
         {visibleSections.map((sec) => (
           <Box
             key={sec.id}

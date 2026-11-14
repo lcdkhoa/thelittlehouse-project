@@ -946,6 +946,7 @@ export default function LessonEditor({
         subtitle={title}
         dirty={dialogDirty}
         saving={busy}
+        error={error}
         onClose={() => setInfoOpen(false)}
         onSave={() => {
           if (!dialogDirty && !metaDirty) {

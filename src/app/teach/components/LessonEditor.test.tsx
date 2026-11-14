@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, useEffect, type ComponentProps, type ReactNode } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -892,5 +892,27 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
+  });
+
+  it("M4: server 400 when saving config shows error inside dialog and keeps dialog open", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ success: false, error: "Invalid lesson title" }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const title = screen.getByDisplayValue("Reading lesson");
+    await user.clear(title);
+    await user.type(title, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText(/Invalid lesson title/i)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
   });
 });
