@@ -85,6 +85,8 @@ jobs:
           PLAYER: ${{ secrets.LAYOUT_PLAYER_URL }}
           TEACHER_EMAIL: ${{ secrets.LAYOUT_TEACHER_EMAIL }}
           TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}
+          STUDENT_EMAIL: ${{ secrets.LAYOUT_STUDENT_EMAIL }}
+          STUDENT_PASSWORD: ${{ secrets.LAYOUT_STUDENT_PASSWORD }}
         run: |
           if [ -z "$BASE" ]; then
             echo "::warning::Thiếu biến PROD_BASE_URL ⇒ BỎ QUA smoke layout. Đây KHÔNG phải 'đã kiểm và đạt'."
@@ -95,7 +97,10 @@ jobs:
             echo "::warning::Thiếu secret LAYOUT_PLAYER_URL ⇒ chỉ đo vỏ app, KHÔNG đo trang học bài."
           fi
           if [ -z "$TEACHER_EMAIL" ] || [ -z "$TEACHER_PASSWORD" ]; then
-            echo "::warning::Thiếu secret LAYOUT_TEACHER_EMAIL hoặc LAYOUT_TEACHER_PASSWORD ⇒ chỉ đo vỏ app, KHÔNG đo khung giáo viên."
+            echo "::warning::Thiếu secret LAYOUT_TEACHER_EMAIL hoặc LAYOUT_TEACHER_PASSWORD ⇒ test khung giáo viên sẽ ĐỎ (bắt buộc, D-393)."
+          fi
+          if [ -z "$STUDENT_EMAIL" ] || [ -z "$STUDENT_PASSWORD" ]; then
+            echo "::warning::Thiếu secret LAYOUT_STUDENT_EMAIL hoặc LAYOUT_STUDENT_PASSWORD ⇒ test khung học sinh sẽ ĐỎ (bắt buộc, D-433)."
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
       - if: steps.cfg.outputs.run == 'true'
@@ -112,3 +117,5 @@ jobs:
           LAYOUT_PLAYER_URL: ${{ secrets.LAYOUT_PLAYER_URL }}
           TEACHER_EMAIL: ${{ secrets.LAYOUT_TEACHER_EMAIL }}
           TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}
+          STUDENT_EMAIL: ${{ secrets.LAYOUT_STUDENT_EMAIL }}
+          STUDENT_PASSWORD: ${{ secrets.LAYOUT_STUDENT_PASSWORD }}
