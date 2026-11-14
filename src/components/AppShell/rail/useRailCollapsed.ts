@@ -22,14 +22,12 @@ export function useRailCollapsed(opts: { initial: RailState; forceCollapsed: boo
       setTempCollapsed((prev) => !(prev ?? true));
       return;
     }
-    setPersisted((prev) => {
-      const next = !prev;
-      if (typeof document !== "undefined") {
-        document.cookie = serializeRailCookie(next ? "collapsed" : "expanded");
-      }
-      return next;
-    });
-  }, [forceCollapsed]);
+    const next = !persisted;
+    setPersisted(next);
+    if (typeof document !== "undefined") {
+      document.cookie = serializeRailCookie(next ? "collapsed" : "expanded");
+    }
+  }, [forceCollapsed, persisted]);
 
   return { collapsed, toggle };
 }
