@@ -1968,7 +1968,7 @@ export default function LessonEditor({
                       ? t("common.saving")
                       : anyDirty
                         ? t("teach.lesson.unsavedChanges")
-                        : t("teach.lesson.savedAt", { time: latestSavedAt })}
+                        : t("teach.lesson.savedAt", { time: latestSavedAt ?? "" })}
                 </Typography>
               ) : null}
 
