@@ -1985,9 +1985,10 @@ export default function LessonEditor({
 
               <Box
                 sx={{
-                  width: 1,
-                  height: 20,
+                  width: "1px",
+                  height: "24px",
                   bgcolor: "divider",
+                  flexShrink: 0,
                   display: { xs: "none", sm: "block" },
                 }}
               />
