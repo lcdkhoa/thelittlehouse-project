@@ -390,7 +390,9 @@ describe("BankManager filters + pagination (extra)", () => {
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
-    await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
+    await user.click(
+      within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }),
+    );
     await waitFor(() =>
       expect(fm.mock.calls.some((c) => String(c[0]).includes("page=2"))).toBe(true),
     );
@@ -574,5 +576,15 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
     await user.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
 
     expect(await screen.findByText("Question on page 2")).toBeInTheDocument();
+  });
+
+  it("renders AppPage list shell with level-1 heading and no eyebrow", async () => {
+    const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
+    expect(screen.getByRole("heading", { level: 1, name: "Question bank" })).toBeInTheDocument();
+    expect(screen.getAllByText("Question bank")).toHaveLength(1);
   });
 });

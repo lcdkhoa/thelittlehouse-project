@@ -81,7 +81,7 @@ export default async function ClassroomCourseLayout({
             <ClassBar courseId={courseId} classes={classes} canManage />
           </Suspense>
           <Suspense fallback={null}>
-            <ClassroomTabs courseId={courseId} pendingCount={counts.total} sx={{ mb: 3 }} />
+            <ClassroomTabs courseId={courseId} pendingCount={counts.total} />
           </Suspense>
         </>
       }
