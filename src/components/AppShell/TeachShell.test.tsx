@@ -355,4 +355,18 @@ describe("TeachShell", () => {
     });
     expect(document.activeElement).toBe(menuBtn);
   });
+
+  it("[cầu chì] TeachShell, AdminShell, LearnShell dùng minmax(0, 1fr) thay vì 1fr", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    for (const file of ["TeachShell.tsx", "AdminShell.tsx", "LearnShell.tsx"]) {
+      const src = fs.readFileSync(
+        path.resolve(process.cwd(), "src/components/AppShell", file),
+        "utf8",
+      );
+      expect(src, `${file} phải dùng minmax(0, 1fr)`).toMatch(
+        /gridTemplateColumns:\s*\{\s*xs:\s*"minmax\(0, 1fr\)",\s*md:\s*"auto minmax\(0, 1fr\)"/,
+      );
+    }
+  });
 });

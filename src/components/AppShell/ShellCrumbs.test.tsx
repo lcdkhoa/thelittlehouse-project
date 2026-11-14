@@ -103,4 +103,23 @@ describe("ShellCrumbs", () => {
 
     expect(screen.getByLabelText("breadcrumb").textContent).toBe("");
   });
+
+  it("link items truncate with ellipsis, min-width 0, and expose full title", () => {
+    const longTitle = "LÀM QUEN VỚI MỘT SỐ YẾU TỐ THỐNG KÊ VÀ XÁC SUẤT";
+    renderIn(
+      <ShellCrumbs
+        items={[
+          { label: "Khoá học", href: "/teach/courses" },
+          { label: longTitle, href: "/teach/courses/c1" },
+          { label: "Bài 1" },
+        ]}
+      />,
+    );
+
+    const courseLink = screen.getByRole("link", { name: longTitle });
+    expect(courseLink).toHaveAttribute("title", longTitle);
+    const style = window.getComputedStyle(courseLink);
+    expect(style.minWidth).toBe("0px");
+    expect(style.textOverflow).toBe("ellipsis");
+  });
 });

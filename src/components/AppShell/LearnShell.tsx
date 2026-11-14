@@ -200,8 +200,8 @@ export default function LearnShell({ children, initialRail }: LearnShellProps): 
               `,
             },
             gridTemplateColumns: {
-              xs: "100%",
-              md: "auto 1fr",
+              xs: "minmax(0, 1fr)",
+              md: "auto minmax(0, 1fr)",
             },
             gridTemplateRows: {
               xs: "auto 1fr",

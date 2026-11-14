@@ -14,7 +14,11 @@ const linkSx = {
   color: "text.secondary",
   textDecoration: "none",
   whiteSpace: "nowrap",
-  flexShrink: 0,
+  flex: "0 1 auto",
+  minWidth: 0,
+  maxWidth: 280,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
   "&:hover": { textDecoration: "underline" },
 } as const;
 
@@ -22,7 +26,11 @@ const plainSx = {
   ...labelSx,
   color: "text.secondary",
   whiteSpace: "nowrap",
-  flexShrink: 0,
+  flex: "0 1 auto",
+  minWidth: 0,
+  maxWidth: 280,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
 } as const;
 
 const currentSx = {
@@ -33,7 +41,7 @@ const currentSx = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  flexShrink: 1,
+  flex: "0 1 auto",
 } as const;
 
 const separatorSx = {
@@ -65,15 +73,15 @@ export function ShellCrumbs({ items }: { items: Crumb[] }): JSX.Element {
                 {c.label}
               </Box>
             ) : c.href ? (
-              <Box component={GuardedLink} href={c.href} sx={linkSx}>
+              <Box component={GuardedLink} href={c.href} title={c.label} sx={linkSx}>
                 {c.label}
               </Box>
             ) : c.onClick ? (
-              <ButtonBase disableRipple onClick={c.onClick} sx={linkSx}>
+              <ButtonBase disableRipple onClick={c.onClick} title={c.label} sx={linkSx}>
                 {c.label}
               </ButtonBase>
             ) : (
-              <Box component="span" sx={plainSx}>
+              <Box component="span" title={c.label} sx={plainSx}>
                 {c.label}
               </Box>
             )}
