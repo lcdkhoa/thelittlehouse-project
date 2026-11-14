@@ -8,6 +8,7 @@ import type { JSX } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import { GuardedLink } from "@/components/AppShell/leave-guard";
 import { ChevronDoubleIcon } from "@/components/icons";
+import { HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CHROME } from "@/styles/chrome";
 import type { RailGroup, RailItem } from "./types";
@@ -67,7 +68,7 @@ export default function AppRail({
             borderRadius: `${CHROME.controlRadius}px`,
             bgcolor: isActive ? "action.selected" : "transparent",
             color: isActive ? "primary.dark" : isFooter ? "text.secondary" : "text.primary",
-            fontSize: "var(--lh-text-sm)",
+            fontSize: "var(--lh-text-md)",
             fontWeight: isActive ? 600 : 500,
             transition: "background-color 150ms ease",
             "&:hover": {
@@ -79,7 +80,7 @@ export default function AppRail({
             <Box
               sx={{
                 position: "absolute",
-                left: 0,
+                left: -12,
                 top: 9,
                 bottom: 9,
                 width: 3,
@@ -110,7 +111,7 @@ export default function AppRail({
             <Typography
               component="span"
               sx={{
-                fontSize: "var(--lh-text-sm)",
+                fontSize: "var(--lh-text-md)",
                 fontWeight: isActive ? 600 : 500,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -192,7 +193,7 @@ export default function AppRail({
         }}
       >
         <GuardedLink
-          href="/"
+          href={HOME}
           aria-label={brand.siteName}
           onClick={onItemClick}
           style={{
@@ -306,47 +307,57 @@ export default function AppRail({
       >
         {footerItems.map((item) => renderItem(item, true))}
         {variant === "docked" && onToggle && (
-          <Box
-            component="button"
-            type="button"
-            onClick={onToggle}
-            aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? t("shell.rail.expand") : t("shell.rail.collapse")}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: isCollapsed ? "center" : "flex-start",
-              gap: isCollapsed ? 0 : "12px",
-              height: CHROME.navRow,
-              px: isCollapsed ? 0 : 1.5,
-              borderRadius: `${CHROME.controlRadius}px`,
-              border: "none",
-              bgcolor: "transparent",
-              color: "text.secondary",
-              cursor: "pointer",
-              fontSize: "var(--lh-text-sm)",
-              fontWeight: 500,
-              fontFamily: "inherit",
-              "&:hover": {
-                bgcolor: "action.hover",
-              },
-            }}
+          <Tooltip
+            title={t("shell.rail.expand")}
+            placement="right"
+            disableHoverListener={!isCollapsed}
+            disableFocusListener={!isCollapsed}
           >
             <Box
+              component="button"
+              type="button"
+              onClick={onToggle}
+              aria-expanded={!isCollapsed}
+              aria-label={isCollapsed ? t("shell.rail.expand") : t("shell.rail.collapse")}
               sx={{
-                display: "inline-flex",
-                transform: isCollapsed ? "rotate(180deg)" : "none",
-                transition: "transform 200ms ease",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: isCollapsed ? "center" : "flex-start",
+                gap: isCollapsed ? 0 : "12px",
+                height: CHROME.navRow,
+                px: isCollapsed ? 0 : 1.5,
+                borderRadius: `${CHROME.controlRadius}px`,
+                border: "none",
+                bgcolor: "transparent",
+                color: "text.secondary",
+                cursor: "pointer",
+                fontSize: "var(--lh-text-md)",
+                fontWeight: 500,
+                fontFamily: "inherit",
+                "&:hover": {
+                  bgcolor: "action.hover",
+                },
               }}
             >
-              <ChevronDoubleIcon size={18} />
+              <Box
+                sx={{
+                  display: "inline-flex",
+                  transform: isCollapsed ? "rotate(180deg)" : "none",
+                  transition: "transform 200ms ease",
+                }}
+              >
+                <ChevronDoubleIcon size={18} />
+              </Box>
+              {!isCollapsed && (
+                <Typography
+                  component="span"
+                  sx={{ fontSize: "var(--lh-text-md)", fontWeight: 500 }}
+                >
+                  {t("shell.rail.collapse")}
+                </Typography>
+              )}
             </Box>
-            {!isCollapsed && (
-              <Typography component="span" sx={{ fontSize: "var(--lh-text-sm)", fontWeight: 500 }}>
-                {t("shell.rail.collapse")}
-              </Typography>
-            )}
-          </Box>
+          </Tooltip>
         )}
       </Box>
     </Box>

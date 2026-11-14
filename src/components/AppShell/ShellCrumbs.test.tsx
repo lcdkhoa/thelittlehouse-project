@@ -12,12 +12,14 @@ vi.mock("next/link", () => ({
     href,
     children,
     onClick,
+    className,
   }: {
     href?: unknown;
     children?: ReactNode;
     onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+    className?: string;
   }) => (
-    <a href={typeof href === "string" ? href : "#"} onClick={onClick}>
+    <a href={typeof href === "string" ? href : "#"} onClick={onClick} className={className}>
       {children}
     </a>
   ),
@@ -47,6 +49,7 @@ describe("ShellCrumbs", () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute("href", "/teach/courses");
     expect(links[1]).toHaveAttribute("href", "/teach/courses/1");
+    expect(getComputedStyle(links[0]).textDecoration).not.toContain("underline");
 
     const current = screen.getByText("Hướng dẫn");
     expect(current).toHaveAttribute("aria-current", "page");

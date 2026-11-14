@@ -12,6 +12,7 @@ const labelSx = { fontSize: "var(--lh-text-sm)" } as const;
 const linkSx = {
   ...labelSx,
   color: "text.secondary",
+  textDecoration: "none",
   whiteSpace: "nowrap",
   flexShrink: 0,
   "&:hover": { textDecoration: "underline" },

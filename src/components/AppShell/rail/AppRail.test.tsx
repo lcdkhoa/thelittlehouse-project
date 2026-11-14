@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { HOME } from "@/configs/constants";
 import { createThemeSkin } from "@/styles/theme";
 import AppRail from "./AppRail";
 import type { RailGroup, RailItem } from "./types";
@@ -149,5 +150,62 @@ describe("AppRail", () => {
     expect(aside).toHaveAttribute("data-rail", "expanded");
     expect(screen.getByText("nav.today")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /shell\.rail\./i })).not.toBeInTheDocument();
+  });
+
+  it("positions the active 3px indicator at the left edge of the rail (-12px)", () => {
+    renderWithTheme(
+      <AppRail
+        groups={GROUPS}
+        footerItems={FOOTER_ITEMS}
+        activeHref="/teach"
+        collapsed={false}
+        onToggle={vi.fn()}
+        variant="docked"
+        ariaLabel="Teach rail"
+        testId="teach-rail"
+      />,
+    );
+
+    const activeLink = screen.getByRole("link", { name: /nav\.today/i });
+    const indicator = activeLink.firstElementChild?.firstElementChild as HTMLElement | null;
+    expect(indicator).not.toBeNull();
+    expect(getComputedStyle(indicator!).left).toBe("-12px");
+  });
+
+  it("links the rail logo to HOME", () => {
+    renderWithTheme(
+      <AppRail
+        groups={GROUPS}
+        footerItems={FOOTER_ITEMS}
+        activeHref="/teach"
+        collapsed={false}
+        onToggle={vi.fn()}
+        variant="docked"
+        ariaLabel="Teach rail"
+        testId="teach-rail"
+      />,
+    );
+
+    const logoLink = screen.getByRole("link", { name: "Nhà Nhỏ" });
+    expect(logoLink).toHaveAttribute("href", HOME);
+  });
+
+  it("shows expand tooltip when toggle button is focused in collapsed mode", async () => {
+    renderWithTheme(
+      <AppRail
+        groups={GROUPS}
+        footerItems={FOOTER_ITEMS}
+        activeHref="/teach"
+        collapsed={true}
+        onToggle={vi.fn()}
+        variant="docked"
+        ariaLabel="Teach rail"
+        testId="teach-rail"
+      />,
+    );
+
+    const toggleBtn = screen.getByRole("button", { name: "shell.rail.expand" });
+    fireEvent.mouseOver(toggleBtn);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("shell.rail.expand");
   });
 });
