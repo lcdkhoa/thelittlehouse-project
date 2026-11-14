@@ -397,13 +397,13 @@ describe("TeacherToday Component", () => {
         firstTarget: { lessonId: "les-loc", count: 1 },
       },
     });
-    const { rerender } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
+    const { unmount } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
       locale: "vi",
     });
     expect(screen.getByText("Bài tập Tiếng Việt")).toBeInTheDocument();
     expect(screen.getByText(/Khoá Tiếng Việt/)).toBeInTheDocument();
 
-    rerender(<TeacherToday data={data} now={FIXED_NOW} />);
+    unmount();
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
     expect(screen.getByText("English Assignment")).toBeInTheDocument();
     expect(screen.getByText(/English Course/)).toBeInTheDocument();
