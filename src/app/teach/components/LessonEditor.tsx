@@ -21,6 +21,7 @@ import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import {
   ChevronIcon,
+  CheckIcon,
   ClipboardCheckIcon,
   ClockIcon,
   CopyIcon,
@@ -1885,7 +1886,7 @@ export default function LessonEditor({
               flexShrink: 0,
             }}
           >
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", minWidth: 0 }}>
+            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
               {author ? (
                 <>
                   <Tooltip title={t("teach.lesson.toggleOutline")}>
@@ -1929,7 +1930,7 @@ export default function LessonEditor({
                 <LessonTypeIcon type={type as LessonType} size={18} />
               </Box>
 
-              <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
                   component="h1"
                   variant="h6"
@@ -1954,27 +1955,29 @@ export default function LessonEditor({
             </Stack>
 
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
-              <Typography
-                variant="caption"
-                color={anyBlockError ? "error.main" : "text.secondary"}
-                sx={{ display: { xs: "none", sm: "inline" } }}
-              >
-                {anyBlockError
-                  ? t("teach.lesson.saveError")
-                  : anyBlockSaving
-                    ? t("common.saving")
-                    : anyDirty
-                      ? t("teach.lesson.unsavedChanges")
-                      : latestSavedAt
-                        ? t("teach.lesson.savedAt", { time: latestSavedAt })
-                        : ""}
-              </Typography>
+              {anyBlockError || anyBlockSaving || anyDirty || latestSavedAt ? (
+                <Typography
+                  variant="caption"
+                  color={anyBlockError ? "error.main" : "text.secondary"}
+                  sx={{ display: { xs: "none", sm: "inline" }, whiteSpace: "nowrap" }}
+                >
+                  {anyBlockError
+                    ? t("teach.lesson.saveError")
+                    : anyBlockSaving
+                      ? t("common.saving")
+                      : anyDirty
+                        ? t("teach.lesson.unsavedChanges")
+                        : t("teach.lesson.savedAt", { time: latestSavedAt })}
+                </Typography>
+              ) : null}
 
               <ModernButton
-                buttonVariant={anyDirty || anyBlockError ? "primary" : "ghost"}
+                buttonVariant={anyDirty || anyBlockError ? "primary" : "secondary"}
                 size="small"
                 loading={anyBlockSaving}
+                startIcon={<CheckIcon size={16} />}
                 onClick={handleWorkbenchSave}
+                sx={{ whiteSpace: "nowrap" }}
               >
                 {anyBlockError ? t("common.retry") : t("common.save")}
               </ModernButton>
@@ -1988,28 +1991,37 @@ export default function LessonEditor({
                 }}
               />
 
-              <Button
-                component={Link}
-                href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
-                size="small"
-                variant="outlined"
-                startIcon={<ExternalLinkIcon size={16} />}
-                sx={{ display: { xs: "none", md: "inline-flex" } }}
-              >
-                {t("teach.lesson.preview")}
-              </Button>
+              <Tooltip title={t("teach.lesson.preview")}>
+                <Button
+                  component={Link}
+                  href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
+                  size="small"
+                  variant="outlined"
+                  aria-label={t("teach.lesson.preview")}
+                  startIcon={<ExternalLinkIcon size={16} />}
+                  sx={{ whiteSpace: "nowrap", minWidth: { xs: 34, md: "auto" } }}
+                >
+                  <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+                    {t("teach.lesson.preview")}
+                  </Box>
+                </Button>
+              </Tooltip>
 
-              <ModernButton
-                buttonVariant="secondary"
-                size="small"
-                aria-haspopup="dialog"
-                startIcon={<GearIcon size={16} />}
-                onClick={() => setInfoOpen(true)}
-              >
-                <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
-                  {t("teach.lesson.details")}
-                </Box>
-              </ModernButton>
+              <Tooltip title={t("teach.lesson.details")}>
+                <ModernButton
+                  buttonVariant="secondary"
+                  size="small"
+                  aria-label={t("teach.lesson.details")}
+                  aria-haspopup="dialog"
+                  startIcon={<GearIcon size={16} />}
+                  onClick={() => setInfoOpen(true)}
+                  sx={{ whiteSpace: "nowrap", minWidth: { xs: 34, md: "auto" } }}
+                >
+                  <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+                    {t("teach.lesson.details")}
+                  </Box>
+                </ModernButton>
+              </Tooltip>
             </Stack>
           </Box>
 
