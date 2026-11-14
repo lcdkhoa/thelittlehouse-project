@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     return jsonOk(rows);
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/teachers");
+    return handleApiError(error, "GET /api/courses/[id]/teachers", req);
   }
 }
 
@@ -113,8 +113,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Send a USER notification to the invitee.
     await createTransactionalNotification({
       userId: invitee.id,
-      title: "Lời mời làm trợ giảng",
-      body: `Bạn được mời làm trợ giảng cho khóa "${course?.title ?? ""}".`,
+      title: "Lời mời làm giáo viên phụ",
+      body: `Bạn được mời làm giáo viên phụ cho khoá "${course?.title ?? ""}".`,
       ctaUrl: `/teach/courses/${id}`,
       data: { courseId: id, type: "co_teacher_invite" },
       createdBy: ctx.user!.id,
@@ -122,6 +122,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ invited: true }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/teachers");
+    return handleApiError(error, "POST /api/courses/[id]/teachers", req);
   }
 }

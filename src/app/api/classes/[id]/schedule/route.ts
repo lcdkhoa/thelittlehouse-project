@@ -19,6 +19,6 @@ export async function GET(req: NextRequest, { params }: Params) {
     await requirePermission(req, "update", "class", { courseId });
     return jsonOk(await getClassScheduleTree(classId));
   } catch (error) {
-    return handleApiError(error, "GET /api/classes/[id]/schedule");
+    return handleApiError(error, "GET /api/classes/[id]/schedule", req);
   }
 }

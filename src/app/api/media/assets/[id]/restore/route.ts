@@ -36,6 +36,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ restored: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/assets/[id]/restore");
+    return handleApiError(error, "POST /api/media/assets/[id]/restore", req);
   }
 }

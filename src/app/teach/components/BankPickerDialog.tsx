@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Checkbox, CircularProgress, Pagination, Stack, Typography } from "@mui/material";
+import { Box, Checkbox, CircularProgress, Stack, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { useCallback, useEffect, useState } from "react";
@@ -8,10 +8,10 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
-import ModernTextField from "@/components/ModernTextField";
+import ModernPagination from "@/components/ModernPagination";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
-import { tokens } from "@/styles/color";
 import { BANK_TYPES } from "./bank-types";
 
 // Media attached to a bank question/answer (quiz_media, D-140; AUDIO added D-192).
@@ -128,8 +128,6 @@ export default function BankPickerDialog({
     });
 
   const count = Object.keys(selected).length;
-  const pageCount = Math.ceil(total / PAGE_SIZE);
-
   const confirm = () => {
     if (count === 0) return setErr(t("teach.quiz.fromBank.none"));
     onAdd(Object.values(selected));
@@ -160,16 +158,16 @@ export default function BankPickerDialog({
         </ModernAlert>
       ) : null}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
-        <ModernTextField
-          size="small"
+        <ModernSearchBar
+          id="bank-picker-search"
           aria-label={t("teach.bank.search")}
           placeholder={t("teach.bank.search")}
           value={q}
-          onChange={(e) => {
+          onChange={(val) => {
             setPage(1);
-            setQ(e.target.value);
+            setQ(val);
           }}
-          sx={{ flex: 1 }}
+          shortcut={false}
         />
         <ModernFilter
           config={filterConfig}
@@ -198,7 +196,7 @@ export default function BankPickerDialog({
                 alignItems: "flex-start",
                 gap: 1,
                 p: 1.25,
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 border: "1px solid",
                 borderColor: selected[row.id] ? "primary.main" : "divider",
                 cursor: "pointer",
@@ -229,16 +227,14 @@ export default function BankPickerDialog({
               </Box>
             </Stack>
           ))}
-          {pageCount > 1 ? (
-            <Stack sx={{ alignItems: "center", pt: 1 }}>
-              <Pagination
-                count={pageCount}
-                page={page}
-                onChange={(_, p) => setPage(p)}
-                size="small"
-              />
-            </Stack>
-          ) : null}
+          <Box sx={{ pt: 1 }}>
+            <ModernPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+            />
+          </Box>
         </Stack>
       )}
     </ModernDialog>

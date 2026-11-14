@@ -17,6 +17,7 @@ const skinOf = (b: BrandConfig): ThemeSkin => ({
   semantic: b.semantic,
   shadowRgbLight: b.shadowRgbLight,
   fonts: b.fonts,
+  shape: b.shape,
 });
 
 export const THEMES: Record<ThemeId, ThemeMeta> = {

@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+
+import { LOG_LIMITS, maskEmails, redactFields, redactUrl, truncate } from "./redact";
+
+describe("redactUrl", () => {
+  it("che giá trị của khoá nhạy cảm trong query", () => {
+    expect(redactUrl("/api/x?share=abc&page=2&accessToken=t1&code=9")).toBe(
+      "/api/x?share=***&page=2&accessToken=***&code=***",
+    );
+  });
+
+  it("giữ nguyên url không có query", () => {
+    expect(redactUrl("/api/x/y")).toBe("/api/x/y");
+    expect(redactUrl("/api/x/y?")).toBe("/api/x/y");
+  });
+
+  it("vẫn che theo quy tắc chứa chuỗi trong query", () => {
+    expect(redactUrl("/x?orderCode=LH1&page=1")).toBe("/x?orderCode=***&page=1");
+  });
+});
+
+describe("maskEmails", () => {
+  it("che phần tên của email", () => {
+    expect(maskEmails("sent to khoa@gmail.com")).toBe("sent to k***@gmail.com");
+    expect(maskEmails("a@b.vn")).toBe("a***@b.vn");
+  });
+});
+
+describe("redactFields", () => {
+  it("che khoá nhạy cảm và mask email trong chuỗi", () => {
+    expect(
+      redactFields({ password: "x", cookie: "y", authorization: "z", note: "a@b.vn" }),
+    ).toEqual({ password: "***", cookie: "***", authorization: "***", note: "a***@b.vn" });
+  });
+
+  it("giữ nguyên các khoá không nhạy cảm dù chứa từ khoá con", () => {
+    expect(
+      redactFields({
+        orderCode: "LH123",
+        statusCode: 500,
+        errorCode: "E1",
+        providerKey: "momo",
+        token: "x",
+        apiKey: "y",
+        api_key: "z",
+        "access-token": "w",
+        code: "9",
+      }),
+    ).toEqual({
+      orderCode: "LH123",
+      statusCode: 500,
+      errorCode: "E1",
+      providerKey: "momo",
+      token: "***",
+      apiKey: "***",
+      api_key: "***",
+      "access-token": "***",
+      code: "***",
+    });
+  });
+
+  it("áp dụng quy tắc khớp chính xác cho field lồng nhau", () => {
+    expect(redactFields({ meta: { orderCode: "LH1", password: "p" } })).toEqual({
+      meta: { orderCode: "LH1", password: "***" },
+    });
+  });
+
+  it("che trường theo từng từ: kiểm tra đầy đủ các ca nhạy cảm và không nhạy cảm", () => {
+    const input = {
+      // Sensitive
+      resetToken: "val-1",
+      newPassword: "val-2",
+      webhookSecret: "val-3",
+      verificationToken: "val-4",
+      "x-api-key": "val-5",
+      api_key: "val-6",
+      apiKey: "val-7",
+      clientSecret: "val-8",
+      sessionCookie: "val-9",
+      privateKey: "val-10",
+      token: "val-11",
+      code: "val-12",
+      key: "val-13",
+      password: "val-14",
+      Authorization: "val-15",
+      // Not sensitive
+      orderCode: "LH100",
+      statusCode: 200,
+      errorCode: "NOT_FOUND",
+      providerKey: "momo",
+      provider: "vnpay",
+      httpStatus: 200,
+      durationMs: 450,
+      amount: 150000,
+    };
+
+    expect(redactFields(input)).toEqual({
+      resetToken: "***",
+      newPassword: "***",
+      webhookSecret: "***",
+      verificationToken: "***",
+      "x-api-key": "***",
+      api_key: "***",
+      apiKey: "***",
+      clientSecret: "***",
+      sessionCookie: "***",
+      privateKey: "***",
+      token: "***",
+      code: "***",
+      key: "***",
+      password: "***",
+      Authorization: "***",
+      orderCode: "LH100",
+      statusCode: 200,
+      errorCode: "NOT_FOUND",
+      providerKey: "momo",
+      provider: "vnpay",
+      httpStatus: 200,
+      durationMs: 450,
+      amount: 150000,
+    });
+  });
+
+  it("không che ít hơn quy tắc khớp chính xác cũ", () => {
+    const sensitive = {
+      privatekey: "v",
+      secretkey: "v",
+      clientsecret: "v",
+      sharetoken: "v",
+      idtoken: "v",
+      setcookie: "v",
+      SECRETKEY: "v",
+      accesstoken: "v",
+      refreshtoken: "v",
+      apikey: "v",
+      token: "v",
+      secret: "v",
+      password: "v",
+      passwd: "v",
+      cookie: "v",
+      authorization: "v",
+      otp: "v",
+      signature: "v",
+      sig: "v",
+      code: "v",
+      key: "v",
+      share: "v",
+    };
+
+    expect(redactFields(sensitive)).toEqual({
+      privatekey: "***",
+      secretkey: "***",
+      clientsecret: "***",
+      sharetoken: "***",
+      idtoken: "***",
+      setcookie: "***",
+      SECRETKEY: "***",
+      accesstoken: "***",
+      refreshtoken: "***",
+      apikey: "***",
+      token: "***",
+      secret: "***",
+      password: "***",
+      passwd: "***",
+      cookie: "***",
+      authorization: "***",
+      otp: "***",
+      signature: "***",
+      sig: "***",
+      code: "***",
+      key: "***",
+      share: "***",
+    });
+
+    expect(
+      redactFields({ orderCode: "v", statusCode: "v", errorCode: "v", providerKey: "v" }),
+    ).toEqual({
+      orderCode: "v",
+      statusCode: "v",
+      errorCode: "v",
+      providerKey: "v",
+    });
+  });
+});
+
+describe("truncate", () => {
+  it("cắt chuỗi dài theo giới hạn", () => {
+    expect(truncate("a".repeat(2000), LOG_LIMITS.msg).length).toBe(1024);
+    expect(truncate("abc", 100)).toBe("abc");
+  });
+});

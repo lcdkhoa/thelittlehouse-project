@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Box, Button, Chip } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AdminPageHeader from "../../components/AdminPageHeader";
+import { BookOpenIcon, ExternalLinkIcon } from "@/components/icons";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
 
 export const runtime = "nodejs";
@@ -35,6 +37,9 @@ export default async function AdminCourseProgressPage({ params }: Params) {
       id: true,
       title: true,
       slug: true,
+      coverImage: true,
+      visibility: true,
+      owner: { select: { name: true, email: true } },
       modules: {
         orderBy: { sortOrder: "asc" },
         select: {
@@ -114,15 +119,81 @@ export default async function AdminCourseProgressPage({ params }: Params) {
 
   return (
     <PageContainer tier="wide">
-      <PageHeader
+      <AdminPageHeader
         breadcrumbs={[
           { label: t("admin.nav.courses"), href: "/admin/courses" },
           { label: course.title },
         ]}
-        eyebrow={t("admin.progress.eyebrow")}
         title={course.title}
-        subtitle={t("admin.progress.subtitle")}
+        description={t("admin.progress.subtitle")}
       />
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 2,
+          bgcolor: "background.paper",
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "var(--lh-radius-md)",
+          p: 2,
+          mb: 2,
+        }}
+      >
+        {course.coverImage ? (
+          <Box
+            component="img"
+            src={course.coverImage}
+            alt={course.title}
+            sx={{
+              width: 56,
+              height: 56,
+              flexShrink: 0,
+              objectFit: "cover",
+              borderRadius: "var(--lh-radius-sm)",
+            }}
+          />
+        ) : (
+          <Box
+            sx={{
+              width: 56,
+              height: 56,
+              flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              bgcolor: "action.hover",
+              color: "text.secondary",
+              borderRadius: "var(--lh-radius-sm)",
+            }}
+          >
+            <BookOpenIcon size={24} />
+          </Box>
+        )}
+        <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 0.5 }}>
+          <Box sx={{ fontSize: "var(--lh-text-sm)", color: "text.secondary" }}>
+            {`${t("admin.courseDetail.owner")}: ${
+              course.owner ? (course.owner.name ?? course.owner.email) : "—"
+            }`}
+          </Box>
+          <Chip
+            size="small"
+            label={t(`admin.courseDetail.visibility.${course.visibility}`)}
+            sx={{ alignSelf: "flex-start" }}
+          />
+        </Box>
+        <Box sx={{ ml: "auto", flexShrink: 0 }}>
+          <Button
+            href={`/courses/${course.slug}`}
+            variant="outlined"
+            size="small"
+            startIcon={<ExternalLinkIcon size={16} />}
+            sx={{ whiteSpace: "nowrap" }}
+          >
+            {t("admin.courseDetail.viewCourse")}
+          </Button>
+        </Box>
+      </Box>
       <CourseProgressPanel courseId={course.id} lessons={lessons} learners={learners} />
     </PageContainer>
   );

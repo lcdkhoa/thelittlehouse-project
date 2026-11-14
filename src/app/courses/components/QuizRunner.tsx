@@ -24,7 +24,7 @@ import QuizQuestionItem, {
   type SubmitResult,
 } from "./QuizQuestionItem";
 import { useRouter } from "nextjs-toploader/app";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
@@ -33,6 +33,7 @@ import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { prefix } from "@/hooks/useSimulationSession";
 import PledgeOverlay from "./PledgeOverlay";
 
 interface Quiz {
@@ -71,6 +72,8 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
+  courseId,
+  userId,
   isAuthenticated,
   preview,
   simulate = false,
@@ -83,6 +86,8 @@ export default function QuizRunner({
   nextHref,
 }: {
   lessonId: string;
+  courseId?: string;
+  userId?: string | null;
   /** Lesson title. Accepted for compatibility but no longer rendered inside the
    *  quiz banner — the pinned lesson header carries it now, like every other type
    *  (D-244, partial revert of D-228). */
@@ -123,6 +128,17 @@ export default function QuizRunner({
     },
     [preview, simulate, isGuest, shareToken],
   );
+  const draftKey = useMemo(() => {
+    if (isGuest) {
+      const pfx = prefix(session?.mode === "trial" || !shareToken ? "trial" : session?.mode);
+      return `${pfx}-quiz-draft:${courseId ?? "default"}:${lessonId}`;
+    }
+    if (userId) {
+      return `quiz_answers_${userId}_${lessonId}`;
+    }
+    return null;
+  }, [isGuest, session?.mode, shareToken, courseId, userId, lessonId]);
+  const attemptKey = `${prefix(session?.mode === "trial" || (isGuest && !shareToken) ? "trial" : session?.mode)}-quiz-attempt:${lessonId}`;
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -158,6 +174,7 @@ export default function QuizRunner({
   const examMode = isExam;
   const [examAttemptId, setExamAttemptId] = useState<string | null>(null);
   const [examServed, setExamServed] = useState<Question[] | null>(null);
+  const [guestTicket, setGuestTicket] = useState<string | null>(null);
   const [examStarting, setExamStarting] = useState(false);
 
   const {
@@ -235,13 +252,28 @@ export default function QuizRunner({
           passingScore: json.data.passingScore,
           results: [],
         });
+      } else if (isGuest) {
+        try {
+          const raw = localStorage.getItem(attemptKey);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            setResult({
+              score: saved.score ?? 0,
+              passed: !!saved.passed,
+              passingScore: saved.passingScore ?? json.data?.passingScore ?? 70,
+              results: [],
+            });
+          }
+        } catch {
+          /* ignore */
+        }
       }
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.quiz.loadErrorShort")));
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t, status, withQuery]);
+  }, [lessonId, t, status, withQuery, isGuest, attemptKey]);
 
   useEffect(() => {
     load();
@@ -277,14 +309,14 @@ export default function QuizRunner({
           updated = { ...prev, [q.id]: [optionId] };
         }
 
-        if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        if (isActive && draftKey) {
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
 
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
 
   // Indexed answers for FILL_BLANK (per blank) and MATCHING (per left item):
@@ -296,13 +328,13 @@ export default function QuizRunner({
         while (current.length <= index) current.push("");
         current[index] = value;
         const updated = { ...prev, [q.id]: current };
-        if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        if (isActive && draftKey) {
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
 
   // Replace the whole answer array stored under an arbitrary key. CHART/
@@ -312,13 +344,13 @@ export default function QuizRunner({
     (key: string, values: string[]) => {
       setAnswers((prev) => {
         const updated = { ...prev, [key]: values };
-        if (isActive) {
-          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        if (isActive && draftKey) {
+          localStorage.setItem(draftKey, JSON.stringify(updated));
         }
         return updated;
       });
     },
-    [isActive, lessonId],
+    [isActive, draftKey],
   );
   const setWhole = useCallback(
     (q: Question, values: string[]) => setByKey(q.id, values),
@@ -400,6 +432,7 @@ export default function QuizRunner({
               ? { servedQuestionIds: examServed.map((q) => q.id) }
               : {}),
             ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
+            ...(isGuest && guestTicket ? { guestTicket } : {}),
             ...(collected ?? {}),
           }),
         });
@@ -411,8 +444,31 @@ export default function QuizRunner({
         // per-question review via its button (only allowed once passed, or when
         // the quiz is optional). Still celebrate a fresh pass.
         if (json.data.passed) setCelebrate(true);
-        // A guest records the score in localStorage (nothing server-side, D-233).
-        if (isGuest) onGuestScore?.(lessonId, { score: json.data.score ?? 0, total: 100 });
+        if (draftKey) {
+          try {
+            localStorage.removeItem(draftKey);
+          } catch {
+            /* ignore */
+          }
+        }
+        // A guest records the score in localStorage (nothing server-side, D-233, D-443 #12, D-444 R2-M1).
+        if (isGuest) {
+          try {
+            localStorage.setItem(
+              attemptKey,
+              JSON.stringify({
+                score: json.data.score ?? 0,
+                passed: Boolean(json.data.passed),
+                passingScore: quiz?.passingScore ?? 70,
+                results: json.data.results ?? [],
+                answers: cleanedAnswers,
+              }),
+            );
+          } catch {
+            /* ignore */
+          }
+          onGuestScore?.(lessonId, { score: json.data.score ?? 0, total: 100 });
+        }
         if (!ephemeral) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
         setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
@@ -433,7 +489,10 @@ export default function QuizRunner({
       examMode,
       examServed,
       examAttemptId,
+      guestTicket,
       proctorPolicy,
+      draftKey,
+      attemptKey,
     ],
   );
 
@@ -445,15 +504,35 @@ export default function QuizRunner({
       setReviewing(false);
       return;
     }
-    if ((!result || result.results.length === 0) && quiz?.lastAttempt) {
-      const la = quiz.lastAttempt;
-      setAnswers(la.answers);
-      setResult({
-        score: la.score ?? 0,
-        passed: !!la.passed,
-        passingScore: quiz.passingScore,
-        results: la.results,
-      });
+    if (!result || result.results.length === 0) {
+      let la = quiz?.lastAttempt;
+      if (!la && isGuest) {
+        try {
+          const raw = localStorage.getItem(attemptKey);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            la = {
+              id: "guest-attempt",
+              createdAt: new Date().toISOString(),
+              score: saved.score ?? null,
+              passed: saved.passed ?? null,
+              results: saved.results ?? [],
+              answers: saved.answers ?? {},
+            };
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      if (la) {
+        setAnswers(la.answers);
+        setResult({
+          score: la.score ?? 0,
+          passed: !!la.passed,
+          passingScore: quiz?.passingScore ?? 70,
+          results: la.results,
+        });
+      }
     }
     setReviewing(true);
   };
@@ -465,6 +544,21 @@ export default function QuizRunner({
     setCelebrate(false);
     setStarted(false);
     startTimeRef.current = null;
+    if (draftKey) {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* ignore */
+      }
+    }
+    if (isGuest) {
+      try {
+        localStorage.removeItem(attemptKey);
+      } catch {
+        /* ignore */
+      }
+      setGuestTicket(null);
+    }
     if (examMode) {
       // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
       // Clear the shared timer too so the header countdown resets.
@@ -504,12 +598,13 @@ export default function QuizRunner({
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setExamAttemptId(json.data.attemptId);
       setExamServed(json.data.questions);
+      if (json.data.guestTicket) setGuestTicket(json.data.guestTicket);
       setAnswers({});
       // Drive the shared player timer (header countdown) with the server's exact
       // limit — same path the teacher preview uses. No student-only in-body clock.
       if (json.data.timeLimitSeconds) startExamTimer(lessonId, json.data.timeLimitSeconds);
       // Ghi lượt SAU khi rút đề thành công — rút hỏng thì không được đốt lượt.
-      if (simulate) session?.noteQuizAttempt(lessonId);
+      if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
     } finally {
@@ -517,40 +612,56 @@ export default function QuizRunner({
     }
   };
 
-  // Register submit function to context for auto-submission
+  // Register submit function to context for auto-submission (D-443 B4)
   useEffect(() => {
     // submit signature matches context's force-aware type
-    registerSubmit(submit);
-  }, [submit, registerSubmit]);
+    registerSubmit(submit, draftKey);
+  }, [submit, registerSubmit, draftKey]);
 
-  // Restore saved answers from localStorage on mount/lesson change
+  // Restore saved answers from localStorage on mount/lesson change (D-443 #16, C2)
   useEffect(() => {
-    if (isAuthenticated) {
-      const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
-      if (storedAnswersStr) {
-        try {
-          setAnswers(JSON.parse(storedAnswersStr));
-        } catch (e) {
-          console.error(e);
+    // If student has a userId, clean up legacy un-namespaced key without loading it
+    if (userId) {
+      const legacyKey = `quiz_answers_${lessonId}`;
+      try {
+        if (localStorage.getItem(legacyKey) !== null) {
+          localStorage.removeItem(legacyKey);
         }
+      } catch {
+        /* ignore */
       }
-    } else {
+    }
+
+    if (!draftKey) {
+      setAnswers({});
+      return;
+    }
+
+    try {
+      const storedAnswersStr = localStorage.getItem(draftKey);
+      if (storedAnswersStr) {
+        setAnswers(JSON.parse(storedAnswersStr));
+      } else {
+        setAnswers({});
+      }
+    } catch (e) {
+      console.error(e);
       setAnswers({});
     }
-  }, [lessonId, isAuthenticated]);
+  }, [lessonId, draftKey, userId]);
 
   // Timed (legacy) quiz: arm the countdown and the time-taken clock together.
   const handleStart = () => {
     startTimeRef.current = Date.now();
     startTimer();
-    if (simulate) session?.noteQuizAttempt(lessonId);
+    if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
   };
 
   // Plain (untimed, non-exam) quiz: reveal the questions and start the clock.
   const beginPlain = () => {
     startTimeRef.current = Date.now();
     setStarted(true);
-    if (simulate) session?.noteQuizAttempt(lessonId);
+    if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
   };
 
   if (loading) {
@@ -567,12 +678,13 @@ export default function QuizRunner({
 
   // Teacher-set attempt cap (D-226). null = unlimited; the server enforces it.
   const maxAttempts = quiz.maxAttempts ?? null;
-  // Khi MÔ PHỎNG (D-349), server không tạo attempt nên không có gì để nó đếm —
+  // Khi MÔ PHỎNG (D-349) & KHÁCH (D-443 #17), server không tạo attempt nên không có gì để nó đếm —
   // phiên ephemeral đếm thay. Đây là bản dựng lại phía client của một luật do
-  // server áp: nó cho giáo viên THẤY đúng cái học sinh gặp, không kiểm chứng
+  // server áp: nó cho người dùng THẤY đúng cái học sinh gặp, không kiểm chứng
   // được server. "Bắt đầu lại" trong banner xem thử là cách reset.
-  const simAttemptsUsed = simulate ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
-  const simCapReached = simulate && maxAttempts != null && simAttemptsUsed >= maxAttempts;
+  const guestOrSim = simulate || isGuest;
+  const simAttemptsUsed = guestOrSim ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
+  const simCapReached = guestOrSim && maxAttempts != null && simAttemptsUsed >= maxAttempts;
 
   // `isTimed` / `hasStarted` are declared above the proctor hook — proctoring is
   // armed by the attempt, so it needs them before the early returns.
@@ -588,7 +700,11 @@ export default function QuizRunner({
   // review never outlives the permission.
   const reviewAllowed = !!result?.passed || !!optional;
   const canReview =
-    reviewAllowed && (reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt);
+    reviewAllowed &&
+    (reviewing ||
+      (!!result && result.results.length > 0) ||
+      !!quiz.lastAttempt ||
+      (isGuest && typeof window !== "undefined" && Boolean(localStorage.getItem(attemptKey))));
 
   // ── Start-gate content (D-225). One frame, three flavours. ──
   const timeLimitMinutes = quiz.timeLimitSeconds
@@ -603,7 +719,7 @@ export default function QuizRunner({
   const attemptsFactValue =
     maxAttempts == null
       ? t("courses.quiz.facts.unlimited")
-      : simulate
+      : guestOrSim
         ? t("courses.player.simulate.attemptsUsed", { used: simAttemptsUsed, max: maxAttempts })
         : t("courses.quiz.facts.upTo", { n: maxAttempts });
   const gateFacts: FactItem[] = [
@@ -1070,7 +1186,7 @@ function HeroEyebrow({
         mb: 0.75,
         color: `${tone}.dark`,
         fontWeight: 700,
-        fontSize: "0.75rem",
+        fontSize: "var(--lh-text-xs)",
         letterSpacing: "0.09em",
         textTransform: "uppercase",
       }}
@@ -1233,7 +1349,7 @@ function CompletedCard({
               sx={{
                 display: "inline-flex",
                 alignItems: "center",
-                fontSize: "0.8125rem",
+                fontSize: "var(--lh-text-sm)",
                 fontWeight: 700,
                 px: 1.25,
                 py: 0.5,

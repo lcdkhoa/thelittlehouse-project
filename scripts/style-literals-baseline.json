@@ -1,0 +1,497 @@
+{
+  "src/app/account/theme/ThemeGallery.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/account/theme/ThemePatternPicker.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/app/account/theme/ThemePreviewPanel.tsx": {
+    "radius": 0,
+    "fontSize": 9,
+    "shadow": 0
+  },
+  "src/app/account/theme/ThemeSkinCard.tsx": {
+    "radius": 1,
+    "fontSize": 3,
+    "shadow": 1
+  },
+  "src/app/admin/audits/AuditLogsTable.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/app/admin/certificates/RevocationQueue.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/admin/orders/page.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/admin/users/UsersTable.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/courses/components/AssignmentQuestionField.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/courses/components/AttachmentList.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/courses/components/ClassificationField.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/courses/components/CourseCard.tsx": {
+    "radius": 0,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/app/courses/components/CoursesIndexClient.tsx": {
+    "radius": 5,
+    "fontSize": 5,
+    "shadow": 0
+  },
+  "src/app/courses/components/DiscussionThread.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/courses/components/FillBlankField.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/courses/components/GuestGate.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/app/courses/components/LessonInstructions.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/courses/components/LessonPane.tsx": {
+    "radius": 2,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/courses/components/LessonSideRail.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/app/courses/components/PlayerShell.tsx": {
+    "radius": 2,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/app/courses/components/QuizQuestionItem.tsx": {
+    "radius": 2,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/courses/components/QuizRunner.tsx": {
+    "radius": 4,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/courses/components/ShareEntryShell.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 1
+  },
+  "src/app/courses/components/overview/SyllabusAccordion.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/instructor/components/InstructorProfileClient.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/my-learning/components/CourseList.tsx": {
+    "radius": 2,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/my-learning/components/MomentumPanel.tsx": {
+    "radius": 1,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/app/my-learning/components/ResumeHero.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/my-learning/notes/MyNotesList.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/order/page.tsx": {
+    "radius": 1,
+    "fontSize": 2,
+    "shadow": 2
+  },
+  "src/app/teach/classroom/[courseId]/components/ClassWorkPanel.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/classroom/[courseId]/components/ClassroomTabs.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/app/teach/classroom/components/CourseTable.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/classroom/components/HubRow.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/AttachmentManager.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/CertAnchorEditor.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/teach/components/CertificateSettings.tsx": {
+    "radius": 4,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/teach/components/CourseBackgroundPicker.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/teach/components/CourseBackupSettings.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/teach/components/CourseEditor.tsx": {
+    "radius": 1,
+    "fontSize": 4,
+    "shadow": 1
+  },
+  "src/app/teach/components/LessonEditor.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/ProctorSettings.tsx": {
+    "radius": 4,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/teach/components/QuizEditor.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/ShareCourseDialog.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/SubmissionsManager.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/TeachCourseCard.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/app/teach/components/classroom/InviteAcceptanceView.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/app/teach/components/classroom/OwnerTransferAcceptView.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/app/teach/multimedia/MediaManager.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/app/verify/[code]/page.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/Auth/AuthBrandPanel.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/components/Auth/CertificatesSection.tsx": {
+    "radius": 3,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/Auth/CourseCommunicationsSection.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/Auth/PaymentSection.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Auth/ProfileSection.tsx": {
+    "radius": 1,
+    "fontSize": 3,
+    "shadow": 2
+  },
+  "src/components/Auth/TermsConsent.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/BlockEditor/render/renderDoc.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/BlockEditor/richText/MathStructureToolbar.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/BlockEditor/richText/SymbolPicker.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Buttons/ActionButton.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 2
+  },
+  "src/components/Footer/index.tsx": {
+    "radius": 1,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/components/GroupCard/index.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Header/components/HeaderAuth.tsx": {
+    "radius": 2,
+    "fontSize": 2,
+    "shadow": 2
+  },
+  "src/components/Header/components/HeaderClockWidget.tsx": {
+    "radius": 1,
+    "fontSize": 1,
+    "shadow": 2
+  },
+  "src/components/Header/components/HeaderExploreMenu.tsx": {
+    "radius": 0,
+    "fontSize": 4,
+    "shadow": 1
+  },
+  "src/components/Header/components/HeaderLanguageToggle.tsx": {
+    "radius": 2,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Header/components/HeaderMobileNav.tsx": {
+    "radius": 0,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/components/Header/components/HeaderNotificationBell.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Header/components/HeaderSearchBar.tsx": {
+    "radius": 1,
+    "fontSize": 1,
+    "shadow": 1
+  },
+  "src/components/Header/components/UtilityControls.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/Header/index.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/HelpGuide/HelpGroupCard.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 2
+  },
+  "src/components/HelpGuide/HelpNavList.tsx": {
+    "radius": 2,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/HelpGuide/HelpSearch.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/HelpGuide/HelpTableOfContents.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/components/Landing/AudienceFits.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Landing/GradebookProofCard.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/Landing/HeroChapterRail.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Landing/LaneSwitch.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/Landing/LinkSpine.tsx": {
+    "radius": 0,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/components/Landing/MarketingSections.tsx": {
+    "radius": 1,
+    "fontSize": 2,
+    "shadow": 1
+  },
+  "src/components/Landing/index.tsx": {
+    "radius": 0,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/components/LoadingOverlay/index.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/ModernDateTimePicker/index.tsx": {
+    "radius": 3,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/ModernDialog/index.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/components/ModernEmptyState/index.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/ModernInformationCard/index.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/ModernPagination/index.tsx": {
+    "radius": 0,
+    "fontSize": 3,
+    "shadow": 0
+  },
+  "src/components/ModernPanel/index.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/ModernSnackbar/index.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 1
+  },
+  "src/components/ModernTable/index.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/ModernToggle/index.tsx": {
+    "radius": 0,
+    "fontSize": 0,
+    "shadow": 2
+  },
+  "src/components/Notifications/NotificationInbox.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/NumberBadge/index.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  },
+  "src/components/StatStrip/index.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/content/Callout.tsx": {
+    "radius": 0,
+    "fontSize": 1,
+    "shadow": 0
+  },
+  "src/components/content/ContentImage.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 1
+  },
+  "src/components/content/VideoEmbed.tsx": {
+    "radius": 0,
+    "fontSize": 2,
+    "shadow": 0
+  },
+  "src/components/quiz/ChartInteractive/index.tsx": {
+    "radius": 1,
+    "fontSize": 0,
+    "shadow": 0
+  }
+}

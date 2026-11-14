@@ -23,13 +23,7 @@ const order = (over = {}) => ({
 const renderT = (orders: ReturnType<typeof order>[]) =>
   render(
     <ThemeProvider theme={appTheme}>
-      <PaymentSection
-        userTier="premium"
-        tierStartedAt={new Date("2026-06-01T00:00:00Z").toISOString()}
-        tierExpiresAt={new Date("2026-08-01T00:00:00Z").toISOString()}
-        benefits={[]}
-        orders={orders}
-      />
+      <PaymentSection orders={orders} />
     </ThemeProvider>,
   );
 
@@ -38,12 +32,10 @@ describe("PaymentSection", () => {
     renderT([order(), order({ id: "o2", orderCode: "ORD-2", planKey: "ultra" })]);
     expect(screen.getByText("ORD-1")).toBeInTheDocument();
     expect(screen.getByText("ORD-2")).toBeInTheDocument();
-    // PREMIUM also appears in the status card, so allow multiple; ULTRA is
-    // unique to the order row.
-    expect(screen.getAllByText("PREMIUM").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("PREMIUM")).toBeInTheDocument();
     expect(screen.getByText("ULTRA")).toBeInTheDocument();
     // dates render after mount
-    await waitFor(() => expect(screen.getAllByText("VIETQR").length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(screen.getAllByText("VIETQR").length).toBe(2));
   });
 
   it("shows the empty message when there are no orders", () => {

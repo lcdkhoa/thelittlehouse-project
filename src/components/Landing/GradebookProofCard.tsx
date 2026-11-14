@@ -1,163 +1,220 @@
 "use client";
 
-// ─── Thẻ bằng chứng phía giáo viên trên hero (D-387) ─────────────────────────
-// Đối xứng với `HeroChapterRail`: học sinh thấy chương đang học, thầy cô thấy
-// sổ điểm đang chấm. Hai thẻ cùng khung, cùng bo góc, chỉ khác nội dung.
-//
-// ⚠ Vì sao thẻ này dùng dữ liệu MINH HOẠ trong khi `HeroChapterRail` dùng dữ
-// liệu THẬT: rãnh chương lấy từ một khoá **công khai**, ai cũng xem được. Một sổ
-// điểm thì không — nó chứa tên học sinh và điểm của họ. Đưa roster thật lên trang
-// công khai cho khách chưa đăng nhập là rò rỉ dữ liệu cá nhân, không phải là
-// marketing. Nên ba dòng dưới đây cố ý là tên bịa, và KHÔNG có đường nào để
-// chúng bị thay bằng dữ liệu thật.
-import { Box, Paper, Typography } from "@mui/material";
-import ModernChip, { type ChipTone } from "@/components/ModernChip";
-import { tokens } from "@/styles/color";
-import type { LandingStrings } from "./content";
+import { Box, Typography } from "@mui/material";
+import { formatSeatLine, type LandingStrings } from "./content";
 
-/** Ba trạng thái một bài nộp có thể ở: đã chấm · chờ chấm · chưa nộp. */
-const ROWS: { initials: string; name: string; state: "graded" | "waiting" | "missing" }[] = [
-  { initials: "HÀ", name: "Nguyễn Minh Hà", state: "graded" },
-  { initials: "LO", name: "Trần Đức Long", state: "waiting" },
-  { initials: "VY", name: "Phạm Bảo Vy", state: "missing" },
-];
-
-const TONE: Record<(typeof ROWS)[number]["state"], ChipTone> = {
-  graded: "success",
-  waiting: "warning",
-  missing: "neutral",
-};
-
-export default function GradebookProofCard({
-  copy,
-  /** Số ghế của gói miễn phí — cùng nguồn với con số thứ ba dưới hero. */
-  seatCap,
-}: {
+export interface GradebookProofCardProps {
   copy: LandingStrings;
+  /** Số ghế của gói miễn phí — đọc từ LandingStats (D-387, D-444). */
   seatCap: number;
-}) {
-  const { shared, teacher } = copy;
-  const label: Record<(typeof ROWS)[number]["state"], string> = {
-    graded: shared.gradebookGraded,
-    waiting: shared.gradebookWaiting,
-    missing: shared.gradebookMissing,
-  };
-  // Số ghế đang dùng chỉ là minh hoạ, nhưng TRẦN thì có thật (gói của người xem
-  // sẽ thấy đúng con số này). Kẹp lại để không bao giờ in "12/6".
+}
+
+/**
+ * Tờ sổ chấm phía giáo viên trên hero (D-387, D-444).
+ * Dựng theo khối figure.sheet của board thiết kế.
+ */
+export default function GradebookProofCard({ copy, seatCap }: GradebookProofCardProps) {
+  const { teacher } = copy;
   const inUse = Math.max(0, Math.min(12, seatCap));
+  const seatLineText = formatSeatLine(teacher.seatLine, inUse, seatCap);
 
   return (
-    <Paper
-      elevation={0}
+    <Box
+      component="figure"
+      role="figure"
+      aria-label={teacher.sheetLabel}
       sx={{
+        "--sheet-m": { xs: "72px", sm: "104px" },
+        position: "relative",
+        bgcolor: "var(--lh-surface-card, background.paper)",
+        borderRadius: "var(--lh-radius-xl)",
+        backgroundImage: "linear-gradient(transparent 35px, var(--lh-border-subtle) 35px)",
+        backgroundSize: "100% 36px",
+        backgroundPosition: "0 28px",
+        boxShadow: 3,
+        p: {
+          xs: "28px 16px 28px calc(var(--sheet-m) + 14px)",
+          sm: "28px 32px 28px calc(var(--sheet-m) + 20px)",
+        },
+        lineHeight: "36px",
+        overflow: "hidden",
         width: "100%",
-        maxWidth: 430,
-        p: { xs: 2, sm: 2.5 },
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "background.paper",
+        maxWidth: 480,
+        m: 0,
+        minWidth: 0,
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: "var(--sheet-m)",
+          width: 1.5,
+          bgcolor: "error.light",
+        },
       }}
     >
       <Typography
-        variant="caption"
-        sx={{
-          display: "block",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          color: "text.secondary",
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          fontWeight: 700,
-        }}
+        component="p"
+        variant="body1"
+        sx={{ fontWeight: 600, m: 0, lineHeight: "36px", minWidth: 0 }}
       >
-        {shared.gradebookClass}
+        {teacher.paperClass}
+      </Typography>
+      <Typography
+        component="p"
+        variant="body1"
+        sx={{ color: "text.secondary", m: 0, lineHeight: "36px", minWidth: 0 }}
+      >
+        {teacher.paperTitle}
       </Typography>
 
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          gap: 1,
-          mt: 0.5,
-        }}
-      >
+      {/* Dòng 1: Nguyễn Minh Hà - 8,5 */}
+      <Box sx={{ position: "relative", minHeight: 36, lineHeight: "36px", minWidth: 0 }}>
         <Typography
-          component="p"
-          sx={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.05rem" }}
+          component="span"
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: {
+              xs: "calc(-1 * var(--sheet-m) - 14px)",
+              sm: "calc(-1 * var(--sheet-m) - 20px)",
+            },
+            width: "var(--sheet-m)",
+            pr: { xs: 1.25, sm: 2 },
+            textAlign: "right",
+            lineHeight: "36px",
+            whiteSpace: "nowrap",
+            fontFamily: "var(--lh-font-hand)",
+            color: "error.dark",
+            fontWeight: 600,
+            fontVariantNumeric: "tabular-nums",
+          }}
         >
-          {shared.gradebookTitle}
+          8,5
         </Typography>
-        <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
-          {shared.gradebookDue}
+        <Typography component="p" variant="body1" sx={{ m: 0, lineHeight: "36px", minWidth: 0 }}>
+          Nguyễn Minh Hà
         </Typography>
       </Box>
 
-      <Box component="ul" sx={{ listStyle: "none", m: 0, mt: 1.5, p: 0 }}>
-        {ROWS.map((row) => (
-          <Box
-            component="li"
-            key={row.name}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1.25,
-              minWidth: 0,
-              py: 1,
-              borderTop: "1px solid",
-              borderColor: "divider",
-              "&:first-of-type": { borderTop: "none" },
-            }}
-          >
-            <Box
-              aria-hidden
-              sx={{
-                width: 28,
-                height: 28,
-                flexShrink: 0,
-                borderRadius: `${tokens.radius.pill}px`,
-                display: "grid",
-                placeItems: "center",
-                fontSize: "0.7rem",
-                fontWeight: 700,
-                bgcolor: "primary.50",
-                color: "primary.dark",
-              }}
-            >
-              {row.initials}
-            </Box>
-            <Typography
-              variant="body2"
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {row.name}
-            </Typography>
-            <ModernChip size="small" tone={TONE[row.state]} label={label[row.state]} />
-          </Box>
-        ))}
+      {/* Dòng 2: Lê Thu An - 9 */}
+      <Box sx={{ position: "relative", minHeight: 36, lineHeight: "36px", minWidth: 0 }}>
+        <Typography
+          component="span"
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: {
+              xs: "calc(-1 * var(--sheet-m) - 14px)",
+              sm: "calc(-1 * var(--sheet-m) - 20px)",
+            },
+            width: "var(--sheet-m)",
+            pr: { xs: 1.25, sm: 2 },
+            textAlign: "right",
+            lineHeight: "36px",
+            whiteSpace: "nowrap",
+            fontFamily: "var(--lh-font-hand)",
+            color: "error.dark",
+            fontWeight: 600,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          9
+        </Typography>
+        <Typography component="p" variant="body1" sx={{ m: 0, lineHeight: "36px", minWidth: 0 }}>
+          Lê Thu An
+        </Typography>
+      </Box>
+
+      {/* Dòng 3: Trần Đức Long - Chờ chấm */}
+      <Box sx={{ position: "relative", minHeight: 36, lineHeight: "36px", minWidth: 0 }}>
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: {
+              xs: "calc(-1 * var(--sheet-m) - 14px)",
+              sm: "calc(-1 * var(--sheet-m) - 20px)",
+            },
+            width: "var(--sheet-m)",
+            pr: { xs: 1.25, sm: 2 },
+            textAlign: "right",
+            lineHeight: "36px",
+            whiteSpace: "nowrap",
+            color: "text.secondary",
+          }}
+        >
+          {teacher.toMark}
+        </Typography>
+        <Typography component="p" variant="body1" sx={{ m: 0, lineHeight: "36px", minWidth: 0 }}>
+          Trần Đức Long
+        </Typography>
+      </Box>
+
+      {/* Dòng 4: Đỗ Gia Huy - Chờ chấm */}
+      <Box sx={{ position: "relative", minHeight: 36, lineHeight: "36px", minWidth: 0 }}>
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: {
+              xs: "calc(-1 * var(--sheet-m) - 14px)",
+              sm: "calc(-1 * var(--sheet-m) - 20px)",
+            },
+            width: "var(--sheet-m)",
+            pr: { xs: 1.25, sm: 2 },
+            textAlign: "right",
+            lineHeight: "36px",
+            whiteSpace: "nowrap",
+            color: "text.secondary",
+          }}
+        >
+          {teacher.toMark}
+        </Typography>
+        <Typography component="p" variant="body1" sx={{ m: 0, lineHeight: "36px", minWidth: 0 }}>
+          Đỗ Gia Huy
+        </Typography>
+      </Box>
+
+      {/* Dòng 5: Phạm Bảo Vy - Chưa nộp */}
+      <Box sx={{ position: "relative", minHeight: 36, lineHeight: "36px", minWidth: 0 }}>
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: {
+              xs: "calc(-1 * var(--sheet-m) - 14px)",
+              sm: "calc(-1 * var(--sheet-m) - 20px)",
+            },
+            width: "var(--sheet-m)",
+            pr: { xs: 1.25, sm: 2 },
+            textAlign: "right",
+            lineHeight: "36px",
+            whiteSpace: "nowrap",
+            color: "error.dark",
+            fontWeight: 600,
+          }}
+        >
+          {teacher.missing}
+        </Typography>
+        <Typography component="p" variant="body1" sx={{ m: 0, lineHeight: "36px", minWidth: 0 }}>
+          Phạm Bảo Vy
+        </Typography>
       </Box>
 
       <Typography
-        variant="caption"
-        sx={{
-          display: "block",
-          mt: 1.75,
-          pt: 1.5,
-          borderTop: "1px solid",
-          borderColor: "divider",
-          color: "text.secondary",
-        }}
+        component="p"
+        variant="body2"
+        sx={{ color: "text.secondary", m: 0, lineHeight: "36px", minWidth: 0 }}
       >
-        {inUse}/{seatCap} {teacher.proofFoot}
+        {seatLineText}
       </Typography>
-    </Paper>
+    </Box>
   );
 }

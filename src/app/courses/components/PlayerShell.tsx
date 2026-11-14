@@ -1,12 +1,32 @@
 "use client";
 
-import { Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Drawer,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import type { Theme } from "@mui/material/styles";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
-import HeaderClockWidget from "@/components/Header/components/HeaderClockWidget";
-import { ClockIcon, GearIcon, MaximizeIcon, MenuIcon, MinimizeIcon } from "@/components/icons";
-import ModernShareButton from "@/components/ModernShareButton";
+import {
+  ArrowIcon,
+  ClockIcon,
+  GearIcon,
+  MaximizeIcon,
+  MenuIcon,
+  MinimizeIcon,
+  MoreVertIcon,
+  SendIcon,
+} from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
@@ -15,6 +35,8 @@ import {
   useSimulationSessionContext,
 } from "@/contexts/SimulationSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
+import { usePlayerSideRail, PlayerSideRailProvider } from "@/contexts/PlayerSideRailContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import {
   type CourseBackground,
@@ -28,70 +50,111 @@ import GuestGate from "./GuestGate";
 
 /**
  * Course player chrome. Replaces the global header while in a course: a slim top
- * bar with the clock/weather widget, the centered progress pill, and a settings
- * gear. Applies the per-course theme override and focus mode. The progress/rail/
- * pane are passed in as slots (rendered by the server page) so they sit inside
- * the settings context + theme provider.
+ * bar with course back link, the centered progress pill, notes/files triggers,
+ * and settings/share menu. Applies the per-course theme override and focus mode.
+ * The progress/rail/pane are passed in as slots (rendered by the server page)
+ * so they sit inside the settings context + theme provider.
  */
 export default function PlayerShell({
   courseId,
+  courseSlug,
+  courseTitle,
   accentKey = null,
   shareTitle,
   sharePrivate = false,
+  backHref,
+  shareToken,
   initialSettings,
   resetDefaults,
   courseBg = DEFAULT_COURSE_BACKGROUND,
   isGuest = false,
+  isTrial = false,
   simulate = false,
   progress,
   rail,
   pane,
 }: {
   courseId: string;
+  courseSlug?: string;
+  courseTitle?: string;
   /** Teacher-chosen course accent (whitelist key); null = brand default. */
   accentKey?: string | null;
   /** Share-sheet title (course title). Omit to hide the share button. */
   shareTitle?: string;
   /** Course is not PUBLIC — remind the sharer that recipients need access. */
   sharePrivate?: boolean;
+  backHref?: string;
+  shareToken?: string;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
   /** The course's content background, set by its owner (plan-gated, D-152). */
   courseBg?: CourseBackground;
   /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
   isGuest?: boolean;
+  /** Khách học thử bài đầu (D-444) — dùng namespace trial- riêng để không chuyển tiến độ. */
+  isTrial?: boolean;
   /** Mô phỏng học sinh chặt (D-349) — cùng khung phiên ephemeral với khách. */
   simulate?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
 }) {
+  const router = useRouter();
+  const isTrialGuest = isTrial;
+
+  // Khách truy cập vào URL không có ?lesson= (D-443 #14) ⇒ chuyển hướng về điểm tiếp tục cục bộ
+  useEffect(() => {
+    if (!isGuest || !shareToken) return;
+    if (typeof window === "undefined") return;
+    const search = new URLSearchParams(window.location.search);
+    if (search.get("lesson")) return;
+    try {
+      const resumeId = localStorage.getItem(`guest-resume:${courseId}`);
+      if (resumeId) {
+        router.replace(
+          `/courses/${courseSlug}/learn?lesson=${encodeURIComponent(resumeId)}&share=${encodeURIComponent(shareToken)}`,
+        );
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [isGuest, shareToken, courseId, courseSlug, router]);
+
   return (
     // Guest session sits OUTSIDE the settings/timer tree so the entry gate +
     // localStorage progress live once for the whole player and survive lesson
     // navigation (D-237 — the pane remounts per ?lesson=, this must not).
     <SimulationSessionProvider
       courseId={courseId}
-      mode={isGuest ? "guest" : simulate ? "simulate" : null}
+      mode={isTrialGuest ? "trial" : isGuest ? "guest" : simulate ? "simulate" : null}
     >
       <CourseSettingsProvider
         courseId={courseId}
         initial={initialSettings}
         resetDefaults={resetDefaults}
+        isGuest={isGuest}
+        isTrial={isTrialGuest}
       >
         <QuizTimerProvider>
-          <Chrome
-            accentKey={accentKey}
-            shareTitle={shareTitle}
-            sharePrivate={sharePrivate}
-            courseBg={courseBg}
-            progress={progress}
-            rail={rail}
-            pane={pane}
-          />
+          <PlayerSideRailProvider defaultTab={isGuest ? "files" : "notes"}>
+            <Chrome
+              courseSlug={courseSlug}
+              courseTitle={courseTitle}
+              accentKey={accentKey}
+              shareTitle={shareTitle}
+              sharePrivate={sharePrivate}
+              backHref={backHref}
+              shareToken={shareToken}
+              isGuest={isGuest}
+              courseBg={courseBg}
+              progress={progress}
+              rail={rail}
+              pane={pane}
+            />
+          </PlayerSideRailProvider>
         </QuizTimerProvider>
       </CourseSettingsProvider>
-      {isGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
+      {isGuest && !isTrialGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
     </SimulationSessionProvider>
   );
 }
@@ -120,17 +183,27 @@ function GuestGateHost({ courseTitle }: { courseTitle: string }) {
 }
 
 function Chrome({
+  courseSlug,
+  courseTitle,
   accentKey,
   shareTitle,
   sharePrivate,
+  backHref,
+  shareToken,
+  isGuest,
   courseBg,
   progress,
   rail,
   pane,
 }: {
+  courseSlug?: string;
+  courseTitle?: string;
   accentKey: string | null;
   shareTitle?: string;
   sharePrivate?: boolean;
+  backHref?: string;
+  shareToken?: string;
+  isGuest?: boolean;
   courseBg: CourseBackground;
   progress: ReactNode;
   rail: ReactNode;
@@ -138,7 +211,10 @@ function Chrome({
 }) {
   const { settings, update } = useCourseSettings();
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const sideRail = usePlayerSideRail();
   const [open, setOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   // Below `md` the rail can't sit beside the lesson (it would push content off
   // screen), so it collapses into a slide-out drawer toggled from the top bar.
   const { isMobile } = useDevice();
@@ -148,6 +224,31 @@ function Chrome({
   const [notification, setNotification] = useState<string | null>(null);
   // The rail (mobile drawer) is hidden in focus mode just like on desktop.
   const showRail = !settings.focusMode;
+
+  const resolvedBackHref =
+    backHref ??
+    (courseSlug
+      ? isGuest && shareToken
+        ? `/courses/${courseSlug}?share=${shareToken}`
+        : `/courses/${courseSlug}`
+      : "/courses");
+  const backLabel = courseTitle ?? shareTitle ?? t("courses.player.backToCourseHome");
+
+  const handleShare = async () => {
+    setMenuAnchor(null);
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: shareTitle, url: shareUrl });
+      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        snackbar.success(t("common.linkCopied"));
+      }
+      if (sharePrivate) snackbar.info(t("common.sharePrivateNotice"));
+    } catch {
+      // Dismissed
+    }
+  };
 
   // Focus mode: hide ALL chrome (top bar + rail); Esc exits. The quiz timer
   // stays visible in the floating cluster so a countdown is never hidden.
@@ -350,10 +451,35 @@ function Chrome({
                   </IconButton>
                 </Tooltip>
               ) : null}
-              {/* Mobile keeps a compact clock-only chip; desktop shows the full
-                weather/clock widget. While the quiz countdown is up, the mobile
-                clock is hidden (the countdown replaces it). */}
-              {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderClockWidget /> : null}
+              <Box
+                component={Link}
+                href={resolvedBackHref}
+                sx={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  color: "text.primary",
+                  textDecoration: "none",
+                  maxWidth: { xs: 140, sm: 220, md: 320 },
+                  px: 1,
+                  py: 0.5,
+                  borderRadius: "var(--lh-radius-sm)",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                <ArrowIcon size={16} sx={{ transform: "rotate(180deg)", flexShrink: 0 }} />
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {backLabel}
+                </Typography>
+              </Box>
             </Box>
             <Box
               sx={{
@@ -371,13 +497,26 @@ function Chrome({
                 display: "flex",
                 justifyContent: "flex-end",
                 alignItems: "center",
-                gap: { xs: 1, md: 1.5 },
+                gap: { xs: 0.5, md: 1 },
               }}
             >
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                onClick={() => sideRail?.openTab("notes")}
+                sx={{ display: { xs: "none", sm: "inline-flex" } }}
+              >
+                {t("courses.notes.fabLabel")}
+              </ModernButton>
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                onClick={() => sideRail?.openTab("files")}
+                sx={{ display: { xs: "none", sm: "inline-flex" } }}
+              >
+                {t("courses.notes.files")}
+              </ModernButton>
               {timerChip}
-              {shareTitle ? (
-                <ModernShareButton title={shareTitle} privateNotice={sharePrivate} />
-              ) : null}
               <Tooltip title={t("courses.player.focusMode")}>
                 <IconButton
                   onClick={() => update({ focusMode: true })}
@@ -388,10 +527,39 @@ function Chrome({
                 </IconButton>
               </Tooltip>
               <Tooltip title={t("courses.settings.title")}>
-                <IconButton onClick={() => setOpen(true)} size="small">
+                <IconButton
+                  onClick={() => setOpen(true)}
+                  size="small"
+                  aria-label={t("courses.settings.title")}
+                >
                   <GearIcon size={20} />
                 </IconButton>
               </Tooltip>
+              <Tooltip title={t("common.moreOptions")}>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.moreOptions")}
+                  onClick={(e) => setMenuAnchor(e.currentTarget)}
+                >
+                  <MoreVertIcon size={20} />
+                </IconButton>
+              </Tooltip>
+              <Menu
+                open={Boolean(menuAnchor)}
+                anchorEl={menuAnchor}
+                onClose={() => setMenuAnchor(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+              >
+                {shareTitle ? (
+                  <MenuItem onClick={handleShare}>
+                    <ListItemIcon>
+                      <SendIcon size={18} />
+                    </ListItemIcon>
+                    <ListItemText>{t("common.share")}</ListItemText>
+                  </MenuItem>
+                ) : null}
+              </Menu>
             </Box>
           </Box>
         ) : (

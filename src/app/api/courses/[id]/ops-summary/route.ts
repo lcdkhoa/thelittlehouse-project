@@ -67,6 +67,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       attachments,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/ops-summary");
+    return handleApiError(error, "GET /api/courses/[id]/ops-summary", req);
   }
 }

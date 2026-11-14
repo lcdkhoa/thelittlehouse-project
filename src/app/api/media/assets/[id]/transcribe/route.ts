@@ -92,6 +92,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return jsonOk({ status: "PENDING" }, 202);
   } catch (error) {
-    return handleApiError(error, "POST /api/media/assets/[id]/transcribe");
+    return handleApiError(error, "POST /api/media/assets/[id]/transcribe", req);
   }
 }

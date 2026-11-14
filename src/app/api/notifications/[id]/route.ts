@@ -28,6 +28,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ id, action });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/notifications/[id]");
+    return handleApiError(error, "PATCH /api/notifications/[id]", req);
   }
 }

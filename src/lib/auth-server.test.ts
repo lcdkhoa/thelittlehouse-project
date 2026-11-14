@@ -27,6 +27,15 @@ vi.mock("./notifications", () => ({
 const { mockSendEmail } = vi.hoisted(() => ({ mockSendEmail: vi.fn() }));
 vi.mock("./email", () => ({ sendEmail: mockSendEmail }));
 
+const { mockLogEvent, mockReportError } = vi.hoisted(() => ({
+  mockLogEvent: vi.fn(),
+  mockReportError: vi.fn(),
+}));
+vi.mock("./observability", () => ({
+  logEvent: mockLogEvent,
+  reportError: mockReportError,
+}));
+
 vi.mock("./email/templates", () => ({
   accountExistsEmail: vi.fn((to: string) => ({ to })),
   magicLinkEmail: vi.fn(() => ({ to: "x" })),
@@ -85,6 +94,8 @@ beforeEach(() => {
   mockGetLimitForTier.mockReset();
   mockCreateTransactionalNotification.mockReset().mockResolvedValue(undefined);
   mockGetRequestBrandOrigin.mockReset();
+  mockLogEvent.mockReset();
+  mockReportError.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -497,6 +508,181 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
     await after({ userId: "u1" }, ctx);
 
     expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it("records a LoginEvent and logs sign-in info when not impersonated", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.loginEvent.create.mockResolvedValue({ id: "le-1" });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+    (ctx as { path?: string }).path = "/sign-in/email";
+
+    await after(
+      {
+        userId: "u1",
+        ipAddress: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+      },
+      ctx,
+    );
+
+    expect(prismaMock.loginEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: "u1",
+        ip: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+        deviceId: null,
+        method: "password",
+      },
+    });
+    expect(mockLogEvent).toHaveBeenCalledWith("info", "auth", "sign-in", {
+      userId: "u1",
+      method: "password",
+    });
+  });
+
+  it("does not record LoginEvent or log sign-in for admin-impersonated session", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after(
+      {
+        userId: "u1",
+        ipAddress: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+        impersonatedBy: "admin-1",
+      },
+      ctx,
+    );
+
+    expect(prismaMock.loginEvent.create).not.toHaveBeenCalled();
+    expect(mockLogEvent).not.toHaveBeenCalled();
+  });
+
+  it("survives recordLoginEvent failure without throwing", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.loginEvent.create.mockRejectedValue(new Error("DB error"));
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await expect(
+      after(
+        {
+          userId: "u1",
+          ipAddress: "123.45.67.89",
+          userAgent: "TestBrowser/1.0",
+        },
+        ctx,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("records LoginEvent with deviceId extracted from request cookie header", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.loginEvent.create.mockResolvedValue({ id: "le-1" });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    const headers = new Headers();
+    headers.set("cookie", "other=1; lh_did=12345678-1234-4234-8234-123456789abc; test=2");
+    (ctx as Record<string, unknown>).headers = headers;
+    (ctx as Record<string, unknown>).path = "/sign-in/email";
+
+    await after(
+      {
+        userId: "u1",
+        ipAddress: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+      },
+      ctx,
+    );
+
+    expect(prismaMock.loginEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: "u1",
+        ip: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+        deviceId: "12345678-1234-4234-8234-123456789abc",
+        method: "password",
+      },
+    });
+  });
+
+  it("does not throw when cookie contains malformed URI encoding (e.g. lh_did=%E0) and writes LoginEvent with deviceId null", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    prismaMock.loginEvent.create.mockResolvedValue({ id: "le-1" });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    const headers = new Headers();
+    headers.set("cookie", "lh_did=%E0");
+    (ctx as Record<string, unknown>).headers = headers;
+    (ctx as Record<string, unknown>).path = "/sign-in/email";
+
+    await expect(
+      after(
+        {
+          userId: "u1",
+          ipAddress: "123.45.67.89",
+          userAgent: "TestBrowser/1.0",
+        },
+        ctx,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(prismaMock.loginEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: "u1",
+        ip: "123.45.67.89",
+        userAgent: "TestBrowser/1.0",
+        deviceId: null,
+        method: "password",
+      },
+    });
+  });
+
+  it("configures advanced.ipAddress.ipAddressHeaders with cf-connecting-ip and x-forwarded-for", async () => {
+    const options = await loadAuthOptions();
+    expect(
+      (options as { advanced?: { ipAddress?: { ipAddressHeaders?: string[] } } }).advanced
+        ?.ipAddress?.ipAddressHeaders,
+    ).toEqual(["cf-connecting-ip", "x-forwarded-for"]);
   });
 });
 

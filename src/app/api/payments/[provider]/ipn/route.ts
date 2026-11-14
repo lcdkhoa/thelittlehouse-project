@@ -4,6 +4,7 @@ import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
+import { logEvent } from "@/lib/observability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ async function processIpn(req: NextRequest, providerName: string) {
   // 1. Verify gateway signature
   const ipnResult = providerInstance.verifyIpn(paramsMap);
   if (!ipnResult.valid) {
+    logEvent("warn", "payment", `${providerKey} invalid signature`, { provider: providerKey });
     return ipnResponse(providerKey, { RspCode: "97", Message: "Invalid signature" }, () =>
       jsonError(400, "Invalid signature"),
     );
@@ -61,6 +63,9 @@ async function processIpn(req: NextRequest, providerName: string) {
   });
 
   if (!order) {
+    logEvent("warn", "payment", `${providerKey} order not found`, {
+      orderCode: ipnResult.orderCode,
+    });
     return ipnResponse(providerKey, { RspCode: "01", Message: "Order not found" }, () =>
       jsonError(404, "Order not found"),
     );
@@ -68,6 +73,9 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // 3. Verify amount and provider (anti-tamper)
   if (ipnResult.amount !== order.amount || order.provider.toUpperCase() !== providerKey) {
+    logEvent("warn", "payment", `${providerKey} amount or provider mismatch`, {
+      orderCode: ipnResult.orderCode,
+    });
     return ipnResponse(providerKey, { RspCode: "04", Message: "Invalid amount or provider" }, () =>
       jsonError(400, "Invalid amount or provider mismatch"),
     );
@@ -75,6 +83,9 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // 4. Handle idempotency (order already PAID/applied)
   if (order.status === "PAID" || order.appliedAt !== null) {
+    logEvent("info", "payment", `${providerKey} order already confirmed`, {
+      orderCode: ipnResult.orderCode,
+    });
     return ipnResponse(
       providerKey,
       { RspCode: "02", Message: "Order already confirmed" },
@@ -84,6 +95,9 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // 5. Check if gateway reports payment success
   if (!ipnResult.success) {
+    logEvent("info", "payment", `${providerKey} payment failed`, {
+      orderCode: ipnResult.orderCode,
+    });
     await prisma.order.updateMany({
       where: { id: order.id, status: "PENDING" },
       data: {
@@ -128,7 +142,13 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // The buyer's sessions cache the old tier (Redis snapshot) — refresh so
   // their next getSession reflects the grant immediately.
-  if (claimed) await refreshUserSessionCache(order.userId);
+  if (claimed) {
+    await refreshUserSessionCache(order.userId);
+    logEvent("info", "payment", `${providerKey} order activated`, {
+      orderCode: ipnResult.orderCode,
+      amount: ipnResult.amount,
+    });
+  }
 
   // 6. Success & Pending path
   return ipnResponse(
@@ -148,7 +168,7 @@ async function handleIpn(req: NextRequest, params: Params["params"]): Promise<Ne
     return ipnResponse(
       provider.toUpperCase(),
       { RspCode: "99", Message: "Input Required/Unknown error" },
-      () => handleApiError(err, `payments:ipn:${provider}`),
+      () => handleApiError(err, `payments:ipn:${provider}`, req),
     );
   }
 }

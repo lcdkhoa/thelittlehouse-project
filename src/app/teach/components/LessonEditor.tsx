@@ -84,6 +84,9 @@ import { serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import AttachmentManager from "./AttachmentManager";
 import QuizEditor from "./QuizEditor";
+import CourseAuthorBar from "./author/CourseAuthorBar";
+import CourseOutlineRail from "./author/CourseOutlineRail";
+import type { OutlineChapter } from "./author/outline";
 
 // Lesson types whose duration can be auto-derived (reading time, video/audio
 // length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
@@ -123,10 +126,19 @@ interface LessonData {
  *  else the teacher types goes through the "Khác" (custom) option. */
 const ATTEMPT_PRESETS: readonly number[] = [1, 2, 3, 5];
 
+export interface LessonEditorAuthorProps {
+  courseTitle: string;
+  visibility: string;
+  activeClassCount: number;
+  isOwner: boolean;
+  outline: OutlineChapter[];
+}
+
 export default function LessonEditor({
   lesson,
   sections,
   videoPreviewUrl = null,
+  author,
 }: {
   lesson: LessonData;
   sections: { id: string; title: string }[];
@@ -136,10 +148,12 @@ export default function LessonEditor({
    * which is PATCHed back to the DB and must stay the canonical, token-free value.
    */
   videoPreviewUrl?: string | null;
+  author?: LessonEditorAuthorProps;
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
+  const [publishing, setPublishing] = useState(false);
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
@@ -293,7 +307,7 @@ export default function LessonEditor({
   const dirtySwitchSx = {
     border: "1.5px solid",
     borderColor: "warning.main",
-    borderRadius: `${tokens.radius.sm}px`,
+    borderRadius: "var(--lh-radius-sm)",
     px: 1.5,
     py: 0.5,
     display: "inline-flex",
@@ -642,6 +656,36 @@ export default function LessonEditor({
     }
   };
 
+  const handlePublish = async () => {
+    setPublishing(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/courses/${lesson.courseId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visibility: "PUBLIC" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        const message =
+          (json?.error && (t(json.error) !== json.error ? t(json.error) : json.error)) ||
+          t("teach.common.requestFailed");
+        if (res.status === 403) {
+          setError(message);
+        } else {
+          snackbar.error(message);
+        }
+        return;
+      }
+      snackbar.success(t("teach.course.metaSaved"));
+      router.refresh();
+    } catch {
+      snackbar.error(t("teach.common.genericError"));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   const saveMeta = async () => {
     // Cửa sổ lịch đảo ngược ⇒ báo ở ô, không gọi server (BR-7).
     setLockTried(true);
@@ -848,27 +892,8 @@ export default function LessonEditor({
     </Box>
   );
 
-  return (
-    <Box
-      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
-    >
-      <LoadingOverlay open={busy} />
-
-      {/* ── Top bar (mirrors the course editor) ── */}
-      <ModernBreadcrumb
-        items={[
-          {
-            label: t("teach.dashboard.title"),
-            onClick: () => requestLeave("/teach"),
-          },
-          {
-            label: lesson.moduleTitle,
-            onClick: () => requestLeave(`/teach/courses/${lesson.courseId}`),
-          },
-          { label: title || t("teach.lesson.editTitle") },
-        ]}
-        sx={{ mb: 1.5 }}
-      />
+  const contentBody = (
+    <>
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{
@@ -913,7 +938,7 @@ export default function LessonEditor({
                   minWidth: 16,
                   display: "inline-block",
                   textAlign: "center",
-                  borderRadius: `${tokens.radius.pill}px`,
+                  borderRadius: "var(--lh-radius-pill)",
                   bgcolor: "warning.main",
                   color: "warning.contrastText",
                   fontSize: 10,
@@ -924,16 +949,18 @@ export default function LessonEditor({
               </Box>
             ) : null}
           </ModernButton>
-          <ModernButton
-            component={Link}
-            href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
-            target="_blank"
-            buttonVariant="primary"
-            size="small"
-            endIcon={<ExternalLinkIcon size={18} />}
-          >
-            {t("teach.common.preview")}
-          </ModernButton>
+          {!author ? (
+            <ModernButton
+              component={Link}
+              href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
+              target="_blank"
+              buttonVariant="primary"
+              size="small"
+              endIcon={<ExternalLinkIcon size={18} />}
+            >
+              {t("teach.common.preview")}
+            </ModernButton>
+          ) : null}
         </Stack>
       </Stack>
 
@@ -1024,12 +1051,6 @@ export default function LessonEditor({
           {/* Per-type distribution bar + legend */}
           <QuizBreakdown byType={quizStats.byType} />
         </StatStrip>
-      ) : null}
-
-      {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </ModernAlert>
       ) : null}
 
       {/* ── Lesson details drawer (shared shell) ── */}
@@ -1841,6 +1862,75 @@ export default function LessonEditor({
           </Fab>
         </Tooltip>
       </Zoom>
+    </>
+  );
+
+  return (
+    <Box
+      component="main"
+      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+    >
+      <LoadingOverlay open={busy} />
+
+      {/* ── Top bar (mirrors the course editor) ── */}
+      {author ? (
+        <CourseAuthorBar
+          courseTitle={author.courseTitle}
+          visibility={author.visibility}
+          activeClassCount={author.activeClassCount}
+          canPublish={author.isOwner && author.visibility === "DRAFT"}
+          publishing={publishing}
+          onPublish={handlePublish}
+          onNavigate={requestLeave}
+          settings={{ href: `/teach/courses/${lesson.courseId}` }}
+          previewHref={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
+        />
+      ) : (
+        <ModernBreadcrumb
+          items={[
+            {
+              label: t("teach.dashboard.title"),
+              onClick: () => requestLeave("/teach/courses"),
+            },
+            {
+              label: lesson.moduleTitle,
+              onClick: () => requestLeave(`/teach/courses/${lesson.courseId}`),
+            },
+            { label: title || t("teach.lesson.editTitle") },
+          ]}
+          sx={{ mb: 1.5 }}
+        />
+      )}
+
+      {error ? (
+        <ModernAlert severity="error" sx={{ mt: 2, mb: 1 }} onClose={() => setError(null)}>
+          {error}
+        </ModernAlert>
+      ) : null}
+
+      {author ? (
+        <Box
+          sx={{
+            display: { md: "grid" },
+            gridTemplateColumns: { md: "300px minmax(0, 1fr)" },
+            gap: { md: 4 },
+            alignItems: "start",
+            mt: 3,
+          }}
+        >
+          <Box sx={{ mb: { xs: 3, md: 0 } }}>
+            <CourseOutlineRail
+              courseId={lesson.courseId}
+              chapters={author.outline}
+              currentLessonId={lesson.id}
+              onNavigate={requestLeave}
+            />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>{contentBody}</Box>
+        </Box>
+      ) : (
+        contentBody
+      )}
     </Box>
   );
 }
@@ -1883,7 +1973,7 @@ function QuizBreakdown({ byType }: { byType: Record<string, number> }) {
         sx={{
           display: "flex",
           height: 8,
-          borderRadius: `${tokens.radius.pill}px`,
+          borderRadius: "var(--lh-radius-pill)",
           overflow: "hidden",
           bgcolor: "action.hover",
           gap: "2px",
@@ -1971,7 +2061,7 @@ function VideoPreview({
       <Box
         sx={{
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           border: "1px dashed",
           borderColor: "divider",
           display: "flex",
@@ -2003,7 +2093,7 @@ function VideoPreview({
         sx={{
           position: "relative",
           aspectRatio: "16 / 9",
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",

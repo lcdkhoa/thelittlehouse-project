@@ -58,18 +58,21 @@ mà không có số là lỗi.
 
 ## 3. Phân vai — bạn là IMPLEMENTER, không phải reviewer
 
-`AGENTS.md` (D-409) chốt: **implement** bằng model tầm trung, **review** bằng model mạnh nhất với
-đủ 4 vai **Tech Lead/SA · PM · BA · QA**. Với repo này, owner chốt (2026-10-13):
+`AGENTS.md` (D-435) chốt ba vai để giảm token Claude:
 
-| Vai            | Ai làm                                                                   |
-| -------------- | ------------------------------------------------------------------------ |
-| Implementer    | **Bạn** (Antigravity). Làm tuần tự theo plan, TDD, tự soát QA từng task. |
-| Reviewer 4 vai | **Claude Opus**, do owner mở **sau khi** bạn báo xong cả nhánh.          |
+| Vai            | Ai làm                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Implementer    | **Bạn** (Antigravity). Làm tuần tự theo plan, TDD, tự soát QA từng task, sửa lỗi sau review. |
+| Controller     | **Claude Opus**. Viết spec, plan và brief, gọi bạn qua `agy-delegate`, kiểm lại kết quả.     |
+| Reviewer 4 vai | **Claude Opus**, do controller gọi **sau khi** cả nhánh qua cổng.                            |
 
 Hệ quả:
 
-- **Không sinh subagent.** `AGENTS.md` cấm (mục "Inline Execution"): subagent bắt đầu từ ngữ cảnh
-  trắng và dễ bịa code.
+- **Không sinh subagent.** Subagent bắt đầu từ ngữ cảnh trắng và dễ bịa code.
+- **Controller không tin digest của bạn.** Nó đọc `agy-trace --audit`, `git diff` và tự chạy lại
+  các cổng. Báo cáo phải đúng với những gì trace cho thấy.
+- **Bạn chạy không có người trực và mọi lệnh được tự duyệt.** Vì vậy các luật ở mục 7 là trách
+  nhiệm của bạn, không có hộp thoại nào chặn giúp. `.env.local` trỏ tới database thật dùng chung.
 - **Không tự tuyên bố "đã review", "đã qua QA", "production-ready".** Trạng thái cuối cùng của bạn
   luôn là `READY FOR EXTERNAL AUDIT`.
 - **Không merge, không push, không tag.** Merge vào `master`, merge `master` → `deploy/oracle`,
@@ -172,8 +175,9 @@ Cuối nhánh (chạy hết, chép **dòng tóm tắt thật** vào ledger):
 | G9   | coverage code mới           | branches ≥ ~70% trên file mới/sửa (đo bằng `--coverage.include`)       |
 
 G8 báo có file chịu lực bị đụng ⇒ bắt buộc `npm run test:layout` (Playwright, trình duyệt thật,
-cần app đang chạy và biến `LAYOUT_PLAYER_URL`). Không có điều kiện chạy ⇒ **dừng, báo owner** —
-"chưa kiểm được" **không** phải lý do được ship (AGENTS.md, D-393).
+cần app đang chạy và biến `LAYOUT_PLAYER_URL`). **Controller chạy cổng này, bạn không chạy.** Ghi
+rõ vào báo cáo để controller chạy — "chưa kiểm được" **không** phải lý do được ship (AGENTS.md,
+D-393).
 
 Không chạy được một cổng ⇒ ghi `NOT RUN` + lý do. **Cấm** viết "pass" khi chưa chạy trong phiên.
 Pipe vitest qua `tail` có thể giấu exit code — đọc dòng `Test Files` / `Tests`.
@@ -183,11 +187,13 @@ Pipe vitest qua `tail` có thể giấu exit code — đọc dòng `Test Files` 
 **Tự quyết rồi ghi `Ruling:`** cho: mâu thuẫn nhỏ giữa plan và spec (**spec thắng**), chi tiết
 spec chưa nêu, tên biến nội bộ, số dòng trong plan lệch vài dòng so với file thật.
 
-**Dừng và hỏi owner** (không đoán):
+**Dừng và hỏi owner** (không đoán). Khi chạy qua `agy-delegate`, không ai trả lời được giữa chừng:
+dừng việc, ghi câu hỏi vào báo cáo cuối, và controller sẽ chuyển cho owner.
 
 1. Git phá huỷ hoặc ra ngoài: `reset --hard`, `--force`, xoá nhánh, rebase, **merge/push/tag**,
    mọi thao tác trên `deploy/*`.
-2. Secret, `.env*`, token, quyền.
+2. Secret, `.env*`, token, quyền. Không đọc hoặc in `.env*`. Không chạy `next dev`: nó chèn khối
+   `nextjs-agent-rules` vào `AGENTS.md` (D-424), và việc cần app chạy thật là của controller.
 3. **Database thật**: `npm run db:migrate:deploy`, `db:push`, seed, script ghi DB — DB là Supabase
    **dùng chung** với app khác. Plan không yêu cầu thì không chạy.
 4. Mục `OPEN QUESTION` / "Câu hỏi mở" trong spec — **luôn** thuộc nhóm này.

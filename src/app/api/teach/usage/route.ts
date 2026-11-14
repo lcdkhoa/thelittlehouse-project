@@ -17,6 +17,6 @@ export async function GET(req: NextRequest) {
     if (user.role === "student") return jsonError(403, "Teachers only");
     return jsonOk(await getUsageSummary(user.id));
   } catch (err) {
-    return handleApiError(err, "teach:usage");
+    return handleApiError(err, "teach:usage", req);
   }
 }

@@ -10,6 +10,24 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+// Dữ liệu ô điểm trả về cho học sinh theo danh sách cho phép — owner 2026-11-09, D-442.
+const ALLOWED_STUDENT_CELL_KEYS = ["score", "status", "missing", "audio"] as const;
+
+function sanitizeStudentCells(cells: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(cells).map(([itemId, rawCell]) => {
+      const cell = (rawCell ?? {}) as Record<string, unknown>;
+      const picked: Record<string, unknown> = {};
+      for (const key of ALLOWED_STUDENT_CELL_KEYS) {
+        if (key in cell && cell[key] !== undefined) {
+          picked[key] = cell[key];
+        }
+      }
+      return [itemId, picked];
+    }),
+  );
+}
+
 // ─── GET /api/courses/[id]/gradebook ──────────────────────────────────────────
 // Teacher/owner/admin: the students × graded-items matrix, students paginated.
 // Enrolled student: their own single row only.
@@ -37,15 +55,16 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     // Student: own row only.
     const gb = await buildGradebook(courseId, { userIds: [user.id] });
-    return jsonOk({
-      role: "student",
-      items: gb.items,
-      student: gb.students[0] ?? {
-        user: { id: user.id, name: "", email: "", image: null },
-        cells: {},
-      },
-    });
+    const row = gb.students[0];
+    // Dữ liệu giám sát chỉ dành cho giáo viên — owner 2026-11-09, D-442.
+    const student = row
+      ? { ...row, cells: sanitizeStudentCells(row.cells ?? {}) }
+      : {
+          user: { id: user.id, name: "", email: "", image: null },
+          cells: {},
+        };
+    return jsonOk({ role: "student", items: gb.items, student });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/gradebook");
+    return handleApiError(error, "GET /api/courses/[id]/gradebook", req);
   }
 }

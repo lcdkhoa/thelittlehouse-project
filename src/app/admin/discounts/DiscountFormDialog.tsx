@@ -47,6 +47,7 @@ export interface DiscountData {
   redemptionCount: number;
   isActive: boolean;
   orderCount: number;
+  createdAt?: string | null;
 }
 
 const EMPTY = {

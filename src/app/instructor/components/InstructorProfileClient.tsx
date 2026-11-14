@@ -7,7 +7,6 @@ import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernChip from "@/components/ModernChip";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 /**
  * Instructor profile page body (D-147): header (avatar + name + bio — never an
@@ -102,7 +101,7 @@ export default function InstructorProfileClient({
                 <Card
                   variant="outlined"
                   sx={{
-                    borderRadius: `${tokens.radius.md}px`,
+                    borderRadius: "var(--lh-radius-md)",
                     overflow: "hidden",
                     height: "100%",
                     display: "flex",
@@ -136,7 +135,7 @@ export default function InstructorProfileClient({
                     {course.level && course.level !== "MOI_CAP" ? (
                       <ModernChip tone="neutral" label={levelLabel(course.level)} sx={{ mb: 1 }} />
                     ) : null}
-                    <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                    <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
                       {course.title}
                     </Typography>
                     <Typography

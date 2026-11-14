@@ -5,16 +5,23 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { formatDate } from "@/utils/format";
-import UserActionsPanel from "./UserActionsPanel";
+import UserActionsPanel, { formatIp } from "./UserActionsPanel";
 
 const push = vi.fn();
+const replace = vi.fn();
 const refresh = vi.fn();
+let currentParams = new URLSearchParams();
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
+  useRouter: () => ({ push, replace, refresh, back: vi.fn() }),
 }));
 vi.mock("next/navigation", async () => {
   const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
-  return { ...actual, useRouter: () => ({ refresh, push, replace: vi.fn() }) };
+  return {
+    ...actual,
+    useRouter: () => ({ refresh, push, replace }),
+    useSearchParams: () => currentParams,
+    usePathname: () => "/admin/users/u1",
+  };
 });
 
 const impersonateUser = vi.fn();
@@ -58,6 +65,7 @@ function renderPanel(props: Partial<Parameters<typeof UserActionsPanel>[0]> = {}
 }
 
 beforeEach(() => {
+  currentParams = new URLSearchParams();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
@@ -76,7 +84,7 @@ describe("UserActionsPanel", () => {
     // the page heading to avoid an ambiguous match.
     expect(screen.getByRole("heading", { name: "Jane Doe" })).toBeInTheDocument();
     expect(screen.getByText("jane@example.com")).toBeInTheDocument();
-    expect(screen.getByText("Student")).toBeInTheDocument();
+    expect(screen.getAllByText("Student").length).toBeGreaterThan(0);
   });
 
   it("shows a banned chip when the user is banned", () => {
@@ -112,6 +120,7 @@ describe("UserActionsPanel", () => {
   it("grants a tier with months via PATCH /api/admin/users/[id]/tier", async () => {
     const u = userEvent.setup();
     renderPanel();
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     // Switch tier select to premium.
     await u.click(screen.getByLabelText("Tier"));
     await u.click(await screen.findByRole("option", { name: "Premium" }));
@@ -190,6 +199,7 @@ describe("UserActionsPanel", () => {
     renderPanel({
       sessions: [{ token: "tok-1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
     });
+    await u.click(screen.getByRole("tab", { name: /devices/i }));
     await u.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledWith(
@@ -199,7 +209,8 @@ describe("UserActionsPanel", () => {
     });
   });
 
-  it("renders audit log entries", () => {
+  it("renders audit log entries", async () => {
+    const u = userEvent.setup();
     renderPanel({
       audit: [
         {
@@ -210,6 +221,7 @@ describe("UserActionsPanel", () => {
         },
       ],
     });
+    await u.click(screen.getByRole("tab", { name: /audit/i }));
     expect(screen.getByText("ban")).toBeInTheDocument();
     expect(screen.getByText("admin@x.com")).toBeInTheDocument();
   });
@@ -425,6 +437,7 @@ describe("UserActionsPanel", () => {
   it("saves the free tier without a months field in the payload", async () => {
     const u = userEvent.setup();
     renderPanel(); // default tier is "free"
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     await u.click(screen.getByRole("button", { name: "Update subscription" }));
 
     await waitFor(() => {
@@ -517,7 +530,8 @@ describe("UserActionsPanel", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("renders the current subscription period when the tier has an expiry and start", () => {
+  it("renders the current subscription period when the tier has an expiry and start", async () => {
+    const u = userEvent.setup();
     renderPanel({
       user: user({
         tier: "premium",
@@ -525,11 +539,13 @@ describe("UserActionsPanel", () => {
         tierExpiresAt: "2026-08-01T00:00:00.000Z",
       }),
     });
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
     expect(periodText.textContent).not.toContain("—");
   });
 
-  it("renders a placeholder start date when only the expiry is set", () => {
+  it("renders a placeholder start date when only the expiry is set", async () => {
+    const u = userEvent.setup();
     renderPanel({
       user: user({
         tier: "premium",
@@ -537,14 +553,17 @@ describe("UserActionsPanel", () => {
         tierExpiresAt: "2026-08-01T00:00:00.000Z",
       }),
     });
+    await u.click(screen.getByRole("tab", { name: /plan/i }));
     const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
     expect(periodText.textContent).toContain("—");
   });
 
-  it("shows a placeholder when a session has no user agent", () => {
+  it("shows a placeholder when a session has no user agent", async () => {
+    const u = userEvent.setup();
     renderPanel({
       sessions: [{ token: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
     });
+    await u.click(screen.getByRole("tab", { name: /devices/i }));
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
@@ -596,9 +615,7 @@ describe("UserActionsPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
       await waitFor(() => expect(spins("Save profile")).toBe(true));
-      expect(spins("Update subscription")).toBe(false);
       expect(spins("Send password reset")).toBe(false);
-      expect(screen.getByRole("button", { name: "Update subscription" })).toBeDisabled();
       release();
       await waitFor(() => expect(spins("Save profile")).toBe(false));
     });
@@ -606,10 +623,11 @@ describe("UserActionsPanel", () => {
     it("spins Update subscription only", async () => {
       const release = hanging();
       renderPanel();
+      await userEvent.click(screen.getByRole("tab", { name: /plan/i }));
       await userEvent.click(screen.getByRole("button", { name: "Update subscription" }));
 
       await waitFor(() => expect(spins("Update subscription")).toBe(true));
-      expect(spins("Save profile")).toBe(false);
+      expect(spins("Impersonate")).toBe(false);
       release();
       await waitFor(() => expect(spins("Update subscription")).toBe(false));
     });
@@ -690,6 +708,7 @@ describe("UserActionsPanel", () => {
           { token: "s2", userAgent: "Firefox", createdAt: "2026-01-02T00:00:00.000Z" },
         ],
       });
+      await userEvent.click(screen.getByRole("tab", { name: /devices/i }));
       const [first, second] = screen.getAllByRole("button", { name: "Revoke" });
       await userEvent.click(first);
 
@@ -697,6 +716,421 @@ describe("UserActionsPanel", () => {
       expect(second.querySelector(".MuiCircularProgress-root")).toBeNull();
       expect(second).toBeDisabled();
       release();
+    });
+  });
+
+  describe("template B layout and tab handling (5c-1)", () => {
+    it("opens the devices tab when ?tab=devices is in searchParams", () => {
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({
+        sessions: [
+          { token: "tok-devices", userAgent: "Firefox/120", createdAt: "2026-01-01T00:00:00.000Z" },
+        ],
+      });
+      const devicesTab = screen.getByRole("tab", { name: /devices/i });
+      expect(devicesTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Firefox/120")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/full name/i)).not.toBeInTheDocument();
+    });
+
+    it("falls back to the profile tab when ?tab= carries an unknown value", () => {
+      currentParams = new URLSearchParams("tab=unknown-val");
+      renderPanel();
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      expect(profileTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    });
+
+    it("falls back to the profile tab when ?tab= is absent", () => {
+      currentParams = new URLSearchParams();
+      renderPanel();
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      expect(profileTab).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+    });
+
+    it("switches to plan tab when clicking Change plan button in identity strip", async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      const changePlanBtn = screen.getByRole("button", { name: /change plan/i });
+      await u.click(changePlanBtn);
+      expect(replace).toHaveBeenCalledWith(expect.stringContaining("tab=plan"));
+    });
+
+    it("holds ban and delete buttons inside the danger zone", () => {
+      renderPanel();
+      const dangerHeading = screen.getByText(/danger zone/i);
+      const dangerBox = dangerHeading.closest("div")!;
+      expect(dangerBox).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ban" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+    });
+
+    it("replaces URL and preserves existing query params when switching tabs", async () => {
+      currentParams = new URLSearchParams("foo=bar");
+      const u = userEvent.setup();
+      renderPanel();
+      const devicesTab = screen.getByRole("tab", { name: /devices/i });
+      await u.click(devicesTab);
+      expect(replace).toHaveBeenCalledWith("/admin/users/u1?foo=bar&tab=devices");
+
+      currentParams = new URLSearchParams("foo=bar&tab=devices");
+      const profileTab = screen.getByRole("tab", { name: /profile/i });
+      await u.click(profileTab);
+      expect(replace).toHaveBeenCalledWith("/admin/users/u1?foo=bar");
+    });
+  });
+
+  describe("devices and sign-ins tab (Task 12)", () => {
+    const mockLogins = (statsOverrides = {}, itemsOverrides: unknown[] = []) => {
+      const stats = {
+        deviceCount24h: 1,
+        ipCount24h: 1,
+        limit: 1,
+        tier: "free",
+        lastWarningAt: null,
+        ...statsOverrides,
+      };
+      const items =
+        itemsOverrides.length > 0
+          ? itemsOverrides
+          : [
+              {
+                id: "l1",
+                userId: "u1",
+                createdAt: "2026-11-13T09:41:00.000Z",
+                ip: "113.161.1.1",
+                userAgent:
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+                method: "google",
+                deviceShort: "c1f7a2",
+              },
+            ];
+      return { stats, items };
+    };
+
+    it("renders warning box and 2 buttons when deviceCount24h exceeds limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 7, ipCount24h: 3, limit: 3, tier: "premium" }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/7 distinct devices in 24 hours/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send warning" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+    });
+
+    it("does not render send warning button when user is an admin even if over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ user: user({ role: "admin" }) });
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Send warning" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Last warning:/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+    });
+
+    it("renders only sign out all devices button without warning box when not over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 1, ipCount24h: 1, limit: 3, tier: "premium" }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Sign out all devices" })).toBeInTheDocument();
+      });
+      expect(screen.queryByRole("button", { name: "Send warning" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/distinct devices in 24 hours/i)).not.toBeInTheDocument();
+    });
+
+    it("disables sign out all devices when isSelf", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 1, ipCount24h: 1, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ isSelf: true });
+
+      const revokeAllBtn = await screen.findByRole("button", { name: "Sign out all devices" });
+      expect(revokeAllBtn).toBeDisabled();
+    });
+
+    it("disables sign out all devices inside warning box when isSelf and over limit", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel({ isSelf: true });
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+      const revokeAllBtn = screen.getByRole("button", { name: "Sign out all devices" });
+      expect(revokeAllBtn).toBeDisabled();
+    });
+
+    it("shows 409 error inside confirmation dialog and not as a toast", async () => {
+      const u = userEvent.setup();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 5, ipCount24h: 2, limit: 1 }),
+              }),
+            };
+          }
+          if (
+            typeof url === "string" &&
+            url.includes("/login-warning") &&
+            init?.method === "POST"
+          ) {
+            return {
+              ok: false,
+              status: 409,
+              json: async () => ({ success: false, error: "admin.loginWarning.tooSoon" }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/5 distinct devices in 24 hours/i)).toBeInTheDocument();
+
+      const sendBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(sendBtn);
+
+      const confirmBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(confirmBtn);
+
+      expect(
+        await screen.findByText(/A warning was already sent to this account/i),
+      ).toBeInTheDocument();
+    });
+
+    it("renders IPv6 with /64 and login method chips with correct labels", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({ deviceCount24h: 2, ipCount24h: 2, limit: 3 }, [
+                  {
+                    id: "l1",
+                    userId: "u1",
+                    createdAt: "2026-11-13T09:41:00.000Z",
+                    ip: "2001:db8::1",
+                    userAgent:
+                      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+                    method: "google",
+                    deviceShort: "c1f7a2",
+                  },
+                  {
+                    id: "l2",
+                    userId: "u1",
+                    createdAt: "2026-11-13T09:12:00.000Z",
+                    ip: "27.72.1.1",
+                    userAgent:
+                      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+                    method: "password",
+                    deviceShort: null,
+                  },
+                ]),
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText("2001:db8::1/64")).toBeInTheDocument();
+      expect(screen.getByText("27.72.1.1")).toBeInTheDocument();
+      expect(screen.getByText("Google")).toBeInTheDocument();
+      expect(screen.getByText("Password")).toBeInTheDocument();
+    });
+
+    it("updates last warning after sending warning successfully", async () => {
+      const u = userEvent.setup();
+      let warningSent = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            return {
+              ok: true,
+              json: async () => ({
+                success: true,
+                data: mockLogins({
+                  deviceCount24h: 5,
+                  ipCount24h: 2,
+                  limit: 1,
+                  lastWarningAt: warningSent ? "2026-11-13T10:00:00.000Z" : null,
+                }),
+              }),
+            };
+          }
+          if (
+            typeof url === "string" &&
+            url.includes("/login-warning") &&
+            init?.method === "POST"
+          ) {
+            warningSent = true;
+            return { ok: true, json: async () => ({ success: true, warned: true }) };
+          }
+          return { ok: true, json: async () => ({ success: true, data: {} }) };
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      expect(await screen.findByText(/never sent/i)).toBeInTheDocument();
+      const sendBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(sendBtn);
+
+      const confirmBtn = screen.getByRole("button", { name: "Send warning" });
+      await u.click(confirmBtn);
+
+      await waitFor(() => {
+        expect(screen.queryByText(/never sent/i)).not.toBeInTheDocument();
+      });
+    });
+
+    it("handles /logins 500 error: fetches only once, shows error and retry button, retries on click", async () => {
+      const u = userEvent.setup();
+      let fetchCount = 0;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: RequestInfo | URL) => {
+          if (typeof url === "string" && url.includes("/logins")) {
+            fetchCount++;
+            return Promise.resolve({
+              ok: false,
+              status: 500,
+              json: async () => ({ success: false, error: "Internal Server Error" }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: async () => ({ success: true }) });
+        }),
+      );
+
+      currentParams = new URLSearchParams("tab=devices");
+      renderPanel();
+
+      const retryBtn = await screen.findByRole("button", { name: /retry|thử lại/i });
+      expect(retryBtn).toBeInTheDocument();
+      expect(fetchCount).toBe(1);
+      expect(screen.queryByText(/chưa có lượt đăng nhập|no login events/i)).not.toBeInTheDocument();
+
+      await u.click(retryBtn);
+      await waitFor(() => {
+        expect(fetchCount).toBe(2);
+      });
+    });
+  });
+
+  describe("formatIp", () => {
+    it("handles null / undefined / empty", () => {
+      expect(formatIp(null)).toBe("—");
+      expect(formatIp(undefined)).toBe("—");
+      expect(formatIp("")).toBe("—");
+    });
+
+    it("keeps IPv4 unchanged", () => {
+      expect(formatIp("192.168.1.1")).toBe("192.168.1.1");
+      expect(formatIp("10.0.0.1")).toBe("10.0.0.1");
+    });
+
+    it("compresses IPv6 and appends /64", () => {
+      expect(formatIp("2402:0800:6123:abcd:0000:0000:0000:0000")).toBe("2402:800:6123:abcd::/64");
+      expect(formatIp("2402:0800:6123:abcd:0000:0000:0000:0000/64")).toBe(
+        "2402:800:6123:abcd::/64",
+      );
+    });
+
+    it("compresses all-zeros IPv6 to ::/64", () => {
+      expect(formatIp("0000:0000:0000:0000:0000:0000:0000:0000")).toBe("::/64");
+      expect(formatIp("::")).toBe("::/64");
+      expect(formatIp("::/64")).toBe("::/64");
     });
   });
 });

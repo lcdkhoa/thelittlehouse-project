@@ -32,6 +32,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     const created = await prisma.section.create({ data: { ...rest, ...lockData, moduleId } });
     return jsonOk(serializeLockable(created), 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/modules/[id]/sections");
+    return handleApiError(error, "POST /api/modules/[id]/sections", req);
   }
 }

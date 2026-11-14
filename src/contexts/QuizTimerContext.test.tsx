@@ -125,7 +125,7 @@ describe("QuizTimerContext", () => {
     const { result } = renderHook(() => useQuizTimer(), { wrapper });
     act(() => result.current.initTimer("l9", 5, false)); // resumes expired
     act(() => {
-      result.current.registerSubmit(submit);
+      result.current.registerSubmit(submit, "quiz_answers_l9");
       vi.runOnlyPendingTimers();
     });
     expect(submit).toHaveBeenCalledWith({ q1: ["a"] }, true);
@@ -175,5 +175,67 @@ describe("QuizTimerContext", () => {
     act(() => vi.advanceTimersByTime(1000));
     expect(result.current.timer.isExpired).toBe(true);
     expect(submit).toHaveBeenCalledWith(undefined, true);
+  });
+
+  describe("QuizTimerContext — draftKey aware auto-submit (D-443 B4)", () => {
+    it("(a) học sinh userId=U, nháp lưu ở quiz_answers_U_L1, đồng hồ hết ⇒ hàm submit nhận đúng đáp án đã lưu", () => {
+      const submit = vi.fn(async () => {});
+      const draftKey = "quiz_answers_U_L1";
+      localStorage.setItem(draftKey, JSON.stringify({ q1: ["optA"] }));
+      const { result } = renderHook(
+        () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+        { wrapper },
+      );
+      act(() => result.current.timer.startExamTimer("L1", 2)); // 2s exam
+      act(() => result.current.timer.registerSubmit(submit, draftKey));
+      act(() => vi.advanceTimersByTime(1000));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current.timer.isExpired).toBe(true);
+      expect(submit).toHaveBeenCalledWith({ q1: ["optA"] }, true);
+    });
+
+    it("(b) quay lại sau khi đã hết giờ (isExpired khi registerSubmit) ⇒ nộp với đáp án ở khoá mới", () => {
+      const submit = vi.fn(async () => {});
+      const draftKey = "quiz_answers_U_L1";
+      localStorage.setItem("quiz_start_L1", String(Date.now() - 20 * 60_000)); // expired
+      localStorage.setItem(draftKey, JSON.stringify({ q1: ["optB"] }));
+      const { result } = renderHook(() => useQuizTimer(), { wrapper });
+      act(() => result.current.initTimer("L1", 5, false));
+      expect(result.current.isExpired).toBe(true);
+      act(() => {
+        result.current.registerSubmit(submit, draftKey);
+        vi.runOnlyPendingTimers();
+      });
+      expect(submit).toHaveBeenCalledWith({ q1: ["optB"] }, true);
+    });
+
+    it("(c) stopTimer xoá khoá mới", () => {
+      const submit = vi.fn(async () => {});
+      const draftKey = "quiz_answers_U_L1";
+      localStorage.setItem(draftKey, JSON.stringify({ q1: ["optA"] }));
+      const { result } = renderHook(() => useQuizTimer(), { wrapper });
+      act(() => result.current.initTimer("L1", 5, false));
+      act(() => result.current.startTimer());
+      act(() => result.current.registerSubmit(submit, draftKey));
+      expect(localStorage.getItem(draftKey)).not.toBeNull();
+      act(() => result.current.stopTimer());
+      expect(localStorage.getItem(draftKey)).toBeNull();
+    });
+
+    it("(d) khách dùng guest-quiz-draft:course1:L1 ⇒ đồng hồ hết nộp đúng đáp án khách", () => {
+      const submit = vi.fn(async () => {});
+      const guestDraftKey = "guest-quiz-draft:course1:L1";
+      localStorage.setItem(guestDraftKey, JSON.stringify({ q2: ["guestChoice"] }));
+      const { result } = renderHook(
+        () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+        { wrapper },
+      );
+      act(() => result.current.timer.startExamTimer("L1", 2));
+      act(() => result.current.timer.registerSubmit(submit, guestDraftKey));
+      act(() => vi.advanceTimersByTime(1000));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current.timer.isExpired).toBe(true);
+      expect(submit).toHaveBeenCalledWith({ q2: ["guestChoice"] }, true);
+    });
   });
 });

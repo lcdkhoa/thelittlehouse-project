@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { fireEvent } from "@testing-library/dom";
-import { renderWithProviders, screen, userEvent, waitFor } from "../../../test/render";
-import ModernDateTimePicker from "./index";
+import { renderWithProviders, screen, userEvent, waitFor, within } from "../../../test/render";
+import ModernDateTimePicker, { type DateRangePreset } from "./index";
 
 /**
  * ModernDateTimePicker — shared date/time primitive. These smoke tests exercise
@@ -575,5 +575,71 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     renderWithProviders(<ModernDateTimePicker mode="datetime" id="due" label="Due date" />);
     const trigger = screen.getByRole("button", { name: "Due date" });
     expect(trigger.contains(document.getElementById("due-label"))).toBe(true);
+  });
+
+  it("range presets replace single presets in the quick-pick rail", async () => {
+    const user = userEvent.setup();
+    const presets: DateRangePreset[] = [
+      {
+        labelKey: "today",
+        getRange: () => [new Date(2026, 5, 15), new Date(2026, 5, 15)],
+      },
+      {
+        labelKey: "last7",
+        getRange: () => [new Date(2026, 5, 8), new Date(2026, 5, 15)],
+      },
+    ];
+    renderWithProviders(<ModernDateTimePicker mode="date" rangePresets={presets} />);
+    await user.click(screen.getByRole("button", { name: /pick a date/i }));
+    expect(await screen.findByRole("button", { name: "Done" })).toBeInTheDocument();
+
+    const quickPick = screen.getByText("Quick pick").parentElement!;
+    expect(within(quickPick).getByRole("button", { name: "Today" })).toBeInTheDocument();
+    expect(within(quickPick).getByRole("button", { name: "Last 7 days" })).toBeInTheDocument();
+    expect(within(quickPick).queryByRole("button", { name: "+3 days" })).toBeNull();
+    expect(within(quickPick).queryByRole("button", { name: "+7 days" })).toBeNull();
+    expect(within(quickPick).queryByRole("button", { name: "End of month" })).toBeNull();
+  });
+
+  it("clicking a range preset calls onRangePreset with both ends and closes, without onChange", async () => {
+    const user = userEvent.setup();
+    const onRangePreset = vi.fn();
+    const onChange = vi.fn();
+    const from = new Date(2026, 5, 8);
+    const to = new Date(2026, 5, 15);
+    const preset: DateRangePreset = {
+      labelKey: "last7",
+      getRange: () => [from, to],
+    };
+
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        rangePresets={[preset]}
+        onRangePreset={onRangePreset}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /pick a date/i }));
+    expect(await screen.findByRole("button", { name: "Done" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Last 7 days" }));
+    expect(onRangePreset).toHaveBeenCalledTimes(1);
+    expect(onRangePreset).toHaveBeenCalledWith([from, to], preset);
+    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Done" })).toBeNull());
+  });
+
+  it("without rangePresets the rail is unchanged", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" />);
+    await user.click(screen.getByRole("button", { name: /pick a date/i }));
+    expect(await screen.findByRole("button", { name: "Done" })).toBeInTheDocument();
+
+    const quickPick = screen.getByText("Quick pick").parentElement!;
+    expect(within(quickPick).queryByRole("button", { name: "Today" })).toBeNull();
+    expect(within(quickPick).getByRole("button", { name: "+3 days" })).toBeInTheDocument();
+    expect(within(quickPick).getByRole("button", { name: "+7 days" })).toBeInTheDocument();
+    expect(within(quickPick).getByRole("button", { name: "End of month" })).toBeInTheDocument();
   });
 });

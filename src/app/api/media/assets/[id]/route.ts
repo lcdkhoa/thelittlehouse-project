@@ -98,7 +98,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       usageHidden: hiddenCount,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/media/assets/[id]");
+    return handleApiError(error, "GET /api/media/assets/[id]", req);
   }
 }
 
@@ -142,7 +142,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       },
     });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/media/assets/[id]");
+    return handleApiError(error, "PATCH /api/media/assets/[id]", req);
   }
 }
 
@@ -240,6 +240,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     return jsonOk({ trashed: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/media/assets/[id]");
+    return handleApiError(error, "DELETE /api/media/assets/[id]", req);
   }
 }

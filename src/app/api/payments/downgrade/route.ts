@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
     const result = await downgradeByCredit(user.id, planKey);
     return jsonOk(result);
   } catch (err) {
-    return handleApiError(err, "payments:downgrade");
+    return handleApiError(err, "payments:downgrade", req);
   }
 }

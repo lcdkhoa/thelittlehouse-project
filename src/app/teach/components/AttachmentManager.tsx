@@ -23,7 +23,6 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import { attachmentLabel, attachmentTone, formatSize } from "@/lib/attachment-display";
 import type { AttachmentTone } from "@/lib/attachment-display";
 import type { Translator } from "@/i18n";
-import { tokens } from "@/styles/color";
 
 interface AttachmentDto {
   id: string;
@@ -416,7 +415,7 @@ function FileRow({
         gap: 1,
         px: 1.25,
         py: 0.75,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "action.hover",
       }}
     >
@@ -534,7 +533,7 @@ function TypeChip({ mime, fileName }: { mime: string; fileName: string }) {
         flexShrink: 0,
         display: "grid",
         placeItems: "center",
-        borderRadius: `${tokens.radius.xs}px`,
+        borderRadius: "var(--lh-radius-xs)",
         bgcolor: "background.paper",
         border: "1px solid",
         borderColor: "divider",

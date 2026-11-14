@@ -214,11 +214,50 @@ describe("AssignmentSubmit", () => {
     });
   });
 
-  it("shows a sign-in prompt for guests", () => {
+  it("shows a sign-in prompt for guests without share token", () => {
     renderWithProviders(
       <AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview={false} />,
     );
     expect(screen.getByText("Sign in to submit the assignment.")).toBeInTheDocument();
+  });
+
+  it("khách có link chia sẻ mở form, nộp không gọi mạng và hiện câu thông báo (D-443 #1/#2)", async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: {
+          role: "student",
+          assignment: ASSIGNMENT_WITH_QUESTION,
+          submission: null,
+          selfCheckOnly: false,
+        },
+      }),
+    );
+
+    renderWithProviders(
+      <AssignmentSubmit
+        lessonId="lesson-1"
+        isAuthenticated={false}
+        preview={false}
+        isGuest
+        shareToken="guest-tok"
+        onComplete={onComplete}
+      />,
+    );
+
+    expect(await screen.findByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith("/api/lessons/lesson-1/submissions?share=guest-tok");
+
+    const textbox = screen.getByRole("textbox");
+    await user.type(textbox, "Bài làm của khách");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("Guest submissions are not saved.")).toBeInTheDocument();
+    expect(onComplete).toHaveBeenCalled();
+    // Khách nộp bài không gọi POST/PUT mạng
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("shows a spinner while loading, then the submission form for a first-time student", async () => {
@@ -349,6 +388,34 @@ describe("AssignmentSubmit", () => {
     expect(screen.getByText("Great work!")).toBeInTheDocument();
     // Graded submissions can't be edited/resubmitted.
     expect(screen.queryByText("Edit & resubmit")).not.toBeInTheDocument();
+  });
+
+  it("D-433: render điểm và lời phê bằng chữ tay (data-hand)", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: {
+          role: "student",
+          assignment: ASSIGNMENT,
+          submission: {
+            status: "GRADED",
+            grade: 95,
+            feedback: "Cô khen con làm bài rất tốt!",
+            rubricScores: null,
+            content: null,
+            attachments: [],
+            submittedAt: "2026-11-03T10:00:00.000Z",
+          },
+        },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    const gradeChip = (await screen.findByText("95/100 points")).closest("[data-hand='grade']");
+    expect(gradeChip).not.toBeNull();
+    const feedbackText = (await screen.findByText("Cô khen con làm bài rất tốt!")).closest(
+      "[data-hand='feedback']",
+    );
+    expect(feedbackText).not.toBeNull();
   });
 
   it("shows returned status with an edit & resubmit action", async () => {

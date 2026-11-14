@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { consoleSendMock, resendSendMock, createConsoleProviderMock, createResendProviderMock } =
@@ -115,5 +118,54 @@ describe("sendEmail", () => {
 
     expect(resendSendMock).toHaveBeenCalledWith(message);
     expect(consoleSendMock).not.toHaveBeenCalled();
+  });
+
+  it("logs success event to app.log on send", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-email-test-"));
+    process.env.LOG_DIR = tmpDir;
+    try {
+      process.env.NODE_ENV = "test";
+      delete process.env.EMAIL_PROVIDER;
+      const { sendEmail } = await import("./index");
+
+      const message = { to: "khoa@example.com", subject: "Welcome", html: "<p>Hello</p>" };
+      await sendEmail(message);
+
+      const appLog = path.join(tmpDir, "app.log");
+      expect(fs.existsSync(appLog)).toBe(true);
+      const lines = fs.readFileSync(appLog, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.level).toBe("info");
+      expect(last.source).toBe("email");
+      expect(last.msg).toBe("sent");
+      expect(last.fields.subject).toBe("Welcome");
+      expect(last.fields.to).toBe("k***@example.com");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports error to error.log and rethrows when provider fails", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-email-test-"));
+    process.env.LOG_DIR = tmpDir;
+    try {
+      process.env.NODE_ENV = "test";
+      delete process.env.EMAIL_PROVIDER;
+      consoleSendMock.mockRejectedValueOnce(new Error("provider network failure"));
+      const { sendEmail } = await import("./index");
+
+      const message = { to: "recipient@example.com", subject: "Failed", html: "<p>Err</p>" };
+      await expect(sendEmail(message)).rejects.toThrow("provider network failure");
+
+      const errorLog = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(errorLog)).toBe(true);
+      const lines = fs.readFileSync(errorLog, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.level).toBe("error");
+      expect(last.source).toBe("email");
+      expect(last.msg).toBe("provider network failure");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Box, Stack } from "@mui/material";
+import { Box } from "@mui/material";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
-import PlanBenefits, { type PlanBenefit } from "@/components/Auth/PlanBenefits";
-import SubscriptionStatusCard from "@/components/Auth/SubscriptionStatusCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatDate, formatVnd } from "@/utils/format";
 
@@ -22,20 +20,10 @@ interface OrderData {
 }
 
 interface PaymentSectionProps {
-  userTier: string;
-  tierStartedAt: string | null;
-  tierExpiresAt: string | null;
-  benefits: PlanBenefit[];
   orders: OrderData[];
 }
 
-export default function PaymentSection({
-  userTier,
-  tierStartedAt,
-  tierExpiresAt,
-  benefits,
-  orders,
-}: PaymentSectionProps) {
+export default function PaymentSection({ orders }: PaymentSectionProps) {
   const { t, locale } = useTranslation();
   const [mounted, setMounted] = useState(false);
 
@@ -97,29 +85,18 @@ export default function PaymentSection({
   ];
 
   return (
-    <Stack spacing={4}>
-      <SubscriptionStatusCard
-        tier={userTier}
-        tierStartedAt={tierStartedAt}
-        tierExpiresAt={tierExpiresAt}
+    <ModernPanel
+      title={t("account.payment.historyTitle")}
+      count={orders.length || undefined}
+      bodyPadding={false}
+    >
+      <ModernTable<OrderData>
+        columns={orderColumns}
+        data={orders}
+        rowKey="id"
+        flush
+        emptyMessage={t("account.payment.noOrders")}
       />
-
-      <PlanBenefits tier={userTier} benefits={benefits} />
-
-      {/* History table — grounded in a panel (D-189). */}
-      <ModernPanel
-        title={t("account.payment.historyTitle")}
-        count={orders.length || undefined}
-        bodyPadding={false}
-      >
-        <ModernTable<OrderData>
-          columns={orderColumns}
-          data={orders}
-          rowKey="id"
-          flush
-          emptyMessage={t("account.payment.noOrders")}
-        />
-      </ModernPanel>
-    </Stack>
+    </ModernPanel>
   );
 }

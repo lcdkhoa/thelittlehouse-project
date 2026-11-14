@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await createTransactionalNotification({
         userId: row.fromUserId,
         title: "Lời mời chuyển quyền bị từ chối",
-        body: `${responderName} đã từ chối nhận khóa "${row.course.title}".`,
+        body: `${responderName} đã từ chối nhận khoá "${row.course.title}".`,
         ctaUrl: `/teach/courses/${row.courseId}`,
         data: { courseId: row.courseId, type: "owner_transfer_declined" },
         createdBy: user.id,
@@ -106,8 +106,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
       await createTransactionalNotification({
         userId: result.fromUserId,
-        title: "Khóa học đã được chuyển giao",
-        body: `${responderName} đã nhận quyền sở hữu khóa "${result.courseTitle}".`,
+        title: "Khoá học đã được chuyển giao",
+        body: `${responderName} đã nhận quyền sở hữu khoá "${result.courseTitle}".`,
         data: { courseId: result.courseId, type: "owner_transfer_accepted" },
         createdBy: user.id,
       });
@@ -116,8 +116,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           courseId: result.courseId,
           // Course-wide system notice: every enrolled learner (inbox classId=null branch).
           classId: null,
-          title: "Khóa học có giáo viên phụ trách mới",
-          body: `Từ nay khóa "${result.courseTitle}" do ${responderName} phụ trách.`,
+          title: "Khoá học có người phụ trách mới",
+          body: `Từ nay khoá "${result.courseTitle}" do ${responderName} phụ trách.`,
           ctaUrl: null,
           data: { courseId: result.courseId, type: "owner_transfer_students" },
           createdBy: user.id,
@@ -141,6 +141,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return jsonOk({ status: "ACCEPTED", courseId: result.courseId });
   } catch (error) {
-    return handleApiError(error, "POST /api/owner-transfers/[id]/respond");
+    return handleApiError(error, "POST /api/owner-transfers/[id]/respond", req);
   }
 }

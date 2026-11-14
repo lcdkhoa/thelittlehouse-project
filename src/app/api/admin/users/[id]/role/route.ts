@@ -50,6 +50,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, role });
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/users/[id]/role");
+    return handleApiError(error, "PATCH /api/admin/users/[id]/role", req);
   }
 }

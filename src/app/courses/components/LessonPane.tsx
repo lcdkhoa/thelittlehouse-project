@@ -3,6 +3,7 @@
 import { Box, CircularProgress, Fab, Stack, Tooltip, Typography, Zoom } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowIcon,
@@ -20,8 +21,12 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
+import { AUTH } from "@/configs/constants";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { readApiError } from "@/lib/api-fetch";
+import { serverErrorText } from "@/lib/resolve-field-error";
 import {
   contentWidthSx,
   hoverScrollbarSx,
@@ -30,15 +35,19 @@ import {
   PLAYER_GUTTER,
 } from "@/lib/course-settings";
 import { formatTimestamp } from "@/utils/format-timestamp";
-import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
+import {
+  completionRequirementHint,
+  effectiveThreshold,
+  WATCH_END_DEFAULT_PCT,
+} from "@/lib/lesson-completion";
 import type { AccessLock } from "@/lib/module-gating";
 import type { PlayerAttachment, PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
+import { prefix } from "@/hooks/useSimulationSession";
 import AssignmentSubmit from "./AssignmentSubmit";
 import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
-import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
 import SimulationToggle from "./SimulationToggle";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
@@ -77,10 +86,13 @@ export default function LessonPane({
   shareToken = null,
   prevHref,
   nextHref,
-  progressCompleted,
   progressTotal,
+  requiredCompleted,
+  requiredTotal,
+  requiredLessonIds,
   courseAttachments,
   hasCertificate = false,
+  trialEnrollHref,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -105,9 +117,14 @@ export default function LessonPane({
   nextHref: string | null;
   progressCompleted?: number;
   progressTotal?: number;
+  requiredCompleted?: number;
+  requiredTotal?: number;
+  requiredLessonIds?: string[];
   /** Tệp cấp khoá học (D-329) — hiện ở mọi bài trong nhóm "Tệp của khoá học". */
   courseAttachments?: PlayerAttachment[];
   hasCertificate?: boolean;
+  /** Link đăng nhập để ghi danh ở chế độ học thử (D-444). */
+  trialEnrollHref?: string | null;
 }) {
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
@@ -117,11 +134,6 @@ export default function LessonPane({
   // (localStorage-backed) so they survive lesson navigation. The entry gate is
   // hosted by PlayerShell, not here. `guest` is null for real users.
   const guest = useSimulationSessionContext();
-  const loginHref =
-    typeof window !== "undefined"
-      ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
-      : "/login";
-  const signupHref = loginHref.replace("/login", "/signup");
 
   // Per-course viewing prefs → reading width + font scale. The custom content
   // background (D-152) now grounds the WHOLE player wrapper (rail + content +
@@ -142,14 +154,23 @@ export default function LessonPane({
   const watchPct = effectiveThreshold(rule, lesson?.completionThreshold) || WATCH_END_DEFAULT_PCT;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [criteriaMet, setCriteriaMet] = useState(false);
+  const [previewCompleted, setPreviewCompleted] = useState(false);
+  const [savingComplete, setSavingComplete] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const snackbar = useSnackbar();
+  const router = useRouter();
+
+  useEffect(() => {
+    setPreviewCompleted(false);
+  }, [lesson?.id]);
 
   // ── Notes & highlights (D-145) ──
   // One notes store per lesson, shared by the reading annotator, the video
-  // composer and the free-standing notes section. Off for guests/preview/locked.
-  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !lesson?.lock.locked);
-  // Rail: Ghi chú vẫn chỉ dành người đã đăng nhập (D-145), nhưng tab Tệp giờ
-  // cũng hiện cho khách xem qua share-link — khoá nút tải, không khoá cả tab
-  // (M5, audit 2026-08-05). `LessonSideRail` tự lọc mọi tab khác khi `isGuest`.
+  // composer and the free-standing notes section. Off for preview/locked.
+  const notesEnabled = Boolean(
+    lesson?.id && (isAuthenticated || isGuest) && !preview && !lesson?.lock.locked,
+  );
+  // Rail: Ghi chú, tab Tệp và Lời giải mở cho cả khách (D-443 #6/#7/#10).
   const railEnabled = Boolean(
     lesson?.id && !preview && !lesson?.lock.locked && (isAuthenticated || isGuest),
   );
@@ -160,7 +181,11 @@ export default function LessonPane({
     remove: removeNote,
     error: notesError,
     clearError: clearNotesError,
-  } = useLessonNotes(lesson?.id ?? "", notesEnabled);
+  } = useLessonNotes(lesson?.id ?? "", notesEnabled, {
+    isGuest,
+    isTrial: Boolean(isGuest && !shareToken),
+    courseId,
+  });
   // The rendered reading body (highlight anchoring target).
   const bodyRef = useRef<HTMLDivElement | null>(null);
   // Playback controls handed up by VideoLessonPlayer for timestamped notes.
@@ -221,14 +246,33 @@ export default function LessonPane({
 
   // "Last session" tracking: moving the resume pointer to whatever lesson the
   // learner opens (not only on completion) so reopening the course lands here.
-  // Fire-and-forget; skipped in preview, for guests, and for locked modules.
+  // Fire-and-forget; skipped in preview, for locked modules. Khách lưu vào localStorage (D-443 #14).
   useEffect(() => {
     const id = lesson?.id;
-    if (!id || preview || !isAuthenticated || lesson?.lock.locked) return;
+    if (!id || preview || lesson?.lock.locked) return;
+    if (isGuest && courseId) {
+      try {
+        const pfx = prefix(guest?.mode === "trial" || !shareToken ? "trial" : guest?.mode);
+        localStorage.setItem(`${pfx}-resume:${courseId}`, id);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (!isAuthenticated) return;
     void fetch(`/api/lessons/${id}/resume`, { method: "POST" }).catch(() => {
       /* best-effort — resume tracking must never block the player */
     });
-  }, [lesson?.id, preview, isAuthenticated, lesson?.lock.locked]);
+  }, [
+    lesson?.id,
+    preview,
+    isGuest,
+    courseId,
+    isAuthenticated,
+    lesson?.lock.locked,
+    guest?.mode,
+    shareToken,
+  ]);
 
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {
@@ -296,12 +340,18 @@ export default function LessonPane({
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // Banner hoàn thành (D-443 C-1): học sinh chỉ đếm bài bắt buộc (requiredCompleted / requiredTotal);
+  // khách giữ giao completedLessonIds ∩ requiredLessonIds so với requiredLessonIds.length.
   const isCourseCompleted =
     !preview &&
-    progressCompleted !== undefined &&
-    progressTotal !== undefined &&
-    progressCompleted === progressTotal &&
-    progressTotal > 0;
+    (isGuest
+      ? requiredLessonIds
+        ? requiredLessonIds.length > 0 &&
+          (guest?.completedLessonIds?.filter((id) => requiredLessonIds.includes(id)).length ?? 0) >=
+            requiredLessonIds.length
+        : (progressTotal ?? 0) > 0 &&
+          (guest?.completedLessonIds?.length ?? 0) >= (progressTotal ?? 0)
+      : (requiredTotal ?? 0) > 0 && (requiredCompleted ?? 0) >= (requiredTotal ?? 0));
 
   const handleDownloadCert = async () => {
     setDownloadingCert(true);
@@ -331,6 +381,88 @@ export default function LessonPane({
   // QUIZ lessons complete by passing the quiz (QuizRunner) and ASSIGNMENT
   // lessons complete on submit — neither shows a manual mark-complete button.
   const autoComplete = lesson.type === "QUIZ" || lesson.type === "ASSIGNMENT";
+
+  const isLastLesson = !nextHref;
+  const courseHomeHref =
+    isGuest && shareToken ? `/courses/${courseSlug}?share=${shareToken}` : `/courses/${courseSlug}`;
+  const targetHref = nextHref ?? courseHomeHref;
+
+  const isLessonCompleted =
+    lesson.status === "COMPLETED" ||
+    (isGuest && Boolean(guest?.isCompleted(lesson.id))) ||
+    previewCompleted;
+
+  const isPendingCondition =
+    !isLessonCompleted && (autoComplete || (enforced && rule !== "MANUAL" && !criteriaMet));
+
+  let conditionMessage = "";
+  if (lesson.lock.locked) {
+    conditionMessage = t("courses.player.statusLocked");
+  } else if (isPendingCondition) {
+    if (lesson.type === "QUIZ") {
+      conditionMessage = t("courses.player.conditionQuiz");
+    } else if (lesson.type === "ASSIGNMENT") {
+      conditionMessage = t("courses.actions.criteriaSubmit");
+    } else {
+      const hint = completionRequirementHint(rule, watchPct, false);
+      conditionMessage = hint.key ? t(`courses.actions.${hint.key}`, hint.params) : "";
+    }
+  }
+
+  const handleEnroll = async () => {
+    setEnrolling(true);
+    try {
+      const res = await fetch(`/api/courses/${courseId}/enroll`, { method: "POST" });
+      if (!res.ok) {
+        const parsed = await readApiError(res);
+        snackbar.error(serverErrorText(t, parsed.error, t("courses.actions.enrollFailed")));
+        return;
+      }
+      router.refresh();
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
+  const handleCompleteAndNext = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (preview || isGuest) {
+      if (isGuest) guest?.markCompleted(lesson.id);
+      setPreviewCompleted(true);
+      router.push(targetHref);
+      return;
+    }
+    if (!isAuthenticated) {
+      router.push(AUTH.routes.signIn);
+      return;
+    }
+    setSavingComplete(true);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "COMPLETED" }),
+      });
+      if (res.ok) {
+        setPreviewCompleted(true);
+        router.push(targetHref);
+        router.refresh();
+      } else {
+        const parsed = await readApiError(res);
+        if (res.status === 403) {
+          snackbar.error(serverErrorText(t, parsed.error, t("errors.unauthorized")));
+        } else {
+          snackbar.error(serverErrorText(t, parsed.error, t("errors.network")));
+        }
+      }
+    } catch {
+      snackbar.error(t("errors.network"));
+    } finally {
+      setSavingComplete(false);
+    }
+  };
 
   // The inline "watch at least N% / scroll to the end / stay N seconds" banner is
   // GONE for every lesson type (D-276). D-228 had already dropped it for QUIZ;
@@ -418,12 +550,16 @@ export default function LessonPane({
                 }}
               >
                 {labelForType(lesson.type, t)}
+                {lesson.estimatedMinutes
+                  ? `, ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
+                  : ""}
               </Typography>
               {lesson.optional ? (
                 <ModernChip tone="neutral" label={t("courses.player.optional")} />
               ) : null}
             </Stack>
             <Typography
+              component="h1"
               variant="h2"
               sx={{ mt: 1, mb: 0, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
             >
@@ -475,7 +611,7 @@ export default function LessonPane({
                 </Stack>
               </ModernAlert>
             ) : null}
-            {isGuest ? (
+            {isGuest && !trialEnrollHref ? (
               <ModernAlert severity="info" sx={{ mb: 3 }}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
                   <Box sx={{ flex: 1, minWidth: 180 }}>
@@ -493,12 +629,12 @@ export default function LessonPane({
             {/* The type eyebrow + title now live in the pinned header above the
               scroll (D-242); the "Save note" action is in the bottom action bar
               level with mark-complete (D-229). */}
-            {isCourseCompleted && (
+            {isCourseCompleted && !trialEnrollHref && (
               <Box
                 sx={{
                   p: 2.5,
                   mb: 3,
-                  borderRadius: "18px",
+                  borderRadius: "var(--lh-radius-md)",
                   border: "1px solid",
                   borderColor: "warning.main",
                   background: (theme) => {
@@ -537,15 +673,21 @@ export default function LessonPane({
                     </Typography>
                     <Typography
                       variant="body2"
-                      sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
+                      sx={{
+                        color: "text.secondary",
+                        fontSize: "var(--lh-text-sm)",
+                        lineHeight: 1.4,
+                      }}
                     >
-                      {hasCertificate
-                        ? t("courses.player.congratsBody")
-                        : t("courses.player.congratsBodyNoCert")}
+                      {isGuest
+                        ? t("courses.player.congratsGuestBody")
+                        : hasCertificate
+                          ? t("courses.player.congratsBody")
+                          : t("courses.player.congratsBodyNoCert")}
                     </Typography>
                   </Box>
                 </Box>
-                {hasCertificate && (
+                {!isGuest && hasCertificate && (
                   <ModernButton
                     size="small"
                     startIcon={
@@ -576,8 +718,7 @@ export default function LessonPane({
                 lock={lesson.lock}
                 simulate={simulate}
                 isGuest={isGuest}
-                loginHref={loginHref}
-                signupHref={signupHref}
+                shareToken={shareToken}
                 t={t}
               />
             ) : (
@@ -585,6 +726,7 @@ export default function LessonPane({
                 <LessonBody
                   type={lesson.type}
                   lessonId={lesson.id}
+                  courseId={courseId}
                   videoUrl={lesson.videoUrl}
                   bunnyVideoId={lesson.bunnyVideoId}
                   audioUrl={lesson.audioUrl}
@@ -600,15 +742,14 @@ export default function LessonPane({
                   onWatchedEnough={handleWatchedEnough}
                   onControllerReady={handleControllerReady}
                   bodyRef={bodyRef}
-                  status={lesson.status}
+                  status={isLessonCompleted ? "COMPLETED" : lesson.status}
                   optional={lesson.optional}
                   durationMinutes={lesson.estimatedMinutes}
                   nextHref={nextHref}
                   isGuest={isGuest}
                   shareToken={shareToken}
-                  loginHref={loginHref}
-                  signupHref={signupHref}
                   onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
+                  onGuestAssignmentComplete={() => guest?.markCompleted(lesson.id)}
                   t={t}
                 />
                 {/* Highlight-in-text capture stays anchored to the reading body;
@@ -656,12 +797,13 @@ export default function LessonPane({
           </Box>
         </Box>
 
-        {/* Prev / mark-complete / next — pinned footer, always visible. The center
-          slot holds mark-complete (D-244): hidden until the completion criteria is
-          met, shown as a CTA once eligible, and kept on permanently once done. It's
-          empty for a QUIZ/ASSIGNMENT (auto-complete), a locked module, or a
-          teacher-role viewer — the 1fr/auto/1fr grid keeps prev & next at the edges
-          either way. */}
+        {/* Prev / mark-complete / next — pinned footer (D-443).
+            Left: "Bài trước" (ghost).
+            Right: Main button with 3 states (spec §7):
+              1) Bài tự đánh dấu được: "Xong, sang bài tiếp" (primary, marks done + navigates)
+              2) Đã xong: "Sang bài tiếp" (primary link)
+              3) Còn điều kiện chưa đạt: "Sang bài tiếp" (secondary link) + dòng trạng thái
+            Bài cuối: "Hoàn thành khoá" về trang khoá. */}
         <Box
           sx={{
             flexShrink: 0,
@@ -672,72 +814,151 @@ export default function LessonPane({
         >
           <Box
             sx={{
-              display: "grid",
-              gridTemplateColumns: "1fr auto 1fr",
+              display: "flex",
+              justifyContent: trialEnrollHref ? "flex-end" : "space-between",
               alignItems: "center",
-              gap: 1,
+              gap: 2,
               px: { xs: 2, md: 6 },
               py: { xs: 1.5, md: 2 },
             }}
           >
-            <ModernButton
-              component={Link}
-              href={prevHref ?? "#"}
-              disabled={!prevHref}
-              buttonVariant="ghost"
-              size="small"
-              startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
-              sx={{
-                justifySelf: "start",
-                visibility: prevHref ? "visible" : "hidden",
-                flexShrink: 0,
-                whiteSpace: "nowrap",
-                fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                px: { xs: 1.25, md: 2 },
-              }}
-            >
-              {t("courses.player.prevItem")}
-            </ModernButton>
+            {trialEnrollHref ? (
+              <ModernButton
+                component={Link}
+                href={trialEnrollHref}
+                buttonVariant="primary"
+                size="small"
+                sx={{
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                  px: { xs: 2, md: 3 },
+                }}
+              >
+                {t("courses.player.trialEnroll")}
+              </ModernButton>
+            ) : (
+              <>
+                <ModernButton
+                  component={Link}
+                  href={prevHref ?? "#"}
+                  disabled={!prevHref}
+                  buttonVariant="ghost"
+                  size="small"
+                  startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
+                  sx={{
+                    visibility: prevHref ? "visible" : "hidden",
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                    fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                    px: { xs: 1.25, md: 2 },
+                  }}
+                >
+                  {t("courses.player.prevItem")}
+                </ModernButton>
 
-            <Box sx={{ justifySelf: "center" }}>
-              {!lesson.lock.locked && !(isTeacher && !preview) ? (
-                <LessonActions
-                  courseId={courseId}
-                  lessonId={lesson.id}
-                  enrolled={enrolled}
-                  completed={
-                    lesson.status === "COMPLETED" || (isGuest && !!guest?.isCompleted(lesson.id))
-                  }
-                  isAuthenticated={isAuthenticated}
-                  preview={preview}
-                  isGuest={isGuest}
-                  onGuestComplete={() => guest?.markCompleted(lesson.id)}
-                  completionRule={rule}
-                  completionEnforced={enforced}
-                  criteriaMet={criteriaMet}
-                  autoComplete={autoComplete}
-                />
-              ) : null}
-            </Box>
-
-            <ModernButton
-              component={Link}
-              href={nextHref ?? "#"}
-              disabled={!nextHref}
-              buttonVariant="primary"
-              withArrow
-              size="small"
-              sx={{
-                justifySelf: "end",
-                visibility: nextHref ? "visible" : "hidden",
-                flexShrink: 0,
-                whiteSpace: "nowrap",
-                fontSize: { xs: "0.8125rem", md: "0.875rem" },
-                px: { xs: 1.5, md: 2 },
-              }}
-            >
-              {t("courses.player.nextItem")}
-            </ModernButton>
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                    gap: 0.5,
+                  }}
+                >
+                  {isAuthenticated &&
+                  !enrolled &&
+                  !preview &&
+                  !simulate &&
+                  !isGuest &&
+                  !isTeacher ? (
+                    <ModernButton
+                      buttonVariant="secondary"
+                      size="small"
+                      onClick={handleEnroll}
+                      disabled={enrolling}
+                      loading={enrolling}
+                      loadingPosition="start"
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {enrolling ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
+                    </ModernButton>
+                  ) : !isLessonCompleted &&
+                    !isPendingCondition &&
+                    !(isTeacher && !preview) &&
+                    !lesson.lock.locked ? (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="primary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      onClick={handleCompleteAndNext}
+                      loading={savingComplete}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.completeAndNext")}
+                    </ModernButton>
+                  ) : isPendingCondition || lesson.lock.locked ? (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="secondary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.nextLesson")}
+                    </ModernButton>
+                  ) : (
+                    <ModernButton
+                      component={Link}
+                      href={targetHref}
+                      buttonVariant="primary"
+                      size="small"
+                      withArrow={!isLastLesson}
+                      sx={{
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                        fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                        px: { xs: 1.5, md: 2 },
+                      }}
+                    >
+                      {isLastLesson
+                        ? t("courses.player.completeCourse")
+                        : t("courses.player.nextLesson")}
+                    </ModernButton>
+                  )}
+                  {conditionMessage ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ textAlign: "right", display: "block" }}
+                    >
+                      {conditionMessage}
+                    </Typography>
+                  ) : null}
+                </Box>
+              </>
+            )}
           </Box>
         </Box>
         {/* Scroll-to-top — contained inside the lesson card (absolute, just above the
@@ -786,15 +1007,11 @@ export default function LessonPane({
           controls={videoControls}
           // Already resolved + lock-filtered by the player loader (D-251).
           transcript={lesson.audioTranscript ?? null}
-          // Sample answers for a writing assignment (D-256). The rail hides
-          // every tab except Files for a guest, so the hints tab still can't
-          // appear on that path even though the rail now mounts for them —
-          // and skip the fetch entirely instead of doing it for nothing.
-          hintsLessonId={!isGuest && lesson.type === "ASSIGNMENT" ? lesson.id : null}
+          hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}
           lessonFiles={lesson.attachments ?? []}
           courseFiles={courseAttachments ?? []}
           isGuest={isGuest}
-          loginHref={loginHref}
+          shareToken={shareToken}
         />
       ) : null}
 
@@ -844,9 +1061,15 @@ export default function LessonPane({
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
+// Margin gutter and callout positioning constants (N2)
+const MARGIN_GUTTER_WIDTH = "160px";
+const MARGIN_COL_PADDING = "176px";
+const MARGIN_COL_OFFSET = "-176px";
+
 function LessonBody({
   type,
   lessonId,
+  courseId,
   videoUrl,
   bunnyVideoId,
   audioUrl,
@@ -868,13 +1091,13 @@ function LessonBody({
   nextHref,
   isGuest,
   shareToken,
-  loginHref,
-  signupHref,
   onGuestScore,
+  onGuestAssignmentComplete,
   t,
 }: {
   type: string;
   lessonId: string;
+  courseId?: string;
   videoUrl: string | null;
   bunnyVideoId: string | null;
   audioUrl: string | null;
@@ -904,23 +1127,10 @@ function LessonBody({
   /** Guest mode (D-233): ASSIGNMENT/DISCUSSION are locked, quiz carries the token. */
   isGuest?: boolean;
   shareToken?: string | null;
-  loginHref?: string;
-  signupHref?: string;
   onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
+  onGuestAssignmentComplete?: () => void;
   t: TFn;
 }) {
-  // Guest mode locks the account-bound activities (Assignment, Discussion) —
-  // learning content stays open; these convert to a sign-up prompt (D-233).
-  if (isGuest && (type === "ASSIGNMENT" || type === "DISCUSSION")) {
-    return (
-      <GuestLockedPanel
-        kind={type === "ASSIGNMENT" ? "assignment" : "discussion"}
-        loginHref={loginHref ?? "/login"}
-        signupHref={signupHref ?? "/signup"}
-        t={t}
-      />
-    );
-  }
   // The teacher-authored lesson-information body (D-275), in a collapsible panel
   // above whatever the lesson actually is (D-276) — the player, the submission
   // form or the chat frame. One helper for all four types so they can't drift
@@ -1013,6 +1223,8 @@ function LessonBody({
     return (
       <QuizRunner
         lessonId={lessonId}
+        courseId={courseId}
+        userId={currentUserId}
         title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
@@ -1039,6 +1251,8 @@ function LessonBody({
           canModerate={canModerate}
           isAuthenticated={isAuthenticated}
           preview={preview}
+          isGuest={isGuest}
+          shareToken={shareToken}
         />
       </>
     );
@@ -1054,6 +1268,9 @@ function LessonBody({
           isAuthenticated={isAuthenticated}
           preview={preview}
           simulate={simulate}
+          isGuest={isGuest}
+          shareToken={shareToken}
+          onComplete={isGuest ? onGuestAssignmentComplete : undefined}
         />
       </>
     );
@@ -1063,67 +1280,25 @@ function LessonBody({
   }
   // `flow-root` contains tall left/right-floated images (ImageNode/imageFrameSx)
   // so they don't spill past the reading body — mirrors the editor container.
-  return (
-    <Box ref={bodyRef} sx={{ display: "flow-root" }}>
-      {renderDoc(content)}
-    </Box>
-  );
-}
-
-// Guest sees this in place of the Assignment submit form / Discussion thread —
-// account-bound activities are the conversion hook to sign up (D-233).
-function GuestLockedPanel({
-  kind,
-  loginHref,
-  signupHref,
-  t,
-}: {
-  kind: "assignment" | "discussion" | "password";
-  loginHref: string;
-  signupHref: string;
-  t: TFn;
-}) {
+  // Từ `lg`: thân có cột lề trái 160px, callout reminder nổi vào lề (D-443).
   return (
     <Box
-      sx={{
-        p: { xs: 3, md: 4 },
-        borderRadius: "18px",
-        border: "1px dashed",
-        borderColor: "divider",
-        bgcolor: "background.paper",
-        textAlign: "center",
-        maxWidth: 560,
-        mx: "auto",
-      }}
+      ref={bodyRef}
+      sx={(theme) => ({
+        display: "flow-root",
+        pl: { xs: 0, lg: MARGIN_COL_PADDING },
+        "& [data-callout='reminder']": {
+          [theme.breakpoints.up("lg")]: {
+            float: "left",
+            width: MARGIN_GUTTER_WIDTH,
+            ml: MARGIN_COL_OFFSET,
+            mr: 0,
+            clear: "left",
+          },
+        },
+      })}
     >
-      <Box
-        sx={{
-          width: 54,
-          height: 54,
-          borderRadius: "50%",
-          display: "grid",
-          placeItems: "center",
-          mx: "auto",
-          mb: 1.5,
-          bgcolor: "action.hover",
-        }}
-      >
-        <LockIcon size={24} />
-      </Box>
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
-        {t("guest.locked.heading")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2, maxWidth: 440, mx: "auto" }}>
-        {t(`guest.locked.${kind}`)}
-      </Typography>
-      <Stack direction="row" spacing={1} sx={{ justifyContent: "center", flexWrap: "wrap" }}>
-        <ModernButton buttonVariant="primary" href={signupHref}>
-          {t("guest.locked.signup")}
-        </ModernButton>
-        <ModernButton buttonVariant="ghost" href={loginHref}>
-          {t("guest.locked.login")}
-        </ModernButton>
-      </Stack>
+      {renderDoc(content)}
     </Box>
   );
 }
@@ -1136,15 +1311,13 @@ function LockedView({
   lock,
   simulate,
   isGuest,
-  loginHref,
-  signupHref,
+  shareToken,
   t,
 }: {
   lock: AccessLock;
   simulate: boolean;
   isGuest: boolean;
-  loginHref: string;
-  signupHref: string;
+  shareToken?: string | null;
   t: TFn;
 }) {
   // Chương giữ khoá i18n cũ; nhóm/bài có chuỗi riêng.
@@ -1156,17 +1329,11 @@ function LockedView({
   const scheduleAfter = lock.reasons.includes("schedule_after");
   const needsPassword = lock.reasons.includes("password");
 
-  // Khách `?share=` không ghi được DB nên không thể mở khoá (BR-6): đừng cho
-  // gõ mật khẩu rồi 401 — chuyển thành lời mời đăng nhập, cùng khuôn D-233.
-  if (needsPassword && isGuest) {
-    return <GuestLockedPanel kind="password" loginHref={loginHref} signupHref={signupHref} t={t} />;
-  }
-
   return (
     <Box
       sx={{
         p: { xs: 3, md: 4 },
-        borderRadius: "18px",
+        borderRadius: "var(--lh-radius-md)",
         border: "1px dashed",
         borderColor: "divider",
         bgcolor: "background.paper",
@@ -1179,6 +1346,7 @@ function LockedView({
           scope={lock.scope ?? "module"}
           targetId={lock.targetId ?? ""}
           simulate={simulate}
+          shareToken={isGuest ? (shareToken ?? undefined) : undefined}
         />
       ) : (
         <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>

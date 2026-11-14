@@ -462,6 +462,13 @@ describe("quizSubmitSchema / quizCheckSchema", () => {
     expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 100_000 })).toBe(false);
     expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 1.5 })).toBe(false);
   });
+  it("submit parses and preserves guestTicket for guest exam", () => {
+    const parsed = quizSubmitSchema.parse({
+      answers: { q1: ["o1"] },
+      guestTicket: "signed.ticket",
+    });
+    expect(parsed.guestTicket).toBe("signed.ticket");
+  });
   it("check requires questionId and caps answers at 50", () => {
     expect(ok(quizCheckSchema, { questionId: "q1", answers: ["a"] })).toBe(true);
     expect(ok(quizCheckSchema, { questionId: "", answers: [] })).toBe(false);

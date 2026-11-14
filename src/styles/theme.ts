@@ -7,7 +7,7 @@ import { richColorVars } from "@/components/BlockEditor/richText/palette";
 import { DEFAULT_BRAND_ID, getBrand } from "@/brands/registry";
 import { getThemeSkin } from "@/themes/registry";
 import type { ThemeSkin } from "@/themes/types";
-import { fonts, radius } from "./brand.config";
+import { fonts } from "./brand.config";
 import { semanticCssVars } from "./semantic";
 
 interface TypographyVariant extends Record<string, string | number | undefined> {
@@ -194,10 +194,10 @@ function buildTypography(skin: ThemeSkin): TypographyConfig {
 // ── Soft, brand-tinted elevation ─────────────────────────────────────────────
 // MUI requires exactly 25 entries (index 0 = "none"). The tint comes from the
 // `--lh-shadow-rgb` CSS variable (semantic.ts).
-function buildShadows(): Shadows {
+function buildShadows(strength = 1): Shadows {
   const base = (level: number) =>
-    `0px ${level}px ${level * 2.2}px rgba(var(--lh-shadow-rgb),${(0.04 + level * 0.012).toFixed(3)}), ` +
-    `0px ${Math.round(level / 2)}px ${level}px rgba(var(--lh-shadow-rgb),${(0.03 + level * 0.006).toFixed(3)})`;
+    `0px ${level}px ${level * 2.2}px rgba(var(--lh-shadow-rgb),${((0.04 + level * 0.012) * strength).toFixed(3)}), ` +
+    `0px ${Math.round(level / 2)}px ${level}px rgba(var(--lh-shadow-rgb),${((0.03 + level * 0.006) * strength).toFixed(3)})`;
 
   const shadows = ["none"];
   for (let i = 1; i < 25; i += 1) shadows.push(base(i));
@@ -239,7 +239,8 @@ function buildPalette(skin: ThemeSkin) {
 // only ever contains one brand's theme — no `[data-brand]` scoping needed for
 // MUI's own vars. Themes are memoized per brand id (module scope survives
 // across requests within a server instance).
-function buildSkinTheme(skin: ThemeSkin): Theme {
+export function buildSkinTheme(skin: ThemeSkin): Theme {
+  const shadows = buildShadows(skin.shape.shadowStrength);
   return createTheme({
     cssVariables: true,
     colorSchemes: {
@@ -247,9 +248,9 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
     },
     typography: buildTypography(skin),
     shape: {
-      borderRadius: radius.md, // 18px — soft, premium default
+      borderRadius: skin.shape.radius.md, // 18px — soft, premium default
     },
-    shadows: buildShadows(),
+    shadows,
     components: {
       MuiCssBaseline: {
         styleOverrides: {
@@ -264,6 +265,29 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             "--font-display": skin.fonts.display,
             "--font-body": skin.fonts.body,
             "--font-mono": skin.fonts.mono,
+            "--lh-font-hand": "var(--font-hand), cursive",
+            // ── Hoa văn chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433) ──
+            // Dải giữa trong suốt mặc định rộng layout.wide + 2 × layout.gutter (1328px).
+            // Lựa chọn của người dùng (D-354) và prefers-contrast: more vẫn giữ nguyên.
+            "--lh-pattern-band": "1328px",
+            "--lh-pattern-shift": "0px",
+            // Chiều cao thanh tab cố định đáy điện thoại của học sinh (đợt 1 "Lề vở", D-433)
+            "--lh-tabbar-h": "56px",
+          },
+          'body:has([data-mode="teach"])': {
+            // Nửa bề rộng rail giáo viên (240px / 2 = 120px) để tâm dải hoa văn trùng vùng nội dung
+            "--lh-pattern-shift": "120px",
+          },
+          // ── Token theo vai (đợt 1 "Lề vở" — spec mục 7, D-433) ──────────────
+          '[data-mode="teach"]': {
+            "--lh-row": "48px",
+            "--lh-gap": "16px",
+            "--lh-gutter": "32px",
+          },
+          '[data-mode="learn"]': {
+            "--lh-row": "64px",
+            "--lh-gap": "28px",
+            "--lh-gutter": "40px",
           },
           body: {
             // Smooth font rendering for the webfonts.
@@ -282,6 +306,8 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             //   `pointerEvents`  — không bao giờ nuốt chuột.
             // Độ đậm là biến của NGƯỜI DÙNG, in ra <html> ở root layout; giá
             // trị dự phòng 0.55 để khách chưa đăng nhập vẫn thấy đúng "Nhạt".
+            // Mask chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433): hiện ở hai lề
+            // (đen) và trong suốt ở dải giữa nội dung.
             "&::before": {
               content: '""',
               position: "fixed",
@@ -292,6 +318,10 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
               backgroundSize: "var(--lh-page-pattern-size)",
               backgroundRepeat: "repeat",
               opacity: "var(--lh-page-pattern-opacity, 0.55)",
+              maskImage:
+                "linear-gradient(to right, #000 0, #000 calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to right, #000 0, #000 calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) - var(--lh-pattern-band) / 2), transparent calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 calc(50% + var(--lh-pattern-shift) + var(--lh-pattern-band) / 2), #000 100%)",
             },
           },
           // Người bật "tăng tương phản" ở HĐH thì hoa văn TẮT HẲN, bất kể họ đã
@@ -299,6 +329,12 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
           // `opacity:0` — một lớp fixed trong suốt vẫn là một lớp phải hợp thành.
           "@media (prefers-contrast: more)": {
             "body::before": { display: "none" },
+          },
+          // Đệm đáy app-scroll trên điện thoại để thanh tab đáy cố định không che footer (F2, D-433)
+          "@media (max-width: 599.95px)": {
+            'body:has([data-tabbar]) [data-testid="app-scroll"]': {
+              paddingBottom: "var(--lh-tabbar-h)",
+            },
           },
           // Visible, on-brand keyboard focus ring everywhere.
           "*:focus-visible": {
@@ -315,7 +351,7 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
         styleOverrides: {
           root: {
             textTransform: "none",
-            borderRadius: radius.sm, // 12px
+            borderRadius: skin.shape.radius.sm, // 12px
             fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
           },
@@ -325,12 +361,12 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
       // (Playful-Editorial §6 forms). Global — no per-field edits.
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { borderRadius: radius.sm }, // 12px
+          root: { borderRadius: skin.shape.radius.sm }, // 12px
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: radius.xs, fontWeight: 600 }, // 8px
+          root: { borderRadius: skin.shape.radius.xs, fontWeight: 600 }, // 8px
         },
       },
       MuiFormLabel: {
@@ -342,7 +378,7 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
       },
       MuiPaper: {
         styleOverrides: {
-          rounded: { borderRadius: radius.md },
+          rounded: { borderRadius: skin.shape.radius.md },
         },
       },
       // Unified tooltip surface across the app: white panel with dark text,
@@ -354,14 +390,14 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
             backgroundColor: "var(--lh-tooltip-bg)",
             color: "var(--lh-tooltip-text)",
             border: "1px solid var(--lh-tooltip-border)",
-            borderRadius: radius.sm,
+            borderRadius: skin.shape.radius.sm,
             fontSize: "0.78rem",
             fontWeight: 500,
             lineHeight: 1.5,
             paddingInline: 10,
             paddingBlock: 7,
             maxWidth: 300,
-            boxShadow: buildShadows()[3],
+            boxShadow: shadows[3],
             "& a": {
               color: "var(--mui-palette-info-main)",
               textDecoration: "underline",

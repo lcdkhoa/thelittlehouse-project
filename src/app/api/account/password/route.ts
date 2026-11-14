@@ -64,6 +64,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ message: "Password updated successfully" });
   } catch (error) {
-    return handleApiError(error, "POST /api/account/password");
+    return handleApiError(error, "POST /api/account/password", req);
   }
 }

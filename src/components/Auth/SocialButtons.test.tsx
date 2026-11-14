@@ -42,7 +42,7 @@ describe("SocialButtons", () => {
     expect(social).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "google",
-        callbackURL: "/courses",
+        callbackURL: "/",
         newUserCallbackURL: "/onboarding/role",
         errorCallbackURL: "/login",
       }),
@@ -163,26 +163,26 @@ describe("SocialButtons — giữ ?next= của link chia sẻ (bug 2026-08-16)",
     );
   });
 
-  it("lùi về /courses khi không có next", () => {
+  it("lùi về / khi không có next (F3)", () => {
     withSearch("");
     clickGoogle();
     expect(social).toHaveBeenCalledWith(
-      expect.objectContaining({ callbackURL: "/courses", newUserCallbackURL: "/onboarding/role" }),
+      expect.objectContaining({ callbackURL: "/", newUserCallbackURL: "/onboarding/role" }),
     );
   });
 
   // better-auth từ chối "#" trong callbackURL tương đối (trusted-origins.mjs:15)
   // và NÉM FORBIDDEN ⇒ nút chết hẳn, không phải chỉ đi sai chỗ.
-  it("lùi về /courses khi next chứa ký tự better-auth từ chối", () => {
+  it("lùi về / khi next chứa ký tự better-auth từ chối (F3)", () => {
     withSearch("?next=%2Fcourses%2Fx%23frag");
     clickGoogle();
-    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/courses" }));
+    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
   });
 
-  it("lùi về /courses khi next trỏ ra ngoài (open redirect)", () => {
+  it("lùi về / khi next trỏ ra ngoài (open redirect) (F3)", () => {
     withSearch("?next=https%3A%2F%2Fevil.com");
     clickGoogle();
-    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/courses" }));
+    expect(social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
   });
 });
 

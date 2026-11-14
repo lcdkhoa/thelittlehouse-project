@@ -2,8 +2,10 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { lessonUpdateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -23,7 +25,20 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const gate = await getLessonGate(id, ctx.user);
+    const shareToken = req.nextUrl?.searchParams?.get("share");
+    const anon = !ctx.user;
+
+    if (anon) {
+      await enforceRateLimit("guest-lesson:" + clientIp(req), {
+        name: "lesson",
+        limit: 120,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, ctx.user, {
+      guestToken: shareToken ?? undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");
 
@@ -46,7 +61,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         : resolveTranscript(lesson.audioTranscript, assetTranscripts.get(lesson.audioUrl ?? "")),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]");
+    return handleApiError(error, "GET /api/lessons/[id]", req);
   }
 }
 
@@ -133,7 +148,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     return jsonOk(serializeLockable(updated));
   } catch (error) {
-    return handleApiError(error, "PATCH /api/lessons/[id]");
+    return handleApiError(error, "PATCH /api/lessons/[id]", req);
   }
 }
 
@@ -178,6 +193,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     }
     return jsonOk({ id, fileDeleted });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/lessons/[id]");
+    return handleApiError(error, "DELETE /api/lessons/[id]", req);
   }
 }

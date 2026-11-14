@@ -2,11 +2,13 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { verifyShareToken } from "@/lib/share-access";
 import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
 import { isExamQuiz } from "@/lib/quiz-exam";
@@ -53,16 +55,25 @@ export async function GET(req: NextRequest, { params }: Params) {
     // mình. `getLessonGate` áp cờ này vào cổng gating; `staffBypass` dưới đây là
     // vế thứ hai — nếu quên, khoá module chỉ còn là trang trí.
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
-    const gate = await getLessonGate(id, ctx.user, { simulate });
-    if (!gate) return jsonError(404, "Lesson not found");
-    // Khách vào bằng link chia sẻ (D-233). `start` và `submit` đã có nhánh này
-    // từ đầu; route ĐỌC ĐỀ thì không, nên khách nộp bài được mà không đọc được
-    // đề — và `QuizRunner` dịch 404 đó thành "chưa có câu hỏi" (đo trên
-    // production 2026-08-20). Token thay cho `canView`, KHÔNG thay cho quyền
-    // nhân sự: `staffBypass` dưới đây vẫn tắt với khách, nên họ đi tiếp xuống
-    // đường học sinh và nhận payload ĐÃ lược đáp án.
-    //
     const shareToken = req.nextUrl.searchParams.get("share");
+    const anon = !ctx.user;
+
+    if (anon) {
+      await enforceRateLimit("guest-quiz:" + clientIp(req), {
+        name: "quiz",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, ctx.user, {
+      simulate,
+      guestToken: shareToken ?? undefined,
+    });
+    if (!gate) return jsonError(404, "Lesson not found");
+    // Khách vào bằng link chia sẻ (D-233, D-443). Token thay cho `canView`,
+    // KHÔNG thay cho quyền nhân sự: `staffBypass` dưới đây vẫn tắt với khách,
+    // nên họ đi tiếp xuống đường học sinh và nhận payload ĐÃ lược đáp án.
     const hasShareAccess =
       gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
     if (!hasShareAccess) return jsonError(404, "Lesson not found");
@@ -187,13 +198,12 @@ export async function GET(req: NextRequest, { params }: Params) {
           ...q,
           explanation: null,
           options: q.options.map(({ isCorrect: _omit, ...o }) => o),
-          // Audio play budget (D-250) — only for a question whose prompt carries
-          // audio. `audioMaxPlays: 0` (the default for everything else) means the
-          // player renders the plain <audio controls> it always did.
-          ...(q.mediaKind === "AUDIO" && ctx.user
+          // Audio play budget (D-250, D-443 #18) — only for a question whose prompt carries
+          // audio. Sent to signed-in learners and guests (guest playsUsed is 0).
+          ...(q.mediaKind === "AUDIO"
             ? {
                 audioMaxPlays: resolveAudioMaxPlays(q.data),
-                audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
+                audioPlaysUsed: ctx.user ? (playsByQuestion.get(q.id) ?? 0) : 0,
               }
             : {}),
           // Transcript (D-251). Hoisted to the top level on purpose: the per-type
@@ -288,7 +298,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       }),
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/lessons/[id]/quiz");
+    return handleApiError(error, "GET /api/lessons/[id]/quiz", req);
   }
 }
 
@@ -420,7 +430,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "PUT /api/lessons/[id]/quiz");
+    return handleApiError(error, "PUT /api/lessons/[id]/quiz", req);
   }
 }
 
@@ -443,6 +453,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
     return jsonOk({ ok: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/lessons/[id]/quiz");
+    return handleApiError(error, "DELETE /api/lessons/[id]/quiz", req);
   }
 }

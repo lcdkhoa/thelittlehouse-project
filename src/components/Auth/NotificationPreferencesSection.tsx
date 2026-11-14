@@ -1,10 +1,11 @@
 "use client";
 
-import { Box, CircularProgress, Stack } from "@mui/material";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernPanel from "@/components/ModernPanel";
 import ModernToggle from "@/components/ModernToggle";
+import MarginRow from "@/components/MarginRow";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
@@ -87,8 +88,8 @@ export default function NotificationPreferencesSection() {
           <CircularProgress size={22} />
         </Box>
       ) : (
-        <Stack spacing={1}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <MarginRow margin={t("account.notifications.marginLabel")}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <ModernToggle
               checked={optIn}
               disabled={saving}
@@ -96,8 +97,11 @@ export default function NotificationPreferencesSection() {
               label={t("account.notifications.marketing")}
             />
             {saving ? <CircularProgress size={16} /> : null}
-          </Stack>
-        </Stack>
+          </Box>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+            {t("account.notifications.marketingHint")}
+          </Typography>
+        </MarginRow>
       )}
     </ModernPanel>
   );

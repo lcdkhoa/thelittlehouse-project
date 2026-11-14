@@ -48,7 +48,7 @@ export default function SelectionPopover({
     <Popper open anchorEl={anchor} placement="top" sx={{ zIndex: (theme) => theme.zIndex.tooltip }}>
       <Paper
         elevation={4}
-        sx={{ p: composing ? 1.5 : 0.75, borderRadius: "12px", maxWidth: 320 }}
+        sx={{ p: composing ? 1.5 : 0.75, borderRadius: "var(--lh-radius-sm)", maxWidth: 320 }}
         // Keep the text selection alive while interacting with the toolbar.
         onMouseDown={(e) => {
           if (!composing) e.preventDefault();

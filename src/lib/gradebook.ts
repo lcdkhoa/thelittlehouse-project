@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { getClassMemberIds } from "./class-roster";
+import { resolveDueAt, type ClassOverride } from "./class-schedule-core";
 import { prisma } from "./prisma";
 import type { ProctorReport } from "./quiz-proctor";
 import { resolveAudioMaxPlays } from "./quiz-audio-plays";
@@ -27,12 +28,18 @@ export interface GradebookCell {
   /** null = not attempted/submitted. */
   score: number | null;
   status?: "SUBMITTED" | "GRADED" | "RETURNED";
+  /** Quá hạn nộp mà chưa có bài nộp — chỉ xét khi build có `classId` và `now`. */
+  missing?: boolean;
   /**
    * Proctoring report from the learner's LATEST graded attempt (D-182). null/absent
    * = the quiz was not proctored. Deliberately the latest, not the best-scoring one:
    * the report describes how an attempt was taken, so it must match a single sitting.
    */
   integrity?: ProctorReport | null;
+  /** Thời điểm giáo viên đánh dấu đã xem cảnh báo của chính lần thi này; null = chưa xem. */
+  integrityReviewedAt?: Date | null;
+  /** id các lượt thi có cảnh báo liêm chính CHƯA xem của (học sinh, bài) — client gửi lại đúng danh sách này khi đánh dấu đã xem. */
+  integrityAttemptIds?: string[];
   questionTimes?: Record<string, number> | null;
   /**
    * Audio listening summary for a QUIZ cell (D-251). Cheap aggregate only — the
@@ -98,7 +105,15 @@ export async function getGradebookItems(courseId: string): Promise<GradebookItem
  */
 export async function buildGradebook(
   courseId: string,
-  opts: { classId?: string; userIds?: string[]; skip?: number; take?: number } = {},
+  opts: {
+    classId?: string;
+    userIds?: string[];
+    skip?: number;
+    take?: number;
+    now?: Date;
+    /** Dùng cho hồ sơ một học sinh đã rời lớp — lấy đúng `userIds` truyền vào, không lọc lại theo thành viên hiện tại của lớp. */
+    keepLeft?: boolean;
+  } = {},
 ): Promise<Gradebook> {
   const items = await getGradebookItems(courseId);
 
@@ -108,7 +123,11 @@ export async function buildGradebook(
 
   if (opts.classId) {
     const memberIds = await getClassMemberIds(opts.classId);
-    const scoped = opts.userIds ? memberIds.filter((id) => opts.userIds!.includes(id)) : memberIds;
+    const scoped = opts.userIds
+      ? opts.keepLeft
+        ? opts.userIds
+        : memberIds.filter((id) => opts.userIds!.includes(id))
+      : memberIds;
     totalStudents = memberIds.length;
     const rows = scoped.length
       ? await prisma.user.findMany({
@@ -151,6 +170,38 @@ export async function buildGradebook(
   const assignmentIds = items
     .filter((i) => i.type === "ASSIGNMENT" && i.assignmentId)
     .map((i) => i.assignmentId as string);
+  const assignmentLessonIds = items.filter((i) => i.type === "ASSIGNMENT").map((i) => i.lessonId);
+
+  // `missing` chỉ tính khi biết lớp và mốc thời gian so sánh.
+  const trackMissing = Boolean(opts.classId && opts.now && assignmentLessonIds.length > 0);
+  const dueByAssignmentId = new Map<string, Date | null>();
+  const overrideByLessonId = new Map<string, ClassOverride>();
+  if (trackMissing && opts.classId) {
+    const [assignmentDues, dueOverrides] = await Promise.all([
+      prisma.assignment.findMany({
+        where: { id: { in: assignmentIds } },
+        select: { id: true, dueAt: true },
+      }),
+      prisma.classScheduleOverride.findMany({
+        where: { classId: opts.classId, lessonId: { in: assignmentLessonIds }, dueSet: true },
+        select: { lessonId: true, dueSet: true, dueAt: true },
+      }),
+    ]);
+    for (const a of assignmentDues) dueByAssignmentId.set(a.id, a.dueAt);
+    for (const o of dueOverrides) {
+      if (!o.lessonId) continue;
+      // resolveDueAt chỉ đọc dueSet/dueAt nhưng tham số của nó là ClassOverride đầy đủ.
+      overrideByLessonId.set(o.lessonId, {
+        windowSet: false,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: o.dueSet,
+        dueAt: o.dueAt,
+        passwordSet: false,
+        passwordHash: null,
+      });
+    }
+  }
 
   // Best quiz score per (user, lesson).
   const quizAgg = quizLessonIds.length
@@ -176,21 +227,41 @@ export async function buildGradebook(
           score: { not: null },
           integrity: { not: Prisma.DbNull },
         },
-        select: { userId: true, lessonId: true, integrity: true, questionTimes: true },
+        select: {
+          id: true,
+          userId: true,
+          lessonId: true,
+          integrity: true,
+          questionTimes: true,
+          integrityReviewedAt: true,
+        },
         orderBy: { createdAt: "desc" },
       })
     : [];
   const reportByUserLesson = new Map<
     string,
-    { integrity: ProctorReport; questionTimes: Record<string, number> | null }
+    {
+      integrity: ProctorReport;
+      questionTimes: Record<string, number> | null;
+      integrityReviewedAt: Date | null;
+    }
   >();
+  // id các lượt thi CHƯA xem cảnh báo, gom theo (học sinh, bài). Client gửi lại
+  // đúng danh sách này khi đánh dấu đã xem.
+  const unreviewedIdsByUserLesson = new Map<string, string[]>();
   for (const a of proctoredAttempts) {
     const key = `${a.userId}:${a.lessonId}`;
+    if (a.integrityReviewedAt == null) {
+      const ids = unreviewedIdsByUserLesson.get(key) ?? [];
+      ids.push(a.id);
+      unreviewedIdsByUserLesson.set(key, ids);
+    }
     // Ordered newest-first, so the first hit for a key IS the latest attempt.
     if (reportByUserLesson.has(key)) continue;
     reportByUserLesson.set(key, {
       integrity: a.integrity as unknown as ProctorReport,
       questionTimes: (a.questionTimes as unknown as Record<string, number> | null) ?? null,
+      integrityReviewedAt: a.integrityReviewedAt ?? null,
     });
   }
 
@@ -259,6 +330,8 @@ export async function buildGradebook(
           score: score ?? null,
           integrity: report?.integrity ?? null,
           questionTimes: report?.questionTimes ?? null,
+          integrityReviewedAt: report?.integrityReviewedAt ?? null,
+          integrityAttemptIds: unreviewedIdsByUserLesson.get(`${u.id}:${item.lessonId}`) ?? [],
           audio: {
             limited: limitedByLesson.get(item.lessonId) ?? 0,
             exhausted: audioAcc?.exhausted.size ?? 0,
@@ -269,13 +342,46 @@ export async function buildGradebook(
         const sub = item.assignmentId
           ? subByUserAssignment.get(`${u.id}:${item.assignmentId}`)
           : undefined;
-        cells[item.lessonId] = { score: sub?.grade ?? null, status: sub?.status };
+        const cell: GradebookCell = { score: sub?.grade ?? null, status: sub?.status };
+        if (trackMissing && !sub && opts.now) {
+          const baseDue = item.assignmentId
+            ? (dueByAssignmentId.get(item.assignmentId) ?? null)
+            : null;
+          const due = resolveDueAt(baseDue, overrideByLessonId.get(item.lessonId) ?? null);
+          // Override dueSet + dueAt null = lớp không có hạn ⇒ không bao giờ missing.
+          if (due != null && due < opts.now) cell.missing = true;
+        }
+        cells[item.lessonId] = cell;
       }
     }
     return { user: u, cells };
   });
 
   return { items, students: rows, totalStudents };
+}
+
+/**
+ * Đếm bài nộp đang chờ chấm của MỘT lớp trong MỘT khóa. Lọc theo `courseId` là bắt buộc:
+ * một học viên có thể học hai khóa của cùng giáo viên, bài của khóa kia không được tính.
+ */
+export async function getClassPendingGrading(
+  courseId: string,
+  classId: string,
+): Promise<{ count: number; firstLessonId: string | null }> {
+  const memberIds = await getClassMemberIds(classId);
+  if (memberIds.length === 0) return { count: 0, firstLessonId: null };
+  const where: Prisma.SubmissionWhereInput = {
+    status: "SUBMITTED",
+    userId: { in: memberIds },
+    assignment: { lesson: { module: { courseId } } },
+  };
+  const count = await prisma.submission.count({ where });
+  const first = await prisma.submission.findFirst({
+    where,
+    orderBy: { submittedAt: "asc" },
+    select: { assignment: { select: { lessonId: true } } },
+  });
+  return { count, firstLessonId: first?.assignment.lessonId ?? null };
 }
 
 /** Render a gradebook as CSV (students × items + a header row). */

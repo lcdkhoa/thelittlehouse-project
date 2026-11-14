@@ -26,14 +26,17 @@ vi.mock("next/link", () => ({
 describe("<ModernPagination /> scroll", () => {
   it("keeps Next's default scroll when the prop is omitted (other list pages unchanged)", () => {
     renderWithProviders(<ModernPagination page={1} pageSize={10} total={30} basePath="/x" />);
-    expect(screen.getByRole("link", { name: /page 2/i })).toHaveAttribute("data-scroll", "default");
+    expect(screen.getByRole("link", { name: "Go to page 2" })).toHaveAttribute(
+      "data-scroll",
+      "default",
+    );
   });
 
   it("scroll={false} keeps the reader where they are on every page link", () => {
     renderWithProviders(
       <ModernPagination page={2} pageSize={10} total={30} basePath="/x" scroll={false} />,
     );
-    for (const name of [/page 1/i, /page 3/i]) {
+    for (const name of ["Go to page 1", "Go to page 3"]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("data-scroll", "false");
     }
   });

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(rows);
   } catch (error) {
-    return handleApiError(error, "GET /api/classes/[id]/invites");
+    return handleApiError(error, "GET /api/classes/[id]/invites", req);
   }
 }
 
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         await createTransactionalNotification({
           userId: u.id,
           title: "Bạn được mời vào một lớp",
-          body: `Bạn được mời vào một lớp của khóa "${course?.title ?? ""}".`,
+          body: `Bạn được mời vào một lớp của khoá "${course?.title ?? ""}".`,
           ctaUrl: "/my-learning",
           icon: "GroupsOutlined",
           data: { courseId, classId },
@@ -103,6 +103,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ invited: emails }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/classes/[id]/invites");
+    return handleApiError(error, "POST /api/classes/[id]/invites", req);
   }
 }

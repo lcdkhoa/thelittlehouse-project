@@ -42,6 +42,13 @@ export interface SemanticColor {
   contrastText: string;
 }
 
+export interface SkinShape {
+  radius: { xs: number; sm: number; md: number; lg: number; xl: number; pill: number };
+  text: { "2xs": string; xs: string; sm: string; md: string; base: string; lg: string; xl: string };
+  /** Nhân với độ đậm của bóng. 1 = như hiện tại. */
+  shadowStrength: number;
+}
+
 /**
  * Tier-2 semantic scheme. Hand-tuned per brand — every main/contrastText pair
  * must be AA-verified (see docs/design_philosophy.md §3). The app is light-only.
@@ -98,14 +105,16 @@ export interface BrandConfig {
 
   ramps: BrandRamps;
   semantic: SemanticScheme;
+  shape: SkinShape;
   /** `r,g,b` triple tinting elevation shadows. */
   shadowRgbLight: string;
 
   /**
-   * Font family stacks. All brands expose the SAME CSS variables
-   * (`--font-display/--font-body/--font-mono`); layout.tsx applies only the
-   * active brand's next/font classes, so stacks differ per brand without the
-   * theme knowing (and the inactive brand's fonts are never downloaded).
+   * Font family stacks. Each next/font declaration uses its own per-font CSS
+   * variable (e.g. `--font-plex-mono` for IBM Plex Mono), while the active-skin
+   * aliases (`--font-display`/`--font-body`/`--font-mono`) are emitted at `:root`
+   * and per-subtree. Never share a name between a next/font `variable` and an
+   * active-skin alias (self-reference ⇒ empty var).
    */
   fonts: { display: string; body: string; mono: string };
 

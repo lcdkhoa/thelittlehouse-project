@@ -9,14 +9,20 @@ import {
   InputAdornment,
   LinearProgress,
   Link as MuiLink,
-  Pagination,
   Stack,
   Typography,
 } from "@mui/material";
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
-import { CheckIcon, HeadphonesIcon, ImageIcon, SparkleIcon, VideoIcon } from "@/components/icons";
+import {
+  CheckIcon,
+  HeadphonesIcon,
+  ImageIcon,
+  SparkleIcon,
+  UploadIcon,
+  VideoIcon,
+} from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
 import ModernAlert from "@/components/ModernAlert";
@@ -25,9 +31,11 @@ import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernFormDrawer, { DrawerSection } from "@/components/ModernFormDrawer";
+import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernTextField from "@/components/ModernTextField";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -654,7 +662,6 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
 
   const capBytes = capMb * 1024 * 1024;
   const usedPct = capBytes > 0 ? Math.min(100, Math.round((usedBytes / capBytes) * 100)) : 0;
-  const pageCount = Math.ceil(total / PAGE_SIZE);
 
   // Nhãn quyết định bởi CẶP (usedCount, usageComplete) — bất biến #5:
   // đã soi hết + 0 ⇒ "Chưa dùng"; chưa soi hết + 0 ⇒ "Không xác định";
@@ -871,7 +878,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                   sx={{
                     px: 0.75,
                     py: 0.125,
-                    fontSize: "0.75rem",
+                    fontSize: "var(--lh-text-xs)",
                     fontWeight: 600,
                     lineHeight: 1,
                     borderRadius: "10px",
@@ -892,33 +899,27 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         title={isTrash ? t("teach.media.trashTitle") : t("teach.media.listTitle")}
         count={total || undefined}
         toolbar={
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ alignItems: "center" }}
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              alignItems: { xs: "stretch", sm: "center" },
+              gap: 1.5,
+            }}
           >
-            {isTrash ? null : (
-              <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
-                {t("teach.media.uploadCta")}
-              </ModernButton>
-            )}
-            <ModernTextField
-              size="small"
-              kind="search"
-              // Nhãn ẩn: hàng công cụ này cố ý không có nhãn nhìn thấy, nhưng
-              // `placeholder` KHÔNG phải tên khả truy cập — nó biến mất khi gõ.
+            <ModernSearchBar
+              id="teach-media-search"
               aria-label={t("teach.media.search")}
               placeholder={t("teach.media.search")}
               value={q}
-              onChange={(e) => {
+              onChange={(val) => {
                 setPage(1);
-                setQ(e.target.value);
+                setQ(val);
               }}
               onClear={() => {
                 setPage(1);
                 setQ("");
               }}
-              sx={{ flex: 1 }}
             />
             <ModernFilter
               config={filterConfig}
@@ -928,7 +929,17 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 setFilters(next);
               }}
             />
-          </Stack>
+            {isTrash ? null : (
+              <ModernButton
+                buttonVariant="primary"
+                onClick={() => setUploadOpen(true)}
+                sx={{ ml: { sm: "auto" }, width: { xs: "100%", sm: "auto" } }}
+                startIcon={<UploadIcon size={16} />}
+              >
+                {t("teach.media.uploadCta")}
+              </ModernButton>
+            )}
+          </Box>
         }
         bodyPadding={false}
       >
@@ -1003,17 +1014,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             "& .MuiTable-root": { tableLayout: "fixed", width: "100%" },
           }}
         />
-        {pageCount > 1 ? (
-          <Stack sx={{ alignItems: "center", py: 2 }}>
-            <Pagination
-              count={pageCount}
-              page={page}
-              onChange={(_, p) => setPage(p)}
-              color="primary"
-              shape="rounded"
-            />
-          </Stack>
-        ) : null}
+        <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+          <ModernPagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+        </Box>
       </ModernPanel>
 
       <ModernFormDrawer
@@ -1178,7 +1181,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                           py: 0.35,
                           px: 1.25,
                           minHeight: 28,
-                          fontSize: "0.8125rem",
+                          fontSize: "var(--lh-text-sm)",
                           fontWeight: 600,
                         }}
                       >

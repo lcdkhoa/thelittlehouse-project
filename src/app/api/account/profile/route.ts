@@ -47,6 +47,6 @@ export async function PATCH(req: NextRequest) {
 
     return jsonOk(updated);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/account/profile");
+    return handleApiError(error, "PATCH /api/account/profile", req);
   }
 }

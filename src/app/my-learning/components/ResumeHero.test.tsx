@@ -31,14 +31,16 @@ const renderT = (e: SerializedEnrollment | null, completed: string[] = []) =>
   );
 
 describe("ResumeHero", () => {
-  it("renders nothing when there is no enrollment to resume", () => {
-    const { container } = renderT(null);
-    expect(container).toBeEmptyDOMElement();
+  it("renders library suggestion card when there is no enrollment to resume", () => {
+    renderT(null);
+    expect(screen.getByText("myLearning.today.resumeCourseEmpty")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe("/courses");
   });
 
   it("renders the course title and a resume link with the last lesson", () => {
     renderT(enrollment(), ["l1"]);
-    expect(screen.getByText("Toán 10")).toBeInTheDocument();
+    expect(screen.getAllByText("Toán 10")[0]).toBeInTheDocument();
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/courses/toan-10/learn?lesson=l1");
   });
@@ -47,5 +49,22 @@ describe("ResumeHero", () => {
     renderT(enrollment({ lastLessonId: null }));
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/courses/toan-10/learn");
+  });
+
+  it("renders cover image as a background div without next/image (C1)", () => {
+    const { container } = renderT(
+      enrollment({
+        course: {
+          slug: "toan-10",
+          title: "Toán 10",
+          coverImage: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
+          modules: [{ id: "m1", lessons: [{ id: "l1" }] }],
+        },
+      }),
+    );
+    // next/image produces an <img> tag; CourseCard/CourseList style background does not
+    expect(container.querySelector("img")).toBeNull();
+    const cover = screen.getByTestId("resume-hero-cover");
+    expect(cover).toBeInTheDocument();
   });
 });

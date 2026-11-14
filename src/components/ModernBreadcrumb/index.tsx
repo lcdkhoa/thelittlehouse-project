@@ -20,7 +20,7 @@ export interface Crumb {
 
 const monoLabelSx = {
   fontFamily: "var(--font-mono)",
-  fontSize: 12,
+  fontSize: "var(--lh-text-xs)",
   fontWeight: 600,
   letterSpacing: "0.04em",
 } as const;

@@ -76,6 +76,6 @@ export async function GET(req: NextRequest) {
     }
     return jsonOk({ seconds });
   } catch (error) {
-    return handleApiError(error, "GET /api/media/video-duration");
+    return handleApiError(error, "GET /api/media/video-duration", req);
   }
 }

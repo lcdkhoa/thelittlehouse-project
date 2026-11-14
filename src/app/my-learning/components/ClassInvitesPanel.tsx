@@ -1,6 +1,6 @@
 "use client";
 
-import { Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ModernAlert from "@/components/ModernAlert";
@@ -31,7 +31,7 @@ type InviteRow = {
  * the learner did not touch. Safe because only one action runs at a time
  * (`pendingId`).
  */
-export default function ClassInvitesPanel() {
+export default function ClassInvitesPanel({ compact }: { compact?: boolean } = {}) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
@@ -118,60 +118,73 @@ export default function ClassInvitesPanel() {
     }
   };
 
+  const content = (
+    <Stack spacing={compact ? 1.5 : 2}>
+      {invites.map((invite) => (
+        <ModernAlert key={invite.id} severity="info">
+          <Stack spacing={1.25}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {t("courses.classInvite.title", {
+                className: invite.classTitle ?? invite.id,
+              })}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t("myLearning.classInvites.course", { course: invite.courseTitle })}
+            </Typography>
+            {fullById[invite.id] ? (
+              <Typography variant="body2">{t("courses.classInvite.full")}</Typography>
+            ) : (
+              <>
+                {formError && errorRowId === invite.id ? (
+                  <Typography variant="body2" color="error" {...formErrorProps} role="alert">
+                    {formError}
+                  </Typography>
+                ) : null}
+                <Stack direction="row" spacing={1}>
+                  <ModernButton
+                    size="small"
+                    disabled={pendingAction?.id === invite.id && pendingAction.action === "decline"}
+                    loading={pendingAction?.id === invite.id && pendingAction.action === "accept"}
+                    onClick={() => accept(invite)}
+                  >
+                    {t("courses.classInvite.accept")}
+                  </ModernButton>
+                  <ModernButton
+                    size="small"
+                    buttonVariant="ghost"
+                    disabled={pendingAction?.id === invite.id && pendingAction.action === "accept"}
+                    loading={pendingAction?.id === invite.id && pendingAction.action === "decline"}
+                    onClick={() => decline(invite)}
+                  >
+                    {t("courses.classInvite.decline")}
+                  </ModernButton>
+                </Stack>
+              </>
+            )}
+          </Stack>
+        </ModernAlert>
+      ))}
+    </Stack>
+  );
+
+  if (compact) {
+    return (
+      <Box component="section" sx={{ mb: 3 }}>
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        >
+          {t("myLearning.classInvites.title")}
+        </Typography>
+        {content}
+      </Box>
+    );
+  }
+
   return (
     <ModernPanel title={t("myLearning.classInvites.title")} sx={{ mb: 3 }}>
-      <Stack spacing={2}>
-        {invites.map((invite) => (
-          <ModernAlert key={invite.id} severity="info">
-            <Stack spacing={1.25}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {t("courses.classInvite.title", {
-                  className: invite.classTitle ?? invite.id,
-                })}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {t("myLearning.classInvites.course", { course: invite.courseTitle })}
-              </Typography>
-              {fullById[invite.id] ? (
-                <Typography variant="body2">{t("courses.classInvite.full")}</Typography>
-              ) : (
-                <>
-                  {formError && errorRowId === invite.id ? (
-                    <Typography variant="body2" color="error" {...formErrorProps} role="alert">
-                      {formError}
-                    </Typography>
-                  ) : null}
-                  <Stack direction="row" spacing={1}>
-                    <ModernButton
-                      size="small"
-                      disabled={
-                        pendingAction?.id === invite.id && pendingAction.action === "decline"
-                      }
-                      loading={pendingAction?.id === invite.id && pendingAction.action === "accept"}
-                      onClick={() => accept(invite)}
-                    >
-                      {t("courses.classInvite.accept")}
-                    </ModernButton>
-                    <ModernButton
-                      size="small"
-                      buttonVariant="ghost"
-                      disabled={
-                        pendingAction?.id === invite.id && pendingAction.action === "accept"
-                      }
-                      loading={
-                        pendingAction?.id === invite.id && pendingAction.action === "decline"
-                      }
-                      onClick={() => decline(invite)}
-                    >
-                      {t("courses.classInvite.decline")}
-                    </ModernButton>
-                  </Stack>
-                </>
-              )}
-            </Stack>
-          </ModernAlert>
-        ))}
-      </Stack>
+      {content}
     </ModernPanel>
   );
 }

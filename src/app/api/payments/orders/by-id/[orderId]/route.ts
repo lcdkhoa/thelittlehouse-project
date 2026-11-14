@@ -41,6 +41,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       user: order.user,
     });
   } catch (err) {
-    return handleApiError(err, "payments:order-by-id");
+    return handleApiError(err, "payments:order-by-id", req);
   }
 }

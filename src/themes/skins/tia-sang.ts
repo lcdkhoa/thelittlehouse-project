@@ -6,6 +6,7 @@
 // this file is machine-checked against the colour by `skins.test.ts` (D-357) —
 // edit a hex and the test fails until you update its comment.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { ThemeSkin } from "../types";
 
 const primary = {
@@ -166,9 +167,10 @@ export const tiaSang: ThemeSkin = {
     },
   },
   shadowRgbLight: "15,30,50",
+  shape: DEFAULT_SHAPE,
   fonts: {
     display: "var(--font-space-grotesk), 'Space Grotesk', sans-serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 };

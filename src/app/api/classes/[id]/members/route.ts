@@ -164,7 +164,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           await createTransactionalNotification({
             userId: u.id,
             title: "Bạn được mời vào một lớp",
-            body: `Bạn được mời vào một lớp của khóa "${courseForInvite?.title ?? ""}".`,
+            body: `Bạn được mời vào một lớp của khoá "${courseForInvite?.title ?? ""}".`,
             ctaUrl: "/my-learning",
             icon: "GroupsOutlined",
             data: { courseId, classId },
@@ -194,7 +194,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             audience: "USER" as const,
             userId,
             title: "Bạn đã được thêm vào lớp",
-            body: `Bạn đã được thêm vào một lớp của khóa "${course?.title ?? ""}".`,
+            body: `Bạn đã được thêm vào một lớp của khoá "${course?.title ?? ""}".`,
             ctaUrl: course ? `/courses/${course.slug}/learn` : "/my-learning",
             icon: "GroupsOutlined",
             data: { courseId, classId },
@@ -208,6 +208,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ ...result, invited: unknownEmails, rejected });
   } catch (error) {
-    return handleApiError(error, "POST /api/classes/[id]/members");
+    return handleApiError(error, "POST /api/classes/[id]/members", req);
   }
 }

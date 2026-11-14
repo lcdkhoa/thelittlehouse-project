@@ -34,6 +34,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ declined: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/class-invites/[id]/decline");
+    return handleApiError(error, "POST /api/class-invites/[id]/decline", req);
   }
 }

@@ -341,7 +341,7 @@ export default function ShareCourseDialog({
               <Box
                 sx={{
                   fontFamily: "var(--font-mono)",
-                  fontSize: 12,
+                  fontSize: "var(--lh-text-xs)",
                   color: "text.secondary",
                   p: 1.25,
                   border: 1,

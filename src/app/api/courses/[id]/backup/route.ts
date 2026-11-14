@@ -43,6 +43,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/backup");
+    return handleApiError(error, "GET /api/courses/[id]/backup", req);
   }
 }

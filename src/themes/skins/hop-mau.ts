@@ -8,6 +8,7 @@
 // ⚠ `success` (#0D806D) is the tightest pair in the set at 4.85:1: only 0.35
 // above the AA floor. Darken it, don't lighten it.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { ThemeSkin } from "../types";
 
 const primary = {
@@ -168,9 +169,10 @@ export const hopMau: ThemeSkin = {
     },
   },
   shadowRgbLight: "10,50,45",
+  shape: DEFAULT_SHAPE,
   fonts: {
     display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
     body: "var(--font-nunito), 'Nunito', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 };

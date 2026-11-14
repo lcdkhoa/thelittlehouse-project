@@ -2,7 +2,6 @@
 
 import { Box, Paper, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
-import { tokens } from "@/styles/color";
 
 type StatPalette = "primary" | "secondary" | "success" | "error" | "warning" | "info";
 
@@ -16,7 +15,7 @@ export default function StatStrip({ children }: { children: ReactNode }) {
     <Paper
       variant="outlined"
       sx={{
-        borderRadius: `${tokens.radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         p: { xs: 2, sm: 2.5 },
         mb: 3,
         display: "flex",
@@ -48,7 +47,7 @@ export function Stat({
         sx={(theme) => ({
           width: 38,
           height: 38,
-          borderRadius: `${tokens.radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           display: "grid",
           placeItems: "center",
           bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,

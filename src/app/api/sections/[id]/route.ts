@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const updated = await prisma.section.update({ where: { id }, data: { ...rest, ...lockData } });
     return jsonOk(serializeLockable(updated));
   } catch (error) {
-    return handleApiError(error, "PATCH /api/sections/[id]");
+    return handleApiError(error, "PATCH /api/sections/[id]", req);
   }
 }
 
@@ -56,6 +56,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.section.delete({ where: { id } });
     return jsonOk({ id });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/sections/[id]");
+    return handleApiError(error, "DELETE /api/sections/[id]", req);
   }
 }

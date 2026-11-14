@@ -3,7 +3,6 @@
 import { Box, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 export type AssignmentStatusKind =
   "notSubmitted" | "overdue" | "closed" | "submitted" | "graded" | "returned";
@@ -84,7 +83,7 @@ export default function AssignmentFacts({
         bgcolor: "divider",
         border: 1,
         borderColor: "divider",
-        borderRadius: `${tokens.radius.md}px`,
+        borderRadius: "var(--lh-radius-md)",
         overflow: "hidden",
       }}
     >

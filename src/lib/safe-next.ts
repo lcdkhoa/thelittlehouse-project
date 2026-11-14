@@ -1,10 +1,10 @@
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { HOME } from "@/configs/constants";
 
 /**
  * Lọc `?next=` dùng chung cho MỌI đường đăng nhập (D-147 review B1 mở rộng).
  *
  * Trước đây luật này là hàm riêng tư `nextTarget()` bên trong `LoginForm`, nên
- * nút Google ở `SocialButtons` không với tới được và đi thẳng về `DEFAULT_ROUTE`
+ * nút Google ở `SocialButtons` không với tới được và đi thẳng về `HOME`
  * — đúng lỗi người dùng báo với link chia sẻ. Đặt ở `src/lib/` để không còn hai
  * đường đăng nhập hiểu `next` khác nhau.
  */
@@ -18,7 +18,7 @@ import { DEFAULT_ROUTE } from "@/configs/constants";
  *
  * Giới hạn đã biết: tập ký tự của PHẦN ĐƯỜNG DẪN không có `%`, nên một `next`
  * mang slug đã mã hoá phần trăm (ví dụ chữ có dấu) sẽ bị `authCallbackNext` lùi
- * về `DEFAULT_ROUTE`. Slug trong repo này là ASCII kebab (đo trên production:
+ * về `HOME`. Slug trong repo này là ASCII kebab (đo trên production:
  * `he-tieu-hoa`, `xac-suat-thong-ke`) nên hiện chưa chạm giới hạn đó.
  */
 const BETTER_AUTH_RELATIVE = /^\/(?!\/|\\|%2f|%5c)[\w\-.+/@]*(?:\?[\w\-.+/=&%@]*)?$/;
@@ -59,12 +59,12 @@ export function safeNextPath(raw: string | null | undefined): string | null {
 /**
  * Giá trị an toàn để truyền vào `callbackURL` / `newUserCallbackURL` của
  * better-auth. Chặt hơn `safeNextPath` một bậc và **luôn** trả về một chuỗi:
- * đích không lọt cửa thì lùi về `DEFAULT_ROUTE` chứ không để better-auth ném.
+ * đích không lọt cửa thì lùi về `HOME` chứ không để better-auth ném.
  */
 export function authCallbackNext(raw: string | null | undefined): string {
   const safe = safeNextPath(raw);
-  if (!safe) return DEFAULT_ROUTE;
-  return BETTER_AUTH_RELATIVE.test(safe) ? safe : DEFAULT_ROUTE;
+  if (!safe) return HOME;
+  return BETTER_AUTH_RELATIVE.test(safe) ? safe : HOME;
 }
 
 /**

@@ -59,6 +59,12 @@ beforeEach(() => {
 });
 
 describe("GET /api/lessons/[id]/notes", () => {
+  it("returns 401 when unauthenticated (anon)", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(401);
+  });
+
   it("returns the requesting user's own notes", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetLessonGate.mockResolvedValue(openGate());

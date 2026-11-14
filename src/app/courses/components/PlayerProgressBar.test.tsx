@@ -26,7 +26,7 @@ afterEach(() => {
 describe("PlayerProgressBar — pill", () => {
   it("shows the completed/total count and percentage", () => {
     renderWithProviders(<PlayerProgressBar {...baseProps} />);
-    expect(screen.getByText("3/10 learning items")).toBeInTheDocument();
+    expect(screen.getByText("3/10 lessons")).toBeInTheDocument();
     expect(screen.getByText("30%")).toBeInTheDocument();
   });
 

@@ -9,10 +9,12 @@ import {
 } from "@tiptap/react";
 import { MenuItem, Select } from "@mui/material";
 import Callout, { type CalloutType } from "@/components/content/Callout";
+import { useTranslation } from "@/contexts/LocaleContext";
 
-const TYPES: CalloutType[] = ["tip", "info", "warning", "note"];
+const TYPES: CalloutType[] = ["tip", "info", "warning", "note", "reminder"];
 
 function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
+  const { t } = useTranslation();
   const type = (node.attrs.type ?? "info") as CalloutType;
   return (
     <NodeViewWrapper>
@@ -26,11 +28,12 @@ function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
               size="small"
               value={type}
               onChange={(e) => updateAttributes({ type: e.target.value })}
-              sx={{ fontSize: 12, "& .MuiSelect-select": { py: 0.25, px: 1 } }}
+              inputProps={{ "aria-label": t("content.callout.typeLabel") }}
+              sx={{ fontSize: "var(--lh-text-xs)", "& .MuiSelect-select": { py: 0.25, px: 1 } }}
             >
-              {TYPES.map((t) => (
-                <MenuItem key={t} value={t} sx={{ fontSize: 12 }}>
-                  {t}
+              {TYPES.map((option) => (
+                <MenuItem key={option} value={option} sx={{ fontSize: "var(--lh-text-xs)" }}>
+                  {t(`content.callout.${option}`)}
                 </MenuItem>
               ))}
             </Select>

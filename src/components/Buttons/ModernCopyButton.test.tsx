@@ -43,4 +43,23 @@ describe("ModernCopyButton", () => {
     });
     expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
   });
+
+  it("with label renders text and copies the value", async () => {
+    writeText.mockResolvedValue(undefined);
+    renderWithProviders(withSnackbar(<ModernCopyButton value="hello" label="Copy invite link" />), {
+      locale: "en",
+    });
+    const button = screen.getByRole("button", { name: "Copy invite link" });
+    expect(button).toHaveTextContent("Copy invite link");
+    fireEvent.click(button);
+    expect(writeText).toHaveBeenCalledWith("hello");
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+  });
+
+  it("without label stays an icon button", () => {
+    writeText.mockResolvedValue(undefined);
+    renderWithProviders(withSnackbar(<ModernCopyButton value="hello" />), { locale: "en" });
+    const button = screen.getByRole("button", { name: "Copy" });
+    expect(button.textContent).toBe("");
+  });
 });

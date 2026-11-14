@@ -46,7 +46,7 @@ describe("CourseActionMenu", () => {
   it("bấm nút thì mở bảng và hiện đủ 4 mục cho chủ khoá", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
+    expect(await screen.findByText("Thông báo & giáo viên phụ")).toBeInTheDocument();
     expect(screen.getByText("Chứng chỉ")).toBeInTheDocument();
     expect(screen.getByText("Giám sát bài kiểm tra")).toBeInTheDocument();
     expect(screen.getByText("Sao lưu & Khôi phục")).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("CourseActionMenu", () => {
   it("hiện dòng trạng thái lấy từ summary", async () => {
     render();
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    expect(await screen.findByText("2 trợ giảng · 3 thông báo")).toBeInTheDocument();
+    expect(await screen.findByText("2 giáo viên phụ · 3 thông báo")).toBeInTheDocument();
     expect(screen.getByText("Đang bật · 8 chứng chỉ đã cấp")).toBeInTheDocument();
   });
 
@@ -66,10 +66,10 @@ describe("CourseActionMenu", () => {
     expect(screen.queryByText(/chứng chỉ đã cấp/)).not.toBeInTheDocument();
   });
 
-  it("CO-TEACHER: không thấy 3 mục chỉ-chủ-khoá, vẫn thấy Thông báo & trợ giảng", async () => {
+  it("CO-TEACHER: không thấy 3 mục chỉ-chủ-khoá, vẫn thấy Thông báo & giáo viên phụ", async () => {
     render({ isOwner: false });
     await userEvent.click(screen.getByRole("button", { name: /Quản lí khoá/ }));
-    expect(await screen.findByText("Thông báo & trợ giảng")).toBeInTheDocument();
+    expect(await screen.findByText("Thông báo & giáo viên phụ")).toBeInTheDocument();
     expect(screen.queryByText("Chứng chỉ")).not.toBeInTheDocument();
     expect(screen.queryByText("Giám sát bài kiểm tra")).not.toBeInTheDocument();
     expect(screen.queryByText("Sao lưu & Khôi phục")).not.toBeInTheDocument();

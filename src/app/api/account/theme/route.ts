@@ -25,6 +25,6 @@ export async function PATCH(req: NextRequest) {
     await auth.api.updateUser({ body, headers: req.headers });
     return jsonOk(body);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/account/theme");
+    return handleApiError(error, "PATCH /api/account/theme", req);
   }
 }

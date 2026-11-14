@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon } from "@/components/icons";
-import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
+import MarginRow from "@/components/MarginRow";
+import { ArrowIcon, CheckIcon } from "@/components/icons";
+import { Box, Typography } from "@mui/material";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 
 /** A number this large or larger reads as "unlimited" — the same convention
  *  /pricing uses (PricingTable), so the two surfaces never disagree. */
@@ -22,6 +22,7 @@ export interface PlanBenefit {
 export interface PlanBenefitsProps {
   tier: string;
   benefits: PlanBenefit[];
+  seatsUsed?: number;
 }
 
 /**
@@ -29,7 +30,7 @@ export interface PlanBenefitsProps {
  * user's own plan, grouped by category. Values are resolved server-side on the
  * plan (never with the admin bypass), so this shows the PLAN's entitlements.
  */
-export default function PlanBenefits({ tier, benefits }: PlanBenefitsProps) {
+export default function PlanBenefits({ tier, benefits, seatsUsed }: PlanBenefitsProps) {
   const { t } = useTranslation();
 
   const groups = FEATURE_CATEGORY_ORDER.map((category) => ({
@@ -38,55 +39,58 @@ export default function PlanBenefits({ tier, benefits }: PlanBenefitsProps) {
   })).filter((g) => g.items.length > 0);
 
   return (
-    <Card variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
-      <CardContent sx={{ p: 4 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-          {t("account.payment.benefitsTitle", { plan: tier.toUpperCase() })}
-        </Typography>
+    <Box>
+      <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+        {t("account.payment.benefitsTitle", { plan: tier.toUpperCase() })}
+      </Typography>
 
-        {groups.map((group) => (
-          <Box key={group.category} sx={{ mt: 2.5 }}>
-            <Typography
-              variant="subtitle2"
-              component="h3"
-              color="text.secondary"
-              sx={{ textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.06em" }}
-            >
-              {t(`features.category.${group.category}`)}
-            </Typography>
+      {groups.map((group) => (
+        <Box key={group.category} sx={{ mt: 2.5 }}>
+          <Typography
+            variant="subtitle2"
+            component="h3"
+            color="text.secondary"
+            sx={{ textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.06em" }}
+          >
+            {t(`features.category.${group.category}`)}
+          </Typography>
+          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
             {group.items.map((b) => (
-              <Stack
-                key={b.key}
-                direction="row"
-                spacing={2}
-                sx={{
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  py: 1,
-                  borderBottom: "1px dashed",
-                  borderColor: "divider",
-                  "&:last-of-type": { borderBottom: 0 },
-                }}
-              >
-                <Typography variant="body2">{t(`features.names.${b.key}`)}</Typography>
-                <BenefitValue benefit={b} />
-              </Stack>
+              <MarginRow key={b.key} component="li" margin={<BenefitValue benefit={b} />}>
+                {t(`features.names.${b.key}`)}
+                {b.key === "max_active_students" && seatsUsed != null ? (
+                  <Box
+                    component="span"
+                    sx={{ color: "text.secondary", fontSize: "var(--lh-text-xs)" }}
+                  >
+                    {` · ${t("account.payment.inUseCount", { n: seatsUsed })}`}
+                  </Box>
+                ) : null}
+              </MarginRow>
             ))}
           </Box>
-        ))}
-
-        <Box sx={{ mt: 3 }}>
-          <Typography
-            component={Link}
-            href="/pricing"
-            variant="body2"
-            sx={{ fontWeight: 700, color: "primary.main", textDecoration: "none" }}
-          >
-            {t("account.payment.comparePlans")} →
-          </Typography>
         </Box>
-      </CardContent>
-    </Card>
+      ))}
+
+      <Box sx={{ mt: 3 }}>
+        <Typography
+          component={Link}
+          href="/pricing"
+          variant="body2"
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.5,
+            fontWeight: 700,
+            color: "primary.main",
+            textDecoration: "none",
+          }}
+        >
+          {t("account.payment.comparePlans")}
+          <ArrowIcon size={16} />
+        </Typography>
+      </Box>
+    </Box>
   );
 }
 

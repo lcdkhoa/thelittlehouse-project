@@ -61,6 +61,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/lessons/[id]/progress", () => {
+  it("returns 401 when unauthenticated (anon)", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+    expect(res.status).toBe(401);
+  });
+
   it("records COMPLETED on an existing enrollment and issues a cert", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetLessonGate.mockResolvedValue(openGate());

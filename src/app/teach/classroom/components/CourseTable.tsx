@@ -10,7 +10,6 @@ import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { COURSE_PAGE_SIZES } from "@/lib/classroom-pagination";
-import { tokens } from "@/styles/color";
 
 export interface CourseCardRow {
   id: string;
@@ -78,7 +77,7 @@ export default function CourseTable({
               borderBottom: "1px solid",
               borderColor: "divider",
               color: "text.secondary",
-              fontSize: "0.75rem",
+              fontSize: "var(--lh-text-xs)",
               fontWeight: 600,
             }}
           >
@@ -137,7 +136,7 @@ export default function CourseTable({
                 <LinearProgress
                   variant="determinate"
                   value={c.avgPercent}
-                  sx={{ flex: 1, height: 6, borderRadius: `${tokens.radius.pill}px` }}
+                  sx={{ flex: 1, height: 6, borderRadius: "var(--lh-radius-pill)" }}
                 />
                 <Typography
                   variant="caption"

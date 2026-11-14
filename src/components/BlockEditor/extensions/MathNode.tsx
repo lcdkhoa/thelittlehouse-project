@@ -160,7 +160,7 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
           contentEditable={false}
           style={{
             color: "var(--mui-palette-neutral-500)",
-            fontSize: 13,
+            fontSize: "var(--lh-text-sm)",
             marginLeft: 4,
             pointerEvents: "none",
             userSelect: "none",

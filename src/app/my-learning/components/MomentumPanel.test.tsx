@@ -34,6 +34,11 @@ beforeEach(() => {
 });
 
 describe("MomentumPanel — XP and level", () => {
+  it("renders with data-testid='momentum-panel'", () => {
+    render();
+    expect(screen.getByTestId("momentum-panel")).toBeInTheDocument();
+  });
+
   it("starts a brand-new learner at level 1 with no XP", () => {
     render();
 

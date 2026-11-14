@@ -34,7 +34,7 @@ describe("resolveShareGuest", () => {
       visibility: "PRIVATE",
     } as never);
     const g = await resolveShareGuest("s1", "tok");
-    expect(g).toEqual({ kind: "guest", courseId: "c1", slug: "s1" });
+    expect(g).toEqual({ kind: "guest", courseId: "c1", slug: "s1", token: "tok" });
     // `visibility` được chọn thêm từ 2026-08-16: `resolveSharedCourse` cần nó để
     // bên gọi tách khoá DRAFT ra khỏi luồng ghi danh (luật L3).
     expect(prismaMock.course.findFirst).toHaveBeenCalledWith({

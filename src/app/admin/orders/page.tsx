@@ -2,18 +2,34 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Box, Typography, Button, CircularProgress, Stack, Divider } from "@mui/material";
+import {
+  Box,
+  Typography,
+  Button,
+  CircularProgress,
+  Stack,
+  Divider,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+} from "@mui/material";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
+import { adminTableSx } from "@/app/admin/components/table-sx";
+import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
+import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
+import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
-import ModernPanel from "@/components/ModernPanel";
-import ModernTable from "@/components/ModernTable";
-import type { ModernTableColumn } from "@/components/ModernTable";
+import ModernPagination from "@/components/ModernPagination";
 import { parsePageSize } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import { CheckIcon, XIcon } from "@/components/icons";
@@ -215,72 +231,6 @@ function AdminOrdersInner() {
     }
   };
 
-  // Filtering + pagination are server-side (see the fetch effect above); `orders`
-  // is already the current page and `total` the filtered count.
-
-  // ── Column definitions ─────────────────────────────────────────────
-  const columns: ModernTableColumn<Order>[] = [
-    {
-      key: "orderCode",
-      title: t("admin.orders.colCode"),
-      renderFn: (order) => (
-        <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
-          {order.orderCode}
-        </Typography>
-      ),
-    },
-    {
-      key: "user",
-      title: t("admin.orders.colCustomer"),
-      renderFn: (order) => (
-        <>
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {order.user.name || "—"}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {order.user.email}
-          </Typography>
-        </>
-      ),
-    },
-    {
-      key: "planKey",
-      title: t("admin.orders.colPlan"),
-      renderFn: (order) => (
-        <Typography variant="body2" sx={{ textTransform: "uppercase", fontWeight: 600 }}>
-          {order.planKey}
-        </Typography>
-      ),
-    },
-    {
-      key: "amount",
-      title: t("admin.orders.colAmount"),
-      renderFn: (order) => (
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {formatVnd(order.amount, locale)}
-        </Typography>
-      ),
-    },
-    {
-      key: "provider",
-      title: t("admin.orders.colMethod"),
-    },
-    {
-      key: "createdAt",
-      title: t("admin.orders.colCreatedAt"),
-      renderFn: (order) => (
-        <Typography variant="body2" sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
-          {formatDate(order.createdAt, locale, { withTime: true })}
-        </Typography>
-      ),
-    },
-    {
-      key: "status",
-      title: t("admin.orders.colStatus"),
-      renderFn: (order) => <OrderStatusChip status={order.status} />,
-    },
-  ];
-
   // Static config keyed by locale — labels are already translated because
   // FilterGroup takes strings, not i18n keys.
   const filterConfig: FilterGroup[] = [
@@ -311,9 +261,20 @@ function AdminOrdersInner() {
     { name: "created", label: t("admin.orders.dateFilter"), type: "dateRange" },
   ];
 
+  const hasFilters = Boolean(q || Object.keys(filters).length > 0);
+
+  const pageParams: Record<string, string> = {
+    ...(q ? { q } : {}),
+    ...apiFilterParams(filters, filterConfig),
+  };
+
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
+      <AdminPageHeader
+        title={t("admin.orders.title")}
+        count={!loading || orders.length > 0 ? total : undefined}
+        description={t("admin.orders.subtitle")}
+      />
 
       {formError && (
         <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
@@ -321,44 +282,299 @@ function AdminOrdersInner() {
         </ModernAlert>
       )}
 
-      <ModernPanel
-        title={t("common.list")}
-        count={total}
-        bodyPadding={false}
-        toolbar={
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ alignItems: "center" }}
-          >
-            <ModernTextField
-              kind="search"
-              aria-label={t("admin.orders.searchPlaceholder")}
-              placeholder={t("admin.orders.searchPlaceholder")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onClear={() => setQ("")}
-              size="small"
-              sx={{ flex: 1, width: "100%" }}
-            />
-            <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
-          </Stack>
-        }
+      <Box
+        sx={{
+          mb: 2,
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "stretch", sm: "center" },
+          gap: 1.5,
+        }}
       >
-        <ModernTable
-          columns={columns}
-          data={orders}
-          rowKey="id"
-          loading={loading}
-          page={currentPage}
-          total={total}
-          pageSize={pageSize}
-          basePath="/admin/orders"
-          flush
-          onRowClick={openDetail}
-          emptyMessage={t("admin.orders.empty")}
+        <ModernSearchBar
+          id="admin-orders-search"
+          aria-label={t("admin.orders.searchPlaceholder")}
+          placeholder={t("admin.orders.searchPlaceholder")}
+          value={q}
+          onChange={setQ}
+          onClear={() => setQ("")}
         />
-      </ModernPanel>
+        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
+      </Box>
+
+      {orders.length === 0 && !loading ? (
+        <AdminEmptyState
+          message={t("admin.orders.empty")}
+          onClearFilters={
+            hasFilters
+              ? () => {
+                  setQ("");
+                  setFilters({});
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <Box>
+          <Box
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "var(--lh-radius-md)",
+              overflow: "hidden",
+              bgcolor: "background.paper",
+            }}
+          >
+            <TableContainer>
+              <Table size="small" sx={adminTableSx} aria-busy={loading}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell
+                      sx={{
+                        ...timeMarginCellSx,
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colCreatedAt")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colCode")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colCustomer")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colPlan")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colAmount")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colMethod")}
+                    </TableCell>
+                    <TableCell
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        whiteSpace: "nowrap",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.orders.colStatus")}
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                        width: "1%",
+                      }}
+                    />
+                  </TableRow>
+                </TableHead>
+                <TableBody sx={{ opacity: loading ? 0.5 : 1 }}>
+                  {loading && orders.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                        <CircularProgress size={24} aria-label={t("common.loading")} />
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    orders.map((order) => {
+                      const p = new URLSearchParams(searchParams.toString());
+                      p.set("id", order.id);
+                      const viewHref = `/admin/orders?${p.toString()}`;
+
+                      const rowActions: RowAction[] = [];
+                      if (order.status === "PENDING") {
+                        rowActions.push({
+                          key: "activate",
+                          label: t("admin.orders.activate"),
+                          icon: <CheckIcon size={16} />,
+                          onSelect: () => openConfirmDialog(order, "PAID"),
+                        });
+                        rowActions.push({
+                          key: "cancel",
+                          label: t("admin.orders.cancel"),
+                          icon: <XIcon size={16} />,
+                          danger: true,
+                          onSelect: () => openConfirmDialog(order, "CANCELED"),
+                        });
+                      }
+
+                      return (
+                        <TableRow
+                          key={order.id}
+                          hover
+                          tabIndex={0}
+                          onClick={() => openDetail(order)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openDetail(order);
+                            }
+                          }}
+                          sx={{
+                            cursor: "pointer",
+                            "&:hover": { bgcolor: "action.hover" },
+                          }}
+                        >
+                          <TableCell
+                            sx={{ ...timeMarginCellSx, display: { xs: "none", sm: "table-cell" } }}
+                          >
+                            <TimeMargin at={order.createdAt} />
+                          </TableCell>
+                          <TableCell>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}
+                            >
+                              {order.orderCode}
+                            </Typography>
+                            <Box
+                              data-testid={`order-secondary-${order.id}`}
+                              sx={{
+                                display: { xs: "flex", sm: "none" },
+                                alignItems: "baseline",
+                                flexWrap: "wrap",
+                                gap: 0.5,
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-xs)",
+                                mt: 0.25,
+                                "& span": { textAlign: "left" },
+                              }}
+                            >
+                              <TimeMargin at={order.createdAt} />
+                              <Box component="span">·</Box>
+                              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                                {formatVnd(order.amount, locale)}
+                              </Box>
+                            </Box>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontWeight: 700, color: "text.primary" }}
+                            >
+                              {order.user.name || "—"}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                display: "block",
+                                color: "text.secondary",
+                                fontSize: "var(--lh-text-xs)",
+                              }}
+                            >
+                              {order.user.email}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ textTransform: "uppercase", fontWeight: 600 }}
+                            >
+                              {order.planKey}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {formatVnd(order.amount, locale)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                            <Typography variant="body2">{order.provider}</Typography>
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <OrderStatusChip status={order.status} />
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            onClick={(e) => e.stopPropagation()}
+                            sx={{ whiteSpace: "nowrap", width: "1%" }}
+                          >
+                            <RowActionsMenu
+                              actions={rowActions}
+                              viewHref={viewHref}
+                              viewLabel={t("admin.orders.detailTitle")}
+                              rowLabel={order.orderCode}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Box>
+
+          <Box sx={{ mt: 1.5 }}>
+            <ModernPagination
+              page={currentPage}
+              total={total}
+              pageSize={pageSize}
+              basePath="/admin/orders"
+              params={pageParams}
+            />
+          </Box>
+        </Box>
+      )}
 
       {/* Order Details Dialog */}
       <ModernDialog

@@ -2,21 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Divider,
-  Stack,
-  Typography,
-} from "@mui/material";
-import { ArrowIcon, TagIcon } from "@/components/icons";
+import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { ArrowIcon, CheckIcon, CreditCardIcon, TagIcon, XIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import CampaignBadge from "@/components/CampaignBadge";
+import MarginRow from "@/components/MarginRow";
+import StubCard from "@/components/StubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
@@ -242,298 +235,461 @@ export default function UpgradeForm({
         </ModernAlert>
       )}
 
-      <Card variant="outlined" sx={{ borderRadius: 3 }}>
-        <CardContent sx={{ p: 4 }}>
-          {isDowngrade ? (
-            <Stack spacing={3}>
-              <Typography variant="h5" sx={{ fontWeight: 700, fontFamily: "var(--font-display)" }}>
-                {t("upgrade.downgradeTitle")}
-              </Typography>
-              <Typography variant="body1">
-                {t("upgrade.downgradeIntro", { plan: planName })}
-              </Typography>
-
-              {prorationPreview && (
-                <ModernAlert severity="info">
-                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                    {t("upgrade.prorationTitle")}
-                  </Typography>
-                  <Typography variant="body2">
-                    {t("upgrade.downgradeProrationInfo", {
-                      currentPlan: prorationPreview.currentPlanName,
-                      days: prorationPreview.convertedDays ?? 0,
-                      targetPlan: prorationPreview.targetPlanName,
-                      date: formatDate(prorationPreview.newExpiresAt),
-                    })}
-                  </Typography>
-                </ModernAlert>
-              )}
-
+      {isDowngrade ? (
+        <StubCard
+          tone="plain"
+          stub={
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                height: "100%",
+                gap: 2,
+              }}
+            >
+              <Box>
+                <Typography
+                  sx={{
+                    fontSize: "var(--lh-text-xs)",
+                    color: "text.secondary",
+                    fontWeight: 600,
+                    mb: 0.5,
+                  }}
+                >
+                  {t("upgrade.downgradeTitle")}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 700,
+                    fontSize: "var(--lh-text-xl)",
+                  }}
+                >
+                  {planName}
+                </Typography>
+              </Box>
               <Button
                 variant="contained"
                 color="warning"
                 onClick={() => setConfirmOpen(true)}
                 disabled={submitting}
-                sx={{ py: 1.5, fontWeight: 600 }}
+                startIcon={<ArrowIcon sx={{ transform: "rotate(90deg)" }} />}
+                sx={{
+                  py: 1.25,
+                  fontWeight: 600,
+                  borderRadius: "var(--lh-radius-md)",
+                  textTransform: "none",
+                }}
               >
                 {submitting ? t("upgrade.processing") : t("upgrade.confirmDowngradeButton")}
               </Button>
-            </Stack>
-          ) : (
-            <Stack spacing={4}>
-              <Box>
-                <Typography
-                  variant="subtitle2"
-                  color="text.secondary"
-                  sx={{ textTransform: "uppercase", fontWeight: 700 }}
-                >
-                  {t("upgrade.billingPlan")}
-                </Typography>
-                <Typography
-                  variant="h4"
+            </Box>
+          }
+        >
+          <Typography
+            variant="h5"
+            sx={{ fontWeight: 700, fontFamily: "var(--font-display)", mb: 0.5 }}
+          >
+            {t("upgrade.downgradeTitle")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t("upgrade.downgradeIntro", { plan: planName })}
+          </Typography>
+
+          <MarginRow margin={t("payment.result.plan")}>
+            <Typography sx={{ fontWeight: 600 }}>{planName}</Typography>
+          </MarginRow>
+
+          {prorationPreview?.newExpiresAt ? (
+            <MarginRow margin={t("upgrade.validity")}>
+              <Typography variant="body2">{formatDate(prorationPreview.newExpiresAt)}</Typography>
+            </MarginRow>
+          ) : null}
+
+          {prorationPreview && (
+            <ModernAlert severity="info" sx={{ mt: 2 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                {t("upgrade.prorationTitle")}
+              </Typography>
+              <Typography variant="body2">
+                {t("upgrade.downgradeProrationInfo", {
+                  currentPlan: prorationPreview.currentPlanName,
+                  days: prorationPreview.convertedDays ?? 0,
+                  targetPlan: prorationPreview.targetPlanName,
+                  date: formatDate(prorationPreview.newExpiresAt),
+                })}
+              </Typography>
+            </ModernAlert>
+          )}
+        </StubCard>
+      ) : (
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: { xs: 2.5, md: 3 },
+          }}
+        >
+          <StubCard
+            tone="foil"
+            plan={planKey === "ultra" ? "ultra" : "premium"}
+            stubWidth={240}
+            stub={
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  height: "100%",
+                  gap: 2,
+                }}
+              >
+                <Box>
+                  <Typography
+                    sx={{
+                      fontSize: "var(--lh-text-xs)",
+                      opacity: 0.85,
+                      fontWeight: 600,
+                      mb: 0.5,
+                    }}
+                  >
+                    {t("upgrade.amountDue")}
+                  </Typography>
+                  {effectiveDiscount ? (
+                    <>
+                      <Typography
+                        sx={{
+                          fontSize: "var(--lh-text-xs)",
+                          textDecoration: "line-through",
+                          opacity: 0.65,
+                          mb: 0.25,
+                        }}
+                      >
+                        {formatVnd(effectiveDiscount.originalAmount, locale)}
+                      </Typography>
+                      <Typography
+                        sx={{
+                          fontFamily: "var(--font-display)",
+                          fontWeight: 800,
+                          fontSize: "var(--lh-text-2xl)",
+                          letterSpacing: "-0.01em",
+                        }}
+                      >
+                        {formatVnd(effectiveDiscount.finalAmount, locale)}
+                      </Typography>
+                    </>
+                  ) : (
+                    <Typography
+                      sx={{
+                        fontFamily: "var(--font-display)",
+                        fontWeight: 800,
+                        fontSize: "var(--lh-text-2xl)",
+                        letterSpacing: "-0.01em",
+                      }}
+                    >
+                      {formatVnd(amount, locale)}
+                    </Typography>
+                  )}
+                </Box>
+                <Button
+                  variant="contained"
+                  onClick={handleCheckout}
+                  disabled={submitting}
+                  startIcon={
+                    submitting ? (
+                      <CircularProgress size={16} color="inherit" />
+                    ) : (
+                      <CreditCardIcon size={18} />
+                    )
+                  }
                   sx={{
-                    fontWeight: 800,
-                    fontFamily: "var(--font-display)",
-                    color: "primary.main",
-                    mt: 0.5,
+                    bgcolor: "primary.dark",
+                    color: "primary.contrastText",
+                    fontWeight: 700,
+                    borderRadius: "var(--lh-radius-md)",
+                    textTransform: "none",
+                    py: 1.25,
+                    "&:hover": { bgcolor: "primary.main" },
                   }}
                 >
-                  {planName}
-                </Typography>
-                {effectiveDiscount ? (
-                  <Stack spacing={0.75} sx={{ mt: 1 }}>
-                    <Typography
-                      variant="h6"
-                      sx={{
-                        fontWeight: 500,
-                        color: "text.secondary",
-                        textDecoration: "line-through",
-                      }}
-                    >
-                      {formatVnd(effectiveDiscount.originalAmount, locale)}
-                      {t("pricing.perMonth").toLowerCase()}
-                    </Typography>
-                    {effectiveDiscount.kind === "auto" ? (
-                      <CampaignBadge
-                        name={effectiveDiscount.name}
-                        label={autoLabel}
-                        endsAt={effectiveDiscount.endsAt}
-                      />
-                    ) : (
-                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
-                        {t("upgrade.discount.amountOff", { code: effectiveDiscount.code })}: −
-                        {formatVnd(effectiveDiscount.discountAmount, locale)}
-                      </Typography>
-                    )}
-                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                      {t("upgrade.discount.total")}:{" "}
-                      {formatVnd(effectiveDiscount.finalAmount, locale)}
-                      {t("pricing.perMonth").toLowerCase()}
-                    </Typography>
-                  </Stack>
-                ) : (
-                  <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
-                    {formatVnd(amount, locale)}
-                    {t("pricing.perMonth").toLowerCase()}
-                  </Typography>
-                )}
+                  {submitting ? t("upgrade.processing") : t("upgrade.payWithVietqr")}
+                </Button>
               </Box>
+            }
+          >
+            <MarginRow margin={t("payment.result.plan")}>
+              <Typography sx={{ fontWeight: 600 }}>{planName}</Typography>
+            </MarginRow>
 
-              {/* Discount code (D-153) */}
-              <Box>
-                <Typography
-                  variant="subtitle2"
-                  color="text.secondary"
-                  sx={{ textTransform: "uppercase", fontWeight: 700, mb: 2 }}
-                >
-                  {t("upgrade.discount.label")}
+            <MarginRow margin={t("upgrade.planPrice")}>
+              <Typography sx={{ fontWeight: 600 }}>
+                {`${formatVnd(amount, locale)} ${t(`pricing.per.${interval}`)}`}
+              </Typography>
+            </MarginRow>
+
+            {prorationPreview && !isDowngrade && (prorationPreview.bonusDays ?? 0) > 0 ? (
+              <MarginRow
+                margin={t("upgrade.prorationCredit", {
+                  plan: prorationPreview.currentPlanName,
+                })}
+              >
+                <Typography component="span" sx={{ color: "success.main", fontWeight: 600 }}>
+                  +{t("upgrade.prorationDaysLeft", { days: prorationPreview.bonusDays ?? 0 })}
                 </Typography>
-                {applied ? (
-                  <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                    <ModernAlert severity="success" sx={{ flex: 1, m: 0 }}>
-                      {t("upgrade.discount.applied", { code: applied.code })}
-                    </ModernAlert>
-                    <Button color="inherit" onClick={removeCode} disabled={submitting}>
-                      {t("upgrade.discount.remove")}
-                    </Button>
-                  </Stack>
-                ) : (
-                  <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
-                    <ModernTextField
-                      value={codeInput}
-                      aria-label={t("upgrade.discount.placeholder")}
-                      placeholder={t("upgrade.discount.placeholder")}
-                      error={discountError !== null}
-                      helperText={discountError}
-                      onChange={(e) => {
-                        setCodeInput(e.target.value.toUpperCase());
-                        setDiscountError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          applyCode();
-                        }
-                      }}
-                      slotProps={{
-                        input: {
-                          startAdornment: (
-                            <TagIcon size={20} sx={{ mr: 1, color: "text.secondary" }} />
-                          ),
-                        },
-                      }}
-                      fullWidth
+              </MarginRow>
+            ) : null}
+
+            {effectiveDiscount ? (
+              <MarginRow margin={t("upgrade.discount.label")}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Typography component="span" sx={{ color: "success.main", fontWeight: 600 }}>
+                    −{formatVnd(effectiveDiscount.discountAmount, locale)}
+                  </Typography>
+                  {effectiveDiscount.kind === "auto" ? (
+                    <CampaignBadge
+                      name={effectiveDiscount.name}
+                      label={autoLabel}
+                      endsAt={effectiveDiscount.endsAt}
                     />
-                    <Button
-                      variant="outlined"
-                      onClick={applyCode}
-                      disabled={applying || codeInput.trim().length === 0}
-                      startIcon={
-                        applying ? <CircularProgress size={16} color="inherit" /> : undefined
-                      }
-                      sx={{ flexShrink: 0, py: 1 }}
-                    >
-                      {t("upgrade.discount.apply")}
-                    </Button>
-                  </Stack>
-                )}
-              </Box>
-
-              <Divider />
-
-              {prorationPreview && (
-                <ModernAlert severity="success">
-                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                    {t("upgrade.newExpiryTitle")}
-                  </Typography>
-                  <Typography variant="body2" sx={{ mb: prorationPreview.bonusDays ? 0.5 : 0 }}>
-                    {t("upgrade.expiryDateChange", {
-                      date: formatDate(prorationPreview.newExpiresAt),
-                    })}
-                  </Typography>
-                  {prorationPreview.bonusDays && prorationPreview.bonusDays > 0 ? (
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {t("upgrade.bonusDaysInfo", {
-                        days: prorationPreview.bonusDays ?? 0,
-                        currentPlan: prorationPreview.currentPlanName,
-                      })}
+                  ) : (
+                    <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                      {effectiveDiscount.code}
                     </Typography>
-                  ) : null}
-                </ModernAlert>
-              )}
+                  )}
+                </Box>
+              </MarginRow>
+            ) : null}
 
-              <Box>
-                <Typography
-                  variant="subtitle2"
-                  color="text.secondary"
-                  sx={{ textTransform: "uppercase", fontWeight: 700, mb: 2 }}
-                >
-                  {t("upgrade.selectProvider")}
+            {prorationPreview?.newExpiresAt ? (
+              <MarginRow margin={t("upgrade.validity")}>
+                <Typography variant="body2">
+                  {mounted ? formatDate(new Date().toISOString()) : ""} →{" "}
+                  {formatDate(prorationPreview.newExpiresAt)}
                 </Typography>
+              </MarginRow>
+            ) : null}
+          </StubCard>
 
-                {/* 
-                  TODO: Re-enable MoMo & VNPay radio selections when business registration is completed.
-                  To restore, uncomment the block below and remove the VietQR informational card.
-                */}
-                {/*
-                <FormControl component="fieldset" sx={{ width: "100%" }}>
-                  <RadioGroup
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value as "VNPAY" | "MOMO")}
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: { xs: 2.5, md: 3 },
+              alignItems: "start",
+            }}
+          >
+            {/* Discount code box */}
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2,
+                borderRadius: "var(--lh-radius-md)",
+                bgcolor: "background.paper",
+                borderColor: "divider",
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  mb: 1.5,
+                  fontWeight: 700,
+                  fontSize: "var(--lh-text-sm)",
+                }}
+              >
+                <TagIcon size={16} />
+                {t("upgrade.discount.label")}
+              </Box>
+              {applied ? (
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <ModernAlert severity="success" sx={{ flex: 1, m: 0, py: 0.5 }}>
+                    {t("upgrade.discount.applied", { code: applied.code })}
+                  </ModernAlert>
+                  <Button
+                    color="inherit"
+                    onClick={removeCode}
+                    disabled={submitting}
+                    size="small"
+                    startIcon={<XIcon size={14} />}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
                   >
-                    <Stack spacing={2}>
-                      <FormControlLabel
-                        value="VNPAY"
-                        control={<Radio />}
-                        label={
-                          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                            <Box
-                              component="img"
-                              src="https://sandbox.vnpayment.vn/paymentv2/Images/about/logo-vnpay.png"
-                              alt="VNPay Logo"
-                              sx={{ height: 24, objectFit: "contain" }}
-                            />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                              {t("upgrade.providerVnpay")}
-                            </Typography>
-                          </Stack>
-                        }
-                        sx={{
-                          border: "1px solid",
-                          borderColor: provider === "VNPAY" ? "primary.main" : "divider",
-                          borderRadius: `${tokens.radius.sm}px`,
-                          p: 2,
-                          width: "100%",
-                          m: 0,
-                          backgroundColor: provider === "VNPAY" ? "primary.50" : "transparent",
-                        }}
-                      />
+                    {t("upgrade.discount.remove")}
+                  </Button>
+                </Stack>
+              ) : (
+                <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                  <ModernTextField
+                    id="discount-code-input"
+                    value={codeInput}
+                    aria-label={t("upgrade.discount.placeholder")}
+                    placeholder={t("upgrade.discount.placeholder")}
+                    error={discountError !== null}
+                    helperText={discountError}
+                    onChange={(e) => {
+                      setCodeInput(e.target.value.toUpperCase());
+                      setDiscountError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyCode();
+                      }
+                    }}
+                    size="small"
+                    fullWidth
+                    slotProps={{
+                      input: {
+                        startAdornment: (
+                          <TagIcon size={16} sx={{ mr: 0.5, color: "text.secondary" }} />
+                        ),
+                      },
+                    }}
+                  />
+                  <Button
+                    variant="outlined"
+                    onClick={applyCode}
+                    disabled={applying || codeInput.trim().length === 0}
+                    startIcon={
+                      applying ? (
+                        <CircularProgress size={14} color="inherit" />
+                      ) : (
+                        <CheckIcon size={14} />
+                      )
+                    }
+                    sx={{
+                      flexShrink: 0,
+                      py: 0.75,
+                      textTransform: "none",
+                      fontWeight: 600,
+                      borderRadius: "var(--lh-radius-sm)",
+                    }}
+                  >
+                    {t("upgrade.discount.apply")}
+                  </Button>
+                </Stack>
+              )}
+            </Paper>
 
-                      <FormControlLabel
-                        value="MOMO"
-                        control={<Radio />}
-                        label={
-                          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                            <Box
-                              component="img"
-                              src="https://upload.wikimedia.org/wikipedia/vi/f/fe/MoMo_Logo.png"
-                              alt="MoMo Logo"
-                              sx={{ height: 24, objectFit: "contain" }}
-                            />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                              {t("upgrade.providerMomo")}
-                            </Typography>
-                          </Stack>
-                        }
-                        sx={{
-                          border: "1px solid",
-                          borderColor: provider === "MOMO" ? "primary.main" : "divider",
-                          borderRadius: `${tokens.radius.sm}px`,
-                          p: 2,
-                          width: "100%",
-                          m: 0,
-                          backgroundColor: provider === "MOMO" ? "primary.50" : "transparent",
-                        }}
-                      />
-                    </Stack>
-                  </RadioGroup>
-                </FormControl>
-                */}
-
+            {/* Payment methods box */}
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 2,
+                borderRadius: "var(--lh-radius-md)",
+                bgcolor: "background.paper",
+                borderColor: "divider",
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  mb: 1.5,
+                  fontWeight: 700,
+                  fontSize: "var(--lh-text-sm)",
+                }}
+              >
+                <CreditCardIcon size={16} />
+                {t("upgrade.selectProvider")}
+              </Box>
+              <Stack spacing={1} role="radiogroup" aria-label={t("upgrade.selectProvider")}>
+                {/* VietQR */}
                 <Box
+                  role="radio"
+                  aria-checked="true"
+                  tabIndex={0}
+                  sx={{
+                    border: "1.5px solid",
+                    borderColor: "primary.main",
+                    borderRadius: "var(--lh-radius-sm)",
+                    p: 1.25,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    bgcolor: "action.selected",
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    VietQR
+                  </Typography>
+                  <CheckIcon size={16} sx={{ color: "primary.main" }} />
+                </Box>
+
+                {/* MoMo */}
+                <Box
+                  role="radio"
+                  aria-checked="false"
+                  aria-disabled="true"
+                  tabIndex={-1}
+                  onClick={(e) => e.preventDefault()}
                   sx={{
                     border: "1px solid",
-                    borderColor: "primary.main",
-                    borderRadius: 1.5,
-                    p: 3,
-                    backgroundColor: "primary.50",
+                    borderColor: "divider",
+                    borderRadius: "var(--lh-radius-sm)",
+                    p: 1.25,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    color: "text.disabled",
+                    bgcolor: "action.disabledBackground",
+                    cursor: "not-allowed",
                   }}
                 >
-                  <Stack spacing={1}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "primary.main" }}>
-                      {t("upgrade.vietqrMethod")}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t("upgrade.vietqrDesc")}
-                    </Typography>
-                  </Stack>
+                  <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                    MoMo
+                  </Typography>
+                  <Chip
+                    size="small"
+                    label={t("upgrade.providerComingSoon")}
+                    sx={{
+                      height: 20,
+                      fontSize: "var(--lh-text-xs)",
+                      color: "text.disabled",
+                    }}
+                  />
                 </Box>
-              </Box>
 
-              <Button
-                variant="contained"
-                onClick={handleCheckout}
-                loading={submitting}
-                loadingPosition="start"
-                endIcon={<ArrowIcon />}
-                sx={{ py: 1.5, fontWeight: 600 }}
-              >
-                {submitting ? t("upgrade.processing") : t("upgrade.checkoutButton")}
-              </Button>
-            </Stack>
-          )}
-        </CardContent>
-      </Card>
+                {/* VNPay */}
+                <Box
+                  role="radio"
+                  aria-checked="false"
+                  aria-disabled="true"
+                  tabIndex={-1}
+                  onClick={(e) => e.preventDefault()}
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: "var(--lh-radius-sm)",
+                    p: 1.25,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    color: "text.disabled",
+                    bgcolor: "action.disabledBackground",
+                    cursor: "not-allowed",
+                  }}
+                >
+                  <Typography variant="body2" sx={{ color: "text.disabled" }}>
+                    VNPay
+                  </Typography>
+                  <Chip
+                    size="small"
+                    label={t("upgrade.providerComingSoon")}
+                    sx={{
+                      height: 20,
+                      fontSize: "var(--lh-text-xs)",
+                      color: "text.disabled",
+                    }}
+                  />
+                </Box>
+              </Stack>
+            </Paper>
+          </Box>
+        </Box>
+      )}
 
       {/* Confirmation Dialog for Downgrade */}
       <ModernDialog
@@ -542,7 +698,11 @@ export default function UpgradeForm({
         title={t("upgrade.confirmDowngradeTitle")}
         footer={
           <>
-            <Button onClick={() => setConfirmOpen(false)} disabled={submitting}>
+            <Button
+              onClick={() => setConfirmOpen(false)}
+              disabled={submitting}
+              startIcon={<XIcon size={16} />}
+            >
               {t("common.cancel")}
             </Button>
             <Button
@@ -550,7 +710,13 @@ export default function UpgradeForm({
               variant="contained"
               color="warning"
               disabled={submitting}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+              startIcon={
+                submitting ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  <ArrowIcon size={16} sx={{ transform: "rotate(90deg)" }} />
+                )
+              }
               autoFocus
             >
               {t("upgrade.confirmDowngradeButton")}

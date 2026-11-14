@@ -120,7 +120,7 @@ export default function ShareEntryShell({ children }: { children: React.ReactNod
                 width: "100%",
                 maxWidth: 460,
                 flexShrink: 0,
-                borderRadius: "24px",
+                borderRadius: "var(--lh-radius-lg)",
                 bgcolor: "background.paper",
                 border: "1px solid",
                 borderColor: "divider",

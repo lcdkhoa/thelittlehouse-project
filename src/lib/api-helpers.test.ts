@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
@@ -195,7 +198,7 @@ describe("handleApiError", () => {
     expect((await body(res)).error).toBe("Request failed");
   });
 
-  it("maps a ZodError to 400 with fields (i18n keys) and keeps details for ProfileSection", async () => {
+  it("maps a ZodError to 400 with fields (i18n keys) and keeps details out of the payload", async () => {
     const schema = z.object({
       name: z.string(),
       minOrderAmount: z.number().min(1, "errors.field.minOrderMin"),
@@ -210,7 +213,7 @@ describe("handleApiError", () => {
     expect(json.fields.name).toBeDefined();
     expect(json.fields.minOrderAmount).toBe("errors.field.minOrderMin");
     // `details` (zod's treeified tree) existed for ONE reader —
-    // ProfileSection.applyServerFieldErrors — which is gone. `fields` is the
+    // applyServerFieldErrors — which is gone. `fields` is the
     // whole tier-1 contract now, so shipping the tree as well would be a second,
     // richer shape nobody parses and every new form could drift onto.
     expect(json.details).toBeUndefined();
@@ -303,5 +306,67 @@ describe("handleApiError", () => {
     });
     const res = handleApiError(err, "t");
     expect(res.status).toBe(500);
+  });
+
+  describe("observability integration", () => {
+    let tmpDir: string;
+    const originalLogDir = process.env.LOG_DIR;
+
+    beforeEach(() => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-api-helpers-test-"));
+      process.env.LOG_DIR = tmpDir;
+    });
+
+    afterEach(() => {
+      if (originalLogDir === undefined) delete process.env.LOG_DIR;
+      else process.env.LOG_DIR = originalLogDir;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it("emits reportError to error.log on 500 with source api and request details", async () => {
+      const req = new Request("http://localhost/api/test?token=secret123", {
+        headers: { "cf-ray": "ray-test-123" },
+      });
+      const res = handleApiError(new Error("unexpected crash"), "GET /api/test", req);
+      expect(res.status).toBe(500);
+      expect(await body(res)).toEqual({ success: false, error: "errors.generic" });
+
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(true);
+      const lines = fs.readFileSync(logFile, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.source).toBe("api");
+      expect(last.status).toBe(500);
+      expect(last.route).toBe("GET /api/test");
+      expect(last.url).toBe("/api/test?token=***");
+      expect(last.requestId).toBe("ray-test-123");
+    });
+
+    it("emits source cron when route context includes /api/cron/", async () => {
+      const res = handleApiError(new Error("cron error"), "GET /api/cron/asr-sweep");
+      expect(res.status).toBe(500);
+
+      const logFile = path.join(tmpDir, "error.log");
+      const lines = fs.readFileSync(logFile, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.source).toBe("cron");
+      expect(last.status).toBe(500);
+      expect(last.route).toBe("GET /api/cron/asr-sweep");
+    });
+
+    it("does not emit reportError for 4xx errors", async () => {
+      handleApiError(new AuthError(401, "unauthorized"), "GET /api/guarded");
+      handleApiError(new AuthError(403, "forbidden"), "GET /api/guarded");
+      handleApiError(
+        new Prisma.PrismaClientKnownRequestError("Not found", {
+          code: "P2025",
+          clientVersion: "7.0.0",
+        }),
+        "GET /api/guarded",
+      );
+
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(false);
+    });
   });
 });

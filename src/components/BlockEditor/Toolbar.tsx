@@ -139,7 +139,7 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
             selected={editor.isActive("heading", { level })}
             onMouseDown={(e) => e.preventDefault()}
             onChange={() => editor.chain().focus().toggleHeading({ level }).run()}
-            sx={{ border: 0, px: 1, py: 0.25, fontSize: 13, fontWeight: 700 }}
+            sx={{ border: 0, px: 1, py: 0.25, fontSize: "var(--lh-text-sm)", fontWeight: 700 }}
           >
             H{level}
           </ToggleButton>

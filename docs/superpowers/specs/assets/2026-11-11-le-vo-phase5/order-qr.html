@@ -1,0 +1,62 @@
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .oq { --ink:#17241F; --ink2:#5A6862; --ink3:#7B8681; --pine:#1E5B47; --pine-d:#123A2E; --rule:#E7A796; --line:#E5E8E5; --foil1:#EED9A2; --foil2:#C49A45; --ok:#1E7A52;
+        font-family:"Be Vietnam Pro",system-ui,sans-serif; color:var(--ink); }
+  .oq * { box-sizing:border-box; }
+  .oq svg.i { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .oq .stage { background:#FBFAF7; border:1px solid #ECEBE6; border-radius:14px; padding:28px 32px 34px; }
+  .oq .url { font-size:12px; color:var(--ink3); font-family:ui-monospace,monospace; margin-bottom:10px; }
+  .oq h1 { font-family:"Bricolage Grotesque"; font-weight:700; font-size:28px; letter-spacing:-.02em; margin:0; }
+  .oq .sub { color:var(--ink2); font-size:14px; margin:6px 0 0; }
+  .oq .rc { display:grid; grid-template-columns:minmax(0,1fr) 300px; border-radius:18px; overflow:hidden; margin-top:22px; max-width:880px; background:#fff; border:1px solid var(--line);
+            box-shadow:0 22px 40px -26px rgba(18,58,46,.45), 0 2px 6px -2px rgba(18,58,46,.16); }
+  .oq .bd { padding:22px 24px; }
+  .oq .row { display:grid; grid-template-columns:150px minmax(0,1fr) auto; gap:0 16px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .oq .row .k { color:var(--ink2); font-size:12.5px; border-right:1.5px solid var(--rule); padding-right:12px; margin:-11px 0; align-self:stretch; display:flex; align-items:center; }
+  .oq .row .v b { font-family:ui-monospace,monospace; letter-spacing:.03em; }
+  .oq .cp { display:inline-flex; gap:6px; align-items:center; font-size:12px; font-weight:600; color:var(--pine); padding:5px 10px; border:1px solid #D5E2DC; border-radius:8px; background:#fff; }
+  .oq .wait { display:flex; gap:10px; align-items:center; margin-top:16px; font-size:13px; color:var(--ink2); }
+  .oq .dot { width:9px; height:9px; border-radius:50%; background:#C49A45; box-shadow:0 0 0 4px rgba(196,154,69,.2); }
+  .oq .st { position:relative; background:linear-gradient(160deg,var(--foil1),#E2C27A 48%,var(--foil2)); color:#3A2A08; padding:20px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .oq .st::before { content:""; position:absolute; left:-1px; top:12px; bottom:12px; border-left:2px dashed rgba(18,58,46,.35); }
+  .oq .qr { width:200px; height:200px; background:#fff; border-radius:14px; padding:12px; display:grid; grid-template-columns:repeat(9,1fr); gap:2px; }
+  .oq .qr i { background:#17241F; border-radius:1px; }
+  .oq .qr i.w { background:transparent; }
+  .oq .tot { font-family:"Bricolage Grotesque"; font-weight:700; font-size:26px; }
+  .oq .lbl { font-size:12px; opacity:.8; }
+  .oq .help { font-size:12px; color:var(--ink3); margin:14px 0 0; max-width:880px; }
+</style>
+<div class="oq">
+  <h2>/order — chuyển khoản VietQR (bước giữa Thanh toán và Kết quả)</h2>
+  <p class="subtitle">Cùng biên lai có cuống: thân ghi thông tin chuyển khoản (mỗi dòng có nút Sao chép kèm icon), cuống chứa mã QR và số tiền. Trang tự kiểm trạng thái như hiện tại.</p>
+  <div class="stage">
+    <div class="url">/order?id=… — đơn LH1795121803</div>
+    <h1>Quét mã để thanh toán</h1>
+    <p class="sub">Mở app ngân hàng, quét mã QR. Giữ nguyên nội dung chuyển khoản để hệ thống tự nhận ra đơn của bạn.</p>
+    <div class="rc">
+      <div class="bd">
+        <div class="row"><span class="k">Ngân hàng nhận</span><span class="v">Vietcombank</span><span></span></div>
+        <div class="row"><span class="k">Số tài khoản</span><span class="v"><b>1033229653</b></span><span class="cp"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Sao chép</span></div>
+        <div class="row"><span class="k">Số tiền</span><span class="v"><b>443.200 đ</b></span><span class="cp"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Sao chép</span></div>
+        <div class="row"><span class="k">Nội dung chuyển khoản</span><span class="v"><b>LH1795121803</b></span><span class="cp"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Sao chép</span></div>
+        <div class="row"><span class="k">Gói</span><span class="v">Ultra · hằng tháng</span><span></span></div>
+        <div class="wait"><span class="dot"></span>Đang chờ ngân hàng xác nhận… trang sẽ tự chuyển khi nhận được tiền.</div>
+      </div>
+      <div class="st">
+        <div class="qr">
+          <i></i><i></i><i></i><i class="w"></i><i></i><i class="w"></i><i></i><i></i><i></i>
+          <i></i><i class="w"></i><i></i><i></i><i class="w"></i><i></i><i></i><i class="w"></i><i></i>
+          <i></i><i></i><i></i><i class="w"></i><i></i><i class="w"></i><i></i><i></i><i></i>
+          <i class="w"></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i><i></i><i class="w"></i>
+          <i></i><i class="w"></i><i></i><i class="w"></i><i></i><i class="w"></i><i></i><i class="w"></i><i></i>
+          <i class="w"></i><i></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+          <i></i><i></i><i></i><i class="w"></i><i></i><i></i><i class="w"></i><i></i><i></i>
+          <i></i><i class="w"></i><i></i><i></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i></i>
+          <i></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i><i></i>
+        </div>
+        <div style="text-align:center"><div class="lbl">Số tiền</div><div class="tot">443.200 đ</div></div>
+      </div>
+    </div>
+    <p class="help">Điện thoại: cuống (QR + số tiền) lên trên, các dòng chuyển khoản xuống dưới — người dùng thường quét bằng máy khác hoặc lưu ảnh QR.</p>
+  </div>
+</div>

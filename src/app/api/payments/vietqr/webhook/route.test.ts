@@ -27,6 +27,9 @@ vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/email/templates", () => ({ adminOrderAutoActivatedEmail: vi.fn(() => ({})) }));
 
+const { mockLogEvent } = vi.hoisted(() => ({ mockLogEvent: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ logEvent: mockLogEvent, reportError: vi.fn() }));
+
 import { POST } from "./route";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { sendEmail } from "@/lib/email";
@@ -97,6 +100,10 @@ describe("POST /api/payments/vietqr/webhook", () => {
     expect(prismaMock.order.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "PAID" }) }),
     );
+    expect(mockLogEvent).toHaveBeenCalledWith("info", "payment", "vietqr order activated", {
+      orderCode: ORDER_CODE,
+      amount: 100000,
+    });
     // 2nd arg is the prisma proxy (tx client); deep-comparing Vitest against the
     // catch-all Proxy trips its equality checker on Symbol.iterator, so assert
     // the args positionally instead.
@@ -123,6 +130,12 @@ describe("POST /api/payments/vietqr/webhook", () => {
 
     expect(res.status).toBe(401);
     expect(body).toEqual({ success: false, error: "Invalid signature" });
+    expect(mockLogEvent).toHaveBeenCalledWith(
+      "warn",
+      "payment",
+      expect.stringContaining("signature"),
+      expect.anything(),
+    );
     expect(prismaMock.order.findUnique).not.toHaveBeenCalled();
     expect(mockedApply).not.toHaveBeenCalled();
   });

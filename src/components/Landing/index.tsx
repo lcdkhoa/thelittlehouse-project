@@ -1,62 +1,83 @@
-// ─── Landing — the signed-out root page ──────────────────────────────────────
-// Chỉ khách chưa đăng nhập tới được đây: `app/page.tsx` redirect người đã đăng
-// nhập về `/courses`. Vì vậy KHÔNG có nhánh "Học tiếp chỗ dở".
-//
-// D-387 — MỘT NGÔI NHÀ, HAI CÁNH CỬA. Trang cũ chỉ nói với giáo viên; học sinh
-// tới đây không thấy gì về mình. Trang giờ giữ nguyên một sản phẩm và cho khách
-// chọn phía để nhìn bằng công tắc trên đầu trang. Mặc định là `teacher` vì đó là
-// người TRẢ TIỀN; học sinh phần lớn tới thẳng `/courses/[slug]` từ link thầy cô
-// gửi, ít khi qua trang này — cửa của họ vẫn phải có, nhưng không cần mở sẵn.
-//
-// Công tắc đổi màu nhấn của cả trang (thông ↔ son, cả hai đã có trong bộ màu
-// thương hiệu) và đổi HẲN nội dung ở ba chỗ: thẻ bằng chứng ở hero, danh sách
-// tính năng, dải tiền.
-//
-// Nền trời theo giờ (`WeatherScene`) đã rời hero: hero mở bằng sản phẩm chứ
-// không bằng trang trí. Component đó vẫn còn, `GuestGate` đang dùng.
 "use client";
 
-import { Box, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import ModernButton from "@/components/ModernButton";
+import { useBrand } from "@/brands/BrandContext";
 import UtilityControls from "@/components/Header/components/UtilityControls";
-import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
+import { homeFor } from "@/lib/home-for";
 import type { LandingStats } from "@/lib/landing-stats";
 import GradebookProofCard from "./GradebookProofCard";
-import HeroChapterRail, { type HeroRailData } from "./HeroChapterRail";
-import LaneSwitch from "./LaneSwitch";
+import GradedPaperCard from "./GradedPaperCard";
+import LaneDoors from "./LaneDoors";
 import MarketingSections, {
   type LandingFeaturedCourse,
   type LandingPlan,
 } from "./MarketingSections";
-import { factValue, LANDING_COPY, LANE_COLOR, type LandingLane } from "./content";
+import { formatProof, LANDING_COPY, LANE_COLOR, type LandingLane } from "./content";
 
 /** Số nền khi trang được render mà không có dữ liệu (test, storybook, DB hỏng). */
 const STATS_WHEN_UNKNOWN: LandingStats = { subjectCount: 20, levelCount: 6, freeStudentCap: 15 };
 
-export default function Landing({
-  featured = [],
-  plans = [],
-  stats = STATS_WHEN_UNKNOWN,
-  heroRail = null,
-}: {
+export interface LandingProps {
+  lane?: LandingLane;
+  viewerRole?: string | null;
   featured?: LandingFeaturedCourse[];
   plans?: LandingPlan[];
   stats?: LandingStats;
-  heroRail?: HeroRailData | null;
-}) {
+}
+
+/**
+ * Landing — áo hai làn theo board thiết kế (D-444).
+ * Không có state đổi làn bên trong: làn được quyết định bởi prop `lane`
+ * (chọn qua URL /teaching hoặc /learning).
+ */
+export default function Landing({
+  lane = "teacher",
+  viewerRole = null,
+  featured = [],
+  plans = [],
+  stats = STATS_WHEN_UNKNOWN,
+}: LandingProps) {
   const { locale } = useLocale();
+  const brand = useBrand();
   const copy = LANDING_COPY[locale];
-  const [lane, setLane] = useState<LandingLane>("teacher");
   const laneCopy = copy[lane];
   const accent = LANE_COLOR[lane];
 
+  // Nút chính theo vai trò của người xem
+  let primaryCtaHref = lane === "teacher" ? "/signup" : "/courses";
+  let primaryCtaLabel = laneCopy.cta;
+  if (viewerRole) {
+    primaryCtaHref = homeFor(viewerRole);
+    if (viewerRole === "teacher") {
+      primaryCtaLabel = copy.shared.ctaTeacherHome;
+    } else if (viewerRole === "student") {
+      primaryCtaLabel = copy.shared.ctaStudentHome;
+    } else if (viewerRole === "admin") {
+      primaryCtaLabel = copy.shared.ctaAdminHome;
+    }
+  }
+
+  let secondaryCtaHref = "/courses";
+  const secondaryCtaLabel = laneCopy.cta2;
+  if (lane === "student" && !viewerRole) {
+    secondaryCtaHref = "/login";
+  }
+
+  const proofText = formatProof(laneCopy.proof, stats);
+
   return (
-    <Box sx={{ position: "relative", color: "text.primary", bgcolor: "background.default" }}>
-      {/* Mái nhà — sợi chỉ màu của làn đang chọn, chạy hết mép trên trang. */}
+    <Box
+      sx={{
+        position: "relative",
+        color: "text.primary",
+        bgcolor: "background.default",
+        minWidth: 0,
+      }}
+    >
+      {/* Mái nhà — sợi chỉ màu của làn đang đứng, chạy hết mép trên trang. */}
       <Box
         sx={{
           height: 4,
@@ -66,7 +87,7 @@ export default function Landing({
         }}
       />
 
-      {/* ── Top bar ── Landing không có Header toàn cục nên tự dựng. ── */}
+      {/* ── Top bar: tự dựng vì landing ẩn header toàn cục ── */}
       <Box
         component="header"
         sx={{
@@ -78,181 +99,212 @@ export default function Landing({
           py: 2,
           borderBottom: "1px solid",
           borderColor: "divider",
+          bgcolor: "background.paper",
+          minWidth: 0,
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mr: "auto" }}>
+        <Box
+          component={Link}
+          href="/"
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 1.25,
+            textDecoration: "none",
+            color: "inherit",
+            minWidth: 0,
+          }}
+        >
           <Image
             src="/icon.ico"
-            alt="Ngoi Nha Nho"
-            width={44}
-            height={44}
+            alt={brand.siteName}
+            width={36}
+            height={36}
             style={{ objectFit: "contain" }}
           />
           <Typography
             sx={{
               fontFamily: "var(--font-display)",
               fontWeight: 800,
-              fontSize: "1.1rem",
               letterSpacing: "-0.02em",
+              minWidth: 0,
             }}
           >
-            Ngôi Nhà Nhỏ
+            {brand.siteName}
           </Typography>
         </Box>
 
-        <LaneSwitch lane={lane} onChange={setLane} copy={copy} />
-        {/* KHÔNG `frosted` (D-388): pill mờ đó sinh ra để cụm nút đọc được khi
-            trôi trên nền trời của hero cũ. Hero mới không còn nền đó, mà ở đây
-            cụm chỉ còn hai món — viền của pill lồng vào viền của chính nút
-            ngôn ngữ thành hai khung. `GuestGate` vẫn giữ `frosted` vì trang đó
-            vẫn có nền trời.
-            `account` bật lại: thầy cô đã có tài khoản quay lại trang chủ trước
-            đó KHÔNG có chỗ nào để đăng nhập — nút chính của hero đi thẳng tới
-            đăng ký. */}
-        <UtilityControls notifications={false} sx={{ gap: 1.25 }} />
+        <LaneDoors
+          currentLane={lane}
+          teacherLabel={copy.shared.doorTeacher}
+          studentLabel={copy.shared.doorStudent}
+          groupLabel={copy.shared.doors}
+        />
+
+        <Box
+          component="nav"
+          aria-label={copy.shared.navLabel}
+          sx={{
+            display: { xs: "none", md: "flex" },
+            alignItems: "center",
+            gap: 1.5,
+            ml: 2,
+            minWidth: 0,
+          }}
+        >
+          <Button
+            component={Link}
+            href="/courses"
+            variant="text"
+            sx={{ color: "text.secondary", fontWeight: 500, textTransform: "none" }}
+          >
+            {copy.shared.navCourses}
+          </Button>
+          {lane === "teacher" && (
+            <Button
+              component={Link}
+              href="/pricing"
+              variant="text"
+              sx={{ color: "text.secondary", fontWeight: 500, textTransform: "none" }}
+            >
+              {copy.shared.navPricing}
+            </Button>
+          )}
+        </Box>
+
+        <Box sx={{ ml: "auto", minWidth: 0 }}>
+          <UtilityControls />
+        </Box>
       </Box>
 
-      {/* ── Hero: lời mời bên trái, bằng chứng bên phải ── */}
+      {/* ── Hero: 2 cột trên máy tính, xếp dọc trên điện thoại ── */}
       <Box
         component="main"
         sx={{
           width: "100%",
-          maxWidth: 1180,
+          maxWidth: 1240,
           mx: "auto",
-          px: { xs: 3, md: 6 },
-          pt: { xs: 4, md: 6 },
-          pb: { xs: 6, md: 9 },
+          px: { xs: 2.5, sm: 4, md: 5 },
+          py: { xs: 6, md: 10 },
           display: "grid",
-          gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.02fr) minmax(0, 0.98fr)" },
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 1fr))",
+          gap: { xs: 5, md: 8 },
           alignItems: "center",
-          gap: { xs: 4, md: 7 },
+          minWidth: 0,
         }}
       >
-        <Box sx={{ minWidth: 0, maxWidth: 560 }}>
-          <Typography
-            sx={{
-              color: `${accent}.main`,
-              fontWeight: 700,
-              fontSize: "0.8rem",
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              transition: "color 0.4s ease",
-            }}
-          >
-            {laneCopy.eyebrow}
-          </Typography>
-
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
           <Typography
             component="h1"
+            variant="h2"
             sx={{
-              mt: 1.5,
               fontFamily: "var(--font-display)",
               fontWeight: 800,
-              fontSize: "clamp(2rem, 4vw, 3rem)",
-              letterSpacing: "-0.02em",
-              lineHeight: 1.1,
-              textWrap: "balance",
+              lineHeight: 1.15,
+              whiteSpace: "pre-line",
+              minWidth: 0,
             }}
           >
-            {laneCopy.headline}{" "}
-            <Box
-              component="em"
-              sx={{ fontStyle: "normal", color: `${accent}.main`, transition: "color 0.4s ease" }}
-            >
-              {laneCopy.headlineEmphasis}
-            </Box>
+            {laneCopy.h1}
+          </Typography>
+          <Typography
+            variant="h6"
+            sx={{
+              color: "text.secondary",
+              fontWeight: 400,
+              lineHeight: 1.6,
+              maxWidth: "54ch",
+              minWidth: 0,
+            }}
+          >
+            {laneCopy.sub}
           </Typography>
 
-          <Typography sx={{ mt: 2.5, color: "text.secondary", maxWidth: "48ch" }}>
-            {laneCopy.subline}
-          </Typography>
-
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 3.5 }}>
-            <ModernButton
-              component={Link}
-              href={lane === "teacher" ? AUTH.routes.signUp : "/courses"}
-              size="large"
-              withArrow
-              buttonVariant={lane === "teacher" ? "primary" : "son"}
-              sx={{ px: 3.5, py: 1.3 }}
-            >
-              {laneCopy.ctaPrimary}
-            </ModernButton>
-            <ModernButton
-              component={Link}
-              href={lane === "teacher" ? "/courses" : AUTH.routes.signUp}
-              size="large"
-              buttonVariant="secondary"
-              sx={{ px: 3.5, py: 1.3 }}
-            >
-              {laneCopy.ctaSecondary}
-            </ModernButton>
-          </Box>
-
-          {/* Ba con số. Làn giáo viên lấy giá trị từ DB (`landing-stats.ts`);
-              làn học sinh là ba hằng số của chính chính sách giá (0đ/1/2). Lưới
-              ba cột chứ không phải flex-wrap: nhãn tiếng Việt dài nên wrap sẽ
-              xuống 2+1 và để lại một khoảng chết ngay giữa hero (đo tận mắt). */}
           <Box
             sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)" },
-              columnGap: { xs: 2, sm: 3 },
-              rowGap: 2.5,
-              mt: 4.5,
-              pt: 3.5,
-              borderTop: "1px solid",
-              borderColor: "divider",
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+              flexWrap: "wrap",
+              minWidth: 0,
             }}
           >
-            {laneCopy.facts.map((fact) => (
-              <Box key={fact.label}>
-                <Typography
-                  sx={{
-                    fontFamily: "var(--font-display)",
-                    fontWeight: 800,
-                    fontSize: "1.75rem",
-                    lineHeight: 1,
-                    color: `${accent}.main`,
-                    fontVariantNumeric: "tabular-nums",
-                    transition: "color 0.4s ease",
-                  }}
-                >
-                  {factValue(fact, stats)}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ mt: 0.75, color: "text.secondary", lineHeight: 1.35 }}
-                >
-                  {fact.label}
-                </Typography>
-              </Box>
-            ))}
+            <Button
+              component={Link}
+              href={primaryCtaHref}
+              variant="contained"
+              size="large"
+              sx={{
+                px: 3.5,
+                py: 1.5,
+                fontWeight: 600,
+                borderRadius: "var(--lh-radius-md)",
+                textTransform: "none",
+                bgcolor: `${accent}.main`,
+                color: `${accent}.contrastText`,
+                "&:hover": {
+                  bgcolor: `${accent}.dark`,
+                },
+              }}
+            >
+              {primaryCtaLabel}
+            </Button>
+            <Button
+              component={Link}
+              href={secondaryCtaHref}
+              variant="text"
+              size="large"
+              sx={{
+                px: 2.5,
+                py: 1.5,
+                fontWeight: 600,
+                color: "text.secondary",
+                textTransform: "none",
+                "&:hover": {
+                  bgcolor: "action.hover",
+                },
+              }}
+            >
+              {secondaryCtaLabel}
+            </Button>
           </Box>
+
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              maxWidth: "46ch",
+              lineHeight: 1.5,
+              minWidth: 0,
+            }}
+          >
+            {proofText}
+          </Typography>
         </Box>
 
         <Box
           sx={{
-            minWidth: 0,
             display: "flex",
             justifyContent: { xs: "flex-start", md: "flex-end" },
+            minWidth: 0,
           }}
         >
           {lane === "teacher" ? (
             <GradebookProofCard copy={copy} seatCap={stats.freeStudentCap} />
           ) : (
-            <HeroChapterRail
-              data={heroRail}
-              chapterLabel={copy.shared.chapter}
-              lessonsLabel={copy.shared.lessons}
-              footNote={copy.student.proofFoot}
-            />
+            <GradedPaperCard copy={copy} />
           )}
         </Box>
       </Box>
 
-      {/* ── Chữ ký + các dải marketing ── */}
-      <MarketingSections lane={lane} featured={featured} plans={plans} heroRail={heroRail} />
+      {/* ── Các dải marketing bên dưới hero ── */}
+      <MarketingSections
+        lane={lane}
+        viewerRole={viewerRole}
+        featured={featured}
+        plans={plans}
+        stats={stats}
+      />
     </Box>
   );
 }

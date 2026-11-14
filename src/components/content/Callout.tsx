@@ -3,6 +3,7 @@
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
 import { AlertIcon, InfoIcon, LightbulbIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * Shared callout block — used by both the Tiptap editor NodeView and the player
@@ -10,31 +11,41 @@ import { AlertIcon, InfoIcon, LightbulbIcon } from "@/components/icons";
  * Colors derive from the semantic feedback palette so callouts re-theme with
  * the brand and stay readable in both modes.
  */
-export type CalloutType = "tip" | "info" | "warning" | "note";
+export type CalloutType = "tip" | "info" | "warning" | "note" | "reminder";
 
 const CONFIG: Record<
   CalloutType,
-  { icon: ReactNode; paletteKey: "success" | "info" | "warning"; label: string }
+  {
+    icon: ReactNode;
+    paletteKey: "success" | "info" | "warning" | "error";
+    labelKey: string;
+  }
 > = {
   tip: {
     icon: <LightbulbIcon size={18} />,
     paletteKey: "success",
-    label: "Tip",
+    labelKey: "content.callout.tip",
   },
   info: {
     icon: <InfoIcon size={18} />,
     paletteKey: "info",
-    label: "Note",
+    labelKey: "content.callout.info",
   },
   warning: {
     icon: <AlertIcon size={18} />,
     paletteKey: "warning",
-    label: "Warning",
+    labelKey: "content.callout.warning",
   },
   note: {
     icon: <InfoIcon size={18} />,
     paletteKey: "info",
-    label: "Note",
+    labelKey: "content.callout.note",
+  },
+  reminder: {
+    // Dùng lại icon sẵn có, chỉ đổi sang palette "error"
+    icon: <LightbulbIcon size={18} />,
+    paletteKey: "error",
+    labelKey: "content.callout.reminder",
   },
 };
 
@@ -47,9 +58,13 @@ export default function Callout({
   label?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const cfg = CONFIG[type] ?? CONFIG.info;
+  // Chỉ callout "reminder" mới dùng nét chữ viết tay ở phần thân
+  const isReminder = type === "reminder";
   return (
     <Box
+      data-callout={type}
       sx={(theme) => {
         const channel = (theme.vars || theme).palette[cfg.paletteKey].mainChannel;
         return {
@@ -81,10 +96,19 @@ export default function Callout({
             fontSize: "0.72rem",
           }}
         >
-          {label ?? cfg.label}
+          {label ?? t(cfg.labelKey)}
         </Box>
       </Box>
-      <Box sx={{ "& p": { m: 0 } }}>{children}</Box>
+      <Box
+        data-hand={isReminder ? "reminder" : undefined}
+        style={isReminder ? { fontFamily: "var(--lh-font-hand)" } : undefined}
+        sx={{
+          "& p": { m: 0 },
+          ...(isReminder ? { fontFamily: "var(--lh-font-hand)" } : {}),
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }

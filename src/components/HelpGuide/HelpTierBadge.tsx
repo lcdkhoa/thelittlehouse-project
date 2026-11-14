@@ -25,7 +25,7 @@ export default function HelpTierBadge({ tier }: HelpTierBadgeProps) {
         bgcolor: "warning.light",
         color: "warning.dark",
         fontWeight: 800,
-        fontSize: 11,
+        fontSize: "var(--lh-text-2xs)",
         my: 1,
         verticalAlign: "middle",
       }}

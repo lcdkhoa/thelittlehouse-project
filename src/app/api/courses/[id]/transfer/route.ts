@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       cooldown: { blocked: cooldown.blocked, availableAt: cooldown.availableAt },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/transfer");
+    return handleApiError(error, "GET /api/courses/[id]/transfer", req);
   }
 }
 
@@ -133,8 +133,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctaUrl = `/teach/transfers/${created.id}`;
     await createTransactionalNotification({
       userId: recipient.user.id,
-      title: "Lời mời nhận quyền sở hữu khóa học",
-      body: `Bạn được mời nhận quyền sở hữu khóa "${course.title}".`,
+      title: "Lời mời nhận quyền sở hữu khoá học",
+      body: `Bạn được mời nhận quyền sở hữu khoá "${course.title}".`,
       ctaUrl,
       data: { courseId: id, transferId: created.id, type: "owner_transfer_invite" },
       createdBy: ctx.user!.id,
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id: created.id, expiresAt, warnings: evaluation.warnings }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/transfer");
+    return handleApiError(error, "POST /api/courses/[id]/transfer", req);
   }
 }
 
@@ -210,7 +210,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await createTransactionalNotification({
       userId: pending.toUserId,
       title: "Lời mời chuyển quyền đã bị huỷ",
-      body: `Lời mời nhận quyền sở hữu khóa "${pending.course.title}" đã bị huỷ.`,
+      body: `Lời mời nhận quyền sở hữu khoá "${pending.course.title}" đã bị huỷ.`,
       data: { courseId: id, type: "owner_transfer_cancelled" },
       createdBy: ctx.user!.id,
     });
@@ -225,6 +225,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     return jsonOk({ cancelled: true });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/transfer");
+    return handleApiError(error, "DELETE /api/courses/[id]/transfer", req);
   }
 }

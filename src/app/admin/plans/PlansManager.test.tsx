@@ -112,7 +112,9 @@ describe("PlansManager", () => {
   it("edits an existing plan via the pencil icon", async () => {
     const u = userEvent.setup();
     renderPanel();
-    await u.click(screen.getAllByLabelText("Edit")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /edit|sửa/i }));
     expect(await screen.findByLabelText(/^name$/i)).toHaveValue("Free");
     await u.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
@@ -123,11 +125,54 @@ describe("PlansManager", () => {
     });
   }, 15000);
 
+  it("row menu edit opens the plan dialog", async () => {
+    const u = userEvent.setup();
+    renderPanel();
+    const moreBtn = screen.getByRole("button", {
+      name: /actions for.*free|thao tác cho.*free/i,
+    });
+    await u.click(moreBtn);
+    const editItem = screen.getByRole("menuitem", { name: /edit|sửa/i });
+    await u.click(editItem);
+    expect(await screen.findByLabelText(/^name$/i)).toHaveValue("Free");
+  });
+
+  it("delete asks confirmation", async () => {
+    const u = userEvent.setup();
+    renderPanel();
+    const moreBtn = screen.getByRole("button", {
+      name: /actions for.*free|thao tác cho.*free/i,
+    });
+    await u.click(moreBtn);
+    const deleteItem = screen.getByRole("menuitem", { name: /delete|xoá/i });
+    await u.click(deleteItem);
+
+    // Hộp xác nhận hiện, CHƯA gọi DELETE
+    expect(
+      await screen.findByText("Delete this plan? Its feature assignments are removed too."),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith(
+      "/api/admin/plans/p1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+
+    // Xác nhận ⇒ DELETE /api/admin/plans/<id>
+    const dialog = screen.getByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/plans/p1",
+        expect.objectContaining({ method: "DELETE" }),
+      );
+    });
+  });
+
   it("deletes a plan after confirming", async () => {
     const u = userEvent.setup();
     renderPanel();
-    const deleteButtons = screen.getAllByLabelText("Delete");
-    await u.click(deleteButtons[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     expect(
       await screen.findByText("Delete this plan? Its feature assignments are removed too."),
     ).toBeInTheDocument();
@@ -245,7 +290,9 @@ describe("PlansManager", () => {
       ),
     );
     renderPanel();
-    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
@@ -257,7 +304,9 @@ describe("PlansManager", () => {
   it("cancels the delete-confirm dialog without deleting anything", async () => {
     const u = userEvent.setup();
     renderPanel();
-    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
@@ -278,7 +327,9 @@ describe("PlansManager", () => {
     });
     const u = userEvent.setup();
     renderPanel();
-    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
@@ -295,7 +346,9 @@ describe("PlansManager", () => {
     });
     const u = userEvent.setup();
     renderPanel();
-    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
@@ -312,7 +365,9 @@ describe("PlansManager", () => {
     });
     const u = userEvent.setup();
     renderPanel();
-    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
     const dialog = await screen.findByRole("dialog");
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 

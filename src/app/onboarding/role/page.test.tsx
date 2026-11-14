@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import OnboardingRolePage from "./page";
@@ -45,10 +45,10 @@ describe("OnboardingRolePage", () => {
     );
   });
 
-  it("chọn học viên thì về trang khoá học", async () => {
+  it("chọn học sinh thì về trang học tập cá nhân (/my-learning) (D-433)", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/account/role",
       expect.objectContaining({ body: JSON.stringify({ role: "student" }) }),
@@ -58,7 +58,7 @@ describe("OnboardingRolePage", () => {
   it("lỗi mạng thì hiện banner và KHÔNG điều hướng — nếu không người dùng bị đá về đây ngay", async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) as never;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
@@ -66,15 +66,15 @@ describe("OnboardingRolePage", () => {
   it("sau lỗi vẫn bấm lại được — không được kẹt ở trạng thái đang lưu", async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error("offline")) as never;
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
     expect(await screen.findByText(/Không lưu được lựa chọn/i)).toBeInTheDocument();
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ success: true, data: { id: "u1", role: "student" } }),
     }) as never;
-    fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+    fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
   });
 
   it("double-click chỉ gửi một lần — hai lần đóng dấu là hai lần ghi thừa", async () => {
@@ -114,10 +114,10 @@ describe("OnboardingRolePage", () => {
       vi.unstubAllGlobals();
     });
 
-    it("học viên đi tới next", async () => {
+    it("học sinh đi tới next", async () => {
       withSearch(`?next=${encodeURIComponent(SHARE)}`);
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
       await waitFor(() => expect(push).toHaveBeenCalledWith(SHARE));
     });
 
@@ -132,8 +132,8 @@ describe("OnboardingRolePage", () => {
     it("từ chối next trỏ ra ngoài (open redirect)", async () => {
       withSearch("?next=https%3A%2F%2Fevil.com");
       renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /^Học viên/ }));
-      await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
     });
   });
 
@@ -148,5 +148,21 @@ describe("OnboardingRolePage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Đăng xuất/i }));
     await waitFor(() => expect(order).toEqual(["signOut", "push"]));
+  });
+
+  it("hiện tiêu đề mới của cổng chọn vai trò", () => {
+    renderPage();
+    expect(screen.getByText("Bạn đến để dạy hay để học?")).toBeInTheDocument();
+  });
+
+  it("mỗi thẻ chỉ kể 3 bước của đúng vai trò đó", () => {
+    renderPage();
+    const teacher = screen.getByRole("button", { name: /^Giáo viên/ });
+    expect(within(teacher).getByText("Mở lớp và gửi link")).toBeInTheDocument();
+    expect(within(teacher).queryByText("Học bài đầu tiên")).toBeNull();
+
+    const student = screen.getByRole("button", { name: /^Học sinh/ });
+    expect(within(student).getByText("Học bài đầu tiên")).toBeInTheDocument();
+    expect(within(student).queryByText("Tạo khoá học")).toBeNull();
   });
 });

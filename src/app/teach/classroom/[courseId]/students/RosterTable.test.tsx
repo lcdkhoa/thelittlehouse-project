@@ -103,7 +103,7 @@ describe("RosterTable", () => {
     expect(screen.getByText("Ann Lee")).toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "bob@" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bob@" } });
     expect(screen.queryByText("Ann Lee")).not.toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
   });

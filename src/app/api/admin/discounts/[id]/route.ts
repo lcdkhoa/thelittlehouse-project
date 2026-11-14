@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     return jsonOk(discount);
   } catch (error) {
-    return handleApiError(error, "GET /api/admin/discounts/[id]");
+    return handleApiError(error, "GET /api/admin/discounts/[id]", req);
   }
 }
 
@@ -69,7 +69,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     return jsonOk(discount);
   } catch (error) {
-    return handleApiError(error, "PATCH /api/admin/discounts/[id]");
+    return handleApiError(error, "PATCH /api/admin/discounts/[id]", req);
   }
 }
 
@@ -92,6 +92,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/admin/discounts/[id]");
+    return handleApiError(error, "DELETE /api/admin/discounts/[id]", req);
   }
 }

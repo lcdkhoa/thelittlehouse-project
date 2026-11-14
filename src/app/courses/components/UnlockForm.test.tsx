@@ -14,7 +14,9 @@ const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProv
 
 type Scope = "module" | "section" | "lesson";
 
-function render(props: { scope?: Scope; targetId?: string; simulate?: boolean } = {}) {
+function render(
+  props: { scope?: Scope; targetId?: string; simulate?: boolean; shareToken?: string } = {},
+) {
   return renderWithProviders(withSnackbar(<UnlockForm scope="module" targetId="m1" {...props} />), {
     locale: "en",
   });
@@ -49,6 +51,23 @@ describe("UnlockForm", () => {
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(body).toEqual({ password: "secret" });
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("gửi kèm share token trong query param khi có (D-443)", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    render({ shareToken: "guest-token" });
+    fireEvent.change(document.querySelector('input[type="password"]') as HTMLInputElement, {
+      target: { value: "guestpass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/modules/m1/unlock?share=guest-token",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
   });
 
   it("surfaces the server error and does not refresh", async () => {
@@ -88,7 +107,7 @@ describe("UnlockForm", () => {
     fireEvent.change(document.querySelector('input[type="password"]') as HTMLInputElement, {
       target: { value: "sai" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Mở khóa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mở khoá" }));
 
     const input = document.querySelector('input[type="password"]') as HTMLInputElement;
     await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));

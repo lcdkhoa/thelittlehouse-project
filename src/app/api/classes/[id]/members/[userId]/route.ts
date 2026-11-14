@@ -21,6 +21,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await requirePermission(req, "delete", "class", { courseId });
     return jsonOk(await removeFromClass({ classId, userId }));
   } catch (error) {
-    return handleApiError(error, "DELETE /api/classes/[id]/members/[userId]");
+    return handleApiError(error, "DELETE /api/classes/[id]/members/[userId]", req);
   }
 }

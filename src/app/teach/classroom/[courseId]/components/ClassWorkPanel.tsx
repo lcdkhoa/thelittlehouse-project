@@ -243,7 +243,7 @@ export default function ClassWorkPanel({
                   </Typography>
                   <ModernButton
                     component={Link}
-                    href={`/teach/classroom/${courseId}/lessons/${r.lessonId}?submission=${r.submissionId}`}
+                    href={`/teach/grading/${r.lessonId}?submission=${r.submissionId}`}
                     size="small"
                     buttonVariant="secondary"
                   >

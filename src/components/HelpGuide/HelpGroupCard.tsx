@@ -58,7 +58,11 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
           {Icon ? <Icon size={22} /> : null}
         </Box>
         {group.status === "comingSoon" ? (
-          <Chip size="small" label={t("help.comingSoon")} sx={{ fontSize: 11, fontWeight: 700 }} />
+          <Chip
+            size="small"
+            label={t("help.comingSoon")}
+            sx={{ fontSize: "var(--lh-text-2xs)", fontWeight: 700 }}
+          />
         ) : null}
       </Stack>
       <Typography
@@ -74,7 +78,7 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
         sx={{
           alignItems: "center",
           gap: 0.5,
-          fontSize: 13,
+          fontSize: "var(--lh-text-sm)",
           fontWeight: 700,
           color: "primary.main",
         }}

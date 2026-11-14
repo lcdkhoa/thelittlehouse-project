@@ -5,7 +5,7 @@ import { useMemo, useState, type DragEvent } from "react";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import MathText from "@/components/BlockEditor/render/MathText";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
-import { motion, radius } from "@/styles/brand.config";
+import { motion } from "@/styles/brand.config";
 import {
   encodeClassificationPlacement,
   parseClassificationAnswers,
@@ -157,7 +157,7 @@ export default function ClassificationField({
         minWidth: 22,
         height: 20,
         px: 0.75,
-        borderRadius: `${radius.pill}px`,
+        borderRadius: "var(--lh-radius-pill)",
         fontSize: "0.72rem",
         fontWeight: 700,
         lineHeight: 1,
@@ -207,7 +207,7 @@ export default function ClassificationField({
           textAlign: "left",
           border: "1.5px solid",
           borderColor: edge,
-          borderRadius: `${radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: tint,
           fontWeight: 600,
           fontSize: { xs: "0.9rem", sm: "1rem" },
@@ -296,7 +296,7 @@ export default function ClassificationField({
           alignItems: "center",
           border: "1.5px dashed",
           borderColor: trayActive ? "primary.main" : inviting ? "primary.light" : "divider",
-          borderRadius: `${radius.md}px`,
+          borderRadius: "var(--lh-radius-md)",
           bgcolor: trayActive ? "action.hover" : "background.default",
           cursor: inviting ? "pointer" : "default",
           transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}`,
@@ -361,7 +361,7 @@ export default function ClassificationField({
                 minHeight: 96,
                 border: "1.5px solid",
                 borderColor: edge,
-                borderRadius: `${radius.lg}px`,
+                borderRadius: "var(--lh-radius-lg)",
                 bgcolor: tint,
                 boxShadow: active ? theme.shadows[2] : "none",
                 cursor: inviting ? "pointer" : "default",

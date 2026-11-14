@@ -96,9 +96,13 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
     select: { shareToken: true },
   });
 
-  const liveSessionClasses = (await listClasses(course.id))
+  const allClasses = await listClasses(course.id);
+  const liveSessionClasses = allClasses
     .filter((c) => c.kind === "MANAGED")
     .map((c) => ({ id: c.id, title: c.title, status: c.status }));
+  const activeClassCount = allClasses.filter(
+    (c) => c.kind === "MANAGED" && c.status === "ACTIVE",
+  ).length;
 
   return (
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
@@ -108,6 +112,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
         categories={categories}
         initialShareToken={shareRow?.shareToken ?? null}
         liveSessionClasses={liveSessionClasses}
+        activeClassCount={activeClassCount}
       />
     </OwnerEntitlementProvider>
   );

@@ -100,6 +100,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (err instanceof Error && err.message === "ORDER_NOT_PENDING") {
       return jsonError(400, "Order is not pending review");
     }
-    return handleApiError(err, "admin:patch-order-status");
+    return handleApiError(err, "admin:patch-order-status", req);
   }
 }

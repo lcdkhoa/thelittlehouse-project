@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { TEACH_RAIL_WIDTH } from "@/components/AppShell/TeachShell";
 import { createBrandTheme, createThemeSkin } from "./theme";
 
 describe("skin themes", () => {
@@ -98,5 +101,89 @@ describe("bậc nhãn trường của thang chữ (Đ-7 / D-384)", () => {
       const t = createThemeSkin(id);
       expect(t.typography.subtitle2.fontWeight, `skin ${id}`).toBe(600);
     }
+  });
+});
+
+describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
+  const overrides = () =>
+    createThemeSkin("nha-nho").components?.MuiCssBaseline?.styleOverrides as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+  it('khai báo token kích thước và khoảng cách dưới [data-mode="teach"]', () => {
+    const teach = overrides()['[data-mode="teach"]'];
+    expect(teach).toBeDefined();
+    expect(teach["--lh-row"]).toBe("48px");
+    expect(teach["--lh-gap"]).toBe("16px");
+    expect(teach["--lh-gutter"]).toBe("32px");
+  });
+
+  it('khai báo token kích thước và khoảng cách dưới [data-mode="learn"]', () => {
+    const learn = overrides()['[data-mode="learn"]'];
+    expect(learn).toBeDefined();
+    expect(learn["--lh-row"]).toBe("64px");
+    expect(learn["--lh-gap"]).toBe("28px");
+    expect(learn["--lh-gutter"]).toBe("40px");
+  });
+
+  it("khai báo biến dải hoa văn mặc định và độ dịch rail cho khu giáo viên", () => {
+    const root = overrides()[":root"];
+    expect(root["--lh-pattern-band"]).toBe("1328px");
+    expect(root["--lh-pattern-shift"]).toBe("0px");
+
+    const teachBody = overrides()['body:has([data-mode="teach"])'];
+    expect(teachBody).toBeDefined();
+    expect(teachBody["--lh-pattern-shift"]).toBe("120px");
+    // TEACH_RAIL_WIDTH (240px) phải khớp với --lh-pattern-shift (120px = 240/2) trong theme
+    const shift = parseInt(teachBody["--lh-pattern-shift"] as string, 10);
+    expect(TEACH_RAIL_WIDTH).toBe(shift * 2);
+  });
+
+  it("lớp body::before có mask-image (và WebkitMaskImage) chứa band và shift", () => {
+    const before = overrides().body["&::before"] as Record<string, string>;
+    expect(before.maskImage).toBeDefined();
+    expect(before.WebkitMaskImage).toBeDefined();
+    expect(before.maskImage).toContain("var(--lh-pattern-band)");
+    expect(before.maskImage).toContain("var(--lh-pattern-shift)");
+    expect(before.WebkitMaskImage).toBe(before.maskImage);
+  });
+
+  it("khối prefers-contrast: more vẫn còn nguyên để bảo toàn khả năng tiếp cận", () => {
+    const media = overrides()["@media (prefers-contrast: more)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media["body::before"].display).toBe("none");
+  });
+
+  it("khai báo --lh-tabbar-h ở :root và đệm đáy app-scroll khi có [data-tabbar] trên mobile (F2)", () => {
+    const root = overrides()[":root"];
+    expect(root["--lh-tabbar-h"]).toBe("56px");
+
+    const media = overrides()["@media (max-width: 599.95px)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media).toBeDefined();
+    expect(media['body:has([data-tabbar]) [data-testid="app-scroll"]']).toBeDefined();
+    expect(media['body:has([data-tabbar]) [data-testid="app-scroll"]'].paddingBottom).toBe(
+      "var(--lh-tabbar-h)",
+    );
+  });
+
+  it("chuỗi test-id app-scroll dùng trong luật đệm đáy khớp data-testid thật trong ClientWrapper (F8)", () => {
+    const clientWrapperPath = path.resolve(process.cwd(), "src/components/ClientWrapper/index.tsx");
+    const clientWrapperSrc = fs.readFileSync(clientWrapperPath, "utf-8");
+    expect(clientWrapperSrc).toContain('data-testid="app-scroll"');
+
+    const media = overrides()["@media (max-width: 599.95px)"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(media).toBeDefined();
+    const selector = Object.keys(media).find((k) => k.includes("data-tabbar"));
+    expect(selector).toBeDefined();
+    expect(selector).toContain('[data-testid="app-scroll"]');
   });
 });

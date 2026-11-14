@@ -222,8 +222,8 @@ describe("checkAndIssueCert — happy path", () => {
     prismaMock.course.findUnique.mockResolvedValue({ ...baseCourse, title: "" });
     await checkAndIssueCert("u1", "c1");
     const [, renderData] = mockRenderCertificate.mock.calls[0];
-    expect(renderData.studentName).toBe("Học viên");
-    expect(renderData.courseTitle).toBe("Khóa học");
+    expect(renderData.studentName).toBe("Học sinh");
+    expect(renderData.courseTitle).toBe("Khoá học");
   });
 
   it("retries code generation on collision until a free code is found", async () => {

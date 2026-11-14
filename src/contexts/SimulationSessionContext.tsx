@@ -19,7 +19,7 @@ import { type SimulationMode, useSimulationSession } from "@/hooks/useSimulation
  * từng là nguồn của D-213.
  */
 export type SimulationSessionValue = ReturnType<typeof useSimulationSession> & {
-  /** `"guest"` = khách vào bằng link chia sẻ; `"simulate"` = giáo viên mô phỏng; null = người dùng thật. */
+  /** `"guest"` = khách vào bằng link chia sẻ; `"trial"` = khách học thử; `"simulate"` = giáo viên mô phỏng; null = người dùng thật. */
   mode: SimulationMode | null;
   /** Tiện ích giữ nguyên nghĩa cũ cho các nơi chỉ quan tâm tới khách. */
   isGuest: boolean;
@@ -40,7 +40,9 @@ export function SimulationSessionProvider({
   // dùng thật vẫn dựng phiên, chỉ là không ai đọc tới (mode = null).
   const session = useSimulationSession(courseId, mode ?? "guest");
   return (
-    <SimulationSessionContext.Provider value={{ ...session, mode, isGuest: mode === "guest" }}>
+    <SimulationSessionContext.Provider
+      value={{ ...session, mode, isGuest: mode === "guest" || mode === "trial" }}
+    >
       {children}
     </SimulationSessionContext.Provider>
   );

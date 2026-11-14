@@ -1,14 +1,44 @@
 "use client";
 
-import { Stack } from "@mui/material";
+import { Box } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
+import { UserPlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { parseFilters, serializeFilters, type FilterValues } from "@/lib/filter-params";
+import ActiveFilterChips from "../components/ActiveFilterChips";
 import CreateDemoAccountsDialog from "./CreateDemoAccountsDialog";
+
+export { default as CreateDemoAccountsDialog } from "./CreateDemoAccountsDialog";
+
+export function CreateDemoAccountsButton() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const label = t("admin.demoAccounts.openButton");
+  return (
+    <>
+      <ModernButton
+        buttonVariant="primary"
+        size="small"
+        onClick={() => setOpen(true)}
+        aria-label={label}
+        startIcon={<UserPlusIcon size={16} />}
+      >
+        <Box
+          component="span"
+          className="lh-admin-btn-label"
+          sx={{ display: { xs: "none", sm: "inline" } }}
+        >
+          {label}
+        </Box>
+      </ModernButton>
+      <CreateDemoAccountsDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
 
 /**
  * Tìm kiếm + bộ lọc cho danh sách người dùng. Đẩy trạng thái lên URL search
@@ -25,6 +55,7 @@ export default function UsersToolbar({
   initialStatus,
   initialFilter = "",
   initialTier = "",
+  showDemoButton = true,
 }: {
   initialQuery: string;
   initialRole: string;
@@ -32,6 +63,7 @@ export default function UsersToolbar({
   initialFilter?: string;
   /** CSV of plan tiers from the URL (`free,premium`). */
   initialTier?: string;
+  showDemoButton?: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -104,13 +136,20 @@ export default function UsersToolbar({
   };
 
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
-      <ModernTextField
-        kind="search"
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: { xs: "stretch", sm: "center" },
+        gap: 1.5,
+      }}
+    >
+      <ModernSearchBar
+        id="admin-users-search"
         aria-label={t("admin.users.searchPlaceholder")}
         placeholder={t("admin.users.searchPlaceholder")}
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={setQ}
         onClear={() => {
           setQ("");
           navigate("", applied);
@@ -118,14 +157,26 @@ export default function UsersToolbar({
         onKeyDown={(e) => {
           if (e.key === "Enter") navigate(q, applied);
         }}
-        size="small"
-        sx={{ flex: 1, width: "100%" }}
       />
       <ModernFilter config={config} value={applied} onApply={(next) => navigate(q, next)} />
-      <ModernButton buttonVariant="secondary" size="small" onClick={() => setDemoDialogOpen(true)}>
-        {t("admin.demoAccounts.openButton")}
-      </ModernButton>
-      <CreateDemoAccountsDialog open={demoDialogOpen} onClose={() => setDemoDialogOpen(false)} />
-    </Stack>
+      <ActiveFilterChips config={config} value={applied} onApply={(next) => navigate(q, next)} />
+      {showDemoButton ? (
+        <>
+          <ModernButton
+            buttonVariant="secondary"
+            size="small"
+            onClick={() => setDemoDialogOpen(true)}
+            sx={{ ml: { sm: "auto" } }}
+            startIcon={<UserPlusIcon size={16} />}
+          >
+            {t("admin.demoAccounts.openButton")}
+          </ModernButton>
+          <CreateDemoAccountsDialog
+            open={demoDialogOpen}
+            onClose={() => setDemoDialogOpen(false)}
+          />
+        </>
+      ) : null}
+    </Box>
   );
 }

@@ -171,9 +171,7 @@ describe("BankPickerDialog", () => {
     const u = userEvent.setup();
     renderDialog();
     await screen.findByText("What is 2 + 2?");
-    await u.click(
-      within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }),
-    );
+    await u.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Go to page 2" }));
     await waitFor(() => {
       expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("page=2");
     });
@@ -221,7 +219,11 @@ describe("BankPickerDialog", () => {
 
     const groups = screen.getAllByRole("group");
     expect(groups).toHaveLength(2);
-    expect(groups.map((g) => g.getAttribute("aria-labelledby")).every(Boolean)).toBe(true);
+    expect(
+      groups
+        .map((g) => g.getAttribute("aria-labelledby") || g.getAttribute("aria-label"))
+        .every(Boolean),
+    ).toBe(true);
   });
 
   it("Escape đóng popup lọc nhưng giữ dialog mở (Popover lồng Modal)", async () => {
@@ -240,5 +242,55 @@ describe("BankPickerDialog", () => {
     // Dialog vẫn mở — tiêu đề + danh sách còn đó; onClose của dialog chưa được gọi.
     expect(screen.getByText("What is 2 + 2?")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Escape in the search with text keeps the dialog open", async () => {
+    const u = userEvent.setup();
+    const { onClose } = renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    const searchInput = screen.getByRole("searchbox");
+    await u.type(searchInput, "math");
+    expect(searchInput).toHaveValue("math");
+
+    await u.keyboard("{Escape}");
+
+    expect(searchInput).toHaveValue("");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("What is 2 + 2?")).toBeInTheDocument();
+  });
+
+  it("Escape when the search is empty closes the dialog", async () => {
+    const u = userEvent.setup();
+    const { onClose } = renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    const searchInput = screen.getByRole("searchbox");
+    await u.click(searchInput);
+
+    await u.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("going to page 2 shows the second page of items", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const isPage2 = String(url).includes("page=2");
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { items: isPage2 ? [q2] : [q1], total: 25 },
+          }),
+        };
+      }),
+    );
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    const pagination = screen.getByRole("navigation");
+    await u.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
+
+    expect(await screen.findByText("Name the capital of France.")).toBeInTheDocument();
   });
 });

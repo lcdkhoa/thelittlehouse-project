@@ -3,7 +3,6 @@
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { useRef, useState, type ReactNode } from "react";
 import { UploadIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 
 export interface ModernDropzoneProps {
   /** Called with the picked/dropped files (from the input or a drag-drop). */
@@ -78,7 +77,7 @@ export default function ModernDropzone({
             py: 3,
             border: "1.5px dashed",
             borderColor: dragging ? p.primary.main : p.divider,
-            borderRadius: `${radius.md}px`,
+            borderRadius: "var(--lh-radius-md)",
             bgcolor: dragging ? `rgba(${p.primary.mainChannel} / 0.06)` : "transparent",
             color: "text.secondary",
             cursor: inert ? "default" : "pointer",

@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { getAuthContext } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { gradeQuestion, isChoiceType } from "@/lib/quiz-grade";
 import { quizCheckSchema } from "@/lib/validation";
 
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/lessons/[id]/quiz/check ────────────────────────────────────────
-// Grade ONE in-video checkpoint question mid-playback (D-143) so a required
+// Grade ONE in-video checkpoint question mid-playback (D-143, D-443 #19) so a required
 // checkpoint can block playback until answered correctly. Returns {correct}
 // only — never the correct option ids or explanation (the learner retries on
 // wrong, so revealing the key here would hand out the answer). Persists
@@ -20,9 +22,24 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const user = await requireAuth(req);
-    const gate = await getLessonGate(id, user);
+    const ctx = await getAuthContext(req);
+    const user = ctx.user;
+    const shareToken = req.nextUrl?.searchParams?.get("share");
+    const anon = !user;
+
+    if (anon) {
+      await enforceRateLimit("guest-quiz-check:" + clientIp(req), {
+        name: "quiz-check",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    const gate = await getLessonGate(id, user, {
+      guestToken: shareToken ?? undefined,
+    });
     if (!gate) return jsonError(404, "Lesson not found");
+    if (!user && !gate.canView) return jsonError(401, "Authentication required");
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
@@ -51,6 +68,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ correct });
   } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/check");
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/check", req);
   }
 }

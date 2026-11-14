@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
@@ -70,5 +73,34 @@ describe("logAdminAction", () => {
       expect.any(Error),
     );
     consoleSpy.mockRestore();
+  });
+
+  it("emits logEvent to app.log with action, resource, and targetId", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-admin-audit-test-"));
+    process.env.LOG_DIR = tmpDir;
+    try {
+      prismaMock.adminAuditLog.create.mockResolvedValue({});
+      await logAdminAction({
+        actor: { id: "admin-1", email: "admin@test.com" },
+        action: "user.ban",
+        resource: "user",
+        targetId: "target-user-2",
+      });
+
+      const appLog = path.join(tmpDir, "app.log");
+      expect(fs.existsSync(appLog)).toBe(true);
+      const lines = fs.readFileSync(appLog, "utf8").trim().split("\n");
+      const last = JSON.parse(lines.at(-1)!);
+      expect(last.level).toBe("info");
+      expect(last.source).toBe("admin");
+      expect(last.msg).toBe("user.ban");
+      expect(last.fields).toEqual({
+        resource: "user",
+        targetId: "target-user-2",
+      });
+    } finally {
+      delete process.env.LOG_DIR;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

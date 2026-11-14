@@ -4,8 +4,12 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
+vi.mock("./class-roster", () => ({ getClassMemberIds: vi.fn() }));
 
 import { getCourseProgress, getCoursesProgressSummary } from "./course-progress";
+import { getClassMemberIds } from "./class-roster";
+
+const mockedGetClassMemberIds = vi.mocked(getClassMemberIds);
 
 beforeEach(() => {
   resetPrismaMock();
@@ -135,6 +139,29 @@ describe("getCourseProgress", () => {
     expect(result.byModule[0]?.completedUsers).toBe(1);
     expect(result.byUser.get("partial")?.completed).toBe(1);
     expect(result.byUser.get("done")?.completed).toBe(2);
+  });
+
+  it("class k1: giữ học sinh đã rời khoá trong byUser và totalStudents", async () => {
+    mockedGetClassMemberIds.mockResolvedValue(["u1", "u2"]);
+    prismaMock.module.findMany.mockResolvedValue([
+      { id: "m1", title: "M1", sortOrder: 0, lessons: [{ id: "l1" }, { id: "l2" }] },
+    ]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1", lastLessonId: "l1" }]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([
+      { userId: "u1", lessonId: "l1" },
+      { userId: "u2", lessonId: "l1" },
+      { userId: "u2", lessonId: "l2" },
+    ]);
+
+    const result = await getCourseProgress("c1", { classId: "k1" });
+
+    expect(result.byUser.get("u2")).toEqual({ completed: 2, lastLessonId: null });
+    expect(result.byUser.get("u1")?.lastLessonId).toBe("l1");
+    expect(result.totalStudents).toBe(2);
+
+    const enrolledOnly = await getCourseProgress("c1");
+    expect(enrolledOnly.byUser.has("u2")).toBe(false);
+    expect(enrolledOnly.totalStudents).toBe(1);
   });
 });
 

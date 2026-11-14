@@ -1,6 +1,5 @@
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
 import type { ReactNode } from "react";
-import { tokens } from "@/styles/color";
 
 /**
  * GroupCard — a labelled config/content group (Playful-Editorial, born in the
@@ -25,7 +24,7 @@ export default function GroupCard({
         {
           border: 1,
           borderColor: "divider",
-          borderRadius: `${tokens.radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           p: 1.75,
           display: "flex",
           flexDirection: "column",

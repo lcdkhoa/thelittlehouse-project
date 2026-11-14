@@ -6,7 +6,7 @@ import MathText from "@/components/BlockEditor/render/MathText";
 import NumberBadge from "@/components/NumberBadge";
 import { CheckCircleIcon, GripIcon, XIcon } from "@/components/icons";
 import { answerMatches } from "@/lib/math-answer";
-import { motion, radius } from "@/styles/brand.config";
+import { motion } from "@/styles/brand.config";
 
 /**
  * ORDERING question UI (D-254): a column of numbered slots + a tray of shuffled sentences.
@@ -209,7 +209,7 @@ export default function OrderingField({
           height: "100%",
           border: "1.5px solid",
           borderColor: edge,
-          borderRadius: `${radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           bgcolor: tint,
           fontSize: { xs: "0.9rem", sm: "0.95rem" },
           lineHeight: 1.5,
@@ -285,7 +285,7 @@ export default function OrderingField({
               gap: 1,
               border: "1.5px dashed",
               borderColor: "divider",
-              borderRadius: `${radius.md}px`,
+              borderRadius: "var(--lh-radius-md)",
               bgcolor: "background.default",
             }}
           >
@@ -323,7 +323,7 @@ export default function OrderingField({
                             : graded
                               ? "error.main"
                               : "divider",
-                        borderRadius: `${radius.sm}px`,
+                        borderRadius: "var(--lh-radius-sm)",
                         bgcolor: active ? "action.hover" : "background.paper",
                         cursor: inviting ? "pointer" : "default",
                         transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}`,
@@ -395,7 +395,7 @@ export default function OrderingField({
               border: "1.5px dashed",
               borderColor:
                 overZone === "__tray__" ? "primary.main" : inviting ? "primary.light" : "divider",
-              borderRadius: `${radius.md}px`,
+              borderRadius: "var(--lh-radius-md)",
               bgcolor: overZone === "__tray__" ? "action.hover" : "background.default",
               cursor: inviting ? "pointer" : "default",
               transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}`,

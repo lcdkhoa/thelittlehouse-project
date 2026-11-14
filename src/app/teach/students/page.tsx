@@ -11,7 +11,7 @@ type SearchParams = Promise<{ q?: string; course?: string }>;
  * mọi lớp giáo viên dạy, và mỗi kết quả dẫn thẳng tới trang chi tiết của em đó
  * trong đúng lớp.
  *
- * Trang cũ đã không còn lối vào từ D-257 (mục "Học viên" bị gỡ khỏi `TeachNav`),
+ * Trang cũ đã không còn lối vào từ D-257 (mục "Học viên" bị gỡ khỏi điều hướng giáo viên),
  * nhưng URL vẫn giải được nên giữ lại chuyển hướng cho bookmark. `?q=` và
  * `?course=` được mang theo — đường cũ dùng đúng hai tên tham số này nên một
  * bookmark có sẵn bộ lọc vẫn ra đúng kết quả ở trang mới.

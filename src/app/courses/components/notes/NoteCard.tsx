@@ -8,7 +8,6 @@ import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
 import { PencilIcon, PlayIcon, QuoteIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { NOTE_COLORS } from "./noteColors";
 import type { LessonNoteDto } from "./useLessonNotes";
 import { formatTimestamp } from "@/utils/format-timestamp";
@@ -45,7 +44,7 @@ export default function NoteCard({
       variant="outlined"
       sx={{
         p: 1.75,
-        borderRadius: `${tokens.radius.lg}px`,
+        borderRadius: "var(--lh-radius-lg)",
         borderLeft: note.anchor
           ? `4px solid ${NOTE_COLORS[note.color ?? "yellow"].swatch}`
           : undefined,

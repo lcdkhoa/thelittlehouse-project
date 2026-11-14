@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ favorited: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/favorite");
+    return handleApiError(error, "POST /api/courses/[id]/favorite", req);
   }
 }
 
@@ -43,6 +43,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.courseFavorite.deleteMany({ where: { userId: user.id, courseId: id } });
     return jsonOk({ favorited: false });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/courses/[id]/favorite");
+    return handleApiError(error, "DELETE /api/courses/[id]/favorite", req);
   }
 }

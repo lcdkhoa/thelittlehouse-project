@@ -213,10 +213,9 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     ? JSON.parse(JSON.stringify(activeEnrollment))
     : null;
 
-  // The listing stays login-only; the segment layout no longer guards because
-  // /courses/[slug] (overview) is public — D-147.
+  // Thư viện mở cho khách (D-443) — allowAnonymous cho phép xem mà không cần đăng nhập.
   return (
-    <AuthGuard>
+    <AuthGuard allowAnonymous>
       <CoursesIndexClient
         dbUserName={dbUser?.name ?? null}
         query={query}

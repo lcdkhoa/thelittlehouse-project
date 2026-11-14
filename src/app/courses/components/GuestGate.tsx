@@ -216,7 +216,7 @@ function ChoiceRow({
             width: 42,
             height: 42,
             flexShrink: 0,
-            borderRadius: "12px",
+            borderRadius: "var(--lh-radius-sm)",
             display: "grid",
             placeItems: "center",
             color: "primary.main",

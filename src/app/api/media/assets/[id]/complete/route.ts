@@ -38,6 +38,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     return jsonOk({ status: "READY" });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/assets/[id]/complete");
+    return handleApiError(error, "POST /api/media/assets/[id]/complete", req);
   }
 }

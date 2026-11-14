@@ -86,4 +86,20 @@ describe("ThemeSkinCard", () => {
 
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the display font name", () => {
+    const { unmount } = renderCard({ id: "tia-sang", selected: false, onSelect: vi.fn() });
+    expect(screen.getByTestId("theme-card-font")).toHaveTextContent("Space Grotesk");
+    unmount();
+
+    renderCard({ id: "hoc-vui", selected: false, onSelect: vi.fn() });
+    expect(screen.getByTestId("theme-card-font")).toHaveTextContent("Comfortaa");
+  });
+
+  it("has no tier label", () => {
+    renderCard({ id: "hop-mau", selected: false, onSelect: vi.fn() });
+    const card = screen.getByRole("button");
+    expect(card).not.toHaveTextContent("Premium");
+    expect(card).not.toHaveTextContent("Ultra");
+  });
 });

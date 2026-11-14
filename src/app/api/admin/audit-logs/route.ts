@@ -43,6 +43,6 @@ export async function GET(req: NextRequest) {
 
     return jsonOk({ logs, total });
   } catch (err) {
-    return handleApiError(err, "admin:list-audit-logs");
+    return handleApiError(err, "admin:list-audit-logs", req);
   }
 }

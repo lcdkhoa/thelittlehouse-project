@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ThemeProvider } from "@mui/material/styles";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { appTheme } from "@/styles/theme";
+import { vi as viMessages } from "@/i18n/messages/vi";
+import { en as enMessages } from "@/i18n/messages/en";
 import NotificationPreferencesSection from "./NotificationPreferencesSection";
 
 vi.mock("@/contexts/LocaleContext", () => ({
@@ -195,5 +197,24 @@ describe("NotificationPreferencesSection", () => {
     const sw = await screen.findByRole("switch");
     fireEvent.click(sw);
     await waitFor(() => expect(sw).not.toBeChecked());
+  });
+
+  it("shows the marketing toggle in a margin row with its hint", async () => {
+    global.fetch = mockFetch(() =>
+      Promise.resolve({ success: true, data: { marketingOptIn: false } }),
+    ) as unknown as typeof fetch;
+    renderT();
+
+    const sw = await screen.findByRole("switch", { name: "account.notifications.marketing" });
+    expect(screen.getByText("account.notifications.marginLabel")).toBeInTheDocument();
+    expect(screen.getByText("account.notifications.marketingHint")).toBeInTheDocument();
+    expect(sw).toBeInTheDocument();
+  });
+
+  it("marketingHint carries no unfounded frequency commitments in vi and en", () => {
+    expect(enMessages.account.notifications.marketingHint).toBe(
+      "You can turn this off at any time.",
+    );
+    expect(viMessages.account.notifications.marketingHint).toBe("Bạn có thể tắt bất cứ lúc nào.");
   });
 });

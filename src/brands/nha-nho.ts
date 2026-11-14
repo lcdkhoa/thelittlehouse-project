@@ -5,6 +5,7 @@
 // linen paper (warmth) · son vermillion (rare celebration) · straw gold
 // (premium/Ultra). Full spec incl. AA contrast checks: docs/design_philosophy.md.
 
+import { DEFAULT_SHAPE } from "@/styles/default-shape";
 import type { BrandConfig } from "./types";
 
 // ── Color ramps (50 → 900/950) ───────────────────────────────────────────────
@@ -184,16 +185,18 @@ export const nhaNho: BrandConfig = {
     },
   },
 
+  shape: DEFAULT_SHAPE,
+
   // Forest-tinted elevation in light mode.
   shadowRgbLight: "28,36,28",
 
-  // Rounded, Vietnamese-first type — Baloo 2 display (h1–h4) · Be Vietnam Pro body.
+  // Bricolage Grotesque display (h1–h4, D-433) · Be Vietnam Pro body.
   // See docs/design_philosophy.md §2. Mono stack retained for code/IDs only; the
   // eyebrow role migrates to the body face during the component-restyle plan.
   fonts: {
-    display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
+    display: "var(--font-bricolage), 'Bricolage Grotesque', system-ui, sans-serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
-    mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    mono: "var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 
   assets: {

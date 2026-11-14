@@ -9,6 +9,8 @@ import { GraduationCapIcon, HeartIcon, SearchIcon } from "@/components/icons";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
+import { COURSE_LEVELS } from "@/lib/validation";
+import { categoryBrowseHref, levelBrowseHref } from "@/lib/browse-routes";
 import React from "react";
 import CourseCard, {
   type ClientCourse,
@@ -127,16 +129,22 @@ export default function CoursesIndexClient({
 
   const courseSections = React.useMemo(() => {
     if (hasFilters) return null;
-    const sections: { key: string; label: LocalizedString | null; items: ClientCourse[] }[] =
-      categoryGroups
-        .map((g) => ({
-          key: g.group,
-          label: g.groupName as LocalizedString | null,
-          items: courses.filter((c) => c.category && groupBySlug.get(c.category.slug) === g.group),
-        }))
-        .filter((s) => s.items.length > 0);
+    const sections: {
+      key: string;
+      label: LocalizedString | null;
+      items: ClientCourse[];
+      firstCategorySlug: string | null;
+    }[] = categoryGroups
+      .map((g) => ({
+        key: g.group,
+        label: g.groupName as LocalizedString | null,
+        items: courses.filter((c) => c.category && groupBySlug.get(c.category.slug) === g.group),
+        firstCategorySlug: g.items[0]?.slug ?? null,
+      }))
+      .filter((s) => s.items.length > 0);
     const other = courses.filter((c) => !c.category || !groupBySlug.has(c.category.slug));
-    if (other.length > 0) sections.push({ key: "__other", label: null, items: other });
+    if (other.length > 0)
+      sections.push({ key: "__other", label: null, items: other, firstCategorySlug: null });
     return sections.length > 1 ? sections : null;
   }, [hasFilters, categoryGroups, courses, groupBySlug]);
 
@@ -244,13 +252,14 @@ export default function CoursesIndexClient({
                     {t("courses.index.inProgressSubtitle")}
                   </Typography>
 
-                  {/* Mobile Search Input */}
+                  {/* Search Input */}
                   <Box
                     component="form"
                     action="/courses"
                     method="GET"
+                    role="search"
                     sx={{
-                      display: { xs: "flex", sm: "none" },
+                      display: "flex",
                       alignItems: "center",
                       height: 44,
                       px: 2,
@@ -264,10 +273,11 @@ export default function CoursesIndexClient({
                   >
                     <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
+                      id="catalog-search-active"
                       name="q"
-                      aria-label={t("courses.index.searchPlaceholder")}
+                      aria-label={t("courses.index.catalogSearchPlaceholder")}
                       defaultValue={query}
-                      placeholder={t("courses.index.searchPlaceholder")}
+                      placeholder={t("courses.index.catalogSearchPlaceholder")}
                       style={{
                         border: 0,
                         background: "transparent",
@@ -360,34 +370,40 @@ export default function CoursesIndexClient({
                   <Typography variant="h1" sx={{ mb: 2, fontSize: { xs: "2rem", md: "3.25rem" } }}>
                     {t("courses.index.heroTitle")}
                   </Typography>
-                  <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 4 }}>
+                  <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 3 }}>
                     {t("courses.index.heroSubtitle")}
                   </Typography>
 
-                  {/* Mobile Search Input */}
+                  {/* Search Input */}
                   <Box
                     component="form"
                     action="/courses"
                     method="GET"
+                    role="search"
                     sx={{
-                      display: { xs: "flex", sm: "none" },
+                      display: "flex",
                       alignItems: "center",
-                      height: 48,
+                      height: 52,
                       px: 2,
-                      borderRadius: "10px",
+                      borderRadius: "12px",
                       border: "1px solid",
-                      borderColor: (theme) => theme.palette.divider,
+                      borderColor: "divider",
                       backgroundColor: "var(--lh-overlay-faint)",
                       width: "100%",
-                      maxWidth: 420,
+                      maxWidth: 640,
+                      mb: 2,
                     }}
                   >
-                    <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
+                    <SearchIcon
+                      size={20}
+                      sx={{ color: "text.secondary", mr: 1.5, flexShrink: 0 }}
+                    />
                     <input
+                      id="catalog-search-standard"
                       name="q"
-                      aria-label={t("courses.index.searchPlaceholder")}
+                      aria-label={t("courses.index.catalogSearchPlaceholder")}
                       defaultValue={query}
-                      placeholder={t("courses.index.searchPlaceholder")}
+                      placeholder={t("courses.index.catalogSearchPlaceholder")}
                       style={{
                         border: 0,
                         background: "transparent",
@@ -398,6 +414,39 @@ export default function CoursesIndexClient({
                         color: "inherit",
                       }}
                     />
+                  </Box>
+
+                  {/* Level Chips Row */}
+                  <Box
+                    role="group"
+                    aria-label={t("courses.index.levelGroupLabel")}
+                    sx={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 1,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Link href="/courses" style={{ textDecoration: "none" }}>
+                      <ModernChip
+                        tone="son"
+                        label={t("courses.index.catalogLevels.MOI_CAP")}
+                        sx={{ minHeight: 36, px: 0.5, fontWeight: 600 }}
+                      />
+                    </Link>
+                    {COURSE_LEVELS.filter((l) => l !== "MOI_CAP").map((level) => (
+                      <Link
+                        key={level}
+                        href={levelBrowseHref(level)}
+                        style={{ textDecoration: "none" }}
+                      >
+                        <ModernChip
+                          tone="neutral"
+                          label={t(`courses.index.catalogLevels.${level}`)}
+                          sx={{ minHeight: 36, px: 0.5 }}
+                        />
+                      </Link>
+                    ))}
                   </Box>
                 </Box>
               </Box>
@@ -473,13 +522,34 @@ export default function CoursesIndexClient({
             {t("courses.index.browseByGroup")}
           </Typography>
           {courseSections.map((sec) => (
-            <Box key={sec.key}>
-              <Stack direction="row" sx={{ alignItems: "baseline", gap: 1.5, mb: 2 }}>
-                <Typography variant="h4">
+            <Box key={sec.key} component="section">
+              <Stack
+                direction="row"
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: "baseline",
+                  mb: 2,
+                  flexWrap: "wrap",
+                  gap: 1.5,
+                }}
+              >
+                <Typography variant="h4" component="h2" sx={{ fontWeight: 700 }}>
                   {sec.label ? resolveLocale(sec.label, locale) : t("courses.index.otherGroup")}
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {t("courses.index.groupCount", { n: sec.items.length })}
+                <Typography
+                  component={Link}
+                  href={
+                    sec.firstCategorySlug ? categoryBrowseHref(sec.firstCategorySlug) : "/courses"
+                  }
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    textDecoration: "none",
+                    fontWeight: 600,
+                    "&:hover": { color: "primary.main", textDecoration: "underline" },
+                  }}
+                >
+                  {t("courses.index.viewAllGroupCount", { count: sec.items.length })}
                 </Typography>
               </Stack>
               <Box

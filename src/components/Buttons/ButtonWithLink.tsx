@@ -24,7 +24,7 @@ export default function ButtonWithLink({
         "&:hover": {
           backgroundColor: "action.hover",
         },
-        borderRadius: "12px",
+        borderRadius: "var(--lh-radius-sm)",
         p: 1.2,
         ...sx,
       }}

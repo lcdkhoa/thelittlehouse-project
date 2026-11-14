@@ -47,6 +47,7 @@ const txn = vi.fn(async (arg: unknown) => {
 allFns.push(txn);
 
 const models = new Map<string, object>();
+const rootMethods = new Map<string, Fn>();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const prismaMock: any = new Proxy(
@@ -54,6 +55,10 @@ export const prismaMock: any = new Proxy(
   {
     get(_t, prop: string) {
       if (prop === "$transaction") return txn;
+      if (typeof prop === "string" && prop.startsWith("$")) {
+        if (!rootMethods.has(prop)) rootMethods.set(prop, trackedFn());
+        return rootMethods.get(prop);
+      }
       if (!models.has(prop)) models.set(prop, makeModel());
       return models.get(prop);
     },

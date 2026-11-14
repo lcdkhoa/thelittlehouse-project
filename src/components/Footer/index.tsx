@@ -153,7 +153,7 @@ export default function SiteFooter({
                 sx={{
                   fontFamily: "var(--font-display)",
                   fontWeight: 700,
-                  fontSize: "1rem",
+                  fontSize: "var(--lh-text-lg)",
                   letterSpacing: "-0.02em",
                 }}
               >
@@ -239,7 +239,7 @@ export default function SiteFooter({
           }}
         >
           <Typography variant="body2" sx={{ color: "text.disabled" }}>
-            © {new Date().getFullYear()} {copy.rights}
+            © {new Date().getFullYear()} {brand.siteName}
           </Typography>
           <MuiLink component={Link} href="/terms" sx={{ ...linkSx, fontSize: "0.84rem" }}>
             {copy.terms}

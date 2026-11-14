@@ -123,6 +123,8 @@ export interface CoursePlayerData {
   progress: {
     total: number;
     completed: number;
+    requiredTotal: number;
+    requiredCompleted: number;
     // Per-lesson-type breakdown (only types present in the course), for the
     // progress popover. Ordered READING → VIDEO → QUIZ → DISCUSSION.
     byType: { type: string; total: number; completed: number }[];
@@ -251,7 +253,10 @@ export async function getCoursePlayerData(
   const progressByLesson = new Map<string, LessonStatus>();
   const [unlockedIds, progress, overrides] = await Promise.all([
     // Cookie mô phỏng chỉ có nghĩa với nhân sự; không ký nên học sinh giả được.
-    loadUnlockedIds(user?.id ?? null, course.id, { simulate: opts.simulate && isOwnerOrAdmin }),
+    loadUnlockedIds(user?.id ?? null, course.id, {
+      simulate: opts.simulate && isOwnerOrAdmin,
+      guestToken: isGuest ? (opts.guest?.token ?? null) : null,
+    }),
     user
       ? prisma.lessonProgress.findMany({
           where: { userId: user.id, lesson: { module: { courseId: course.id } } },
@@ -274,6 +279,8 @@ export async function getCoursePlayerData(
   const now = new Date();
   let total = 0;
   let completed = 0;
+  let requiredTotal = 0;
+  let requiredCompleted = 0;
   const byTypeMap = new Map<string, { total: number; completed: number }>();
 
   // Mô phỏng học sinh chặt (D-349) — xem chú thích cùng tên ở course-access.ts
@@ -311,6 +318,10 @@ export async function getCoursePlayerData(
       total += 1;
       const status = progressByLesson.get(l.id) ?? "NOT_STARTED";
       if (status === "COMPLETED") completed += 1;
+      if (!l.optional) {
+        requiredTotal += 1;
+        if (status === "COMPLETED") requiredCompleted += 1;
+      }
       const tc = byTypeMap.get(l.type) ?? { total: 0, completed: 0 };
       tc.total += 1;
       if (status === "COMPLETED") tc.completed += 1;
@@ -433,6 +444,8 @@ export async function getCoursePlayerData(
     progress: {
       total,
       completed,
+      requiredTotal,
+      requiredCompleted,
       byType: TYPE_ORDER.filter((type) => byTypeMap.has(type)).map((type) => ({
         type,
         ...byTypeMap.get(type)!,

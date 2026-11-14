@@ -170,7 +170,7 @@ export default function CertAnchorEditor({
           mx: "auto",
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: "8px",
+          borderRadius: "var(--lh-radius-xs)",
           overflow: "hidden",
           bgcolor: "action.hover",
           userSelect: "none",
@@ -210,7 +210,7 @@ export default function CertAnchorEditor({
               bgcolor: selected === a.field ? "primary.main" : "rgba(0,0,0,0.65)",
               color: selected === a.field ? "primary.contrastText" : "common.white",
               borderRadius: "6px",
-              fontSize: 11,
+              fontSize: "var(--lh-text-2xs)",
               fontWeight: 600,
               whiteSpace: "nowrap",
               boxShadow: 2,
@@ -225,7 +225,12 @@ export default function CertAnchorEditor({
       {sel && selected && (
         <Stack
           spacing={1.5}
-          sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: "8px" }}
+          sx={{
+            p: 2,
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "var(--lh-radius-xs)",
+          }}
         >
           <Typography variant="subtitle2">{t(`certs.field.${selected}`)}</Typography>
           <Box>

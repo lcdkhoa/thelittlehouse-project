@@ -33,7 +33,7 @@ function scoreColor(pct: number) {
 }
 
 export default function LessonStatsTable({
-  courseId,
+  courseId: _courseId,
   rows,
   initialFilter,
 }: {
@@ -188,7 +188,7 @@ export default function LessonStatsTable({
             buttonVariant="primary"
             onClick={(e) => {
               e.stopPropagation();
-              router.push(`/teach/classroom/${courseId}/lessons/${r.lessonId}`);
+              router.push(`/teach/grading/${r.lessonId}`);
             }}
           >
             {t("teach.hub.lessons.gradeN", { count: r.ungraded })}
@@ -233,7 +233,7 @@ export default function LessonStatsTable({
         rowKey="lessonId"
         paginated={false}
         emptyMessage={t("teach.hub.lessons.empty")}
-        onRowClick={(r) => router.push(`/teach/classroom/${courseId}/lessons/${r.lessonId}`)}
+        onRowClick={(r) => router.push(`/teach/grading/${r.lessonId}`)}
         flush
       />
     </ModernPanel>

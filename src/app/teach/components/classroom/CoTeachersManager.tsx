@@ -194,7 +194,7 @@ export default function CoTeachersManager({
               >
                 <Avatar
                   src={ct.user.image ?? undefined}
-                  sx={{ width: 32, height: 32, fontSize: 14 }}
+                  sx={{ width: 32, height: 32, fontSize: "var(--lh-text-md)" }}
                 >
                   {(ct.user.name ?? ct.user.email).charAt(0).toUpperCase()}
                 </Avatar>

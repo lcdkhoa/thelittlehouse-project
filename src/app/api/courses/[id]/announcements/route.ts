@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const canAnnounce = classes.some((c) => c.kind === "MANAGED");
     return jsonOk({ items, canAnnounce, classes });
   } catch (error) {
-    return handleApiError(error, "GET /api/courses/[id]/announcements");
+    return handleApiError(error, "GET /api/courses/[id]/announcements", req);
   }
 }
 
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             select: { email: true },
           })
         : [];
-      const subject = `[${course?.title ?? "Khóa học"}] ${title}`;
+      const subject = `[${course?.title ?? "Khoá học"}] ${title}`;
       const html = `<p>${escapeHtml(body)}</p>`;
       await Promise.allSettled(
         students
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ id: notificationId }, 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/announcements");
+    return handleApiError(error, "POST /api/courses/[id]/announcements", req);
   }
 }
 

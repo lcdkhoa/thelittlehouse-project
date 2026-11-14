@@ -102,7 +102,7 @@ export default function CourseActionMenu({
               p: 1,
               width: 440,
               maxWidth: "calc(100vw - 32px)",
-              borderRadius: `${tokens.radius.md}px`,
+              borderRadius: "var(--lh-radius-md)",
               border: "1px solid",
               borderColor: "divider",
             },
@@ -191,7 +191,7 @@ export default function CourseActionMenu({
                 m: 0.5,
                 px: 1.25,
                 py: 1,
-                borderRadius: `${tokens.radius.sm}px`,
+                borderRadius: "var(--lh-radius-sm)",
                 bgcolor: "action.hover",
               }}
             >
@@ -230,7 +230,7 @@ function Tile({
         textAlign: "left",
         p: 1.25,
         border: "1px solid transparent",
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: "var(--lh-radius-sm)",
         bgcolor: "transparent",
         cursor: "pointer",
         font: "inherit",
@@ -246,7 +246,7 @@ function Tile({
           flexShrink: 0,
           display: "grid",
           placeItems: "center",
-          borderRadius: `${tokens.radius.xs}px`,
+          borderRadius: "var(--lh-radius-xs)",
           bgcolor: "action.hover",
           color: "primary.main",
         }}

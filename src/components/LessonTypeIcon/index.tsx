@@ -4,7 +4,6 @@ import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ComponentType } from "react";
 import type { LessonType } from "@/lib/validation";
-import { radius } from "@/styles/brand.config";
 import {
   LESSON_TYPE_COLOR_VAR,
   LESSON_TYPE_RGB_VAR,
@@ -98,7 +97,7 @@ export default function LessonTypeIcon({
         {
           width: size,
           height: size,
-          borderRadius: `${radius.sm}px`,
+          borderRadius: "var(--lh-radius-sm)",
           display: "grid",
           placeItems: "center",
           flexShrink: 0,

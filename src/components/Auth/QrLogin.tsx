@@ -4,7 +4,7 @@ import { Box, CircularProgress, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
-import { DEFAULT_ROUTE } from "@/configs/constants";
+import { HOME } from "@/configs/constants";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -64,7 +64,7 @@ export default function QrLogin() {
           setPhase("approved");
           const { error } = await authClient.oneTimeToken.verify({ token });
           if (error) throw new Error(error.message ?? t("auth.login.signInFailed"));
-          router.push(DEFAULT_ROUTE);
+          router.push(HOME);
           router.refresh();
         }
       } catch (e) {

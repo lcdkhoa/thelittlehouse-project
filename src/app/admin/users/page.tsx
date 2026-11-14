@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { Box } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { listOverSeatOwnerIds } from "@/lib/class-seats";
+import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
-import ModernPanel from "@/components/ModernPanel";
-import UsersToolbar from "./UsersToolbar";
+import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import UsersToolbar, { CreateDemoAccountsButton } from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 import { buildUsersWhere, isDemoOnlyFilter, isOverSeatsFilter } from "./build-where";
 import { parsePageSize } from "@/components/ModernTable/constants";
@@ -31,6 +32,7 @@ type SearchParams = Promise<{
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const sp = await searchParams;
+  const me = await getCurrentUser();
   const q = (sp.q ?? "").trim();
   const role = sp.role ?? "";
   const status = sp.status ?? "";
@@ -55,10 +57,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         id: true,
         name: true,
         email: true,
+        emailVerified: true,
         role: true,
         banned: true,
         createdAt: true,
         tier: true,
+        tierExpiresAt: true,
         isDemo: true,
       },
     }),
@@ -67,39 +71,43 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
 
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("admin.users.title")} subtitle={t("admin.users.subtitle")} />
-
-      <ModernPanel
-        title={t("common.list")}
+      <AdminPageHeader
+        title={t("admin.users.title")}
         count={total}
-        toolbar={
-          <UsersToolbar
-            initialQuery={q}
-            initialRole={role}
-            initialStatus={status}
-            initialFilter={filter}
-            initialTier={tier}
-          />
-        }
-        bodyPadding={false}
-      >
-        <UsersTable
-          users={users.map((u) => ({
-            ...u,
-            banned: Boolean(u.banned),
-            createdAt: u.createdAt.toISOString(),
-            tier: u.tier ?? "free",
-          }))}
-          page={page}
-          total={total}
-          pageSize={pageSize}
-          q={q}
-          role={role}
-          status={status}
-          filter={filter}
-          tier={tier}
+        description={t("admin.users.subtitle")}
+        actions={<CreateDemoAccountsButton />}
+      />
+
+      <Box sx={{ mb: 2 }}>
+        <UsersToolbar
+          initialQuery={q}
+          initialRole={role}
+          initialStatus={status}
+          initialFilter={filter}
+          initialTier={tier}
+          showDemoButton={false}
         />
-      </ModernPanel>
+      </Box>
+
+      <UsersTable
+        users={users.map((u) => ({
+          ...u,
+          banned: Boolean(u.banned),
+          emailVerified: Boolean(u.emailVerified),
+          createdAt: u.createdAt.toISOString(),
+          tierExpiresAt: u.tierExpiresAt ? u.tierExpiresAt.toISOString() : null,
+          tier: u.tier ?? "free",
+        }))}
+        page={page}
+        total={total}
+        pageSize={pageSize}
+        q={q}
+        role={role}
+        status={status}
+        filter={filter}
+        tier={tier}
+        currentUserId={me?.id}
+      />
     </PageContainer>
   );
 }

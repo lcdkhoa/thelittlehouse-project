@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { logEvent } from "@/lib/observability";
 import { prisma } from "./prisma";
 import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit-actions";
 
@@ -22,6 +23,10 @@ export async function logAdminAction(params: {
   targetLabel?: string | null;
   detail?: Prisma.InputJsonValue;
 }): Promise<void> {
+  logEvent("info", "admin", params.action, {
+    resource: params.resource,
+    ...(params.targetId ? { targetId: params.targetId } : {}),
+  });
   try {
     await prisma.adminAuditLog.create({
       data: {

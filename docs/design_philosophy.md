@@ -2,7 +2,7 @@
 
 > **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
-Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Baloo 2** — nét tròn ấm, tối ưu dấu tiếng Việt: giọng "vui mà tự tin" cho nền tảng học tập tuổi teen (D-162, thay serif Lora cũ). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
+Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Bricolage Grotesque** (D-433, thay Baloo 2 — font tiêu đề gọn, hiện đại và chuẩn mực; Hộp màu vẫn giữ Baloo 2). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
 
 Token được implement tại (trạng thái đích — Phase 1 của D-125 sẽ dựng các file này):
 
@@ -33,13 +33,13 @@ Token được implement tại (trạng thái đích — Phase 1 của D-125 s�
 
 Ba vai trò — tất cả phủ **subset `vietnamese`** trên Google Fonts.
 
-| Vai trò                                | Typeface           | Vì sao                                                                                        | CSS var          |
-| -------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- | ---------------- |
-| **Display** (h1–h4, hero)              | **Baloo 2**        | Nét tròn, ấm, có sức nặng; dấu tiếng Việt đẹp — giọng "vui mà tự tin" của nền tảng tuổi teen. | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Be Vietnam Pro** | Humanist sinh ra cho tiếng Việt; dễ đọc, thân thiện; gánh toàn bộ chữ đọc và nhãn.            | `--font-body`    |
-| **Mono** (code, ID)                    | **IBM Plex Mono**  | Giữ cho code/ID; vai trò eyebrow đã chuyển sang Be Vietnam Pro (600, in hoa, giãn chữ).       | `--font-mono`    |
+| Vai trò                                | Typeface                | Vì sao                                                                                         | CSS var          |
+| -------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- | ---------------- |
+| **Display** (h1–h4, hero)              | **Bricolage Grotesque** | Tiêu đề hiện đại, gọn gàng, dấu tiếng Việt đẹp (D-433, thay Baloo 2; Hộp màu vẫn giữ Baloo 2). | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Be Vietnam Pro**      | Humanist sinh ra cho tiếng Việt; dễ đọc, thân thiện; gánh toàn bộ chữ đọc và nhãn.             | `--font-body`    |
+| **Mono** (code, ID)                    | **IBM Plex Mono**       | Giữ cho code/ID; vai trò eyebrow đã chuyển sang Be Vietnam Pro (600, in hoa, giãn chữ).        | `--font-mono`    |
 
-**Kỷ luật display:** Baloo 2 **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Be Vietnam Pro đậm — display ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
+**Kỷ luật display:** Bricolage Grotesque **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Be Vietnam Pro đậm — display ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
 
 ### Type scale
 
@@ -47,10 +47,10 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 
 | Variant     | Font     | Size             | Weight | Line-height | Tracking | Dùng cho              |
 | ----------- | -------- | ---------------- | ------ | ----------- | -------- | --------------------- |
-| `h1`        | Baloo 2  | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title            |
-| `h2`        | Baloo 2  | 34px (2.125rem)  | 600    | 1.2         | -0.01em  | Tiêu đề trang         |
-| `h3`        | Baloo 2  | 27px (1.6875rem) | 600    | 1.25        | -0.005em | Section               |
-| `h4`        | Baloo 2  | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card      |
+| `h1`        | Display  | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title            |
+| `h2`        | Display  | 34px (2.125rem)  | 600    | 1.2         | -0.01em  | Tiêu đề trang         |
+| `h3`        | Display  | 27px (1.6875rem) | 600    | 1.25        | -0.005em | Section               |
+| `h4`        | Display  | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card      |
 | `h5`        | Body     | 18px (1.125rem)  | 700    | 1.4         | —        | Sub-section           |
 | `h6`        | Body     | 16px (1rem)      | 700    | 1.5         | —        | Nhãn mạnh             |
 | `subtitle1` | Body     | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả          |
@@ -63,7 +63,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 | `caption2`  | Body     | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ              |
 | `caption3`  | **Mono** | 10px             | 500    | 1.4         | 0.06em   | ID / số liệu (code)   |
 
-> Baloo 2 vốn có sức nặng và nét tròn → tiêu đề dùng 600 (hero 700) là đủ chắc; nhãn/nút Be Vietnam Pro dùng 600–700 (D-162 giảm 1 nấc so với 800 cũ) cho nhẹ mà vẫn rõ.
+> Bricolage Grotesque (Nhà Nhỏ, D-433; Hộp màu giữ Baloo 2) vốn có sức nặng và nét rõ → tiêu đề dùng 600 (hero 700) là đủ chắc; nhãn/nút Be Vietnam Pro dùng 600–700 (D-162 giảm 1 nấc so với 800 cũ) cho nhẹ mà vẫn rõ.
 
 ---
 
@@ -127,6 +127,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 - **Rơm** là **màu định danh tier premium/Ultra** (badge gói, lock icon, pricing highlight) — không dùng trang trí chung; ngoài ngữ cảnh tier thì Rơm = warning.
 - **Leaf** chỉ cho tiến bộ/đúng; **Crimson** chỉ cho lỗi/nguy hiểm.
 - Nền lớn luôn là linen/surface; màu thương hiệu xuất hiện trên chi tiết, không phủ kín.
+- **Chữ trên nền nhạt (ramp 50, 100):** dùng `.dark`, không dùng `.main` (D-433) — đảm bảo tỉ lệ tương phản đạt chuẩn WCAG AA (≥ 4.5:1) trên cả sáu skin.
 
 ---
 
@@ -138,6 +139,8 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 ## 5. Border radius (giữ nguyên v1)
 
 `xs 8` (chip) · `sm 12` (button, input) · `md 18` (card — theme default) · `lg 24` (modal) · `xl 34` (hero) · `pill 9999`. (D-162 tăng nhẹ để hợp nét tròn.)
+
+Skin giờ có cấu hình hình khối `shape` (`radius`, `text`, `shadowStrength`), với giá trị mặc định không đổi (D-379 vẫn giữ nguyên mọi bo góc của Nhà Nhỏ).
 
 ## 6. Elevation
 
@@ -192,6 +195,7 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 ### 8.2 Ngôn ngữ component — hành động & điều hướng (Foundation C, Batch 1, D-162)
 
 - **`ModernButton`** (`src/components/ModernButton`) — button chuẩn. 5 variant qua `buttonVariant`: `primary` (pine đặc), `secondary` (viền pine), `ghost`, `son` (accent ăn mừng / hành động mạnh — hiếm, ≤1/màn), `straw` (chỉ Ultra). radius 12 / weight 700 / `textTransform:none` lấy từ theme; variant chỉ set màu. Delight: nhấc 1px khi hover + (với `withArrow`) icon mũi tên trượt — đều tắt khi `prefers-reduced-motion`. Thay `ActionButton` cũ (migrate theo từng surface).
+- **Chữ hành động luôn kèm icon (owner chốt 2026-11-11).** Mọi hành động dạng chữ — link cuối hàng ("Sửa", "Đổi", "Đổi vai", "Xem"), nút `ghost`/text, mục menu hành động — có icon đứng **trước** chữ, lấy từ `src/components/icons/` (glyph đúng nghĩa: bút cho Sửa, phong bì cho đổi email…). Không để chữ trần ở mép phải: chữ trần đọc như nhãn, không như chỗ bấm. Icon là trang trí (`aria-hidden`); tên truy cập vẫn là chữ. Áp cho mọi màn mới và mọi màn được làm lại; review/brief phải soát mục này.
 - **`ModernChip`** (`src/components/ModernChip`) — chip trạng thái chuẩn. `tone`: neutral / success / warning / error / info / `son` / `ultra`. `ultra` = straw + `SparkleIcon`; tone feedback dùng leaf/crimson (≠ brand pine/son).
 - **`ModernTabs`** — pill nav; active = primary contained. Giữ nguyên hành vi, radius theo token (`radius.sm`/`radius.xs`).
 

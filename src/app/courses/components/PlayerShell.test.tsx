@@ -5,20 +5,33 @@ import { renderWithProviders as renderBase } from "../../../../test/render";
 import PlayerShell from "./PlayerShell";
 import { DeviceProvider } from "@/contexts/DeviceContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
+import { usePlayerSideRail } from "@/contexts/PlayerSideRailContext";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { useEffect, type ReactElement } from "react";
 import { DEFAULT_COURSE_SETTINGS, type CourseSettings } from "@/lib/course-settings";
+
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+  forward: vi.fn(),
+  prefetch: vi.fn(),
+}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return { ...actual, useRouter: () => routerMock };
+});
 
 // PlayerShell's Chrome reads useDevice(), which renderWithProviders doesn't wire
 // up (most components don't need it) — wrap it locally for this suite.
 function renderWithProviders(ui: ReactElement) {
-  return renderBase(<DeviceProvider>{ui}</DeviceProvider>);
+  return renderBase(
+    <DeviceProvider>
+      <SnackbarProvider>{ui}</SnackbarProvider>
+    </DeviceProvider>,
+  );
 }
-
-// ModernShareButton needs SnackbarProvider (not wired by renderWithProviders); this
-// suite tests PlayerShell's own chrome logic, not the share button's internals.
-vi.mock("@/components/ModernShareButton", () => ({
-  default: ({ title }: { title: string }) => <div>share:{title}</div>,
-}));
 
 // CourseSettingsDialog gets its own coverage separately; stub it here to keep the
 // PlayerShell suite focused on the top-bar/focus-mode/drawer chrome.
@@ -124,6 +137,23 @@ describe("PlayerShell", () => {
       await waitFor(() => expect(screen.queryByText("guest-gate")).not.toBeInTheDocument());
       expect(screen.getByText("pane-slot")).toBeInTheDocument();
     });
+
+    it("chuyển hướng khách về bài học đang dở nếu không có ?lesson= (D-443 #14)", () => {
+      routerMock.replace.mockClear();
+      localStorage.setItem("guest-resume:c1", "lesson-99");
+      renderWithProviders(
+        <PlayerShell
+          {...baseProps}
+          courseSlug="c1"
+          courseTitle="Course 1"
+          isGuest
+          shareToken="tok123"
+        />,
+      );
+      expect(routerMock.replace).toHaveBeenCalledWith(
+        "/courses/c1/learn?lesson=lesson-99&share=tok123",
+      );
+    });
   });
 
   it("enters focus mode on click and hides the top bar; Escape exits it", async () => {
@@ -168,22 +198,57 @@ describe("PlayerShell", () => {
     expect(screen.getByText("pane-slot")).toBeInTheDocument();
   });
 
-  it("shows the share button only when shareTitle is provided", () => {
-    const { rerender } = renderWithProviders(<PlayerShell {...baseProps} />);
-    expect(screen.queryByText(/share:/)).not.toBeInTheDocument();
-
-    rerender(
-      <DeviceProvider>{<PlayerShell {...baseProps} shareTitle="My Course" />}</DeviceProvider>,
-    );
-    expect(screen.getByText("share:My Course")).toBeInTheDocument();
+  it("menu ⋯ có chia sẻ khi có shareTitle (D-443)", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} shareTitle="My Course" />);
+    const moreBtn = screen.getByRole("button", { name: /more options/i });
+    await u.click(moreBtn);
+    expect(screen.getByRole("menuitem", { name: /share/i })).toBeInTheDocument();
   });
 
-  it("hides the clock widget when settings.hideWidgets is true", () => {
-    renderWithProviders(
-      <PlayerShell {...baseProps} initialSettings={{ ...settings, hideWidgets: true }} />,
-    );
-    // HeaderClockWidget renders a live HH:MM chip; absence is the branch under test.
+  it("không còn đồng hồ ở thanh trên (bỏ đồng hồ, D-443)", () => {
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    // Không còn chip HH:MM hay widget đồng hồ
     expect(screen.queryByText(/:\d{2}/)).not.toBeInTheDocument();
+  });
+
+  it("nút về khoá mang share khi khách (guest #9, D-443)", () => {
+    renderWithProviders(
+      <PlayerShell
+        {...baseProps}
+        courseSlug="toan-9"
+        courseTitle="Toán 9"
+        isGuest={true}
+        shareToken="guest-tok-123"
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Toán 9" });
+    expect(link).toHaveAttribute("href", "/courses/toan-9?share=guest-tok-123");
+  });
+
+  it("nút Ghi chú và Tệp ở thanh trên mở đúng tab trên context side rail (D-443)", async () => {
+    function SideRailConsumer() {
+      const rail = usePlayerSideRail();
+      return (
+        <div>
+          <div data-testid="rail-status">{rail?.open ? "open" : "closed"}</div>
+          <div data-testid="rail-tab">{rail?.tab}</div>
+        </div>
+      );
+    }
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} pane={<SideRailConsumer />} />);
+    expect(screen.getByTestId("rail-status")).toHaveTextContent("closed");
+
+    // Click Ghi chú (Notes)
+    await u.click(screen.getByRole("button", { name: /^notes$/i }));
+    expect(screen.getByTestId("rail-status")).toHaveTextContent("open");
+    expect(screen.getByTestId("rail-tab")).toHaveTextContent("notes");
+
+    // Click Tệp (Files)
+    await u.click(screen.getByRole("button", { name: /^files$/i }));
+    expect(screen.getByTestId("rail-status")).toHaveTextContent("open");
+    expect(screen.getByTestId("rail-tab")).toHaveTextContent("files");
   });
 
   it("opens the settings dialog from the gear icon", async () => {
@@ -272,5 +337,20 @@ describe("PlayerShell — quiz countdown chip", () => {
     // hideWidgets removes the clock chip too, so any leftover m:ss text can only
     // be the countdown chip — and there must be none without an active timer.
     expect(screen.queryByText(/^\d+:\d{2}$/)).not.toBeInTheDocument();
+  });
+});
+
+describe("PlayerShell — guest gate host (D-444 F6)", () => {
+  it("khách share ⇒ vẫn thấy cổng link chia sẻ (guest-gate)", () => {
+    renderWithProviders(
+      <PlayerShell {...baseProps} isGuest={true} shareToken="valid-share-token" />,
+    );
+    expect(screen.getByText("guest-gate")).toBeInTheDocument();
+  });
+
+  it("khách học thử ⇒ không thấy cổng, thấy thẳng nội dung bài (pane-slot)", () => {
+    renderWithProviders(<PlayerShell {...baseProps} isGuest={true} isTrial={true} />);
+    expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
+    expect(screen.getByText("pane-slot")).toBeInTheDocument();
   });
 });

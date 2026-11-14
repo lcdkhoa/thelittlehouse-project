@@ -31,6 +31,6 @@ export async function GET(req: NextRequest) {
       classesCount,
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/account/role-stats");
+    return handleApiError(error, "GET /api/account/role-stats", req);
   }
 }

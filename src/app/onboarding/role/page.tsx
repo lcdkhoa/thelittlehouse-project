@@ -4,12 +4,13 @@ import { Box, Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
-import RoleChoiceCard from "@/components/Auth/RoleChoiceCard";
+import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import { DEFAULT_ROUTE, HOME } from "@/configs/constants";
+import { HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { homeFor } from "@/lib/home-for";
 import { readNextParam, safeNextPath } from "@/lib/safe-next";
 
 type Choice = "student" | "teacher";
@@ -66,11 +67,11 @@ export default function OnboardingRolePage() {
       // chia sẻ vừa đăng ký xong bị thả về /courses — lỗi 2026-08-16.
       //
       // CỐ Ý chỉ áp cho "học viên": người vừa tự khai là giáo viên đang dựng chỗ
-      // soạn bài, còn `/learn?share=` là bề mặt của người học.
+      // soạn bài, còn `/learn?share=` là bề mặt của người học (D-433).
       const next = safeNextPath(readNextParam(window.location.search));
       // Điều hướng CHỈ khi đã lưu xong. Đi sớm là bị AuthGuard đá ngược về đây
       // vì mốc chưa được ghi — trông như trang bị treo.
-      router.push(role === "teacher" ? "/teach" : (next ?? DEFAULT_ROUTE));
+      router.push(role === "teacher" ? "/teach" : (next ?? homeFor(role)));
     } catch {
       setError(t("auth.onboarding.failed"));
       // Trả nút về trạng thái bấm được: giữ `pending` sau khi lỗi là khoá chết
@@ -102,6 +103,7 @@ export default function OnboardingRolePage() {
             // của cả hai — người dùng phải thấy mình vừa bấm cái nào.
             title={pending === role ? t("auth.onboarding.saving") : t(`auth.onboarding.${role}`)}
             description={t(`auth.onboarding.${role}Hint`)}
+            steps={ROLE_STEP_KEYS[role].map((key) => t(key))}
           />
         ))}
       </Stack>

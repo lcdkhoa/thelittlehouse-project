@@ -111,6 +111,6 @@ export async function POST(req: NextRequest) {
       assetId,
     });
   } catch (error) {
-    return handleApiError(error, "POST /api/media/video/create");
+    return handleApiError(error, "POST /api/media/video/create", req);
   }
 }

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
+import { LocaleProvider } from "@/contexts/LocaleContext";
 import { appTheme } from "@/styles/theme";
 import { isEmptyDoc, renderDoc } from "./renderDoc";
 
 function renderThemed(doc: unknown) {
-  return render(<ThemeProvider theme={appTheme}>{renderDoc(doc)}</ThemeProvider>);
+  return render(
+    <ThemeProvider theme={appTheme}>
+      <LocaleProvider initialLocale="en">{renderDoc(doc)}</LocaleProvider>
+    </ThemeProvider>,
+  );
 }
 
 describe("isEmptyDoc", () => {
@@ -228,6 +233,22 @@ describe("renderDoc", () => {
     expect(screen.getByText("careful")).toBeInTheDocument();
     expect(screen.getByText("warn")).toBeInTheDocument();
     expect(screen.getByText("Warning")).toBeInTheDocument();
+  });
+
+  it("renders the reminder label for a reminder callout", () => {
+    const { container } = renderThemed({
+      type: "doc",
+      content: [
+        {
+          type: "callout",
+          attrs: { type: "reminder" },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "remember" }] }],
+        },
+      ],
+    });
+    expect(screen.getByText("remember")).toBeInTheDocument();
+    expect(screen.getByText("Reminder")).toBeInTheDocument();
+    expect(container.querySelector('[data-hand="reminder"]')).toBeInTheDocument();
   });
 
   it("renders a contentImage with clamped width and valid align", () => {

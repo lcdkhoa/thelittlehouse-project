@@ -1,5 +1,6 @@
 import { Box } from "@mui/material";
-import { buildGradebook } from "@/lib/gradebook";
+import { buildGradebook, getClassPendingGrading } from "@/lib/gradebook";
+import { getCourseProgress } from "@/lib/course-progress";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
 import { buildSnapshot } from "@/lib/entitlements-core";
@@ -28,7 +29,7 @@ export default async function ClassroomGradebookPage({
 }) {
   const { courseId } = await params;
   const { page: pageParam, class: classId } = await searchParams;
-  const { course, activeClass } = await requireClassroomAccess(courseId, classId);
+  const { activeClass } = await requireClassroomAccess(courseId, classId);
   const t = await getT();
 
   if (activeClass?.kind === "OPEN") {
@@ -43,15 +44,34 @@ export default async function ClassroomGradebookPage({
   }
 
   const page = Math.max(1, Number(pageParam) || 1);
-  const [gb, owner, { catalog }] = await Promise.all([
+  const [gb, owner, { catalog }, courseProgress, pending] = await Promise.all([
     buildGradebook(courseId, {
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
+      now: new Date(),
       ...(activeClass ? { classId: activeClass.id } : {}),
     }),
     getCourseOwner(courseId),
     getCatalog(),
+    activeClass ? getCourseProgress(courseId, { classId: activeClass.id }) : Promise.resolve(null),
+    activeClass ? getClassPendingGrading(courseId, activeClass.id) : Promise.resolve(null),
   ]);
+
+  const progress: Record<string, number> = {};
+  if (courseProgress) {
+    for (const student of gb.students) {
+      const completed = courseProgress.byUser.get(student.user.id)?.completed ?? 0;
+      progress[student.user.id] =
+        courseProgress.totalLessons > 0
+          ? Math.round((completed / courseProgress.totalLessons) * 100)
+          : 0;
+    }
+  }
+
+  const gradeTarget =
+    pending && pending.count > 0 && pending.firstLessonId
+      ? { count: pending.count, href: `/teach/grading/${pending.firstLessonId}` }
+      : null;
 
   const ownerSnapshot = buildSnapshot(catalog, {
     planKey: owner?.ownerTier ?? "free",
@@ -64,16 +84,17 @@ export default async function ClassroomGradebookPage({
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
       <GradebookView
         courseId={courseId}
-        courseTitle={course.title}
         items={gb.items}
         students={gb.students}
         page={page}
         pageSize={PAGE_SIZE}
         total={gb.totalStudents}
-        embedded
         basePath={basePath}
         paginationParams={activeClass ? { class: activeClass.id } : undefined}
-        cellLinkBase={`/teach/classroom/${courseId}/lessons`}
+        cellLinkBase="/teach/grading"
+        studentLinkBase={`/teach/classroom/${courseId}/students`}
+        progress={progress}
+        gradeTarget={gradeTarget}
       />
     </OwnerEntitlementProvider>
   );

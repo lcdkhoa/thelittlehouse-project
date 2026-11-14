@@ -2,14 +2,22 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { assertLearner, requireAuth } from "@/lib/auth";
+import { AuthError, assertLearner, getAuthContext } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { loadViewerTargetOverride } from "@/lib/class-schedule";
 import { getCourseViewAccess } from "@/lib/course-access";
+import { guestUnlockCookieName, signGuest, verifyGuest } from "@/lib/guest-sign";
 import type { LockScope } from "@/lib/module-gating";
 import { verifyModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { parseSimUnlock, serializeSimUnlock, simUnlockCookieName } from "@/lib/sim-unlock";
+import { verifyShareToken } from "@/lib/share-access";
+import {
+  SIM_UNLOCK_MAX,
+  parseSimUnlock,
+  serializeSimUnlock,
+  simUnlockCookieName,
+} from "@/lib/sim-unlock";
 import { moduleUnlockSchema } from "@/lib/validation";
 
 const LABEL: Record<LockScope, string> = {
@@ -77,7 +85,13 @@ export async function handleUnlock(
 ): Promise<Response> {
   const notFound = `${LABEL[scope]} not found`;
   try {
-    const user = await requireAuth(req);
+    const { user } = await getAuthContext(req);
+    const shareToken = req.nextUrl.searchParams.get("share");
+    const isGuest = !user && !!shareToken;
+
+    if (!user && !isGuest) {
+      throw new AuthError(401, "Authentication required");
+    }
 
     // Mô phỏng học sinh chặt (D-349): nhân sự của khoá gõ mật khẩu ĐÚNG NHƯ học
     // sinh — nhờ vậy kiểm chứng được mật khẩu — nhưng không ghi gì cả. Chỉ hoãn
@@ -85,31 +99,45 @@ export async function handleUnlock(
     // cũ giữ nguyên (giáo viên bị chặn TRƯỚC mọi truy vấn DB).
     const wantsSimulate = req.nextUrl.searchParams.get("simulate") === "1";
     // Teachers author, they don't learn (D-151) — staff bypass every lock anyway.
-    if (!wantsSimulate) assertLearner(user);
+    if (!isGuest && !wantsSimulate) assertLearner(user!);
 
-    // Throttle password attempts per user+target (online brute-force brake; the
-    // compare is already timing-safe + scrypt).
-    await enforceRateLimit(`${user.id}:${targetId}`, {
-      name: `${scope}-unlock`,
-      limit: 10,
-      windowSec: 300,
-    });
+    // Throttle password attempts per user+target or per guest IP
+    if (isGuest) {
+      await enforceRateLimit("guest-unlock:" + clientIp(req), {
+        name: "guest-unlock",
+        limit: 10,
+        windowSec: 60,
+      });
+    } else {
+      await enforceRateLimit(`${user!.id}:${targetId}`, {
+        name: `${scope}-unlock`,
+        limit: 10,
+        windowSec: 300,
+      });
+    }
 
     const target = await loadTarget(scope, targetId);
     if (!target) return jsonError(404, notFound);
 
-    // Mở khoá là bước để VÀO nội dung ⇒ gác bằng `canViewContent` (§1.4).
-    const access = await getCourseViewAccess(target.courseId, user);
-    if (!access?.canViewContent) return jsonError(404, notFound);
+    let simulate = false;
+    if (isGuest) {
+      const validShare = await verifyShareToken(target.courseId, shareToken);
+      if (!validShare) return jsonError(404, notFound);
+    } else {
+      // Mở khoá là bước để VÀO nội dung ⇒ gác bằng `canViewContent` (§1.4).
+      const access = await getCourseViewAccess(target.courseId, user!);
+      if (!access?.canViewContent) return jsonError(404, notFound);
 
-    // Nhánh mô phỏng chỉ dành cho người VỐN ĐÃ vượt được mọi khoá trong preview
-    // thường (chủ khoá / trợ giảng ACCEPTED / admin). Ai khác xin cờ này thì rơi
-    // lại đúng luật vai trò của họ — giáo viên ngoài đội ngũ bị 403.
-    const simulate = wantsSimulate && access.isOwnerOrAdmin;
-    if (wantsSimulate && !simulate) assertLearner(user);
+      // Nhánh mô phỏng chỉ dành cho người VỐN ĐÃ vượt được mọi khoá trong preview
+      // thường (chủ khoá / trợ giảng ACCEPTED / admin). Ai khác xin cờ này thì rơi
+      // lại đúng luật vai trò của họ — giáo viên ngoài đội ngũ bị 403.
+      simulate = wantsSimulate && access.isOwnerOrAdmin;
+      if (wantsSimulate && !simulate) assertLearner(user!);
+    }
 
     // A learner in a MANAGED class answers to that class's password when it set one.
-    const override = simulate ? null : await loadViewerTargetOverride(user.id, scope, targetId);
+    const override =
+      isGuest || simulate ? null : await loadViewerTargetOverride(user!.id, scope, targetId);
     const passwordHash = override?.passwordSet ? override.passwordHash : target.passwordHash;
     if (passwordHash == null) {
       return jsonError(400, `${LABEL[scope]} is not password protected`);
@@ -120,6 +148,36 @@ export async function handleUnlock(
       // Mã, không phải câu tiếng Anh: client dịch qua `errors.domain.<CODE>` và
       // `field` đưa lỗi về đúng ô Mật khẩu (tầng 1). handleApiError ở catch dưới.
       throw new DomainError("UNLOCK_PASSWORD_INCORRECT", 403, "password");
+    }
+
+    if (isGuest) {
+      // Nhánh khách (Guest #8): KHÔNG ghi DB. Đặt cookie ký HMAC gắn khoá, đích, token.
+      const jar = await cookies();
+      const name = guestUnlockCookieName(target.courseId);
+      const current = jar.get(name)?.value;
+      const verified = verifyGuest<{ courseId?: string; token?: string; ids?: string[] }>(
+        current,
+        "unlock",
+      );
+      const prevIds =
+        verified &&
+        verified.courseId === target.courseId &&
+        verified.token === shareToken &&
+        Array.isArray(verified.ids)
+          ? verified.ids
+          : [];
+      const nextIds = [...new Set([...prevIds, targetId])].slice(-SIM_UNLOCK_MAX);
+      const token = signGuest(
+        { courseId: target.courseId, token: shareToken, ids: nextIds },
+        "unlock",
+      );
+      jar.set(name, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      });
+      return jsonOk({ unlocked: true });
     }
 
     if (simulate) {
@@ -138,7 +196,7 @@ export async function handleUnlock(
       return jsonOk({ unlocked: true, simulated: true });
     }
 
-    await recordUnlock(scope, targetId, user.id);
+    await recordUnlock(scope, targetId, user!.id);
     return jsonOk({ unlocked: true });
   } catch (error) {
     return handleApiError(error, `POST /api/${scope}s/[id]/unlock`);

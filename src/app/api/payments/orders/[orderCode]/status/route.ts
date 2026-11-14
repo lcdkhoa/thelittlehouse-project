@@ -32,6 +32,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       provider: order.provider,
     });
   } catch (err) {
-    return handleApiError(err, "payments:order-status");
+    return handleApiError(err, "payments:order-status", req);
   }
 }

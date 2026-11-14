@@ -20,6 +20,10 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {}
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
 
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
@@ -31,6 +35,8 @@ import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
 import { verifyShareToken } from "@/lib/share-access";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { verifyGuest } from "@/lib/guest-sign";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
@@ -38,16 +44,17 @@ const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
+const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
 // A logged-in user by default; guest tests override to { user: null }.
 function asUser(user: unknown) {
   mockedGetAuthContext.mockResolvedValue({ user } as never);
 }
 
-function makeReq(body?: unknown, search = ""): NextRequest {
+function makeReq(body?: unknown, search = "", headers: Record<string, string> = {}): NextRequest {
   const url = `http://localhost/api/lessons/l1/quiz/start${search}`;
   return {
-    headers: new Headers(),
+    headers: new Headers(headers),
     method: "POST",
     url,
     nextUrl: new URL(url),
@@ -95,6 +102,7 @@ const examQuiz = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  process.env.BETTER_AUTH_SECRET = "test-secret-at-least-32-chars-long";
   // Default: this learner has spent no audio plays on any question (D-250). The
   // lazily-built prisma mock returns `undefined` for an unstubbed call, which would
   // break the .map that builds the per-question budget.
@@ -104,6 +112,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete process.env.BETTER_AUTH_SECRET;
   vi.restoreAllMocks();
 });
 
@@ -740,19 +749,17 @@ describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", ()
   });
 });
 
-// ─── Guest via share token (D-233) ───────────────────────────────────────────
-// An anonymous guest with a valid share token draws the exact student exam set
+// ─── Guest via share token or trial (D-233, D-444) ───────────────────────────
+// An anonymous guest with a valid share token or trial lesson draws the exact student exam set
 // but persists NOTHING — like preview: no QuizAttempt, no enrollment/cap check,
 // and the learner guard is skipped (there is no user to block).
-describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
-  it("guest with a valid share token draws questions without creating an attempt", async () => {
+describe("POST /api/lessons/[id]/quiz/start — guest (D-233, D-444)", () => {
+  it("trial guest without token draws questions without creating an attempt and returns signed guestTicket (D-444)", async () => {
     asUser(null);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    // canView is false — the token grants access instead of visibility.
-    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never); // canView: true (trial lesson)
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
 
-    const res = await POST(makeReq({}, "?share=tok"), params);
+    const res = await POST(makeReq({}, "", { "x-forwarded-for": "203.0.113.88" }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -763,6 +770,64 @@ describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
     expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
     expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
     expect(mockedAssertLearner).not.toHaveBeenCalled();
+
+    expect(body.data.guestTicket).toBeTruthy();
+    const verified = verifyGuest<{
+      lessonId: string;
+      courseId?: string;
+      startedAt: string;
+      served: string[];
+      token?: string;
+    }>(body.data.guestTicket, "quiz");
+    expect(verified).not.toBeNull();
+    expect(verified?.lessonId).toBe("l1");
+    expect(verified?.courseId).toBe(gate.courseId);
+    expect(verified?.token).toBeUndefined();
+    expect(verified?.served).toHaveLength(examQuiz.questions.length);
+
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+      "guest-quiz-start:203.0.113.88",
+      expect.objectContaining({ name: "quiz-start", limit: 60, windowSec: 60 }),
+    );
+  });
+
+  it("guest with a valid share token draws questions without creating an attempt and returns signed guestTicket (D-443 #20/21)", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    // canView is false — the token grants access instead of visibility.
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+
+    const res = await POST(
+      makeReq({}, "?share=tok", { "x-forwarded-for": "203.0.113.88" }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.attemptId).toBeNull();
+    expect(body.data.questions).toHaveLength(examQuiz.questions.length);
+    expect(body.data.timeLimitSeconds).toBe(600);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
+    expect(mockedAssertLearner).not.toHaveBeenCalled();
+
+    // D-443 #20/#21: guestTicket signed payload
+    expect(body.data.guestTicket).toBeTruthy();
+    const verified = verifyGuest<{ lessonId: string; startedAt: string; served: string[] }>(
+      body.data.guestTicket,
+      "quiz",
+    );
+    expect(verified).not.toBeNull();
+    expect(verified?.lessonId).toBe("l1");
+    expect(verified?.served).toHaveLength(examQuiz.questions.length);
+
+    // Rate limit
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
+      "guest-quiz-start:203.0.113.88",
+      expect.objectContaining({ name: "quiz-start", limit: 60, windowSec: 60 }),
+    );
   });
 
   it("allows a logged-in user with a valid share token to start quiz ephemerally without enrollment", async () => {

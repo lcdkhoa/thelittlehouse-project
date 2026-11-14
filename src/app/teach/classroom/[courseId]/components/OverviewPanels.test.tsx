@@ -56,7 +56,7 @@ describe("ClassWorkPanel", () => {
     expect(screen.getByText("Lan")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grade" })).toHaveAttribute(
       "href",
-      "/teach/classroom/c1/lessons/l1?submission=s1",
+      "/teach/grading/l1?submission=s1",
     );
     expect(screen.queryByText("Ann")).not.toBeInTheDocument();
   });

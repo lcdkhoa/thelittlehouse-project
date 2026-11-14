@@ -1,0 +1,133 @@
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:opsz,wght@7..72,600&family=Roboto+Slab:wght@600&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+<style>
+  .as { --paper:#FBFAF7; --ink:#17241F; --ink2:#5A6862; --ink3:#7B8681; --pine:#1E5B47; --pine-t:#E8F1EC; --rule:#E7A796; --line:#E5E8E5; --red:#B4432F;
+        font-family:"Be Vietnam Pro",system-ui,sans-serif; color:var(--ink); }
+  .as * { box-sizing:border-box; }
+  .as svg.i { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .as .stage { background:var(--paper); border:1px solid #ECEBE6; border-radius:14px; padding:26px 30px 32px; margin-bottom:30px; }
+  .as .tabs { display:flex; gap:22px; font-size:13.5px; color:var(--ink2); border-bottom:1px solid var(--line); margin-bottom:22px; }
+  .as .tabs span { padding:0 0 11px; white-space:nowrap; }
+  .as .tabs .on { color:var(--ink); font-weight:600; box-shadow:inset 0 -2px 0 var(--pine); }
+  .as h1 { font-family:"Bricolage Grotesque"; font-weight:700; font-size:24px; letter-spacing:-.01em; margin:0; }
+  .as .sub { color:var(--ink2); font-size:13px; margin:4px 0 0; }
+  .as h3 { font-family:"Bricolage Grotesque"; font-weight:600; font-size:16px; margin:26px 0 6px; }
+  .as .wrap { max-width:760px; }
+  .as .ln { display:grid; grid-template-columns:170px minmax(0,1fr) auto; align-items:center; gap:0 18px; padding:13px 0; border-bottom:1px solid var(--line); }
+  .as .ln .k { font-size:12.5px; color:var(--ink2); border-right:1.5px solid var(--rule); align-self:stretch; display:flex; align-items:center; padding-right:14px; margin:-13px 0; }
+  .as .ln .v { font-size:14px; min-width:0; }
+  .as .ln .v small { display:block; color:var(--ink3); font-size:12px; margin-top:2px; }
+  .as .tg { width:38px; height:22px; border-radius:999px; background:#D5DDD9; position:relative; flex-shrink:0; }
+  .as .tg::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  .as .tg.on { background:var(--pine); }
+  .as .tg.on::after { left:19px; }
+  .as .act { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--pine); padding:6px 11px; border-radius:9px; border:1px solid #D5E2DC; background:#fff; white-space:nowrap; }
+  .as .act.danger { color:var(--red); border-color:#EBCFC8; }
+  .as .chip { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:var(--pine-t); color:var(--pine); margin-left:8px; }
+  .as .field { display:grid; gap:6px; }
+  .as .field label { font-size:12.5px; font-weight:600; color:#33413C; }
+  .as .inp { height:40px; border:1px solid #CFD8D3; border-radius:10px; background:#fff; padding:0 12px; display:flex; align-items:center; justify-content:space-between; font-size:13.5px; color:var(--ink3); }
+  .as .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:6px; }
+  .as .primary { display:inline-flex; gap:7px; align-items:center; font-size:13px; font-weight:700; padding:9px 16px; border-radius:10px; background:var(--pine); color:#fff; }
+  .as .note { font-size:12px; color:var(--ink3); margin:8px 0 0; }
+  .as .dev { display:flex; gap:12px; align-items:center; }
+  .as .dev .ic { width:34px; height:34px; border-radius:10px; background:#EEF2EF; display:grid; place-items:center; color:var(--ink2); flex-shrink:0; }
+
+  /* theme page */
+  .as .tl { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:26px; align-items:start; }
+  .as .skins { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .as .sk { border:1px solid var(--line); background:#fff; padding:12px; display:grid; gap:10px; }
+  .as .sk.sel { border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); }
+  .as .sk .sw { display:flex; gap:4px; }
+  .as .sk .sw i { width:22px; height:22px; border-radius:6px; display:block; }
+  .as .sk .nm { font-size:13px; font-weight:700; display:flex; justify-content:space-between; align-items:center; }
+  .as .sk .shape { display:flex; gap:8px; align-items:center; font-size:11px; color:var(--ink3); }
+  .as .sk .shape b { display:inline-block; width:34px; height:20px; border:1.5px solid currentColor; }
+  .as .sk .font { font-size:18px; line-height:1; }
+  .as .lock { display:inline-flex; gap:4px; align-items:center; font-size:11px; color:#7A5A12; background:#F6EBCB; padding:2px 7px; border-radius:999px; }
+  .as .pv { border:1px solid var(--line); border-radius:16px; background:#fff; padding:16px; position:sticky; top:10px; }
+  .as .pv .bar { height:10px; border-radius:6px; background:var(--pine); width:60%; margin:10px 0; }
+  .as .pv .card { border:1px solid var(--line); border-radius:14px; padding:12px; font-size:12.5px; }
+  .as .pv .btn { margin-top:10px; display:inline-flex; gap:6px; align-items:center; font-size:12.5px; font-weight:700; padding:8px 12px; border-radius:10px; background:var(--pine); color:#fff; }
+</style>
+
+<div class="as">
+  <h2>Ba trang con của khu tài khoản (giáo viên)</h2>
+  <p class="subtitle">Cùng khung tab với trang Hồ sơ và Gói. Thông tin là các dòng trên lề đỏ; mọi hành động có icon. Nội dung lấy đúng các khối đang có trong app.</p>
+
+  <!-- ============ GIAO DIỆN ============ -->
+  <div class="stage">
+    <div class="tabs"><span>Hồ sơ</span><span>Gói và thanh toán</span><span class="on">Giao diện</span><span>Thông báo</span><span>Bảo mật</span></div>
+    <h1>Giao diện</h1><p class="sub">Đổi màu, chữ và hình khối của toàn app. Học sinh thấy giao diện của bạn trong khoá của bạn.</p>
+    <div class="tl" style="margin-top:18px">
+      <div>
+        <div class="skins">
+          <div class="sk sel" style="border-radius:16px"><div class="nm">Nhà Nhỏ <span class="chip"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M5 12.5 10 17 19 7.5"/></svg>Đang dùng</span></div>
+            <div class="sw"><i style="background:#1E5B47"></i><i style="background:#E7A796"></i><i style="background:#F4EFE3"></i><i style="background:#C49A45"></i></div>
+            <div class="shape" style="color:#1E5B47"><b style="border-radius:9px"></b>Bo vừa</div><div class="font" style="font-family:'Bricolage Grotesque';font-weight:700">Aa Bricolage</div></div>
+          <div class="sk" style="border-radius:16px"><div class="nm">Mực tím <span class="lock">Premium</span></div>
+            <div class="sw"><i style="background:#4B3B8F"></i><i style="background:#D9A7C7"></i><i style="background:#F3F0FA"></i><i style="background:#8D7BD8"></i></div>
+            <div class="shape" style="color:#4B3B8F"><b style="border-radius:4px"></b>Bo nhỏ</div><div class="font" style="font-family:Literata;font-weight:600">Aa Literata</div></div>
+          <div class="sk" style="border-radius:16px"><div class="nm">Bảng xanh <span class="lock">Premium</span></div>
+            <div class="sw"><i style="background:#1C2530"></i><i style="background:#3E8E7E"></i><i style="background:#EEF4F2"></i><i style="background:#F2C14E"></i></div>
+            <div class="shape" style="color:#1C2530"><b style="border-radius:2px"></b>Vuông</div><div class="font" style="font-family:'Roboto Slab';font-weight:600">Aa Roboto Slab</div></div>
+          <div class="sk" style="border-radius:16px"><div class="nm">Hộp màu <span class="lock">Premium</span></div>
+            <div class="sw"><i style="background:#E4572E"></i><i style="background:#17BEBB"></i><i style="background:#FFF6E5"></i><i style="background:#FFC914"></i></div>
+            <div class="shape" style="color:#E4572E"><b style="border-radius:14px"></b>Bo tròn</div><div class="font" style="font-family:'Baloo 2';font-weight:700">Aa Baloo 2</div></div>
+          <div class="sk" style="border-radius:16px"><div class="nm">Tia sáng <span class="lock">Premium</span></div>
+            <div class="sw"><i style="background:#B4532A"></i><i style="background:#F5B841"></i><i style="background:#FFF8EC"></i><i style="background:#3D5A80"></i></div>
+            <div class="shape" style="color:#B4532A"><b style="border-radius:9px"></b>Bo vừa</div><div class="font" style="font-family:'Bricolage Grotesque';font-weight:700">Aa Bricolage</div></div>
+          <div class="sk" style="border-radius:16px"><div class="nm">Học vui <span class="lock">Premium</span></div>
+            <div class="sw"><i style="background:#2E86DE"></i><i style="background:#FF9F43"></i><i style="background:#F1F7FF"></i><i style="background:#10AC84"></i></div>
+            <div class="shape" style="color:#2E86DE"><b style="border-radius:12px"></b>Bo tròn</div><div class="font" style="font-family:'Baloo 2';font-weight:700">Aa Baloo 2</div></div>
+        </div>
+        <h3>Hoa văn nền</h3>
+        <div class="ln" style="grid-template-columns:170px minmax(0,1fr)"><span class="k">Hoa văn</span><span class="v">Chấm bi nhỏ <small>Chỉ vẽ ở vùng trống, không chạy sau chữ</small></span></div>
+      </div>
+      <div class="pv"><div style="font-size:12px;color:#7B8681">Xem trước · Nhà Nhỏ</div>
+        <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:18px;margin-top:6px">Toán 9 · Hệ phương trình</div>
+        <div class="bar"></div>
+        <div class="card">Bài tập 3 · 12 học sinh đã nộp</div>
+        <span class="btn"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7.5"/></svg>Áp dụng giao diện</span></div>
+    </div>
+    <p class="note">Mỗi thẻ skin có thêm mẫu "hình khối" (độ bo góc) và mẫu chữ tiêu đề — theo board. Skin trả phí hiện nhãn gói, bấm vào dẫn tới Bảng giá.</p>
+  </div>
+
+  <!-- ============ THÔNG BÁO ============ -->
+  <div class="stage">
+    <div class="tabs"><span>Hồ sơ</span><span>Gói và thanh toán</span><span>Giao diện</span><span class="on">Thông báo</span><span>Bảo mật</span></div>
+    <h1>Thông báo</h1><p class="sub">Chọn những email và cập nhật bạn muốn nhận.</p>
+    <div class="wrap">
+      <h3>Email</h3>
+      <div class="ln"><span class="k">Khuyến mãi</span><span class="v">Tin khuyến mãi và ưu đãi<small>Thỉnh thoảng, không quá 2 lần mỗi tháng</small></span><span class="tg"></span></div>
+      <h3>Thông báo theo khoá học</h3>
+      <p class="note" style="margin:0 0 6px">Nhận thông báo khi giáo viên đăng tin trong khoá bạn đang học. Đang bật 2 / 3 khoá.</p>
+      <div class="ln"><span class="k">Khoá học</span><span class="v">Toán 9 · Hệ phương trình</span><span class="tg on"></span></div>
+      <div class="ln"><span class="k">Khoá học</span><span class="v">Aptis Listening</span><span class="tg on"></span></div>
+      <div class="ln"><span class="k">Khoá học</span><span class="v">Công dân toàn cầu — Biến đổi khí hậu</span><span class="tg"></span></div>
+    </div>
+    <p class="note">Công tắc lưu ngay khi bấm (như hiện tại). Không có nút "Lưu".</p>
+  </div>
+
+  <!-- ============ BẢO MẬT ============ -->
+  <div class="stage">
+    <div class="tabs"><span>Hồ sơ</span><span>Gói và thanh toán</span><span>Giao diện</span><span>Thông báo</span><span class="on">Bảo mật</span></div>
+    <h1>Bảo mật</h1><p class="sub">Mật khẩu và các thiết bị đang đăng nhập vào tài khoản của bạn.</p>
+    <div class="wrap">
+      <h3>Đổi mật khẩu</h3>
+      <div class="grid3">
+        <div class="field"><label>Mật khẩu hiện tại</label><div class="inp">••••••••<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+        <div class="field"><label>Mật khẩu mới</label><div class="inp">Ít nhất 8 ký tự<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+        <div class="field"><label>Nhập lại mật khẩu mới</label><div class="inp">&nbsp;<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+      </div>
+      <div style="margin-top:14px"><span class="primary"><svg class="i" viewBox="0 0 24 24"><circle cx="8.75" cy="8.75" r="4.25"/><path d="m11.75 11.75 8 8"/><path d="M15.25 15.25 17.5 13M18 18l2-2"/></svg>Đổi mật khẩu</span></div>
+      <p class="note">Tài khoản đăng nhập bằng Google: khối này đổi thành một dòng "Bạn đăng nhập bằng Google nên không có mật khẩu để đổi."</p>
+
+      <h3>Thiết bị đã đăng nhập</h3>
+      <p class="note" style="margin:0 0 6px">Khi vượt quá số thiết bị cho phép, thiết bị cũ nhất sẽ tự động bị đăng xuất.</p>
+      <div class="ln"><span class="k">Hôm nay, 14:02</span><span class="v dev"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg></span><span>Chrome trên Windows<small>14.231.x.x</small></span><span class="chip">Thiết bị này</span></span><span></span></div>
+      <div class="ln"><span class="k">Hôm qua, 21:15</span><span class="v dev"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span>Safari trên iPhone<small>113.161.x.x</small></span></span><span class="act danger"><svg class="i" viewBox="0 0 24 24"><path d="M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5"/><path d="m15.5 16.5 4.5-4.5-4.5-4.5M20 12H9.5"/></svg>Đăng xuất</span></div>
+      <div class="ln"><span class="k">08/11, 07:40</span><span class="v dev"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg></span><span>Edge trên Windows<small>27.72.x.x</small></span></span><span class="act danger"><svg class="i" viewBox="0 0 24 24"><path d="M9.5 21H6A2.5 2.5 0 0 1 3.5 18.5v-13A2.5 2.5 0 0 1 6 3h3.5"/><path d="m15.5 16.5 4.5-4.5-4.5-4.5M20 12H9.5"/></svg>Đăng xuất</span></div>
+    </div>
+    <p class="note">Bên trái lề ghi lần hoạt động gần nhất (đúng khái niệm "lề mang thời gian"). Dữ liệu phiên hiện có: trình duyệt (từ userAgent) và IP — không có thành phố.</p>
+  </div>
+</div>

@@ -95,7 +95,7 @@ export default function ColorMenu({
                       alignItems: "center",
                       justifyContent: "center",
                       fontWeight: 800,
-                      fontSize: 14,
+                      fontSize: "var(--lh-text-md)",
                     }
                   : { bgcolor: c.value }),
                 outline: isActive(c) ? "2px solid" : "1px solid",
@@ -121,7 +121,7 @@ export default function ColorMenu({
             borderRadius: 1,
             cursor: "pointer",
             color: "text.secondary",
-            fontSize: 13,
+            fontSize: "var(--lh-text-sm)",
             "&:hover": { bgcolor: "action.hover" },
           }}
         >

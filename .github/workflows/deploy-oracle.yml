@@ -83,6 +83,8 @@ jobs:
         env:
           BASE: ${{ vars.PROD_BASE_URL }}
           PLAYER: ${{ secrets.LAYOUT_PLAYER_URL }}
+          TEACHER_EMAIL: ${{ secrets.LAYOUT_TEACHER_EMAIL }}
+          TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}
         run: |
           if [ -z "$BASE" ]; then
             echo "::warning::Thiếu biến PROD_BASE_URL ⇒ BỎ QUA smoke layout. Đây KHÔNG phải 'đã kiểm và đạt'."
@@ -91,6 +93,9 @@ jobs:
           fi
           if [ -z "$PLAYER" ]; then
             echo "::warning::Thiếu secret LAYOUT_PLAYER_URL ⇒ chỉ đo vỏ app, KHÔNG đo trang học bài."
+          fi
+          if [ -z "$TEACHER_EMAIL" ] || [ -z "$TEACHER_PASSWORD" ]; then
+            echo "::warning::Thiếu secret LAYOUT_TEACHER_EMAIL hoặc LAYOUT_TEACHER_PASSWORD ⇒ chỉ đo vỏ app, KHÔNG đo khung giáo viên."
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
       - if: steps.cfg.outputs.run == 'true'
@@ -105,3 +110,5 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: ${{ vars.PROD_BASE_URL }}
           LAYOUT_PLAYER_URL: ${{ secrets.LAYOUT_PLAYER_URL }}
+          TEACHER_EMAIL: ${{ secrets.LAYOUT_TEACHER_EMAIL }}
+          TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}

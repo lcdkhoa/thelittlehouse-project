@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Visibility } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export type ShareGuest = { kind: "guest"; courseId: string; slug: string };
+export type ShareGuest = { kind: "guest"; courseId: string; slug: string; token?: string };
 
 export type SharedCourse = { courseId: string; slug: string; visibility: Visibility };
 
@@ -44,7 +44,14 @@ export async function resolveShareGuest(
   token: string | undefined | null,
 ): Promise<ShareGuest | null> {
   const shared = await resolveSharedCourse(slug, token);
-  return shared ? { kind: "guest", courseId: shared.courseId, slug: shared.slug } : null;
+  return shared
+    ? {
+        kind: "guest",
+        courseId: shared.courseId,
+        slug: shared.slug,
+        token: token ?? undefined,
+      }
+    : null;
 }
 
 /**

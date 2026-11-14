@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
-import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { AUTH, HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
@@ -26,7 +26,7 @@ function VerifyEmailInner() {
     try {
       const { error } = await authClient.sendVerificationEmail({
         email,
-        callbackURL: DEFAULT_ROUTE,
+        callbackURL: HOME,
       });
       if (error) throw new Error(error.message ?? t("auth.verify.resendFailed"));
       snackbar.success(t("auth.verify.resent"));

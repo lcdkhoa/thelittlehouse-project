@@ -42,6 +42,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk(serializeModule(created), 201);
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/modules");
+    return handleApiError(error, "POST /api/courses/[id]/modules", req);
   }
 }

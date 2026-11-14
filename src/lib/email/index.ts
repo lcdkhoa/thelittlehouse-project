@@ -1,4 +1,5 @@
 import "server-only";
+import { logEvent, reportError } from "@/lib/observability";
 import { createConsoleProvider } from "./providers/console";
 import { createResendProvider } from "./providers/resend";
 import type { EmailMessage, EmailProvider } from "./types";
@@ -33,7 +34,13 @@ export function getEmailProvider(): EmailProvider {
 }
 
 export async function sendEmail(message: EmailMessage): Promise<void> {
-  await getEmailProvider().send(message);
+  try {
+    await getEmailProvider().send(message);
+    logEvent("info", "email", "sent", { subject: message.subject, to: message.to });
+  } catch (err) {
+    reportError(err, { source: "email" });
+    throw err;
+  }
 }
 
 export type { EmailMessage, EmailProvider } from "./types";

@@ -20,7 +20,7 @@ import ModernFilter from "@/components/ModernFilter";
 import type { FilterGroup } from "@/components/ModernFilter/types";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -159,7 +159,10 @@ export default function RosterTable({
       title: t("teach.gradebook.student"),
       renderFn: (r) => (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1.25 }}>
-          <Avatar src={r.image ?? undefined} sx={{ width: 30, height: 30, fontSize: 13 }}>
+          <Avatar
+            src={r.image ?? undefined}
+            sx={{ width: 30, height: 30, fontSize: "var(--lh-text-sm)" }}
+          >
             {r.name[0]?.toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
@@ -302,15 +305,13 @@ export default function RosterTable({
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
-            <ModernTextField
-              kind="search"
+            <ModernSearchBar
+              id="roster-search"
               aria-label={t("teach.hub.roster.search")}
               placeholder={t("teach.hub.roster.search")}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={setQ}
               onClear={() => setQ("")}
-              size="small"
-              sx={{ flex: 1, width: "100%", maxWidth: 360 }}
             />
             <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
           </Stack>

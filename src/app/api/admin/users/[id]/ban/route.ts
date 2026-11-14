@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, banned: true });
   } catch (error) {
-    return handleApiError(error, "POST /api/admin/users/[id]/ban");
+    return handleApiError(error, "POST /api/admin/users/[id]/ban", req);
   }
 }
 
@@ -66,6 +66,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     return jsonOk({ id, banned: false });
   } catch (error) {
-    return handleApiError(error, "DELETE /api/admin/users/[id]/ban");
+    return handleApiError(error, "DELETE /api/admin/users/[id]/ban", req);
   }
 }

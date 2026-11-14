@@ -18,6 +18,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     const result = await acceptClassInvite(id, user);
     return jsonOk(result);
   } catch (error) {
-    return handleApiError(error, "POST /api/class-invites/[id]/accept");
+    return handleApiError(error, "POST /api/class-invites/[id]/accept", req);
   }
 }

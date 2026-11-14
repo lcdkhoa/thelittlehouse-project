@@ -116,6 +116,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     return jsonOk({ migrated: count });
   } catch (error) {
-    return handleApiError(error, "POST /api/courses/[id]/guest-progress");
+    return handleApiError(error, "POST /api/courses/[id]/guest-progress", req);
   }
 }

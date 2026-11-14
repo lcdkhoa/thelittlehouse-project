@@ -11,14 +11,15 @@ import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import AuthTextField from "@/components/Auth/AuthTextField";
-import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { AUTH, HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { readNextParam, safeNextPath } from "@/lib/safe-next";
 
 /**
  * Post-login destination: honor a `?next=` set by the auth gate, but only for
- * safe in-app paths (avoid open redirects). Falls back to the course list.
+ * safe in-app paths (avoid open redirects). Falls back to the home page (HOME = "/"),
+ * where the server routes the user based on role (homeFor(role)) (D-433).
  *
  * Luật lọc nằm ở `@/lib/safe-next` chứ không còn ở đây (2026-08-16): trước đó nó
  * là hàm riêng của file này, nên nút đăng nhập Google (`SocialButtons`) không
@@ -30,8 +31,8 @@ function nextTarget(): string {
    * handler (after a user interaction in the browser), so `window` is always
    * defined at call time; this SSR guard is defensive and unreachable in
    * practice without deleting the jsdom global, which would break RTL itself. */
-  if (typeof window === "undefined") return DEFAULT_ROUTE;
-  return safeNextPath(readNextParam(window.location.search)) ?? DEFAULT_ROUTE;
+  if (typeof window === "undefined") return HOME;
+  return safeNextPath(readNextParam(window.location.search)) ?? HOME;
 }
 
 /**

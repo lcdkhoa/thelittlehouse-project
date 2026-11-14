@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
 import { getCurrentUser } from "@/lib/auth";
+import { clientIp } from "@/lib/client-ip";
 import { canDownloadAttachment } from "@/lib/lesson-attachments";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { presignAttachmentGet } from "@/utils/attachment-content";
 
 export const runtime = "nodejs";
@@ -27,7 +29,24 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!attachment) return jsonError(404, "Attachment not found");
 
     const user = await getCurrentUser();
-    if (!(await canDownloadAttachment(attachment, user))) {
+    const shareToken =
+      req.nextUrl?.searchParams?.get("share") ??
+      (req.url ? new URL(req.url).searchParams.get("share") : null);
+    const anon = !user;
+
+    if (anon) {
+      await enforceRateLimit("guest-download:" + clientIp(req), {
+        name: "download",
+        limit: 60,
+        windowSec: 60,
+      });
+    }
+
+    if (
+      !(await canDownloadAttachment(attachment, user, {
+        shareToken: anon ? (shareToken ?? undefined) : undefined,
+      }))
+    ) {
       return jsonError(403, "You do not have access to this file");
     }
 
@@ -41,6 +60,6 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
   } catch (error) {
-    return handleApiError(error, "GET /api/attachments/[id]/download");
+    return handleApiError(error, "GET /api/attachments/[id]/download", req);
   }
 }

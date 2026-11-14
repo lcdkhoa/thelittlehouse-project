@@ -42,6 +42,6 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ url: result.secure_url });
   } catch (error) {
-    return handleApiError(error, "POST /api/discussion/upload-image");
+    return handleApiError(error, "POST /api/discussion/upload-image", req);
   }
 }

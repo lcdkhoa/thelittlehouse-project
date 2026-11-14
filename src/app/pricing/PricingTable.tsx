@@ -2,9 +2,15 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, MinusIcon } from "@/components/icons";
+import {
+  ArrowIcon,
+  CheckIcon,
+  MinusIcon,
+  RotateRightIcon,
+  TrendingUpIcon,
+} from "@/components/icons";
 import PlanIcon from "@/components/PlanIcon";
-import ModernTextField from "@/components/ModernTextField";
+import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernToggle from "@/components/ModernToggle";
 import CampaignBadge from "@/components/CampaignBadge";
 import {
@@ -23,7 +29,7 @@ import {
 } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
-import { formatVnd } from "@/utils/format";
+import { formatDate, formatVnd } from "@/utils/format";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
 import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
@@ -66,21 +72,25 @@ function normalizeDiacritics(str: string): string {
 export default function PricingTable({
   isAuthenticated,
   currentPlanKey,
+  currentExpiresAt = null,
   highlightKey,
   plans,
   features,
   enabledCells,
   cellValues,
   promos,
+  showYourPlan = true,
 }: {
   isAuthenticated: boolean;
   currentPlanKey: string;
+  currentExpiresAt?: string | null;
   highlightKey: string | null;
   plans: PlanCol[];
   features: FeatureRow[];
   enabledCells: string[];
   cellValues: Record<string, string>;
   promos: Record<string, PricingPromo>;
+  showYourPlan?: boolean;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -225,7 +235,7 @@ export default function PricingTable({
             onChange={(_e, v: BillingInterval | null) => v && setInterval(v)}
             aria-label={t("pricing.billingTerm")}
             sx={{
-              borderRadius: `${tokens.radius.sm}px`,
+              borderRadius: "var(--lh-radius-sm)",
               "& .MuiToggleButton-root": {
                 textTransform: "none",
                 fontWeight: 600,
@@ -287,7 +297,7 @@ export default function PricingTable({
               elevation={isHighlighted ? 2 : 0}
               sx={(theme) => ({
                 p: 3,
-                borderRadius: isHighlighted ? "10px" : `${tokens.radius.md}px`,
+                borderRadius: isHighlighted ? "10px" : "var(--lh-radius-md)",
                 border: isHighlighted
                   ? `2px solid ${theme.palette.primary.main}`
                   : `1px solid ${theme.palette.divider}`,
@@ -312,29 +322,39 @@ export default function PricingTable({
                   }}
                 >
                   <Box>
-                    <Typography
-                      variant="h6"
-                      sx={{
-                        fontWeight: 700,
-                        fontFamily: "var(--font-display)",
-                        color: "text.primary",
-                      }}
-                    >
-                      {p.name}
-                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                      <Typography
+                        variant="h6"
+                        sx={{
+                          fontWeight: 700,
+                          fontFamily: "var(--font-display)",
+                          color: "text.primary",
+                        }}
+                      >
+                        {p.name}
+                      </Typography>
+                      {isAuthenticated && showYourPlan && p.key === currentPlanKey && (
+                        <Chip
+                          label={t("pricing.yourPlan")}
+                          size="small"
+                          color="primary"
+                          sx={{ fontWeight: 600, borderRadius: "var(--lh-radius-xs)" }}
+                        />
+                      )}
+                    </Box>
                     {p.badge && (
                       <Chip
                         label={p.badge}
                         size="small"
                         color={isHighlighted ? "primary" : "default"}
-                        sx={{ mt: 0.5, fontWeight: 600, borderRadius: `${tokens.radius.xs}px` }}
+                        sx={{ mt: 0.5, fontWeight: 600, borderRadius: "var(--lh-radius-xs)" }}
                       />
                     )}
                   </Box>
                   <Box
                     sx={{
                       p: 1,
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       bgcolor: isHighlighted ? "primary.100" : "neutral.100",
                       display: "flex",
                       alignItems: "center",
@@ -438,9 +458,10 @@ export default function PricingTable({
                   <Button
                     variant="outlined"
                     fullWidth
+                    startIcon={<ArrowIcon size={16} />}
                     onClick={() => router.push("/signup")}
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
@@ -453,8 +474,9 @@ export default function PricingTable({
                     variant="outlined"
                     fullWidth
                     disabled
+                    startIcon={<CheckIcon size={16} />}
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
@@ -466,16 +488,34 @@ export default function PricingTable({
                   <Button
                     variant={isHighlighted ? "contained" : "outlined"}
                     fullWidth
+                    startIcon={
+                      p.key === currentPlanKey ? (
+                        <RotateRightIcon size={16} />
+                      ) : targetRank > currentRank ? (
+                        <TrendingUpIcon size={16} />
+                      ) : (
+                        <Box
+                          component="span"
+                          sx={{ display: "inline-flex", transform: "rotate(90deg)" }}
+                        >
+                          <ArrowIcon size={16} />
+                        </Box>
+                      )
+                    }
                     onClick={() => router.push(`/upgrade?plan=${p.key}&interval=${interval}`)}
                     sx={{
-                      borderRadius: `${tokens.radius.sm}px`,
+                      borderRadius: "var(--lh-radius-sm)",
                       py: 1.2,
                       fontWeight: 600,
                       textTransform: "none",
                     }}
                   >
                     {p.key === currentPlanKey
-                      ? t("pricing.renew")
+                      ? currentExpiresAt
+                        ? t("pricing.renewUntil", {
+                            date: formatDate(new Date(currentExpiresAt), locale),
+                          })
+                        : t("pricing.renew")
                       : targetRank > currentRank
                         ? t("pricing.upgrade")
                         : t("pricing.downgrade")}
@@ -490,7 +530,7 @@ export default function PricingTable({
       <Paper
         elevation={0}
         sx={{
-          borderRadius: `${tokens.radius.lg}px`,
+          borderRadius: "var(--lh-radius-lg)",
           border: "1px solid",
           borderColor: "divider",
           // `clip`, NOT `hidden`: both clip the rounded corners, but `hidden`
@@ -512,15 +552,13 @@ export default function PricingTable({
             gap: 2,
           }}
         >
-          <ModernTextField
-            kind="search"
-            size="small"
+          <ModernSearchBar
+            id="pricing-search"
             aria-label={t("pricing.searchPlaceholder")}
             placeholder={t("pricing.searchPlaceholder")}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={setSearchTerm}
             onClear={() => setSearchTerm("")}
-            sx={{ maxWidth: { sm: 300 }, width: "100%" }}
           />
           {/* With a single plan every feature is trivially "identical", so the
               toggle would empty the entire table and read as a broken page. */}
@@ -676,7 +714,7 @@ export default function PricingTable({
                             sx={{
                               bgcolor: "neutral.100",
                               fontWeight: 700,
-                              fontSize: "0.75rem",
+                              fontSize: "var(--lh-text-xs)",
                               color: "text.secondary",
                               letterSpacing: "0.08em",
                               textTransform: "uppercase",

@@ -116,7 +116,7 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
           {results.length === 0 ? (
             <Typography
               id="help-search-results"
-              sx={{ fontSize: 13, color: "text.secondary", px: 1.5, py: 1.25 }}
+              sx={{ fontSize: "var(--lh-text-sm)", color: "text.secondary", px: 1.5, py: 1.25 }}
             >
               {t("help.search.noResults")}
             </Typography>
@@ -145,7 +145,9 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
                     "&:hover": { bgcolor: "action.hover" },
                   }}
                 >
-                  <Typography sx={{ fontSize: 11, fontWeight: 700, color: "text.disabled" }}>
+                  <Typography
+                    sx={{ fontSize: "var(--lh-text-2xs)", fontWeight: 700, color: "text.disabled" }}
+                  >
                     {result.groupTitle}
                   </Typography>
                   <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
@@ -153,7 +155,7 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
                   </Typography>
                   <Typography
                     sx={{
-                      fontSize: 12,
+                      fontSize: "var(--lh-text-xs)",
                       color: "text.secondary",
                       overflow: "hidden",
                       textOverflow: "ellipsis",

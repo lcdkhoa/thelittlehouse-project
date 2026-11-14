@@ -34,14 +34,19 @@ export function Step({ title, image, children, index = 0 }: StepProps) {
             justifyContent: "center",
             fontFamily: "var(--font-display)",
             fontWeight: 800,
-            fontSize: 13,
+            fontSize: "var(--lh-text-sm)",
           }}
         >
           {index + 1}
         </Box>
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 0.5 }}>{title}</Typography>
-          <Typography component="div" sx={{ fontSize: 14, color: "text.secondary" }}>
+          <Typography sx={{ fontWeight: 700, fontSize: "var(--lh-text-base)", mb: 0.5 }}>
+            {title}
+          </Typography>
+          <Typography
+            component="div"
+            sx={{ fontSize: "var(--lh-text-md)", color: "text.secondary" }}
+          >
             {children}
           </Typography>
         </Box>
