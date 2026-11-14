@@ -331,7 +331,7 @@ export default function LogsTab() {
                     sx={{
                       display: "grid",
                       gridTemplateColumns: {
-                        xs: "100px 50px 80px minmax(0, 1fr)",
+                        xs: "112px 48px 72px minmax(0, 1fr)",
                         sm: "140px 60px 125px minmax(0, 1fr)",
                       },
                       alignItems: "center",
