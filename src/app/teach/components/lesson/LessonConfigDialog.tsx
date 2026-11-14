@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { TrashIcon, UndoIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -44,6 +44,8 @@ export default function LessonConfigDialog({
   error,
 }: LessonConfigDialogProps) {
   const { t } = useLocale();
+  const theme = useTheme();
+  const isSmUp = useMediaQuery(theme.breakpoints.up("sm"));
   const visibleSections = useMemo(() => sections.filter((s) => !s.hidden), [sections]);
   const [activeId, setActiveId] = useState<string>(() => visibleSections[0]?.id ?? "");
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -208,7 +210,7 @@ export default function LessonConfigDialog({
     >
       <Box
         role="tablist"
-        aria-orientation="horizontal"
+        aria-orientation={isSmUp ? "vertical" : "horizontal"}
         sx={{
           width: { xs: "100%", sm: 196 },
           flexShrink: 0,
