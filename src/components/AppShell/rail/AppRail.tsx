@@ -11,6 +11,7 @@ import { ChevronDoubleIcon } from "@/components/icons";
 import { HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CHROME } from "@/styles/chrome";
+import { tokens } from "@/styles/color";
 import type { RailGroup, RailItem } from "./types";
 
 export interface AppRailProps {
@@ -70,7 +71,7 @@ export default function AppRail({
             color: isActive ? "primary.dark" : isFooter ? "text.secondary" : "text.primary",
             fontSize: "var(--lh-text-md)",
             fontWeight: isActive ? 600 : 500,
-            transition: "background-color 150ms ease",
+            transition: `background-color ${tokens.motion.fast} ${tokens.motion.ease}`,
             "&:hover": {
               bgcolor: isActive ? "action.selected" : "action.hover",
             },
@@ -174,7 +175,7 @@ export default function AppRail({
         bgcolor: "background.paper",
         borderRight: "1px solid",
         borderColor: "divider",
-        transition: "width 200ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        transition: `width ${tokens.motion.base} ${tokens.motion.ease}`,
         "@media (prefers-reduced-motion: reduce)": {
           transition: "none",
         },
@@ -232,7 +233,7 @@ export default function AppRail({
               sx={{
                 fontFamily: "var(--font-display)",
                 fontWeight: 600,
-                fontSize: "var(--lh-text-md)",
+                fontSize: "var(--lh-text-base)",
                 color: "text.primary",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -343,7 +344,7 @@ export default function AppRail({
                 sx={{
                   display: "inline-flex",
                   transform: isCollapsed ? "rotate(-90deg)" : "rotate(90deg)",
-                  transition: "transform 200ms ease",
+                  transition: `transform ${tokens.motion.base} ${tokens.motion.ease}`,
                   "@media (prefers-reduced-motion: reduce)": {
                     transition: "none",
                   },
