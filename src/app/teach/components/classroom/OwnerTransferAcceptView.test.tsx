@@ -65,6 +65,7 @@ describe("OwnerTransferAcceptView", () => {
     expect(await screen.findByText("Khóa A")).toBeInTheDocument();
     const main = container.querySelector('main[data-app-page="form"]');
     expect(main?.querySelector("h1")).toHaveTextContent("Khóa A");
+    expect(main).toHaveTextContent(/Course ownership invitation ·/);
     const accept = screen.getByRole("button", { name: "Take over the course" });
     expect(accept).toBeDisabled();
     await user.click(screen.getByRole("checkbox"));

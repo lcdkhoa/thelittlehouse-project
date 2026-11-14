@@ -190,10 +190,6 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
 
   return shell(
     <Stack spacing={2.5} sx={{ width: "100%", maxWidth: 560 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
-        {t("teach.classroom.ownerTransfer.accept.heading")}
-      </Typography>
-
       {detail.message ? (
         <Box sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
           <Typography variant="body2" sx={{ fontStyle: "italic" }}>
@@ -281,6 +277,6 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
       </Stack>
     </Stack>,
     detail.course.title,
-    `${t("teach.classroom.ownerTransfer.accept.fromTeacher", { name: detail.fromName })} · ${t("teach.classroom.ownerTransfer.accept.enrolled", { count: detail.enrollmentCount })}`,
+    `${t("teach.classroom.ownerTransfer.accept.heading")} · ${t("teach.classroom.ownerTransfer.accept.fromTeacher", { name: detail.fromName })} · ${t("teach.classroom.ownerTransfer.accept.enrolled", { count: detail.enrollmentCount })}`,
   );
 }
