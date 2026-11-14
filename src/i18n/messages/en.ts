@@ -2321,7 +2321,6 @@ export const en: Messages = {
       },
     },
     courseMenu: {
-      trigger: "Manage course",
       settings: "Settings",
       heading: "Set up & run the course",
       pendingChanges: "Unsaved changes: {count}",

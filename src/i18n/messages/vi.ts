@@ -2318,7 +2318,6 @@ export const vi = {
       },
     },
     courseMenu: {
-      trigger: "Quản lí khoá học",
       settings: "Cài đặt",
       heading: "Cài đặt & vận hành khoá học",
       pendingChanges: "{count} thay đổi chưa lưu",
