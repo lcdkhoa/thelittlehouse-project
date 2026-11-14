@@ -126,10 +126,7 @@ describe("LessonEditor — owner-tier gate for quiz pool in Config dialog (D-213
   });
 
   it("(a) actor has QUIZ_RANDOM_POOL, owner does NOT => poolSize & shuffle switches are disabled", async () => {
-    renderQuizEditor(
-      { [FEATURES.QUIZ_RANDOM_POOL]: true },
-      { [FEATURES.QUIZ_RANDOM_POOL]: false },
-    );
+    renderQuizEditor({ [FEATURES.QUIZ_RANDOM_POOL]: true }, { [FEATURES.QUIZ_RANDOM_POOL]: false });
 
     fireEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const dialog = await screen.findByRole("dialog");
@@ -144,10 +141,7 @@ describe("LessonEditor — owner-tier gate for quiz pool in Config dialog (D-213
   });
 
   it("(b) actor does NOT have QUIZ_RANDOM_POOL, owner DOES => poolSize & shuffle switches are enabled", async () => {
-    renderQuizEditor(
-      { [FEATURES.QUIZ_RANDOM_POOL]: false },
-      { [FEATURES.QUIZ_RANDOM_POOL]: true },
-    );
+    renderQuizEditor({ [FEATURES.QUIZ_RANDOM_POOL]: false }, { [FEATURES.QUIZ_RANDOM_POOL]: true });
 
     fireEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const dialog = await screen.findByRole("dialog");
