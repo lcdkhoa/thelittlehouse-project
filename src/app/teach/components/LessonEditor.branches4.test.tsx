@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ComponentProps, type ReactNode } from "react";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { FEATURES } from "@/configs/features";
@@ -1201,8 +1201,8 @@ describe("LessonEditor — error banner dismiss", () => {
     fireEvent.change(titleInput, { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     await screen.findByText("Save failed hard");
-    const dialog = screen.getByRole("dialog");
-    const closeBtn = dialog.querySelector('button[aria-label="close" i]') as HTMLElement;
+    const alert = within(screen.getByRole("dialog")).getByRole("alert");
+    const closeBtn = within(alert).getByRole("button");
     fireEvent.click(closeBtn);
     expect(screen.queryByText("Save failed hard")).not.toBeInTheDocument();
   });
