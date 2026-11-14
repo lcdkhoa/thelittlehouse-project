@@ -179,7 +179,17 @@ function renderEditor(
  * Task 4 chỉ cần sửa helper này nếu nút mở đổi nhãn.
  */
 function openSettings() {
-  fireEvent.click(screen.getByRole("button", { name: /Quản l[iíý] khoá/i }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cài đặt/i }));
+}
+
+function openInfo() {
+  openSettings();
+  fireEvent.click(screen.getByText(/Cài đặt chung/i));
+}
+
+function openFiles() {
+  openSettings();
+  fireEvent.click(screen.getByText(/Quản l[iíý] tệp/i));
 }
 
 function closeOverlay() {
@@ -282,7 +292,7 @@ describe("CourseEditor header pin (Task 3)", () => {
     // 6. Thông tin chung
     cleanup();
     renderEditor(courseFixture({ ownerId: "owner-1" }));
-    fireEvent.click(screen.getByRole("button", { name: /Cài đặt chung/i }));
+    openInfo();
     expect((await screen.findAllByLabelText(/Tiêu đề/i)).length).toBeGreaterThan(0);
   });
 
@@ -290,11 +300,10 @@ describe("CourseEditor header pin (Task 3)", () => {
     authMock.user = { id: "co-teacher-1", role: "teacher" };
     renderEditor(courseFixture({ ownerId: "owner-1" }));
 
-    expect(screen.getByRole("button", { name: /Cài đặt chung/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Tệp/i })).toBeInTheDocument();
-
     openSettings();
-    expect(await screen.findByText(/Thông báo & giáo viên phụ/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Cài đặt chung/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quản l[iíý] tệp/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thông báo & giáo viên phụ/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chứng chỉ/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Giám sát/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sao lưu/i })).not.toBeInTheDocument();
@@ -330,24 +339,24 @@ describe("CourseEditor header pin (Task 3)", () => {
 
     renderEditor(courseFixture());
 
-    // Chờ ops.attachments = 4 hiện trên nút Tệp
+    // Chờ ops.attachments = 4 hiện trong menu Cài đặt
+    openSettings();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Tệp.*4/i })).toBeInTheDocument();
+      expect(screen.getByText(/4 tệp/i)).toBeInTheDocument();
     });
+    closeOverlay();
 
     // Làm bẩn meta (đổi tên khoá trong Cài đặt chung)
-    fireEvent.click(screen.getByRole("button", { name: /Cài đặt chung/i }));
+    openInfo();
     const titleInput = await screen.findByDisplayValue("Khoá học mẫu");
     fireEvent.change(titleInput, { target: { value: "Khoá học đã sửa" } });
     closeOverlay();
 
     // Thử rời trang để kích hoạt hasAttemptedLeave
-    const backBtn = await screen.findByRole("link", { name: /Khoá học/i });
-    fireEvent.click(backBtn);
-    closeOverlay();
+    fireEvent(window, new Event("beforeunload"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Cài đặt chung/i })).toHaveTextContent(/1/);
+      expect(screen.getByRole("button", { name: /^Cài đặt.*1/i })).toBeInTheDocument();
     });
 
     fetchSpy.mockRestore();
@@ -361,7 +370,8 @@ describe("CourseEditor header pin (Task 3)", () => {
     renderEditor(courseFixture(), readiness);
 
     expect(screen.getByText("/courses/khoa-hoc-mau")).toBeInTheDocument();
-    expect(screen.getAllByText("2").length).toBeGreaterThanOrEqual(2); // 2 chương & 2 bài
+    expect(screen.getByText("2 chương")).toBeInTheDocument();
+    expect(screen.getByText("2 bài học")).toBeInTheDocument(); // 2 chương & 2 bài
     expect(screen.getByText("45 phút")).toBeInTheDocument(); // 15 + 30
     expect(screen.getByText("1/2 bài học đã có nội dung")).toBeInTheDocument(); // readiness 1/2
   });
