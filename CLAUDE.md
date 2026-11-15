@@ -12,8 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   proctoring, restrict-access (password/schedule), co-teachers, announcements, live sessions,
 >   course backup & restore. Roster is **invite-based**: a teacher admits only already-enrolled
 >   students; unknown emails become a `ClassInvite` the student must accept.
->   Decided in `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` §2:
->   _"mô hình Moodle/LMS … **không** theo mô hình MOOC/Coursera"_.
+>   Decided in `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` §2.
 > - **Learner surface = Coursera.** Public catalog, overview landing + Enroll CTA, the `/learn`
 >   player (module rail, progress checks), notes/highlights, series, certificates. This is
 >   **presentation**, not the product model — don't reason about capability from it.
@@ -21,435 +20,375 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   constructs Moodle has no concept of. See the `entitlements` skill.
 >
 > **When the two models disagree, Moodle wins.** Worked example — _capacity_: the Coursera answer is
-> cumulative sign-ups, the Moodle answer is a concurrent roster. **D-288 deleted the 30-day enrolment
-> window; seats are now members of ACTIVE `MANAGED` classes.** The class spec called the old cap
-> _"mảnh Coursera cuối cùng còn sót lại"_.
+> cumulative sign-ups, the Moodle answer is a concurrent roster. **Seats are members of ACTIVE
+> `MANAGED` classes (D-288).**
 >
-> Corollary — **the teacher is sovereign inside their own class.** Don't invent restrictions on a
-> teacher's own course/class in the name of "self-paced learners"; e.g. module scheduling applies to
-> **every** learner, not just managed cohorts (`computeModuleLock` takes no class kind — D-307).
+> Corollary — **the teacher is sovereign inside their own class.** Restrictions on a teacher's own
+> course/class apply to **every** learner, e.g. module scheduling (`computeModuleLock` takes no class
+> kind — D-307).
 >
-> Structure is Course → Module → Lesson, with Better Auth + RBAC, a Tiptap block editor, and a
-> course player. (A legacy `learning` value survives in the RBAC `Resource` union; the old MDX
-> "Learning notes" module itself is fully removed.) Always confirm against the canonical docs,
-> which are authoritative:
+> Canonical docs, authoritative over this file:
 >
-> - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
-> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-412**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
+> - `docs/learning-platform-redesign.md` — vision, architecture, roadmap (the North Star).
+> - `docs/changelogs.html` — the **Decision Log**, data in its `DECISIONS[]` array (one object per
+>   entry). ~100k tokens: `grep` a `D-###` or a keyword, or read the tail for recent entries;
+>   **append** by editing the `];` tail. Never read it whole.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
-> - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
-> - `docs/agent-handbook/` — sổ tay cho agent **không phải Claude** (Antigravity…): `ANTIGRAVITY.md` (vai implementer, vòng lặp task, cổng, khi nào dừng hỏi) + `PROJECT_MEMORY.md` (bản chụp memory ngoài repo). Agent đó đọc hai file này trước Task 0 của mọi plan (D-420).
+> - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation**).
+> - `docs/agent-handbook/` — `ANTIGRAVITY.md` + `PROJECT_MEMORY.md` for the non-Claude implementer
+>   (read before Task 0 of every plan, D-420); `CONTROLLER.md` for the session that delegates to it.
 
 ## Overview
 
-A **course-platform** web app built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL (Supabase). Structure is **Course → Module → Lesson** (reading/video/quiz/discussion); reading bodies are Tiptap block JSON in Cloudflare R2. Auth is **Better Auth** (roles admin/teacher/student). Teachers author under `/teach`; learners use the course player at `/courses/[slug]` with module gating (password/schedule) and progress tracking. Deploys to Oracle Cloud (Docker Compose) via GitHub Actions — triggered by pushing a **tag matching `*-v*`** (e.g. `prod-v1.8.2-2026`) or a manual `workflow_dispatch`, NOT by pushing a branch; the workflow SSHes in and runs `deploy/deploy.sh <ref>`, which checks the ref out on the box and passes it as `NEXT_PUBLIC_APP_VERSION` (the version string in the avatar menu).
+Next.js 16 App Router, React 19, MUI 9 + Emotion, TypeScript, Prisma 7 on PostgreSQL (Supabase).
+Structure is **Course → Module → Lesson**; reading bodies are Tiptap block JSON in Cloudflare R2.
+Auth is **Better Auth** (roles admin/teacher/student). The app is **light-only** (D-157).
 
-The root route `/` redirects to `/courses`. The site header has no nav menu: logo, clock widget, search, my-learning, notification bell, language toggle, and an auth control (sign-in / account menu) — no theme toggle (the app is light-only, D-157).
+**Routing by role.** `/` shows the marketing Landing to signed-out visitors and redirects signed-in
+users to `homeFor(role)` (`src/lib/home-for.ts`): student `/my-learning`, teacher (incl. co-teacher)
+`/teach`, admin `/admin`. Every post-auth path lands on `/` so the server picks (D-437). Each area
+has its own shell in `src/components/AppShell/` (`TeachShell` / `LearnShell` / `AdminShell`, one
+shared `rail/AppRail` — D-450). The global `Header` appears only outside those shells, the player,
+the auth split-panel and the landings; `src/components/Header/visibility.ts` is the authority.
+
+**Deploy.** Oracle Cloud (Docker Compose) via GitHub Actions, fired by a **tag matching `*-v*`**
+(e.g. `prod-v1.12.0-2026`) or `workflow_dispatch` — **pushing a branch never deploys**. The workflow
+SSHes in and runs `deploy/deploy.sh <ref>`, which passes the ref as `NEXT_PUBLIC_APP_VERSION` (the
+version in the avatar menu).
 
 ## Commands
 
-Scripts live in `package.json` (`dev`/`build`/`lint`/`format`, the `db:*` Prisma set, the `test:*`
-Vitest + Playwright set). Two things that block are **not** guessable from there:
+Scripts live in `package.json`. Two traps it doesn't confess:
 
-- `npm run build` — if types fail on stale routes (e.g. a removed route still referenced), delete
-  `.next` and rebuild.
+- `npm run build` failing on stale route types ⇒ delete `.next` and rebuild.
 - After editing `prisma/schema.prisma`, run `npm run db:generate` (and a migration) before relying
-  on the client types.
+  on client types.
 
-### Migrations note
-
-`prisma migrate dev` is interactive and **refuses to run in this non-interactive environment** when a migration would drop a non-empty table (even with `--create-only`). To apply such a change: hand-author the migration SQL under `prisma/migrations/<timestamp>_<name>/migration.sql` (match the format of the existing `_init` migration — drop FKs then tables), then apply with `npm run db:migrate:deploy`.
+**Migrations.** `prisma migrate dev` refuses to run here (non-interactive, broken shadow DB).
+Hand-author `prisma/migrations/<timestamp>_<name>/migration.sql` (match the `_init` format — drop
+FKs then tables), then apply with `npm run db:migrate:deploy`.
 
 ## Environment
 
-Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vietnamese, and some keys there belong to removed features — only the Next.js, Database, Cloudinary, and Cloudflare R2 sections are still relevant). Prisma CLI loads `.env.local` explicitly via `prisma.config.ts`. Key points:
+Copy `.env.sample` → `.env.local` (Vietnamese comments; only the Next.js, Database, Cloudinary and
+Cloudflare R2 sections are still live). Prisma CLI loads `.env.local` via `prisma.config.ts`.
 
-- `DATABASE_URL` — runtime pooled connection (Supabase port 6543). Required, or `src/lib/prisma.ts` throws on import.
-- `DIRECT_URL` — direct connection (port 5432) used by the Prisma CLI for migrations.
-- Cloudflare R2 vars (`CLOUDFLARE_R2_*` / `CLOUDFLARE_API_TOKEN`) — required for lesson/assignment content bodies. See `src/utils/cloudflare-bucket.ts` for how the S3 credentials are derived.
+- `DATABASE_URL` — pooled runtime connection (Supabase 6543). `src/lib/prisma.ts` throws without it.
+- `DIRECT_URL` — direct connection (5432) for the Prisma CLI.
+- `CLOUDFLARE_R2_*` / `CLOUDFLARE_API_TOKEN` — content bodies; see `src/utils/cloudflare-bucket.ts`.
 
 ## Architecture
 
 ### Content model: DB metadata + R2 bodies
 
-Content is split across two stores, and this split is central:
+- **PostgreSQL (Prisma)** holds metadata. `prisma/schema.prisma` is the authoritative model list.
+  Tables live in the `littlehouse` schema (the database is shared with another app) via
+  `@@schema("littlehouse")` + `@@map(...)`.
+- **Cloudflare R2** holds reading-lesson bodies as **Tiptap/ProseMirror JSON** at
+  `courses/<courseId>/lessons/<lessonId>.json` (`src/utils/lesson-content.ts`), plus submissions and
+  uploads. The DB row decides _which_ lessons exist; R2 holds their _content_.
 
-- **PostgreSQL (via Prisma)** holds metadata for all platform entities. `prisma/schema.prisma` is the
-  authoritative list — read it, don't rely on a summary. Tables live in the dedicated `littlehouse`
-  Postgres schema (the database is shared with another app), mapped via `@@schema("littlehouse")`
-  and `@@map(...)`.
-- **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual lesson bodies as **Tiptap/ProseMirror JSON** at `courses/<courseId>/lessons/<lessonId>.json` (`src/utils/lesson-content.ts`) — _not_ MDX. The DB row is the source of truth for _which_ lessons exist; R2 is the source of truth for reading-lesson _content_. Assignment submissions and other uploads live in R2 too.
+### Subscription / entitlements & billing
 
-### Subscription / entitlements & Billing
+Tier is **independent of role** (`free` → `premium` → `ultra`). The single source of truth is
+`FEATURE_REGISTRY` in `src/configs/features.ts`; the DB (`Plan`/`Feature`/`PlanFeature`) owns only
+per-plan **values**. Invariants, everywhere:
 
-Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks
-(`free` → `premium` → `ultra`). The **single source of truth in code** is the typed registry
-`FEATURE_REGISTRY` in `src/configs/features.ts` (key + `valueType` + fail-closed default + `category`);
-the DB (`Plan`/`Feature`/`PlanFeature`) owns only per-plan **values**, never the feature set.
+- Gate through an accessor with a registry key (`requireFeature` / `getLimit` / `getFeatureValue` /
+  `requireWithin` in `src/lib/entitlements.ts`) — `user.tier` is read only inside that layer.
+- `admin` role bypasses tier checks.
+- **Owner-tier vs actor-tier (D-219):** a gate the server resolves on the course-**owner's** tier
+  (`requireFeatureForTier`) uses `useOwnerFeature`/`useOwnerLimit` (`OwnerEntitlementContext`) on
+  the client, so a co-teacher on a different tier sees the same padlock the server enforces.
+- A gate that **enables** paid behaviour is checked; the **disable/clear** path is always open.
 
-**Invariants — these hold everywhere, no exceptions:**
-
-- Never read `user.tier` directly outside the entitlement layer, and never gate on a raw string —
-  always a `FEATURES`/registry key through an accessor (`requireFeature` / `getLimit` /
-  `getFeatureValue` / `requireWithin` in `src/lib/entitlements.ts`).
-- `admin` role bypasses tier checks entirely.
-- **Owner-tier vs actor-tier (D-219):** any authoring gate the server resolves on the course-**OWNER's**
-  tier (`requireFeatureForTier`) must use `useOwnerFeature`/`useOwnerLimit` from
-  **`OwnerEntitlementContext`** on the client — NOT the actor's `useFeature`. Otherwise a co-teacher
-  whose tier differs from the owner sees the wrong padlock (locked though the server would accept,
-  or unlocked then 403 on save).
-- A gate that **enables** a paid behaviour is checked; the **disable/clear** path never is, so a
-  downgraded owner can always turn something off.
-
-Full detail — accessor semantics, the complete gate catalog, billing/IPN/proration, discounts, and the
-Phase 11–15 capabilities (assignments & gradebook, question bank, co-teachers & live sessions,
-certificates, course backup/restore) — lives in the **`entitlements` skill**
-(`.claude/skills/entitlements/SKILL.md`). Load it before touching any of those.
+Gate catalog, billing/IPN/proration, discounts, and assignments / question bank / co-teachers / live
+sessions / certificates / backup ⇒ **load the `entitlements` skill** before touching any of them.
 
 ### Multi-brand white-label (D-154)
 
-One app/DB/codebase serves multiple brands (a paying customer is just an Ultra teacher with a different skin). Brand registry is **code-owned** in `src/brands/` (`types.ts`/`registry.ts`/`nha-nho.ts`/`hoc-vui.ts`/`server.ts`/`BrandContext.tsx`) — pure data, no write API. Resolved by `Host` header through an exact allowlist in `src/proxy.ts` (sets `x-brand`; unknown host → default). Server reads via `getRequestBrand()`, client via `BrandProvider`/`useBrand()`. `User.brandId` is captured server-side in Better Auth's `databaseHooks.user.create.before`. Auth emails rewrite the origin link to the brand's host; certificates take the brand of the **course owner**. `flags.billing:false` hides `/pricing`/`/upgrade`/`/account/payment` for a customer brand (hygiene only — server RBAC/billing unchanged). Operationally, a new domain must be added to Vercel + Better Auth `trustedOrigins` or login CSRF-fails. Spec: `docs/superpowers/specs/2026-07-06-multi-brand-white-label.md`.
+One app/DB serves multiple brands (a paying customer is an Ultra teacher with a different skin).
+The registry is **code-owned** in `src/brands/` (only `nha-nho` remains since D-378; the
+infrastructure stays). `src/proxy.ts` resolves the brand from the `Host` header through an exact
+allowlist (sets `x-brand`; unknown host → default). Server: `getRequestBrand()`; client:
+`BrandProvider`/`useBrand()`. `User.brandId` is set in Better Auth's
+`databaseHooks.user.create.before`. Better Auth `trustedOrigins` derive from the registry plus
+`www.` counterparts (`src/lib/auth-server.ts`). Auth emails use the brand's host; certificates take
+the **course owner's** brand. `flags.billing:false` hides billing pages (hygiene only). Spec:
+`docs/superpowers/specs/2026-07-06-multi-brand-white-label.md`.
 
 ### Bilingual content
 
-Localizable text fields may be plain strings **or** `{ en, vi }` (`LocalizedString`). Use `resolveLocale(field, locale)` from `src/utils/resolve-locale.ts` to read them — never index a field directly. Locale is a client preference stored in `localStorage` via `LocaleContext` (`en` default). (Distinct from and unrelated to the per-brand/i18n `features.*` label strings.)
+Localizable fields are a plain string **or** `{ en, vi }` (`LocalizedString`). Read them with
+`resolveLocale(field, locale)` (`src/utils/resolve-locale.ts`). Locale is a client preference in
+`localStorage` via `LocaleContext` (`en` default).
 
 ### API routes
 
-Route handlers live in `src/app/api/**/route.ts` — browse that tree for the current groups and endpoints.
+Handlers live in `src/app/api/**/route.ts`. Every write follows one contract:
 
-Write routes follow a consistent contract using shared helpers in `src/lib/`:
+- `src/lib/api-helpers.ts` — `jsonOk` / `jsonError` envelopes and `handleApiError(err, context)`
+  (`AuthError`→401/403, `ZodError`→400, Prisma `P2025`→404, `P2002`→409). Wrap every handler body
+  in try/catch delegating to it.
+- `src/lib/validation.ts` — one zod schema per entity (`.partial()` for PATCH); writes validate here
+  first.
+- `src/lib/auth.ts` — `requirePermission(req, action, resource, opts)` is the **single chokepoint**
+  for every write: session (401), role capability, per-row ownership (admin bypass). The `Resource`
+  union is defined there.
+- DB routes set `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
 
-- `api-helpers.ts` — `jsonOk(data)` / `jsonError(...)` envelopes (`{ success, data }` / `{ success, error }`) and `handleApiError(err, context)` which maps `AuthError`→401/403, `ZodError`→400, Prisma `P2025`→404, `P2002`→409. Wrap every handler body in try/catch delegating to it.
-- `validation.ts` — zod schemas (one per entity, `.partial()` variants for PATCH). All writes validate here before touching the DB.
-- `auth.ts` — **live RBAC layer** (Better Auth). `requirePermission(req, action, resource, opts)` is the single chokepoint every write flows through: it resolves the session (401 if none), enforces role capability, and checks per-row ownership (admin bypass), throwing `AuthError`. Also exports `requireAuth`/`requireAdmin`/`getAuthContext`/`getCurrentUser`. `Resource` is the union `course | series | module | section | lesson | quiz | bank_question | assignment | submission | discussion | note | notification | user` (plus a legacy `learning` value). Keep new write endpoints routing through `requirePermission`.
-- Routes that hit the DB set `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
-
-### Prisma client
-
-`src/lib/prisma.ts` exposes a single client cached on `globalThis` to survive dev hot-reload; it uses the `@prisma/adapter-pg` driver adapter (Prisma 7 supplies the connection URL at runtime via the adapter, not in the schema). Use the pooled URL at runtime; the CLI uses `DIRECT_URL` via `prisma.config.ts`.
+`src/lib/prisma.ts` caches one client on `globalThis`, using `@prisma/adapter-pg` (URL supplied at
+runtime by the adapter).
 
 ### Frontend conventions
 
-- **Design system — "Nhà Nhỏ"** (warm, friendly EdTech; D-125→129), now **runtime multi-brand** (D-154) and **light-only** (dark mode fully removed, D-157). Tier-1 ramps live in `src/styles/color.ts`; **per-brand semantic values** come from the brand registry (`src/brands/*`) through `src/styles/semantic.ts` (`buildSemantic(brand)`), and `src/styles/theme.ts`'s `createBrandTheme(brandId)` (memoized) maps them into a single `light` MUI `cssVariables` theme. Since D-181 (**teacher-selectable theme skins**) the **union** of all theme fonts is declared in `layout.tsx` via `next/font/google`, each behind a stable per-font var (`--font-baloo2`/`--font-bevn`/`--font-nunito`/`--font-plex-mono`), and **all** are attached to `<html>` (a scoped reversal of the old "only the active brand's font loads" rule); each skin's `fonts` stacks reference the specific vars it needs, and the active-skin aliases `--font-display`/`--font-body`/`--font-mono` are emitted at `:root` (host) and re-scoped per subtree — the active-skin alias `--font-mono` must never share a name with a next/font `variable` (self-reference ⇒ empty var; D-449). Nhà Nhỏ = **Baloo 2 + Be Vietnam Pro + IBM Plex Mono**; Học Vui Online = **Baloo 2 + Nunito**. The design spec is `docs/design_philosophy.md`. **Don't hardcode colors/sizes**; pull from `theme.palette.*` / `theme.typography.*` (which resolve to the active brand). There is no dark mode — do not add `theme.applyStyles("dark", …)` or `[data-color-scheme]` selectors.
-- **Theme skins (D-181).** A **theme** (`src/themes/`) is a swappable visual **skin** (color+font+shadow+shape) decoupled from host brand **identity**. Premium+ teachers pick one from the avatar menu (`HeaderAuth`, gated on `customize_appearance`). The **root `ThemeRegistry`** (client) builds the MUI theme from the signed-in user's own resolved skin (`resolveSkinId`, fail-closed via `ThemePreferenceContext`), so the switch re-skins the **whole app** for them — header, catalog, `/teach`, page background — like light/dark. Course pages **additionally** wrap in `SkinThemeProvider` to show the **course-owner's** skin to students (overrides MUI/`--lh-*` CSS vars on the subtree). Stored on `User.themePreset` (null = host skin). `theme.ts` builds from a skin (`buildSkinTheme`/`createThemeSkin`; `createBrandTheme` is a thin wrapper). Brand **identity** (logo/name/billing/domain) always stays host.
-- **MUI 9 + Emotion**. `next.config.ts` enables the Emotion compiler; `ThemeRegistry` provides the MUI `ThemeProvider` (a single light theme from `createBrandTheme` — no `ThemeContext`/toggle since D-157). Per-request brand comes from `BrandProvider` (`src/brands/BrandContext.tsx`); locale/device are React contexts in `src/contexts/` (`LocaleContext`, `DeviceContext`). Note (MUI 9): system props are removed from `Box`/`Grid`/`Stack`/`Typography`/`Link` — pass layout/style via `sx`, not shorthand props; `Drawer` uses `slotProps.paper` (not `PaperProps`); icon names ending in `Outline` were dropped in favor of `Outlined`.
-- The root `layout.tsx` renders a sticky `Header` (`src/components/Header`) above a `ClientWrapper` scroll container, wrapped in the live `AuthProvider`. The header has **no nav menu**: logo + `HeaderClockWidget` (clock-only — the old weather widget and `/api/weather` proxy are gone) + `HeaderSearchBar` + `HeaderMyLearningLink` + `HeaderNotificationBell` + `HeaderLanguageToggle` + `HeaderAuth` (composed via `UtilityControls`). **There is no theme toggle** (D-157). There is no `sections` concept: `/` renders a per-brand `Landing` for anonymous visitors and redirects signed-in users to `DEFAULT_ROUTE` (`/courses`). `ClientWrapper` sets the default `document.title` via `usePageTitle` (off `SITE_TITLE`) and offsets content by the 64px header height. Header visibility rules live in `src/components/Header/visibility.ts`.
-- **Auth (live)**: client-side state lives in `src/contexts/AuthContext.tsx` using Better Auth's `authClient.useSession()` / `signOut()` (not a stub); routes `/login`, `/signup`, `/account`, `/verify-email` are real; server authorization in `src/lib/auth.ts`. Email verification is required; roles are admin/teacher/student (chosen at signup, clamped so admin is never self-assignable).
-- Client components reading browser state (locale, device) guard against hydration mismatch by rendering a default until `mounted` — preserve this when editing context providers.
-- **Lesson authoring** uses the Tiptap **block editor** (`src/components/BlockEditor/`) under `/teach`; reading-lesson bodies serialize to ProseMirror JSON in R2 (see the content-model section) — **not MDX**. (`@next/mdx` is still enabled in `next.config.ts` so `.md`/`.mdx` may be used for static _pages_, but it no longer renders lesson content.)
-- **Quiz rendering is one component.** `src/app/courses/components/QuizQuestionItem.tsx` renders **every** question type for **both** the full-page `QuizRunner` and the in-video checkpoint dialog (`VideoLessonPlayer`) — D-183 removed a second, choice-only renderer that silently dropped media/math/non-choice types. Never add a parallel question renderer; extend this one (and `GroupField`/`MatchingField`/`ClassificationField` under it). **A GROUP child is not a new type** (D-187): it renders through the _same_ per-type components as a top-level question — `FillBlankField` (`FillBlankPrompt` renders the `<n>` markers **inline**, which both validators require the prompt to carry; `FillBlankStack` is the no-marker fallback), `ChoiceOptionCard`, `MatchingField`, `ClassificationField` — and is authored through the same editor blocks (`FillBlankFields`/`MatchingFields`/`ClassificationFields`/`ChoiceOptionsFields` in `QuizEditor`). A private copy inside `GroupField`/`GroupFields` is exactly the bug D-187 fixed (a literal `<1>` in the player, no formula button in the editor). Likewise **all answer comparison** — server grading and client colouring — goes through `src/lib/quiz-grade-core.ts` (which wraps `answerMatches`); never hand-roll `trim().toLowerCase()`. **Review reveals the correct answer for EVERY type (D-216):** after grading, `QuizQuestionItem` must reveal the answer key, not just colour the learner's own answer — FILL_BLANK via `FillBlankAnswerKey`, choice/TF by marking the correct option even if un-picked, MATCHING/CLASSIFICATION via a "correct →" caption. A VIDEO lesson shows this per-question review only **after the quiz is finalized** (`VideoLessonPlayer`, guard `result.results?.length`); the mid-video checkpoint reveals nothing (retry-until-correct).
-- **Math in quizzes (D-186).** Quiz text fields are plain strings carrying inline LaTeX as `$…$` / `$$…$$` — **every** answer field (choice options, fill-blank answers + variants, matching pairs, classification labels/cards) offers the formula insert in `QuizEditor`, and **every** learner-facing render must go through `MathText` (`src/components/BlockEditor/render/MathText.tsx`) — a raw `{text}` is the bug D-186 fixed. FILL*BLANK is the only type the learner \_types*: a blank whose answer key contains math is flagged via the public `mathBlanks` payload (never the answer itself) and renders `MathAnswerField` (MathLive). **All** answer comparison — server grading (`quiz-grade.ts`, `group-question.ts`) _and_ client correct/wrong colouring — must use `answerMatches` from `src/lib/math-answer.ts`; do not hand-roll `trim().toLowerCase()`. **CHART labels cannot carry math**: they are drawn in SVG `<text>`, where KaTeX's HTML cannot render.
-- **`/help` is the one route group that drops `PageContainer`** (D-185): a full-bleed documentation shell (fixed left rail + content column + sticky TOC, widths in `src/components/HelpGuide/constants.ts`), content authored as **pre-compiled `.html` files** in `src/app/help/content/{teacher,student}/` (D-370 — fully migrated from MDX; rendered via `HelpHTMLContent`/`dangerouslySetInnerHTML`). Each `.html` file carries a `<!-- meta ... -->` comment block (title-vi/en, description-vi/en, status) parsed at build time by `src/lib/help-content.ts`; locale sections use `<section data-locale="vi|en">` wrappers.
-- Course favorites are **server-persisted** (`ModernFavoriteButton` → `POST/DELETE /api/courses/[id]/favorite` → `CourseFavorite` model, D-133). The older `src/hooks/useFavorites.ts` is a `localStorage`-only helper (legacy).
+- **Design system "Nhà Nhỏ"** — `docs/design_philosophy.md`. Tier-1 ramps in `src/styles/color.ts`;
+  per-brand semantics via `buildSemantic(brand)` (`src/styles/semantic.ts`); `src/styles/theme.ts`
+  builds one light MUI `cssVariables` theme. Pull colours and sizes from `theme.palette.*` /
+  `theme.typography.*` and the `var(--lh-radius-*)` / `var(--lh-text-*)` scales (D-436;
+  `test:style-literals` lets the literal count only fall). Light-only: `theme.applyStyles("dark")`
+  and `[data-color-scheme]` selectors have no place here.
+- **Theme skins (D-181).** A skin (`src/themes/`, `skins/*`) is colour+font+shadow+shape, decoupled
+  from brand identity (logo/name/billing/domain stay host). Every user, any tier, picks one on
+  `/account/theme` (D-356, D-364); stored on `User.themePreset` (null = host skin; the id `hoc-vui`
+  stays valid as a skin). The root `ThemeRegistry` skins the whole app with the user's own skin
+  (`resolveSkinId`, fail-closed); course pages wrap in `SkinThemeProvider` to show the **course
+  owner's** skin to students. Per-course accent/background is the tier-gated part
+  (`customize_appearance`).
+- **Fonts.** `layout.tsx` declares the union of every skin's fonts via `next/font/google`, each
+  behind its own variable, all attached to `<html>`. Skins reference those variables; the
+  active-skin aliases `--font-display` / `--font-body` / `--font-mono` are emitted at `:root` and
+  re-scoped per subtree. An alias name must differ from every next/font `variable` (a shared name
+  self-references ⇒ empty font, D-449).
+- **MUI 9.** System props are gone from `Box`/`Grid`/`Stack`/`Typography`/`Link` — use `sx`;
+  `Drawer` takes `slotProps.paper`; icon names use `Outlined`. Contexts: `LocaleContext`,
+  `DeviceContext` (`src/contexts/`), brand via `BrandProvider`.
+- **Auth (client)** — `src/contexts/AuthContext.tsx` wraps `authClient.useSession()` / `signOut()`.
+  Email verification is required; signup clamps role so admin is never self-assignable.
+- Client components reading browser state (locale, device) render a default until `mounted` to
+  avoid hydration mismatch — preserve this in context providers.
+- **Lesson authoring** is the Tiptap block editor (`src/components/BlockEditor/`); bodies are
+  ProseMirror JSON (`@next/mdx` remains only for static pages).
+- **One quiz renderer.** `src/app/courses/components/QuizQuestionItem.tsx` renders **every**
+  question type for both `QuizRunner` and the video checkpoint dialog (D-183) — extend it (and
+  `GroupField`/`MatchingField`/`ClassificationField`). A **GROUP child** reuses the same per-type
+  components and editor blocks as a top-level question (D-187): `FillBlankField` (`FillBlankPrompt`
+  renders `<n>` markers inline), `ChoiceOptionCard`, `MatchingField`, `ClassificationField`, and
+  `FillBlankFields`/`MatchingFields`/`ClassificationFields`/`ChoiceOptionsFields` in `QuizEditor`.
+- **Answer comparison** — server grading and client colouring — goes through
+  `src/lib/quiz-grade-core.ts` (wrapping `answerMatches` from `src/lib/math-answer.ts`), never a
+  hand-rolled `trim().toLowerCase()`.
+- **Review reveals the answer key for every type (D-216):** FILL_BLANK via `FillBlankAnswerKey`,
+  choice/TF by marking the correct option, MATCHING/CLASSIFICATION via a "correct →" caption. A VIDEO
+  lesson shows it only **after the quiz is finalized** (`VideoLessonPlayer`, guard
+  `result.results?.length`); the mid-video checkpoint reveals nothing.
+- **Math in quizzes (D-186).** Text fields carry inline LaTeX `$…$` / `$$…$$`; every answer field in
+  `QuizEditor` offers the formula insert, and every learner-facing render goes through `MathText`
+  (`src/components/BlockEditor/render/MathText.tsx`). FILL_BLANK blanks whose key has math are
+  flagged via public `mathBlanks` (never the answer) and render `MathAnswerField` (MathLive). CHART
+  labels are SVG `<text>` and carry no math.
+- **`/help`** drops `PageContainer` for a full-bleed doc shell (D-185; widths in
+  `src/components/HelpGuide/constants.ts`). Content is pre-compiled `.html` in
+  `src/app/help/content/{teacher,student}/` with a `<!-- meta … -->` block parsed by
+  `src/lib/help-content.ts` and `<section data-locale="vi|en">` wrappers (D-370).
+- Favorites are server-persisted (`ModernFavoriteButton` → `/api/courses/[id]/favorite`, D-133);
+  `src/hooks/useFavorites.ts` is legacy localStorage.
 
 ## Blueprint documentation (`docs/html/` + `docs/md/`)
 
-The "blueprint" doc set is a Vietnamese-language explanation of the system for the non-technical project owner — how it works, why it was built this way, and what to watch out for, so it can also serve as a reference for building a similar system from scratch. It covers 8 topics (numbered `01`–`08`) plus an index (`00-tong-quan`): database/Prisma, authentication, RBAC, enrollment, the block editor, subscription/entitlements, manual (VietQR) payment, and gateway (MoMo/VNPay) payment. **Each topic has two parallel files with the same content**: `docs/html/NN-*.html` (styled, Mermaid diagrams, analogies, FAQ — for the human owner) and `docs/md/NN-*.md` (terse, exact `file:line` references — for future Claude Code sessions). Shared CSS lives at `docs/html/assets/style.css`.
+Vietnamese explanation of the system for the non-technical owner: 8 topics (`01`–`08`: database,
+auth, RBAC, enrollment, block editor, entitlements, VietQR payment, MoMo/VNPay payment) plus index
+`00-tong-quan`. Each topic has two files with the same content: `docs/html/NN-*.html` (styled,
+Mermaid, FAQ; CSS in `docs/html/assets/style.css`) and `docs/md/NN-*.md` (terse, `file:line`).
 
-**Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/changelogs.html` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
+**Update only on a structural shift** in a covered area (new payment path, new auth/RBAC model, new
+schema for a covered model, a whole new gated capability class) — and then update **both** files,
+verified against real code. Routine changes go to the Decision Log only.
 
 ## Testing
 
-> **▶ ĐÃ NỐI LẠI (owner, 2026-07-29):** giai đoạn tạm dừng test (2026-07-25 → 2026-07-29) **kết
-> thúc**. Code mới **phải kèm test** trở lại. Đổi lại, ngưỡng hạ xuống: **chỉ cần ~70% coverage
-> trên phần code mới** là đủ để merge (trước là ~80%/90%). Mỗi **đợt maintain** sau này sẽ **nâng
-> dần** tỉ lệ bao phủ — 70% là sàn khởi động, không phải đích.
+Every change ships with tests. **~70% coverage on new code is enough to merge** (D-234, lowered
+2026-07-29); maintenance rounds raise it. The global floor (90% × 4 metrics, `vitest.config.ts`) and
+the bank `coverage-baseline.json` (~95.6% branches; `npm run test:coverage:ratchet` reports drops)
+**only ever go up** — re-banking downward to go green is forbidden. Read **branches**, the strictest
+metric.
 
-Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~70% coverage trên phần code mới là
-ĐỦ để merge** (không bắt buộc kéo test tới mức `coverage-baseline.json` cho từng feature) —
-phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt maintain sau**
-(D-234, hạ ngưỡng 2026-07-29). Vẫn KHÔNG được hạ `coverage-baseline.json` hay floor trong
-`vitest.config.ts`: bank là mục tiêu aspirational, giữ nguyên; chỉ ngưỡng **cho từng feature** mới
-hạ. Nợ test là nợ hoãn, không phải nợ xoá.
+- **New file** in `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ a sibling `.test.ts`. New
+  component with logic (state / branches / handlers) ⇒ `.test.tsx`; pure presentational is exempt.
+- **Bug fix** ⇒ a test reproducing the bug, written first and seen **red** before green
+  (`superpowers:test-driven-development`).
+- New `FEATURE_REGISTRY` key ⇒ registry + seed + `features.names` in **both** vi and en (D-200).
+- **Behaviour across every role (D-213).** When behaviour branches by role — student / teacher-owner
+  / co-teacher ACCEPTED / admin — or by mode (preview vs real attempt, locked vs unlocked, owner-tier
+  vs actor-tier), cover **each** branch and assert observable behaviour (payload, what the user
+  sees, side effects), not mock calls. Two roles that must agree get one test comparing both paths;
+  intended differences get a test pinning the difference.
+- Stop hooks (`.claude/settings.json`) run `test:new-files` and `test:layout-guard`; both inspect
+  only **uncommitted** files, so green says nothing about history (D-304/305).
+- Known noise: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` save-flow flakes; `format:check`
+  reports ~873 CRLF files; stale `.next/dev/types` makes `tsc --noEmit` skip semantic checks (D-200).
 
-- **File mới** trong `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ **phải** có `.test.ts`
-  cùng thư mục. Component mới **có logic** (state / nhánh / handler) ⇒ **phải** có `.test.tsx`.
-  Component thuần presentational (chỉ props → JSX, không nhánh) được miễn.
-- **Bug fix** ⇒ **phải** kèm test tái hiện bug, viết TRƯỚC khi sửa, và phải thấy nó ĐỎ trước rồi
-  mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
-- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng **toàn repo**, giữ
-  nguyên — không đụng vào. `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational**
-  — `npm run test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn
-  merge cho từng feature**: một feature đạt **~70%** trên code mới là đủ (2026-07-29), phần dôi
-  top-up ở đợt maintain sau. **Tuyệt đối không hạ `coverage-baseline.json` hay floor để làm xanh**
-  (bank chỉ đi lên khi có đợt top-up thật sự nâng số đo, không bao giờ re-bank xuống). Đọc theo
-  **branches** — metric chặt nhất.
-- Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
-- **Test theo HÀNH VI, đủ mọi ROLE (bắt buộc, chuẩn ngành — D-213).** Bất kỳ đơn vị nào
-  (route/component/lib) mà hành vi **rẽ theo vai trò** — `student` / `teacher` (owner) /
-  **co-teacher** (ACCEPTED, D-139/203) / `admin` — hoặc theo **chế độ** (preview vs real attempt,
-  locked vs unlocked, owner-tier vs actor-tier) thì test **phải phủ TỪNG nhánh đó**, không chỉ nhánh
-  "happy" một role. Assert **hành vi quan sát được** (payload trả ra, cái người dùng thấy/không thấy,
-  副 effect), KHÔNG assert lời gọi mock hay chi tiết triển khai. Quy tắc ra đời sau bug quiz-render
-  (D-213): học sinh (exam-serve) và giáo viên (preview) đi **hai đường code khác nhau** → ảnh đề bài
-  bị rớt và đồng hồ hiển thị khác chỗ, mà test cũ chỉ phủ đường giáo viên nên không bắt được. Khi hai
-  role phải cho **cùng một hành vi**, viết một test **so cả hai đường tới cùng kết quả**; khi khác
-  nhau có chủ đích, có test riêng chốt đúng sự khác biệt đó. Điểm cần soi: server strip/serve theo
-  role, gate mở/khoá, gate resolve trên **tier của owner chứ không phải actor** (co-teacher!), chrome
-  hiển thị theo role.
-- `npm run test:new-files` (chạy tự động qua `Stop` hook, `.claude/settings.json`) cảnh báo file
-  source mới thiếu test. Nó chỉ soi file **chưa commit** (`git status --porcelain`) — đã commit rồi
-  thì hook không thấy nữa, nên đừng coi "xanh" là bằng chứng cho lịch sử. Hook này từng bị gỡ
-  2026-07-25 → 2026-08-01 (D-304), để lại **21 file bắt buộc-có-test mà chưa có** — xem D-305.
-- Gotcha đã biết, đừng khám phá lại: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` có test
-  save-flow flaky sẵn; `format:check` báo ~873 file do CRLF; `.next/dev/types` cũ làm
-  `tsc --noEmit` bỏ qua semantic check toàn repo (D-200).
+### Layout invariants — vitest cannot prove them (D-393)
 
-### Bất biến layout — vitest KHÔNG chứng minh được (D-393)
+jsdom returns **0** for every layout measurement, so "which element actually scrolls?" is
+unanswerable there (D-392: 8240 green tests, player broken in production). The **load-bearing
+files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
 
-vitest chạy trên jsdom, mà jsdom trả **0** cho mọi số đo layout. Câu hỏi quyết định của lớp lỗi
-này — _"phần tử nào THẬT SỰ cuộn?"_ — không hỏi được ở đó. D-392 là bằng chứng: **8240 test xanh**
-trong khi trang học bài hỏng hoàn toàn trên production.
+1. Run `npm run test:layout` (real browser) before merge and **paste the measurements** into the
+   Decision Log. The player needs `LAYOUT_PLAYER_URL` pointing at a `?share=` link to the fixed
+   `qa-layout` course (`npm run seed:qa-layout`, idempotent) — keep the token out of the repo and
+   keep the gate off customer courses. (Admins see this private course in the catalog; that is
+   intended.)
+2. A `?share=` link opens the player without an account (D-233), so "needs login" is never a reason
+   to ship unmeasured (that is how D-392 slipped through D-390).
+3. A red shell-shape test is an order to **audit**: list every surface relying on the old shape and
+   re-measure each before touching the assertion. `[cầu chì]` tests pin CSS declarations at those
+   seams — keep them and their thresholds.
 
-**File CHỊU LỰC LAYOUT** — sửa nó có thể làm hỏng layout của một trang KHÁC mà không test nào đỏ.
-Danh sách máy đọc được nằm ở `scripts/check-layout-guard.ts`; hiện gồm `ClientWrapper/index.tsx`,
-`app/Providers.tsx`, `app/layout.tsx`, `styles/css/index.css`, `lib/player-route.ts`,
-`Header/visibility.ts`, `Footer/visibility.ts`, `Footer/index.tsx`, `PlayerShell.tsx`,
-`LessonPane.tsx`, `PlayerRail.tsx`, `LessonSideRail.tsx`, `Auth/AuthShell.tsx`, `AppShell/TeachShell.tsx`,
-`AppShell/LearnShell.tsx`, `styles/theme.ts` (ba file cuối thêm ở đợt 1 "Lề vở", D-437).
-
-Đụng vào bất kỳ file nào trong đó ⇒ **bắt buộc** ba việc:
-
-1. **Chạy `npm run test:layout`** (Playwright, trình duyệt thật) trước khi merge, rồi **dán SỐ ĐO
-   vào Decision Log** — không viết "đã kiểm, ổn". Trang học bài cần `LAYOUT_PLAYER_URL` trỏ tới một
-   link `?share=`; **đừng commit token vào repo** (nó mở quyền xem một khoá riêng tư). Dữ liệu đo là
-   khoá cố định `qa-layout`, dựng bằng `npm run seed:qa-layout` (idempotent, giữ nguyên token cũ) —
-   **đừng trỏ cổng vào khoá của khách hàng**, vì khi đó cổng đỏ theo nội dung người ta sửa. Khoá này
-   PRIVATE nên ẩn với khách và học sinh, **nhưng admin thấy mọi khoá** (`get-course.ts:32`), nên nó
-   hiện trong danh mục của tài khoản admin — đó là chủ ý, không phải lỗi.
-2. **"Chưa kiểm được vì cần đăng nhập" KHÔNG phải lý do được ship.** Link `?share=` vào thẳng trang
-   học bài mà không cần tài khoản (D-233). Chính câu đó trong commit message của D-390 là chỗ D-392
-   lọt lưới.
-3. **Test hình-dạng-vỏ ĐỎ = lệnh đi RÀ, không phải lệnh sửa assertion.** Khi một test về hình dạng
-   DOM / giá trị CSS của vỏ app đỏ lên, **cấm** sửa assertion cho khớp rồi đi tiếp: trước hết liệt kê
-   mọi bề mặt đang dựa vào hình dạng cũ và đo lại từng cái. D-390 đã làm đúng cái bị cấm này —
-   commit message tự ghi _"test reset-scroll đã đỏ và được sửa theo"_ — và trang học bài chết theo.
-
-**Cầu chì** (test có tiền tố `[cầu chì]`) chốt KHAI BÁO CSS ở các mối nối đó. Nó không chứng minh
-hành vi; việc của nó là **đỏ lên để buộc người ta nhìn**. Đừng xoá, đừng nới ngưỡng. Hook `Stop`
-`npm run test:layout-guard` nhắc lại danh sách này khi bạn sửa file chịu lực — nhưng nó chỉ soi file
-**chưa commit**, y hệt `test:new-files`.
-
-**Cổng ở deploy (D-393):** `deploy-oracle.yml` có job `verify` (lint + typecheck + i18n + toàn bộ
-vitest) và `deploy` khai `needs: verify` ⇒ **test đỏ thì không deploy**. Job `layout-smoke` chạy
-`test:layout` trên host thật **SAU** khi deploy: nó báo động chứ không chặn được, vì cổng layout cần
-một app đang chạy có DB mà runner CI không có DB. Chặn thật vẫn là việc chạy `npm run test:layout`
-tại máy TRƯỚC khi đánh tag. `ci.yml` vẫn giữ nguyên trên `push: master` — repo merge cục bộ chứ
-không qua Pull Request, nên đó là cổng tự động duy nhất giữa hai lần đánh tag.
+**Deploy gate (D-393):** in `deploy-oracle.yml`, job `deploy` `needs: verify` (lint + typecheck +
+i18n + full vitest), so red tests block deploy. `layout-smoke` runs after deploy and only alarms —
+the real block is running `npm run test:layout` locally before tagging. `ci.yml` runs on
+`push: master`, the only automatic gate between tags (merges are local, no PRs).
 
 ## Conventions
 
-- **KHÔNG BỊA CODE. Có chứng cứ mới được làm.** Mọi khẳng định về hành vi của code phải dựa trên
-  thứ vừa **đọc tận mắt** trong repo hoặc `node_modules` — không suy từ trí nhớ, không "chắc là
-  MUI/Prisma/Next làm thế". Chưa xác minh được thì **đọc file / grep / chạy thử trước**, hoặc nói
-  thẳng là chưa chắc; tuyệt đối không đoán rồi viết như sự thật. Không tự ý làm phần việc chưa có
-  căn cứ hay chưa được chốt.
-- **Tự phản biện như một QA khó tính.** Sau khi viết xong, đọc lại code bằng con mắt đi tìm lỗi,
-  không phải đi tìm sự đồng thuận: hành vi **ẩn** (prop bị component cha `cloneElement` bơm vào,
-  default của schema, thứ tự CSS/override, giá trị `null` vs `undefined`), **edge case** (rỗng, 0,
-  âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
-  (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
-  im lặng cho qua là vi phạm quy tắc này.
-- **Hai quy tắc trên áp cho TỪNG TASK khi thi hành, không phải chỉ khi viết plan.** Mỗi task xong,
-  trước khi commit: tự soi hành vi **ẩn** + **edge case** + **đủ 4 vai** (student / teacher-owner /
-  co-teacher ACCEPTED / admin), và nói ra rủi ro đã thấy kể cả khi không sửa. Gặp chỗ chưa có chứng
-  cứ (tên cột, tên quan hệ Prisma, hành vi thư viện, số liệu dữ liệu thật) thì **đọc/grep/truy vấn
-  trước**, hoặc dừng hỏi owner — không đoán rồi viết như sự thật, không "tự ý làm nốt cho xong".
-- **Làm việc theo vai: agy viết code, mọi vai của Claude dùng Opus effort `high` (owner chốt
-  2026-11-03, D-435, thay D-409).** Mục đích là giảm token Claude: Claude không viết code sản phẩm.
-  - **Implementer = agy (Antigravity), vai Senior Developer.** Mọi việc implement và sửa lỗi sau
-    review đều giao cho agy, không cần hỏi owner trước. Không dùng Sonnet hay subagent Claude để
-    implement, và đừng hỏi lại "chọn cách nào". agy đọc `docs/agent-handbook/ANTIGRAVITY.md`.
-  - **OrcaRouter thay agy khi chạy được (owner 2026-11-09, D-440).** Đầu việc gọi thử model free
-    (`deepseek/deepseek-v4.1-flash-free`, dự phòng `z-ai/glm-5.3-flash-free`); trả lời được ⇒
-    OrcaRouter là implementer, không được ⇒ quay về agy. OrcaRouter chỉ nhận một tin nhắn, không đọc
-    repo, không chạy lệnh: controller gửi brief + toàn bộ file cần sửa, nhận unified diff, áp bằng
-    `git apply --check --recount` (diff hỏng khung ⇒ thêm dòng `diff --git`, lệch thụt lề ⇒
-    `--ignore-whitespace` rồi prettier), rồi tự chạy mọi cổng và đột biến. Controller không tự sửa
-    code; diff hoặc test hỏng thì gửi lỗi lại cho OrcaRouter. Không gửi `.env*`, khoá, dữ liệu học
-    sinh thật. Cách gọi bằng script đọc file từ đĩa: xem D-440.
-  - **Controller = phiên Claude Opus mới nhất, effort `high`.** Controller viết spec, plan và brief,
-    gọi agy, kiểm kết quả, ghi Decision Log và memory. Controller **không tự viết code sản phẩm**.
-    Owner chuyển bằng `/model opus` + `/effort high`. Phiên không chạy đúng model và effort đó mà
-    tới việc gọi agy ⇒ dừng, nhắc owner chuyển, không tự làm tiếp.
-  - **Reviewer = một subagent độc lập, model `opus`, effort `high`, đủ 4 vai.** Controller gọi nó
-    sau khi cả nhánh qua cổng, trước merge, để review `git diff master...HEAD` + spec + plan với 4 vai:
-    **Tech Lead/SA** (kiến trúc, nhất quán với Decision Log, bảo mật, hiệu năng, migration);
-    **PM** (đúng phạm vi đã chốt — không thiếu, không thừa; rủi ro release/deploy);
-    **BA** (quy tắc nghiệp vụ + tiêu chí chấp nhận cho từng vai student / teacher-owner / co-teacher
-    ACCEPTED / admin, khách `?share=`, chế độ mô phỏng); **QA** (edge case, test theo hành vi đủ vai,
-    đột biến chứng minh test đỏ được, cổng layout nếu đụng file chịu lực). Mỗi finding ghi mức độ,
-    `file:line` và kịch bản lỗi. Finding chặn quay lại agy. Tối đa **3 vòng** review; từ vòng 2 chỉ
-    review diff vừa sửa (`git diff FIX_BASE..HEAD`), gom finding theo nguyên nhân gốc, không báo lại
-    finding cũ. Hết vòng 3 mà chưa sạch ⇒ dừng, báo owner.
-  - **Chuẩn bị:** agy chạy trên nhánh việc tạo từ `master`, từ cây sạch, vì agy có thể ghi đè thay
-    đổi chưa commit. Commit spec và plan đã duyệt trước; commit đó là `FIX_BASE`.
-  - **Gọi agy:** dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
-    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`). `agy-doctor`
-    phải báo `All checks passed`. Luôn dùng `--dir <repo-root> --yolo --digest --timeout <theo cỡ
-task>`, chạy nền. Mặc định `--tier flash`, và chỉ dùng tier hoặc model có trong `agy models`.
-    Brief trỏ tới file spec và plan, không chép nội dung. Ghi model, tier, conversation id vào ledger.
-  - **Luật cứng trong mọi brief, vì `--yolo` tự duyệt mọi lệnh:** không đọc hoặc in `.env*`; không
-    chạy lệnh ghi DB (`db:migrate:deploy`, `db:push`, seed, script ghi DB), vì `.env.local` trỏ tới
-    database thật dùng chung; không merge, push, tag; không đụng `deploy/*`; không `npm run format`;
-    không chạy `next dev`. Việc cần app chạy thật (`npm run test:layout`, Playwright, đọc dữ liệu
-    thật) do controller làm. Luật này là lời dặn, không phải cơ chế chặn, nên controller phải soát
-    lại bằng `agy-trace`.
-  - **Không tin digest của agy.** Controller kiểm bằng `agy-trace --audit <conversationId>`,
-    `git status`, `git diff FIX_BASE`, rồi tự chạy lại các cổng và đột biến cho test mới. Thay đổi
-    chỉ khác khoảng trắng hoặc xuống dòng ở file ngoài phạm vi thì hoàn tác. Cổng đỏ ⇒ gửi lỗi lại
-    cho agy (`--conversation <id>`), controller không tự sửa tay. Mục đích của bước này là chặn bịa
-    code: agy bắt đầu từ ngữ cảnh trắng, nên digest của nó không phải chứng cứ.
-  - agy hết quota (exit 10) hoặc không hoàn thành được ⇒ dừng, báo owner, không tự chuyển implementer.
-- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
-- **Báo lỗi form = 3 tầng, không bao giờ dồn hết vào toast** (thiết kế đầy đủ:
-  `docs/superpowers/specs/2026-08-03-form-error-handling-design.md`). **Tầng 1 — field**: lỗi thuộc
-  về đúng một ô (kể cả `P2002` trùng unique) ⇒ **viền đỏ + helper text ngay dưới ô đó**, KHÔNG kèm
-  toast. **Tầng 2 — form**: lỗi nhiều ô hoặc nghiệp vụ không thuộc ô nào (`DomainError` không có
-  `field`, `FEATURE_LOCKED`) ⇒ banner `ModernAlert severity="error"` đầu form. **Tầng 3 — hệ
-  thống**: 500 / mất mạng / timeout ⇒ toast `ModernSnackbar`. Định tuyến bằng trường `field` trong
-  envelope lỗi; server trả **key i18n** chứ không trả câu tiếng Anh của zod (`translate()` trả về
-  chính cái key khi thiếu message — `src/i18n/index.ts:44` — nên phải qua helper có fallback về
-  `errors.validation`). Hệ quả bắt buộc: mọi component nhập liệu nhận `error`+`helperText`+**`id`**
-  (thiếu `id`, MUI không nối `aria-describedby` — `TextField.js:137` — screen reader không đọc được
-  lỗi); field phi-input (nhóm chip / toggle / dropzone) bọc trong **`ModernField`**; **không disable
-  nút submit** để "chặn" lỗi (disable giấu mất ô nào sai) — submit rồi hiện lỗi + focus/`scrollIntoView`
-  tới ô sai đầu tiên; validate lần đầu khi submit, sau đó re-validate khi gõ với ô đã đỏ. Client
-  **không được** vứt body lỗi (`if (!res.ok) throw new Error("save failed")` là đúng cái bug này).
-- **Route là tiếng Anh không dấu (owner chốt 2026-11-03, D-434).** Mọi đoạn tĩnh trong `src/app/**`,
-  khoá query và hash viết bằng tiếng Anh, chữ thường, nối gạch ngang: `/learning`, không phải
-  `/hoc-tap`. Tiếng Việt chỉ nằm ở nhãn hiển thị qua i18n. Slug do người dùng đặt
-  (`/courses/[slug]`) là dữ liệu, không thuộc quy tắc này.
-- Path alias `@/*` → `src/*`.
-- Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
-- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style. Run `npx prettier --write` **on just the files you changed** before committing — **never `npm run format`**, which reformats the whole repo (~873 files churn from CRLF and buries the real diff). Keep `npm run lint` and `npm run build` green before finishing a change.
-- Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
-- **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
-- **Nhánh `deploy/*` là BẤT KHẢ XÂM PHẠM. Mọi việc đều đi từ `master`.**
-  - `deploy/*` là **nhánh môi trường**, không phải nhánh việc. Hiện có **`deploy/oracle`** (máy
-    Oracle Cloud); sau này sẽ thêm môi trường khác theo cùng tiền tố.
-  - **TUYỆT ĐỐI KHÔNG**: `git branch -d/-D deploy/*`, `git push --delete`, `push --force`, rebase,
-    reset, hay commit thẳng lên nó. Khi dọn nhánh cũ (`git branch --merged` rồi xoá hàng loạt),
-    `deploy/*` **luôn nằm ngoài danh sách** — kể cả khi nó hiện ra là "đã merged", và kể cả khi đo
-    ra nó **không chứa nội dung riêng nào**. Đây là quyết định của owner về một con trỏ môi trường,
-    không phải suy luận từ nội dung nhánh; giữ hay xoá là quyền của owner, không phải của agent.
-  - **Đo được 2026-08-12, ghi ra để đừng suy lung tung về nhánh này:** `deploy/oracle` đi trước
-    `master` 8 commit nhưng **cả 8 đều là merge commit** (`git log --no-merges master..deploy/oracle`
-    rỗng) và **tree hash của nó trùng khít master** ⇒ không có code riêng. Toàn bộ cấu hình deploy
-    (`deploy/deploy.sh`, `deploy/crontab.oracle`, `deploy/run-cron.sh`, `docker-compose.yml`,
-    `.github/workflows/deploy-oracle.yml`) nằm **trên `master`**. Workflow deploy **không tham chiếu
-    nhánh này** — nó chạy `deploy.sh ${{ github.ref_name }}`, tức tên **tag**; còn `deploy.sh` mặc
-    định `REF="${1:-master}"` rồi `git reset --hard origin/$REF`. Nhánh chỉ có tác dụng nếu ai đó
-    chạy tay `deploy.sh deploy/oracle` trên máy.
-  - **Điểm xuất phát của mọi thay đổi là `master`.** Tạo nhánh việc luôn kèm điểm gốc tường minh:
-    `git checkout -b <tên> master`. Không bao giờ nhánh ra **từ** `deploy/*`, không cherry-pick
-    ngược từ nó.
-  - Code lên `deploy/*` **chỉ bằng một chiều**: merge `master` → `deploy/<env>`. Deploy thật do
-    **tag `*-v*`** (ví dụ `prod-v1.8.2-2026`) hoặc `workflow_dispatch` kích hoạt — **push nhánh
-    KHÔNG deploy** (xem mục Overview).
-  - Trước khi commit, **luôn `git branch --show-current`**: môi trường có thể tự đổi nhánh giữa
-    phiên (đã xảy ra 2026-08-12 — đầu phiên `deploy/oracle`, lúc commit lại là `master`). Đừng tin
-    trạng thái đầu phiên. Nếu thấy mình đang đứng trên `deploy/*` hoặc `master`, **dừng lại và tạo
-    nhánh việc trước**, đừng commit tại chỗ.
-  - Đây là quy ước, **không phải cơ chế cưỡng chế** — git local không có branch protection. Chặn
-    thật phải bật ở GitHub (Settings → Branches → protection rule cho `deploy/*`); chưa ai bật.
-- **Trả lời theo ĐÚNG ngôn ngữ user vừa dùng (sửa 2026-08-10, đảo quy tắc "luôn tiếng Anh" của
-  2026-08-07).** Phần văn bản trả lời cho user (không phải code/comment/commit message) đi theo
-  ngôn ngữ của **tin nhắn user gần nhất**: user gõ tiếng Việt ⇒ trả lời tiếng Việt; gõ tiếng Anh ⇒
-  trả lời tiếng Anh; ngôn ngữ khác ⇒ theo ngôn ngữ đó. Đổi ngôn ngữ giữa phiên thì đổi theo ngay ở
-  câu trả lời kế tiếp. Code, tên biến, và các đoạn trích dẫn kỹ thuật (`file:line`, tên hàm) giữ
-  nguyên như trong repo.
-- **Giải thích vấn đề: soạn bằng ASD-STE100 trước, rồi mới dịch ngược ra ngôn ngữ trả lời (chốt
-  2026-08-13).** Khi phải **giải thích** — nguyên nhân một bug, cách một cơ chế hoạt động, rủi ro,
-  đánh đổi giữa các phương án, vì sao chọn cách này — trước hết diễn đạt nó **trong đầu (thinking)**
-  bằng **Simplified Technical English (ASD-STE100)**: một câu một ý; câu mô tả ≤ 20 từ, câu chỉ dẫn
-  ≤ 25 từ; **thể chủ động, chủ ngữ hiện rõ** ("the route rejects the request", KHÔNG "the request is
-  rejected"); mỗi động từ dùng **đúng một nghĩa** và giữ nguyên từ đó xuyên suốt (không xoay vòng
-  `check`/`verify`/`validate` cho cùng một việc); thời hiện tại đơn; không ẩn dụ, không thành ngữ,
-  không từ hoa mĩ; không lược mạo từ / từ nối; một đoạn một chủ đề, điều kiện tách thành câu riêng.
-  Sau đó **dịch chính bản STE đó** sang ngôn ngữ của tin nhắn user gần nhất (theo quy tắc ngay
-  trên) và **chỉ in bản dịch** — bản STE là bước soạn nội bộ: **không in ra, không in song song hai
-  bản**. Nếu ngôn ngữ trả lời vốn là tiếng Anh thì bản in ra **chính là** bản STE, không có bước
-  dịch.
-  - **Mục đích, để đừng làm hình thức:** ép ý thành câu ngắn chủ động thì chỗ mơ hồ tự lộ. Một ý
-    **không viết nổi** bằng STE gần như luôn là ý mình **chưa hiểu** — lúc đó đi đọc / grep thêm,
-    chứ không viết câu dài lồng nhiều mệnh đề để che.
-  - **KHÔNG áp cho:** câu xác nhận ngắn ("Xong rồi."), câu hỏi lại, báo tiến độ, tiêu đề và bullet
-    liệt kê thuần, commit message, code/comment. Bản dịch **giữ nguyên** mọi tên định danh kỹ thuật
-    như trong repo (`file:line`, tên hàm, tên cột, tên biến, tên khoá `FEATURES`) — dịch tên định
-    danh là lỗi.
-  - **Dịch xong không được thêm ý mới.** Bản dịch phải nói đúng và đủ những gì bản STE nói; thêm
-    mệnh đề lúc dịch là đi vòng qua chính quy tắc này.
+- **Evidence before claims.** Every statement about code behaviour rests on something just read in
+  the repo or `node_modules`, or just run. Unverified ⇒ read / grep / run first, or say plainly it is
+  unverified. Do only work that is grounded and agreed.
+- **Self-review as a hard QA, per task, before each commit.** Hunt hidden behaviour (props injected
+  by a parent's `cloneElement`, schema defaults, CSS order, `null` vs `undefined`), edge cases
+  (empty, 0, negative, too long, duplicate, offline, double-click, unmount mid-flight) and **all
+  four roles**. Name every risk found, fixed or not. Missing evidence (column/relation names,
+  library behaviour, real data) ⇒ read/grep/query first or stop and ask the owner.
+- **Roles (D-435, D-440): Claude does not write product code.**
+  - **Controller** = the latest Claude Opus, effort `high`: writes spec, plan and brief, delegates,
+    verifies, records Decision Log and memory. Wrong model/effort when delegation is due ⇒ stop and
+    ask the owner to switch (`/model opus` + `/effort high`).
+  - **Implementer** = OrcaRouter when a free model answers, otherwise agy (Antigravity, Senior
+    Developer). All implementation and post-review fixes go there without asking the owner; no
+    Sonnet or Claude subagent implements.
+  - **Reviewer** = one independent `opus`/`high` subagent, four lenses (Tech Lead, PM, BA, QA), max 3
+    rounds.
+  - **Before delegating or reviewing, read `docs/agent-handbook/CONTROLLER.md`** — setup, hard rules
+    for every brief, audit steps, review protocol.
+- **Reuse shared components.** Before creating anything under `src/components/`, search there for
+  one doing the same job. Almost right ⇒ extend it (e.g. a prop) **after asking the user**, rather
+  than forking a near-duplicate (precedent: a redundant `ModernTooltip` beside `ModernHelpTooltip`).
+  Date/time input = `ModernDateTimePicker` (`mode` `datetime`/`date`/`time`/`range`, D-161); on/off
+  = `ModernToggle` (`label`, `size="small"`, D-285) — the only file importing MUI `Switch`.
+- **Form errors = 3 tiers** (`docs/superpowers/specs/2026-08-03-form-error-handling-design.md`):
+  1. **Field** — an error owned by one input (incl. `P2002`) ⇒ red border + helper text under it.
+  2. **Form** — multi-field or business errors (`DomainError` without `field`, `FEATURE_LOCKED`) ⇒
+     `ModernAlert severity="error"` banner at the top.
+  3. **System** — 500 / offline / timeout ⇒ `ModernSnackbar` toast.
 
-## Session close-out (bắt buộc mỗi phiên — MỌI agent, không riêng Claude Code)
+  Route by the envelope's `field`. The server returns **i18n keys** (`translate()` returns the key
+  itself when missing — `src/i18n/index.ts:44` — so use the helper falling back to
+  `errors.validation`). Every input takes `error` + `helperText` + **`id`** (MUI wires
+  `aria-describedby` only with an `id`); non-input fields wrap in **`ModernField`**. Keep submit
+  enabled: on submit, show errors and focus/`scrollIntoView` the first bad field; re-validate red
+  fields on input. Clients surface the error body (`if (!res.ok) throw new Error("save failed")` is
+  the bug).
 
-> **Đọc kỹ nếu bạn không phải Claude Code.** Repo giữ **hai file hướng dẫn song song, bắt buộc
-> giống hệt nhau về nội dung** — một cho Claude Code, một cho các agent khác (cả hai ở thư mục
-> gốc). **Sửa file này mà không sửa file kia là lỗi.** Repo này được nhiều agent cùng làm, và bỏ
-> qua mục dưới đây là nguyên nhân số một gây lệch: phiên sau — của bạn hoặc của agent khác — mất
-> sạch ngữ cảnh rồi hai bên đi hai hướng trên cùng một file. **Đây là luật của repo, không phải
-> gợi ý.**
+- **Routes are English, lowercase, hyphenated (D-434)** — every static segment in `src/app/**`, query
+  key and hash (`/learning`, not `/hoc-tap`). Vietnamese lives in i18n labels; user slugs are data.
+- Path alias `@/*` → `src/*`. Server-only modules import `"server-only"` first (`src/lib/auth.ts`,
+  `src/lib/course-access.ts`, `cert-*`, `course-backup-*`) and stay out of client components.
+- Style: Prettier + ESLint (`eslint.config.mjs`). Run `npx prettier --write <changed files>` only —
+  `npm run format` churns ~873 CRLF files. Keep `npm run lint` and `npm run build` green.
+- Older docs in `docs/` / `docs/superpowers/specs/` may describe removed features; the North Star +
+  Decision Log win.
+- **Git commits:** author `lcdkhoa <lcdkhoa@hotmail.com>`, **no `Co-Authored-By:` trailer**. Run
+  `git branch --show-current` before committing (the branch has changed mid-session before); on
+  `master` or `deploy/*`, create a work branch first: `git checkout -b <name> master`.
+- **`deploy/*` are environment pointers, owned by the owner** (today `deploy/oracle`). Code reaches
+  them one way only: merge `master` → `deploy/<env>`. Every other operation on them — delete, force
+  push, rebase, reset, direct commit, branching or cherry-picking from them — is off limits, and
+  they stay out of any `git branch --merged` cleanup even when "merged" and content-free. (Measured
+  2026-08-12: `deploy/oracle` = master's tree + merge commits only; the deploy workflow uses the tag,
+  `deploy.sh` defaults to `master`.) No branch protection exists; this is convention.
+- **Reply in the language of the user's latest message**; code, identifiers and quoted technical
+  references stay as in the repo.
+- **Explanations (cause of a bug, how a mechanism works, risks, trade-offs): draft in ASD-STE100
+  first, in thinking**, then translate that draft into the reply language and print only the
+  translation. STE: one idea per sentence; ≤ 20 words descriptive, ≤ 25 instructional; active voice
+  with a visible subject; one meaning per verb, kept throughout; simple present; no idioms or
+  metaphors; conditions in their own sentence. An idea that won't fit STE is usually one not yet
+  understood — go read more. The translation adds nothing and keeps identifiers verbatim. Exempt:
+  short confirmations, questions, progress notes, headings/plain lists, commit messages,
+  code/comments.
 
-Trước khi kết thúc một phiên có thay đổi đáng kể (code / quyết định / tiến độ), **luôn** cập nhật
-**cả hai** nơi dưới đây. Nói ngắn: **quyết định → Decision Log; trạng thái & định hướng → memory.**
+## Session close-out (mandatory — every agent, not only Claude Code)
 
-### 1. Decision Log — `docs/changelogs.html` (trong repo)
+> The repo keeps **two parallel instruction files at the root, identical in content** — one for
+> Claude Code, one for other agents. Editing one without the other is a bug; regenerate the second
+> from the first (title line, intro line, skill-directory prefix). Skipping this
+> section is the main cause of drift between agents working the same files.
 
-Thêm một object `D-<n>` mới vào **cuối** mảng `DECISIONS[]` bằng cách `Edit` phần đuôi `];` — không
-cần đọc cả file (~100k token; trang tự sort newest-first theo ID). Ghi cho **mọi quyết định kiến
-trúc / hành vi / quy ước** hoặc mốc hoàn thành một mảng việc. Đảo quyết định cũ bằng **một entry
-thay thế** (đặt `"reverses": true`) — **không sửa lịch sử**. `decision`/`notes` nhận Markdown inline
-(`**bold**`, `` `code` ``, `$LaTeX$`). Chỉ bug-fix / coverage / refactor thuần, không đổi quyết
-định thì được bỏ qua. Cập nhật doc thiết kế liên quan trong cùng thay đổi để docs không lệch code.
+Before ending a session with significant changes (code / decisions / progress), update **both**:
+**decisions → Decision Log; state & direction → memory.**
 
-Hình dạng một entry:
+### 1. Decision Log — `docs/changelogs.html`
+
+Append a `D-<n>` object at the end of `DECISIONS[]` by editing the `];` tail. Record every
+architectural / behavioural / convention decision and every milestone. Reverse an old decision with
+a **new** entry (`reverses: true`) — history stays as written. Pure bug-fix / coverage / refactor
+with no decision may skip. `decision` / `notes` take inline Markdown. Update the related design doc
+in the same change. Shape:
 
 ```js
-,{ "id":"D-307", "date":"2026-08-01", "decision":"**Tóm tắt in đậm.** Chi tiết…",
-   "notes":"Bằng chứng, số đo, thứ cố ý KHÔNG làm, bẫy cho phiên sau…",
-   "tags":["Docs","Testing"] }
+{
+  id: "D-<n>",
+  date: "YYYY-MM-DD",
+  decision: "**Bold summary.** Detail…",
+  notes: "Evidence, measurements, what was deliberately NOT done, traps for the next session…",
+  tags: ["Docs", "Testing"],
+},
 ```
 
-### 2. Memory — thư mục **NGOÀI** repo
+### 2. Memory — a directory **outside** the repo
 
-```
-C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\
-```
+`<HOME>/.claude/projects/<repo path with every non-alphanumeric char replaced by "-">/memory/` —
+per machine (e.g. `D:\local-repo\thelittlehouse-project` → `D--local-repo-thelittlehouse-project`).
+New machine with an empty directory ⇒ `npm run memory:restore` (unpacks `.memory-backup/memory.zip`;
+existing memory moves to `memory.bak-<stamp>`). Before leaving a machine ⇒ `npm run memory:pack` and
+commit. Bare-machine fallback: `.memory-backup/README.md` (D-385).
 
-Quy tắc suy ra đường dẫn nếu máy khác: `<HOME>/.claude/projects/<đường-dẫn-repo-thay-mọi-ký-tự-
-không-phải-chữ-số-bằng-dấu-gạch-ngang>/memory/` — ở đây `D:\personal_repo\littlehouse-project` →
-`D--personal-repo-littlehouse-project`.
-
-**Máy mới, thư mục đó rỗng?** Nó có bản sao trong repo: `npm run memory:restore` giải nén
-`.memory-backup/memory.zip` về đúng chỗ (memory đang có được dời sang `memory.bak-<stamp>`, không bị
-ghi đè). Trước khi rời một máy: `npm run memory:pack` gói + commit lại. Đường thoát khi `npm install`
-chết trên máy trần: `.memory-backup/README.md` (D-385).
-
-Mỗi sự việc = **một file `.md` riêng** trong thư mục đó, **cộng một dòng chỉ mục** trong
-`MEMORY.md` cùng thư mục (`- [Tiêu đề](ten-file.md) — móc câu ngắn`). `MEMORY.md` **chỉ là mục
-lục** — đừng nhét nội dung vào đó. Frontmatter của file memory:
+One fact = one `.md` file, plus one index line in that directory's `MEMORY.md`
+(`- [Title](file.md) — short hook`); `MEMORY.md` is only an index. Frontmatter:
 
 ```markdown
 ---
-name: <slug-kebab-case>
-description: <một dòng, dùng để quyết định có nạp lại hay không>
+name: <kebab-case-slug>
+description: <one line, used to decide whether to recall it>
 metadata:
   type: user | feedback | project | reference
 ---
 ```
 
-Ghi cái **không suy ra được từ repo**: mốc tiến độ epic, quyết định của owner, hướng đi tiếp theo,
-gotcha mới, "thứ đã thử và thất bại". **KHÔNG** ghi thứ code / git / Decision Log đã nói. Gộp vào
-file memory sẵn có thay vì tạo file trùng; liên kết bằng `[[ten-file-khac]]`.
+Record what the repo cannot tell: epic progress, owner decisions, next direction, new gotchas,
+what was tried and failed. Merge into an existing file over creating a duplicate; link with
+`[[other-file]]`.
 
-> **Nếu agent của bạn không ghi được file ngoài repo:** đừng im lặng bỏ qua. Nói thẳng trong tin
-> nhắn cuối phiên rằng bạn không ghi được memory, kèm **nội dung lẽ ra phải ghi**, để người dùng
-> dán vào. Im lặng bỏ qua = phiên sau mất ngữ cảnh mà không ai biết.
+> **Agent unable to write outside the repo?** Say so in the final message, with the content that
+> should have been written, so the user can paste it. Silence loses context for the next session.
 
-## Tra cứu codebase
+## Codebase lookup
 
-Dùng thẳng `Grep` / `Glob` / `Read`. **Không dùng graphify cho repo này** — đã đo và gỡ ngày
-2026-07-29 (D-286): nó tốn token gấp ~8× grep cho cùng câu hỏi mà trả về sai, `explain` hỏng với
-câu hỏi khái niệm, và index lệch pha ngay trong phiên đang sửa code nên còn gây hiểu nhầm.
+Use `Grep` / `Glob` / `Read` directly. graphify was measured and removed (D-286: ~8× the tokens of
+grep, wrong answers, stale index mid-session).
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `lcdkhoa/thelittlehouse-project`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `GLOSSARY.md` (created lazily), with the Decision Log `docs/changelogs.html` in place of `docs/adr/`. See `docs/agents/domain.md`.

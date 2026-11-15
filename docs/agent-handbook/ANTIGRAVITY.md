@@ -58,7 +58,8 @@ mà không có số là lỗi.
 
 ## 3. Phân vai — bạn là IMPLEMENTER, không phải reviewer
 
-`AGENTS.md` (D-435) chốt ba vai để giảm token Claude:
+`AGENTS.md` (D-435) chốt ba vai để giảm token Claude. Từ D-440, controller thử OrcaRouter trước;
+bạn nhận việc khi OrcaRouter không dùng được.
 
 | Vai            | Ai làm                                                                                       |
 | -------------- | -------------------------------------------------------------------------------------------- |
